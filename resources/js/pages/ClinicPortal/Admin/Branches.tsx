@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { Building2, MapPin, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
@@ -36,6 +36,7 @@ interface Branch {
   gstin: string | null;
   clinical_establishment_registration_number: string | null;
   display_name: string | null;
+  logo_url: string | null;
   operating_hours: Hour[];
   today_hours_label: string;
 }
@@ -153,6 +154,8 @@ function BranchDialog({ branch, statuses, base, onClose }: { branch: Branch | nu
     DAYS.map((d) => branch?.operating_hours.find((h) => h.day_of_week === d) ?? { day_of_week: d, open_time: '09:00', close_time: '18:00', is_closed: d === 0 }),
   );
   const [busy, setBusy] = useState(false);
+  const [logo, setLogo] = useState<File | null>(null);
+  const logoPreview = useMemo(() => (logo ? URL.createObjectURL(logo) : branch?.logo_url ?? null), [logo, branch?.logo_url]);
   const set = (key: keyof typeof f, value: string | boolean) => setF((c) => ({ ...c, [key]: value }));
   const setHour = (day: number, patch: Partial<Hour>) => setHours((c) => c.map((h) => (h.day_of_week === day ? { ...h, ...patch } : h)));
 
@@ -168,8 +171,12 @@ function BranchDialog({ branch, statuses, base, onClose }: { branch: Branch | nu
       operating_hours: hours,
     };
     const options = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose };
-    if (branch) router.put(`${base}/${branch.id}`, data as never, options);
-    else router.post(base, data as never, options);
+    // A file travels as a multipart form, and PHP only reads a PUT's body when it is sent as a POST that says so.
+    if (branch) {
+      router.post(`${base}/${branch.id}`, (logo ? { ...data, _method: 'put', logo } : { ...data, _method: 'put' }) as never, { ...options, forceFormData: logo !== null });
+    } else {
+      router.post(base, (logo ? { ...data, logo } : data) as never, { ...options, forceFormData: logo !== null });
+    }
   };
 
   return (
@@ -194,6 +201,13 @@ function BranchDialog({ branch, statuses, base, onClose }: { branch: Branch | nu
           <Field label="Short key" htmlFor="br-slug" error={errors.slug} hint="Unique. Leave empty to make one from the name."><Input id="br-slug" value={f.slug} maxLength={255} onChange={(e) => set('slug', e.target.value)} /></Field>
         </div>
         <Checkbox checked={f.is_main} onCheckedChange={(on) => set('is_main', on)} label="This is the main branch" description="Only one branch is the main branch." />
+
+        <Field label="Branch logo" htmlFor="br-logo" hint="Shown instead of the clinic logo while this branch is open. PNG, JPG or WebP, up to 2 MB." error={errors.logo}>
+          <div className="flex items-center gap-3">
+            {logoPreview ? <img src={logoPreview} alt="" className="h-12 w-12 rounded-xl border border-cx-line object-contain" /> : <span className="grid h-12 w-12 place-items-center rounded-xl border border-dashed border-cx-line text-[11px] text-cx-text-3">None</span>}
+            <input id="br-logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} className="block min-w-0 flex-1 text-[12.5px] text-cx-text-2 file:mr-3 file:rounded-full file:border-0 file:bg-cx-nav-bg file:px-3.5 file:py-2 file:text-[12.5px] file:font-semibold file:text-cx-nav-ink hover:file:bg-cx-nav-hover" />
+          </div>
+        </Field>
 
         <fieldset>
           <legend className="mb-3 text-[13px] font-semibold text-cx-nav-ink">Address and contact</legend>

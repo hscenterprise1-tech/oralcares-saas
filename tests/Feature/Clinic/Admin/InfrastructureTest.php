@@ -150,6 +150,21 @@ it('can update a branch\'s logo override and replaces the previous one', functio
     Storage::disk('public')->assertExists($branch->logo_path);
 });
 
+it('takes a branch logo sent as a form post that says it is an update, the way the browser sends it', function () {
+    [$user, , $branch] = setupInfrastructureTest();
+
+    $this->actingAs($user)->post(route('admin.branches.update', $branch), [
+        '_method' => 'put',
+        'name' => $branch->name,
+        'slug' => $branch->slug,
+        'status' => $branch->status->value,
+        'is_main' => $branch->is_main ? '1' : '0',
+        'logo' => UploadedFile::fake()->create('logo.png', 50, 'image/png'),
+    ])->assertRedirect(route('admin.branches.index'));
+
+    Storage::disk('public')->assertExists($branch->fresh()->logo_path);
+});
+
 it('syncs operating hours to clinic_operating_hours on branch create and update', function () {
     [$user] = setupInfrastructureTest();
     $response = $this->actingAs($user)->post(route('admin.branches.store'), [
