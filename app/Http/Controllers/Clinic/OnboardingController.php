@@ -216,7 +216,9 @@ class OnboardingController extends Controller
             'clinicName' => $clinic->branding_name,
             'completedAt' => $finished->completed_at?->toIso8601String(),
             // Staff management is offered only once its page is built (`ClinicFrontend`).
-            'links' => ['dashboard' => route('dashboard'), 'staff' => $request->user()->hasClinicPermission(ClinicPermission::StaffManage) && ClinicFrontend::available('admin.employees.index') ? route('admin.employees.index') : null],
+            'links' => ['dashboard' => route('dashboard'), 'staff' => $request->user()->hasClinicPermission(ClinicPermission::StaffManage) && ClinicFrontend::available('admin.employees.index') ? route('admin.employees.index') : null,
+                // The owner who also treats makes themself a doctor on their own staff record.
+                'ownerProfile' => $employee && $finished->kind === 'clinic' && $request->user()->hasClinicPermission(ClinicPermission::StaffManage) && ClinicFrontend::available('admin.employees.edit') ? route('admin.employees.edit', $employee) : null],
         ]);
     }
 
