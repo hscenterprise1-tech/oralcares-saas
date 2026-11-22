@@ -93,7 +93,7 @@ export function MiniCalendar(props: MiniCalendarProps) {
         classNames={defaultClassNames}
         components={{
           MonthCaption: CustomMonthCaption,
-          Nav: () => null,
+          Nav: () => <></>,
         }}
         {...(rest as DayPickerProps)}
       />

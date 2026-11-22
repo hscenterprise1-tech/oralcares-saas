@@ -17,3 +17,5 @@ export * from './slider';
 export * from './switch';
 export * from './textarea';
 export * from './typography';
+// `card` and `typography` both export a CardTitle; the card's is the one used.
+export { CardTitle } from './card';

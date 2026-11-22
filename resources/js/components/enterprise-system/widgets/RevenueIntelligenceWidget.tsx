@@ -96,7 +96,7 @@ export function RevenueIntelligenceWidget({ manifest, isRefreshing }: WidgetProp
                                 strokeWidth={3} 
                                 fillOpacity={1} 
                                 fill="url(#colorRevenue)" 
-                                activeDot={{ r: 6, fill: '#0D9488', stroke: '#fff', strokeWidth: 2, shadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                activeDot={{ r: 6, fill: '#0D9488', stroke: '#fff', strokeWidth: 2 }}
                             />
                         </AreaChart>
                     </ResponsiveContainer>

@@ -53,7 +53,9 @@ export function OtpDigitInput({
       {Array.from({ length }).map((_, idx) => (
         <input
           key={idx}
-          ref={el => (inputsRef.current[idx] = el)}
+          ref={el => {
+            inputsRef.current[idx] = el;
+          }}
           type="text"
           inputMode="numeric"
           maxLength={1}

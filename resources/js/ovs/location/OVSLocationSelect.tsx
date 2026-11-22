@@ -244,7 +244,7 @@ export const OVSLocationSelect: React.FC<OVSLocationSelectProps> = ({
                     <li
                       key={opt.id}
                       role="option"
-                      aria-selected={isSelected}
+                      aria-selected={Boolean(isSelected)}
                       onClick={() => handleSelect(opt)}
                       className={cn(
                         'flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer transition-colors select-none',

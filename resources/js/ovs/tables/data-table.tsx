@@ -125,7 +125,7 @@ export function OVSDataTable<TData, TValue>({
                     align={(header.column.columnDef.meta as any)?.align || 'left'}
                     isSortable={canSort}
                     sortDirection={isSorted ? (isSorted === 'asc' ? 'asc' : 'desc') : null}
-                    onSort={header.column.getToggleSortingHandler()}
+                    onSort={() => header.column.getToggleSortingHandler()?.(undefined)}
                   >
                     {header.isPlaceholder
                       ? null
