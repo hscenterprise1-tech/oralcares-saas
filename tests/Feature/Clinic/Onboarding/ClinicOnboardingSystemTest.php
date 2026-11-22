@@ -9,12 +9,14 @@ use App\Mail\OwnerInvitationMail;
 use App\Mail\StaffInvitationMail;
 use App\Models\Branch;
 use App\Models\Clinic;
+use App\Models\ClinicalEncounter;
 use App\Models\ClinicalProcedure;
 use App\Models\ClinicEmployee;
 use App\Models\ClinicMembership;
 use App\Models\ClinicOperatingHour;
 use App\Models\ClinicOwnerInvitation;
 use App\Models\ClinicProvisioningRun;
+use App\Models\ClinicQueueItem;
 use App\Models\ClinicRoom;
 use App\Models\CompanyPlan;
 use App\Models\CompanySubscription;
@@ -37,7 +39,9 @@ use App\Services\Onboarding\OnboardingEngine;
 use App\Services\Onboarding\OwnerInvitationService;
 use App\Services\Provisioning\ClinicProvisioning;
 use App\Services\Security\SecurityAudit;
+use App\Services\Staff\OwnerStaffRecord;
 use App\UserType;
+use Carbon\CarbonImmutable;
 use Database\Seeders\SystemRoleTemplateSeeder;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -785,4 +789,95 @@ it('lets only the signed-in clinic owner change setup: not a guest, not staff, n
         ->whereHas('session', fn ($q) => $q->withoutGlobalScopes()->where('clinic_id', $clinic->id))
         ->whereNotIn('status', ['pending'])->count())->toBe(0)
         ->and($clinic->fresh()->display_name)->not->toBe('Smile Studio');
+});
+
+// ─── The clinic the wizard produced actually runs a day ─────
+
+it('lets a clinic set up through the wizard check a patient in, treat them and bill the visit', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-24 11:00', 'Asia/Kolkata'));
+    $this->seed(SystemRoleTemplateSeeder::class);
+    $lead = wonDeal();
+    $owner = acceptAsOwner($lead);
+    $clinic = clinicFor($lead);
+    foreach (requiredStepValues($clinic) as $step => $values) {
+        submitStep($step, $values)->assertSessionHasNoErrors();
+    }
+    $branchId = Branch::withoutGlobalScopes()->where('clinic_id', $clinic->id)->value('id');
+    $doctorRole = Role::whereNull('branch_id')->where('name', 'Doctor')->value('id');
+    submitStep('staff_invitations', ['invites' => [
+        ['name' => 'Dr. Arjun Rao', 'email' => 'arjun@clinic.test', 'staff_type' => 'dentist', 'role_id' => $doctorRole, 'branch_ids' => [$branchId]],
+    ]])->assertSessionHasNoErrors();
+    $this->post(route('clinic.onboarding.skip', ['step' => 'communication']))->assertRedirect();
+    submitStep('review', ['confirmed' => true])->assertRedirect(route('clinic.onboarding.done'));
+    auth()->logout();
+
+    // The doctor accepts and finishes their own setup.
+    $url = null;
+    Mail::assertQueued(StaffInvitationMail::class, function (StaffInvitationMail $mail) use (&$url) {
+        $url = $mail->acceptUrl;
+
+        return true;
+    });
+    $this->post($url, ['password' => 'Doctor-pass-123', 'password_confirmation' => 'Doctor-pass-123']);
+    $service = ClinicalProcedure::withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('is_active', true)->value('id');
+    submitStep('my_profile', ['name' => 'Dr. Arjun Rao', 'phone' => '9800000011', 'gender' => 'male'])->assertSessionHasNoErrors();
+    submitStep('my_professional', ['profession' => 'Dentist', 'specialty' => 'General dentistry', 'qualification' => 'BDS', 'degree_type' => 'bachelor', 'specialization' => 'General', 'institution' => 'GDC Bengaluru', 'year' => 2015, 'registration_number' => 'KA-12345', 'registration_authority' => 'Karnataka State Dental Council', 'consultation_fee' => 400])->assertSessionHasNoErrors();
+    submitStep('my_services', ['service_ids' => [$service]])->assertSessionHasNoErrors();
+    submitStep('my_schedule', ['days' => collect(range(0, 6))->map(fn ($day) => ['day' => $day, 'open' => $day >= 1 && $day <= 5, 'start' => '10:00', 'end' => '17:00'])->all()])->assertSessionHasNoErrors();
+    submitStep('my_review', ['confirmed' => true])->assertRedirect(route('clinic.onboarding.done'));
+    $doctor = ClinicEmployee::withoutGlobalScopes()->where('email', 'arjun@clinic.test')->sole();
+    auth()->logout();
+
+    // The owner registers a patient at the desk and checks them in to that doctor.
+    $this->actingAs($owner)->postJson('/clinic/patients', [
+        'surface' => 'new_case', 'first_name' => 'Asha', 'last_name' => 'Nair', 'phone' => '9811100777', 'gender' => 'female', 'check_in' => true,
+        'practitioner_id' => $doctor->id,
+    ])->assertSuccessful();
+    $item = ClinicQueueItem::withoutGlobalScopes()->where('doctor_id', $doctor->id)->latest('id')->first();
+    expect($item)->not->toBeNull('the desk check-in put the patient in the doctor\'s queue');
+    auth()->logout();
+
+    // The doctor calls the patient in, records one finished treatment and signs the visit.
+    $doctorUser = User::where('email', 'arjun@clinic.test')->sole();
+    $this->actingAs($doctorUser)->post(route('clinic.consultations.start-from-queue', $item->id))->assertRedirect();
+    $encounter = ClinicalEncounter::withoutGlobalScopes()->where('clinic_id', $clinic->id)->latest('id')->firstOrFail();
+    $this->actingAs($doctorUser)->get("/clinic/consultations/{$encounter->id}")->assertOk();
+    $this->actingAs($doctorUser)->post("/clinic/consultations/{$encounter->id}/dental/finish", [
+        'consultation' => ['complaint' => 'Toothache'],
+        'work' => [['procedure_id' => $service, 'tooth' => 36, 'done' => true]],
+    ])->assertSessionHasNoErrors();
+    auth()->logout();
+
+    // The desk can now bill it.
+    $lines = [];
+    $this->actingAs($owner)->get(route('clinic.billing.checkout', ['encounter' => $encounter->id]))->assertOk()
+        ->assertInertia(function (Assert $page) use (&$lines) {
+            $lines = $page->toArray()['props']['lines'];
+        });
+    expect($lines)->not->toBeEmpty();
+    $prices = collect($lines)->mapWithKeys(fn (array $line) => [$line['key'] => $line['unit_price']])->all();
+    $total = collect($lines)->sum(fn (array $line) => $line['unit_price'] * ($line['quantity'] ?? 1));
+
+    $this->actingAs($owner)->post(route('clinic.billing.checkout.store', $encounter->id), [
+        'prices' => $prices, 'payment' => ['method' => 'cash', 'amount' => max(1, $total)], 'idempotency_key' => 'wizard-e2e-0001',
+    ])->assertSessionHasNoErrors();
+});
+
+it('gives the primary owner one plain staff record, and nobody else', function () {
+    $this->seed(SystemRoleTemplateSeeder::class);
+    $lead = wonDeal();
+    $owner = ownerFor($lead);
+    $clinic = clinicFor($lead);
+    $records = app(OwnerStaffRecord::class);
+
+    $first = $records->ensureFor($clinic, $owner);
+    expect($first)->not->toBeNull()
+        ->and($first->staff_type)->toBe('admin')
+        ->and($first->user_id)->toBe($owner->id)
+        ->and($records->ensureFor($clinic, $owner)->id)->toBe($first->id)
+        ->and(ClinicEmployee::withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('user_id', $owner->id)->count())->toBe(1)
+        ->and(Practitioner::withoutGlobalScopes()->where('clinic_employee_id', $first->id)->exists())->toBeFalse();
+
+    $stranger = User::factory()->create(['user_type' => UserType::ClinicUser]);
+    expect($records->ensureFor($clinic, $stranger))->toBeNull();
 });

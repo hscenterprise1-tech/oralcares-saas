@@ -23,6 +23,7 @@ use App\Services\PaymentService;
 use App\Services\Physio\SessionPackages;
 use App\Services\Reception\IntakeSubmissions;
 use App\Services\Security\SecurityAudit;
+use App\Services\Staff\OwnerStaffRecord;
 use App\Support\BillingTabs;
 use App\Support\ClinicAccess\BranchReach;
 use App\Support\ClinicAccess\ClinicAccess;
@@ -389,7 +390,7 @@ class CheckoutController extends Controller
                 return back()->withErrors(['payment' => 'Choose how the patient is paying.']);
             }
         }
-        $employee = $this->clinicContext->currentEmployee();
+        $employee = $this->clinicContext->currentEmployee() ?? app(OwnerStaffRecord::class)->ensureFor($this->clinicContext->clinic(), $user);
         if (! $employee) {
             return back()->withErrors(['checkout' => 'Your login has no staff record at this clinic, so it cannot raise bills. Ask the administrator to add you under Staff.']);
         }

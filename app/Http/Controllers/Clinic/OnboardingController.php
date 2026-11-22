@@ -15,6 +15,7 @@ use App\Services\Onboarding\OnboardingEngine;
 use App\Services\Onboarding\OnboardingGate;
 use App\Services\Onboarding\OwnerInvitationService;
 use App\Services\Security\Malware\UploadRejectedException;
+use App\Services\Staff\OwnerStaffRecord;
 use App\Services\Staff\StaffDocumentChecklist;
 use App\Services\Staff\StaffDocumentService;
 use App\Support\ClinicFrontend;
@@ -110,6 +111,7 @@ class OnboardingController extends Controller
         ]);
 
         $request->user()->update($validated);
+        app(OwnerStaffRecord::class)->ensureFor($this->clinicContext->clinic(), $request->user());
         $invitations->advance($invitation, OwnerInvitationStatus::ProfileCompleted);
 
         return redirect()->route('clinic.onboarding.index');

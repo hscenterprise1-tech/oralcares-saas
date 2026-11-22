@@ -39,6 +39,7 @@ use App\Services\Reception\QueueCorrections;
 use App\Services\Reception\ReceptionCheckIn;
 use App\Services\Reception\ReceptionPatientLookup;
 use App\Services\Reception\VisitContext;
+use App\Services\Staff\OwnerStaffRecord;
 use App\Services\Treatment\PatientTreatments;
 use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\Clinical\DefaultClinicalCatalogue;
@@ -227,7 +228,7 @@ class ReceptionController extends Controller
         if (! in_array(PaymentMethod::from($validated['method']), $payments->acceptedMethods($clinic, atDesk: true), true)) {
             return back()->withErrors(['billing' => 'Choose how the patient is paying: that method is not recorded at the desk.']);
         }
-        $employee = $this->clinicContext->currentEmployee();
+        $employee = $this->clinicContext->currentEmployee() ?? app(OwnerStaffRecord::class)->ensureFor($clinic, $request->user());
         if (! $employee) {
             return back()->withErrors(['billing' => 'Your login has no staff record at this clinic, so it cannot raise bills. Ask the administrator to add you under Staff.']);
         }
