@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\ClinicLoginController;
 use App\Http\Controllers\Auth\ClinicPasswordResetController;
 use App\Http\Controllers\Auth\ClinicPasswordSetupController;
 use App\Http\Controllers\Auth\CompanyLoginController;
+use App\Http\Controllers\Auth\CompanyTwoFactorChallengeController;
 use App\Http\Controllers\Clinic\Admin\BranchController as ClinicAdminBranchController;
 use App\Http\Controllers\Clinic\Admin\CatalogPageController as ClinicAdminCatalogPageController;
 use App\Http\Controllers\Clinic\Admin\ConsentTypeController;
@@ -121,6 +122,7 @@ use App\Http\Controllers\Company\People\RoleController;
 use App\Http\Controllers\Company\People\StructureController;
 use App\Http\Controllers\Company\People\WorkingCalendarController;
 use App\Http\Controllers\Company\Security\SecurityController;
+use App\Http\Controllers\Company\Security\TwoFactorController;
 use App\Http\Controllers\Company\Workflow\WorkflowController;
 use App\Http\Controllers\Dev\DesignLabController;
 use App\Http\Controllers\NotificationViewController;
@@ -178,7 +180,11 @@ $companyRoutes = function () {
         return redirect()->route('company.login');
     });
     Route::get('/login', [CompanyLoginController::class, 'create'])->name('company.login');
-    Route::post('/login', [CompanyLoginController::class, 'store']);
+    Route::post('/login', [CompanyLoginController::class, 'store'])->middleware('throttle:company-login');
+    Route::get('/two-factor-challenge', [CompanyTwoFactorChallengeController::class, 'create'])->name('company.two-factor.challenge');
+    Route::post('/two-factor-challenge', [CompanyTwoFactorChallengeController::class, 'store'])
+        ->middleware('throttle:company-2fa')
+        ->name('company.two-factor.verify');
     Route::post('/logout', [CompanyLoginController::class, 'destroy'])->name('company.logout');
 
     /*
@@ -422,6 +428,28 @@ $companyRoutes = function () {
         Route::get('/security', [SecurityController::class, 'index'])
             ->middleware('can:view-audit-logs')
             ->name('company.security.index');
+
+        /*
+         * Ending a company user's session. The one write on this page, so it
+         * takes the permission that already governs who holds company access
+         * rather than the read-only audit permission above.
+         */
+        /*
+         * The signed-in user's own authenticator app. Any company user may set
+         * it up; the middleware holds enforced users here until they have.
+         */
+        Route::prefix('/account/two-factor')->name('company.two-factor.')->group(function () {
+            Route::get('/', [TwoFactorController::class, 'show'])->name('show');
+            Route::post('/start', [TwoFactorController::class, 'start'])->middleware('throttle:10,1')->name('start');
+            Route::post('/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:company-2fa')->name('confirm');
+            Route::post('/recovery-codes', [TwoFactorController::class, 'regenerate'])->middleware('throttle:5,1')->name('regenerate');
+            Route::post('/disable', [TwoFactorController::class, 'disable'])->middleware('throttle:5,1')->name('disable');
+        });
+
+        Route::post('/security/sessions/{session}/revoke', [SecurityController::class, 'revokeSession'])
+            ->middleware(['can:roles.manage', 'throttle:20,1'])
+            ->where('session', '[a-f0-9]{12}')
+            ->name('company.security.sessions.revoke');
 
         /*
          * Integrations — what this company is connected to, and whether it is

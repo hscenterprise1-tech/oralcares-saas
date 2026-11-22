@@ -5,7 +5,7 @@ import { AuthInput, AuthButton, AuthAlert } from '@/components/auth/AuthInput';
 import { OtpDigitInput } from '@/components/auth/OtpDigitInput';
 import { ShieldCheck, Key } from 'lucide-react';
 
-export default function TwoFactorChallenge() {
+export default function TwoFactorChallenge({ action = '/two-factor-challenge' }: { action?: string }) {
   const [useRecovery, setUseRecovery] = useState(false);
   const { data, setData, post, processing, errors } = useForm({
     code: '',
@@ -14,7 +14,7 @@ export default function TwoFactorChallenge() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    post('/two-factor-challenge');
+    post(action);
   };
 
   return (

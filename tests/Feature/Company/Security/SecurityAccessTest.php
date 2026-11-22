@@ -62,15 +62,14 @@ it('refuses the security review to a user without the audit permission', functio
     $this->actingAs($this->reviewer)->get(route('company.security.index'))->assertOk();
 });
 
-it('exposes only GET on the security review', function () {
-    $verbs = collect(app('router')->getRoutes())
+it('exposes only GET on the security review, plus the one session revoke', function () {
+    $writes = collect(app('router')->getRoutes())
         ->filter(fn ($route) => str_starts_with((string) $route->uri(), 'company/security'))
-        ->flatMap(fn ($route) => $route->methods())
-        ->unique()
-        ->sort()
+        ->filter(fn ($route) => array_diff($route->methods(), ['GET', 'HEAD']) !== [])
+        ->map(fn ($route) => $route->getName())
         ->values();
 
-    expect($verbs->all())->toBe(['GET', 'HEAD']);
+    expect($writes->all())->toBe(['company.security.sessions.revoke']);
 });
 
 it('mutates nothing when the review is opened', function () {

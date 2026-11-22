@@ -300,6 +300,7 @@ export default function SecurityWorkspace({
                 />
               </CrmFormField>
             </div>
+            <CrmButton href={route('company.two-factor.show')}>Your two-factor sign-in</CrmButton>
             {can.manageRoles && <CrmButton href="/company/people/roles">Manage roles</CrmButton>}
           </CrmCard>
 
@@ -448,8 +449,8 @@ export default function SecurityWorkspace({
                   Live sessions
                 </h2>
                 <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
-                  {/* Revoking one is an act with consequences and no backend supports it. */}
-                  {sessions.signed_in ?? 0} signed in of {sessions.total} · read-only
+                  {sessions.total} company {sessions.total === 1 ? 'session' : 'sessions'}
+                  {can.manageRoles ? ' · you can end one' : ' · read-only'}
                 </p>
               </div>
               <CrmCardIcon icon={Monitor} hue={HUE.violet} />
@@ -471,6 +472,19 @@ export default function SecurityWorkspace({
                       {session.ip_address ?? '—'}
                     </span>
                     <span className="text-[11px] tabular-nums text-ovs-crm-text-muted">{session.last_activity}</span>
+                    {can.manageRoles && (
+                      <button
+                        type="button"
+                        className="rounded-full border border-ovs-crm-border px-3 py-1 text-[11.5px] font-medium text-ovs-crm-text-primary hover:bg-ovs-crm-surface-inset"
+                        onClick={() => {
+                          if (window.confirm(`End ${session.user ?? 'this'} session? They will have to sign in again.`)) {
+                            router.post(route('company.security.sessions.revoke', session.id), {}, { preserveScroll: true });
+                          }
+                        }}
+                      >
+                        End session
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>

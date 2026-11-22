@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Auth\CompanyTwoFactor;
 use App\UserType;
 use Closure;
 use Illuminate\Http\Request;
@@ -37,6 +38,16 @@ class CompanyPortalMiddleware
         $user = Auth::user();
         if (! $user || ($user->user_type !== UserType::MasterAdmin && $user->user_type !== UserType::CompanyUser)) {
             abort(403, 'Unauthorized action. Company portal access required.');
+        }
+
+        // 4. Users whose role requires a second factor are held at its setup page until they have one.
+        $twoFactor = app(CompanyTwoFactor::class);
+
+        if ($twoFactor->enforcementOn()
+            && $twoFactor->isRequired($user)
+            && ! $request->routeIs('company.two-factor.*', 'company.logout')
+            && ! $twoFactor->isEnabled($user)) {
+            return redirect()->route('company.two-factor.show');
         }
 
         return $next($request);

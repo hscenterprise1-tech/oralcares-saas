@@ -5,6 +5,7 @@ namespace App\Services\Security;
 use App\Models\LoginHistory;
 use App\Models\User;
 use App\UserType;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -50,13 +51,17 @@ class SecurityReviewService
      * Routes that are open on purpose — sign-in and the static state pages.
      *
      * This used to also list `forgot-password`, `reset-password`, `verify-email`,
-     * `magic-link`, `otp-verify`, `pin-verify`, `two-factor-challenge`,
-     * `invite-user`, `accept-invitation` and `lock-screen`. Those routes are
-     * gone: each rendered a form posting to a POST route nobody had registered.
-     * Keeping them named here would let them come back unnoticed and be counted
-     * as deliberately public.
+     * `magic-link`, `otp-verify`, `pin-verify`, `invite-user`,
+     * `accept-invitation` and `lock-screen`. Those routes are gone: each
+     * rendered a form posting to a POST route nobody had registered. Keeping
+     * them named here would let them come back unnoticed and be counted as
+     * deliberately public.
+     *
+     * `two-factor-challenge` is the exception and is named again because it now
+     * has a real backend: it is the code step of sign-in, reachable only with a
+     * half-finished sign-in in the session, so it cannot be behind a login.
      */
-    protected const PUBLIC_PATTERN = '#^company/(login|logout|session-timeout|session-expired|unauthorized|error/|browser-unsupported|maintenance|offline|dashboard|$)#';
+    protected const PUBLIC_PATTERN = '#^company/(login|logout|two-factor-challenge|session-timeout|session-expired|unauthorized|error/|browser-unsupported|maintenance|offline|dashboard|$)#';
 
     /**
      * Every Company route, and how it is protected.
@@ -342,11 +347,12 @@ class SecurityReviewService
     }
 
     /**
-     * Sessions the application is currently holding.
+     * Company-portal sessions the application is currently holding.
      *
-     * Read from Laravel's own `sessions` table. Nothing here revokes one —
-     * ending somebody's session is an act with consequences and no existing
-     * backend supports it, so it is not invented on this page.
+     * Read from Laravel's own `sessions` table and limited to company users:
+     * clinic staff sign in on their own portal, and their sessions, addresses
+     * and email addresses are not something this company-side page may list or
+     * end. Visitors who never signed in are not listed either.
      *
      * @return array<string, mixed>
      */
@@ -356,19 +362,20 @@ class SecurityReviewService
             return ['supported' => false, 'rows' => [], 'total' => 0];
         }
 
-        $rows = DB::table('sessions')
-            ->leftJoin('users', 'users.id', '=', 'sessions.user_id')
+        $rows = $this->companySessions()
             ->orderByDesc('sessions.last_activity')
             ->limit(50)
             ->get(['sessions.id', 'sessions.user_id', 'sessions.ip_address', 'sessions.user_agent', 'sessions.last_activity', 'users.name', 'users.email']);
 
+        $total = $this->companySessions()->count();
+
         return [
             'supported' => true,
-            'total' => DB::table('sessions')->count(),
-            'signed_in' => DB::table('sessions')->whereNotNull('user_id')->count(),
+            'total' => $total,
+            'signed_in' => $total,
             'rows' => $rows->map(fn ($row) => [
                 /* Never the session id itself — that is the credential. */
-                'id' => substr(hash('sha256', (string) $row->id), 0, 12),
+                'id' => self::sessionReference((string) $row->id),
                 'user' => $row->name,
                 'email' => $row->email,
                 'ip_address' => $row->ip_address,
@@ -376,8 +383,55 @@ class SecurityReviewService
                 'last_activity' => $row->last_activity
                     ? Carbon::createFromTimestamp($row->last_activity)->format('d M Y, H:i')
                     : null,
-                'is_anonymous' => $row->user_id === null,
+                'is_anonymous' => false,
             ])->values(),
         ];
+    }
+
+    /**
+     * End one company user's session by its public reference.
+     *
+     * Only a company-portal user's session can be found here, so a clinic
+     * user's session is "missing" rather than refused: this page does not
+     * confirm that it exists. The caller's own session is never ended, because
+     * signing out is the honest way to do that.
+     *
+     * @return 'revoked'|'current'|'missing'
+     */
+    public function revokeSession(string $reference, string $currentSessionId): string
+    {
+        if (! DB::getSchemaBuilder()->hasTable('sessions')) {
+            return 'missing';
+        }
+
+        $row = $this->companySessions()
+            ->get(['sessions.id', 'sessions.user_id'])
+            ->first(fn ($candidate) => hash_equals(self::sessionReference((string) $candidate->id), $reference));
+
+        if (! $row) {
+            return 'missing';
+        }
+
+        if ($row->id === $currentSessionId) {
+            return 'current';
+        }
+
+        DB::table('sessions')->where('id', $row->id)->delete();
+
+        app(SecurityAudit::class)->record('session.revoked', User::find($row->user_id), ['session_ref' => $reference]);
+
+        return 'revoked';
+    }
+
+    public static function sessionReference(string $sessionId): string
+    {
+        return substr(hash('sha256', $sessionId), 0, 12);
+    }
+
+    private function companySessions(): Builder
+    {
+        return DB::table('sessions')
+            ->join('users', 'users.id', '=', 'sessions.user_id')
+            ->whereIn('users.user_type', [UserType::MasterAdmin->value, UserType::CompanyUser->value]);
     }
 }

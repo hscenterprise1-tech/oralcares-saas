@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Company\Security;
 
 use App\Http\Controllers\Controller;
 use App\Services\Security\SecurityReviewService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -43,5 +44,18 @@ class SecurityController extends Controller
                 'viewAudit' => Gate::allows('view-audit-logs'),
             ],
         ]);
+    }
+
+    public function revokeSession(Request $request, string $session): RedirectResponse
+    {
+        Gate::authorize('roles.manage');
+
+        $result = $this->review->revokeSession($session, $request->session()->getId());
+
+        return match ($result) {
+            'revoked' => back()->with('success', 'Session ended. That person will be asked to sign in again.'),
+            'current' => back()->with('error', 'That is the session you are using. Sign out instead.'),
+            default => back()->with('error', 'That session no longer exists.'),
+        };
     }
 }

@@ -220,6 +220,9 @@ class AppServiceProvider extends ServiceProvider
             return null; // Let Spatie handle the rest
         });
 
+        // Own-account actions: no permission is needed beyond being company staff.
+        Gate::define('manage-own-two-factor', fn (User $user) => in_array($user->user_type, [UserType::MasterAdmin, UserType::CompanyUser], true));
+
         // CRM surfaces that have no dedicated Eloquent policy. These resolve
         // through App\Support\CrmPermissions so they honour the same canonical
         // names and legacy aliases as the CRM policies.
@@ -281,6 +284,24 @@ class AppServiceProvider extends ServiceProvider
          * every attempt. The ceilings are generous enough for a reception
          * desk full of staff behind one office IP.
          */
+        /*
+         * Company sign-in: tighter than the clinic desk, because the people
+         * behind it hold company-wide access. A ceiling per address stops one
+         * machine cycling through accounts; a ceiling per email and address
+         * stops it hammering one account's password.
+         */
+        RateLimiter::for('company-login', fn (Request $request) => [
+            Limit::perMinute(20)->by('company-login:'.$request->ip()),
+            Limit::perMinute(5)->by('company-login:'.mb_strtolower((string) $request->input('email')).'|'.$request->ip()),
+        ]);
+        /*
+         * A six-digit code has a million values, so guessing is limited per
+         * person: by the account that passed the password step, and by the
+         * signed-in user when confirming enrolment.
+         */
+        RateLimiter::for('company-2fa', fn (Request $request) => Limit::perMinute(5)->by(
+            'company-2fa:'.($request->user()?->getAuthIdentifier() ?? $request->session()->get('company_2fa.user_id') ?? $request->ip())
+        ));
         RateLimiter::for('clinic-login', fn (Request $request) => Limit::perMinute(30)->by('clinic-login:'.$request->ip()));
         RateLimiter::for('clinic-password', fn (Request $request) => Limit::perMinute(10)->by('clinic-password:'.$request->ip()));
         // Owner Mode checks a password, so it is limited like sign-in, per account.

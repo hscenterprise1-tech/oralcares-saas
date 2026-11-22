@@ -132,6 +132,22 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Company two-factor authentication
+    |--------------------------------------------------------------------------
+    |
+    | Anyone with company access may turn on an authenticator app. With
+    | `enforce` on, users who can manage roles (every master admin included) are
+    | held at the enrolment page until they have. Off by default so turning it
+    | on is a deliberate step taken once the admins have been told.
+    |
+    */
+
+    'company_two_factor' => [
+        'enforce' => (bool) env('COMPANY_2FA_ENFORCE', false),
+    ],
+
     'master_admin' => [
         'name' => env('MASTER_ADMIN_NAME', 'OralCares Master Admin'),
         'email' => env('MASTER_ADMIN_EMAIL', 'master@oralcares.in'),

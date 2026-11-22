@@ -2,13 +2,11 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\EmploymentStatus;
 use App\Http\Controllers\Controller;
-use App\Services\CompanyEmployeeInvitationService;
-use App\UserType;
+use App\Services\Auth\CompanySignIn;
+use App\Services\Auth\CompanyTwoFactor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class CompanyLoginController extends Controller
@@ -18,67 +16,43 @@ class CompanyLoginController extends Controller
         return Inertia::render('Auth/CompanyLogin');
     }
 
-    public function store(Request $request)
+    public function store(Request $request, CompanySignIn $signIn, CompanyTwoFactor $twoFactor)
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required'],
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            $user = Auth::user();
+        /*
+         * The password is checked without signing anyone in, so a user who still
+         * owes a second factor never has a session, and the sign-in is not
+         * recorded until it is complete.
+         */
+        $provider = Auth::guard('web')->getProvider();
+        $user = $provider->retrieveByCredentials(['email' => $credentials['email']]);
 
-            // 1. Ensure user has a valid Company portal type (MasterAdmin or CompanyUser)
-            if ($user->user_type !== UserType::MasterAdmin && $user->user_type !== UserType::CompanyUser) {
-                Auth::guard('web')->logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-
-                throw ValidationException::withMessages([
-                    'email' => 'Unauthorized action. Company portal access required.',
-                ]);
-            }
-
-            // 2. Enforce active status for Company Employees
-            if ($user->user_type === UserType::CompanyUser) {
-                $employee = $user->companyEmployee;
-                if (! $employee || $employee->employment_status !== EmploymentStatus::Active) {
-                    Auth::guard('web')->logout();
-                    $request->session()->invalidate();
-                    $request->session()->regenerateToken();
-
-                    throw ValidationException::withMessages([
-                        'email' => 'Your employee account is not active.',
-                    ]);
-                }
-
-                // Log First Login if not already logged
-                $hasLoggedIn = $employee->activities()->where('event', 'First Login')->exists();
-                if (! $hasLoggedIn) {
-                    app(CompanyEmployeeInvitationService::class)->logActivity(
-                        $employee,
-                        'First Login',
-                        'Employee performed their first login.'
-                    );
-                }
-            }
-
-            $request->session()->regenerate();
-
-            if ($user->hasRole('Sales Representative') || $user->roles()->where('name', 'Sales Representative')->exists()) {
-                return redirect()->intended(route('company.crm.overview'));
-            }
-
-            if (! $user->can('view executive dashboard') && $user->user_type === UserType::CompanyUser) {
-                return redirect()->intended(route('company.crm.overview'));
-            }
-
-            return redirect()->intended(route('company.dashboard'));
+        if (! $user || ! $provider->validateCredentials($user, $credentials)) {
+            return back()->withErrors([
+                'email' => 'The provided credentials do not match our records.',
+            ])->onlyInput('email');
         }
 
-        return back()->withErrors([
-            'email' => 'The provided credentials do not match our records.',
-        ])->onlyInput('email');
+        $signIn->assertMayEnter($user);
+
+        $remember = $request->boolean('remember');
+
+        if ($twoFactor->isEnabled($user)) {
+            $request->session()->regenerate();
+            $request->session()->put('company_2fa', [
+                'user_id' => $user->id,
+                'remember' => $remember,
+                'expires_at' => now()->addMinutes(10)->timestamp,
+            ]);
+
+            return redirect()->route('company.two-factor.challenge');
+        }
+
+        return $signIn->complete($request, $user, $remember);
     }
 
     public function destroy(Request $request)

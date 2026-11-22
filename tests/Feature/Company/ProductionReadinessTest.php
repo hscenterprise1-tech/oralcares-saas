@@ -195,7 +195,6 @@ it('leaves no company auth page whose form has nowhere to post', function () {
         'company/magic-link',
         'company/otp-verify',
         'company/pin-verify',
-        'company/two-factor-challenge',
         'company/invite-user',
         'company/accept-invitation',
         'company/lock-screen',
@@ -215,8 +214,8 @@ it('stops calling the removed auth routes deliberately public', function () {
 
     preg_match("/PUBLIC_PATTERN = '([^']+)'/", $source, $matches);
 
+    /* `two-factor-challenge` is public again on purpose: it has a backend now, see CompanyTwoFactorTest. */
     expect($matches[1] ?? '')->not->toContain('magic-link')
-        ->and($matches[1] ?? '')->not->toContain('two-factor-challenge')
         ->and($matches[1] ?? '')->not->toContain('accept-invitation');
 });
 
