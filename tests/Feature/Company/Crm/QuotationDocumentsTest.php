@@ -8,6 +8,7 @@ use App\Models\Lead;
 use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\User;
+use App\OrganizationRole;
 use App\QuotationStatus;
 use App\Services\LeadWorkspaceService;
 use App\UserType;
@@ -184,10 +185,14 @@ it('snapshots the GST breakdown and seller/buyer GSTIN onto the tax invoice at g
         ->and($invoice->tax_type)->toBe('igst')
         ->and((float) $invoice->igst_amount)->toBe(18000.0)
         ->and((float) $invoice->final_amount)->toBe(118000.0)
-        ->and($invoice->invoice_number)->toBe('INV-'.now()->year.'-5001');
+        /* A consecutive serial per financial year, not derived from the quotation number. */
+        ->and($invoice->invoice_number)->toMatch('/^INV-\d{4}-00001$/');
 });
 
-it('derives the invoice number by removing only the literal QT- prefix, not any leading Q/T/- characters', function () {
+it('falls back to the quotation number, removing only the literal QT- prefix, when there is no provider organisation', function () {
+    /* The fallback only applies without a seller organisation to number for. */
+    $this->seller->update(['role' => OrganizationRole::Customer]);
+
     $lead = Lead::factory()->create(['organization_id' => $this->seller->id]);
 
     $quotation = CompanyQuotation::factory()->create([
@@ -240,8 +245,10 @@ it('renders the tax invoice with the correct GST breakdown once settled', functi
     $response->assertSuccessful();
 
     $html = $response->getContent();
+    $number = CommercialInvoice::where('company_quotation_id', $this->quotation->id)->value('invoice_number');
+
     expect($html)->toContain('TAX INVOICE')
-        ->and($html)->toContain('INV-'.now()->year.'-5001')
+        ->and($html)->toContain($number)
         ->and($html)->toContain('27AAAAA0000A1Z5')
         ->and($html)->toContain('29BBBBB1111B2Z6')
         ->and($html)->toContain('IGST @ 18%')

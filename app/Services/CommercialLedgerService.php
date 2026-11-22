@@ -10,6 +10,7 @@ use App\Models\CompanyQuotation;
 use App\Models\Organization;
 use App\Models\Payment;
 use App\QuotationStatus;
+use App\Services\Numbering\CompanyInvoiceNumbers;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -130,6 +131,16 @@ class CommercialLedgerService
             $seller = Organization::provider();
 
             /*
+             * The number is allocated once. This runs again whenever a payment
+             * is booked, and the invoice is keyed on its quotation, so a re-run
+             * must keep the number it has rather than burn a new one from the
+             * sequence and renumber a document the customer already holds.
+             */
+            $existing = CommercialInvoice::where('company_quotation_id', $quotation->id)->first();
+            $invoiceNumber = $existing?->invoice_number
+                ?? ($seller ? app(CompanyInvoiceNumbers::class)->next($seller) : $this->invoiceNumberFor($quotation));
+
+            /*
              * A tax invoice snapshots the GST facts at the moment it is
              * raised — the quotation already carries the canonical
              * calculation (`GstCalculationService`, applied once at creation
@@ -141,7 +152,7 @@ class CommercialLedgerService
                 ['company_quotation_id' => $quotation->id],
                 [
                     'clinic_id' => $this->resolveClinicIdForQuotation($quotation),
-                    'invoice_number' => $this->invoiceNumberFor($quotation),
+                    'invoice_number' => $invoiceNumber,
                     'status' => 'paid',
                     'amount' => $quotation->subtotal,
                     'tax_amount' => $quotation->tax,

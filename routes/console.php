@@ -105,6 +105,14 @@ Schedule::job(new RecalculateStaleLeadScoresJob)->dailyAt('01:00')->withoutOverl
 Schedule::command('cs:snapshots:refresh')->dailyAt('02:00')->withoutOverlapping();
 
 /*
+ * Subscription lifecycle: expire lapsed terms, raise the next term's invoice,
+ * send renewal reminders. Before the 02:00 snapshot refresh so the account
+ * health it computes already reflects the expiry. Idempotent and catch-up
+ * safe, see SubscriptionLifecycleService.
+ */
+Schedule::command('subscriptions:sync-lifecycle')->dailyAt('01:45')->withoutOverlapping();
+
+/*
  * MRR, once a month, on the last day.
  *
  * Recorded rather than recomputed: this row is what Revenue's growth figure and
