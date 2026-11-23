@@ -1,0 +1,174 @@
+<?php
+
+namespace App\Services\Finance;
+
+use App\Models\CommercialInvoice;
+use App\Models\CommercialPayment;
+use App\Models\Organization;
+use App\Models\User;
+use App\Services\Numbering\CompanyInvoiceNumbers;
+use App\Services\Security\SecurityAudit;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * Handing money back, and correcting an invoice.
+ *
+ * A refund and a credit note are different acts. A refund moves money out and is
+ * limited by what the customer has actually paid on the invoice. A credit note
+ * is a tax document that reduces what the invoice is worth, is limited by what
+ * is left of its value, and moves nothing — whether a refund follows is a
+ * separate decision. Neither can exceed its limit, both are serialised on the
+ * invoice row so two people cannot both spend the same rupees, and both are
+ * written to the audit trail with who and why.
+ */
+class CommercialReversalService
+{
+    public const TOLERANCE = 0.01;
+
+    /** @var list<string> */
+    public const REFUND_METHODS = ['bank_transfer', 'upi', 'cash', 'cheque', 'manually_recorded'];
+
+    public function __construct(
+        protected CompanyInvoiceNumbers $numbers,
+        protected SecurityAudit $audit,
+    ) {}
+
+    /**
+     * What the customer has paid on this invoice, less what has gone back.
+     */
+    public function netPaid(CommercialInvoice $invoice): float
+    {
+        return round((float) $invoice->payments()->sum(CommercialPayment::netExpression()), 2);
+    }
+
+    /**
+     * What is left of the invoice's value after credit notes.
+     */
+    public function creditable(CommercialInvoice $invoice): float
+    {
+        $credited = (float) $invoice->payments()->where('payment_type', CommercialPayment::TYPE_CREDIT_NOTE)->sum('amount');
+
+        return round(max(0.0, (float) $invoice->final_amount - $credited), 2);
+    }
+
+    public function refund(CommercialInvoice $invoice, float $amount, string $reason, string $method, ?string $reference, User $actor): CommercialPayment
+    {
+        $this->assertReason($reason);
+
+        if (! in_array($method, self::REFUND_METHODS, true)) {
+            throw new InvalidArgumentException('Choose how the money was returned.');
+        }
+
+        return DB::transaction(function () use ($invoice, $amount, $reason, $method, $reference, $actor) {
+            $locked = CommercialInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            $paid = $this->netPaid($locked);
+
+            $this->assertAmount($amount, $paid, 'paid on this invoice and not yet returned');
+
+            $refund = CommercialPayment::create([
+                'clinic_id' => $locked->clinic_id,
+                'commercial_invoice_id' => $locked->id,
+                'amount' => $amount,
+                'payment_method' => $method,
+                'payment_type' => CommercialPayment::TYPE_REFUND,
+                'transaction_reference' => $reference,
+                'reason' => $reason,
+                'recorded_by' => $actor->id,
+                'paid_at' => now(),
+            ]);
+
+            $this->settleStatus($locked);
+
+            $this->audit->record('finance.refund_recorded', $locked, [
+                'amount' => $amount,
+                'method' => $method,
+                'reason' => $reason,
+                'net_paid_after' => round($paid - $amount, 2),
+            ]);
+
+            return $refund;
+        });
+    }
+
+    public function creditNote(CommercialInvoice $invoice, float $amount, string $reason, User $actor): CommercialPayment
+    {
+        $this->assertReason($reason);
+
+        $provider = Organization::provider()
+            ?? throw new InvalidArgumentException('There is no provider organisation to issue a credit note number for.');
+
+        return DB::transaction(function () use ($invoice, $amount, $reason, $actor, $provider) {
+            $locked = CommercialInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            $creditable = $this->creditable($locked);
+
+            $this->assertAmount($amount, $creditable, 'left on this invoice to credit');
+
+            $note = CommercialPayment::create([
+                'clinic_id' => $locked->clinic_id,
+                'commercial_invoice_id' => $locked->id,
+                'amount' => $amount,
+                'payment_method' => CommercialPayment::TYPE_CREDIT_NOTE,
+                'payment_type' => CommercialPayment::TYPE_CREDIT_NOTE,
+                'reason' => $reason,
+                'recorded_by' => $actor->id,
+                'document_number' => $this->numbers->nextCreditNote($provider),
+                'paid_at' => now(),
+            ]);
+
+            $this->settleStatus($locked);
+
+            $this->audit->record('finance.credit_note_issued', $locked, [
+                'amount' => $amount,
+                'credit_note' => $note->document_number,
+                'reason' => $reason,
+                'creditable_after' => round($creditable - $amount, 2),
+            ]);
+
+            return $note;
+        });
+    }
+
+    /**
+     * Bring the invoice status in line with what has happened to it.
+     *
+     * Only a paid-up invoice moves: an unpaid one is still owed, and a credit
+     * note against it does not turn it into anything else.
+     */
+    private function settleStatus(CommercialInvoice $invoice): void
+    {
+        if (! in_array($invoice->status, ['paid', 'partially_refunded', 'refunded', 'credited'], true)) {
+            return;
+        }
+
+        $refunded = (float) $invoice->payments()->where('payment_type', CommercialPayment::TYPE_REFUND)->sum('amount');
+        $creditable = $this->creditable($invoice);
+
+        $status = match (true) {
+            $creditable <= self::TOLERANCE => 'credited',
+            $refunded <= self::TOLERANCE => 'paid',
+            $this->netPaid($invoice) <= self::TOLERANCE => 'refunded',
+            default => 'partially_refunded',
+        };
+
+        $invoice->update(['status' => $status]);
+    }
+
+    private function assertReason(string $reason): void
+    {
+        if (mb_strlen(trim($reason)) < 5) {
+            throw new InvalidArgumentException('Say why, in a few words. It is kept on the record.');
+        }
+    }
+
+    private function assertAmount(float $amount, float $limit, string $what): void
+    {
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('The amount has to be more than zero.');
+        }
+
+        if ($amount > $limit + self::TOLERANCE) {
+            throw new InvalidArgumentException('Only ₹'.number_format($limit, 2).' is '.$what.'.');
+        }
+    }
+}

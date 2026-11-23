@@ -16,12 +16,15 @@ use App\QuotationStatus;
 use App\Services\CommercialLedgerService;
 use App\Services\CRM\CommercialPageService;
 use App\Services\LeadWorkspaceService;
+use App\Services\Payments\Gateways\GatewayException;
+use App\Services\Payments\OnlinePaymentService;
 use App\Services\QuotationApprovalService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use InvalidArgumentException;
 
 class QuotationController extends Controller
 {
@@ -166,7 +169,7 @@ class QuotationController extends Controller
                 $items,
                 $request->user()
             );
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['items' => $e->getMessage()])->withInput();
         }
 
@@ -244,7 +247,7 @@ class QuotationController extends Controller
 
             try {
                 $this->workspaceService->saveItemsAndCalculateTotals($quotation, $validated['items']);
-            } catch (\InvalidArgumentException $e) {
+            } catch (InvalidArgumentException $e) {
                 return back()->withErrors(['items' => $e->getMessage()]);
             }
         }
@@ -304,7 +307,7 @@ class QuotationController extends Controller
                 $validated,
                 $request->user()
             );
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['quotation' => $e->getMessage()]);
         }
 
@@ -320,11 +323,33 @@ class QuotationController extends Controller
 
         try {
             $result = $this->workspaceService->sendQuotation($quotation, [], $request->user());
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['quotation' => $e->getMessage()]);
         }
 
         return back()->with('success', $result['message']);
+    }
+
+    /**
+     * Send the client the link again, by both channels.
+     *
+     * Only while the quotation is out with the client: a draft has not been
+     * sent, and one that was approved, rejected or has expired is no longer
+     * something to chase.
+     */
+    public function resend(Request $request, CompanyQuotation $quotation)
+    {
+        Gate::authorize('update', $quotation);
+
+        if (! in_array($quotation->status, [QuotationStatus::Sent, QuotationStatus::Negotiation], true)) {
+            return back()->withErrors(['quotation' => 'Only a quotation that is out with the client can be sent again.']);
+        }
+
+        $delivery = $this->workspaceService->deliverQuotation($quotation, $request->user(), resend: true);
+
+        return back()->with('success', 'Quotation re-sent. '.collect($delivery)->only(['whatsapp', 'email'])
+            ->map(fn ($outcome, $channel) => ucfirst($channel).': '.$outcome['status'].($outcome['detail'] ? " ({$outcome['detail']})" : ''))
+            ->implode('. ').'.');
     }
 
     /**
@@ -386,6 +411,26 @@ class QuotationController extends Controller
     }
 
     /**
+     * Raise a payment link for what is still owed, so the customer can pay online.
+     *
+     * Takes the same authority as recording a payment by hand — it is the same
+     * act, with the gateway as the cashier. The link becomes a pending payment
+     * and the provider's callback settles it; nothing is booked from here.
+     */
+    public function paymentLink(Request $request, CompanyQuotation $quotation, OnlinePaymentService $online)
+    {
+        Gate::authorize('recordPayment', $quotation);
+
+        try {
+            $payment = $online->createLink($quotation, $request->user());
+        } catch (InvalidArgumentException|GatewayException $e) {
+            return back()->withErrors(['payment' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Payment link ready: '.$payment->metadata['link_url']);
+    }
+
+    /**
      * Set the headline discount.
      *
      * Gated on `manage-quotations` through the policy's `update` — pricing a
@@ -408,7 +453,7 @@ class QuotationController extends Controller
                 (float) $validated['discount_value'],
                 $request->user(),
             );
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['discount' => $e->getMessage()]);
         }
 
@@ -433,7 +478,7 @@ class QuotationController extends Controller
 
         try {
             $approved = $this->workspaceService->approveQuotation($quotation, $request->user(), $validated['notes'] ?? null);
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['quotation' => $e->getMessage()]);
         }
 
@@ -454,7 +499,7 @@ class QuotationController extends Controller
 
         try {
             $rejected = $this->workspaceService->rejectQuotation($quotation, $validated['reason'], $request->user());
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['quotation' => $e->getMessage()]);
         }
 
@@ -499,7 +544,7 @@ class QuotationController extends Controller
 
         try {
             $quotation = $this->workspaceService->issueProforma($quotation, $request->user());
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['proforma' => $e->getMessage()]);
         }
 

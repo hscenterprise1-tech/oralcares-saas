@@ -69,6 +69,13 @@ export default function ContactShow({ contact, activities = [], tags = [] }: Sho
     { icon: Building2, label: 'Organisation', value: contact.organization },
     { icon: MapPin, label: 'City', value: contact.city },
     { icon: Clock, label: 'First added', value: formatDate(contact.created_at) },
+    {
+      icon: Clock,
+      label: 'Consent',
+      value: contact.consent_source
+        ? `${contact.consent_source} · ${formatDate(contact.consent_recorded_at ?? contact.created_at)}`
+        : 'Not recorded',
+    },
   ].filter((f) => f.value);
 
   return (

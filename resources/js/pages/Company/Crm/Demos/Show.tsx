@@ -36,6 +36,8 @@ interface Demo {
   location: string | null;
   agenda: string | null;
   outcome: string | null;
+  client_rating?: string | null;
+  client_rated_at?: string | null;
   notes: string | null;
   cancellation_reason: string | null;
   cancelled_at: string | null;
@@ -49,6 +51,12 @@ interface Demo {
   } | null;
   presenter?: { id: number; name: string } | null;
 }
+
+const CLIENT_RATING: Record<string, string> = {
+  excellent: 'Excellent',
+  good: 'Good',
+  needs_improvement: 'Needs improvement',
+};
 
 /** A stored timestamp is not something to show a person. */
 const appointmentTime = (value: string): string => {
@@ -214,6 +222,18 @@ export default function DemoShow({ demo }: { demo: Demo }) {
             <div className="mb-4">
               <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Outcome</p>
               <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">{demo.outcome}</p>
+            </div>
+          )}
+
+          {/* The client's own answer to the WhatsApp message after the demo, as opposed to the rep's notes. */}
+          {status === 'completed' && (
+            <div className="mb-4">
+              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Client rating</p>
+              <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">
+                {demo.client_rating
+                  ? `${CLIENT_RATING[demo.client_rating] ?? demo.client_rating}${demo.client_rated_at ? ` · ${appointmentTime(demo.client_rated_at)}` : ''}`
+                  : 'Not answered yet'}
+              </p>
             </div>
           )}
 

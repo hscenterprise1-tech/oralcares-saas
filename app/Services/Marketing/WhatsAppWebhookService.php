@@ -5,6 +5,7 @@ namespace App\Services\Marketing;
 use App\Models\MarketingCampaignRecipient;
 use App\Models\MarketingWhatsAppAccount;
 use App\Models\MarketingWhatsAppWebhookEvent;
+use App\Services\CRM\DemoFeedbackService;
 use Illuminate\Support\Facades\Log;
 
 class WhatsAppWebhookService
@@ -148,6 +149,11 @@ class WhatsAppWebhookService
                                 ->latest()
                                 ->first()
                                 ?->markReplied();
+                        }
+
+                        // A tap on the demo feedback buttons belongs to the CRM's demo, not to a campaign.
+                        if ($messageRecord && ! empty($evt['button_id'])) {
+                            app(DemoFeedbackService::class)->recordFromButton($evt['button_id'], $evt['phone'] ?? null);
                         }
 
                         // Dispatch Automation Trigger Events

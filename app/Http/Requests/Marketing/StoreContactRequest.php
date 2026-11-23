@@ -22,6 +22,7 @@ class StoreContactRequest extends FormRequest
             'organization' => 'nullable|string|max:255',
             'city' => 'nullable|string|max:255',
             'marketing_status' => 'nullable|string|in:active,opted_out,suppressed',
+            'consent_confirmed' => 'nullable|boolean',
             'tags' => 'nullable|array',
             'tags.*' => 'string|max:100',
         ];

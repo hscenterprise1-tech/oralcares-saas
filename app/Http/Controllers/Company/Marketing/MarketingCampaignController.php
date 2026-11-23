@@ -14,7 +14,9 @@ use App\Services\Marketing\Analytics\CampaignAnalyticsService;
 use App\Services\Marketing\AudienceQueryService;
 use App\Services\Marketing\MarketingSettingsService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -185,8 +187,25 @@ class MarketingCampaignController extends Controller
             'audience_id' => 'required|exists:marketing_audiences,id',
             'template_id' => 'required|exists:marketing_whatsapp_templates,id',
             'variable_mapping' => 'nullable|array',
-            'action' => 'required|in:save_draft,launch',
+            'action' => 'required|in:save_draft,launch,schedule',
+            'scheduled_at' => 'nullable|required_if:action,schedule|date',
         ]);
+
+        $scheduledAt = null;
+
+        if ($validated['action'] === 'schedule') {
+            /*
+             * The picker sends a wall-clock time with no zone, and the server runs
+             * in UTC. It means the organisation's own clock — the one quiet hours
+             * are written in — so it is read there, then stored as an instant.
+             */
+            $zone = app(MarketingSettingsService::class)->businessTimezone($orgId);
+            $scheduledAt = Carbon::parse($validated['scheduled_at'], $zone)->utc();
+
+            if ($scheduledAt->lt(now()->addMinutes(9))) {
+                throw ValidationException::withMessages(['scheduled_at' => 'Pick a time at least 10 minutes from now.']);
+            }
+        }
 
         // Tenant Security Check
         $account = MarketingWhatsAppAccount::query()
@@ -208,7 +227,8 @@ class MarketingCampaignController extends Controller
             'template_id' => $template->id,
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
-            'status' => 'draft',
+            'status' => $scheduledAt ? 'scheduled' : 'draft',
+            'scheduled_at' => $scheduledAt,
             'variable_mapping' => $validated['variable_mapping'] ?? [],
             'created_by_user_id' => $user?->id,
         ]);
@@ -218,6 +238,11 @@ class MarketingCampaignController extends Controller
 
             return redirect()->route('company.marketing.campaigns.show', $campaign->id)
                 ->with('success', 'Campaign launch queued — recipients are being prepared.');
+        }
+
+        if ($scheduledAt) {
+            return redirect()->route('company.marketing.campaigns.show', $campaign->id)
+                ->with('success', 'Campaign scheduled for '.$scheduledAt->copy()->setTimezone($zone)->format('d M Y, g:i A').'.');
         }
 
         return redirect()->route('company.marketing.campaigns.index')

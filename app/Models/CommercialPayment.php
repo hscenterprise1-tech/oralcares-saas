@@ -2,11 +2,20 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Expression;
+use Illuminate\Support\Facades\DB;
 
 class CommercialPayment extends Model
 {
+    /** Money handed back to the customer. */
+    public const TYPE_REFUND = 'refund';
+
+    /** A tax document that reduces what an invoice is worth. It moves no money. */
+    public const TYPE_CREDIT_NOTE = 'credit_note';
+
     protected $fillable = [
         'clinic_id',
         'commercial_invoice_id',
@@ -15,9 +24,31 @@ class CommercialPayment extends Model
         'payment_method',
         'payment_type',
         'transaction_reference',
+        'reason',
+        'recorded_by',
         'receipt_number',
+        'document_number',
         'paid_at',
     ];
+
+    /**
+     * What to sum to get money actually collected.
+     *
+     * Every row used to be an inflow, so each report summed `amount`. Once a
+     * refund can be recorded that overstates collections by every rupee handed
+     * back, and a credit note — which moves no money — would add itself on top.
+     * Inflows count, refunds subtract, credit notes are neither.
+     */
+    public static function netExpression(): Expression
+    {
+        return DB::raw("CASE payment_type WHEN 'refund' THEN -amount WHEN 'credit_note' THEN 0 ELSE amount END");
+    }
+
+    /** Money coming in: everything except a reversal. */
+    public function scopeInflows(Builder $query): Builder
+    {
+        return $query->whereNotIn('payment_type', [self::TYPE_REFUND, self::TYPE_CREDIT_NOTE]);
+    }
 
     protected function casts(): array
     {

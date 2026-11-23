@@ -10,10 +10,12 @@ use App\Models\MarketingContactImport;
 use App\Models\MarketingTag;
 use App\Services\Marketing\ContactWorkspaceCounts;
 use App\Services\Marketing\PhoneNormalizer;
+use App\Services\Security\SecurityAudit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MarketingContactController extends Controller
 {
@@ -196,6 +198,67 @@ class MarketingContactController extends Controller
     }
 
     /**
+     * Download the contacts matching the current filters as a CSV.
+     *
+     * A contact list is the most sensitive thing this module holds, so every
+     * download is written to the audit trail, and any cell a spreadsheet
+     * could run as a formula is neutralised.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $user = $request->user();
+        $orgId = $user?->organization_id;
+        $timezone = $user?->organization?->timezone ?: MarketingContact::BUSINESS_TIMEZONE;
+
+        $query = MarketingContact::query()
+            ->with('tags:id,name')
+            ->when($orgId, fn ($q) => $q->where('marketing_contacts.organization_id', $orgId))
+            ->search($request->input('search'))
+            ->filterStatus($request->input('status'))
+            ->filterCity($request->input('city'))
+            ->filterState($request->input('state'))
+            ->filterArea($request->input('area'))
+            ->filterTags($request->input('tags'))
+            ->filterImportBatch($request->input('import_batch'))
+            ->filterOrganization($request->input('organization'))
+            ->filterImportedBetween($request->input('imported_from'), $request->input('imported_to'), $timezone)
+            ->orderBy('marketing_contacts.id');
+
+        app(SecurityAudit::class)->record('marketing.contacts_exported', null, [
+            'organization_id' => $orgId,
+            'filters' => array_filter($request->only(['search', 'status', 'city', 'state', 'area', 'tags', 'import_batch', 'organization', 'imported_from', 'imported_to'])),
+            'rows' => (clone $query)->count(),
+        ]);
+
+        $safe = fn (mixed $value): string => preg_match('/^[=+\-@\t\r]/', (string) $value) ? "'".$value : (string) $value;
+
+        return response()->streamDownload(function () use ($query, $safe) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Name', 'Phone', 'Organization', 'City', 'State', 'Area', 'Status', 'Tags', 'Consent', 'Consent recorded', 'Added']);
+
+            $query->chunkById(500, function ($contacts) use ($out, $safe) {
+                foreach ($contacts as $contact) {
+                    fputcsv($out, array_map($safe, [
+                        $contact->name,
+                        $contact->phone,
+                        $contact->organization,
+                        $contact->city,
+                        $contact->state,
+                        $contact->area,
+                        $contact->marketing_status,
+                        $contact->tags->pluck('name')->implode(', '),
+                        $contact->consent_source ?? 'Not recorded',
+                        $contact->consent_recorded_at?->toDateTimeString(),
+                        $contact->created_at?->toDateTimeString(),
+                    ]));
+                }
+            }, 'marketing_contacts.id', 'id');
+
+            fclose($out);
+        }, 'marketing-contacts-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    /**
      * Store new Marketing Contact.
      */
     public function store(StoreContactRequest $request)
@@ -214,6 +277,9 @@ class MarketingContactController extends Controller
             'organization' => ! empty($validated['organization']) ? trim($validated['organization']) : null,
             'city' => ! empty($validated['city']) ? trim($validated['city']) : null,
             'marketing_status' => $validated['marketing_status'] ?? 'active',
+            'consent_source' => ! empty($validated['consent_confirmed']) ? 'Added by hand' : null,
+            'consent_recorded_at' => ! empty($validated['consent_confirmed']) ? now() : null,
+            'consent_recorded_by' => ! empty($validated['consent_confirmed']) ? $user?->id : null,
             'created_by_user_id' => $user?->id,
         ]);
 

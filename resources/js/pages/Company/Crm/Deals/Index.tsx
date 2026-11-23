@@ -316,6 +316,7 @@ const HIGH_VALUE_FLOOR = 100000;
 const ATTENTION: { value: string; label: string; key: string; on: unknown }[] = [
   { value: 'stalled_only', label: 'Stalled', key: 'stalled_only', on: '1' },
   { value: 'unassigned_only', label: 'No owner', key: 'unassigned_only', on: '1' },
+  { value: 'missing_address', label: 'No address', key: 'missing_address', on: '1' },
   { value: 'overdue_only', label: 'Overdue follow-up', key: 'overdue_only', on: '1' },
   { value: 'value_min', label: 'High value', key: 'value_min', on: HIGH_VALUE_FLOOR },
 ];

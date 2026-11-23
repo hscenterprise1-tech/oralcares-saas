@@ -134,7 +134,7 @@ class DealController extends Controller
             'city', 'state', 'assigned_user_id', 'sort', 'direction',
             'overdue_only', 'stalled_only', 'unassigned_only', 'hot_only',
             // Deep-link targets for the Overview's attention rows.
-            'missing_value', 'value_min', 'mine_only',
+            'missing_value', 'missing_address', 'value_min', 'mine_only',
             'created_from', 'created_to',
             // Team, ageing, commercial state and silence.
             'assigned_team_id', 'stage_age_min', 'trial', 'quotation', 'payment',

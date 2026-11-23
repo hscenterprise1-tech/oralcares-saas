@@ -67,6 +67,8 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [resultData, setResultData] = useState<{ imported_count: number; duplicate_count: number; invalid_count: number } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [batchName, setBatchName] = useState('');
+  const [consentConfirmed, setConsentConfirmed] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -78,6 +80,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       setFile(e.target.files[0]);
+      setBatchName(e.target.files[0].name.replace(/\.[^.]+$/, ''));
       setErrorMsg(null);
     }
   };
@@ -156,6 +159,8 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
         body: JSON.stringify({
           rows: importableRows,
           original_filename: file?.name,
+          batch_name: batchName.trim(),
+          consent_confirmed: consentConfirmed,
         }),
       });
 
@@ -349,14 +354,36 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ovs-crm-border pt-4">
+            <div className="space-y-3 border-t border-ovs-crm-border pt-4">
+              <label className="block text-xs font-medium text-ovs-secondary">
+                Batch name
+                <input
+                  type="text"
+                  value={batchName}
+                  maxLength={120}
+                  onChange={(e) => setBatchName(e.target.value)}
+                  className="mt-1 h-11 w-full rounded-md border border-ovs-crm-border bg-white px-3 text-sm"
+                />
+              </label>
+              <label className="flex items-start gap-2 text-xs text-ovs-secondary">
+                <input
+                  type="checkbox"
+                  checked={consentConfirmed}
+                  onChange={(e) => setConsentConfirmed(e.target.checked)}
+                  className="mt-0.5 h-4 w-4"
+                />
+                <span>I confirm these people agreed to receive messages from us. This is recorded against each contact.</span>
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
               <Button type="button" size="sm" onClick={() => setStep('upload')}>
                 Back
               </Button>
               <Button
                 type="button"
                 size="sm"
-                disabled={isProcessing || previewData.new_contacts === 0}
+                disabled={isProcessing || previewData.new_contacts === 0 || !consentConfirmed || batchName.trim() === ''}
                 onClick={handleProcess}
                 className="gap-1.5"
               >

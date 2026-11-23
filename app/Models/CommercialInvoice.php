@@ -8,6 +8,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CommercialInvoice extends Model
 {
+    /**
+     * Statuses that are no longer money someone owes us. A refunded or credited
+     * invoice was paid or cancelled out, so it must not sit in the receivables
+     * ageing as if it were outstanding.
+     *
+     * @var list<string>
+     */
+    public const NOT_RECEIVABLE = ['paid', 'cancelled', 'void', 'refunded', 'partially_refunded', 'credited'];
+
     protected $fillable = [
         'clinic_id',
         'company_subscription_id',

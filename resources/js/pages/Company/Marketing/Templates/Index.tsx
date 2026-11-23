@@ -9,15 +9,18 @@ import {
   CrmStatusPill,
   CrmButton,
   CrmSelect,
+  useCrmConfirm,
   type CrmStatusTone,
 } from '@/pages/Company/design';
 import {
   CheckCircle2,
   FileText,
   Info,
+  Plus,
   RefreshCw,
   Settings,
 } from 'lucide-react';
+import { EMPTY_TEMPLATE, TemplateFormModal } from './TemplateFormModal';
 
 interface WhatsAppAccount {
   id: number;
@@ -45,10 +48,21 @@ interface PaginatedData<T> {
   total: number;
 }
 
+interface CrmRequirement {
+  key: string;
+  label: string;
+  purpose: string;
+  /** `missing` is ours; every other value is what Meta says. */
+  status: string;
+}
+
 interface IndexProps {
   templates: PaginatedData<TemplateItem>;
   accounts: WhatsAppAccount[];
   selectedAccountId: number | null;
+  crmRequirements?: CrmRequirement[];
+  categories?: string[];
+  can?: { manage: boolean };
 }
 
 /** What Meta says about a template → the pill tone that means the same. */
@@ -58,6 +72,7 @@ const TEMPLATE_TONE: Record<string, CrmStatusTone> = {
   approved: 'good',
   rejected: 'bad',
   paused: 'warn',
+  missing: 'bad',
 };
 
 const TEMPLATE_LABEL: Record<string, string> = {
@@ -66,12 +81,29 @@ const TEMPLATE_LABEL: Record<string, string> = {
   approved: 'Approved',
   rejected: 'Rejected by Meta',
   paused: 'Paused by Meta',
+  missing: 'Not created',
 };
 
-const humanize = (value: string) => value.replace(/_/g, ' ').replace(/w/g, (c) => c.toUpperCase());
+const humanize = (value: string) => value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-export default function TemplatesDirectory({ templates, accounts, selectedAccountId }: IndexProps) {
+export default function TemplatesDirectory({ templates, accounts, selectedAccountId, crmRequirements = [], categories = ['MARKETING', 'UTILITY'], can }: IndexProps) {
   const [selectedAccount, setSelectedAccount] = useState<number | null>(selectedAccountId);
+  const [creating, setCreating] = useState(false);
+  const { confirm, dialog } = useCrmConfirm();
+
+  const createRequirement = (key: string) => {
+    if (!selectedAccount) return;
+    router.post(route('company.marketing.templates.requirements.store', key), { whatsapp_account_id: selectedAccount }, { preserveScroll: true });
+  };
+
+  const removeTemplate = (template: TemplateItem) =>
+    confirm({
+      title: `Remove ${template.name}?`,
+      description: 'It is deleted at Meta too, in every language. Campaigns and automations that use it will stop working.',
+      confirmLabel: 'Remove template',
+      destructive: true,
+      onConfirm: () => router.delete(route('company.marketing.templates.destroy', template.id), { preserveScroll: true }),
+    });
 
   const syncForm = useForm({
     whatsapp_account_id: selectedAccount || '',
@@ -119,7 +151,6 @@ export default function TemplatesDirectory({ templates, accounts, selectedAccoun
               ))}
             </CrmSelect>
             <CrmButton
-              tone="primary"
               icon={RefreshCw}
               onClick={handleSync}
               loading={syncForm.processing}
@@ -127,6 +158,11 @@ export default function TemplatesDirectory({ templates, accounts, selectedAccoun
             >
               Sync from Meta
             </CrmButton>
+            {can?.manage && (
+              <CrmButton tone="primary" icon={Plus} onClick={() => setCreating(true)} disabled={!selectedAccount}>
+                New template
+              </CrmButton>
+            )}
           </>
         }
       />
@@ -158,15 +194,50 @@ export default function TemplatesDirectory({ templates, accounts, selectedAccoun
         <div className="flex flex-wrap items-start gap-3">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
           <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-ovs-crm-text-secondary">
-            Templates are written and approved inside Meta&rsquo;s WhatsApp Manager, not here — this
-            page mirrors what Meta says about them. Only an approved template can open a conversation;
+            Write a template here and it goes to Meta for review; its status below is Meta&rsquo;s
+            answer, not a setting in this app. Only an approved template can open a conversation;
             free text is allowed only within 24 hours of someone messaging you first.
           </p>
         </div>
       </CrmCard>
 
+      {/*
+        * The templates the CRM sends by exact name. A missing one fails quietly —
+        * the demo reminder is logged and never sent — so it is shown here, with
+        * the button that creates it from the recommended wording.
+        */}
+      {selectedAccount && crmRequirements.length > 0 && (
+        <CrmSection
+          step={1}
+          title="Needed by the CRM"
+          description="Demo reminders, the daily agenda, feedback requests and quotations send these by name."
+          className="mb-4"
+        >
+          <ul className="divide-y divide-ovs-crm-border">
+            {crmRequirements.map((requirement) => (
+              <li key={requirement.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                <div className="min-w-[200px] flex-1">
+                  <p className="text-[13px] font-medium text-ovs-crm-text-primary">{requirement.label}</p>
+                  <p className="text-[11.5px] text-ovs-crm-text-muted">
+                    <code>{requirement.key}</code> — {requirement.purpose}
+                  </p>
+                </div>
+                <CrmStatusPill tone={TEMPLATE_TONE[requirement.status] ?? 'neutral'}>
+                  {TEMPLATE_LABEL[requirement.status] ?? requirement.status}
+                </CrmStatusPill>
+                {requirement.status === 'missing' && can?.manage && (
+                  <CrmButton size="sm" tone="secondary" onClick={() => createRequirement(requirement.key)}>
+                    Create
+                  </CrmButton>
+                )}
+              </li>
+            ))}
+          </ul>
+        </CrmSection>
+      )}
+
       <CrmSection
-        step={1}
+        step={2}
         title="All templates"
         description={`${templates.total} template${templates.total === 1 ? '' : 's'}`}
       >
@@ -207,6 +278,18 @@ export default function TemplatesDirectory({ templates, accounts, selectedAccoun
                   </CrmStatusPill>
                 </div>
 
+                {can?.manage && (
+                  <div className="-mt-1 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => removeTemplate(template)}
+                      className="text-[11.5px] text-ovs-crm-text-muted hover:text-ovs-crm-danger"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+
                 <p className="line-clamp-4 whitespace-pre-wrap rounded-[14px] bg-white p-3 text-[13px] leading-relaxed text-ovs-crm-text-secondary">
                   {template.body}
                 </p>
@@ -223,6 +306,15 @@ export default function TemplatesDirectory({ templates, accounts, selectedAccoun
           </div>
         )}
       </CrmSection>
+
+      <TemplateFormModal
+        open={creating}
+        accountId={selectedAccount}
+        categories={categories}
+        draft={EMPTY_TEMPLATE}
+        onClose={() => setCreating(false)}
+      />
+      {dialog}
     </MarketingShell>
   );
 }

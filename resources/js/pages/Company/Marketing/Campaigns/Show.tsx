@@ -57,6 +57,7 @@ interface CampaignDetail {
   description: string | null;
   status: 'draft' | 'scheduled' | 'preparing' | 'sending' | 'paused' | 'completed' | 'cancelled' | 'failed';
   created_at: string;
+  scheduled_at?: string | null;
   started_at: string | null;
   completed_at: string | null;
   whatsapp_account?: { verified_name: string; display_phone_number: string };
@@ -378,6 +379,11 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
                   {[campaign.audience?.name, campaign.template?.name].filter(Boolean).join(' · ') ||
                     'No audience or template'}
                 </p>
+                {campaign.status === 'scheduled' && campaign.scheduled_at && (
+                  <p className="mt-1 text-[12px] font-medium text-ovs-crm-text-secondary">
+                    Goes out {new Date(campaign.scheduled_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                  </p>
+                )}
               </div>
               <CrmStatusPill tone={CAMPAIGN_TONE[campaign.status] ?? 'neutral'}>
                 {humanize(campaign.status)}

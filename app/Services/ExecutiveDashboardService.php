@@ -76,14 +76,16 @@ class ExecutiveDashboardService
 
         return [
             'userName' => $userName,
-            'headlineStatus' => 'Active Operations • System Health Nominal',
+            /* Two counts that were just read above, not a claim about system health nobody measured. */
+            'headlineStatus' => "{$activeClinicsCount} active clinics • {$pendingApprovalsCount} pending approvals",
             'businessHealth' => $healthStatus,
             'todaysMission' => $missions,
             'expectedImpact' => [
                 ['id' => 'i1', 'label' => 'Clinics Active', 'value' => (string) $activeClinicsCount, 'isPositive' => true],
                 ['id' => 'i2', 'label' => 'Pending Approvals', 'value' => (string) $pendingApprovalsCount, 'isPositive' => false],
             ],
-            'aiConfidence' => 98,
+            /* Nothing measures an AI confidence, so there is no figure to show. */
+            'aiConfidence' => null,
             'todaysFocus' => 'Renewals & Pipeline Expansion',
             'riskLevel' => $riskLevel,
         ];

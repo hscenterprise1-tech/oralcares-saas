@@ -248,6 +248,21 @@ class DealsQueryService
          * CrmMetricsService::attention() exactly — a count that does not agree
          * with the list it opens is worse than no count at all.
          */
+        /*
+         * Open deals that cannot be taken to a demo yet: the address, city and
+         * state a demo or trial now needs are not all on file. The same three
+         * fields `Lead::has_complete_address` checks, so this list and the
+         * refusal when a demo is scheduled can never disagree.
+         */
+        if ($this->truthy($filters, 'missing_address')) {
+            $query->whereIn('status', self::OPEN_STATUSES)
+                ->where(function (Builder $inner) {
+                    foreach (['address', 'city', 'state'] as $column) {
+                        $inner->orWhereNull($column)->orWhere($column, '');
+                    }
+                });
+        }
+
         if ($this->truthy($filters, 'missing_value')) {
             $query->whereIn('status', self::OPEN_STATUSES)
                 ->where(function (Builder $inner) {

@@ -170,6 +170,10 @@ function grantMarketingPermissions(User $user, array $permissions = []): User
 {
     $permissions = $permissions ?: [
         'view-marketing',
+        /* Launching, changing the contact list and deciding who may be messaged each have their own. */
+        'send-marketing-campaigns',
+        'manage-marketing-contacts',
+        'manage-marketing-compliance',
         /* Settings and the killswitch narrow further onto these two. */
         'view-marketing-settings',
         'manage-marketing-settings',

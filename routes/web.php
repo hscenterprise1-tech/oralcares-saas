@@ -66,6 +66,7 @@ use App\Http\Controllers\Clinic\WhatsAppController;
 use App\Http\Controllers\Company\Admin\AddonController;
 use App\Http\Controllers\Company\Admin\PackageController;
 use App\Http\Controllers\Company\Administration\SettingsController as CompanyAdministrationSettingsController;
+use App\Http\Controllers\Company\Calendar\CalendarController;
 use App\Http\Controllers\Company\CompanyDashboardController;
 use App\Http\Controllers\Company\Crm\CrmDashboardController;
 use App\Http\Controllers\Company\Crm\CrmDocumentController;
@@ -129,7 +130,9 @@ use App\Http\Controllers\Dev\DesignLabController;
 use App\Http\Controllers\NotificationViewController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Public\LeadIntakeController;
+use App\Http\Controllers\QuotationShareController;
 use App\Http\Controllers\Webhooks\ClinicWhatsAppWebhookController;
+use App\Http\Controllers\Webhooks\PaymentGatewayWebhookController;
 use App\Models\OnboardingProgress;
 use App\Models\Organization;
 use App\Shared\Notification\Controllers\NotificationController;
@@ -161,6 +164,16 @@ Route::post('enquiry', [LeadIntakeController::class, 'store'])
 Route::get('webhooks/whatsapp', [MarketingWhatsAppWebhookController::class, 'verify'])->name('webhooks.whatsapp.verify');
 Route::post('webhooks/whatsapp', [MarketingWhatsAppWebhookController::class, 'handle'])->name('webhooks.whatsapp.handle');
 // Clinic patient WhatsApp numbers (OralCares common and clinic-owned): a separate business context.
+/* What the client opens from the link in their email or WhatsApp: signed, expiring, no login. */
+Route::get('q/{quotation}', [QuotationShareController::class, 'show'])
+    ->middleware(['signed', 'throttle:60,1'])
+    ->name('quotations.shared');
+
+/* Money paid through a payment link. Authenticated by the provider's signature, not a session. */
+Route::post('webhooks/payments/razorpay', [PaymentGatewayWebhookController::class, 'razorpay'])
+    ->middleware('throttle:300,1')
+    ->name('webhooks.payments.razorpay');
+
 Route::get('webhooks/clinic-whatsapp', [ClinicWhatsAppWebhookController::class, 'verify'])->name('webhooks.clinic-whatsapp.verify');
 Route::post('webhooks/clinic-whatsapp', [ClinicWhatsAppWebhookController::class, 'handle'])->middleware('throttle:600,1')->name('webhooks.clinic-whatsapp.handle');
 
@@ -233,6 +246,11 @@ $companyRoutes = function () {
         Route::get('/dashboard', [CompanyDashboardController::class, 'index'])
             ->middleware('can:view executive dashboard')
             ->name('company.dashboard');
+
+        /* Demos, tasks, follow-ups, trial endings and renewals on one calendar. */
+        Route::get('/calendar', [CalendarController::class, 'index'])
+            ->middleware('can:view-tasks')
+            ->name('company.calendar');
 
         // People (HR) Module
         /*
@@ -381,6 +399,25 @@ $companyRoutes = function () {
             Route::get('/invoices', [FinanceController::class, 'invoices'])
                 ->middleware('can:view-invoices')
                 ->name('invoices.index');
+            /*
+             * Handing money back, and correcting an invoice, are not reading
+             * one. Both take `manage-refunds`, which no read permission implies,
+             * and both are limited server-side to what was paid or what is left.
+             */
+            Route::post('/invoices/{invoice}/refunds', [FinanceController::class, 'refund'])
+                ->middleware(['can:manage-refunds', 'throttle:20,1'])
+                ->name('invoices.refund');
+            Route::post('/invoices/{invoice}/credit-notes', [FinanceController::class, 'creditNote'])
+                ->middleware(['can:manage-refunds', 'throttle:20,1'])
+                ->name('invoices.credit-note');
+            Route::get('/invoices/{invoice}/credit-notes/{payment}', [FinanceController::class, 'creditNoteDocument'])
+                ->middleware('can:view-invoices')
+                ->scopeBindings()
+                ->name('invoices.credit-note.show');
+            Route::get('/invoices/{invoice}/credit-notes/{payment}/pdf', [FinanceController::class, 'creditNotePdf'])
+                ->middleware('can:view-invoices')
+                ->scopeBindings()
+                ->name('invoices.credit-note.pdf');
             Route::get('/payments', [FinanceController::class, 'payments'])
                 ->middleware('can:view-payments')
                 ->name('payments.index');
@@ -601,16 +638,22 @@ $companyRoutes = function () {
             // Import Batches — list and detail (must be before resource routes)
             Route::get('contacts/import', [MarketingContactImportController::class, 'index'])->name('contacts.import.index');
             Route::get('contacts/import/template', [MarketingContactImportController::class, 'template'])->name('contacts.import.template');
-            Route::post('contacts/import/preview', [MarketingContactImportController::class, 'preview'])->name('contacts.import.preview');
-            Route::post('contacts/import/process', [MarketingContactImportController::class, 'process'])->name('contacts.import.process');
+            Route::post('contacts/import/preview', [MarketingContactImportController::class, 'preview'])->middleware('can:manage-marketing-contacts')
+                ->name('contacts.import.preview');
+            Route::post('contacts/import/process', [MarketingContactImportController::class, 'process'])->middleware('can:manage-marketing-contacts')
+                ->name('contacts.import.process');
             Route::get('contacts/import/status/{import}', [MarketingContactImportController::class, 'status'])->name('contacts.import.status');
             Route::get('contacts/import/{import}', [MarketingContactImportController::class, 'show'])->name('contacts.import.show');
-            Route::post('contacts/bulk-tag', [MarketingContactController::class, 'bulkTag'])->name('contacts.bulk-tag');
+            Route::get('contacts/export', [MarketingContactController::class, 'export'])->middleware('can:manage-marketing-contacts')
+                ->name('contacts.export');
+            Route::post('contacts/bulk-tag',[MarketingContactController::class, 'bulkTag'])->middleware('can:manage-marketing-contacts')
+                ->name('contacts.bulk-tag');
             // Scoped to what the controller implements — a bare resource()
             // also registers create/edit, which 500 on the missing methods.
             // Contacts are created and edited through a modal on the index.
             Route::resource('contacts', MarketingContactController::class)
-                ->only(['index', 'store', 'show', 'update', 'destroy']);
+                ->only(['index', 'store', 'show', 'update', 'destroy'])
+                ->middlewareFor(['store', 'update', 'destroy'], 'can:manage-marketing-contacts');
 
             // Audiences Management
             Route::post('audiences/preview-count', [MarketingAudienceController::class, 'previewCount'])->name('audiences.preview-count');
@@ -635,6 +678,9 @@ $companyRoutes = function () {
 
             // Templates Management
             Route::get('templates', [MarketingWhatsAppTemplateController::class, 'index'])->name('templates.index');
+            Route::post('templates', [MarketingWhatsAppTemplateController::class, 'store'])->middleware('can:manage-marketing-templates')->name('templates.store');
+            Route::post('templates/requirements/{key}', [MarketingWhatsAppTemplateController::class, 'storeRequirement'])->middleware('can:manage-marketing-templates')->name('templates.requirements.store');
+            Route::delete('templates/{template}', [MarketingWhatsAppTemplateController::class, 'destroy'])->middleware('can:manage-marketing-templates')->name('templates.destroy');
             Route::post('templates/sync', [MarketingWhatsAppTemplateController::class, 'sync'])->name('templates.sync');
 
             // Instagram Content Automation (AI draft -> human approval -> auto-publish)
@@ -656,18 +702,25 @@ $companyRoutes = function () {
             // Campaigns Management
             Route::get('campaigns', [MarketingCampaignController::class, 'index'])->name('campaigns.index');
             Route::get('campaigns/create', [MarketingCampaignController::class, 'create'])->name('campaigns.create');
-            Route::post('campaigns', [MarketingCampaignController::class, 'store'])->name('campaigns.store');
+            Route::post('campaigns', [MarketingCampaignController::class, 'store'])->middleware('can:send-marketing-campaigns')
+                ->name('campaigns.store');
             Route::get('campaigns/{campaign}', [MarketingCampaignController::class, 'show'])->name('campaigns.show');
-            Route::post('campaigns/{campaign}/launch', [MarketingCampaignController::class, 'launch'])->name('campaigns.launch');
-            Route::post('campaigns/{campaign}/pause', [MarketingCampaignController::class, 'pause'])->name('campaigns.pause');
-            Route::post('campaigns/{campaign}/cancel', [MarketingCampaignController::class, 'cancel'])->name('campaigns.cancel');
-            Route::post('campaigns/{campaign}/retry-failed', [MarketingCampaignController::class, 'retryFailed'])->name('campaigns.retry-failed');
-            Route::post('campaigns/{campaign}/duplicate', [MarketingCampaignController::class, 'duplicate'])->name('campaigns.duplicate');
+            Route::post('campaigns/{campaign}/launch', [MarketingCampaignController::class, 'launch'])->middleware('can:send-marketing-campaigns')
+                ->name('campaigns.launch');
+            Route::post('campaigns/{campaign}/pause', [MarketingCampaignController::class, 'pause'])->middleware('can:send-marketing-campaigns')
+                ->name('campaigns.pause');
+            Route::post('campaigns/{campaign}/cancel', [MarketingCampaignController::class, 'cancel'])->middleware('can:send-marketing-campaigns')
+                ->name('campaigns.cancel');
+            Route::post('campaigns/{campaign}/retry-failed', [MarketingCampaignController::class, 'retryFailed'])->middleware('can:send-marketing-campaigns')
+                ->name('campaigns.retry-failed');
+            Route::post('campaigns/{campaign}/duplicate', [MarketingCampaignController::class, 'duplicate'])->middleware('can:send-marketing-campaigns')
+                ->name('campaigns.duplicate');
 
             // Automations Management
             Route::get('automations', [MarketingAutomationController::class, 'index'])->name('automations.index');
             Route::get('automations/create', [MarketingAutomationController::class, 'create'])->name('automations.create');
             Route::post('automations', [MarketingAutomationController::class, 'store'])->name('automations.store');
+            Route::post('automations/recipes/{key}', [MarketingAutomationController::class, 'installRecipe'])->middleware('throttle:20,1')->name('automations.recipes.install');
             Route::get('automations/{id}', [MarketingAutomationController::class, 'show'])->name('automations.show');
             Route::get('automations/{id}/edit', [MarketingAutomationController::class, 'edit'])->name('automations.edit');
             Route::put('automations/{id}', [MarketingAutomationController::class, 'update'])->name('automations.update');
@@ -693,9 +746,12 @@ $companyRoutes = function () {
             // Suppression & Compliance Center Foundation
             Route::get('suppression', [MarketingSuppressionController::class, 'index'])->name('suppression.index');
             Route::get('suppression/{contact}', [MarketingSuppressionController::class, 'show'])->name('suppression.show');
-            Route::post('suppression/{contact}/suppress', [MarketingSuppressionController::class, 'suppress'])->name('suppression.suppress');
-            Route::post('suppression/{contact}/unsuppress', [MarketingSuppressionController::class, 'unsuppress'])->name('suppression.unsuppress');
-            Route::post('suppression/{contact}/opt-out', [MarketingSuppressionController::class, 'optOut'])->name('suppression.opt-out');
+            Route::post('suppression/{contact}/suppress', [MarketingSuppressionController::class, 'suppress'])->middleware('can:manage-marketing-compliance')
+                ->name('suppression.suppress');
+            Route::post('suppression/{contact}/unsuppress', [MarketingSuppressionController::class, 'unsuppress'])->middleware('can:manage-marketing-compliance')
+                ->name('suppression.unsuppress');
+            Route::post('suppression/{contact}/opt-out', [MarketingSuppressionController::class, 'optOut'])->middleware('can:manage-marketing-compliance')
+                ->name('suppression.opt-out');
 
             // Settings & Governance Controls Foundation
             Route::get('settings', [MarketingSettingsController::class, 'index'])->name('settings.index');
@@ -902,6 +958,8 @@ $companyRoutes = function () {
             Route::post('quotations/{quotation}/send', [QuotationController::class, 'send'])->name('quotations.send');
             Route::put('quotations/{quotation}/discount', [QuotationController::class, 'discount'])->name('quotations.discount');
             Route::post('quotations/{quotation}/payments', [QuotationController::class, 'storePayment'])->name('quotations.payments.store');
+            Route::post('quotations/{quotation}/resend', [QuotationController::class, 'resend'])->middleware('throttle:10,1')->name('quotations.resend');
+            Route::post('quotations/{quotation}/payment-link', [QuotationController::class, 'paymentLink'])->middleware('throttle:20,1')->name('quotations.payment-link');
             Route::post('quotations/{quotation}/approve', [QuotationController::class, 'approve'])->name('quotations.approve');
             Route::post('quotations/{quotation}/reject', [QuotationController::class, 'reject'])->name('quotations.reject');
             Route::get('quotations/{quotation}/printable', [QuotationController::class, 'printable'])->name('quotations.printable');

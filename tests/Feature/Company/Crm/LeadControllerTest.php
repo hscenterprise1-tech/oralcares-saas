@@ -126,6 +126,7 @@ it('rejects a lead source outside the canonical list', function () {
 it('logs an audit trail entry with old and new values when a lead address is updated', function () {
     $lead = Lead::factory()->create([
         'company_name' => 'Audit Co',
+        'address' => null,
         'city' => null,
         'state' => null,
     ]);

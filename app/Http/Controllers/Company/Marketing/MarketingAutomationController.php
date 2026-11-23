@@ -7,14 +7,17 @@ use App\Models\MarketingAutomation;
 use App\Models\MarketingAutomationExecution;
 use App\Models\MarketingWhatsAppTemplate;
 use App\Services\Marketing\MarketingAutomationDefinitionValidator;
+use App\Services\Marketing\MarketingAutomationRecipes;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 class MarketingAutomationController extends Controller
 {
     public function __construct(
-        protected MarketingAutomationDefinitionValidator $validator
+        protected MarketingAutomationDefinitionValidator $validator,
+        protected MarketingAutomationRecipes $recipes,
     ) {}
 
     /**
@@ -59,6 +62,12 @@ class MarketingAutomationController extends Controller
             ->count();
 
         return Inertia::render('Company/Marketing/Automations/Index', [
+            'recipes' => collect($this->recipes->all())->map(fn (array $recipe, string $key) => [
+                'key' => $key,
+                'name' => $recipe['name'],
+                'summary' => $recipe['summary'],
+                'status' => $this->recipes->installed($orgId)[$key] ?? null,
+            ])->values(),
             'automations' => $automations,
             'metrics' => [
                 'totalAutomations' => $totalAutomations,
@@ -241,6 +250,20 @@ class MarketingAutomationController extends Controller
     /**
      * Activate Automation.
      */
+    /**
+     * Install one of the ready-made automations and switch it on.
+     */
+    public function installRecipe(Request $request, string $key)
+    {
+        try {
+            $automation = $this->recipes->install($request->user()?->organization_id, $key, $request->user()?->id);
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "\"{$automation->name}\" is on.");
+    }
+
     public function activate(Request $request, int $id)
     {
         $user = $request->user();

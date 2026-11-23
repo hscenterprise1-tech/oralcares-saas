@@ -12,6 +12,7 @@ use App\Exceptions\IllegalStageTransition;
 use App\HealthcareSpecialty;
 use App\LeadPriority;
 use App\LeadStatus;
+use App\Mail\QuotationShared;
 use App\Models\Activity;
 use App\Models\CommercialInvoice;
 use App\Models\CompanyEmployee;
@@ -37,6 +38,7 @@ use App\QuotationStatus;
 use App\Services\CRM\DealActivityRecorder;
 use App\Services\CRM\DealConversationService;
 use App\Services\CRM\DealStageService;
+use App\Services\CRM\DemoFeedbackService;
 use App\Services\CRM\GstCalculationService;
 use App\Services\CRM\LeadFollowupSyncService;
 use App\Services\CRM\QuotationStateMachine;
@@ -63,6 +65,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -2926,8 +2930,25 @@ class LeadWorkspaceService
         );
     }
 
+    /**
+     * A demo or a trial is where a clinic becomes a real customer, and it needs
+     * somewhere to be: the address, city and state must be on file first.
+     *
+     * @throws ValidationException
+     */
+    protected function assertAddressComplete(Lead $lead, string $action): void
+    {
+        if (! $lead->has_complete_address) {
+            throw ValidationException::withMessages([
+                'address' => "Add {$lead->company_name}'s address, city and state before you {$action}.",
+            ]);
+        }
+    }
+
     public function scheduleDemo(Lead $lead, array $data, ?User $user = null): Demo
     {
+        $this->assertAddressComplete($lead, 'schedule a demo');
+
         $presenterId = $data['presenter_id'] ?? $lead->assigned_user_id ?? $user?->id;
         $scheduledAt = Carbon::parse($data['scheduled_at']);
         $duration = (int) ($data['duration_minutes'] ?? 45);
@@ -3218,7 +3239,10 @@ class LeadWorkspaceService
             'demo_feedback_request',
             $lead->phone,
             [$lead->contact_name],
-            "demo:{$demo->id}:feedback_request"
+            "demo:{$demo->id}:feedback_request",
+            collect(DemoFeedbackService::ANSWERS)
+                ->mapWithKeys(fn (string $label, string $key) => [$label => DemoFeedbackService::payloadFor($demo, $key)])
+                ->all()
         );
 
         $lead->activities()->create([
@@ -3244,7 +3268,10 @@ class LeadWorkspaceService
      * @param  array<int, string>  $textParams  Ordered {{1}}, {{2}}, ... body variables.
      * @return array{success: bool, error?: string, message_id?: mixed}
      */
-    protected function sendCrmWhatsAppTemplate(?int $organizationId, string $templateName, ?string $phone, array $textParams, string $idempotencyKey): array
+    /**
+     * @param  array<string, string>  $buttonPayloads  Quick-reply label => the payload that tap should return.
+     */
+    protected function sendCrmWhatsAppTemplate(?int $organizationId, string $templateName, ?string $phone, array $textParams, string $idempotencyKey, array $buttonPayloads = []): array
     {
         if (! $organizationId || ! $phone) {
             return ['success' => false, 'error' => 'missing_organization_or_phone'];
@@ -3272,6 +3299,22 @@ class LeadWorkspaceService
             ];
         }
 
+        /*
+         * A tap on a quick-reply button comes back carrying whatever payload was
+         * set here, in the button's own position. Without one Meta returns only
+         * the label, which names no record.
+         */
+        foreach ($template->quick_reply_labels as $index => $label) {
+            if (isset($buttonPayloads[$label])) {
+                $components[] = [
+                    'type' => 'button',
+                    'sub_type' => 'quick_reply',
+                    'index' => (string) $index,
+                    'parameters' => [['type' => 'payload', 'payload' => $buttonPayloads[$label]]],
+                ];
+            }
+        }
+
         return app(WhatsAppMessageService::class)->sendOutboundTemplateMessage(
             $account,
             $phone,
@@ -3282,10 +3325,12 @@ class LeadWorkspaceService
         );
     }
 
-    protected function describeCrmSendFailure(array $result): string
+    protected function describeCrmSendFailure(array $result, ?string $template = null): string
     {
         return match ($result['error'] ?? null) {
-            'template_not_configured' => "approve a 'demo_reminder_client'-style template in Marketing > Templates",
+            'template_not_configured' => $template
+                ? "the '{$template}' template is not approved yet — create it in Marketing > Templates"
+                : "approve a 'demo_reminder_client'-style template in Marketing > Templates",
             'account_not_configured' => 'the template\'s WhatsApp account is not configured',
             'missing_organization_or_phone' => 'no phone number on file',
             default => $result['error'] ?? 'send failed',
@@ -3733,6 +3778,8 @@ class LeadWorkspaceService
      */
     public function createTrial(Lead $lead, array $data, ?User $user = null): Trial
     {
+        $this->assertAddressComplete($lead, 'start a trial');
+
         // Enforce no active trial exists
         $existingActive = Trial::where('lead_id', $lead->id)
             ->whereIn('status', array_merge([TrialStatus::Preparing], TrialStatus::live()))
@@ -4591,7 +4638,7 @@ class LeadWorkspaceService
             ]);
         }
 
-        return DB::transaction(function () use ($quotation, $user) {
+        $sent = DB::transaction(function () use ($quotation, $user) {
             $quotation->status = QuotationStatus::Sent;
             $quotation->sent_at = now();
             $quotation->save();
@@ -4628,16 +4675,112 @@ class LeadWorkspaceService
                 ]);
             }
 
-            // Automated WhatsApp dispatch check: BLOCKED because quotation_sent_v1 template is not approved
-            $whatsappStatus = 'blocked_template_not_approved';
-
-            return [
-                'success' => true,
-                'quotation' => $quotation->fresh(['lead']),
-                'whatsapp_status' => $whatsappStatus,
-                'message' => "Quotation {$quotation->quotation_number} marked sent and stage updated to Quotation Sent.",
-            ];
+            return ['success' => true, 'quotation' => $quotation->fresh(['lead'])];
         });
+
+        /*
+         * Delivery happens after the commit. A client must never be messaged
+         * about a quotation whose status change then rolled back, and a mail
+         * server that is down must not undo the send.
+         */
+        $delivery = $this->deliverQuotation($sent['quotation'], $user);
+
+        return $sent + [
+            'delivery' => $delivery,
+            'whatsapp_status' => $delivery['whatsapp']['status'],
+            'message' => "Quotation {$sent['quotation']->quotation_number} sent. ".$this->describeDelivery($delivery),
+        ];
+    }
+
+    /**
+     * Send the client the link to their quotation, by WhatsApp and by email.
+     *
+     * Each channel is tried on its own and its outcome kept on the quotation —
+     * sent, failed and why, or skipped for want of a number or an address — so
+     * the rep sees what actually happened instead of assuming the client has it.
+     * A channel that fails never stops the other.
+     *
+     * @return array{whatsapp: array{status: string, detail: string|null}, email: array{status: string, detail: string|null}}
+     */
+    public function deliverQuotation(CompanyQuotation $quotation, ?User $user = null, bool $resend = false): array
+    {
+        $quotation->loadMissing('lead');
+        $lead = $quotation->lead;
+
+        $expires = now()->addDays(30);
+        $url = URL::temporarySignedRoute('quotations.shared', $expires, ['quotation' => $quotation->id]);
+        $clientName = $lead?->contact_name ?: ($lead?->company_name ?: 'there');
+
+        $whatsapp = ['status' => 'skipped', 'detail' => 'no phone number on file'];
+
+        if ($lead?->phone) {
+            $result = $this->sendCrmWhatsAppTemplate(
+                $lead->organization_id,
+                'quotation_shared',
+                $lead->phone,
+                [$clientName, $quotation->quotation_number, $url],
+                "quotation:{$quotation->id}:v{$quotation->version}:".($resend ? 'resend:'.now()->timestamp : 'sent')
+            );
+
+            $whatsapp = $result['success']
+                ? ['status' => 'sent', 'detail' => null]
+                : ['status' => 'failed', 'detail' => $this->describeCrmSendFailure($result, 'quotation_shared')];
+        }
+
+        $email = ['status' => 'skipped', 'detail' => 'no email address on file'];
+
+        if ($lead?->email) {
+            try {
+                Mail::to($lead->email)->send(new QuotationShared(
+                    $clientName,
+                    (string) $quotation->quotation_number,
+                    $url,
+                    ($quotation->valid_until ?? $expires)->format('d M Y'),
+                    $user?->email,
+                    $user?->name,
+                ));
+
+                $email = ['status' => 'sent', 'detail' => null];
+            } catch (Throwable $e) {
+                Log::warning('Quotation email failed', ['quotation_id' => $quotation->id, 'error' => $e->getMessage()]);
+
+                $email = ['status' => 'failed', 'detail' => 'the email could not be sent'];
+            }
+        }
+
+        $delivery = ['whatsapp' => $whatsapp, 'email' => $email, 'at' => now()->toIso8601String()];
+
+        $quotation->forceFill(['delivery' => $delivery])->save();
+
+        $lead?->activities()->create([
+            'user_id' => $user?->id,
+            'type' => ActivityType::Quotation,
+            'description' => ($resend ? 'Quotation re-sent. ' : 'Quotation sent. ').$this->describeDelivery($delivery),
+            'properties' => ['quotation_id' => $quotation->id, 'delivery' => $delivery],
+        ]);
+
+        return $delivery;
+    }
+
+    /**
+     * One sentence on what reached the client, for the rep.
+     *
+     * @param  array<string, mixed>  $delivery
+     */
+    protected function describeDelivery(array $delivery): string
+    {
+        $parts = [];
+
+        foreach (['whatsapp' => 'WhatsApp', 'email' => 'Email'] as $channel => $label) {
+            $outcome = $delivery[$channel];
+            $parts[] = match ($outcome['status']) {
+                'sent' => "{$label}: sent",
+                'failed' => "{$label}: not sent ({$outcome['detail']})",
+                default => "{$label}: skipped ({$outcome['detail']})",
+            };
+        }
+
+        return implode('. ', $parts).'.';
     }
 
     /**

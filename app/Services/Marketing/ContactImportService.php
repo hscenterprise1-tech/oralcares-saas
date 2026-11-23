@@ -196,7 +196,7 @@ class ContactImportService
      * @param  ?int  $userId  Acting user ID
      * @param  ?int  $importId  The MarketingContactImport record ID to stamp on created contacts
      */
-    public function processImport(array $rows, ?int $orgId = null, ?int $userId = null, ?int $importId = null): array
+    public function processImport(array $rows, ?int $orgId = null, ?int $userId = null, ?int $importId = null, ?string $consentSource = null): array
     {
         $importedCount = 0;
         $skippedCount = 0;
@@ -219,7 +219,7 @@ class ContactImportService
          * contacts with no batch at all. Batch traceability is the whole point
          * of this argument.
          */
-        DB::transaction(function () use ($rows, $orgId, $userId, $importId, &$importedCount, &$skippedCount, &$duplicateCount, &$invalidCount, &$memberships, &$rowNumber) {
+        DB::transaction(function () use ($rows, $orgId, $userId, $importId, $consentSource, &$importedCount, &$skippedCount, &$duplicateCount, &$invalidCount, &$memberships, &$rowNumber) {
             $existingDbPhones = MarketingContact::query()
                 ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
                 ->pluck('id', 'normalized_phone')
@@ -293,6 +293,9 @@ class ContactImportService
                     'state' => ! empty($row['state']) ? trim($row['state']) : null,
                     'area' => ! empty($row['area']) ? trim($row['area']) : null,
                     'marketing_status' => 'active',
+                    'consent_source' => $consentSource,
+                    'consent_recorded_at' => $consentSource ? now() : null,
+                    'consent_recorded_by' => $consentSource ? $userId : null,
                     'created_by_user_id' => $userId,
                 ]);
 

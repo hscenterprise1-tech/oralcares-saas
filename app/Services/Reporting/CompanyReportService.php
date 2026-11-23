@@ -4,15 +4,23 @@ namespace App\Services\Reporting;
 
 use App\ExpenseStatus;
 use App\LeaveRequestStatus;
+use App\Models\ClinicWhatsAppMessage;
 use App\Models\CommercialInvoice;
 use App\Models\CommercialPayment;
 use App\Models\CompanyEmployee;
 use App\Models\CompanyExpense;
 use App\Models\CompanyLeaveRequest;
 use App\Models\CompanySubscription;
+use App\Models\CompanySubscriptionAddon;
 use App\Models\CompanySupportTicket;
+use App\Models\CustomerSuccessSnapshot;
+use App\Models\Demo;
 use App\Models\Lead;
+use App\Models\MarketingWhatsAppMessage;
 use App\Models\Organization;
+use App\Models\SecurityAuditLog;
+use App\Models\SubscriptionEvent;
+use App\Models\Trial;
 use App\Services\Finance\MrrService;
 use App\SubscriptionStatus;
 use Illuminate\Support\Carbon;
@@ -60,6 +68,186 @@ class CompanyReportService
             'spend' => $this->spend($from, $to),
             'people' => $this->people($from, $to),
             'support' => $this->support($from, $to),
+            'renewals' => $this->renewals($from, $to),
+            'add_ons' => $this->addOns($from, $to),
+            'conversion' => $this->conversion($from, $to),
+            'lead_sources' => $this->leadSources($from, $to),
+            'sales_team' => $this->salesTeam($from, $to),
+            'utilization' => $this->utilization(),
+            'messaging' => $this->messaging($from, $to),
+            'audit' => $this->audit($from, $to),
+        ];
+    }
+
+    /**
+     * What is coming up and what happened to the last term.
+     *
+     * @return array<string, int|float>
+     */
+    protected function renewals(Carbon $from, Carbon $to): array
+    {
+        $due = fn (int $days) => CompanySubscription::query()
+            ->where('status', SubscriptionStatus::Active->value)
+            ->whereNull('canceled_at')
+            ->whereBetween('ends_at', [now(), now()->addDays($days)]);
+
+        $events = fn (string $event) => SubscriptionEvent::query()->where('event', $event)->whereBetween('created_at', [$from, $to])->count();
+
+        return [
+            'due_30_days' => (clone $due(30))->count(),
+            'due_60_days' => (clone $due(60))->count(),
+            'due_90_days' => (clone $due(90))->count(),
+            'mrr_due_60_days' => round((float) (clone $due(60))->sum('mrr'), 2),
+            'quotations_raised' => $events('renewal_quotation_raised'),
+            'renewed_in_window' => $events('renewed'),
+            'lapsed_in_window' => $events('expired'),
+            'cancelled_in_window' => $events('canceled'),
+        ];
+    }
+
+    /**
+     * What is sold on top of plans.
+     *
+     * @return array<string, mixed>
+     */
+    protected function addOns(Carbon $from, Carbon $to): array
+    {
+        $active = CompanySubscriptionAddon::query()->where('is_active', true)->get();
+        $events = fn (string $event) => SubscriptionEvent::query()->where('event', $event)->whereBetween('created_at', [$from, $to])->count();
+
+        return [
+            'active' => (int) $active->sum('quantity'),
+            'active_value' => round((float) $active->sum(fn (CompanySubscriptionAddon $addon) => (float) $addon->price * (int) $addon->quantity), 2),
+            'sold_in_window' => $events('addon_added'),
+            'removed_in_window' => $events('addon_removed'),
+            'by_type' => $active->groupBy(fn (CompanySubscriptionAddon $addon) => $addon->label())
+                ->map(fn (Collection $group) => (int) $group->sum('quantity'))
+                ->sortDesc()
+                ->all(),
+        ];
+    }
+
+    /**
+     * How far demos and trials go. A rate with nothing to divide by is null,
+     * never zero: "no demos" and "no demo converted" are different answers.
+     *
+     * @return array<string, int|float|null>
+     */
+    protected function conversion(Carbon $from, Carbon $to): array
+    {
+        $demos = Demo::query()->whereBetween('scheduled_at', [$from, $to]);
+        $completed = (clone $demos)->where('status', 'completed')->count();
+
+        $trials = Trial::query()->whereBetween('start_date', [$from->toDateString(), $to->toDateString()]);
+        $started = (clone $trials)->count();
+        $won = (clone $trials)->whereHas('lead', fn ($query) => $query->where('status', 'won'))->count();
+
+        $rate = fn (int $part, int $whole) => $whole > 0 ? round($part / $whole * 100, 1) : null;
+
+        return [
+            'demos_scheduled' => (clone $demos)->count(),
+            'demos_completed' => $completed,
+            'demos_no_show' => (clone $demos)->where('status', 'no_show')->count(),
+            'trials_started' => $started,
+            'trials_won' => $won,
+            'demo_to_trial_pct' => $rate($started, $completed),
+            'trial_to_won_pct' => $rate($won, $started),
+        ];
+    }
+
+    /**
+     * Where new leads came from, and how many of them were won.
+     *
+     * @return array<string, string>
+     */
+    protected function leadSources(Carbon $from, Carbon $to): array
+    {
+        return Lead::query()
+            ->whereBetween('created_at', [$from, $to])
+            ->selectRaw("coalesce(nullif(source, ''), 'Unknown') as source_name, count(*) as total, sum(case when status = 'won' then 1 else 0 end) as won")
+            ->groupBy('source_name')
+            ->orderByDesc('total')
+            ->limit(12)
+            ->get()
+            ->mapWithKeys(fn ($row) => [(string) $row->source_name => "{$row->total} lead".($row->total == 1 ? '' : 's').", {$row->won} won"])
+            ->all();
+    }
+
+    /**
+     * Each rep's deals in the window.
+     *
+     * @return array<string, string>
+     */
+    protected function salesTeam(Carbon $from, Carbon $to): array
+    {
+        return Lead::query()
+            ->join('users', 'users.id', '=', 'leads.assigned_user_id')
+            ->whereBetween('leads.created_at', [$from, $to])
+            ->selectRaw("users.name as rep, count(*) as created, sum(case when leads.status = 'won' then 1 else 0 end) as won, sum(case when leads.status = 'lost' then 1 else 0 end) as lost")
+            ->groupBy('users.id', 'users.name')
+            ->orderByDesc('won')
+            ->orderByDesc('created')
+            ->limit(15)
+            ->get()
+            ->mapWithKeys(fn ($row) => [(string) $row->rep => "{$row->created} created · {$row->won} won · {$row->lost} lost"])
+            ->all();
+    }
+
+    /**
+     * How much of what customers bought they actually use, from the account
+     * snapshots the Customer Success module already maintains.
+     *
+     * @return array<string, int|float|null>
+     */
+    protected function utilization(): array
+    {
+        $accounts = CustomerSuccessSnapshot::query()->where('has_subscription', true);
+
+        return [
+            'accounts' => (clone $accounts)->count(),
+            'avg_seat_utilization_pct' => ($avg = (clone $accounts)->where('purchased_seats', '>', 0)->avg('seat_utilization_pct')) === null ? null : round((float) $avg, 1),
+            'seats_over_capacity' => (clone $accounts)->where('purchased_seats', '>', 0)->whereColumn('used_seats', '>', 'purchased_seats')->count(),
+            'seats_near_capacity' => (clone $accounts)->where('seat_utilization_pct', '>=', 80)->where('seat_utilization_pct', '<', 100)->count(),
+            'branches_over_capacity' => (clone $accounts)->where('purchased_branches', '>', 0)->whereColumn('active_branches', '>', 'purchased_branches')->count(),
+        ];
+    }
+
+    /**
+     * WhatsApp volume. Counts only: what was said is never read here.
+     *
+     * @return array<string, int>
+     */
+    protected function messaging(Carbon $from, Carbon $to): array
+    {
+        $company = MarketingWhatsAppMessage::query()->whereBetween('created_at', [$from, $to]);
+        $clinics = ClinicWhatsAppMessage::query()->withoutGlobalScopes()->whereBetween('created_at', [$from, $to]);
+
+        return [
+            'company_messages' => (clone $company)->count(),
+            'company_failed' => (clone $company)->whereNotNull('failed_at')->count(),
+            'clinic_messages' => (clone $clinics)->count(),
+            'clinic_failed' => (clone $clinics)->whereNotNull('failed_at')->count(),
+        ];
+    }
+
+    /**
+     * What was done that the security audit recorded.
+     *
+     * @return array<string, mixed>
+     */
+    protected function audit(Carbon $from, Carbon $to): array
+    {
+        $entries = SecurityAuditLog::query()->whereBetween('occurred_at', [$from, $to]);
+
+        return [
+            'entries' => (clone $entries)->count(),
+            'by_event' => (clone $entries)
+                ->selectRaw('event, count(*) as total')
+                ->groupBy('event')
+                ->orderByDesc('total')
+                ->limit(8)
+                ->pluck('total', 'event')
+                ->all(),
         ];
     }
 
@@ -69,9 +257,13 @@ class CompanyReportService
         $position = $this->mrr->currentPosition();
 
         return [
-            'collected' => (float) CommercialPayment::whereBetween('paid_at', [$from, $to])->sum('amount'),
+            'collected' => (float) CommercialPayment::whereBetween('paid_at', [$from, $to])->sum(CommercialPayment::netExpression()),
             'invoiced' => (float) CommercialInvoice::whereBetween('created_at', [$from, $to])->sum('final_amount'),
-            'payment_count' => CommercialPayment::whereBetween('paid_at', [$from, $to])->count(),
+            'payment_count' => CommercialPayment::inflows()->whereBetween('paid_at', [$from, $to])->count(),
+            'refunded' => (float) CommercialPayment::where('payment_type', CommercialPayment::TYPE_REFUND)->whereBetween('paid_at', [$from, $to])->sum('amount'),
+            'credit_notes' => (float) CommercialPayment::where('payment_type', CommercialPayment::TYPE_CREDIT_NOTE)->whereBetween('paid_at', [$from, $to])->sum('amount'),
+            /* A position, like MRR: what is owed to us as of now, not within the window. */
+            'outstanding' => (float) CommercialInvoice::whereNotIn('status', CommercialInvoice::NOT_RECEIVABLE)->where('status', '!=', 'draft')->sum('final_amount'),
             /*
              * MRR is a position, not a window figure — it is what the book is
              * worth now, and it comes from the values snapshotted on each
@@ -208,7 +400,7 @@ class CompanyReportService
     {
         $rows = [];
 
-        foreach (['revenue', 'pipeline', 'customers', 'spend', 'people', 'support'] as $domain) {
+        foreach (['revenue', 'pipeline', 'customers', 'spend', 'people', 'support', 'renewals', 'add_ons', 'conversion', 'lead_sources', 'sales_team', 'utilization', 'messaging', 'audit'] as $domain) {
             foreach ($report[$domain] as $metric => $value) {
                 if (is_iterable($value)) {
                     foreach ($value as $key => $inner) {

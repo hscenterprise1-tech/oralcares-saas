@@ -30,6 +30,7 @@ import {
   Award,
   Clock,
   CalendarCheck,
+  CalendarDays,
   LifeBuoy,
   ScrollText,
   GaugeCircle,
@@ -200,6 +201,7 @@ export const COMPANY_MODULES: CompanyPillar[] = [
        * itself is Tenant Accounts, under Platform Governance.
        */
       { id: 'cs-overview',       label: 'Customer Health',   href: '/company/customer-success',  icon: Building2,       permission: 'view-organizations',       hue: '#2FA96B', hint: 'Health, churn risk and what the book needs',     keywords: 'dashboard summary at risk churn health score' },
+      { id: 'ops-calendar',      label: 'Calendar',          href: '/company/calendar',          icon: CalendarDays,    permission: 'view-tasks',               hue: '#7C6FE0', hint: 'Demos, tasks, trials and renewals by date',      keywords: 'schedule agenda demo followup renewal task week month' },
       { id: 'ops-support',       label: 'Support',           href: '/company/support',           icon: LifeBuoy,        permission: 'view-support',             hue: '#EF5B39', hint: 'Customer tickets',                               keywords: 'ticket helpdesk issue sla' },
       /*
        * The platform's *sending* — what went out, what failed, what is queued.

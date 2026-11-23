@@ -36,4 +36,19 @@ interface WhatsAppProviderInterface
      * Fetch message templates from provider.
      */
     public function getTemplates(WhatsAppCredentials $account): array;
+
+    /**
+     * Submit a new message template to the provider for approval.
+     *
+     * @param  array{name: string, language: string, category: string, header?: string|null, body: string, footer?: string|null, buttons?: list<string>, examples?: list<string>}  $definition
+     * @return array{id: string, status: string} Status is lowercase: `pending`, or `approved` where the provider is a sandbox.
+     *
+     * @throws \RuntimeException When the provider refuses the template.
+     */
+    public function createTemplate(WhatsAppCredentials $account, array $definition): array;
+
+    /**
+     * Delete a template at the provider, by name. Deleting removes every language of it.
+     */
+    public function deleteTemplate(WhatsAppCredentials $account, string $name): bool;
 }

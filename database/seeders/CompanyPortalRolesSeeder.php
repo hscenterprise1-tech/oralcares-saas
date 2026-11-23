@@ -40,6 +40,12 @@ class CompanyPortalRolesSeeder extends Seeder
             'view-onboarding',
             'view-pending-onboarding',
             'view-marketing',
+            /* Writing and deleting WhatsApp templates: they go to Meta, so not implied by reading Marketing. */
+            'manage-marketing-templates',
+            /* Launching a campaign, changing the contact list, and deciding who may be messaged. */
+            'send-marketing-campaigns',
+            'manage-marketing-contacts',
+            'manage-marketing-compliance',
             'view-campaigns',
             'view-templates',
             'view-contacts',
@@ -58,6 +64,8 @@ class CompanyPortalRolesSeeder extends Seeder
             'view-revenue',
             'view-payments',
             'view-invoices',
+            /* Handing money back or crediting an invoice: not implied by reading either. */
+            'manage-refunds',
             'view-plans',
             'view-expenses',
             /*

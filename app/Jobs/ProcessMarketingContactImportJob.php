@@ -25,7 +25,8 @@ class ProcessMarketingContactImportJob implements ShouldQueue
         public int $importId,
         public array $rows,
         public ?int $organizationId,
-        public ?int $userId
+        public ?int $userId,
+        public ?string $consentSource = null
     ) {
         // Long-running: its own queue, so it never delays interactive work.
         $this->onQueue(config('queue.queues.imports'));
@@ -42,7 +43,7 @@ class ProcessMarketingContactImportJob implements ShouldQueue
         $import->markProcessing();
 
         try {
-            $result = $importService->processImport($this->rows, $this->organizationId, $this->userId);
+            $result = $importService->processImport($this->rows, $this->organizationId, $this->userId, $this->importId, $this->consentSource);
             $import->markCompleted($result);
         } catch (\Throwable $e) {
             $import->markFailed($e->getMessage());

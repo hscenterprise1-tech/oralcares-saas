@@ -48,7 +48,16 @@ interface PaginatedData<T> {
   links: Array<{ url: string | null; label: string; active: boolean }>;
 }
 
+interface Recipe {
+  key: string;
+  name: string;
+  summary: string;
+  /** The automation's status when it is already installed, otherwise null. */
+  status: string | null;
+}
+
 interface IndexProps {
+  recipes?: Recipe[];
   automations: PaginatedData<AutomationItem>;
   metrics: {
     totalAutomations: number;
@@ -70,7 +79,7 @@ const AUTOMATION_TONE: Record<string, CrmStatusTone> = {
   archived: 'neutral',
 };
 
-export default function AutomationsIndex({ automations, metrics, filters }: IndexProps) {
+export default function AutomationsIndex({ recipes = [], automations, metrics, filters }: IndexProps) {
   const [search, setSearch] = useState(filters.search || '');
   const [status, setStatus] = useState(filters.status || 'all');
 
@@ -199,6 +208,44 @@ export default function AutomationsIndex({ automations, metrics, filters }: Inde
           );
         })}
       </div>
+
+      {/*
+        * Ready-made rules. Without these a client tapping "Interested" did nothing
+        * until somebody built the automation by hand; one click installs and
+        * switches each one on.
+        */}
+      {recipes.length > 0 && (
+        <CrmSection
+          step={1}
+          title="Quick start"
+          description="Ready-made rules for replies to your messages. Each works on the buttons of your templates."
+          className="mb-4"
+        >
+          <ul className="divide-y divide-ovs-crm-border">
+            {recipes.map((recipe) => (
+              <li key={recipe.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                <div className="min-w-[220px] flex-1">
+                  <p className="text-[13px] font-medium text-ovs-crm-text-primary">{recipe.name}</p>
+                  <p className="text-[11.5px] text-ovs-crm-text-muted">{recipe.summary}</p>
+                </div>
+                {recipe.status ? (
+                  <CrmStatusPill tone={AUTOMATION_TONE[recipe.status] ?? 'neutral'}>
+                    {recipe.status === 'active' ? 'On' : recipe.status.charAt(0).toUpperCase() + recipe.status.slice(1)}
+                  </CrmStatusPill>
+                ) : (
+                  <CrmButton
+                    size="sm"
+                    tone="secondary"
+                    onClick={() => router.post(route('company.marketing.automations.recipes.install', recipe.key), {}, { preserveScroll: true })}
+                  >
+                    Turn on
+                  </CrmButton>
+                )}
+              </li>
+            ))}
+          </ul>
+        </CrmSection>
+      )}
 
       {/* ═══ The rules ══════════════════════════════════════════════════ */}
       <CrmSection

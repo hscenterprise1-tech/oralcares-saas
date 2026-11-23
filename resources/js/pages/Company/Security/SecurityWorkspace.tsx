@@ -152,7 +152,7 @@ export default function SecurityWorkspace({
       <Head title="Security & access | Company" />
 
       <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-0 shrink-0">
+        <div className="min-w-0 max-w-full sm:shrink-0">
           <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Company</p>
           <h1 className="whitespace-nowrap text-[36px] font-bold leading-[1.04] tracking-[-0.035em] text-ovs-crm-text-primary sm:text-[42px]">
             Security &amp; access

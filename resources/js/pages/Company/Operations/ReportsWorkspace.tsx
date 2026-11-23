@@ -52,6 +52,14 @@ interface Props {
     spend: Record<string, unknown>;
     people: Record<string, number>;
     support: Record<string, number | null>;
+    renewals: Record<string, number>;
+    add_ons: Record<string, unknown>;
+    conversion: Record<string, number | null>;
+    lead_sources: Record<string, string>;
+    sales_team: Record<string, string>;
+    utilization: Record<string, number | null>;
+    messaging: Record<string, number>;
+    audit: Record<string, unknown>;
   };
   filters: { from: string; to: string };
   presets: Array<{ key: string; label: string }>;
@@ -114,9 +122,12 @@ function Panel({
 }
 
 export default function ReportsWorkspace({ report, filters, presets }: Props) {
-  const { window: period, revenue, pipeline, customers, spend, people, support } = report;
+  const { window: period, revenue, pipeline, customers, spend, people, support, renewals, add_ons, conversion, lead_sources, sales_team, utilization, messaging, audit } = report;
 
   const byCategory = (spend.by_category ?? {}) as Record<string, number>;
+  const addOnTypes = (add_ons.by_type ?? {}) as Record<string, number>;
+  const auditEvents = (audit.by_event ?? {}) as Record<string, number>;
+  const percent = (value: number | null | undefined) => show(value, (input) => `${input}%`);
 
   const exportUrl = `/company/reports/export?from=${filters.from}&to=${filters.to}`;
 
@@ -125,7 +136,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
       <Head title="Reports | Customer Operations" />
 
       <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-0 shrink-0">
+        <div className="min-w-0 max-w-full sm:shrink-0">
           <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
             Customer Operations
           </p>
@@ -192,6 +203,9 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
             { label: 'Collected in window', value: inr(revenue.collected ?? 0) },
             { label: 'Invoiced in window', value: inr(revenue.invoiced ?? 0) },
             { label: 'Payments', value: String(revenue.payment_count ?? 0), muted: true },
+            { label: 'Refunded in window', value: inr(revenue.refunded ?? 0), muted: true },
+            { label: 'Credit notes in window', value: inr(revenue.credit_notes ?? 0), muted: true },
+            { label: 'Outstanding now', value: inr(revenue.outstanding ?? 0) },
             { label: 'MRR now', value: show(revenue.mrr_now, inr) },
             { label: 'ARR now', value: show(revenue.arr_now, inr) },
             {
@@ -273,6 +287,107 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
             },
             /* Null where no SLA target exists — not "none". */
             { label: 'Past due', value: show(support.sla_breaches), muted: true },
+          ]}
+        />
+
+        <Panel
+          icon={TrendingUp}
+          title="Renewals"
+          hue={HUE.teal}
+          rows={[
+            { label: 'Due in 30 days', value: String(renewals.due_30_days ?? 0) },
+            { label: 'Due in 60 days', value: String(renewals.due_60_days ?? 0) },
+            { label: 'Due in 90 days', value: String(renewals.due_90_days ?? 0), muted: true },
+            { label: 'Monthly value due in 60 days', value: inr(renewals.mrr_due_60_days ?? 0) },
+            { label: 'Renewal quotations raised', value: String(renewals.quotations_raised ?? 0) },
+            { label: 'Renewed in window', value: String(renewals.renewed_in_window ?? 0) },
+            { label: 'Lapsed in window', value: String(renewals.lapsed_in_window ?? 0) },
+            { label: 'Cancelled in window', value: String(renewals.cancelled_in_window ?? 0), muted: true },
+          ]}
+        />
+
+        <Panel
+          icon={Receipt}
+          title="Add-on sales"
+          hue={HUE.violet}
+          rows={[
+            { label: 'Active add-ons', value: String(add_ons.active ?? 0) },
+            { label: 'Monthly value', value: inr((add_ons.active_value as number) ?? 0) },
+            { label: 'Sold in window', value: String(add_ons.sold_in_window ?? 0) },
+            { label: 'Removed in window', value: String(add_ons.removed_in_window ?? 0), muted: true },
+            ...Object.entries(addOnTypes).map(([label, quantity]) => ({ label, value: String(quantity), muted: true })),
+          ]}
+        />
+
+        <Panel
+          icon={Briefcase}
+          title="Demo and trial conversion"
+          hue={HUE.orange}
+          rows={[
+            { label: 'Demos scheduled', value: String(conversion.demos_scheduled ?? 0) },
+            { label: 'Demos completed', value: String(conversion.demos_completed ?? 0) },
+            { label: 'No-shows', value: String(conversion.demos_no_show ?? 0), muted: true },
+            { label: 'Trials started', value: String(conversion.trials_started ?? 0) },
+            { label: 'Trials won', value: String(conversion.trials_won ?? 0) },
+            { label: 'Demo to trial', value: percent(conversion.demo_to_trial_pct) },
+            { label: 'Trial to won', value: percent(conversion.trial_to_won_pct) },
+          ]}
+        />
+
+        <Panel
+          icon={Briefcase}
+          title="Lead sources"
+          hue={HUE.blue}
+          rows={
+            Object.keys(lead_sources).length > 0
+              ? Object.entries(lead_sources).map(([label, value]) => ({ label, value }))
+              : [{ label: 'No leads created in this window', value: '—', muted: true }]
+          }
+        />
+
+        <Panel
+          icon={Users}
+          title="Sales team"
+          hue={HUE.green}
+          rows={
+            Object.keys(sales_team).length > 0
+              ? Object.entries(sales_team).map(([label, value]) => ({ label, value }))
+              : [{ label: 'No assigned deals in this window', value: '—', muted: true }]
+          }
+        />
+
+        <Panel
+          icon={Building2}
+          title="License utilization"
+          hue={HUE.teal}
+          rows={[
+            { label: 'Accounts with a subscription', value: String(utilization.accounts ?? 0) },
+            { label: 'Average seat use', value: percent(utilization.avg_seat_utilization_pct) },
+            { label: 'Over their seats', value: String(utilization.seats_over_capacity ?? 0) },
+            { label: 'Near their seats (80%+)', value: String(utilization.seats_near_capacity ?? 0), muted: true },
+            { label: 'Over their branches', value: String(utilization.branches_over_capacity ?? 0), muted: true },
+          ]}
+        />
+
+        <Panel
+          icon={LifeBuoy}
+          title="WhatsApp volume"
+          hue={HUE.green}
+          rows={[
+            { label: 'Company messages', value: String(messaging.company_messages ?? 0) },
+            { label: 'Company failed', value: String(messaging.company_failed ?? 0), muted: true },
+            { label: 'Clinic messages', value: String(messaging.clinic_messages ?? 0) },
+            { label: 'Clinic failed', value: String(messaging.clinic_failed ?? 0), muted: true },
+          ]}
+        />
+
+        <Panel
+          icon={BarChart3}
+          title="Audit activity"
+          hue={HUE.coral}
+          rows={[
+            { label: 'Recorded actions', value: String(audit.entries ?? 0) },
+            ...Object.entries(auditEvents).map(([label, total]) => ({ label, value: String(total), muted: true })),
           ]}
         />
       </div>

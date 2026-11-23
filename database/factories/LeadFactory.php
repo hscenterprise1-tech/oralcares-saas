@@ -36,6 +36,10 @@ class LeadFactory extends Factory
             'status' => LeadStatus::New,
             'priority' => LeadPriority::Medium,
             'source' => 'website',
+            /* A demo or trial needs a complete address, so a default deal has one. */
+            'address' => '12 MG Road',
+            'city' => 'Pune',
+            'state' => 'Maharashtra',
             'assigned_user_id' => null,
             'assigned_team_id' => null,
             /*

@@ -89,6 +89,7 @@ test('user can process confirmed contact batch import with tags and duplicate sk
         // Every import is a named batch now — the name is what the batch list
         // and each contact's detail page identify it by.
         'batch_name' => 'Test Import Batch',
+        'consent_confirmed' => true,
     ]);
 
     $response->assertOk()
@@ -179,6 +180,7 @@ test('a large import batch is dispatched to the background queue instead of proc
         // Every import is a named batch now — the name is what the batch list
         // and each contact's detail page identify it by.
         'batch_name' => 'Test Import Batch',
+        'consent_confirmed' => true,
     ]);
 
     $response->assertOk()->assertJson(['queued' => true]);
@@ -206,6 +208,7 @@ test('a small import batch is processed immediately and status is queryable', fu
         // Every import is a named batch now — the name is what the batch list
         // and each contact's detail page identify it by.
         'batch_name' => 'Test Import Batch',
+        'consent_confirmed' => true,
     ]);
 
     $response->assertOk()->assertJson(['queued' => false]);

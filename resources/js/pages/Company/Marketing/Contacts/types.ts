@@ -57,6 +57,8 @@ export interface MarketingContact {
   created_at: string;
   tags: MarketingTag[];
   suppression_reason?: string | null;
+  consent_source?: string | null;
+  consent_recorded_at?: string | null;
   /** Set once this contact has been handed to the CRM as a lead. */
   crm_lead_id?: number | null;
   /** The import batch that created this contact, or null for manually-added contacts. */

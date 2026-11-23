@@ -10,6 +10,11 @@ import {
   CrmInput,
   CrmStatusPill,
   CrmPagination,
+  CrmButton,
+  CrmFormField,
+  CrmModal,
+  CrmSelect,
+  CrmTextarea,
   inr,
 } from '@/pages/Company/design';
 
@@ -33,9 +38,18 @@ interface InvoiceItem {
     id: number;
     name: string;
   };
+  /** Still paid on the invoice, after refunds. */
+  net_paid: number;
+  refunded: number;
+  credited: number;
+  /** What is left of the invoice's value that a credit note could still cover. */
+  creditable: number;
+  credit_notes: string[];
 }
 
 interface InvoicesWorkspaceProps {
+  can?: { reverse: boolean };
+  refundMethods?: string[];
   invoices: {
     data: InvoiceItem[];
     current_page: number;
@@ -72,12 +86,16 @@ const statusTone = (status: string): 'green' | 'blue' | 'red' | 'yellow' | 'neut
     case 'issued': return 'blue';
     case 'overdue': return 'red';
     case 'draft': return 'yellow';
+    case 'partially_refunded': return 'yellow';
     default: return 'neutral';
   }
 };
 
 const statusLabel = (status: string) => {
   switch (status) {
+    case 'refunded': return 'Refunded';
+    case 'partially_refunded': return 'Part refunded';
+    case 'credited': return 'Credited';
     case 'paid': return 'Paid';
     case 'sent':
     case 'issued': return 'Issued';
@@ -98,8 +116,128 @@ const shortDate = (iso: string | null | undefined) => {
     : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
 };
 
-export default function InvoicesWorkspace({ invoices, filters = {}, kpi }: InvoicesWorkspaceProps) {
+const METHOD_LABELS: Record<string, string> = {
+  bank_transfer: 'Bank transfer',
+  upi: 'UPI',
+  cash: 'Cash',
+  cheque: 'Cheque',
+  manually_recorded: 'Other',
+};
+
+/**
+ * One form for both reversals. A refund hands money back and is limited by what
+ * is still paid; a credit note corrects the invoice and is limited by what is
+ * left of its value. The server enforces both limits; the form only shows them.
+ */
+function ReversalModal({
+  mode,
+  invoice,
+  methods,
+  onClose,
+}: {
+  mode: 'refund' | 'credit-note' | null;
+  invoice: InvoiceItem | null;
+  methods: string[];
+  onClose: () => void;
+}) {
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState(methods[0] ?? 'bank_transfer');
+  const [reference, setReference] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const open = mode !== null && invoice !== null;
+
+  React.useEffect(() => {
+    if (!open || !invoice) return;
+    setAmount(String(mode === 'refund' ? invoice.net_paid : invoice.creditable));
+    setMethod(methods[0] ?? 'bank_transfer');
+    setReference('');
+    setReason('');
+    setError(null);
+  }, [open, invoice?.id, mode]);
+
+  if (!open || !invoice || !mode) return null;
+
+  const limit = mode === 'refund' ? invoice.net_paid : invoice.creditable;
+
+  const submit = () => {
+    setBusy(true);
+    setError(null);
+    router.post(
+      route(mode === 'refund' ? 'company.finance.invoices.refund' : 'company.finance.invoices.credit-note', invoice.id),
+      {
+        amount: Number(amount),
+        reason,
+        ...(mode === 'refund' ? { method, ...(reference ? { reference } : {}) } : {}),
+      },
+      {
+        preserveScroll: true,
+        onFinish: () => setBusy(false),
+        onSuccess: onClose,
+        onError: (errors) => setError(errors.amount ?? errors.reason ?? errors.method ?? 'That did not go through.'),
+      },
+    );
+  };
+
+  return (
+    <CrmModal
+      open={open}
+      onClose={onClose}
+      title={mode === 'refund' ? `Refund — ${invoice.invoice_number}` : `Credit note — ${invoice.invoice_number}`}
+      description={
+        mode === 'refund'
+          ? `Records money handed back to the customer. Up to ${formatCurrency(limit)} is still paid on this invoice.`
+          : `A tax document that reduces the invoice. It moves no money. Up to ${formatCurrency(limit)} is left to credit.`
+      }
+      footer={
+        <div className="flex justify-end gap-2">
+          <CrmButton tone="secondary" size="sm" onClick={onClose}>Close</CrmButton>
+          <CrmButton
+            tone="primary"
+            size="sm"
+            onClick={submit}
+            disabled={busy || !(Number(amount) > 0) || reason.trim().length < 5}
+          >
+            {busy ? 'Working…' : mode === 'refund' ? 'Record refund' : 'Issue credit note'}
+          </CrmButton>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <CrmFormField label="Amount (₹)">
+          <CrmInput type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </CrmFormField>
+
+        {mode === 'refund' && (
+          <>
+            <CrmFormField label="Returned by">
+              <CrmSelect value={method} onChange={(e) => setMethod(e.target.value)}>
+                {methods.map((m) => (
+                  <option key={m} value={m}>{METHOD_LABELS[m] ?? m}</option>
+                ))}
+              </CrmSelect>
+            </CrmFormField>
+            <CrmFormField label="Reference (optional)" hint="Bank or UPI reference of the return.">
+              <CrmInput value={reference} onChange={(e) => setReference(e.target.value)} />
+            </CrmFormField>
+          </>
+        )}
+
+        <CrmFormField label="Reason" hint="Required. Kept on the record with your name.">
+          <CrmTextarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
+        </CrmFormField>
+
+        {error && <p role="alert" className="text-[12.5px] text-ovs-crm-danger">{error}</p>}
+      </div>
+    </CrmModal>
+  );
+}
+
+export default function InvoicesWorkspace({ invoices, filters = {}, kpi, can, refundMethods = [] }: InvoicesWorkspaceProps) {
   const [search, setSearch] = useState(filters.search || '');
+  const [reversal, setReversal] = useState<{ mode: 'refund' | 'credit-note'; invoice: InvoiceItem } | null>(null);
 
   const apply = (changes: Record<string, string | undefined>) => {
     const next: Record<string, string | undefined> = { ...filters, ...changes };
@@ -224,9 +362,31 @@ export default function InvoicesWorkspace({ invoices, filters = {}, kpi }: Invoi
                 </div>
 
                 {/* Status */}
-                <span className="hidden w-24 shrink-0 justify-end md:flex">
+                <span className="hidden w-28 shrink-0 justify-end md:flex">
                   <CrmStatusPill tone={statusTone(inv.status)}>{statusLabel(inv.status)}</CrmStatusPill>
                 </span>
+
+                {/* Reversals: what has gone back, and the two ways to put more right. */}
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:w-52">
+                  {inv.refunded > 0 && (
+                    <span className="text-[11px] tabular-nums text-ovs-crm-text-muted">
+                      {formatCurrency(inv.refunded)} refunded
+                    </span>
+                  )}
+                  {inv.credit_notes.length > 0 && (
+                    <span className="text-[11px] tabular-nums text-ovs-crm-text-muted">{inv.credit_notes.join(', ')}</span>
+                  )}
+                  {can?.reverse && inv.net_paid > 0 && (
+                    <CrmButton size="sm" tone="secondary" onClick={() => setReversal({ mode: 'refund', invoice: inv })}>
+                      Refund
+                    </CrmButton>
+                  )}
+                  {can?.reverse && inv.creditable > 0 && inv.status !== 'draft' && (
+                    <CrmButton size="sm" tone="ghost" onClick={() => setReversal({ mode: 'credit-note', invoice: inv })}>
+                      Credit note
+                    </CrmButton>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -242,6 +402,12 @@ export default function InvoicesWorkspace({ invoices, filters = {}, kpi }: Invoi
           />
         )}
       </CrmSection>
+      <ReversalModal
+        mode={reversal?.mode ?? null}
+        invoice={reversal?.invoice ?? null}
+        methods={refundMethods}
+        onClose={() => setReversal(null)}
+      />
     </FinanceShell>
   );
 }

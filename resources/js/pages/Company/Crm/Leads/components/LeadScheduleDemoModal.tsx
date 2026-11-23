@@ -85,6 +85,13 @@ export function LeadScheduleDemoModal({
       description="Book a product walkthrough session for this healthcare prospect."
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
+        {/* The address has to be on file first; it is added on the deal's profile, not here. */}
+        {(errors as Record<string, string>).address && (
+          <p role="alert" className="rounded-xl border border-ovs-crm-border bg-ovs-crm-surface-inset px-3.5 py-2.5 text-[12.5px] text-ovs-crm-danger">
+            {(errors as Record<string, string>).address}
+          </p>
+        )}
+
         <CrmFormField label="Date &amp; Time" required error={errors.scheduled_at}>
           <CrmInput
             type="datetime-local"

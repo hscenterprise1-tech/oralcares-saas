@@ -281,8 +281,12 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
     audience_id: restored?.audience_id ?? '',
     template_id: restored?.template_id ?? '',
     variable_mapping: restored?.variable_mapping ?? ({} as Record<string, string>),
-    action: 'save_draft' as 'save_draft' | 'launch',
+    action: 'save_draft' as 'save_draft' | 'launch' | 'schedule',
+    scheduled_at: '',
   });
+
+  /* Send now is the default; scheduling is a deliberate choice made on the last step. */
+  const [sendLater, setSendLater] = useState(false);
 
   useEffect(() => {
     const draft: DraftShape = {
@@ -323,7 +327,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
     form.setData({ ...form.data, template_id: tmpl.id.toString(), variable_mapping: mapping });
   };
 
-  const handleFinalSubmit = (actionType: 'save_draft' | 'launch') => {
+  const handleFinalSubmit = (actionType: 'save_draft' | 'launch' | 'schedule') => {
     form.setData('action', actionType);
     form.post('/company/marketing/campaigns', {
       onSuccess: () => {
@@ -699,6 +703,45 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
               />
             </CrmCard>
 
+            <CrmCard step={2}>
+              <h3 className="mb-3 text-[13px] font-semibold text-ovs-crm-text-primary">When should it go out?</h3>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="When to send">
+                {[{ later: false, label: 'Send now' }, { later: true, label: 'Schedule for later' }].map((option) => (
+                  <button
+                    key={option.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={sendLater === option.later}
+                    onClick={() => {
+                      setSendLater(option.later);
+                      if (! option.later) form.setData('scheduled_at', '');
+                    }}
+                    className={cn(
+                      'rounded-full border px-4 py-2 text-[13px] font-medium',
+                      sendLater === option.later ? 'border-ovs-crm-ink bg-ovs-crm-ink text-white' : 'border-ovs-crm-border text-ovs-crm-text-secondary hover:bg-ovs-crm-surface-inset',
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              {sendLater && (
+                <div className="mt-4 max-w-sm">
+                  <CrmFormField
+                    label="Send at"
+                    hint="At least 10 minutes from now. Contacts who opt out before then are skipped, and quiet hours still apply."
+                    error={form.errors.scheduled_at}
+                  >
+                    <CrmInput
+                      type="datetime-local"
+                      value={form.data.scheduled_at}
+                      onChange={(e) => form.setData('scheduled_at', e.target.value)}
+                    />
+                  </CrmFormField>
+                </div>
+              )}
+            </CrmCard>
+
             <div className="flex items-center justify-between">
               <CrmButton icon={ChevronLeft} onClick={() => goTo(3)}>
                 Back
@@ -708,8 +751,13 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                 <CrmButton icon={Save} disabled={form.processing} onClick={() => handleFinalSubmit('save_draft')}>
                   Save draft
                 </CrmButton>
-                <CrmButton tone="primary" icon={Send} disabled={form.processing} onClick={() => setIsConfirmModalOpen(true)}>
-                  Launch
+                <CrmButton
+                  tone="primary"
+                  icon={Send}
+                  disabled={form.processing || (sendLater && ! form.data.scheduled_at)}
+                  onClick={() => setIsConfirmModalOpen(true)}
+                >
+                  {sendLater ? 'Schedule' : 'Launch'}
                 </CrmButton>
               </div>
             </div>
@@ -726,11 +774,15 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
       <CrmConfirm
         open={isConfirmModalOpen}
         onClose={() => setIsConfirmModalOpen(false)}
-        onConfirm={() => handleFinalSubmit('launch')}
+        onConfirm={() => handleFinalSubmit(sendLater ? 'schedule' : 'launch')}
         tone="primary"
-        title={`Send this campaign to ${(selectedSegment?.eligible_contacts_count ?? 0).toLocaleString('en-IN')} contact${selectedSegment?.eligible_contacts_count === 1 ? '' : 's'}?`}
-        description="Messages start going out immediately and cannot be recalled once WhatsApp has them. Opted-out and suppressed contacts are skipped automatically."
-        confirmLabel="Send it"
+        title={`${sendLater ? 'Schedule' : 'Send'} this campaign for ${(selectedSegment?.eligible_contacts_count ?? 0).toLocaleString('en-IN')} contact${selectedSegment?.eligible_contacts_count === 1 ? '' : 's'}?`}
+        description={
+          sendLater
+            ? `Messages start going out at ${form.data.scheduled_at.replace('T', ' ')}. Until then you can cancel it from the campaign page. Opted-out and suppressed contacts are skipped automatically.`
+            : 'Messages start going out immediately and cannot be recalled once WhatsApp has them. Opted-out and suppressed contacts are skipped automatically.'
+        }
+        confirmLabel={sendLater ? 'Schedule it' : 'Send it'}
       />
     </MarketingShell>
   );

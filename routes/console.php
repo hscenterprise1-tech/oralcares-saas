@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\CheckUnassignedLeadSlaJob;
+use App\Jobs\DispatchDueCampaignsJob;
 use App\Jobs\DispatchDuePatientMessages;
 use App\Jobs\EscalateOverdueFollowupsJob;
 use App\Jobs\EscalateStalledDealsJob;
@@ -23,6 +24,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::job(new ProcessDueMarketingAutomationDelaysJob)->everyMinute()->withoutOverlapping();
+Schedule::job(new DispatchDueCampaignsJob)->everyMinute()->withoutOverlapping();
 Schedule::job(new CheckUnassignedLeadSlaJob)->hourly()->withoutOverlapping();
 Schedule::job(new EscalateOverdueFollowupsJob)->hourly()->withoutOverlapping();
 Schedule::command('instagram:maintain-buffers')->hourly();

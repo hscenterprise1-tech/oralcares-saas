@@ -139,7 +139,9 @@ it('sends proposal advancing lead stage to QuotationSent and creating follow up 
     $result = $service->sendQuotation($quotation, [], $this->employeeUser);
 
     expect($result['success'])->toBeTrue();
-    expect($result['whatsapp_status'])->toBe('blocked_template_not_approved');
+    /* No `quotation_shared` template exists in this fixture, so the client is not messaged — and that is said, not hidden. */
+    expect($result['whatsapp_status'])->toBeIn(['failed', 'skipped'])
+        ->and($result['delivery']['whatsapp']['detail'])->not->toBeNull();
 
     $quotation->refresh();
     expect($quotation->status->value)->toBe('sent');

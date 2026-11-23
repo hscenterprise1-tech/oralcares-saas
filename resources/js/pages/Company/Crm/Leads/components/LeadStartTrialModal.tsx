@@ -73,6 +73,12 @@ export function LeadStartTrialModal({
       description="Provision a live testing environment for the clinic's doctors."
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
+        {(errors as Record<string, string>).address && (
+          <p role="alert" className="rounded-xl border border-ovs-crm-border bg-ovs-crm-surface-inset px-3.5 py-2.5 text-[12.5px] text-ovs-crm-danger">
+            {(errors as Record<string, string>).address}
+          </p>
+        )}
+
         {trialPackages.length === 0 ? (
           <div className="rounded-xl border border-dashed border-ovs-crm-border bg-ovs-crm-surface-inset/50 p-4 text-center text-[12px] text-ovs-crm-text-muted">
             No trial-eligible packages configured yet. Default sandbox settings will be applied.

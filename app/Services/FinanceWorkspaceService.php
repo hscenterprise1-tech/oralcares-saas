@@ -50,7 +50,7 @@ class FinanceWorkspaceService
         $monthStart = now()->startOfMonth();
         $monthEnd = now()->endOfMonth();
 
-        $collected = (float) CommercialPayment::whereBetween('paid_at', [$monthStart, $monthEnd])->sum('amount');
+        $collected = (float) CommercialPayment::whereBetween('paid_at', [$monthStart, $monthEnd])->sum(CommercialPayment::netExpression());
         $expensesPaid = (float) CompanyExpense::where('status', ExpenseStatus::Paid->value)
             ->whereBetween('paid_at', [$monthStart, $monthEnd])
             ->sum('amount');
@@ -85,7 +85,7 @@ class FinanceWorkspaceService
             ],
             'receivables' => $this->ageingPayload(),
             'lifetime' => [
-                'collected' => (float) CommercialPayment::sum('amount'),
+                'collected' => (float) CommercialPayment::sum(CommercialPayment::netExpression()),
                 'invoiced' => (float) CommercialInvoice::sum('final_amount'),
                 'expenses' => (float) CompanyExpense::committed()->sum('amount'),
             ],
@@ -128,7 +128,7 @@ class FinanceWorkspaceService
             $end = $month->copy()->endOfMonth();
             $period = $month->format('Y-m');
 
-            $collected = (float) CommercialPayment::whereBetween('paid_at', [$start, $end])->sum('amount');
+            $collected = (float) CommercialPayment::whereBetween('paid_at', [$start, $end])->sum(CommercialPayment::netExpression());
             $expenses = (float) CompanyExpense::where('status', ExpenseStatus::Paid->value)
                 ->whereBetween('paid_at', [$start, $end])
                 ->sum('amount');
@@ -235,9 +235,9 @@ class FinanceWorkspaceService
             'invoiced' => (float) CommercialInvoice::sum('final_amount'),
             'paid' => (float) CommercialInvoice::where('status', 'paid')->sum('final_amount'),
             'paid_count' => CommercialInvoice::where('status', 'paid')->count(),
-            'open_count' => CommercialInvoice::whereNotIn('status', ['paid', 'cancelled', 'void'])->count(),
-            'collected' => (float) CommercialPayment::sum('amount'),
-            'unlinked_collected' => (float) CommercialPayment::whereNull('commercial_invoice_id')->sum('amount'),
+            'open_count' => CommercialInvoice::whereNotIn('status', CommercialInvoice::NOT_RECEIVABLE)->count(),
+            'collected' => (float) CommercialPayment::sum(CommercialPayment::netExpression()),
+            'unlinked_collected' => (float) CommercialPayment::whereNull('commercial_invoice_id')->sum(CommercialPayment::netExpression()),
         ];
     }
 
@@ -300,7 +300,7 @@ class FinanceWorkspaceService
         $today = now()->startOfDay();
 
         $open = CommercialInvoice::query()
-            ->whereNotIn('status', ['paid', 'cancelled', 'void'])
+            ->whereNotIn('status', CommercialInvoice::NOT_RECEIVABLE)
             ->get(['id', 'final_amount', 'due_date', 'status']);
 
         $buckets = ['current' => 0.0, '1_30' => 0.0, '31_60' => 0.0, '61_90' => 0.0, 'over_90' => 0.0, 'undated' => 0.0];
@@ -355,7 +355,7 @@ class FinanceWorkspaceService
             $billing[$period] = (float) CommercialPayment::whereBetween('paid_at', [
                 $month->copy()->startOfMonth(),
                 $month->copy()->endOfMonth(),
-            ])->sum('amount');
+            ])->sum(CommercialPayment::netExpression());
         }
 
         $snapshots = collect($recurring['history'])->keyBy('period');
@@ -390,12 +390,33 @@ class FinanceWorkspaceService
     public function getInvoicesPayload(array $filters = []): array
     {
         $invoices = CommercialInvoice::query()
-            ->with(['clinic:id,name'])
+            ->with(['clinic:id,name', 'payments:id,commercial_invoice_id,amount,payment_type,document_number'])
             ->when($filters['search'] ?? null, fn (Builder $q, string $search) => $this->searchInvoices($q, $search))
             ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
             ->latest('id')
             ->paginate(15)
             ->withQueryString();
+
+        /*
+         * What a person deciding on a refund or credit note needs on the row:
+         * what is still paid on it, what has gone back, and what is left to
+         * credit. Computed from the rows already loaded, so it adds no query.
+         */
+        $invoices->getCollection()->each(function (CommercialInvoice $invoice) {
+            $net = round((float) $invoice->payments->sum(fn ($p) => match ($p->payment_type) {
+                CommercialPayment::TYPE_REFUND => -(float) $p->amount,
+                CommercialPayment::TYPE_CREDIT_NOTE => 0.0,
+                default => (float) $p->amount,
+            }), 2);
+            $credited = round((float) $invoice->payments->where('payment_type', CommercialPayment::TYPE_CREDIT_NOTE)->sum('amount'), 2);
+
+            $invoice->setAttribute('net_paid', $net);
+            $invoice->setAttribute('refunded', round((float) $invoice->payments->where('payment_type', CommercialPayment::TYPE_REFUND)->sum('amount'), 2));
+            $invoice->setAttribute('credited', $credited);
+            $invoice->setAttribute('creditable', round(max(0.0, (float) $invoice->final_amount - $credited), 2));
+            $invoice->setAttribute('credit_notes', $invoice->payments->where('payment_type', CommercialPayment::TYPE_CREDIT_NOTE)->pluck('document_number')->values());
+            $invoice->unsetRelation('payments');
+        });
 
         return [
             'invoices' => $invoices,
@@ -428,15 +449,15 @@ class FinanceWorkspaceService
             'payments' => $payments,
             'filters' => $filters,
             'kpi' => [
-                'total_collected' => (float) CommercialPayment::sum('amount'),
+                'total_collected' => (float) CommercialPayment::sum(CommercialPayment::netExpression()),
                 /*
                  * Year included. This was `whereMonth('paid_at', now()->month)`,
                  * which summed every September that had ever happened.
                  */
                 'this_month' => (float) CommercialPayment::whereBetween('paid_at', [
                     now()->startOfMonth(), now()->endOfMonth(),
-                ])->sum('amount'),
-                'transactions_count' => CommercialPayment::count(),
+                ])->sum(CommercialPayment::netExpression()),
+                'transactions_count' => CommercialPayment::inflows()->count(),
             ],
         ];
     }

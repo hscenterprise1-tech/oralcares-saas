@@ -140,12 +140,14 @@ class MarketingContactImportController extends Controller
             'rows.*.status' => 'nullable|string',
             'original_filename' => 'nullable|string',
             'batch_name' => 'required|string|max:120',
-        ]);
+            'consent_confirmed' => 'accepted',
+        ], ['consent_confirmed.accepted' => 'Confirm that these people agreed to be messaged before importing them.']);
 
         $user = $request->user();
         $orgId = $user?->organization_id;
         $userId = $user?->id;
         $rows = $request->input('rows');
+        $consentSource = 'Import: '.trim($request->input('batch_name'));
 
         $import = MarketingContactImport::create([
             'organization_id' => $orgId,
@@ -157,7 +159,7 @@ class MarketingContactImportController extends Controller
         ]);
 
         if (count($rows) > self::QUEUE_THRESHOLD) {
-            ProcessMarketingContactImportJob::dispatch($import->id, $rows, $orgId, $userId);
+            ProcessMarketingContactImportJob::dispatch($import->id, $rows, $orgId, $userId, $consentSource);
 
             return response()->json([
                 'success' => true,
@@ -170,7 +172,7 @@ class MarketingContactImportController extends Controller
         $import->markProcessing();
 
         try {
-            $result = $this->importService->processImport($rows, $orgId, $userId, $import->id);
+            $result = $this->importService->processImport($rows, $orgId, $userId, $import->id, $consentSource);
             $import->markCompleted($result);
         } catch (\Throwable $e) {
             $import->markFailed($e->getMessage());

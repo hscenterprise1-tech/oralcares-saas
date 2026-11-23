@@ -32,11 +32,15 @@ class MarketingContact extends Model
         'suppression_reason',
         'suppression_source',
         'status_changed_at',
+        'consent_source',
+        'consent_recorded_at',
+        'consent_recorded_by',
         'created_by_user_id',
     ];
 
     protected $casts = [
         'status_changed_at' => 'datetime',
+        'consent_recorded_at' => 'datetime',
     ];
 
     public function tags(): BelongsToMany

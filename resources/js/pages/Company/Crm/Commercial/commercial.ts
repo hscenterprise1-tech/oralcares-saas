@@ -113,6 +113,8 @@ export interface QuotationRow {
 
   /** Null while the quotation is not approved. */
   settlement: QuotationSettlement | null;
+  /** Online collection: whether it is set up, and a link already waiting to be paid. */
+  online: { enabled: boolean; pendingLink: string | null };
 
   can: QuotationRowAbilities;
 }
@@ -247,6 +249,12 @@ export interface CommercialDetailPayload {
   notes: string | null;
   rejectionReason: string | null;
   sentAt: string | null;
+  /** What each channel did when the quotation was sent; null for one sent before this was recorded. */
+  delivery: {
+    whatsapp: { status: 'sent' | 'failed' | 'skipped'; detail: string | null };
+    email: { status: 'sent' | 'failed' | 'skipped'; detail: string | null };
+  } | null;
+  clientOpenedAt: string | null;
   approvedAt: string | null;
   versions: QuotationVersion[];
   history: CommercialHistoryEntry[];

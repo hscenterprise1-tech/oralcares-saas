@@ -34,7 +34,7 @@ interface DashboardProps {
     businessHealth: string;
     todaysMission: Array<{ id: string; text: string }>;
     expectedImpact: Array<{ id: string; label: string; value: string; isPositive: boolean }>;
-    aiConfidence: number;
+    aiConfidence: number | null;
     todaysFocus: string;
     riskLevel: string;
   };
@@ -158,7 +158,7 @@ export default function Dashboard({
               Welcome back, {userName}
             </h2>
             <p className="text-[13px] text-white/70">
-              {commandCenter?.headlineStatus || 'Active operations • All systems nominal'}
+              {commandCenter?.headlineStatus || 'Active operations'}
             </p>
           </div>
 

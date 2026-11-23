@@ -4,13 +4,20 @@ namespace App\Http\Controllers\Company\Finance;
 
 use App\ExpenseStatus;
 use App\Http\Controllers\Controller;
+use App\Models\CommercialInvoice;
+use App\Models\CommercialPayment;
 use App\Models\CompanyExpense;
+use App\Models\Organization;
+use App\Services\Finance\CommercialReversalService;
 use App\Services\Finance\ExpenseService;
 use App\Services\FinanceWorkspaceService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use InvalidArgumentException;
 
 /**
  * The vendor's finance desk.
@@ -29,6 +36,7 @@ class FinanceController extends Controller
     public function __construct(
         protected FinanceWorkspaceService $workspaceService,
         protected ExpenseService $expenses,
+        protected CommercialReversalService $reversals,
     ) {}
 
     /**
@@ -66,7 +74,104 @@ class FinanceController extends Controller
         $filters = $request->only(['search', 'status']);
         $payload = $this->workspaceService->getInvoicesPayload($filters);
 
-        return Inertia::render('Company/Finance/InvoicesWorkspace', $payload);
+        return Inertia::render('Company/Finance/InvoicesWorkspace', $payload + [
+            'can' => ['reverse' => Gate::allows('manage-refunds')],
+            'refundMethods' => CommercialReversalService::REFUND_METHODS,
+        ]);
+    }
+
+    /**
+     * Hand money back against an invoice.
+     */
+    public function refund(Request $request, CommercialInvoice $invoice)
+    {
+        Gate::authorize('manage-refunds');
+
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0', 'max:99999999'],
+            'method' => ['required', Rule::in(CommercialReversalService::REFUND_METHODS)],
+            'reference' => ['nullable', 'string', 'max:120'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        try {
+            $this->reversals->refund($invoice, (float) $validated['amount'], $validated['reason'], $validated['method'], $validated['reference'] ?? null, $request->user());
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['amount' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Refund of ₹'.number_format((float) $validated['amount'], 2)." recorded against {$invoice->invoice_number}.");
+    }
+
+    /**
+     * The printable credit note. The route binds the note to its invoice, so a
+     * note can never be requested through another invoice's id.
+     */
+    public function creditNoteDocument(CommercialInvoice $invoice, CommercialPayment $payment)
+    {
+        Gate::authorize('view-invoices');
+        abort_unless($payment->payment_type === CommercialPayment::TYPE_CREDIT_NOTE && $payment->document_number, 404);
+
+        return view('crm.credit_note_printable', $this->creditNoteViewData($invoice, $payment));
+    }
+
+    public function creditNotePdf(CommercialInvoice $invoice, CommercialPayment $payment)
+    {
+        Gate::authorize('view-invoices');
+        abort_unless($payment->payment_type === CommercialPayment::TYPE_CREDIT_NOTE && $payment->document_number, 404);
+
+        $number = preg_replace('/[^A-Za-z0-9\-_]/', '', (string) $payment->document_number) ?: "credit-note-{$payment->id}";
+
+        return Pdf::loadView('crm.credit_note_printable', $this->creditNoteViewData($invoice, $payment))
+            ->setPaper('a4')
+            ->stream("{$number}.pdf");
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function creditNoteViewData(CommercialInvoice $invoice, CommercialPayment $payment): array
+    {
+        $invoice->load('quotation.lead');
+
+        /* The credited amount includes tax; split it at the invoice's own rate. */
+        $gross = (float) $payment->amount;
+        $rate = (float) $invoice->gst_rate;
+        $taxable = $rate > 0 ? round($gross / (1 + $rate / 100), 2) : $gross;
+        $tax = round($gross - $taxable, 2);
+        $isIgst = $invoice->tax_type === 'igst';
+
+        return [
+            'invoice' => $invoice,
+            'note' => $payment,
+            'seller' => Organization::provider(),
+            'taxable' => $taxable,
+            'tax' => $tax,
+            'igst' => $isIgst ? $tax : 0.0,
+            'cgst' => $isIgst ? 0.0 : round($tax / 2, 2),
+            'sgst' => $isIgst ? 0.0 : round($tax - round($tax / 2, 2), 2),
+        ];
+    }
+
+    /**
+     * Issue a credit note against an invoice.
+     */
+    public function creditNote(Request $request, CommercialInvoice $invoice)
+    {
+        Gate::authorize('manage-refunds');
+
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0', 'max:99999999'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        try {
+            $note = $this->reversals->creditNote($invoice, (float) $validated['amount'], $validated['reason'], $request->user());
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['amount' => $e->getMessage()]);
+        }
+
+        return back()->with('success', "Credit note {$note->document_number} issued against {$invoice->invoice_number}.");
     }
 
     /**
@@ -139,7 +244,7 @@ class FinanceController extends Controller
 
         try {
             $this->expenses->transition($expense, $target, $request->user(), $validated);
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withErrors(['status' => $e->getMessage()]);
         }
 

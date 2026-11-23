@@ -17,7 +17,7 @@ class DashboardRepository
 {
     public function getTodaysRevenue(): float
     {
-        return (float) CommercialPayment::whereDate('paid_at', Carbon::today())->sum('amount');
+        return (float) CommercialPayment::whereDate('paid_at', Carbon::today())->sum(CommercialPayment::netExpression());
     }
 
     public function getPendingRenewals(int $days = 30): int

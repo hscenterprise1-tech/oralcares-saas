@@ -12,6 +12,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\QuotationStatus;
 use App\Services\CommercialLedgerService;
+use App\Services\Payments\OnlinePaymentService;
 use App\Support\CrmScope;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -205,6 +206,9 @@ class CommercialPageService
              */
             'settlement' => $agreement,
 
+            /* Whether to offer "Collect online", and a link already waiting to be paid. */
+            'online' => app(OnlinePaymentService::class)->stateFor($quotation),
+
             'can' => [
                 'update' => $user ? Gate::forUser($user)->allows('update', $quotation) : false,
                 'approve' => $user ? Gate::forUser($user)->allows('approve', $quotation) : false,
@@ -270,6 +274,9 @@ class CommercialPageService
             'notes' => $quotation->notes,
             'rejectionReason' => $quotation->rejection_reason,
             'sentAt' => $quotation->sent_at?->toISOString(),
+            /* What each channel did when it was sent, and when the client first opened it. */
+            'delivery' => $quotation->delivery,
+            'clientOpenedAt' => $quotation->client_opened_at?->toISOString(),
             'approvedAt' => $quotation->approved_at?->toISOString(),
             'versions' => $this->versions($quotation),
             'history' => $this->history($quotation),

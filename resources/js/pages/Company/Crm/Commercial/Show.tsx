@@ -65,6 +65,8 @@ export default function CommercialShow({
   notes,
   rejectionReason,
   sentAt,
+  delivery,
+  clientOpenedAt,
   approvedAt,
   versions,
   history,
@@ -131,6 +133,28 @@ export default function CommercialShow({
                   {approvedAt && <span>· approved {writtenDate(approvedAt)}</span>}
                 </p>
 
+                {/*
+                  * What actually reached the client. "Sent" used to mean only that a
+                  * status changed; each channel now says whether it went, and why not.
+                  */}
+                {delivery && (
+                  <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ovs-crm-text-secondary">
+                    {(['whatsapp', 'email'] as const).map((channel) => (
+                      <span
+                        key={channel}
+                        className={delivery[channel].status === 'failed' ? 'text-ovs-crm-danger' : undefined}
+                        title={delivery[channel].detail ?? undefined}
+                      >
+                        {channel === 'whatsapp' ? 'WhatsApp' : 'Email'}:{' '}
+                        {delivery[channel].status === 'sent'
+                          ? 'sent'
+                          : `${delivery[channel].status}${delivery[channel].detail ? ` — ${delivery[channel].detail}` : ''}`}
+                      </span>
+                    ))}
+                    <span>{clientOpenedAt ? `Client opened it ${writtenDate(clientOpenedAt)}` : 'Not opened yet'}</span>
+                  </p>
+                )}
+
                 <div className="mt-3">
                   <CrmValue value={inr(quotation.grandTotal)} size="minor" />
                 </div>
@@ -182,6 +206,44 @@ export default function CommercialShow({
                     <CrmButton tone="ghost" size="sm" onClick={() => setRecordingPayment(true)}>
                       <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
                       Record payment
+                    </CrmButton>
+                  )}
+
+                  {/*
+                    * Online collection, when the gateway is set up. The link is
+                    * raised for what is still owed; asking again hands back the
+                    * one that already exists rather than making a second.
+                    */}
+                  {can.recordPayment && quotation.status === 'approved' && quotation.online.enabled && (reconciliation?.balance ?? 0) > 0 && (
+                    quotation.online.pendingLink ? (
+                      <CrmButton
+                        tone="ghost"
+                        size="sm"
+                        onClick={() => navigator.clipboard?.writeText(quotation.online.pendingLink ?? '')}
+                      >
+                        <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
+                        Copy payment link
+                      </CrmButton>
+                    ) : (
+                      <CrmButton
+                        tone="ghost"
+                        size="sm"
+                        onClick={() => router.post(route('company.crm.quotations.payment-link', quotation.id), {}, { preserveScroll: true })}
+                      >
+                        <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
+                        Collect online
+                      </CrmButton>
+                    )
+                  )}
+
+                  {can.update && ['sent', 'negotiation'].includes(quotation.status) && (
+                    <CrmButton
+                      tone="ghost"
+                      size="sm"
+                      onClick={() => router.post(route('company.crm.quotations.resend', quotation.id), {}, { preserveScroll: true })}
+                    >
+                      <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                      Send again
                     </CrmButton>
                   )}
 

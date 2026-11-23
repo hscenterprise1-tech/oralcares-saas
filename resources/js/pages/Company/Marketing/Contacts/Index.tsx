@@ -17,6 +17,7 @@ import {
 } from '@/pages/Company/design';
 import {
   Check,
+  Download,
   ExternalLink,
   FileSpreadsheet,
   Plus,
@@ -314,6 +315,19 @@ export default function ContactsIndex({
         }
         actions={
           <>
+            <CrmButton
+              icon={Download}
+              onClick={() => {
+                const query = new URLSearchParams();
+                Object.entries(filters as unknown as Record<string, unknown>).forEach(([key, value]) => {
+                  if (key === 'sort_by' || key === 'sort_dir' || value === 'all' || value === '' || value == null) return;
+                  query.set(key, Array.isArray(value) ? value.join(',') : String(value));
+                });
+                window.location.href = `${route('company.marketing.contacts.export')}?${query.toString()}`;
+              }}
+            >
+              Export
+            </CrmButton>
             <CrmButton icon={Upload} onClick={() => setIsImportModalOpen(true)}>
               Import contacts
             </CrmButton>

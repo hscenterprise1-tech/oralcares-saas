@@ -207,7 +207,14 @@ class CommercialLedgerService
              * document link — the ₹5.4L row — books into the ledger with no
              * invoice, which is the truth about it.
              */
-            $invoice = $quotation ? $this->generateInvoice($quotation) : null;
+            /*
+             * An invoice that already exists keeps its payments even when the
+             * quotation no longer reads as settled — a refund takes it back
+             * below "paid" and must not unlink the money from its invoice.
+             */
+            $invoice = $quotation
+                ? ($this->generateInvoice($quotation) ?? CommercialInvoice::where('company_quotation_id', $quotation->id)->first())
+                : null;
 
             $commercialPayment = CommercialPayment::updateOrCreate(
                 ['payment_id' => $payment->id],
@@ -366,10 +373,12 @@ class CommercialLedgerService
             ->get()
             ->keyBy('company_quotation_id');
 
-        return $quotations->mapWithKeys(function (CompanyQuotation $quotation) use ($totals) {
+        $refunded = $this->refundedByQuotation($quotations->pluck('id')->all());
+
+        return $quotations->mapWithKeys(function (CompanyQuotation $quotation) use ($totals, $refunded) {
             $row = $totals->get($quotation->id);
             $expected = (float) $quotation->grand_total;
-            $settled = (float) ($row->settled_total ?? 0);
+            $settled = (float) ($row->settled_total ?? 0) - (float) ($refunded[$quotation->id] ?? 0);
 
             return [$quotation->id => [
                 'state' => $this->reconciliationState($quotation, $expected, $settled),
@@ -381,6 +390,30 @@ class CommercialLedgerService
         });
     }
 
+    /**
+     * Money handed back against each quotation's invoice.
+     *
+     * A refund lives in the ledger, not in `payments`, so a quotation that has
+     * been refunded would still read as settled in full. Reconciliation takes
+     * the refund off what was paid, which is what makes a refunded quotation
+     * read as partly paid or unpaid again.
+     *
+     * @param  list<int>  $quotationIds
+     * @return array<int, float>
+     */
+    protected function refundedByQuotation(array $quotationIds): array
+    {
+        return CommercialPayment::query()
+            ->join('commercial_invoices', 'commercial_invoices.id', '=', 'commercial_payments.commercial_invoice_id')
+            ->whereIn('commercial_invoices.company_quotation_id', $quotationIds)
+            ->where('commercial_payments.payment_type', CommercialPayment::TYPE_REFUND)
+            ->groupBy('commercial_invoices.company_quotation_id')
+            ->selectRaw('commercial_invoices.company_quotation_id as quotation_id, sum(commercial_payments.amount) as refunded')
+            ->pluck('refunded', 'quotation_id')
+            ->map(fn ($value) => (float) $value)
+            ->all();
+    }
+
     public function reconcile(CompanyQuotation $quotation): array
     {
         $expected = (float) $quotation->grand_total;
@@ -390,7 +423,7 @@ class CommercialLedgerService
             ->where('status', 'successful')
             ->get();
 
-        $settled = (float) $payments->sum('amount');
+        $settled = (float) $payments->sum('amount') - (float) ($this->refundedByQuotation([$quotation->id])[$quotation->id] ?? 0);
 
         return [
             'state' => $this->reconciliationState($quotation, $expected, $settled),

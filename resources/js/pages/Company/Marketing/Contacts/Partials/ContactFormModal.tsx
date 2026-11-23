@@ -23,6 +23,7 @@ export function ContactFormModal({ open, onClose, contact, tags }: ContactFormMo
     organization: '',
     city: '',
     marketing_status: 'active',
+    consent_confirmed: false,
     tags: [] as string[],
   });
 
@@ -34,6 +35,7 @@ export function ContactFormModal({ open, onClose, contact, tags }: ContactFormMo
         organization: contact.organization || '',
         city: contact.city || '',
         marketing_status: contact.marketing_status || 'active',
+        consent_confirmed: false,
         tags: contact.tags ? contact.tags.map((t) => t.name) : [],
       });
     } else {
@@ -157,6 +159,18 @@ export function ContactFormModal({ open, onClose, contact, tags }: ContactFormMo
               <p className="text-2xs text-ovs-semantic-danger">{form.errors.marketing_status}</p>
             )}
           </div>
+
+          {!isEditing && (
+            <label className="flex items-start gap-2 text-xs text-ovs-secondary">
+              <input
+                type="checkbox"
+                checked={form.data.consent_confirmed}
+                onChange={(e) => form.setData('consent_confirmed', e.target.checked)}
+                className="mt-0.5 h-4 w-4"
+              />
+              <span>This person agreed to receive our messages.</span>
+            </label>
+          )}
 
           <div className="space-y-2">
             <label className="text-xs font-semibold text-ovs-primary">Assign Tags</label>

@@ -248,6 +248,17 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
                         $buttonId = $msg['interactive']['button_reply']['id'] ?? null;
                         $buttonTitle = $msg['interactive']['button_reply']['title'] ?? null;
                         $body = $buttonTitle ?? '';
+                    } elseif ($msgType === 'button') {
+                        /*
+                         * A tap on a quick-reply button of a *template* arrives as
+                         * `type: button`, not as an interactive reply — that shape is
+                         * only for buttons on session messages. The payload is what
+                         * was set when the template was sent, and Meta falls back to
+                         * the button's own text when none was.
+                         */
+                        $buttonTitle = $msg['button']['text'] ?? null;
+                        $buttonId = $msg['button']['payload'] ?? $buttonTitle;
+                        $body = $buttonTitle ?? '';
                     } else {
                         $body = $msg['text']['body'] ?? ($msg['caption'] ?? '');
                     }
@@ -396,5 +407,86 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
 
             return [];
         }
+    }
+
+    /**
+     * Submit a template to Meta for review.
+     *
+     * Without real credentials this is a sandbox, like every other call here:
+     * the template comes back approved at once so the flows built on it can be
+     * exercised on a development machine. Against Meta it comes back pending
+     * and only a later sync says whether it was approved.
+     */
+    public function createTemplate(WhatsAppCredentials $account, array $definition): array
+    {
+        $token = $account->whatsAppAccessToken();
+        $wabaId = $account->whatsAppBusinessAccountId();
+
+        if (empty($token) || empty($wabaId) || str_contains($token, 'test_token')) {
+            return ['id' => 'sandbox_'.Str::lower(Str::random(12)), 'status' => 'approved'];
+        }
+
+        $components = [];
+
+        if (! empty($definition['header'])) {
+            $components[] = ['type' => 'HEADER', 'format' => 'TEXT', 'text' => $definition['header']];
+        }
+
+        $body = ['type' => 'BODY', 'text' => $definition['body']];
+
+        if (! empty($definition['examples'])) {
+            /* Meta refuses a template with variables and no sample values. */
+            $body['example'] = ['body_text' => [array_values($definition['examples'])]];
+        }
+
+        $components[] = $body;
+
+        if (! empty($definition['footer'])) {
+            $components[] = ['type' => 'FOOTER', 'text' => $definition['footer']];
+        }
+
+        if (! empty($definition['buttons'])) {
+            $components[] = [
+                'type' => 'BUTTONS',
+                'buttons' => array_map(fn (string $text) => ['type' => 'QUICK_REPLY', 'text' => $text], $definition['buttons']),
+            ];
+        }
+
+        $response = Http::withToken($token)->timeout(20)->post(
+            "https://graph.facebook.com/{$this->getApiVersion()}/{$wabaId}/message_templates",
+            [
+                'name' => $definition['name'],
+                'language' => $definition['language'],
+                'category' => strtoupper($definition['category']),
+                'components' => $components,
+            ],
+        );
+
+        if ($response->failed() || ! $response->json('id')) {
+            throw new \RuntimeException(
+                $response->json('error.error_user_msg')
+                    ?? $response->json('error.message')
+                    ?? 'Meta refused the template.'
+            );
+        }
+
+        return ['id' => (string) $response->json('id'), 'status' => strtolower((string) ($response->json('status') ?? 'pending'))];
+    }
+
+    public function deleteTemplate(WhatsAppCredentials $account, string $name): bool
+    {
+        $token = $account->whatsAppAccessToken();
+        $wabaId = $account->whatsAppBusinessAccountId();
+
+        if (empty($token) || empty($wabaId) || str_contains($token, 'test_token')) {
+            return true;
+        }
+
+        $response = Http::withToken($token)->timeout(20)->delete(
+            "https://graph.facebook.com/{$this->getApiVersion()}/{$wabaId}/message_templates",
+            ['name' => $name],
+        );
+
+        return $response->successful();
     }
 }
