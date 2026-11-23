@@ -213,6 +213,9 @@ export interface AccountDetailProps {
     renewalDate: string | null;
     billingPeriod?: string;
     addons?: ContractAddon[];
+    /** The contract's own doctor and staff login caps, before add-ons. */
+    max_doctors?: number | null;
+    max_staff?: number | null;
   } | null;
   /** The add-ons currently for sale; deferred with the contract tab. */
   addonCatalogue?: AddonChoice[];
@@ -2172,6 +2175,8 @@ export default function AccountShow({
               mrr: activeSubscription.mrr_raw ?? null,
               maxUsers: entitlements?.purchased_seats ?? null,
               maxBranches: entitlements?.purchased_branches ?? null,
+              maxDoctors: activeSubscription.max_doctors ?? null,
+              maxStaff: activeSubscription.max_staff ?? null,
               endsAt: activeSubscription.endsAt ?? null,
             }
             : null

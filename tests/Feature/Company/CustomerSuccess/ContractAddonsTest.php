@@ -270,3 +270,34 @@ it('uses a service layer that refuses a quantity of zero', function () {
     expect(fn () => app(SubscriptionActionService::class)->addAddon($this->subscription, catalogueAddon(), 0))
         ->toThrow(InvalidArgumentException::class);
 });
+
+/* ═════════════════════════ doctor and staff logins ═══════════════════ */
+
+it('changes the doctor and staff login caps from the contract and records the change', function () {
+    $this->actingAs($this->manager)->post(
+        route('company.customer-success.subscriptions.entitlements', $this->subscription),
+        ['max_doctors' => 4, 'max_staff' => 3, 'max_users' => 7],
+    )->assertSessionHas('success');
+
+    $fresh = $this->subscription->fresh();
+    $limits = app(ResourceLimitService::class);
+
+    expect($fresh->max_doctors)->toBe(4)
+        ->and($fresh->max_staff)->toBe(3)
+        ->and($limits->getAllowedDoctors($fresh))->toBe(4)
+        ->and($limits->getAllowedStaff($fresh))->toBe(3);
+
+    $event = SubscriptionEvent::where('event', 'entitlements_changed')->sole();
+    expect($event->changes['max_doctors'])->toBe(['from' => 2, 'to' => 4])
+        ->and($event->changes['max_staff'])->toBe(['from' => null, 'to' => 3]);
+});
+
+it('shows the contract own doctor and staff caps on the account page', function () {
+    $this->subscription->update(['max_staff' => 3]);
+
+    $this->actingAs($this->manager)
+        ->get(route('company.customer-success.accounts.show', ['organization' => $this->customer, 'tab' => 'contract']))
+        ->assertInertia(fn ($page) => $page
+            ->where('activeSubscription.max_doctors', 2)
+            ->where('activeSubscription.max_staff', 3));
+});

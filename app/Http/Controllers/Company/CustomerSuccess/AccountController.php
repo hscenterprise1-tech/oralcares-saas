@@ -739,6 +739,8 @@ class AccountController extends Controller
                 'renewalDate' => $activeSubModel->ends_at ? $activeSubModel->ends_at->format('d M Y') : '—',
                 'daysToRenewal' => $activeSubModel->ends_at ? (int) now()->diffInDays($activeSubModel->ends_at, false) : null,
                 'billingPeriod' => $activeSubModel->plan?->billing_period === 'yearly' ? 'Annual Pre-Paid' : 'Monthly',
+                'max_doctors' => $activeSubModel->max_doctors,
+                'max_staff' => $activeSubModel->max_staff,
                 /* What was bought on top of the plan, priced as it was sold. */
                 'addons' => $activeSubModel->addons()
                     ->where('is_active', true)

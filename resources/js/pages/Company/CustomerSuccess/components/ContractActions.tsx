@@ -24,6 +24,8 @@ export interface ContractSummary {
   maxUsers?: number | null;
   maxBranches?: number | null;
   maxDoctors?: number | null;
+  /** The non-doctor login sub-cap; null when the plan sets none. */
+  maxStaff?: number | null;
   endsAt?: string | null;
 }
 
@@ -62,6 +64,9 @@ export function ContractActionModal({
   const [mrr, setMrr] = useState('');
   const [maxUsers, setMaxUsers] = useState('');
   const [maxBranches, setMaxBranches] = useState('');
+  /* Empty means unchanged: the current figure is shown as a hint, never pre-filled. */
+  const [maxDoctors, setMaxDoctors] = useState('');
+  const [maxStaff, setMaxStaff] = useState('');
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -75,6 +80,8 @@ export function ContractActionModal({
     setMrr(contract.mrr !== null && contract.mrr !== undefined ? String(contract.mrr) : '');
     setMaxUsers(contract.maxUsers !== null && contract.maxUsers !== undefined ? String(contract.maxUsers) : '');
     setMaxBranches(contract.maxBranches !== null && contract.maxBranches !== undefined ? String(contract.maxBranches) : '');
+    setMaxDoctors('');
+    setMaxStaff('');
     setReason('');
   }, [open, contract?.id, action]);
 
@@ -99,10 +106,14 @@ export function ContractActionModal({
         ...(mrr !== '' ? { mrr: Number(mrr) } : {}),
         ...(maxUsers !== '' ? { max_users: Number(maxUsers) } : {}),
         ...(maxBranches !== '' ? { max_branches: Number(maxBranches) } : {}),
+        ...(maxDoctors !== '' ? { max_doctors: Number(maxDoctors) } : {}),
+        ...(maxStaff !== '' ? { max_staff: Number(maxStaff) } : {}),
       },
       entitlements: {
         ...(maxUsers !== '' ? { max_users: Number(maxUsers) } : {}),
         ...(maxBranches !== '' ? { max_branches: Number(maxBranches) } : {}),
+        ...(maxDoctors !== '' ? { max_doctors: Number(maxDoctors) } : {}),
+        ...(maxStaff !== '' ? { max_staff: Number(maxStaff) } : {}),
         ...(mrr !== '' ? { mrr: Number(mrr) } : {}),
       },
       cancel: {},
@@ -205,7 +216,7 @@ export function ContractActionModal({
 
         {(action === 'change-plan' || action === 'entitlements') && (
           <div className="grid grid-cols-2 gap-3">
-            <CrmFormField label="Seats">
+            <CrmFormField label="Total logins" hint="Doctor and staff logins together.">
               <CrmInput
                 type="number"
                 min={0}
@@ -220,6 +231,30 @@ export function ContractActionModal({
                 min={0}
                 value={maxBranches}
                 onChange={(e) => setMaxBranches(e.target.value)}
+                placeholder="Unchanged"
+              />
+            </CrmFormField>
+            <CrmFormField
+              label="Doctor logins"
+              hint={contract.maxDoctors !== null && contract.maxDoctors !== undefined ? `Currently ${contract.maxDoctors}.` : undefined}
+            >
+              <CrmInput
+                type="number"
+                min={0}
+                value={maxDoctors}
+                onChange={(e) => setMaxDoctors(e.target.value)}
+                placeholder="Unchanged"
+              />
+            </CrmFormField>
+            <CrmFormField
+              label="Staff logins"
+              hint={contract.maxStaff !== null && contract.maxStaff !== undefined ? `Currently ${contract.maxStaff}.` : 'No separate staff cap today.'}
+            >
+              <CrmInput
+                type="number"
+                min={0}
+                value={maxStaff}
+                onChange={(e) => setMaxStaff(e.target.value)}
                 placeholder="Unchanged"
               />
             </CrmFormField>
