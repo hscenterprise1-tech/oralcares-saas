@@ -9,8 +9,10 @@ use App\Mail\PasswordSetupMailable;
 use App\Models\ClinicOwnerInvitation;
 use App\Models\CommercialDocument;
 use App\Models\CommercialInvoice;
+use App\Models\CompanyPackageAddon;
 use App\Models\CompanyPlan;
 use App\Models\CompanyQuotation;
+use App\Models\CompanySubscriptionAddon;
 use App\Models\CompanySupportTicket;
 use App\Models\CrmDocument;
 use App\Models\Lead;
@@ -737,6 +739,19 @@ class AccountController extends Controller
                 'renewalDate' => $activeSubModel->ends_at ? $activeSubModel->ends_at->format('d M Y') : '—',
                 'daysToRenewal' => $activeSubModel->ends_at ? (int) now()->diffInDays($activeSubModel->ends_at, false) : null,
                 'billingPeriod' => $activeSubModel->plan?->billing_period === 'yearly' ? 'Annual Pre-Paid' : 'Monthly',
+                /* What was bought on top of the plan, priced as it was sold. */
+                'addons' => $activeSubModel->addons()
+                    ->where('is_active', true)
+                    ->orderBy('id')
+                    ->get()
+                    ->map(fn (CompanySubscriptionAddon $addon) => [
+                        'id' => $addon->id,
+                        'label' => $addon->label(),
+                        'quantity' => (int) $addon->quantity,
+                        'unit_price' => (float) $addon->price,
+                        'since' => $addon->activated_at?->format('d M Y'),
+                    ])
+                    ->values(),
             ];
         }
 
@@ -975,6 +990,23 @@ class AccountController extends Controller
                 ->orderBy('name')
                 ->get(['id', 'name'])
                 ->map(fn (CompanyPlan $plan) => ['id' => $plan->id, 'name' => $plan->name])
+                ->values(), 'contract'),
+
+            /* What may be attached to a contract: the add-ons currently for sale. */
+            'addonCatalogue' => Inertia::defer(fn () => CompanyPackageAddon::query()
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get()
+                ->map(fn (CompanyPackageAddon $addon) => [
+                    'id' => $addon->id,
+                    'name' => $addon->name,
+                    'price' => (float) $addon->price,
+                    'grants' => $addon->entitlement
+                        ? (CompanyPackageAddon::LIMIT_ENTITLEMENTS[$addon->entitlement] ?? (str_starts_with($addon->entitlement, 'module:') ? ucfirst(substr($addon->entitlement, 7)).' module' : null))
+                        : null,
+                    'single' => ! $addon->entitlement || str_starts_with($addon->entitlement, 'module:'),
+                ])
                 ->values(), 'contract'),
 
             'expansionData' => Inertia::defer(fn () => $this->expansionService->calculateExpansionRadar($organization), 'contract'),

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Company\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\CompanyFeature;
+use App\Models\CompanyPackageAddon;
 use App\Models\CompanyPlan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -22,12 +23,35 @@ class PackageController extends Controller
             ->get()
             ->map(fn (CompanyPlan $plan) => $this->transform($plan));
 
+        $features = CompanyFeature::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'key', 'name', 'description']);
+
         return Inertia::render('Company/Admin/Packages/Index', [
-            'packages' => $plans,
-            'features' => CompanyFeature::query()
-                ->where('is_active', true)
+            'addons' => CompanyPackageAddon::query()
+                ->withCount('quotationItems')
+                ->orderBy('sort_order')
                 ->orderBy('name')
-                ->get(['id', 'key', 'name', 'description']),
+                ->get()
+                ->map(fn (CompanyPackageAddon $addon) => [
+                    'id' => $addon->id,
+                    'name' => $addon->name,
+                    'type' => $addon->type,
+                    'entitlement' => $addon->entitlement,
+                    'price' => (float) $addon->price,
+                    'pricing_basis' => $addon->pricing_basis,
+                    'is_active' => $addon->is_active,
+                    'quoted_count' => $addon->quotation_items_count,
+                ])
+                ->values(),
+            /* What an add-on can grant: a limit the checks already count, or a module. */
+            'entitlementOptions' => [
+                ...collect(CompanyPackageAddon::LIMIT_ENTITLEMENTS)->map(fn (string $label, string $key) => ['value' => $key, 'label' => $label])->values()->all(),
+                ...$features->map(fn (CompanyFeature $feature) => ['value' => "module:{$feature->key}", 'label' => "{$feature->name} module"])->all(),
+            ],
+            'packages' => $plans,
+            'features' => $features,
         ]);
     }
 

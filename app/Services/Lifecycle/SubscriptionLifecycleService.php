@@ -191,7 +191,7 @@ class SubscriptionLifecycleService
 
         foreach ($subscription->addons()->where('is_active', true)->get() as $addon) {
             $items[] = [
-                'title' => str($addon->addon_type)->replace('_', ' ')->headline()->toString(),
+                'title' => $addon->label(),
                 'description' => null,
                 'item_type' => 'addon',
                 'quantity' => max(1, (int) $addon->quantity),

@@ -26,6 +26,27 @@ export interface CompanyFeatureOption {
 }
 
 export interface PackagesIndexProps {
+  addons?: Addon[];
+  entitlementOptions?: AddonOption[];
   packages: Package[];
   features: CompanyFeatureOption[];
+}
+
+export interface AddonOption {
+  value: string;
+  label: string;
+}
+
+/** One row of the add-on catalogue — what can be sold on top of a plan. */
+export interface Addon {
+  id: number;
+  name: string;
+  type: string | null;
+  /** What buying it grants: a limit key, `module:<key>`, or null for a plain service. */
+  entitlement: string | null;
+  price: number;
+  pricing_basis: 'flat' | 'per_user' | 'per_month';
+  is_active: boolean;
+  /** Quotations that carry it; above zero it can be switched off but not deleted. */
+  quoted_count: number;
 }

@@ -36,6 +36,31 @@ class CompanySubscriptionAddon extends Model
     }
 
     /**
+     * What a person reads: the limit it raises, the module it unlocks, or the
+     * catalogue name of a service that grants no limit (`catalogue:<id>`).
+     */
+    public function label(): string
+    {
+        $type = (string) $this->addon_type;
+
+        if (isset(CompanyPackageAddon::LIMIT_ENTITLEMENTS[$type])) {
+            return CompanyPackageAddon::LIMIT_ENTITLEMENTS[$type];
+        }
+
+        if (str_starts_with($type, 'module:')) {
+            $key = substr($type, strlen('module:'));
+
+            return (CompanyFeature::query()->where('key', $key)->value('name') ?? ucfirst($key)).' module';
+        }
+
+        if (str_starts_with($type, 'catalogue:')) {
+            return CompanyPackageAddon::query()->whereKey((int) substr($type, strlen('catalogue:')))->value('name') ?? 'Add-on';
+        }
+
+        return str($type)->replace('_', ' ')->headline()->toString();
+    }
+
+    /**
      * Get the subscription details.
      *
      * @return BelongsTo<CompanySubscription, $this>

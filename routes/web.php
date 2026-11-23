@@ -63,6 +63,7 @@ use App\Http\Controllers\Clinic\TreatmentCareController;
 use App\Http\Controllers\Clinic\TreatmentChargeController;
 use App\Http\Controllers\Clinic\VisitController as ClinicVisitController;
 use App\Http\Controllers\Clinic\WhatsAppController;
+use App\Http\Controllers\Company\Admin\AddonController;
 use App\Http\Controllers\Company\Admin\PackageController;
 use App\Http\Controllers\Company\Administration\SettingsController as CompanyAdministrationSettingsController;
 use App\Http\Controllers\Company\CompanyDashboardController;
@@ -244,6 +245,10 @@ $companyRoutes = function () {
             Route::post('packages', [PackageController::class, 'store'])->middleware('can:crm.packages.manage')->name('packages.store');
             Route::put('packages/{package}', [PackageController::class, 'update'])->middleware('can:crm.packages.manage')->name('packages.update');
             Route::delete('packages/{package}', [PackageController::class, 'destroy'])->middleware('can:crm.packages.manage')->name('packages.destroy');
+
+            Route::post('addons', [AddonController::class, 'store'])->middleware('can:crm.packages.manage')->name('addons.store');
+            Route::put('addons/{addon}', [AddonController::class, 'update'])->middleware('can:crm.packages.manage')->name('addons.update');
+            Route::delete('addons/{addon}', [AddonController::class, 'destroy'])->middleware('can:crm.packages.manage')->name('addons.destroy');
         });
         Route::prefix('people')->name('company.people.')->group(function () {
             Route::get('/employees', [EmployeeController::class, 'index'])
@@ -1135,6 +1140,16 @@ $companyRoutes = function () {
             Route::post('subscriptions/{subscription}/renew', [SubscriptionActionController::class, 'renew'])
                 ->middleware('can:cs.accounts.manage')
                 ->name('subscriptions.renew');
+
+            /* Add-ons on a contract. The add-on binds scoped, so another contract's add-on id is a 404. */
+            Route::post('subscriptions/{subscription}/addons', [SubscriptionActionController::class, 'addAddon'])
+                ->middleware('can:cs.accounts.manage')
+                ->name('subscriptions.addons.store');
+
+            Route::delete('subscriptions/{subscription}/addons/{addon}', [SubscriptionActionController::class, 'removeAddon'])
+                ->middleware('can:cs.accounts.manage')
+                ->scopeBindings()
+                ->name('subscriptions.addons.destroy');
 
             /*
              * Bulk renew takes its ids in the body rather than the URL, so it

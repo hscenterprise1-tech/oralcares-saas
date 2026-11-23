@@ -13,7 +13,8 @@ import { IconChip } from '@/pages/Company/design/CrmFormPrimitives';
 import { cn } from '@/lib/utils';
 import { CreditCard, Plus, Users, GitBranch, HardDrive, Clock, Pencil, Trash2 } from 'lucide-react';
 import { PackageFormModal } from './components/PackageFormModal';
-import { Package, PackagesIndexProps } from './types';
+import { AddonFormModal } from './components/AddonFormModal';
+import { Addon, Package, PackagesIndexProps } from './types';
 import { useCrmConfirm } from '@/pages/Company/design';
 
 const PACKAGE_ACCENTS = [
@@ -26,10 +27,24 @@ function formatINR(amount: number): string {
   return '₹' + amount.toLocaleString('en-IN');
 }
 
-export default function PackagesIndex({ packages = [], features = [] }: PackagesIndexProps) {
+export default function PackagesIndex({ packages = [], features = [], addons = [], entitlementOptions = [] }: PackagesIndexProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPackage, setEditingPackage] = useState<Package | null>(null);
+  const [addonModalOpen, setAddonModalOpen] = useState(false);
+  const [editingAddon, setEditingAddon] = useState<Addon | null>(null);
   const { confirm, dialog } = useCrmConfirm();
+
+  const grantsLabel = (entitlement: string | null) =>
+    entitlement ? (entitlementOptions.find((option) => option.value === entitlement)?.label ?? entitlement) : 'Service only';
+
+  const handleDeleteAddon = (addon: Addon) =>
+    confirm({
+      title: `Remove ${addon.name}?`,
+      description: 'Contracts that already carry it keep it. It will no longer be offered. This cannot be undone.',
+      confirmLabel: 'Remove add-on',
+      destructive: true,
+      onConfirm: () => router.delete(route('company.admin.addons.destroy', addon.id), { preserveScroll: true }),
+    });
 
   const openCreate = () => {
     setEditingPackage(null);
@@ -187,7 +202,80 @@ export default function PackagesIndex({ packages = [], features = [] }: Packages
         )}
       </div>
 
+      <div className="space-y-4 pb-12">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">Add-ons</h2>
+            <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
+              Sold on top of a plan: extra branches, logins, storage, modules or a service.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditingAddon(null);
+              setAddonModalOpen(true);
+            }}
+            className="gap-1.5"
+          >
+            <Plus className="w-4 h-4" /> Create Add-on
+          </Button>
+        </div>
+
+        {addons.length === 0 ? (
+          <Card elevation="surface" className="border border-ovs-crm-border p-8 text-center">
+            <p className="text-[12.5px] text-ovs-crm-text-secondary">
+              No add-ons yet. Create one to price extra branches or logins and attach them to a contract.
+            </p>
+          </Card>
+        ) : (
+          <Card elevation="surface" className="border border-ovs-crm-border divide-y divide-ovs-crm-border">
+            {addons.map((addon) => (
+              <div key={addon.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                <div className="min-w-[180px] flex-1">
+                  <p className="text-[13px] font-semibold text-ovs-crm-text-primary">{addon.name}</p>
+                  <p className="text-2xs text-ovs-crm-text-muted">{grantsLabel(addon.entitlement)}</p>
+                </div>
+                <p className="text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">
+                  {formatINR(addon.price)}
+                  <span className="text-2xs font-normal text-ovs-crm-text-muted">
+                    {addon.pricing_basis === 'per_month' ? ' / mo' : addon.pricing_basis === 'per_user' ? ' / user' : ' flat'}
+                  </span>
+                </p>
+                <Badge variant={addon.is_active ? 'success' : 'neutral'} size="compact">
+                  {addon.is_active ? 'For sale' : 'Off sale'}
+                </Badge>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label={`Edit ${addon.name}`}
+                    onClick={() => {
+                      setEditingAddon(addon);
+                      setAddonModalOpen(true);
+                    }}
+                    className="w-7 h-7 rounded-full border border-ovs-crm-border bg-white hover:bg-ovs-crm-surface-inset flex items-center justify-center text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary cursor-pointer transition-colors"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  {addon.quoted_count === 0 && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${addon.name}`}
+                      onClick={() => handleDeleteAddon(addon)}
+                      className="w-7 h-7 rounded-full border border-ovs-crm-border bg-white hover:bg-ovs-crm-danger-soft flex items-center justify-center text-ovs-crm-text-secondary hover:text-ovs-crm-danger cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </Card>
+        )}
+      </div>
+
       <PackageFormModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} pkg={editingPackage} features={features} />
+      <AddonFormModal isOpen={addonModalOpen} onClose={() => setAddonModalOpen(false)} addon={editingAddon} entitlementOptions={entitlementOptions} />
       {dialog}
     </AdministrationShell>
   );

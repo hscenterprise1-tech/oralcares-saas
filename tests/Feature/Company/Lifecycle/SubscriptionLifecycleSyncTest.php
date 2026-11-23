@@ -138,7 +138,7 @@ it('adds the add-ons active on the subscription as their own lines', function ()
 
     $quotation = renewalQuotations($subscription)->sole();
 
-    expect($quotation->items->pluck('title')->all())->toBe(['Dental Standard', 'Extra Branch'])
+    expect($quotation->items->pluck('title')->all())->toBe(['Dental Standard', 'Extra branches'])
         ->and((float) $quotation->subtotal)->toBe(3500.0);
 });
 

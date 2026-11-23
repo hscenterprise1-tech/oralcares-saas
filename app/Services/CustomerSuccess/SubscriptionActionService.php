@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Services\CustomerSuccess;
 
+use App\Models\CompanyPackageAddon;
 use App\Models\CompanyPlan;
 use App\Models\CompanySubscription;
+use App\Models\CompanySubscriptionAddon;
 use App\Models\SubscriptionEvent;
 use App\Models\User;
+use App\Services\Provisioning\EntitlementResolver;
+use App\Services\ResourceLimitService;
 use App\SubscriptionStatus;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -218,6 +222,132 @@ class SubscriptionActionService
                  */
             ],
         );
+    }
+
+    /**
+     * Attach a catalogue add-on to a contract.
+     *
+     * The price is copied from the catalogue at this moment, so a later price
+     * change never rewrites what this customer agreed to. MRR changes only when
+     * asked to: money on a subscription is stated, never inferred.
+     */
+    public function addAddon(
+        CompanySubscription $subscription,
+        CompanyPackageAddon $catalogue,
+        int $quantity = 1,
+        ?User $actor = null,
+        bool $addToMrr = false,
+        ?string $reason = null,
+    ): CompanySubscriptionAddon {
+        if (! $catalogue->is_active) {
+            throw new InvalidArgumentException('That add-on is no longer for sale.');
+        }
+
+        if ($quantity < 1 || $quantity > 1000) {
+            throw new InvalidArgumentException('Quantity has to be between 1 and 1000.');
+        }
+
+        $type = $catalogue->entitlement ?: "catalogue:{$catalogue->id}";
+        $isModule = str_starts_with($type, 'module:');
+        $quantity = ($isModule || str_starts_with($type, 'catalogue:')) ? 1 : $quantity;
+
+        if ($isModule) {
+            $key = substr($type, strlen('module:'));
+            $modules = app(EntitlementResolver::class)->fromSubscription($subscription, $subscription->organization)['modules'];
+
+            if (in_array($key, $modules, true)) {
+                throw new InvalidArgumentException('That module is already part of this contract.');
+            }
+        }
+
+        return DB::transaction(function () use ($subscription, $catalogue, $quantity, $type, $actor, $addToMrr, $reason) {
+            $addon = $subscription->addons()->create([
+                'addon_type' => $type,
+                'quantity' => $quantity,
+                'price' => $catalogue->price,
+                'is_active' => true,
+                'activated_at' => now(),
+            ]);
+
+            $this->apply(
+                $subscription,
+                event: 'addon_added',
+                actor: $actor,
+                reason: $reason,
+                attributes: $addToMrr ? ['mrr' => round((float) $subscription->mrr + (float) $catalogue->price * $quantity, 2)] : [],
+                extraChanges: ['addon' => $addon->label(), 'quantity' => $quantity, 'unit_price' => (float) $catalogue->price],
+            );
+
+            return $addon;
+        });
+    }
+
+    /**
+     * End an add-on. The row stays, switched off, so the history reads true.
+     *
+     * Refused when the contract would drop below what the clinic already uses:
+     * taking back a branch or a login that is in use would leave them over
+     * their limit with no way to act on it.
+     */
+    public function removeAddon(
+        CompanySubscription $subscription,
+        CompanySubscriptionAddon $addon,
+        ?User $actor = null,
+        bool $subtractFromMrr = false,
+        ?string $reason = null,
+    ): void {
+        if ($addon->company_subscription_id !== $subscription->id || ! $addon->is_active) {
+            throw new InvalidArgumentException('That add-on is not active on this contract.');
+        }
+
+        $this->assertNotInUse($subscription, $addon);
+
+        DB::transaction(function () use ($subscription, $addon, $actor, $subtractFromMrr, $reason) {
+            $addon->update(['is_active' => false]);
+
+            $this->apply(
+                $subscription,
+                event: 'addon_removed',
+                actor: $actor,
+                reason: $reason,
+                attributes: $subtractFromMrr ? ['mrr' => max(0, round((float) $subscription->mrr - (float) $addon->price * $addon->quantity, 2))] : [],
+                extraChanges: ['addon' => $addon->label(), 'quantity' => (int) $addon->quantity],
+            );
+        });
+    }
+
+    private function assertNotInUse(CompanySubscription $subscription, CompanySubscriptionAddon $addon): void
+    {
+        $clinic = $subscription->clinic;
+
+        if (! $clinic) {
+            return;
+        }
+
+        $limits = app(ResourceLimitService::class);
+        $quantity = (int) $addon->quantity;
+
+        $checks = [
+            'additional_doctors' => [$limits->getAllowedDoctors($subscription), $limits->getCurrentDoctorCount($clinic), 'doctor logins'],
+            'additional_users' => [$limits->getAllowedUsers($subscription), $limits->getCurrentUserCount($clinic), 'logins'],
+            'extra_branch' => [$limits->getAllowedBranches($subscription), $limits->getCurrentBranchCount($clinic), 'branches'],
+        ];
+
+        $staffAllowed = $limits->getAllowedStaff($subscription);
+
+        if ($staffAllowed !== null) {
+            $checks['additional_staff'] = [$staffAllowed, $limits->getCurrentStaffCount($clinic), 'staff logins'];
+        }
+
+        if (! isset($checks[$addon->addon_type])) {
+            return;
+        }
+
+        [$allowed, $used, $noun] = $checks[$addon->addon_type];
+
+        if ($allowed - $quantity < $used) {
+            throw new InvalidArgumentException("The clinic uses {$used} {$noun} and would only be allowed ".($allowed - $quantity).' without this add-on. Reduce their use first.');
+        }
     }
 
     /** Whether any entitlement limit is named in the options. */

@@ -66,6 +66,7 @@ import {
 } from '@/pages/Company/design';
 
 import { ContractActionModal, type ContractAction, type ContractPlan } from '../components/ContractActions';
+import { ContractAddons, type AddonChoice, type ContractAddon } from '../components/ContractAddons';
 import { CustomerSuccessShell } from '../components/CustomerSuccessShell';
 import { cn } from '@/lib/utils';
 
@@ -211,7 +212,10 @@ export interface AccountDetailProps {
     daysToRenewal: number | null;
     renewalDate: string | null;
     billingPeriod?: string;
+    addons?: ContractAddon[];
   } | null;
+  /** The add-ons currently for sale; deferred with the contract tab. */
+  addonCatalogue?: AddonChoice[];
   activeTab?: string;
   validTabs?: Record<string, string>;
   /**
@@ -369,6 +373,7 @@ export default function AccountShow({
   activeTab = 'overview',
   validTabs = {},
   plans,
+  addonCatalogue,
   attention,
   eligibleOwners,
   healthData,
@@ -1147,6 +1152,15 @@ export default function AccountShow({
                   Cancel
                 </CrmButton>
               </div>
+            )}
+
+            {activeSubscription && (
+              <ContractAddons
+                subscriptionId={activeSubscription.id}
+                addons={activeSubscription.addons ?? []}
+                catalogue={addonCatalogue ?? []}
+                canManage={Boolean(can?.update)}
+              />
             )}
 
             <div className="bg-white p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-4">

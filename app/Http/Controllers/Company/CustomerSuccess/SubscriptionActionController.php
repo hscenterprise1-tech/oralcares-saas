@@ -6,8 +6,10 @@ namespace App\Http\Controllers\Company\CustomerSuccess;
 
 use App\ActivityType;
 use App\Http\Controllers\Controller;
+use App\Models\CompanyPackageAddon;
 use App\Models\CompanyPlan;
 use App\Models\CompanySubscription;
+use App\Models\CompanySubscriptionAddon;
 use App\Services\CustomerSuccess\SubscriptionActionService;
 use App\Support\CrmScope;
 use Illuminate\Http\Request;
@@ -91,6 +93,57 @@ class SubscriptionActionController extends Controller
             $request,
             $subscription,
             'Entitlements updated.',
+        );
+    }
+
+    public function addAddon(Request $request, CompanySubscription $subscription)
+    {
+        $this->assertReachable($request, $subscription);
+
+        $validated = $request->validate([
+            'company_package_addon_id' => ['required', 'integer', 'exists:company_package_addons,id'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:1000'],
+            'add_to_mrr' => ['nullable', 'boolean'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $catalogue = CompanyPackageAddon::findOrFail($validated['company_package_addon_id']);
+
+        return $this->run(
+            fn () => $this->actions->addAddon(
+                $subscription,
+                $catalogue,
+                (int) $validated['quantity'],
+                $request->user(),
+                (bool) ($validated['add_to_mrr'] ?? false),
+                $validated['reason'] ?? null,
+            ),
+            $request,
+            $subscription,
+            "Add-on \"{$catalogue->name}\" added.",
+        );
+    }
+
+    public function removeAddon(Request $request, CompanySubscription $subscription, CompanySubscriptionAddon $addon)
+    {
+        $this->assertReachable($request, $subscription);
+
+        $validated = $request->validate([
+            'subtract_from_mrr' => ['nullable', 'boolean'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return $this->run(
+            fn () => $this->actions->removeAddon(
+                $subscription,
+                $addon,
+                $request->user(),
+                (bool) ($validated['subtract_from_mrr'] ?? false),
+                $validated['reason'] ?? null,
+            ),
+            $request,
+            $subscription,
+            "Add-on \"{$addon->label()}\" removed.",
         );
     }
 

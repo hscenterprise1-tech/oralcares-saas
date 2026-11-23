@@ -18,9 +18,25 @@ class CompanyPackageAddon extends Model
     /** @use HasFactory<CompanyPackageAddonFactory> */
     use HasFactory;
 
+    /**
+     * The limits a subscription add-on can raise, as `ResourceLimitService`
+     * already counts them, with the label a person picks by. A module is not
+     * listed: it is `module:<feature key>`, one per `CompanyFeature`.
+     *
+     * @var array<string, string>
+     */
+    public const LIMIT_ENTITLEMENTS = [
+        'additional_doctors' => 'Extra doctor logins',
+        'additional_staff' => 'Extra staff logins',
+        'additional_users' => 'Extra logins, any role',
+        'extra_branch' => 'Extra branches',
+        'extra_storage' => 'Extra storage (10 GB each)',
+    ];
+
     protected $fillable = [
         'name',
         'type',
+        'entitlement',
         'price',
         'pricing_basis',
         'is_active',
