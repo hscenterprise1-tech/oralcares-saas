@@ -21,6 +21,14 @@ use App\UserType;
  * names are accepted as aliases. Collapsing the seeders onto one convention is
  * a later-phase change; this class is the only place that knowledge lives.
  *
+ * An alias may only ever say "this legacy name means the same thing". It must
+ * never lift a read permission into an authority. Two aliases did exactly that
+ * and are gone: `view-operations <= crm.view` made every holder of the legacy
+ * read permission a manager, and `manage-employees <= teams.manage` handed an
+ * HR permission to a CRM one. Management is now granted only by the permissions
+ * that name it (`view-all-leads`, `approve-discounts`, `manage-sales-teams`, …),
+ * which have no aliases.
+ *
  * Master admins bypass all of this via the Gate::before hook in
  * AppServiceProvider.
  */
@@ -38,7 +46,6 @@ class CrmPermissions
         'view-demos' => ['crm.view', 'view_crm', 'manage_leads'],
         'view-trials' => ['trials.manage', 'crm.view', 'view_crm'],
         'view-quotations' => ['crm.view', 'view_crm'],
-        'view-operations' => ['crm.view', 'view_crm'],
         'view-contacts' => ['crm.view', 'view_crm', 'manage_leads'],
         'view-tasks' => ['tasks.view', 'tasks.manage', 'crm.view', 'view_crm'],
         'view-onboarding' => ['onboarding.manage', 'view-pending-onboarding'],
@@ -79,7 +86,6 @@ class CrmPermissions
         'create leads' => ['leads.create', 'crm.create', 'manage_leads'],
         'edit own leads' => ['leads.update', 'crm.update', 'manage_leads'],
         'convert leads' => ['crm.update', 'manage_leads'],
-        'manage-employees' => ['teams.manage'],
     ];
 
     /**

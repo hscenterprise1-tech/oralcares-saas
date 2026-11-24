@@ -87,7 +87,7 @@ it('lets CRM personas create and update leads', function (string $roleName) {
 
     expect($user->can('create', Lead::class))->toBeTrue()
         ->and($user->can('update', $this->lead))->toBeTrue();
-})->with(['CRM Manager', 'Sales Manager', 'Sales Representative', 'Sales Executive']);
+})->with(['Sales Manager', 'Sales Representative', 'Sales Executive']);
 
 it('denies lead creation and updates to non-CRM personas', function (string $roleName) {
     $user = personaFor($roleName, $this->org->id);
@@ -106,7 +106,8 @@ it('reserves lead deletion for master admins', function (string $roleName) {
 
 it('reserves quotation deletion for management', function () {
     expect(personaFor('Sales Representative', $this->org->id)->can('delete', $this->quotation))->toBeFalse()
-        ->and(personaFor('CRM Manager', $this->org->id)->can('delete', $this->quotation))->toBeTrue();
+        ->and(personaFor('CRM Manager', $this->org->id)->can('delete', $this->quotation))->toBeFalse()
+        ->and(personaFor('Sales Manager', $this->org->id)->can('delete', $this->quotation))->toBeTrue();
 });
 
 // ------------------------------------------------------------------ approving
@@ -114,7 +115,7 @@ it('reserves quotation deletion for management', function () {
 it('reserves quotation approval for management', function () {
     expect(personaFor('Sales Representative', $this->org->id)->can('crm.quotations.approve'))->toBeFalse()
         ->and(personaFor('Sales Executive', $this->org->id)->can('crm.quotations.approve'))->toBeFalse()
-        ->and(personaFor('CRM Manager', $this->org->id)->can('crm.quotations.approve'))->toBeTrue()
+        ->and(personaFor('CRM Manager', $this->org->id)->can('crm.quotations.approve'))->toBeFalse()
         ->and(personaFor('Sales Manager', $this->org->id)->can('crm.quotations.approve'))->toBeTrue();
 });
 
@@ -122,13 +123,13 @@ it('reserves quotation approval for management', function () {
 
 it('reserves team administration for management', function () {
     expect(personaFor('Sales Representative', $this->org->id)->can('crm.teams.manage'))->toBeFalse()
-        ->and(personaFor('CRM Manager', $this->org->id)->can('crm.teams.manage'))->toBeTrue();
+        ->and(personaFor('CRM Manager', $this->org->id)->can('crm.teams.manage'))->toBeFalse()
+        ->and(personaFor('Sales Manager', $this->org->id)->can('crm.teams.manage'))->toBeTrue();
 });
 
-it('reserves plan catalog administration for management', function () {
-    expect(personaFor('Sales Representative', $this->org->id)->can('crm.packages.view'))->toBeFalse()
-        ->and(personaFor('CRM Manager', $this->org->id)->can('crm.packages.view'))->toBeTrue();
-});
+it('reserves plan catalog administration for the super admin alone', function (string $roleName) {
+    expect(personaFor($roleName, $this->org->id)->can('crm.packages.manage'))->toBeFalse();
+})->with(['CRM Manager', 'Sales Manager', 'Sales Representative', 'Sales Executive', 'Finance Manager']);
 
 it('reserves team-wide reporting for management', function () {
     expect(personaFor('Sales Representative', $this->org->id)->can('crm.overview.team'))->toBeFalse()

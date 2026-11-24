@@ -396,7 +396,7 @@ export const COMPANY_MODULES: CompanyPillar[] = [
        * page behind a tab that does not exist.
        */
       { id: 'admin-audit',       label: 'Audit',                  href: '/company/audit',                      icon: ScrollText,  permission: 'view-audit-logs',    hue: '#7C6FE0', hint: 'Who did what, across the platform',   keywords: 'history activity trail log' },
-      { id: 'admin-sales-teams', label: 'Sales Teams',            href: '/company/crm/teams',                  icon: Users,       permission: 'view-crm',           hue: '#565F73', hint: 'Assignment and territories',          keywords: 'team rep round robin territory' },
+      { id: 'admin-sales-teams', label: 'Sales Teams',            href: '/company/crm/teams',                  icon: Users,       permission: 'manage-sales-teams',        hue: '#565F73', hint: 'Assignment and territories',          keywords: 'team rep round robin territory' },
       { id: 'admin-workflows',   label: 'Workflows',              href: '/company/workflows',                  icon: Workflow,    permission: 'view-platform',      hue: '#3E93A3', hint: 'The platform automation engine',      keywords: 'rule transition engine' },
       /*
        * The one canonical Settings destination for Company/HQ.

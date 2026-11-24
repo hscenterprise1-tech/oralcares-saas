@@ -108,7 +108,7 @@ it('denies package catalog mutation to a user without plan permissions', functio
 
 it('denies sales team mutation to a user without team permissions', function () {
     // A standard CRM rep can read teams but must not reconfigure them.
-    $this->actingAs(crmUser())
+    $this->actingAs(crmUser([], ['view-crm', 'view-leads']))
         ->post(route('company.crm.teams.store'), [
             'name' => 'Rogue Team',
             'assignment_strategy' => 'round_robin',

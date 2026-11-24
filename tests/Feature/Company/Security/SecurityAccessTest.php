@@ -269,6 +269,7 @@ it('reports system versus custom as unknown rather than guessing', function () {
      * distinguishes a role the application depends on from one somebody made.
      * Inferring it from the name would invent the distinction.
      */
+    Role::query()->where('name', 'Team Leader')->delete();
     Role::firstOrCreate(['name' => 'Support Manager', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'Something Somebody Made', 'guard_name' => 'web']);
 

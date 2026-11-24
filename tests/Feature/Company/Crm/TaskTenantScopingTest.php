@@ -34,7 +34,7 @@ beforeEach(function () {
     $this->managerA = grantCrmPermissions(User::factory()->create([
         'user_type' => UserType::CompanyUser,
         'organization_id' => $this->orgA->id,
-    ]), ['view-crm', 'view-tasks', 'view-operations']);
+    ]), ['view-crm', 'view-tasks', 'view-all-leads']);
 
     $this->userB = grantCrmPermissions(User::factory()->create([
         'user_type' => UserType::CompanyUser,
@@ -148,7 +148,7 @@ it('reads zero tasks for a manager whose organization cannot be resolved', funct
     $orphanManager = grantCrmPermissions(User::factory()->create([
         'user_type' => UserType::CompanyUser,
         'organization_id' => null,
-    ]), ['view-crm', 'view-tasks', 'view-operations']);
+    ]), ['view-crm', 'view-tasks', 'view-all-leads']);
 
     expect(CrmScope::tasks($orphanManager)->count())->toBe(0);
 });

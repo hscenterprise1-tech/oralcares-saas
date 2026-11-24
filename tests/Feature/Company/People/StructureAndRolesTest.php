@@ -262,3 +262,27 @@ it('offers no way to edit or delete a role', function () {
         expect(Route::has($name))->toBeFalse("route {$name} should not exist yet");
     }
 });
+
+it('keeps a clinic role off the company roles page and out of reach of its assignment actions', function () {
+    $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    Role::query()->where('name', 'Team Leader')->delete();
+    $clinicRole = Role::create(['name' => 'Receptionist', 'guard_name' => 'web']);
+    $companyRole = Role::create(['name' => 'Sales Manager', 'guard_name' => 'web']);
+
+    $this->actingAs($admin)->get(route('company.people.roles.index'))
+        ->assertInertia(fn ($page) => $page->where('roles', fn ($roles) => collect($roles)->pluck('name')->all() === ['Sales Manager']));
+
+    $this->actingAs($admin)->get(route('company.people.roles.show', $clinicRole))->assertNotFound();
+    $this->actingAs($admin)->post(route('company.people.roles.assign', $clinicRole), ['user_id' => $admin->id])->assertNotFound();
+    $this->actingAs($admin)->get(route('company.people.roles.show', $companyRole))->assertOk();
+});
+
+it('offers only company people as holders of a company role', function () {
+    $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    $rep = User::factory()->create(['user_type' => UserType::CompanyUser]);
+    $clinicUser = User::factory()->create(['user_type' => UserType::ClinicUser]);
+    $role = Role::create(['name' => 'Sales Manager', 'guard_name' => 'web']);
+
+    $this->actingAs($admin)->get(route('company.people.roles.show', $role))
+        ->assertInertia(fn ($page) => $page->where('assignableUsers', fn ($users) => collect($users)->pluck('id')->contains($rep->id) && ! collect($users)->pluck('id')->contains($clinicUser->id)));
+});

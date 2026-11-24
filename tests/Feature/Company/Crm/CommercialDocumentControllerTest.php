@@ -119,7 +119,7 @@ it('renders the Commercials workspace with no agreement anywhere in its payload'
 
     $user = grantCrmPermissions(
         User::factory()->companyUser()->create(['organization_id' => $organization->id]),
-        ['view-crm', 'view-quotations', 'view-leads', 'manage-quotations', 'record-payment'],
+        ['view-crm', 'view-quotations', 'view-leads', 'manage-quotations', 'record-payment', 'view-all-leads'],
     );
 
     $lead = Lead::factory()->create(['organization_id' => $organization->id]);

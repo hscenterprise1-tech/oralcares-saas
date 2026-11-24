@@ -11,6 +11,7 @@ use App\Models\CompanySubscription;
 use App\Models\CustomerSuccessSnapshot;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\CRM\UpsellEstimator;
 use App\SubscriptionStatus;
 use App\UserType;
 use Database\Seeders\CrmRolePermissionSeeder;
@@ -46,7 +47,7 @@ beforeEach(function () {
         'user_type' => UserType::CompanyUser,
     ]);
     setPermissionsTeamId(0);
-    $this->csUser->givePermissionTo(['view-usage', 'view-operations', 'view-organizations']);
+    $this->csUser->givePermissionTo(['view-usage', 'view-operations', 'view-organizations', 'view-all-leads']);
 
     // Scoped Rep with view-usage but without view-organizations
     $this->scopedRep = User::factory()->create([
@@ -223,7 +224,7 @@ test('accurate capacity telemetry and expansion detection', function () {
             ->where('rows.0.active_branches', 2)
             ->where('rows.0.branch_utilization_pct', 100)
             ->where('rows.0.expansion_opportunity', true)
-            ->where('rows.0.potential_arr_upsell', 240000)
+            ->where('rows.0.potential_arr_upsell', 0)
             ->where('rows.0.health_score', 82)
             ->where('rows.0.days_to_expiry', 25)
             ->where('rows.0.purchased_doctors', 4)
@@ -617,4 +618,17 @@ it('provides backward-compatible 301 redirects from legacy usage path', function
         ->get(route('company.usage.index'))
         ->assertStatus(301)
         ->assertRedirect('/company/customer-success/usage');
+});
+
+it('works out the expansion value from the package catalogue, and says nothing when no package fits', function () {
+    $small = CompanyPlan::factory()->create(['price' => 2500, 'billing_period' => 'monthly', 'max_users' => 5, 'max_branches' => 1, 'is_active' => true]);
+    $mid = CompanyPlan::factory()->create(['price' => 4000, 'billing_period' => 'monthly', 'max_users' => 20, 'max_branches' => 3, 'is_active' => true]);
+    CompanyPlan::factory()->create(['price' => 9000, 'billing_period' => 'monthly', 'max_users' => 100, 'max_branches' => 10, 'is_active' => true]);
+    $estimator = app(UpsellEstimator::class);
+
+    /* Six users no longer fit Small; the cheapest package that holds them is the one at 4,000 — 1,500 a month more, 18,000 a year. */
+    expect($estimator->annualUpsell($small, 6, 1))->toBe(18000.0)
+        ->and($estimator->annualUpsell($small, 50, 1))->toBe(78000.0)
+        ->and($estimator->annualUpsell($mid, 150, 1))->toBeNull()
+        ->and($estimator->annualUpsell(null, 6, 1))->toBeNull();
 });

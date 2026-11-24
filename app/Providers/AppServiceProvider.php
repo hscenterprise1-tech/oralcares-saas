@@ -233,10 +233,17 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('clinic-whatsapp.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-integrations', 'manage-settings'));
         Gate::define('clinic-whatsapp.manage', fn (User $user) => CrmPermissions::check($user, 'manage-settings'));
         Gate::define('crm.packages.view', fn (User $user) => CrmPermissions::check($user, 'view-plans'));
-        Gate::define('crm.operations.view', fn (User $user) => CrmPermissions::check($user, 'view-operations'));
-        Gate::define('crm.packages.manage', fn (User $user) => CrmPermissions::checkAny($user, 'view-plans', 'manage-settings'));
-        Gate::define('crm.teams.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-crm', 'view-leads'));
-        Gate::define('crm.teams.manage', fn (User $user) => CrmPermissions::checkAny($user, 'manage-employees', 'manage-settings'));
+        Gate::define('crm.operations.view', fn (User $user) => CrmScope::isManager($user));
+        /* The price list: who may change what a package or an add-on costs. Reading it (`view-plans`) never grants this. */
+        Gate::define('crm.packages.manage', fn (User $user) => CrmPermissions::checkAny($user, 'manage-packages', 'manage-settings'));
+        /* Wider scope, team management, or simply belonging to a team: a rep may see their own roster. */
+        Gate::define('crm.teams.view', fn (User $user) => CrmScope::level($user) !== CrmScope::LEVEL_ASSIGNED
+            || CrmPermissions::check($user, 'manage-sales-teams')
+            || DB::table('team_users')->where('user_id', $user->id)->exists());
+        Gate::define('crm.teams.manage', fn (User $user) => CrmPermissions::check($user, 'manage-sales-teams'));
+        /* Everyone in the CRM sees their own target; whose others they see is decided by their lead scope. */
+        Gate::define('crm.targets.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-crm', 'view-leads'));
+        Gate::define('crm.targets.manage', fn (User $user) => CrmPermissions::check($user, 'manage-sales-targets'));
         Gate::define('crm.onboarding.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-onboarding', 'view-pending-onboarding'));
         Gate::define('crm.subscriptions.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-subscriptions', 'view-crm'));
         Gate::define('crm.renewals.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-renewals', 'view-crm'));
@@ -251,15 +258,14 @@ class AppServiceProvider extends ServiceProvider
         // a rep sees their own numbers there — but the sections that expose
         // other people's performance are management-only.
         Gate::define('crm.overview.team', fn (User $user) => CrmScope::isManager($user));
-        Gate::define('crm.quotations.approve', fn (User $user) => CrmPermissions::checkAny($user, 'view-operations', 'view-analytics', 'manage-employees', 'manage-settings'));
+        Gate::define('crm.quotations.approve', fn (User $user) => CrmPermissions::check($user, 'approve-discounts'));
         /*
-         * The same "is this person a manager" set `crm.quotations.approve`
-         * uses — a separate gate rather than reusing that name because
-         * quotation and trial-extension approval are different authorities
-         * that happen to be granted to the same people today. If they ever
-         * diverge, only one of them should have to move.
+         * Its own permission, separate from `approve-discounts`: quotation and
+         * trial-extension approval are different authorities that the Sales
+         * Manager happens to hold both of. If they ever diverge, only one of
+         * them has to move.
          */
-        Gate::define('crm.trials.approve-extension', fn (User $user) => CrmPermissions::checkAny($user, 'view-operations', 'view-analytics', 'manage-employees', 'manage-settings'));
+        Gate::define('crm.trials.approve-extension', fn (User $user) => CrmPermissions::check($user, 'approve-trial-extensions'));
 
         // Proactive per-account WhatsApp send throttling — read from the
         // tenant's own `hourly_dispatch_rate` setting (Marketing Settings),

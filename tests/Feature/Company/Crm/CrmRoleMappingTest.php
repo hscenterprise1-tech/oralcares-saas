@@ -68,7 +68,7 @@ it('allows the management operations view to a CRM manager', function () {
 
 it('denies plan catalog administration to a sales representative', function () {
     $this->actingAs(userWithRole('Sales Representative'))
-        ->get(route('company.admin.packages.index'))
+        ->post(route('company.admin.packages.store'), [])
         ->assertForbidden();
 });
 

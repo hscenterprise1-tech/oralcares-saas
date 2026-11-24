@@ -53,7 +53,7 @@ class LeadAssignmentService
         'Sales Representative',
         'Sales Executive',
         'Sales Manager',
-        'CRM Manager',
+        'Team Leader',
     ];
 
     public function __construct(protected LeadWorkspaceService $workspace) {}

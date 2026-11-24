@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\CompanyQuotation;
 use App\Models\User;
 use App\Policies\Concerns\ChecksCrmPermissions;
+use App\Support\CrmScope;
 use App\UserType;
 
 /**
@@ -104,7 +105,7 @@ class QuotationPolicy
     public function recordPayment(User $user, CompanyQuotation $quotation): bool
     {
         return $this->hasAnyCrmPermission($user, 'record-payment')
-            && $this->sharesTenantWith($user, $quotation);
+            && $this->inSameTenant($user, $quotation);
     }
 
     /**
@@ -127,7 +128,31 @@ class QuotationPolicy
     /** May sign off on terms somebody else authored. */
     protected function canApprove(User $user): bool
     {
-        return $this->hasAnyCrmPermission($user, 'view-operations', 'view-analytics', 'manage-employees', 'manage-settings');
+        return $this->hasAnyCrmPermission($user, 'approve-discounts');
+    }
+
+    /**
+     * Same organization, and nothing more.
+     *
+     * Recording that money arrived is a finance act, not a sales one: the person
+     * who does it holds `record-payment` and no lead permissions, so it cannot
+     * depend on who owns the deal. Everything about the *deal* — reading it,
+     * changing its terms, approving a discount — goes through
+     * {@see self::sharesTenantWith()}, which adds the ownership rule.
+     */
+    protected function inSameTenant(User $user, CompanyQuotation $quotation): bool
+    {
+        $typeVal = is_object($user->user_type) && isset($user->user_type->value)
+            ? $user->user_type->value
+            : (string) $user->user_type;
+
+        if ($typeVal === UserType::ClinicUser->value) {
+            return false;
+        }
+
+        $userTenant = $user->resolveOrganizationId();
+
+        return (bool) ($userTenant && $quotation->organization_id && (int) $quotation->organization_id === (int) $userTenant);
     }
 
     /**
@@ -149,12 +174,18 @@ class QuotationPolicy
             return false;
         }
 
-        $userTenant = $user->resolveOrganizationId();
+        /*
+         * Tenant, and then the lead's ownership: a quotation is as reachable as
+         * the deal it was raised on. Master admins are let through by `before()`.
+         */
+        $lead = $quotation->lead;
 
-        if (! $userTenant || ! $quotation->organization_id) {
-            return false;
+        if ($lead === null) {
+            $userTenant = $user->resolveOrganizationId();
+
+            return $userTenant && $quotation->organization_id && (int) $quotation->organization_id === (int) $userTenant;
         }
 
-        return (int) $quotation->organization_id === (int) $userTenant;
+        return CrmScope::canAccessAssignee($user, $lead->assigned_user_id, $quotation->organization_id ?? $lead->organization_id);
     }
 }

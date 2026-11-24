@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Lead;
 use App\Models\User;
 use App\Policies\Concerns\ChecksCrmPermissions;
+use App\Support\CrmScope;
 use App\UserType;
 
 class LeadPolicy
@@ -28,7 +29,13 @@ class LeadPolicy
             return false;
         }
 
-        return $this->sharesTenantWith($user, $lead);
+        /*
+         * By ownership as well as by tenant. A lead that is missing from
+         * someone's list is refused when they open its address too: an
+         * executive reaches their own leads and, if they hold the pool
+         * permission, leads nobody owns yet — not a colleague's.
+         */
+        return CrmScope::canAccessLead($user, $lead);
     }
 
     /**
@@ -57,7 +64,7 @@ class LeadPolicy
             return false;
         }
 
-        return $this->sharesTenantWith($user, $lead);
+        return CrmScope::canAccessLead($user, $lead);
     }
 
     /**

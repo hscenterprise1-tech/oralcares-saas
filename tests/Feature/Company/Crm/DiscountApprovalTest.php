@@ -56,7 +56,7 @@ function adminTierUser(?int $organizationId = null): User
         'user_type' => UserType::CompanyUser,
         'organization_id' => $organizationId,
     ]), [
-        'view-crm', 'view-quotations', 'view-leads', 'manage-quotations', 'view-operations',
+        'view-crm', 'view-quotations', 'view-leads', 'manage-quotations', 'view-all-leads', 'approve-discounts',
     ]);
 }
 
@@ -66,7 +66,7 @@ function employeeUser(?int $organizationId = null): User
         'user_type' => UserType::CompanyUser,
         'organization_id' => $organizationId,
     ]), [
-        'view-crm', 'view-quotations', 'view-leads', 'create leads', 'edit own leads', 'manage-quotations',
+        'view-crm', 'view-quotations', 'view-leads', 'create leads', 'edit own leads', 'manage-quotations', 'view-all-leads',
     ]);
 }
 

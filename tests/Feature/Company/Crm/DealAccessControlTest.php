@@ -33,7 +33,7 @@ beforeEach(function () {
 
     /* Read everything, write nothing — the Operations Manager shape. */
     $this->viewerRole = Role::firstOrCreate(['name' => 'Deal Viewer', 'guard_name' => 'web']);
-    grantCrmPermissionsToRole($this->viewerRole, ['view-crm', 'view-leads', 'view-operations', 'view-analytics']);
+    grantCrmPermissionsToRole($this->viewerRole, ['view-crm', 'view-leads', 'view-all-leads']);
 
     $this->orgA = Organization::factory()->create();
     $this->orgB = Organization::factory()->create();

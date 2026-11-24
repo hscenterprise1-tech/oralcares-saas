@@ -303,6 +303,8 @@ it('reassigns several deals at once', function () {
 it('refuses to reassign a deal from another tenant', function () {
     $mine = deal(['organization_id' => $this->orgA->id]);
     $theirs = deal(['organization_id' => $this->orgB->id]);
+    $mineOwner = $mine->fresh()->assigned_user_id;
+    $theirsOwner = $theirs->fresh()->assigned_user_id;
 
     $this->actingAs($this->manager)
         ->from(route('company.crm.deals.index'))
@@ -320,8 +322,8 @@ it('refuses to reassign a deal from another tenant', function () {
      * from the moment it is created, so null would only prove that automatic
      * assignment had failed. Not-the-target is the property this test is for.
      */
-    expect($mine->fresh()->assigned_user_id)->not->toBe($this->rep->id)
-        ->and($theirs->fresh()->assigned_user_id)->not->toBe($this->rep->id);
+    expect($mine->fresh()->assigned_user_id)->toBe($mineOwner)
+        ->and($theirs->fresh()->assigned_user_id)->toBe($theirsOwner);
 });
 
 it('refuses to reassign to a user in another tenant', function () {

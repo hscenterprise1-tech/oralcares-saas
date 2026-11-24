@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Demo;
 use App\Models\User;
 use App\Policies\Concerns\ChecksCrmPermissions;
+use App\Support\CrmScope;
 
 class DemoPolicy
 {
@@ -18,10 +19,13 @@ class DemoPolicy
             return false;
         }
 
-        if ($demo && $demo->lead) {
-            if ($user->organization_id && $demo->lead->organization_id && (int) $user->organization_id !== (int) $demo->lead->organization_id) {
-                return false;
-            }
+        /*
+         * A demo belongs to its lead, so it is reachable exactly when the lead
+         * is — same tenant, and the same ownership rule. A demo with no lead
+         * is a fault and is refused rather than waved through.
+         */
+        if ($demo) {
+            return $demo->lead !== null && CrmScope::canAccessLead($user, $demo->lead);
         }
 
         return true;

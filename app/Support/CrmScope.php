@@ -45,19 +45,31 @@ class CrmScope
 
     public const LEVEL_ORGANIZATION = 'organization';
 
+    /**
+     * A team leader: their own leads and those of the people on their team.
+     *
+     * Defined now so the permission and the level exist together; the team
+     * membership it reads is wired in the team-integration phase. Until then a
+     * holder sees what an executive sees — never more than they should.
+     */
+    public const LEVEL_TEAM = 'team';
+
     public const LEVEL_ASSIGNED = 'assigned';
 
     /**
-     * Permissions that mark a user as CRM management rather than an individual
-     * contributor. Kept in sync with CrmRolePermissionSeeder::CRM_MANAGER_PERMISSIONS.
+     * The permissions that decide how much of the pipeline a person sees.
      *
-     * @var list<string>
+     * Management is granted by these and nothing else. Permissions that belong
+     * to another department — `view-operations`, `view-analytics`,
+     * `manage-employees` — used to be read as "manager" here, which made every
+     * HR manager and every analyst a CRM manager.
      */
-    public const MANAGER_PERMISSIONS = [
-        'view-operations',
-        'view-analytics',
-        'manage-employees',
-    ];
+    public const PERMISSION_ALL_LEADS = 'view-all-leads';
+
+    public const PERMISSION_TEAM_LEADS = 'view-team-leads';
+
+    /** Leads that belong to nobody yet: the shared pool a rep may claim from. */
+    public const PERMISSION_UNASSIGNED_POOL = 'view-unassigned-pool';
 
     /**
      * Resolve which slice of CRM data this user may read.
@@ -72,8 +84,12 @@ class CrmScope
             return self::LEVEL_ALL;
         }
 
-        if (self::isManager($user)) {
+        if (CrmPermissions::check($user, self::PERMISSION_ALL_LEADS)) {
             return self::LEVEL_ORGANIZATION;
+        }
+
+        if (CrmPermissions::check($user, self::PERMISSION_TEAM_LEADS)) {
+            return self::LEVEL_TEAM;
         }
 
         return self::LEVEL_ASSIGNED;
@@ -92,7 +108,7 @@ class CrmScope
             return true;
         }
 
-        return CrmPermissions::checkAny($user, ...self::MANAGER_PERMISSIONS);
+        return CrmPermissions::check($user, self::PERMISSION_ALL_LEADS);
     }
 
     /**
@@ -302,6 +318,53 @@ class CrmScope
          * sees the org's tasks whether or not anyone currently owns them.
          */
         return self::constrainToTenant(Task::query(), $user?->resolveOrganizationId(), 'organization_id');
+    }
+
+    /**
+     * Whether this user may open or change a record owned by `$assigneeId` in
+     * organization `$organizationId`.
+     *
+     * The list scopes above decide what a person is shown; this decides what
+     * they may reach by address. Both read the same level, so a lead that is
+     * missing from someone's list is also refused when they paste its URL.
+     *
+     *   all           every record
+     *   organization  every record in their own organization
+     *   team/assigned their own records, and — only with the pool permission —
+     *                 records nobody owns yet, in their own organization
+     */
+    public static function canAccessAssignee(?User $user, ?int $assigneeId, ?int $organizationId): bool
+    {
+        if (! $user || ! CrmPermissions::isCompanyPortalUser($user)) {
+            return false;
+        }
+
+        $level = self::level($user);
+
+        if ($level === self::LEVEL_ALL) {
+            return true;
+        }
+
+        $tenant = $user->resolveOrganizationId();
+
+        if (! $tenant || ! $organizationId || (int) $tenant !== (int) $organizationId) {
+            return false;
+        }
+
+        if ($level === self::LEVEL_ORGANIZATION) {
+            return true;
+        }
+
+        if ($assigneeId === null) {
+            return CrmPermissions::check($user, self::PERMISSION_UNASSIGNED_POOL);
+        }
+
+        return (int) $assigneeId === (int) $user->id;
+    }
+
+    public static function canAccessLead(?User $user, Lead $lead): bool
+    {
+        return self::canAccessAssignee($user, $lead->assigned_user_id, $lead->organization_id);
     }
 
     /**

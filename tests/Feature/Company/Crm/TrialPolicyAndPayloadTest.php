@@ -58,7 +58,7 @@ beforeEach(function () {
     /** Somebody who can only look. */
     $this->reader = grantCrmPermissions(
         User::factory()->companyUser()->create(['organization_id' => $this->organization->id]),
-        ['view-crm', 'view-trials'],
+        ['view-crm', 'view-trials', 'view-all-leads'],
     );
 
     /** A sales rep: the standard set, which includes provisioning. */
@@ -106,7 +106,7 @@ it('separates recording an outcome from revoking a tenant', function () {
      */
     $recorder = grantCrmPermissions(
         User::factory()->companyUser()->create(['organization_id' => $this->organization->id]),
-        ['view-crm', 'view-trials', 'manage-trials'],
+        ['view-crm', 'view-trials', 'manage-trials', 'view-all-leads'],
     );
 
     expect(Gate::forUser($recorder)->allows('complete', $this->trial))->toBeTrue()

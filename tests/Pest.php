@@ -132,6 +132,22 @@ function grantCrmPermissions(User $user, array $permissions = []): User
         'edit own leads',
         'convert leads',
         /*
+         * The default test user is a sales MANAGER: every lead, assignment,
+         * teams, targets, and the authority to approve. Management is granted by
+         * these permissions, not by `view-operations` — which is kept above only
+         * because other modules read it. A test that needs an executive passes
+         * an explicit rep-level list instead.
+         */
+        'view-all-leads',
+        'assign-leads',
+        'manage-sales-teams',
+        'view-sales-targets',
+        'manage-sales-targets',
+        'approve-discounts',
+        'approve-trial-extensions',
+        'view-crm-analytics',
+        'view-unassigned-pool',
+        /*
          * Starting, extending and cancelling a prospect's trial is a rep's own
          * job, so the standard set carries it. The point of the separate
          * permission is that a read-only user — finance, support — does not.
@@ -230,8 +246,9 @@ function withoutDeskLedger(): void
  */
 function grantCrmPermissionsToRole(Role $role, array $permissions = []): Role
 {
-    // Rep-level set. 'view-operations' is intentionally excluded: CrmDashboard
-    // treats it as a manager signal, so granting it to a rep role would flip
+    // Rep-level set. The manager permissions (view-all-leads, approve-discounts,
+    // manage-sales-teams, ...) are intentionally excluded: they are what CrmScope
+    // and the policies read, so granting one to a rep role would flip
     // manager-only surfaces on.
     $permissions = $permissions ?: [
         'view-crm',
@@ -246,6 +263,7 @@ function grantCrmPermissionsToRole(Role $role, array $permissions = []): Role
         'create leads',
         'edit own leads',
         'convert leads',
+        'view-unassigned-pool',
         'manage-trials',
         'trials.provision',
         'manage-quotations',
@@ -289,6 +307,15 @@ function grantCrmManagerPermissionsToRole(Role $role): Role
         'view-analytics',
         'view-plans',
         'manage-employees',
+        'view-all-leads',
+        'assign-leads',
+        'manage-sales-teams',
+        'view-sales-targets',
+        'manage-sales-targets',
+        'approve-discounts',
+        'approve-trial-extensions',
+        'view-crm-analytics',
+        'view-unassigned-pool',
     ]);
 }
 

@@ -25,7 +25,7 @@ uses(RefreshDatabase::class);
  */
 it('cancels a scheduled demo with a reason, timestamp and actor', function () {
     $user = crmUser([], ['view-crm', 'view-leads', 'view-demos']);
-    $lead = Lead::factory()->create(['organization_id' => $user->organization_id]);
+    $lead = Lead::factory()->create(['organization_id' => $user->resolveOrganizationId(), 'assigned_user_id' => $user->id]);
     $demo = Demo::factory()->create([
         'lead_id' => $lead->id,
         'status' => 'scheduled',
@@ -49,7 +49,7 @@ it('cancels a scheduled demo with a reason, timestamp and actor', function () {
 
 it('will not cancel a demo without a reason', function () {
     $user = crmUser([], ['view-crm', 'view-leads', 'view-demos']);
-    $lead = Lead::factory()->create(['organization_id' => $user->organization_id]);
+    $lead = Lead::factory()->create(['organization_id' => $user->resolveOrganizationId(), 'assigned_user_id' => $user->id]);
     $demo = Demo::factory()->create([
         'lead_id' => $lead->id,
         'status' => 'scheduled',
@@ -65,7 +65,7 @@ it('will not cancel a demo without a reason', function () {
 
 it('refuses to cancel an already-completed demo', function () {
     $user = crmUser([], ['view-crm', 'view-leads', 'view-demos']);
-    $lead = Lead::factory()->create(['organization_id' => $user->organization_id]);
+    $lead = Lead::factory()->create(['organization_id' => $user->resolveOrganizationId(), 'assigned_user_id' => $user->id]);
     $demo = Demo::factory()->create([
         'lead_id' => $lead->id,
         'status' => 'completed',
@@ -81,7 +81,7 @@ it('refuses to cancel an already-completed demo', function () {
 
 it('refuses to cancel an already-cancelled demo', function () {
     $user = crmUser([], ['view-crm', 'view-leads', 'view-demos']);
-    $lead = Lead::factory()->create(['organization_id' => $user->organization_id]);
+    $lead = Lead::factory()->create(['organization_id' => $user->resolveOrganizationId(), 'assigned_user_id' => $user->id]);
     $demo = Demo::factory()->create([
         'lead_id' => $lead->id,
         'status' => 'scheduled',
@@ -98,7 +98,7 @@ it('refuses to cancel an already-cancelled demo', function () {
 
 it('writes an audit activity when a demo is cancelled', function () {
     $user = crmUser([], ['view-crm', 'view-leads', 'view-demos']);
-    $lead = Lead::factory()->create(['organization_id' => $user->organization_id]);
+    $lead = Lead::factory()->create(['organization_id' => $user->resolveOrganizationId(), 'assigned_user_id' => $user->id]);
     $demo = Demo::factory()->create([
         'lead_id' => $lead->id,
         'status' => 'scheduled',
@@ -117,7 +117,7 @@ it('writes an audit activity when a demo is cancelled', function () {
 
 it('cancels the pending demo-prep task tied to this demo, and no other task on the lead', function () {
     $user = crmUser([], ['view-crm', 'view-leads', 'view-demos']);
-    $lead = Lead::factory()->create(['organization_id' => $user->organization_id]);
+    $lead = Lead::factory()->create(['organization_id' => $user->resolveOrganizationId(), 'assigned_user_id' => $user->id]);
     $demo = Demo::factory()->create([
         'lead_id' => $lead->id,
         'status' => 'scheduled',
@@ -162,7 +162,7 @@ it('keeps tenant isolation on demo cancellation', function () {
     $owner = crmUser(['organization_id' => $ownerOrg->id], ['view-crm', 'view-leads', 'view-demos']);
     $stranger = crmUser(['organization_id' => $strangerOrg->id], ['view-crm', 'view-leads', 'view-demos']);
 
-    $lead = Lead::factory()->create(['organization_id' => $owner->organization_id]);
+    $lead = Lead::factory()->create(['organization_id' => $owner->resolveOrganizationId(), 'assigned_user_id' => $owner->id]);
     $demo = Demo::factory()->create([
         'lead_id' => $lead->id,
         'status' => 'scheduled',
@@ -178,7 +178,7 @@ it('keeps tenant isolation on demo cancellation', function () {
 
 it('blocks a user without demo permissions from cancelling', function () {
     $user = crmUser([], ['view-tasks']);
-    $lead = Lead::factory()->create(['organization_id' => $user->organization_id]);
+    $lead = Lead::factory()->create(['organization_id' => $user->resolveOrganizationId(), 'assigned_user_id' => $user->id]);
     $demo = Demo::factory()->create([
         'lead_id' => $lead->id,
         'status' => 'scheduled',

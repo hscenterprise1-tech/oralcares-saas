@@ -46,7 +46,7 @@ function approvalOrg(): array
     $approver = grantCrmPermissions(User::factory()->create([
         'user_type' => UserType::CompanyUser,
         'organization_id' => $org->id,
-    ]), ['view-crm', 'view-quotations', 'view-operations']);
+    ]), ['view-crm', 'view-quotations', 'view-all-leads', 'approve-discounts']);
 
     $requester = grantCrmPermissions(User::factory()->create([
         'user_type' => UserType::CompanyUser,
@@ -130,7 +130,7 @@ it('never notifies a manager in a different tenant about a discount request', fu
     $stranger = grantCrmPermissions(User::factory()->create([
         'user_type' => UserType::CompanyUser,
         'organization_id' => $otherOrg->id,
-    ]), ['view-crm', 'view-quotations', 'view-operations']);
+    ]), ['view-crm', 'view-quotations', 'view-all-leads', 'approve-discounts']);
 
     app(LeadWorkspaceService::class)->setQuotationDiscount($quotation, 'percentage', 25, $requester);
 

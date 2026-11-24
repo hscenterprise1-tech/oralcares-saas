@@ -68,6 +68,7 @@ beforeEach(function () {
     ]);
     setPermissionsTeamId(0);
     $this->user->assignRole(Role::findByName('CRM Manager', 'web'));
+    $this->user->assignRole(Role::findByName('Sales Manager', 'web'));
 });
 
 /*

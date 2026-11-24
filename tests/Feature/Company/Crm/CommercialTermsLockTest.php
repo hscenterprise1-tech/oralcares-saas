@@ -33,12 +33,12 @@ beforeEach(function () {
 
     $this->rep = grantCrmPermissions(
         User::factory()->companyUser()->create(['organization_id' => $this->organization->id]),
-        ['view-crm', 'view-quotations', 'view-leads', 'create leads', 'edit own leads', 'manage-quotations'],
+        ['view-crm', 'view-quotations', 'view-leads', 'create leads', 'edit own leads', 'manage-quotations', 'view-all-leads'],
     );
 
     $this->finance = grantCrmPermissions(
         User::factory()->companyUser()->create(['organization_id' => $this->organization->id]),
-        ['view-crm', 'view-quotations', 'record-payment'],
+        ['view-crm', 'view-quotations', 'record-payment', 'view-all-leads'],
     );
 });
 

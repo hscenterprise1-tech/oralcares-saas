@@ -153,7 +153,7 @@ it('does not leak another rep leads through the leads index', function () {
     // The record-level guard is the policy; confirm it denies the other rep's lead.
     $this->actingAs($this->rep)
         ->get(route('company.crm.leads.show', $this->theirLead))
-        ->assertSuccessful(); // same tenant — visible, but not counted as "mine"
+        ->assertForbidden(); // same tenant, but not theirs: a rep sees only their own deals
 
     expect(CrmScope::leads($this->rep)->pluck('id')->all())->not->toContain($this->theirLead->id);
 });

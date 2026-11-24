@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Trial;
 use App\Models\User;
 use App\Policies\Concerns\ChecksCrmPermissions;
+use App\Support\CrmScope;
 use App\UserType;
 
 /**
@@ -103,7 +104,7 @@ class TrialPolicy
      */
     public function delete(User $user, Trial $trial): bool
     {
-        if (! $this->hasAnyCrmPermission($user, 'view-operations', 'view-analytics', 'manage-employees', 'manage-settings')) {
+        if (! CrmScope::isManager($user)) {
             return false;
         }
 
@@ -129,7 +130,7 @@ class TrialPolicy
      */
     public function approveExtension(User $user, Trial $trial): bool
     {
-        return $this->hasAnyCrmPermission($user, 'view-operations', 'view-analytics', 'manage-employees', 'manage-settings')
+        return $this->hasAnyCrmPermission($user, 'approve-trial-extensions')
             && $this->sharesTenantWith($user, $trial);
     }
 
@@ -158,12 +159,11 @@ class TrialPolicy
             return false;
         }
 
-        $leadOrganizationId = $trial->lead?->organization_id;
-
-        if (! $leadOrganizationId || ! $user->organization_id) {
-            return true;
-        }
-
-        return (int) $leadOrganizationId === (int) $user->organization_id;
+        /*
+         * Same tenant and the same ownership rule as the lead the trial belongs
+         * to. This used to answer "yes" whenever either side had no tenant,
+         * which is the wrong way for a permission check to fail.
+         */
+        return $trial->lead !== null && CrmScope::canAccessLead($user, $trial->lead);
     }
 }

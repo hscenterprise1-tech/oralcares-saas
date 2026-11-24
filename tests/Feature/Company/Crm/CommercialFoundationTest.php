@@ -342,7 +342,7 @@ beforeEach(function () {
      */
     $this->rep = grantCrmPermissions(
         User::factory()->companyUser()->create(['organization_id' => $this->organization->id]),
-        ['view-crm', 'view-quotations', 'view-leads', 'create leads', 'edit own leads', 'manage-quotations'],
+        ['view-crm', 'view-quotations', 'view-leads', 'create leads', 'edit own leads', 'manage-quotations', 'view-all-leads'],
     );
 
     /*
@@ -364,13 +364,13 @@ beforeEach(function () {
     /** Can look at the pipeline and nothing more. */
     $this->reader = grantCrmPermissions(
         User::factory()->companyUser()->create(['organization_id' => $this->organization->id]),
-        ['view-crm', 'view-quotations'],
+        ['view-crm', 'view-quotations', 'view-all-leads'],
     );
 
     /** Management: approves. */
     $this->manager = grantCrmPermissions(
         User::factory()->companyUser()->create(['organization_id' => $this->organization->id]),
-        ['view-crm', 'view-quotations', 'view-operations'],
+        ['view-crm', 'view-quotations', 'view-all-leads', 'approve-discounts', 'approve-trial-extensions'],
     );
 });
 
@@ -433,7 +433,7 @@ it('refuses approval across a tenant boundary even to management', function () {
      */
     $otherManager = grantCrmPermissions(
         User::factory()->companyUser()->create(['organization_id' => Organization::factory()->create()->id]),
-        ['view-crm', 'view-quotations', 'view-operations'],
+        ['view-crm', 'view-quotations', 'view-all-leads', 'approve-discounts', 'approve-trial-extensions'],
     );
 
     expect(Gate::forUser($otherManager)->allows('approve', $this->quotation))->toBeFalse();

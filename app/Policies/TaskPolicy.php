@@ -2,9 +2,11 @@
 
 namespace App\Policies;
 
+use App\Models\Lead;
 use App\Models\Task;
 use App\Models\User;
 use App\Policies\Concerns\ChecksCrmPermissions;
+use App\Support\CrmScope;
 
 class TaskPolicy
 {
@@ -34,7 +36,22 @@ class TaskPolicy
             return true;
         }
 
-        return $this->hasAnyCrmPermission($user, 'view-tasks', 'view-crm');
+        if (! $this->hasAnyCrmPermission($user, 'view-tasks', 'view-crm')) {
+            return false;
+        }
+
+        /*
+         * Somebody else's task is visible to a manager, or to whoever can reach
+         * the lead it is about. Holding the permission to see tasks used to be
+         * enough to read every colleague's, whatever they were attached to.
+         */
+        if (CrmScope::isManager($user)) {
+            return true;
+        }
+
+        $subject = $task->taskable;
+
+        return $subject instanceof Lead && CrmScope::canAccessLead($user, $subject);
     }
 
     public function create(User $user): bool
@@ -57,7 +74,7 @@ class TaskPolicy
             return true;
         }
 
-        return $this->hasAnyCrmPermission($user, 'view-tasks', 'view-crm');
+        return $this->hasAnyCrmPermission($user, 'view-tasks', 'view-crm') && CrmScope::isManager($user);
     }
 
     /**

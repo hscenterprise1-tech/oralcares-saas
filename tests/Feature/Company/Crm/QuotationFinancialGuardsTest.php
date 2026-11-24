@@ -28,7 +28,7 @@ beforeEach(function () {
         'organization_id' => $this->org->id,
     ]), ['view-crm', 'view-quotations', 'view-leads', 'manage-quotations']);
 
-    $this->lead = Lead::factory()->create(['organization_id' => $this->org->id]);
+    $this->lead = Lead::factory()->create(['organization_id' => $this->org->id, 'assigned_user_id' => $this->rep->id]);
 
     $this->quotation = CompanyQuotation::factory()->create([
         'organization_id' => $this->org->id,

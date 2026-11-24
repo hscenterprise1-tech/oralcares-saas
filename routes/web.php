@@ -78,8 +78,10 @@ use App\Http\Controllers\Company\Crm\LeadActivityController;
 use App\Http\Controllers\Company\Crm\LeadController;
 use App\Http\Controllers\Company\Crm\LeadEmailController;
 use App\Http\Controllers\Company\Crm\LeadImportController;
+use App\Http\Controllers\Company\Crm\LeadMergeController;
 use App\Http\Controllers\Company\Crm\QuotationController;
 use App\Http\Controllers\Company\Crm\SalesOperationsController;
+use App\Http\Controllers\Company\Crm\SalesTargetController;
 use App\Http\Controllers\Company\Crm\TaskController;
 use App\Http\Controllers\Company\Crm\TeamController;
 use App\Http\Controllers\Company\Crm\TrialController;
@@ -646,7 +648,11 @@ $companyRoutes = function () {
             Route::get('contacts/import/{import}', [MarketingContactImportController::class, 'show'])->name('contacts.import.show');
             Route::get('contacts/export', [MarketingContactController::class, 'export'])->middleware('can:manage-marketing-contacts')
                 ->name('contacts.export');
-            Route::post('contacts/bulk-tag',[MarketingContactController::class, 'bulkTag'])->middleware('can:manage-marketing-contacts')
+            Route::get('contacts/{id}/merge-candidates', [MarketingContactController::class, 'mergeCandidates'])->whereNumber('id')
+                ->name('contacts.merge-candidates');
+            Route::post('contacts/{id}/merge', [MarketingContactController::class, 'merge'])->whereNumber('id')->middleware('can:manage-marketing-contacts')
+                ->name('contacts.merge');
+            Route::post('contacts/bulk-tag', [MarketingContactController::class, 'bulkTag'])->middleware('can:manage-marketing-contacts')
                 ->name('contacts.bulk-tag');
             // Scoped to what the controller implements — a bare resource()
             // also registers create/edit, which 500 on the missing methods.
@@ -674,6 +680,10 @@ $companyRoutes = function () {
             Route::post('conversations/{id}/read', [MarketingWhatsAppConversationController::class, 'markRead'])->name('conversations.read');
             Route::post('conversations/{id}/create-lead', [MarketingWhatsAppConversationController::class, 'createLead'])->name('conversations.create-lead');
             Route::post('conversations/{id}/link-lead', [MarketingWhatsAppConversationController::class, 'linkLead'])->name('conversations.link-lead');
+            Route::post('conversations/{id}/status/{status}', [MarketingWhatsAppConversationController::class, 'setStatus'])->name('conversations.status');
+            Route::get('conversations/{id}/messages/{messageId}/media', [MarketingWhatsAppConversationController::class, 'media'])->whereNumber(['id', 'messageId'])->name('conversations.media');
+            Route::get('conversations/{id}/notes', [MarketingWhatsAppConversationController::class, 'notes'])->name('conversations.notes');
+            Route::post('conversations/{id}/notes', [MarketingWhatsAppConversationController::class, 'addNote'])->name('conversations.notes.store');
             Route::post('conversations/{id}/assign', [MarketingWhatsAppConversationController::class, 'assign'])->name('conversations.assign');
 
             // Templates Management
@@ -798,6 +808,8 @@ $companyRoutes = function () {
              */
 
             // Sales Teams & Assignment Configuration
+            Route::get('targets', [SalesTargetController::class, 'index'])->middleware('can:crm.targets.view')->name('targets.index');
+            Route::post('targets', [SalesTargetController::class, 'store'])->name('targets.store');
             Route::get('teams', [TeamController::class, 'index'])->middleware('can:crm.teams.view')->name('teams.index');
             Route::get('teams/{team}', [TeamController::class, 'show'])->middleware('can:crm.teams.view')->name('teams.show');
             Route::post('teams', [TeamController::class, 'store'])->middleware('can:crm.teams.manage')->name('teams.store');
@@ -853,6 +865,8 @@ $companyRoutes = function () {
 
             Route::post('deals/views', [DealController::class, 'storeSavedView'])->name('deals.views.store');
             Route::delete('deals/views/{savedView}', [DealController::class, 'destroySavedView'])->name('deals.views.destroy');
+            Route::get('leads/{lead}/merge-candidates', [LeadMergeController::class, 'candidates'])->name('leads.merge-candidates');
+            Route::post('leads/{lead}/merge', [LeadMergeController::class, 'store'])->name('leads.merge');
             Route::post('leads/{lead}/assign', [LeadController::class, 'assign'])->name('leads.assign');
             Route::post('leads/{lead}/convert', [LeadController::class, 'convert'])->name('leads.convert');
             Route::post('leads/{lead}/transition', [LeadController::class, 'transitionStage'])->name('leads.transition');
@@ -958,6 +972,7 @@ $companyRoutes = function () {
             Route::post('quotations/{quotation}/send', [QuotationController::class, 'send'])->name('quotations.send');
             Route::put('quotations/{quotation}/discount', [QuotationController::class, 'discount'])->name('quotations.discount');
             Route::post('quotations/{quotation}/payments', [QuotationController::class, 'storePayment'])->name('quotations.payments.store');
+            Route::get('leads/{lead}/plan-options', [QuotationController::class, 'planOptions'])->name('quotations.plan-options');
             Route::post('quotations/{quotation}/resend', [QuotationController::class, 'resend'])->middleware('throttle:10,1')->name('quotations.resend');
             Route::post('quotations/{quotation}/payment-link', [QuotationController::class, 'paymentLink'])->middleware('throttle:20,1')->name('quotations.payment-link');
             Route::post('quotations/{quotation}/approve', [QuotationController::class, 'approve'])->name('quotations.approve');
@@ -1154,7 +1169,7 @@ $companyRoutes = function () {
                 ->name('accounts.onboarding.complete-step');
 
             Route::post('accounts/{organization}/onboarding/resend-invite', [CustomerSuccessAccountController::class, 'resendOnboardingInvite'])
-                ->middleware('can:update,organization')
+                ->middleware(['can:update,organization', 'throttle:5,10'])
                 ->name('accounts.onboarding.resend-invite');
 
             Route::post('accounts/{organization}/onboarding/mark-go-live', [CustomerSuccessAccountController::class, 'markGoLive'])

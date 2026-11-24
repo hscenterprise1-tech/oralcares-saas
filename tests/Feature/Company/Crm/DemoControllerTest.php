@@ -76,7 +76,7 @@ test('completing a demo automatically creates a follow up task', function () {
  */
 it('confirms a demo from a button that sends no body', function () {
     $user = crmUser([], ['view-crm', 'view-leads', 'view-demos']);
-    $lead = Lead::factory()->create(['organization_id' => $user->organization_id]);
+    $lead = Lead::factory()->create(['organization_id' => $user->resolveOrganizationId(), 'assigned_user_id' => $user->id]);
     $demo = Demo::factory()->create([
         'lead_id' => $lead->id,
         'status' => 'scheduled',
@@ -97,7 +97,7 @@ it('confirms a demo from a button that sends no body', function () {
 
 it('still records an explicit confirmation status when one is sent', function () {
     $user = crmUser([], ['view-crm', 'view-leads', 'view-demos']);
-    $lead = Lead::factory()->create(['organization_id' => $user->organization_id]);
+    $lead = Lead::factory()->create(['organization_id' => $user->resolveOrganizationId(), 'assigned_user_id' => $user->id]);
     $demo = Demo::factory()->create([
         'lead_id' => $lead->id,
         'status' => 'scheduled',
@@ -126,7 +126,7 @@ it('accepts every outcome the demos board offers', function () {
     $accepted = [];
 
     foreach ($offered as $outcome) {
-        $lead = Lead::factory()->create(['organization_id' => $user->organization_id]);
+        $lead = Lead::factory()->create(['organization_id' => $user->resolveOrganizationId(), 'assigned_user_id' => $user->id]);
         $demo = Demo::factory()->create([
             'lead_id' => $lead->id,
             'status' => 'scheduled',
@@ -145,7 +145,7 @@ it('accepts every outcome the demos board offers', function () {
 
 it('keeps the feedback the rep wrote, so a completed demo leaves the attention list', function () {
     $user = crmUser([], ['view-crm', 'view-leads', 'view-demos']);
-    $lead = Lead::factory()->create(['organization_id' => $user->organization_id]);
+    $lead = Lead::factory()->create(['organization_id' => $user->resolveOrganizationId(), 'assigned_user_id' => $user->id]);
     $demo = Demo::factory()->create([
         'lead_id' => $lead->id,
         'status' => 'scheduled',
