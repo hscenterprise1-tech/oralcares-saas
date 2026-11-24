@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\UserType;
 use Database\Factories\TeamFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -31,6 +32,7 @@ class Team extends Model
         'key',
         'description',
         'manager_id',
+        'company_team_id',
         'is_active',
         'assignment_strategy',
         'territory_map',
@@ -70,6 +72,63 @@ class Team extends Model
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'team_users');
+    }
+
+    /**
+     * The HR team this sales team is built on, when it has been linked.
+     *
+     * @return BelongsTo<CompanyTeam, $this>
+     */
+    public function companyTeam(): BelongsTo
+    {
+        return $this->belongsTo(CompanyTeam::class, 'company_team_id');
+    }
+
+    /**
+     * Teams a user leads: named as the CRM manager, or as the leader of the
+     * HR team this one is linked to.
+     *
+     * @param  Builder<Team>  $query
+     * @return Builder<Team>
+     */
+    public function scopeLedBy(Builder $query, User $user): Builder
+    {
+        return $query->where(function (Builder $q) use ($user) {
+            $q->where('manager_id', $user->id)
+                ->orWhereHas('companyTeam.leader', fn (Builder $e) => $e->where('user_id', $user->id));
+        });
+    }
+
+    /**
+     * Every user on this team: the CRM roster, plus — when linked — the
+     * employees HR places on the HR team, plus whoever leads it.
+     *
+     * HR is read, never written, here: it is the source of truth for
+     * membership, and `team_users` keeps working for teams not yet linked.
+     *
+     * @return list<int>
+     */
+    public function memberUserIds(): array
+    {
+        $ids = $this->users()->pluck('users.id')->map(fn ($id) => (int) $id)->all();
+
+        if ($this->company_team_id) {
+            $ids = [
+                ...$ids,
+                ...CompanyEmployee::query()
+                    ->where('team_id', $this->company_team_id)
+                    ->whereNotNull('user_id')
+                    ->pluck('user_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all(),
+            ];
+        }
+
+        if ($this->manager_id) {
+            $ids[] = (int) $this->manager_id;
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /**

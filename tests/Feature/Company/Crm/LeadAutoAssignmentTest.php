@@ -90,10 +90,10 @@ it('falls back to a manager when the organisation has no reps', function () {
  * An organisation with nobody in it at all still must not swallow a lead. The
  * master admin is where it lands — that is the whole point of a fallback.
  */
-it('falls back to the master admin when there is nobody else', function () {
+it('leaves the lead in the pool when there is nobody else', function () {
     $lead = Lead::factory()->create(['organization_id' => $this->org->id]);
 
-    expect($lead->fresh()->assigned_user_id)->toBe($this->admin->id);
+    expect($lead->fresh()->assigned_user_id)->toBeNull();
 });
 
 it('never leaves a lead unowned across a whole intake batch', function () {
@@ -228,7 +228,7 @@ it('never assigns a lead to a clinic user', function () {
     $lead = Lead::factory()->create(['organization_id' => $this->org->id]);
 
     expect($lead->fresh()->assigned_user_id)->not->toBe($clinic->id)
-        ->and($lead->fresh()->assigned_user_id)->toBe($this->admin->id);
+        ->and($lead->fresh()->assigned_user_id)->toBeNull();
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

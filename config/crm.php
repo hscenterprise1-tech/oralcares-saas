@@ -70,21 +70,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Fallback Lead Owner
-    |--------------------------------------------------------------------------
-    |
-    | Who receives a lead that no assignment rule claimed. Leave null and it
-    | resolves to the master admin, which is correct while one person runs
-    | sales; set it to a sales manager once there is one.
-    |
-    | A lead must never end up owned by nobody — that is not a gap to report on
-    | a dashboard, it is a lead nobody is working.
-    |
-    */
-    'fallback_lead_owner_id' => env('CRM_FALLBACK_LEAD_OWNER_ID'),
-
-    /*
-    |--------------------------------------------------------------------------
     | Public Enquiry Owner
     |--------------------------------------------------------------------------
     |

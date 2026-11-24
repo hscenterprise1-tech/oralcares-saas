@@ -7,6 +7,9 @@ use App\Models\Lead;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\LeadWorkspaceService;
+use App\Shared\Notification\Enums\NotificationPriority;
+use App\Support\CrmPermissions;
+use App\Support\CrmScope;
 use App\UserType;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -32,8 +35,9 @@ use Illuminate\Support\Facades\DB;
  *                  means once they have not.
  *   3. Team rota   an active round-robin team's cursor, for organisations that
  *                  have configured teams but whose members carry no CRM role.
- *   4. Fallback    the configured owner, a manager, or the master admin. Never
- *                  nothing.
+ *   4. Pool        nobody suitable: the lead stays unassigned in the shared pool
+ *                  and the managers who can assign it are notified. Never given
+ *                  to an arbitrary fallback employee.
  *
  * Every path records why it chose, so the audit trail distinguishes "no rules
  * exist yet" from "rules exist and none matched" — they need different fixes.
@@ -78,7 +82,7 @@ class LeadAssignmentService
         return $this->byTerritory($lead)
             ?? $this->byLoad($lead)
             ?? $this->byTeamRota($lead)
-            ?? $this->toFallbackOwner($lead);
+            ?? $this->leaveInPool($lead);
     }
 
     /**
@@ -219,29 +223,53 @@ class LeadAssignmentService
     }
 
     /**
-     * Nobody matched, so the lead goes to a named owner rather than nowhere.
+     * Nobody suitable: the lead stays in the shared pool and a manager is told.
      *
-     * A sales manager in the organisation is preferred over a platform admin:
-     * they are the person who will actually redistribute it.
+     * It is never handed to an arbitrary fallback employee. A lead given to
+     * whoever happened to be to hand looks owned, so nobody looks for it; one
+     * left in the pool is visible to everyone allowed to claim from it, and the
+     * managers who can assign it are notified so it does not sit.
      */
-    protected function toFallbackOwner(Lead $lead): ?User
+    protected function leaveInPool(Lead $lead): null
     {
-        $configuredId = config('crm.fallback_lead_owner_id');
+        $this->notifyManagers($lead);
 
-        $owner = ($configuredId ? User::find($configuredId) : null)
-            ?? User::query()
-                ->where('organization_id', $lead->organization_id)
-                ->where('user_type', UserType::CompanyUser->value)
-                ->whereHas('roles', fn ($q) => $q->whereIn('name', ['Sales Manager', 'CRM Manager']))
-                ->orderBy('id')
-                ->first()
-            ?? User::query()
+        return null;
+    }
+
+    /**
+     * Tell the people who can assign this lead that it has no owner.
+     *
+     * Managers are found by holding `assign-leads` (or the organisation-wide
+     * lead scope) through the same permission check every gate uses, rather
+     * than by role name. The master admin is told only when the organisation
+     * has nobody else who can act.
+     */
+    protected function notifyManagers(Lead $lead): void
+    {
+        $candidates = User::query()
+            ->where('organization_id', $lead->organization_id)
+            ->where('user_type', UserType::CompanyUser->value)
+            ->get()
+            ->filter(fn (User $user) => CrmPermissions::checkAny($user, 'assign-leads', CrmScope::PERMISSION_ALL_LEADS));
+
+        if ($candidates->isEmpty()) {
+            $candidates = User::query()
                 ->where('user_type', UserType::MasterAdmin->value)
-                ->orderByRaw('CASE WHEN organization_id = ? THEN 0 ELSE 1 END', [$lead->organization_id])
                 ->orderBy('id')
-                ->first();
+                ->limit(1)
+                ->get();
+        }
 
-        return $owner ? $this->give($lead, $owner, 'fallback_owner') : null;
+        foreach ($candidates as $manager) {
+            $this->workspace->notifyUser(
+                $manager->id,
+                'Lead needs an owner',
+                "{$lead->company_name} could not be assigned automatically and is in the unassigned pool.",
+                NotificationPriority::HIGH,
+                ['lead_id' => $lead->id, 'reason' => 'no_suitable_owner'],
+            );
+        }
     }
 
     /**

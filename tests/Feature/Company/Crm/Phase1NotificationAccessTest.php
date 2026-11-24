@@ -206,5 +206,6 @@ it('does not re-notify on a second run for the same breach', function () {
     (new CheckUnassignedLeadSlaJob)->handle();
     (new CheckUnassignedLeadSlaJob)->handle();
 
-    expect(notificationsFor($this->manager))->toHaveCount(1);
+    /* Only the SLA escalation is under test; the intake "needs an owner" notice is separate. */
+    expect(notificationsFor($this->manager)->where('title', 'Unassigned lead breached SLA'))->toHaveCount(1);
 });

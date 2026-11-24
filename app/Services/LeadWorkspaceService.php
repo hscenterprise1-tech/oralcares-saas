@@ -41,6 +41,7 @@ use App\Services\CRM\DealStageService;
 use App\Services\CRM\DemoFeedbackService;
 use App\Services\CRM\GstCalculationService;
 use App\Services\CRM\LeadFollowupSyncService;
+use App\Services\CRM\PlanPricingService;
 use App\Services\CRM\QuotationStateMachine;
 use App\Services\CRM\TrialLifecycleService;
 use App\Services\Marketing\MarketingSettingsService;
@@ -1897,110 +1898,6 @@ class LeadWorkspaceService
         }
 
         return $lead;
-    }
-
-    /**
-     * Auto-assign a newly created, still-unowned lead using its organization's
-     * active sales teams. Territory-strategy teams are tried first when the
-     * lead has a state on file; otherwise falls back to the first
-     * round-robin team. When neither claims the lead it goes to the fallback
-     * owner rather than nowhere — see `assignToFallbackOwner`. Returns null
-     * only when there is no fallback owner to find at all, which means the
-     * system has no master admin.
-     */
-    public function autoAssignLead(Lead $lead): ?User
-    {
-        if ($lead->assigned_user_id || $lead->assigned_team_id || ! $lead->organization_id) {
-            return null;
-        }
-
-        $teams = Team::query()
-            ->where('organization_id', $lead->organization_id)
-            ->where('is_active', true)
-            ->get();
-
-        if ($teams->isEmpty()) {
-            return $this->assignToFallbackOwner($lead, 'no_teams_configured');
-        }
-
-        if ($lead->state) {
-            foreach ($teams->where('assignment_strategy', Team::STRATEGY_TERRITORY) as $territoryTeam) {
-                $user = $territoryTeam->userForState($lead->state);
-                if ($user) {
-                    $this->assignLead($lead, $user, null, 'territory_match');
-
-                    return $user;
-                }
-            }
-        }
-
-        $roundRobinTeam = $teams->firstWhere('assignment_strategy', Team::STRATEGY_ROUND_ROBIN);
-        if ($roundRobinTeam) {
-            $user = $roundRobinTeam->nextRoundRobinUser();
-            if ($user) {
-                $this->assignLead($lead, $user, null, 'round_robin');
-
-                return $user;
-            }
-        }
-
-        return $this->assignToFallbackOwner($lead, 'no_rule_matched');
-    }
-
-    /**
-     * Nobody matched, so the lead goes to a named owner rather than nowhere.
-     *
-     * Every path out of `autoAssignLead` used to be able to return null and
-     * leave the lead sitting unowned — which is not a rare edge: with no teams
-     * configured it was *every* lead, and six of the first fourteen deals had
-     * no owner as a direct result. An unowned lead is not a reporting problem
-     * to be surfaced on a dashboard; it is a lead nobody is working.
-     *
-     * The fallback owner is configurable so it can become a sales manager once
-     * there is one. Until then it resolves to the master admin, which matches
-     * how the business actually runs today.
-     *
-     * @param  string  $reason  Recorded on the assignment so the audit trail
-     *                          distinguishes "no rules exist yet" from "rules
-     *                          exist and none matched" — they need different fixes.
-     */
-    protected function assignToFallbackOwner(Lead $lead, string $reason): ?User
-    {
-        $owner = $this->resolveFallbackOwner($lead);
-
-        if (! $owner) {
-            return null;
-        }
-
-        $this->assignLead($lead, $owner, null, $reason);
-
-        return $owner;
-    }
-
-    /**
-     * The configured fallback owner, or the organization's master admin.
-     *
-     * Falls back again to any master admin, because an organization that has
-     * not yet been given one still must not swallow a lead silently.
-     */
-    protected function resolveFallbackOwner(Lead $lead): ?User
-    {
-        $configuredId = config('crm.fallback_lead_owner_id');
-
-        if ($configuredId) {
-            $configured = User::find($configuredId);
-
-            if ($configured) {
-                return $configured;
-            }
-        }
-
-        return User::query()
-            ->where('user_type', UserType::MasterAdmin->value)
-            ->when($lead->organization_id, fn ($query) => $query
-                ->orderByRaw('CASE WHEN organization_id = ? THEN 0 ELSE 1 END', [$lead->organization_id]))
-            ->orderBy('id')
-            ->first();
     }
 
     /**
@@ -4351,7 +4248,7 @@ class LeadWorkspaceService
      * @param  list<int>  $addonIds
      * @return list<array<string, mixed>>
      */
-    protected function buildPackageLineItems(?int $companyPlanId, int $additionalUsers, array $addonIds): array
+    protected function buildPackageLineItems(?int $companyPlanId, int $additionalUsers, array $addonIds, ?int $doctors = null, ?int $branches = null): array
     {
         $lines = [];
 
@@ -4366,6 +4263,22 @@ class LeadWorkspaceService
                 'unit_price' => (float) $plan->price,
                 'discount' => 0.00,
             ];
+
+            /*
+             * The package covers the doctors and branches it names; a clinic
+             * with more pays for each one beyond that. A package that does not
+             * sell the extra the clinic needs cannot be quoted for it — the
+             * rep is told, rather than the quotation going out too low.
+             */
+            if ($doctors !== null || $branches !== null) {
+                $priced = app(PlanPricingService::class)->price($plan, (int) $doctors, (int) $branches);
+
+                if (! $priced['can_price']) {
+                    throw new InvalidArgumentException(implode(' ', $priced['problems']).' Choose a larger package.');
+                }
+
+                array_push($lines, ...$priced['lines']);
+            }
 
             if ($additionalUsers > 0 && $plan->additional_user_price !== null) {
                 $lines[] = [
@@ -4481,6 +4394,8 @@ class LeadWorkspaceService
                 isset($data['company_plan_id']) ? (int) $data['company_plan_id'] : null,
                 max(0, (int) ($data['additional_users'] ?? 0)),
                 $data['addon_ids'] ?? [],
+                isset($data['doctors']) ? (int) $data['doctors'] : null,
+                isset($data['branches']) ? (int) $data['branches'] : null,
             );
 
             $this->saveItemsAndCalculateTotals($quotation, [...$packageItems, ...$items]);

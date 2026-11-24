@@ -7,6 +7,7 @@ use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\LeadWorkspaceService;
+use App\Shared\Notification\Services\NotificationEngineService;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\post;
@@ -83,7 +84,7 @@ it('auto-assigns a lead by state when a territory team matches', function () {
  * with no teams set up it applied to every lead, and six of the first fourteen
  * deals ended up owned by nobody. The assertion is inverted deliberately.
  */
-it('routes a lead to the fallback owner when no team is configured', function () {
+it('leaves a lead in the pool when no team is configured', function () {
     post(route('company.crm.leads.store'), [
         'company_name' => 'No Team Co',
         'contact_name' => 'Contact',
@@ -95,7 +96,7 @@ it('routes a lead to the fallback owner when no team is configured', function ()
 
     $lead = Lead::where('company_name', 'No Team Co')->firstOrFail();
 
-    expect($lead->assigned_user_id)->toBe($this->admin->id)
+    expect($lead->assigned_user_id)->toBeNull()
         ->and($lead->status)->toBe(LeadStatus::New);
 });
 
@@ -187,9 +188,9 @@ it('batch reassignment still works and creates tasks for each reassigned lead', 
     expect(Task::where('taskable_id', $leadTwo->id)->exists())->toBeTrue();
 });
 
-it('gives a lead to the fallback owner when the organization has no teams yet', function () {
-    // This is not a rare edge. With no teams configured it was *every* lead, and
-    // six of the first fourteen deals ended up owned by nobody as a result.
+it('leaves a lead in the pool, unowned, when nobody suitable exists', function () {
+    // No teams and no sales users: nobody to give it to. It must not be handed
+    // to the admin who happened to create it, or to any arbitrary employee.
     expect(Team::where('organization_id', $this->organization->id)->count())->toBe(0);
 
     $lead = app(LeadWorkspaceService::class)->createLead([
@@ -198,12 +199,10 @@ it('gives a lead to the fallback owner when the organization has no teams yet', 
         'phone' => '9812345670',
     ], $this->admin);
 
-    expect($lead['lead']->fresh()->assigned_user_id)->not->toBeNull();
+    expect($lead['lead']->fresh()->assigned_user_id)->toBeNull();
 });
 
-it('gives a lead to the fallback owner when teams exist but no rule matches', function () {
-    // A team with no members can match nothing. The lead must still land on
-    // somebody rather than falling through to null.
+it('leaves a lead in the pool when teams exist but no rule matches', function () {
     Team::factory()->create([
         'organization_id' => $this->organization->id,
         'assignment_strategy' => Team::STRATEGY_ROUND_ROBIN,
@@ -211,47 +210,38 @@ it('gives a lead to the fallback owner when teams exist but no rule matches', fu
 
     $lead = app(LeadWorkspaceService::class)->createLead([
         'company_name' => 'No Rule Matched Clinic',
-        'contact_name' => 'Still Needs An Owner',
+        'contact_name' => 'Pool Lead',
         'phone' => '9812345671',
     ], $this->admin);
 
-    expect($lead['lead']->fresh()->assigned_user_id)->not->toBeNull();
+    expect($lead['lead']->fresh()->assigned_user_id)->toBeNull();
 });
 
-it('prefers the configured fallback owner over the master admin', function () {
-    $manager = User::factory()->companyUser()->create([
-        'organization_id' => $this->organization->id,
-        'name' => 'Sales Manager',
-    ]);
+it('tells the managers who can assign when a lead is left in the pool', function () {
+    $manager = User::factory()->companyUser()->create(['organization_id' => $this->organization->id]);
+    $manager = grantCrmPermissions($manager, ['assign-leads']);
 
-    config(['crm.fallback_lead_owner_id' => $manager->id]);
+    $engine = $this->mock(NotificationEngineService::class);
+    $engine->shouldReceive('send')
+        ->once()
+        ->withArgs(fn (User $recipient) => $recipient->is($manager));
 
-    $lead = app(LeadWorkspaceService::class)->createLead([
-        'company_name' => 'Configured Owner Clinic',
-        'contact_name' => 'Goes To The Manager',
+    app(LeadWorkspaceService::class)->createLead([
+        'company_name' => 'Needs A Manager',
+        'contact_name' => 'Pool Lead',
         'phone' => '9812345672',
     ], $this->admin);
-
-    expect($lead['lead']->fresh()->assigned_user_id)->toBe($manager->id);
 });
 
-it('records why the fallback fired, so the two causes can be told apart', function () {
-    // "No teams exist yet" and "teams exist but none matched" need different
-    // fixes, so they must not collapse into one indistinguishable reason.
+it('never hands a pool lead to a sales manager or master admin as a fallback', function () {
+    $manager = User::factory()->companyUser()->create(['organization_id' => $this->organization->id]);
+    $manager = grantCrmPermissions($manager, ['assign-leads']);
+
     $lead = app(LeadWorkspaceService::class)->createLead([
-        'company_name' => 'Audit Trail Clinic',
-        'contact_name' => 'Reason Recorded',
+        'company_name' => 'Stays In Pool',
+        'contact_name' => 'Pool Lead',
         'phone' => '9812345673',
     ], $this->admin);
 
-    /*
-     * The reason is `fallback_owner` now rather than `no_teams_configured`.
-     * With no teams AND no users holding a CRM sales role, there is no rota to
-     * run, so the lead goes to the named fallback. The property under test is
-     * unchanged — the assignment records *why* it chose, and the causes stay
-     * distinguishable.
-     */
-    expect($lead['lead']->fresh()->activities()
-        ->where('description', 'like', '%fallback_owner%')
-        ->exists())->toBeTrue();
+    expect($lead['lead']->fresh()->assigned_user_id)->toBeNull();
 });

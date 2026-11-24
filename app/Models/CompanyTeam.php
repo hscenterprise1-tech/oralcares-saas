@@ -25,7 +25,18 @@ class CompanyTeam extends Model
         'code',
         'description',
         'status',
+        'leader_employee_id',
     ];
+
+    /**
+     * The employee who leads this team.
+     *
+     * @return BelongsTo<CompanyEmployee, $this>
+     */
+    public function leader(): BelongsTo
+    {
+        return $this->belongsTo(CompanyEmployee::class, 'leader_employee_id');
+    }
 
     /**
      * Get the attributes that should be cast.

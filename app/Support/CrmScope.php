@@ -12,6 +12,7 @@ use App\Models\Lead;
 use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\Task;
+use App\Models\Team;
 use App\Models\Trial;
 use App\Models\User;
 use App\UserType;
@@ -48,9 +49,8 @@ class CrmScope
     /**
      * A team leader: their own leads and those of the people on their team.
      *
-     * Defined now so the permission and the level exist together; the team
-     * membership it reads is wired in the team-integration phase. Until then a
-     * holder sees what an executive sees — never more than they should.
+     * Membership is read from the teams they lead — the CRM roster plus the HR
+     * team it is linked to — see {@see self::assigneeIds()}.
      */
     public const LEVEL_TEAM = 'team';
 
@@ -128,10 +128,12 @@ class CrmScope
             return $query;
         }
 
-        if ($level === self::LEVEL_ASSIGNED) {
-            return $query->where(function (Builder $q) use ($user) {
-                $q->where('assigned_user_id', $user?->id)
-                    ->orWhereHas('wonFromLeads', fn (Builder $lq) => $lq->where('assigned_user_id', $user?->id));
+        if (self::isPersonScoped($level)) {
+            $ids = self::assigneeIds($user);
+
+            return $query->where(function (Builder $q) use ($ids) {
+                $q->whereIn('assigned_user_id', $ids)
+                    ->orWhereHas('wonFromLeads', fn (Builder $lq) => $lq->whereIn('assigned_user_id', $ids));
             });
         }
 
@@ -165,7 +167,7 @@ class CrmScope
      */
     public static function leads(?User $user): Builder
     {
-        return self::apply(Lead::query(), $user, 'assigned_user_id', 'organization_id');
+        return self::apply(Lead::query(), $user, 'assigned_user_id', 'organization_id', includePool: true);
     }
 
     /**
@@ -197,9 +199,11 @@ class CrmScope
         }
 
         // A trial carries its own owner, so honour it as well as the lead's.
-        return Trial::query()->where(function (Builder $q) use ($user) {
-            $q->where('assigned_user_id', $user?->id)
-                ->orWhereHas('lead', fn (Builder $lq) => $lq->where('assigned_user_id', $user?->id));
+        $ids = self::assigneeIds($user);
+
+        return Trial::query()->where(function (Builder $q) use ($ids, $user) {
+            $q->whereIn('assigned_user_id', $ids)
+                ->orWhereHas('lead', fn (Builder $lq) => self::constrainLeadToPeople($lq, $user));
         });
     }
 
@@ -248,7 +252,7 @@ class CrmScope
             });
         }
 
-        return Contact::query()->whereHas('lead', fn (Builder $lq) => $lq->where('assigned_user_id', $user?->id));
+        return Contact::query()->whereHas('lead', fn (Builder $lq) => self::constrainLeadToPeople($lq, $user));
     }
 
     /**
@@ -305,8 +309,8 @@ class CrmScope
             return Task::query();
         }
 
-        if ($level === self::LEVEL_ASSIGNED) {
-            return Task::query()->where('assigned_user_id', $user?->id);
+        if (self::isPersonScoped($level)) {
+            return Task::query()->whereIn('assigned_user_id', self::assigneeIds($user));
         }
 
         /*
@@ -359,7 +363,7 @@ class CrmScope
             return CrmPermissions::check($user, self::PERMISSION_UNASSIGNED_POOL);
         }
 
-        return (int) $assigneeId === (int) $user->id;
+        return in_array((int) $assigneeId, self::assigneeIds($user), true);
     }
 
     public static function canAccessLead(?User $user, Lead $lead): bool
@@ -377,7 +381,7 @@ class CrmScope
         return match (self::level($user)) {
             self::LEVEL_ALL => null,
             self::LEVEL_ORGANIZATION => self::organizationUserIds($user),
-            default => [(int) $user?->id],
+            default => self::assigneeIds($user),
         };
     }
 
@@ -423,7 +427,7 @@ class CrmScope
      * @param  Builder<TModel>  $query
      * @return Builder<TModel>
      */
-    protected static function apply(Builder $query, ?User $user, string $assigneeColumn, string $tenantColumn): Builder
+    protected static function apply(Builder $query, ?User $user, string $assigneeColumn, string $tenantColumn, bool $includePool = false): Builder
     {
         $level = self::level($user);
 
@@ -431,8 +435,18 @@ class CrmScope
             return $query;
         }
 
-        if ($level === self::LEVEL_ASSIGNED) {
-            return $query->where($assigneeColumn, $user?->id);
+        if (self::isPersonScoped($level)) {
+            $ids = self::assigneeIds($user);
+            $orgId = $user?->resolveOrganizationId();
+            $pool = $includePool && $orgId && $user && CrmPermissions::check($user, self::PERMISSION_UNASSIGNED_POOL);
+
+            return $query->where(function (Builder $q) use ($ids, $assigneeColumn, $tenantColumn, $orgId, $pool) {
+                $q->whereIn($assigneeColumn, $ids);
+
+                if ($pool) {
+                    $q->orWhere(fn (Builder $p) => $p->whereNull($assigneeColumn)->where($tenantColumn, $orgId));
+                }
+            });
         }
 
         // Strict tenant equality. This used to add `orWhereNull($tenantColumn)`
@@ -492,8 +506,8 @@ class CrmScope
             return $query;
         }
 
-        if ($level === self::LEVEL_ASSIGNED) {
-            return $query->whereHas('lead', fn (Builder $lq) => $lq->where('assigned_user_id', $user?->id));
+        if (self::isPersonScoped($level)) {
+            return $query->whereHas('lead', fn (Builder $lq) => self::constrainLeadToPeople($lq, $user));
         }
 
         $orgId = $user?->resolveOrganizationId();
@@ -509,5 +523,64 @@ class CrmScope
         // apply(): since Phase 0 every lead carries its tenant, so the old
         // null branch only widened the read across tenants.
         return $query->whereHas('lead', fn (Builder $lq) => $lq->where('organization_id', $orgId));
+    }
+
+    /** Levels that see people's work rather than the whole organization. */
+    protected static function isPersonScoped(string $level): bool
+    {
+        return $level === self::LEVEL_ASSIGNED || $level === self::LEVEL_TEAM;
+    }
+
+    /**
+     * Whose assignments this user may see: only their own, or — for a team
+     * leader — their own plus everyone on the teams they lead.
+     *
+     * @return list<int>
+     */
+    public static function assigneeIds(?User $user): array
+    {
+        if (! $user) {
+            return [];
+        }
+
+        $ids = [(int) $user->id];
+
+        if (self::level($user) !== self::LEVEL_TEAM) {
+            return $ids;
+        }
+
+        $orgId = $user->resolveOrganizationId();
+
+        $teams = Team::query()
+            ->where('organization_id', $orgId)
+            ->ledBy($user)
+            ->get();
+
+        foreach ($teams as $team) {
+            $ids = [...$ids, ...$team->memberUserIds()];
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Narrow a lead query to the leads this person-scoped user may reach: those
+     * owned by someone they see, and the shared pool when they may claim from it.
+     *
+     * @param  Builder<Lead>  $query
+     * @return Builder<Lead>
+     */
+    protected static function constrainLeadToPeople(Builder $query, ?User $user): Builder
+    {
+        $orgId = $user?->resolveOrganizationId();
+        $pool = $orgId && $user && CrmPermissions::check($user, self::PERMISSION_UNASSIGNED_POOL);
+
+        return $query->where(function (Builder $q) use ($user, $orgId, $pool) {
+            $q->whereIn('assigned_user_id', self::assigneeIds($user));
+
+            if ($pool) {
+                $q->orWhere(fn (Builder $p) => $p->whereNull('assigned_user_id')->where('organization_id', $orgId));
+            }
+        });
     }
 }
