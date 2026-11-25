@@ -552,6 +552,11 @@ $companyRoutes = function () {
         Route::get('/administration/settings', [CompanyAdministrationSettingsController::class, 'index'])
             ->name('company.administration.settings.index');
 
+        /* The company profile: the seller on every quotation and invoice. Only a settings manager may change it. */
+        Route::put('/administration/settings/company', [CompanyAdministrationSettingsController::class, 'updateCompany'])
+            ->middleware('can:company.settings.manage')
+            ->name('company.administration.settings.company');
+
         /*
          * Legacy redirects (301) for backwards compatibility.
          * Exactly ONE legacy route per old URL, preserving legacy named routes.
@@ -621,6 +626,11 @@ $companyRoutes = function () {
             ->middleware('can:view-notifications')
             ->name('company.notifications.ops');
 
+        // Record search for the header palette. Each group inside is gated by its own module permission.
+        Route::get('/search', \App\Http\Controllers\Company\CompanySearchController::class)
+            ->middleware(['can:company.search', 'throttle:api-global-search'])
+            ->name('company.search');
+
         // Marketing Module (M-1 Contacts Foundation)
         /*
          * Marketing, gated at the group.
@@ -675,6 +685,7 @@ $companyRoutes = function () {
             // WhatsApp Conversations Workspace
             Route::get('conversations/search-leads', [MarketingWhatsAppConversationController::class, 'searchLeads'])->name('conversations.search-leads');
             Route::get('conversations', [MarketingWhatsAppConversationController::class, 'index'])->name('conversations.index');
+            Route::get('conversations-recent', [MarketingWhatsAppConversationController::class, 'recent'])->name('conversations.recent');
             Route::get('conversations/{id}/messages', [MarketingWhatsAppConversationController::class, 'messages'])->name('conversations.messages');
             Route::post('conversations/{id}/reply', [MarketingWhatsAppConversationController::class, 'reply'])->name('conversations.reply');
             Route::post('conversations/{id}/read', [MarketingWhatsAppConversationController::class, 'markRead'])->name('conversations.read');

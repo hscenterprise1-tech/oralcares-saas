@@ -232,6 +232,8 @@ class AppServiceProvider extends ServiceProvider
         // Clinic WhatsApp numbers: integrations staff see them; only settings managers enter credentials.
         Gate::define('clinic-whatsapp.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-integrations', 'manage-settings'));
         Gate::define('clinic-whatsapp.manage', fn (User $user) => CrmPermissions::check($user, 'manage-settings'));
+        /* The company profile — legal name, GSTIN, address and bank on every document the company issues. */
+        Gate::define('company.settings.manage', fn (User $user) => CrmPermissions::check($user, 'manage-settings'));
         Gate::define('crm.packages.view', fn (User $user) => CrmPermissions::check($user, 'view-plans'));
         Gate::define('crm.operations.view', fn (User $user) => CrmScope::isManager($user));
         /* The price list: who may change what a package or an add-on costs. Reading it (`view-plans`) never grants this. */
@@ -248,6 +250,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('crm.subscriptions.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-subscriptions', 'view-crm'));
         Gate::define('crm.renewals.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-renewals', 'view-crm'));
         Gate::define('crm.dashboard.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-crm', 'view-leads'));
+
+        /*
+         * The header search is for HQ staff. It authorizes the person; each group of
+         * results inside it is gated by the permission of the module it searches.
+         */
+        Gate::define('company.search', fn (User $user) => in_array($user->user_type, [UserType::CompanyUser, UserType::MasterAdmin], true));
 
         // Customer Success gates
         Gate::define('cs.accounts.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-organizations', 'view-crm'));

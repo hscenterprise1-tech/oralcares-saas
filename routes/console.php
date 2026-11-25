@@ -28,6 +28,7 @@ Schedule::job(new DispatchDueCampaignsJob)->everyMinute()->withoutOverlapping();
 Schedule::job(new CheckUnassignedLeadSlaJob)->hourly()->withoutOverlapping();
 Schedule::job(new EscalateOverdueFollowupsJob)->hourly()->withoutOverlapping();
 Schedule::command('instagram:maintain-buffers')->hourly();
+Schedule::command('whatsapp:refresh-health')->everySixHours()->withoutOverlapping();
 Schedule::job(new SendDemoDayRemindersJob)->dailyAt('08:00')->withoutOverlapping();
 Schedule::command('clinic:expire-deletion-requests')->dailyAt('02:30')->onOneServer()->withoutOverlapping();
 
