@@ -166,6 +166,30 @@ export interface CommercialListPayload {
  * quotation they are frozen onto that quotation's own line items and never
  * re-read from here again.
  */
+/** One package priced for a particular clinic — see `PlanPricingService::options()`. */
+export interface PlanOption {
+  plan_id: number;
+  name: string;
+  base: number;
+  extra_doctors: number;
+  extra_branches: number;
+  total: number;
+  can_price: boolean;
+  problems: string[];
+  recommended: boolean;
+  max_doctors: number;
+  max_branches: number;
+  billing_period: string;
+}
+
+export interface PlanSizing {
+  /** Null when nobody has recorded the clinic's doctors on the deal. */
+  recorded_doctors: number | null;
+  doctors: number;
+  branches: number;
+  options: PlanOption[];
+}
+
 export interface PickablePackage {
   id: number;
   name: string;

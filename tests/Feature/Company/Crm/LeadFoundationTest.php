@@ -60,9 +60,11 @@ it('can create a lead with canonical fields, normalized phone, and activity log'
      */
     $response = post(route('company.crm.leads.store'), $leadData);
     $response->assertSessionHasNoErrors();
-    $response->assertRedirect(route('company.crm.deals.index'));
-
     $lead = Lead::where('email', 'rajesh@dentalcare.com')->first();
+
+    /* Straight to the deal just created, not back to the list. */
+    $response->assertRedirect(route('company.crm.leads.show', $lead));
+
     expect($lead)->not->toBeNull()
         ->and($lead->normalized_phone)->toBe('9876543210')
         ->and($lead->company_name)->toBe('Dental Care Clinic');

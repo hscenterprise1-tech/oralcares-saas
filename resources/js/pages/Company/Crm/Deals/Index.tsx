@@ -361,7 +361,12 @@ function StageHealthCell({ row }: { row: DealRow }) {
   return (
     <div className="flex min-w-0 flex-col items-start gap-1">
       <CrmStageBadge stage={row.status} label={row.status_label} />
-      <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-ovs-crm-text-muted">
+      <span
+        className={cn(
+          'inline-flex min-w-0 items-center gap-1.5 text-[11px]',
+          critical ? 'font-semibold text-[#D6364B]' : row.needs_attention ? 'font-semibold text-[#B7791F]' : 'text-ovs-crm-text-muted'
+        )}
+      >
         <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dotClass)} aria-hidden="true" />
         <span className="truncate">{label}</span>
       </span>
@@ -385,7 +390,7 @@ function CadenceCell({ row }: { row: DealRow }) {
     return (
       <div className="min-w-0 space-y-1">
         <p className="flex items-center gap-1 truncate text-[12px] font-medium text-ovs-crm-text-primary">
-          <Video className="h-3 w-3 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
+          <Video className="h-3 w-3 shrink-0 text-[#7C6FE0]" aria-hidden="true" />
           <span className="truncate">{demo.relative_label ?? 'Demo booked'}</span>
         </p>
 
@@ -421,7 +426,7 @@ function CadenceCell({ row }: { row: DealRow }) {
           {trial.is_ending_soon ? (
             <AlertTriangle className="h-3 w-3 shrink-0 text-ovs-crm-accent-coral-text" aria-hidden="true" />
           ) : (
-            <Target className="h-3 w-3 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
+            <Target className="h-3 w-3 shrink-0 text-[#E0A02E]" aria-hidden="true" />
           )}
           <span className="truncate">
             {trial.day_number && trial.total_days
@@ -431,7 +436,7 @@ function CadenceCell({ row }: { row: DealRow }) {
                 : 'Trial running'}
           </span>
           {trial.is_ending_soon && (
-            <span className="shrink-0 text-[10.5px] font-semibold text-ovs-crm-accent-coral-text">
+            <span className="shrink-0 text-[11px] font-semibold text-ovs-crm-accent-coral-text">
               Expiring soon
             </span>
           )}
@@ -462,7 +467,7 @@ function CadenceCell({ row }: { row: DealRow }) {
     return (
       <div className="min-w-0 space-y-0.5">
         <p className="flex items-center gap-1 truncate text-[12px] font-medium text-ovs-crm-text-primary">
-          <Phone className="h-3 w-3 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
+          <Phone className={cn('h-3 w-3 shrink-0', row.is_overdue ? 'text-[#D6364B]' : 'text-[#2F6BE4]')} aria-hidden="true" />
           <span className="truncate">
             {row.next_followup_relative_label ?? row.next_followup_label}
           </span>
@@ -533,7 +538,7 @@ function PracticeCell({ row }: { row: DealRow }) {
             </CrmBadge>
           ))}
           {row.specialties.length > 2 && (
-            <span className="text-[10.5px] text-ovs-crm-text-muted">+{row.specialties.length - 2}</span>
+            <span className="text-[11px] text-ovs-crm-text-muted">+{row.specialties.length - 2}</span>
           )}
         </div>
       )}
@@ -562,6 +567,7 @@ function PracticeCell({ row }: { row: DealRow }) {
     </div>
   );
 }
+
 /**
  * The digits WhatsApp wants.
  *
@@ -630,13 +636,19 @@ function RowActions({
           href={demo.meeting_link}
           external
           target="_blank"
-        >
-          Join
-        </CrmButton>
+          aria-label="Join the demo"
+          title="Join the demo"
+          className="w-8 px-0"
+        />
       ) : inTrial ? (
-        <CrmButton size="sm" icon={Target} href={row.url}>
-          Trial 360
-        </CrmButton>
+        <CrmButton
+          size="sm"
+          icon={Target}
+          href={row.url}
+          aria-label="Open Trial 360"
+          title="Trial 360"
+          className="w-8 px-0"
+        />
       ) : row.phone ? (
         <CrmButton
           size="sm"
@@ -648,9 +660,14 @@ function RowActions({
           className="w-8 px-0 !border-ovs-crm-stage-blue-border !bg-ovs-crm-stage-blue-soft !text-ovs-crm-stage-blue-text !shadow-none transition-colors hover:!border-transparent hover:!bg-ovs-crm-stage-blue hover:!text-white"
         />
       ) : (
-        <CrmButton size="sm" icon={CalendarPlus} href={row.url}>
-          Book demo
-        </CrmButton>
+        <CrmButton
+          size="sm"
+          icon={CalendarPlus}
+          href={row.url}
+          aria-label="Book a demo"
+          title="Book a demo"
+          className="w-8 px-0"
+        />
       )}
 
       <DropdownMenu>
@@ -1036,12 +1053,12 @@ export default function DealsIndex({
       width: '104px',
       cell: (row) => (
         <div className="min-w-0 whitespace-nowrap text-right">
-          <p className="text-[13px] font-medium tabular-nums text-ovs-crm-text-primary">
+          <p className={cn('text-[13px] tabular-nums', row.expected_arr > 0 ? 'font-semibold text-[#1F8A55]' : 'font-medium text-ovs-crm-text-muted')}>
             {row.expected_arr > 0 ? money(row.expected_arr) : 'Not quoted'}
           </p>
 
           {row.billing_period_label && (
-            <p className="truncate text-[10.5px] text-ovs-crm-text-muted">{row.billing_period_label}</p>
+            <p className="truncate text-[11px] text-ovs-crm-text-muted">{row.billing_period_label}</p>
           )}
 
           {row.expected_arr > 0 && (
@@ -1120,13 +1137,13 @@ export default function DealsIndex({
       <div className="min-w-0 overflow-x-hidden">
         <CrmPageHead
           className="mb-4 gap-y-3 sm:mb-5 sm:gap-y-5"
-          eyebrow="Acquisition"
+          eyebrow="CRM"
           title="Deals"
           stats={
             openTotals.count > 0 ? (
               <span className="flex items-baseline gap-4">
                 <span>
-                  <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                  <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                     Open pipeline
                   </span>
                   <span className="text-[17px] font-medium tabular-nums text-ovs-crm-text-primary">
@@ -1134,7 +1151,7 @@ export default function DealsIndex({
                   </span>
                 </span>
                 <span>
-                  <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                  <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                     Weighted
                   </span>
                   <span className="text-[17px] font-medium tabular-nums text-ovs-crm-text-primary">
@@ -1652,7 +1669,7 @@ function BulkBar({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+      <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
         {label}
       </span>
       {children}

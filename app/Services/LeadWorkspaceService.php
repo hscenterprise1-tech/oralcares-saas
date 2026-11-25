@@ -55,6 +55,7 @@ use App\Shared\Notification\Enums\NotificationPriority;
 use App\Shared\Notification\Models\EnterpriseNotification;
 use App\Shared\Notification\Services\NotificationEngineService;
 use App\Support\CrmScope;
+use App\Support\Specialty\PlanSpecialty;
 use App\TaskPriority;
 use App\TaskStatus;
 use App\TaskType;
@@ -3671,6 +3672,55 @@ class LeadWorkspaceService
     }
 
     /**
+     * Give a trial that has no environment yet the package the rep just chose.
+     *
+     * Finishing a demo as "wants a trial" writes the trial row straight away,
+     * before any package exists, and then the Start-trial form is opened. That
+     * form's submit found the row, returned it as it was, and dropped the
+     * chosen package — so provisioning then failed with "No plan selected" on
+     * the one path every rep takes. An environment that is already built is
+     * never touched.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    protected function applyChosenPlan(Trial $trial, Lead $lead, array $data): Trial
+    {
+        if ($trial->isProvisioned() || empty($data['company_plan_id'])) {
+            return $trial;
+        }
+
+        $plan = CompanyPlan::find($data['company_plan_id']);
+
+        if (! $plan) {
+            return $trial;
+        }
+
+        $specialty = app(PlanSpecialty::class);
+
+        if (! $specialty->fitsLead($plan, $lead)) {
+            throw ValidationException::withMessages(['company_plan_id' => $specialty->refusal($plan, $lead)]);
+        }
+
+        $duration = (int) ($data['duration_days'] ?? $plan->trial_duration_days ?? config('crm.trial_default_days', 14));
+        $duration = max(1, min((int) config('crm.trial_max_days', 90), $duration));
+        $endDate = Carbon::parse($trial->start_date ?? Carbon::today())->addDays($duration);
+
+        $trial->update([
+            'company_plan_id' => $plan->id,
+            'plan' => $plan->name,
+            'duration_days' => $duration,
+            'max_doctors' => $plan->max_doctors,
+            'end_date' => $endDate,
+            'original_end_date' => $endDate,
+            'notes' => $data['notes'] ?? $trial->notes,
+        ]);
+
+        return $trial;
+    }
+
+    /**
      * Create a new Trial for a Lead.
      */
     public function createTrial(Lead $lead, array $data, ?User $user = null): Trial
@@ -3683,10 +3733,21 @@ class LeadWorkspaceService
             ->first();
 
         if ($existingActive) {
-            return $existingActive;
+            return $this->applyChosenPlan($existingActive, $lead, $data);
         }
 
         $companyPlan = ! empty($data['company_plan_id']) ? CompanyPlan::find($data['company_plan_id']) : null;
+
+        /*
+         * A trial runs on a package, and a package is a specialty's product: a
+         * Dental clinic is not trialled the Physio one. Refused here, where both
+         * trial routes pass, rather than in each controller.
+         */
+        $specialty = app(PlanSpecialty::class);
+
+        if ($companyPlan && ! $specialty->fitsLead($companyPlan, $lead)) {
+            throw ValidationException::withMessages(['company_plan_id' => $specialty->refusal($companyPlan, $lead)]);
+        }
 
         /*
          * Sales offers 7 or 14 days; the plan may override.
@@ -4400,6 +4461,8 @@ class LeadWorkspaceService
 
             $this->saveItemsAndCalculateTotals($quotation, [...$packageItems, ...$items]);
 
+            $this->fillBlankDealValue($lead, $quotation);
+
             // Auto advance Lead stage to Negotiation
             $this->transitionStage($lead, LeadStatus::Negotiation->value, $user, "Commercial quotation {$quotationNumber} generated in Draft mode.");
 
@@ -4417,6 +4480,33 @@ class LeadWorkspaceService
 
             return $quotation->fresh(['items', 'lead']);
         });
+    }
+
+    /**
+     * Give a deal that has no expected value the value of the quotation raised
+     * against it.
+     *
+     * A deal at Closing with a quotation in hand counted as ₹0 in the pipeline,
+     * the deal page header read "Annual value —", and the forecast left out the
+     * deals nearest to closing. Only a blank value is filled: a figure the rep
+     * entered is their forecast and a quotation never overwrites it.
+     */
+    protected function fillBlankDealValue(Lead $lead, CompanyQuotation $quotation): void
+    {
+        if ((float) ($lead->expected_arr ?? 0) > 0 || (float) ($lead->expected_mrr ?? 0) > 0) {
+            return;
+        }
+
+        $annual = (float) $quotation->fresh()->normalizedArr();
+
+        if ($annual <= 0) {
+            return;
+        }
+
+        $lead->forceFill([
+            'expected_arr' => round($annual, 2),
+            'expected_mrr' => round($annual / 12, 2),
+        ])->save();
     }
 
     /**

@@ -34,7 +34,7 @@ beforeEach(function () {
 // ─────────────────────────────────────────────────────────────────────────────
 
 it('creates a lead from the five core fields alone', function () {
-    $this->actingAs($this->admin)
+    $response = $this->actingAs($this->admin)
         ->post(route('company.crm.leads.store'), [
             'contact_name' => 'Dr Harshil Mehta',
             'phone' => '9825012345',
@@ -42,9 +42,12 @@ it('creates a lead from the five core fields alone', function () {
             'city' => 'Vadodara',
             'healthcare_specialties' => ['physiotherapy'],
         ])
-        ->assertRedirect(route('company.crm.deals.index'));
+        ->assertSessionHasNoErrors();
 
     $lead = Lead::where('company_name', 'Mehta Spine & Physio Rehab')->firstOrFail();
+
+    /* Straight to the deal just created, not back to the list. */
+    $response->assertRedirect(route('company.crm.leads.show', $lead));
 
     expect($lead->contact_name)->toBe('Dr Harshil Mehta')
         ->and($lead->phone)->toBe('9825012345')

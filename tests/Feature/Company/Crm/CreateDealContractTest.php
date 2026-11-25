@@ -180,3 +180,13 @@ it('says so plainly when nothing matches', function () {
         ->assertSuccessful()
         ->assertJsonPath('duplicate', null);
 });
+
+it('saves a deal when the optional source, priority and status are left blank', function () {
+    $this->actingAs($this->user)->post(route('company.crm.leads.store'), creationPayload([
+        'source' => '',
+        'priority' => '',
+        'status' => '',
+    ]))->assertSessionHasNoErrors()->assertRedirect();
+
+    expect(Lead::query()->where('company_name', 'Sunrise Multi-Specialty')->exists())->toBeTrue();
+});

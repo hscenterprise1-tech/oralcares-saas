@@ -20,6 +20,8 @@ import { Link, router, useForm } from '@inertiajs/react';
 import { Card } from './components/CrmCardPrimitives';
 import { MyWorkUnclaimed, type UnclaimedLead } from './components/MyWorkUnclaimed';
 import { Badge } from './components/CrmBadgePrimitives';
+import { TodaysFocusCard } from './components/TodaysFocusCard';
+import { MyTasksCard, UpcomingCard, type RailTask, type RailUpcoming } from './components/MyWorkRail';
 import { TaskModal, type Task as EditableTask } from './components/TaskModal';
 import { Button } from './components/CrmFormPrimitives';
 import {
@@ -313,16 +315,6 @@ interface RecentActivityItem {
   time: string;
 }
 
-const FOCUS_TONE: Record<string, string> = {
-  pending_approval: 'border-l-ovs-crm-accent-coral',
-  overdue_followup: 'border-l-ovs-crm-danger',
-  demo_today: 'border-l-ovs-crm-info',
-  trial_action: 'border-l-ovs-crm-warning',
-  quotation_followup: 'border-l-ovs-crm-accent-teal',
-  new_assignment: 'border-l-ovs-crm-success',
-  task_due: 'border-l-ovs-crm-text-secondary',
-};
-
 const UPCOMING_LABEL: Record<string, string> = {
   demo: 'Demo',
   followup: 'Follow-up',
@@ -523,37 +515,36 @@ export default function MyWorkspace({
     <CrmPageStat
       key="calls-due"
       icon={Phone}
+      hue="#2F6BE4"
       value={totalUrgentFollowups}
       chip={counts.overdue_followups > 0 ? `${counts.overdue_followups} overdue` : undefined}
       chipHue="#EF5B39"
       caption="Calls due today"
     />,
-    <CrmPageStat key="demos-today" icon={Video} value={demosToday} caption="Demos today" />,
+    <CrmPageStat key="demos-today" icon={Video} hue="#7C6FE0" value={demosToday} caption="Demos today" />,
     <CrmPageStat
       key="expiring-trials"
       icon={AlertTriangle}
+      hue="#E0B21E"
       value={expiringTrials48h}
       chipHue={expiringTrials48h > 0 ? '#EF5B39' : undefined}
       caption="Trials expiring in 48h"
     />,
     can_approve_extensions && (
-      <CrmPageStat key="approvals-pending" icon={ShieldAlert} value={pending_approvals.count} caption="Approvals pending" />
-    ),
-    (todays_focus?.total ?? 0) > 0 && (
-      <CrmPageStat key="focus" icon={Target} value={todays_focus?.total ?? 0} caption="On today's queue" />
+      <CrmPageStat key="approvals-pending" icon={ShieldAlert} hue="#EF5B39" value={pending_approvals.count} caption="Approvals pending" />
     ),
     counts.total_assigned_leads > 0 && (
-      <CrmPageStat key="leads" icon={Users} value={counts.total_assigned_leads} caption="Leads assigned to you" />
+      <CrmPageStat key="leads" icon={Users} hue="#F59245" value={counts.total_assigned_leads} caption="Leads assigned to you" />
     ),
     tasks.length > 0 && (
-      <CrmPageStat key="tasks" icon={CheckCircle2} value={tasks.length} caption="Open tasks" />
+      <CrmPageStat key="tasks" icon={CheckCircle2} hue="#2FA96B" value={tasks.length} caption="Open tasks" />
     ),
   ].filter(Boolean);
 
   return (
     <CrmShell title="My work">
       <CrmPageHead
-        eyebrow="Sales"
+        eyebrow="CRM"
         title="My work"
         stats={headStats.length > 0 ? <>{headStats}</> : undefined}
         // Deals directly, not through the /company/crm/leads redirect.
@@ -581,260 +572,15 @@ export default function MyWorkspace({
           <MyWorkUnclaimed unclaimed={unclaimed} currentUserId={currentUserId ?? null} />
         )}
 
-        {/* TODAY'S FOCUS — the single prioritised queue for the day */}
-        {todays_focus && (
-          <Card className="p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Target className="h-4 w-4 text-ovs-crm-text-primary" />
-                <h2 className="text-[15px] font-semibold text-ovs-crm-text-primary">Today's Focus</h2>
-              </div>
-              {! todays_focus.is_clear && (
-                <Badge variant="warning">
-                  {todays_focus.total} item{todays_focus.total === 1 ? '' : 's'}
-                </Badge>
-              )}
-            </div>
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+          <div className="space-y-6 xl:col-span-8">
+          {/* TODAY'S FOCUS — the single prioritised queue for the day */}
+          {todays_focus && (
+            <TodaysFocusCard items={todays_focus.items} total={todays_focus.total} isClear={todays_focus.is_clear} />
+          )}
 
-            {todays_focus.is_clear ? (
-              <p className="text-[13px] text-ovs-crm-text-secondary">
-                Nothing is overdue or due today. Your queue is clear.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                {todays_focus.items.map((item, index) => (
-                  <Link
-                    key={`${item.kind}-${item.lead_id}-${index}`}
-                    href={item.lead_id ? `/company/crm/leads/${item.lead_id}` : '#'}
-                    className={cn(
-                      'flex items-start justify-between gap-3 rounded-[16px] border border-ovs-crm-border border-l-4 px-3 py-2.5 transition-colors hover:border-ovs-crm-border',
-                      FOCUS_TONE[item.kind] ?? 'border-l-ovs-crm-text-secondary',
-                    )}
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{item.title}</p>
-                      <p className="text-[11.5px] text-ovs-crm-text-secondary">{item.reason}</p>
-                    </div>
-                    <span className="shrink-0 text-[11.5px] text-ovs-crm-text-secondary">{item.detail}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </Card>
-        )}
 
-        {/* UPCOMING + MY TASKS */}
-        <div className={cn('grid grid-cols-1 gap-6', upcomingWithoutTasks.length > 0 && 'lg:grid-cols-2')}>
-          <Card className={cn('p-5', upcomingWithoutTasks.length === 0 && 'hidden')}>
-            <div className="mb-4 flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-ovs-crm-text-primary" />
-              <h2 className="text-[15px] font-semibold text-ovs-crm-text-primary">Upcoming</h2>
-            </div>
-            {upcomingWithoutTasks.length === 0 ? (
-              <p className="text-[13px] text-ovs-crm-text-secondary">Nothing scheduled in the next two weeks.</p>
-            ) : (
-              <div className="space-y-2">
-                {upcomingWithoutTasks.slice(0, 12).map((item, index) => (
-                  <Link
-                    key={`${item.kind}-${index}`}
-                    href={item.lead_id ? `/company/crm/leads/${item.lead_id}` : '#'}
-                    className="flex items-center justify-between gap-3 rounded-[16px] border border-ovs-crm-border px-3 py-2 hover:border-ovs-crm-border"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] text-ovs-crm-text-primary">{item.title}</p>
-                      <p className="text-[11.5px] text-ovs-crm-text-secondary">{UPCOMING_LABEL[item.kind] ?? item.kind}</p>
-                    </div>
-                    <span className={cn('shrink-0 text-[11.5px]', item.is_today ? 'font-semibold text-ovs-crm-text-primary' : 'text-ovs-crm-text-secondary')}>
-                      {item.is_today ? 'Today' : item.date_label}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </Card>
-
-          {/*
-            * Tasks live here now, and they are editable here.
-            *
-            * There used to be a separate Tasks page with its own filter bar,
-            * its own table and its own create button, while this card showed
-            * a read-only copy of the same rows — and quietly stopped at
-            * twelve, so anyone with more than that was never told the rest
-            * existed. One place, the full list, and the create and edit that
-            * used to require going somewhere else.
-            */}
-          <Card className="p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-ovs-crm-text-primary" />
-                <h2 className="text-[15px] font-semibold text-ovs-crm-text-primary">My tasks</h2>
-              </div>
-              <CrmButton
-                size="sm"
-                tone="primary"
-                icon={Plus}
-                onClick={() => {
-                  setEditingTask(null);
-                  setTaskModalOpen(true);
-                }}
-              >
-                New task
-              </CrmButton>
-            </div>
-
-            {/*
-              * Kind and urgency, which the retired Tasks page filtered on.
-              *
-              * Filtered here rather than on the server: this list is already
-              * only your open tasks and is capped, so narrowing it is a
-              * question about rows that are on the page. Status is not offered
-              * because there is nothing to choose — the payload is open tasks
-              * by definition, and a "Completed" option that always returned
-              * nothing would be a worse answer than no option.
-              */}
-            {tasks.length > 0 && (
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                <CrmSelect
-                  value={taskType}
-                  onChange={(e) => setTaskType(e.target.value)}
-                  aria-label="Filter tasks by kind"
-                  className="h-8 min-w-[130px] text-[12px]"
-                >
-                  <option value="all">Any kind</option>
-                  <option value="call">Call</option>
-                  <option value="email">Email</option>
-                  <option value="demo">Demo</option>
-                  <option value="follow_up">Follow-up</option>
-                  <option value="to_do">To-do</option>
-                </CrmSelect>
-
-                <CrmSelect
-                  value={taskPriority}
-                  onChange={(e) => setTaskPriority(e.target.value)}
-                  aria-label="Filter tasks by priority"
-                  className="h-8 min-w-[130px] text-[12px]"
-                >
-                  <option value="all">Any priority</option>
-                  <option value="high">High</option>
-                  <option value="medium">Medium</option>
-                  <option value="low">Low</option>
-                </CrmSelect>
-
-                {(taskType !== 'all' || taskPriority !== 'all') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTaskType('all');
-                      setTaskPriority('all');
-                    }}
-                    className="text-[12px] text-ovs-crm-text-muted underline underline-offset-2 hover:text-ovs-crm-text-primary"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-            )}
-
-            {tasks.length === 0 ? (
-              <p className="text-[13px] text-ovs-crm-text-secondary">
-                Nothing on your list. Schedule a follow-up against a deal, or add one here.
-              </p>
-            ) : visibleTasks.length === 0 ? (
-              <p className="text-[13px] text-ovs-crm-text-secondary">
-                No open task matches that filter.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {visibleTasks.map((task) => (
-                  <div
-                    key={task.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      setEditingTask(task as unknown as EditableTask);
-                      setTaskModalOpen(true);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setEditingTask(task as unknown as EditableTask);
-                        setTaskModalOpen(true);
-                      }
-                    }}
-                    className="flex cursor-pointer items-center justify-between gap-3 rounded-[16px] border border-ovs-crm-border px-3 py-2 transition hover:border-ovs-crm-accent/40 hover:bg-ovs-crm-surface-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] text-ovs-crm-text-primary">{task.title}</p>
-                      {/* `follow_up` is a column value, not a word. */}
-                      <p className="text-[11.5px] text-ovs-crm-text-secondary">{humanize(task.type)}</p>
-                    </div>
-                    <Badge variant={task.is_overdue ? 'danger' : task.is_due_today ? 'warning' : 'neutral'}>
-                      {task.is_overdue ? 'Overdue' : task.due_label}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-        </div>
-
-        {/*
-          * Everyone else's open tasks.
-          *
-          * The standalone Tasks page showed an admin every task in the
-          * company. Folding it in here would have dropped that view, so it
-          * comes along — collapsed, below your own, and absent entirely for
-          * anyone whose tasks are only their own.
-          */}
-        {other_tasks.length > 0 && (
-          <CrmDisclosure
-            label="Other people's tasks"
-            count={other_tasks.length}
-            hint="Open across the team, including unassigned"
-          >
-            <div className="space-y-2">
-              {other_tasks.map((task) => (
-                <div
-                  key={task.id}
-                  className="flex items-center justify-between gap-3 rounded-[16px] border border-ovs-crm-border px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] text-ovs-crm-text-primary">{task.title}</p>
-                    <p className="text-[11.5px] text-ovs-crm-text-secondary">
-                      {[humanize(task.type), task.owner ?? 'Nobody assigned'].join(' · ')}
-                    </p>
-                  </div>
-                  <Badge variant={task.is_overdue ? 'danger' : 'neutral'}>
-                    {task.is_overdue ? 'Overdue' : task.due_label}
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          </CrmDisclosure>
-        )}
-
-        {/*
-          * The workload, split by the kind of thing it is. Counts come straight
-          * off `workload.counts`, so a tab and the list under it always agree.
-          */}
-        {/*
-          * The queue lists and what you have already done, side by side.
-          *
-          * The log used to sit alone at the foot of the page — the last thing
-          * the eye landed on, and the least useful. Beside the lists it is
-          * what it should be: reference you glance at while working, not a
-          * destination.
-          */}
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          {/*
-            * The pairing only exists while there is something to pair with.
-            *
-            * With every queue empty the strip and its panels render nothing, so
-            * a fixed 8/4 split left two thirds of the row blank and pushed the
-            * activity log into a narrow column beside dead space. When there is
-            * no list, the log simply takes the width.
-            */}
-          <div className={cn('space-y-6', visibleTabs.length > 0 ? 'lg:col-span-8' : 'hidden')}>
+          <div className={cn('space-y-6', visibleTabs.length === 0 && 'hidden')}>
           {/*
             * The strip disappears entirely when every queue is empty, rather than
             * rendering a row of controls that can only open nothing.
@@ -1158,15 +904,15 @@ export default function MyWorkspace({
                           <div className="grid grid-cols-3 gap-1.5 pt-1 text-center">
                             <div className="rounded bg-ovs-crm-surface-inset py-1">
                               <div className="text-[13px] font-bold text-ovs-crm-text-primary">{trial.telemetry.patients}</div>
-                              <div className="text-[10px] uppercase text-ovs-crm-text-secondary">Patients</div>
+                              <div className="text-[11px] uppercase text-ovs-crm-text-secondary">Patients</div>
                             </div>
                             <div className="rounded bg-ovs-crm-surface-inset py-1">
                               <div className="text-[13px] font-bold text-ovs-crm-text-primary">{trial.telemetry.prescriptions}</div>
-                              <div className="text-[10px] uppercase text-ovs-crm-text-secondary">Rx</div>
+                              <div className="text-[11px] uppercase text-ovs-crm-text-secondary">Rx</div>
                             </div>
                             <div className="rounded bg-ovs-crm-surface-inset py-1">
                               <div className="text-[13px] font-bold text-ovs-crm-text-primary">{trial.telemetry.invoices}</div>
-                              <div className="text-[10px] uppercase text-ovs-crm-text-secondary">Invoices</div>
+                              <div className="text-[11px] uppercase text-ovs-crm-text-secondary">Invoices</div>
                             </div>
                           </div>
                         )}
@@ -1539,20 +1285,61 @@ export default function MyWorkspace({
 
           </div>
 
-          <div
-            className={cn(
-              visibleTabs.length > 0 ? 'lg:sticky lg:top-4 lg:col-span-4' : 'lg:col-span-12'
-            )}
-          >
-            {/*
-              * What you already did, one line high.
-              *
-              * A full-height log at the foot of a page about what to do next is the
-              * least useful thing on it and the loudest — it was the last thing the
-              * eye landed on and had nothing to say. It stays, because "did I
-              * already call them" is a real question; it stops taking a screen to
-              * answer it.
-              */}
+          </div>
+
+          <div className="space-y-6 xl:col-span-4">
+            <MyTasksCard
+              tasks={tasks as unknown as RailTask[]}
+              visibleTasks={visibleTasks as unknown as RailTask[]}
+              taskType={taskType}
+              onTaskType={setTaskType}
+              taskPriority={taskPriority}
+              onTaskPriority={setTaskPriority}
+              onNew={() => {
+                setEditingTask(null);
+                setTaskModalOpen(true);
+              }}
+              onEdit={(task) => {
+                setEditingTask(task as unknown as EditableTask);
+                setTaskModalOpen(true);
+              }}
+            />
+            <UpcomingCard items={upcomingWithoutTasks as unknown as RailUpcoming[]} />
+          {/*
+            * Everyone else's open tasks.
+            *
+            * The standalone Tasks page showed an admin every task in the
+            * company. Folding it in here would have dropped that view, so it
+            * comes along — collapsed, below your own, and absent entirely for
+            * anyone whose tasks are only their own.
+            */}
+          {other_tasks.length > 0 && (
+            <CrmDisclosure
+              label="Other people's tasks"
+              count={other_tasks.length}
+              >
+              <div className="space-y-2">
+                {other_tasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className="flex items-center justify-between gap-3 rounded-[16px] border border-ovs-crm-border px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] text-ovs-crm-text-primary">{task.title}</p>
+                      <p className="text-[11.5px] text-ovs-crm-text-secondary">
+                        {[humanize(task.type), task.owner ?? 'Nobody assigned'].join(' · ')}
+                      </p>
+                    </div>
+                    <Badge variant={task.is_overdue ? 'danger' : 'neutral'}>
+                      {task.is_overdue ? 'Overdue' : task.due_label}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </CrmDisclosure>
+          )}
+
+
             <CrmDisclosure label="My recent activity" count={recent_activity.length}>
               {/*
                 * The heading moved into the disclosure's own label, which left an
@@ -1862,99 +1649,79 @@ function ApprovalsTab({
 }) {
   const [approvingKey, setApprovingKey] = useState<string | null>(null);
 
-  const columns: CrmColumn<PendingApprovalItem>[] = [
-    {
-      key: 'clinic',
-      header: 'Clinic',
-      primary: true,
-      cell: (item) => (
-        <div className="min-w-0">
-          <Link href={`/company/crm/leads/${item.lead_id}`} className="font-semibold text-ovs-crm-text-primary hover:text-ovs-crm-brand">
-            {item.company_name}
-          </Link>
-          <p className="truncate text-[11.5px] text-ovs-crm-text-secondary">
-            {item.contact_name} {item.city && `• ${item.city}`}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'requested_by',
-      header: 'Requested by',
-      cell: (item) => <span className="text-[13px] text-ovs-crm-text-primary">{item.requested_by}</span>,
-      hideOnMobile: true,
-    },
-    {
-      key: 'detail',
-      header: 'Requesting',
-      align: 'center',
-      cell: (item) => (
-        <CrmBadgeCanonical tone="amber">
-          {item.type === 'quotation_discount'
-            ? `₹${item.discount?.toLocaleString('en-IN')} (${item.discount_percent?.toFixed(1)}%)`
-            : `+${item.additional_days} days`}
-        </CrmBadgeCanonical>
-      ),
-    },
-    {
-      key: 'reason',
-      header: 'Reason',
-      cell: (item) => (
-        <span className="line-clamp-2 text-[12.5px] text-ovs-crm-text-secondary">
-          {item.type === 'quotation_discount' ? item.quotation_number : item.reason}
-        </span>
-      ),
-      hideOnMobile: true,
-    },
-    {
-      key: 'age',
-      header: 'Asked',
-      cell: (item) => <span className="whitespace-nowrap text-[11.5px] text-ovs-crm-text-secondary">{item.time_ago}</span>,
-      hideOnMobile: true,
-    },
-  ];
+  if (items.length === 0) {
+    return (
+      <div className="rounded-3xl border border-dashed border-ovs-crm-border px-6 py-10 text-center">
+        <p className="text-[14px] font-medium text-ovs-crm-text-primary">Nothing waiting on you.</p>
+        <p className="mt-1 text-[12.5px] text-ovs-crm-text-secondary">
+          A trial extension or quotation discount appears here the moment someone asks for approval.
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      <h3 className="text-[13px] font-bold text-ovs-crm-text-primary uppercase tracking-wider">
-        Pending Approvals ({items.length})
+    <div className="space-y-3">
+      <h3 className="text-[13px] font-bold uppercase tracking-wider text-ovs-crm-text-primary">
+        Pending approvals ({items.length})
       </h3>
 
-      <CrmTable
-        rows={items}
-        columns={columns}
-        rowKey={(item) => `${item.type}-${item.id}`}
-        rowActions={(item) => (
-          <>
-            <CrmButton
-              size="sm"
-              tone="primary"
-              icon={Check}
-              loading={approvingKey === `${item.type}-${item.id}`}
-              disabled={approvingKey !== null}
-              onClick={() => {
-                setApprovingKey(`${item.type}-${item.id}`);
-                onApprove(item);
-              }}
+      <ul className="space-y-3">
+        {items.map((item) => {
+          const key = `${item.type}-${item.id}`;
+          const isDiscount = item.type === 'quotation_discount';
+
+          return (
+            <li
+              key={key}
+              className="flex flex-col gap-3 rounded-3xl border border-ovs-crm-border bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
             >
-              Approve
-            </CrmButton>
-            <CrmButton
-              size="sm"
-              tone="danger"
-              icon={X}
-              disabled={approvingKey !== null}
-              onClick={() => onReject(item)}
-            >
-              Reject
-            </CrmButton>
-          </>
-        )}
-        empty={{
-          title: 'Nothing waiting on you.',
-          description: 'A trial extension or quotation discount appears here the moment someone asks for approval.',
-        }}
-      />
+              <div className="min-w-0">
+                <Link
+                  href={`/company/crm/leads/${item.lead_id}`}
+                  className="block truncate text-[14px] font-semibold text-ovs-crm-text-primary hover:text-ovs-crm-brand"
+                >
+                  {item.company_name}
+                </Link>
+                <p className="truncate text-[12px] text-ovs-crm-text-secondary">
+                  {[item.contact_name, item.city].filter(Boolean).join(' · ')}
+                </p>
+                <p className="mt-1 text-[12px] text-ovs-crm-text-muted">
+                  {item.requested_by} asked {item.time_ago}
+                  {isDiscount && item.quotation_number ? ` · ${item.quotation_number}` : ''}
+                </p>
+                {!isDiscount && item.reason && (
+                  <p className="mt-1 line-clamp-2 text-[12px] text-ovs-crm-text-secondary">“{item.reason}”</p>
+                )}
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <span className="rounded-full bg-[#E0A02E1F] px-3 py-1 text-[12.5px] font-semibold tabular-nums text-[#9A6A0B]">
+                  {isDiscount
+                    ? `₹${item.discount?.toLocaleString('en-IN')} off (${item.discount_percent?.toFixed(1)}%)`
+                    : `+${item.additional_days} days`}
+                </span>
+                <CrmButton
+                  size="sm"
+                  tone="primary"
+                  icon={Check}
+                  loading={approvingKey === key}
+                  disabled={approvingKey !== null}
+                  onClick={() => {
+                    setApprovingKey(key);
+                    onApprove(item);
+                  }}
+                >
+                  Approve
+                </CrmButton>
+                <CrmButton size="sm" tone="danger" icon={X} disabled={approvingKey !== null} onClick={() => onReject(item)}>
+                  Reject
+                </CrmButton>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

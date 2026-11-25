@@ -183,6 +183,7 @@ it('exposes the provisioned tenant, admin identity, and telemetry meters on the 
         'lead_id' => $lead->id,
         'clinic_id' => $clinic->id,
         'provisioned_at' => now(),
+        'onboarding_checklist' => ['handover' => ['delivered' => true, 'channel' => 'email']],
         'usage_telemetry' => ['patients' => 12, 'prescriptions' => 4, 'invoices' => 2],
     ]);
 
@@ -193,9 +194,48 @@ it('exposes the provisioned tenant, admin identity, and telemetry meters on the 
             ->where('evaluation.trials.0.provisioning.tenant_url', 'reader-clinic.'.config('crm.tenant_base_domain'))
             ->where('evaluation.trials.0.provisioning.admin_email', 'reader@clinic.test')
             ->where('evaluation.trials.0.provisioning.credentials_sent', true)
+            ->where('evaluation.trials.0.setup_error', null)
             ->where('evaluation.trials.0.telemetry.patients', 12)
             ->where('evaluation.trials.0.telemetry.prescriptions', 4)
             ->where('evaluation.trials.0.telemetry.invoices', 2)
+        );
+});
+
+it('does not say credentials were sent when the handover was not delivered', function () {
+    $lead = Lead::factory()->create(['organization_id' => $this->org->id, 'email' => 'quiet@clinic.test']);
+    $clinic = Clinic::factory()->create(['slug' => 'quiet-clinic']);
+
+    Trial::factory()->create([
+        'lead_id' => $lead->id,
+        'clinic_id' => $clinic->id,
+        'provisioned_at' => now(),
+        'onboarding_checklist' => ['handover' => ['delivered' => false, 'channel' => 'email']],
+    ]);
+
+    $this->actingAs($this->manager)
+        ->get(route('company.crm.leads.show', $lead))
+        ->assertSuccessful()
+        ->assertInertia(fn ($page) => $page
+            ->where('evaluation.trials.0.provisioning.credentials_sent', false)
+        );
+});
+
+it('reports why a trial has no environment instead of presenting it as healthy', function () {
+    $lead = Lead::factory()->create(['organization_id' => $this->org->id]);
+
+    Trial::factory()->create([
+        'lead_id' => $lead->id,
+        'clinic_id' => null,
+        'provisioned_at' => null,
+        'provisioning_error' => 'No plan selected for this trial. Choose a plan before provisioning.',
+    ]);
+
+    $this->actingAs($this->manager)
+        ->get(route('company.crm.leads.show', $lead))
+        ->assertSuccessful()
+        ->assertInertia(fn ($page) => $page
+            ->where('evaluation.trials.0.provisioning', null)
+            ->where('evaluation.trials.0.setup_error', 'No plan selected for this trial. Choose a plan before provisioning.')
         );
 });
 

@@ -6,6 +6,9 @@ use App\Models\Trial;
 
 class TrialObserver
 {
+    /** The title of the reminder created with every trial, named once so winning the deal can close it. */
+    public const ENDING_SOON_TASK_TITLE = 'Trial Ending Soon Follow-up';
+
     /**
      * Handle the Trial "created" event.
      */
@@ -20,7 +23,7 @@ class TrialObserver
         }
 
         $trial->lead->tasks()->create([
-            'title' => 'Trial Ending Soon Follow-up',
+            'title' => self::ENDING_SOON_TASK_TITLE,
             'description' => 'The trial for this lead ends on '.$trial->end_date->format('Y-m-d').'. Reach out to discuss next steps.',
             'status' => 'pending',
             'priority' => 'high',

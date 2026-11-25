@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { CrmButton, CrmCard, CrmPageHead } from '@/pages/Company/design';
-import { OperationsShell } from '@/pages/Company/Operations/components/OperationsShell';
+import { CrmShell } from '@/pages/Company/design';
 
 /**
  * Company → Calendar
@@ -149,11 +149,11 @@ export default function CalendarIndex({ view, date, from, to, today, events, tru
   };
 
   return (
-    <OperationsShell title="Calendar">
-      <Head title="Calendar | Company" />
+    <CrmShell title="Calendar">
+      <Head title="Calendar — OralCares" />
 
       <CrmPageHead
-        eyebrow="Operations"
+        eyebrow="CRM"
         title="Calendar"
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -250,6 +250,6 @@ export default function CalendarIndex({ view, date, from, to, today, events, tru
         {view === 'week' && agenda(days)}
         {view === 'day' && agenda([date.slice(0, 10)])}
       </CrmCard>
-    </OperationsShell>
+    </CrmShell>
   );
 }

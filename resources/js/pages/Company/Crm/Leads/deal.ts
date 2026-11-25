@@ -311,6 +311,8 @@ export interface DealTrial {
     credentials_sent: boolean;
     provisioned_at: string | null;
   } | null;
+  /** Why the environment is not built, or null once it is. Never render a trial as healthy while this is set. */
+  setup_error: string | null;
   /** At most one — a second ask before the first is decided is a duplicate. */
   pending_extension_request: {
     id: number;

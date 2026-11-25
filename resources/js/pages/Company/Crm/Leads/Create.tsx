@@ -192,7 +192,7 @@ export default function CreateDeal({
 
         <CrmPageHead
           className="mb-1"
-          eyebrow="Acquisition"
+          eyebrow="CRM"
           title="New deal"
           description="Five answers from the first call. The rest is captured on the deal, once you have spoken to them."
         />
@@ -365,7 +365,7 @@ export default function CreateDeal({
 
               <CrmSection
                 title="Intake context & routing"
-                description="Optional. Left alone, the deal auto-assigns to the least-loaded rep and opens at medium priority."
+                description="Optional. Left alone, the deal is routed to the best-fit rep (or waits in the unassigned pool for a manager) and opens at medium priority."
                 icon={Building2}
                 hue={AREA.routing}
               >
@@ -446,8 +446,10 @@ export default function CreateDeal({
           </div>
 
           <CrmCard className="flex flex-wrap items-center gap-3 px-5 py-4 lg:hidden">
-            <p className="min-w-0 flex-1 text-[12.5px] text-ovs-crm-text-muted">
-              {complete
+            <p className={`min-w-0 flex-1 text-[12.5px] ${Object.keys(errors).length > 0 ? 'font-semibold text-red-600' : 'text-ovs-crm-text-muted'}`} role={Object.keys(errors).length > 0 ? 'alert' : undefined}>
+              {Object.keys(errors).length > 0
+                ? `The deal was not saved: ${Object.values(errors).join(' ')}`
+                : complete
                 ? 'Ready. The deal opens at New with a main site recorded — capture the clinical detail from the deal once you have it.'
                 : 'Fill the five required answers to save.'}
             </p>

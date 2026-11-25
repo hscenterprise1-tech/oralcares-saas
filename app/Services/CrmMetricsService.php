@@ -92,7 +92,7 @@ class CrmMetricsService
 
         $pipelineTotals = (clone $this->leads($user))
             ->whereIn('status', $openStageValues)
-            ->selectRaw('count(*) as lead_count, coalesce(sum(expected_mrr), 0) as mrr, coalesce(sum(expected_arr), 0) as arr')
+            ->selectRaw('count(*) as lead_count, 0 as mrr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12)), 0) as arr')
             ->first();
 
         $wonThisPeriod = (clone $this->leads($user))
@@ -328,7 +328,7 @@ class CrmMetricsService
     public function pipelineHealth(?User $user): array
     {
         $rows = (clone $this->leads($user))
-            ->selectRaw('status, count(*) as lead_count, coalesce(sum(expected_mrr), 0) as mrr, coalesce(sum(expected_arr), 0) as arr, coalesce(sum(expected_arr * probability_to_close), 0) as weighted_arr, coalesce(sum(expected_mrr * probability_to_close), 0) as weighted_mrr')
+            ->selectRaw('status, count(*) as lead_count, 0 as mrr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12)), 0) as arr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12) * probability_to_close), 0) as weighted_arr, 0 as weighted_mrr')
             ->groupBy('status')
             ->get()
             ->keyBy(fn ($row) => $row->status instanceof LeadStatus ? $row->status->value : (string) $row->status);
@@ -512,12 +512,12 @@ class CrmMetricsService
 
         $totals = (clone $this->leads($user))
             ->whereIn('status', $openStageValues)
-            ->selectRaw('coalesce(sum(expected_mrr), 0) as mrr, coalesce(sum(expected_arr), 0) as arr, coalesce(sum(expected_mrr * probability_to_close), 0) as weighted_mrr, coalesce(sum(expected_arr * probability_to_close), 0) as weighted_arr, count(*) as lead_count')
+            ->selectRaw('0 as mrr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12)), 0) as arr, 0 as weighted_mrr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12) * probability_to_close), 0) as weighted_arr, count(*) as lead_count')
             ->first();
 
         $byStage = (clone $this->leads($user))
             ->whereIn('status', $openStageValues)
-            ->selectRaw('status, count(*) as lead_count, coalesce(sum(expected_mrr), 0) as mrr, coalesce(sum(expected_arr), 0) as arr, coalesce(sum(expected_mrr * probability_to_close), 0) as weighted_mrr, coalesce(sum(expected_arr * probability_to_close), 0) as weighted_arr')
+            ->selectRaw('status, count(*) as lead_count, 0 as mrr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12)), 0) as arr, 0 as weighted_mrr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12) * probability_to_close), 0) as weighted_arr')
             ->groupBy('status')
             ->get()
             ->map(fn ($row) => [
@@ -533,7 +533,7 @@ class CrmMetricsService
         $byRep = (clone $this->leads($user))
             ->whereIn('status', $openStageValues)
             ->whereNotNull('assigned_user_id')
-            ->selectRaw('assigned_user_id, count(*) as lead_count, coalesce(sum(expected_mrr), 0) as mrr, coalesce(sum(expected_arr), 0) as arr, coalesce(sum(expected_mrr * probability_to_close), 0) as weighted_mrr, coalesce(sum(expected_arr * probability_to_close), 0) as weighted_arr')
+            ->selectRaw('assigned_user_id, count(*) as lead_count, 0 as mrr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12)), 0) as arr, 0 as weighted_mrr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12) * probability_to_close), 0) as weighted_arr')
             ->groupBy('assigned_user_id')
             ->get();
 
@@ -631,7 +631,7 @@ class CrmMetricsService
          */
         $valueOf = function (Builder $query): float {
             $row = $query
-                ->selectRaw('coalesce(sum(expected_mrr), 0) as mrr, coalesce(sum(expected_arr), 0) as arr')
+                ->selectRaw('0 as mrr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12)), 0) as arr')
                 ->first();
 
             return $this->expectedRevenue((float) ($row->mrr ?? 0), (float) ($row->arr ?? 0));
@@ -844,7 +844,7 @@ class CrmMetricsService
 
         $leadStats = Lead::query()
             ->whereIn('assigned_user_id', $repIds)
-            ->selectRaw('assigned_user_id, status, count(*) as lead_count, coalesce(sum(expected_mrr * probability_to_close), 0) as weighted_mrr, coalesce(sum(expected_arr * probability_to_close), 0) as weighted_arr')
+            ->selectRaw('assigned_user_id, status, count(*) as lead_count, 0 as weighted_mrr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12) * probability_to_close), 0) as weighted_arr')
             ->groupBy('assigned_user_id', 'status')
             ->get()
             ->groupBy('assigned_user_id');
@@ -1307,7 +1307,7 @@ class CrmMetricsService
     {
         $row = (clone $this->leads($user))
             ->whereIn('status', $this->openStageValues())
-            ->selectRaw('coalesce(sum(expected_mrr * probability_to_close), 0) as weighted_mrr, coalesce(sum(expected_arr * probability_to_close), 0) as weighted_arr')
+            ->selectRaw('0 as weighted_mrr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12) * probability_to_close), 0) as weighted_arr')
             ->first();
 
         return round($this->expectedRevenue(

@@ -27,7 +27,7 @@ function formatINR(amount: number): string {
   return '₹' + amount.toLocaleString('en-IN');
 }
 
-export default function PackagesIndex({ packages = [], features = [], addons = [], entitlementOptions = [] }: PackagesIndexProps) {
+export default function PackagesIndex({ packages = [], features = [], specialtyModules = [], addons = [], entitlementOptions = [] }: PackagesIndexProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPackage, setEditingPackage] = useState<Package | null>(null);
   const [addonModalOpen, setAddonModalOpen] = useState(false);
@@ -51,6 +51,15 @@ export default function PackagesIndex({ packages = [], features = [], addons = [
     setIsModalOpen(true);
   };
 
+  React.useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('create') === '1') {
+      openCreate();
+      /* After Inertia has written its own history entry, or it puts the parameter straight back. */
+      window.setTimeout(() => window.history.replaceState(window.history.state, '', window.location.pathname), 300);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const openEdit = (pkg: Package) => {
     setEditingPackage(pkg);
     setIsModalOpen(true);
@@ -66,6 +75,33 @@ export default function PackagesIndex({ packages = [], features = [], addons = [
       onConfirm: () =>
         router.delete(route('company.admin.packages.destroy', pkg.id), { preserveScroll: true }),
     });
+
+  /*
+   * One section per specialty, general packages last. A package sells one
+   * specialty's product (or none, for any clinic) — it was one flat grid, so a
+   * Dental plan and a Physio plan sat side by side as if interchangeable, which
+   * is how a Dental clinic ended up quoted the Physio one.
+   */
+  const groups = (() => {
+    const bySpecialty = new Map<string, Package[]>();
+    packages.forEach((pkg) => bySpecialty.set(pkg.specialty ?? '', [...(bySpecialty.get(pkg.specialty ?? '') ?? []), pkg]));
+
+    const hues = ['#2AA79B', '#7C6FE0', '#2F6BE4', '#F59245'];
+    const specific = [...bySpecialty.keys()].filter((key) => key !== '').sort();
+
+    return [
+      ...specific.map((label, index) => ({
+        key: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        label,
+        hue: hues[index % hues.length],
+        note: `Sold only to ${label} clinics.`,
+        items: bySpecialty.get(label) ?? [],
+      })),
+      ...(bySpecialty.has('')
+        ? [{ key: 'general', label: 'General', hue: '#6B7488', note: 'Suits any clinic.', items: bySpecialty.get('') ?? [] }]
+        : []),
+    ];
+  })();
 
   const trialAvailableCount = packages.filter((p) => p.is_trial_available).length;
   const activeCount = packages.filter((p) => p.is_active).length;
@@ -113,9 +149,18 @@ export default function PackagesIndex({ packages = [], features = [], addons = [
             </Button>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {packages.map((pkg, idx) => {
-              const accent = PACKAGE_ACCENTS[idx % PACKAGE_ACCENTS.length];
+          <div className="space-y-9">
+           {groups.map((group, groupIndex) => (
+            <section key={group.key} aria-labelledby={`specialty-${group.key}`}>
+              <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: group.hue }} aria-hidden="true" />
+                <h2 id={`specialty-${group.key}`} className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">{group.label}</h2>
+                <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums" style={{ backgroundColor: `${group.hue}1A`, color: group.hue }}>{group.items.length}</span>
+                <p className="text-[12px] text-ovs-crm-text-muted">{group.note}</p>
+              </div>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {group.items.map((pkg) => {
+              const accent = PACKAGE_ACCENTS[groupIndex % PACKAGE_ACCENTS.length];
               return (
                 <Card
                   key={pkg.id}
@@ -190,6 +235,7 @@ export default function PackagesIndex({ packages = [], features = [], addons = [
                     <Badge variant={pkg.is_active ? 'success' : 'neutral'} size="compact">
                       {pkg.is_active ? 'Active' : 'Inactive'}
                     </Badge>
+                    {pkg.specialty && <Badge variant="outline" size="compact">{pkg.specialty} only</Badge>}
                     {pkg.is_trial_available && <Badge variant="indigo" size="compact">Trial-eligible</Badge>}
                     {pkg.subscriptions_count > 0 && (
                       <Badge variant="outline" size="compact">{pkg.subscriptions_count} subscriber(s)</Badge>
@@ -198,6 +244,9 @@ export default function PackagesIndex({ packages = [], features = [], addons = [
                 </Card>
               );
             })}
+          </div>
+            </section>
+           ))}
           </div>
         )}
       </div>
@@ -274,7 +323,7 @@ export default function PackagesIndex({ packages = [], features = [], addons = [
         )}
       </div>
 
-      <PackageFormModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} pkg={editingPackage} features={features} />
+      <PackageFormModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} pkg={editingPackage} features={features} specialtyModules={specialtyModules} />
       <AddonFormModal isOpen={addonModalOpen} onClose={() => setAddonModalOpen(false)} addon={editingAddon} entitlementOptions={entitlementOptions} />
       {dialog}
     </AdministrationShell>

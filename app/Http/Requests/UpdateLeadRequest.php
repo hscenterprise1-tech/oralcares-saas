@@ -8,7 +8,9 @@ use App\HealthcareSpecialty;
 use App\LeadPriority;
 use App\LeadStatus;
 use App\LostReason;
+use App\Models\CompanyPlan;
 use App\Models\Lead;
+use App\Support\Specialty\PlanSpecialty;
 use App\UserType;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -23,6 +25,21 @@ class UpdateLeadRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()->user_type === UserType::MasterAdmin || $this->user()->user_type === UserType::CompanyUser;
+    }
+
+    /**
+     * A blank optional choice means "not chosen", not "an empty answer" — the key
+     * is dropped so `sometimes|required` does not refuse it.
+     */
+    protected function prepareForValidation(): void
+    {
+        $blank = collect(['source', 'status', 'priority'])
+            ->filter(fn (string $key) => $this->has($key) && blank($this->input($key)))
+            ->all();
+
+        if ($blank !== []) {
+            $this->replace($this->except($blank));
+        }
     }
 
     /**
@@ -174,6 +191,23 @@ class UpdateLeadRequest extends FormRequest
                     'healthcare_specialties',
                     'Pick the specialties this multi-specialty organisation covers.'
                 );
+            }
+
+            /*
+             * The package must fit the specialties the deal will have after this
+             * save: the ones sent, else the ones it already has.
+             */
+            $planId = $this->has('selected_plan_id') ? $this->input('selected_plan_id') : null;
+            $lead = $this->route('lead');
+
+            if (filled($planId) && $lead instanceof Lead) {
+                $plan = CompanyPlan::find($planId);
+                $after = is_array($specialties) ? $specialties : (array) $lead->healthcare_specialties;
+                $fit = app(PlanSpecialty::class);
+
+                if ($plan && ! $fit->fitsSpecialties($plan, $after)) {
+                    $validator->errors()->add('selected_plan_id', $fit->refusal($plan, $after));
+                }
             }
 
             $branches = $this->input('branches');

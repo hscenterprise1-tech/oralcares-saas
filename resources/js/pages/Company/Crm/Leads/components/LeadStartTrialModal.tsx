@@ -32,6 +32,11 @@ export function LeadStartTrialModal({
     notes: '',
   });
 
+  /*
+   * Pre-select the first package. Keyed on the package count as well as
+   * `isOpen`: the list can arrive after the modal opens, and with only
+   * `isOpen` the select stayed blank and the form posted no plan at all.
+   */
   useEffect(() => {
     if (isOpen && trialPackages.length > 0 && !data.company_plan_id) {
       const first = trialPackages[0];
@@ -41,9 +46,20 @@ export function LeadStartTrialModal({
         notes: '',
       });
     }
-  }, [isOpen]);
+  }, [isOpen, trialPackages.length]);
 
   const handlePackageChange = (id: string) => {
+    /*
+     * The select has no empty option, so an empty value is never a choice. The
+     * select's hidden native element reports one right after the pre-selection
+     * lands (its options are not mounted while the list is closed), and taking
+     * it at face value cleared the package again, leaving a form that looked
+     * required-but-blank and posted no plan.
+     */
+    if (!id) {
+      return;
+    }
+
     const pkg = trialPackages.find((p) => String(p.id) === id);
     setData({
       ...data,
@@ -81,10 +97,10 @@ export function LeadStartTrialModal({
 
         {trialPackages.length === 0 ? (
           <div className="rounded-xl border border-dashed border-ovs-crm-border bg-ovs-crm-surface-inset/50 p-4 text-center text-[12px] text-ovs-crm-text-muted">
-            No trial-eligible packages configured yet. Default sandbox settings will be applied.
+            No package is open for trials for this deal's specialty yet. Mark a package as trial-available in Admin → Packages, then start the trial.
           </div>
         ) : (
-          <CrmFormField label="Trial Plan Package" required>
+          <CrmFormField label="Trial Plan Package" required error={(errors as Record<string, string>).company_plan_id}>
             <CrmSelect
               value={data.company_plan_id}
               onValueChange={handlePackageChange}
@@ -125,7 +141,7 @@ export function LeadStartTrialModal({
           <CrmButton tone="ghost" size="sm" onClick={onClose}>
             Cancel
           </CrmButton>
-          <CrmButton tone="primary" size="sm" type="submit" loading={processing}>
+          <CrmButton tone="primary" size="sm" type="submit" loading={processing} disabled={trialPackages.length === 0 || !data.company_plan_id}>
             Provision Trial
           </CrmButton>
         </div>

@@ -88,7 +88,7 @@ class CommercialPageService
              * is already won or lost is a mistake the picker should not offer
              * in the first place.
              */
-            'leads' => $this->pickableLeads($user),
+            'leads' => $this->pickableLeads($user, (int) ($filters['new'] ?? 0)),
             'statuses' => array_map(fn (QuotationStatus $s) => [
                 'value' => $s->value,
                 'label' => ucwords(str_replace('_', ' ', $s->value)),
@@ -127,7 +127,13 @@ class CommercialPageService
      */
     protected function pickableAddons(): array
     {
+        /*
+         * Extra doctors and extra branches are priced from the clinic's size,
+         * so they are not offered here as well — ticking one would charge the
+         * same thing twice.
+         */
         return CompanyPackageAddon::where('is_active', true)
+            ->where(fn ($query) => $query->whereNull('entitlement')->orWhereNotIn('entitlement', ['additional_doctors', 'extra_branch']))
             ->orderBy('sort_order')
             ->get(['id', 'name', 'type', 'price', 'pricing_basis'])
             ->map(fn (CompanyPackageAddon $addon) => [
@@ -148,17 +154,36 @@ class CommercialPageService
      *
      * @return list<array<string, mixed>>
      */
-    protected function pickableLeads(?User $user): array
+    protected function pickableLeads(?User $user, int $mustInclude = 0): array
     {
-        return CrmScope::leads($user)
-            ->whereNotIn('status', [LeadStatus::Won->value, LeadStatus::Lost->value])
+        $open = fn () => CrmScope::leads($user)
+            ->whereNotIn('status', [LeadStatus::Won->value, LeadStatus::Lost->value]);
+
+        $leads = $open()
             ->orderBy('company_name')
             ->limit(200)
-            ->get(['id', 'company_name', 'contact_name'])
+            ->get(['id', 'company_name', 'contact_name']);
+
+        /*
+         * The list is the first 200 deals by name, which on a real book leaves
+         * most deals out of the picker altogether. A deal the rep arrived with —
+         * the Closing card's "Raise a quotation" — is always offered, through the
+         * same scope and status rules as everything else in the list.
+         */
+        if ($mustInclude > 0 && ! $leads->contains('id', $mustInclude)) {
+            $requested = $open()->whereKey($mustInclude)->first(['id', 'company_name', 'contact_name']);
+
+            if ($requested) {
+                $leads->prepend($requested);
+            }
+        }
+
+        return $leads
             ->map(fn (Lead $l) => [
                 'id' => $l->id,
                 'company' => $l->company_name ?: $l->contact_name ?: 'Unnamed',
             ])
+            ->values()
             ->all();
     }
 

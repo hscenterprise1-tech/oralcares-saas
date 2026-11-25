@@ -260,7 +260,7 @@ export default function TeamsIndex({
   return (
     <CrmShell title="Sales Teams">
       <CrmPageHead
-        eyebrow="Admin"
+        eyebrow="CRM"
         title="Sales Teams"
         stats={
           teams.length > 0 ? (
@@ -282,11 +282,14 @@ export default function TeamsIndex({
           ) : undefined
         }
         actions={
-          can.manage ? (
-            <CrmButton tone="primary" icon={Plus} onClick={openCreate}>
-              Create team
-            </CrmButton>
-          ) : undefined
+          <>
+            <CrmButton href={route('company.crm.targets.index')}>Sales targets</CrmButton>
+            {can.manage && (
+              <CrmButton tone="primary" icon={Plus} onClick={openCreate}>
+                Create team
+              </CrmButton>
+            )}
+          </>
         }
       />
 
@@ -311,7 +314,7 @@ export default function TeamsIndex({
             return (
               <CrmCard key={strategy.key} step={index}>
                 <div className="mb-3 flex items-start justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                     {strategy.label}
                   </p>
                   <span

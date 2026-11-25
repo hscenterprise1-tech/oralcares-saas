@@ -154,7 +154,7 @@ export default function DemoShow({ demo }: { demo: Demo }) {
       />
 
       <CrmPageHead
-        eyebrow="Sales"
+        eyebrow="CRM"
         title={demo.lead?.company_name ?? 'Product demo'}
         actions={
           isOpen && (
@@ -213,14 +213,14 @@ export default function DemoShow({ demo }: { demo: Demo }) {
 
           {demo.agenda && (
             <div className="mb-4">
-              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Agenda</p>
+              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Agenda</p>
               <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">{demo.agenda}</p>
             </div>
           )}
 
           {demo.outcome && (
             <div className="mb-4">
-              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Outcome</p>
+              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Outcome</p>
               <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">{demo.outcome}</p>
             </div>
           )}
@@ -228,7 +228,7 @@ export default function DemoShow({ demo }: { demo: Demo }) {
           {/* The client's own answer to the WhatsApp message after the demo, as opposed to the rep's notes. */}
           {status === 'completed' && (
             <div className="mb-4">
-              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Client rating</p>
+              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Client rating</p>
               <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">
                 {demo.client_rating
                   ? `${CLIENT_RATING[demo.client_rating] ?? demo.client_rating}${demo.client_rated_at ? ` · ${appointmentTime(demo.client_rated_at)}` : ''}`
@@ -245,7 +245,7 @@ export default function DemoShow({ demo }: { demo: Demo }) {
 
           {status === 'cancelled' && (
             <div className="mt-4 rounded-[14px] border border-ovs-crm-border bg-ovs-crm-surface-inset p-3">
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+              <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 Cancellation reason
               </p>
               <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">

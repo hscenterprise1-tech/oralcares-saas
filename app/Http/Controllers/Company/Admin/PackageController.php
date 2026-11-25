@@ -6,8 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\CompanyFeature;
 use App\Models\CompanyPackageAddon;
 use App\Models\CompanyPlan;
+use App\Support\Specialty\PlanSpecialty;
+use App\Support\Specialty\PracticeAreas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class PackageController extends Controller
@@ -27,6 +31,8 @@ class PackageController extends Controller
             ->where('is_active', true)
             ->orderBy('name')
             ->get(['id', 'key', 'name', 'description']);
+
+        $specialtyKeys = array_keys(app(PracticeAreas::class)->modules());
 
         return Inertia::render('Company/Admin/Packages/Index', [
             'addons' => CompanyPackageAddon::query()
@@ -51,7 +57,20 @@ class PackageController extends Controller
                 ...$features->map(fn (CompanyFeature $feature) => ['value' => "module:{$feature->key}", 'label' => "{$feature->name} module"])->all(),
             ],
             'packages' => $plans,
-            'features' => $features,
+            /*
+             * The two lists the form needs, split: the specialty a package sells
+             * (one of them, or none) and the ordinary modules it includes. They
+             * were one checklist, so "Dental" sat between "Billing" and "Lab" and
+             * nothing said it decided who the package could be sold to.
+             */
+            'specialtyModules' => $features
+                ->filter(fn (CompanyFeature $feature) => in_array($feature->key, $specialtyKeys, true))
+                ->map(fn (CompanyFeature $feature) => [
+                    'key' => $feature->key,
+                    'label' => app(PracticeAreas::class)->moduleLabel($feature->key) ?? $feature->name,
+                ])
+                ->values(),
+            'features' => $features->reject(fn (CompanyFeature $feature) => in_array($feature->key, $specialtyKeys, true))->values(),
         ]);
     }
 
@@ -77,9 +96,26 @@ class PackageController extends Controller
     {
         Gate::authorize('crm.packages.manage');
 
-        $validated = $this->validatePackage($request);
+        $validated = $this->validatePackage($request, $package);
         $moduleKeys = $validated['module_keys'] ?? [];
         unset($validated['module_keys']);
+
+        /*
+         * A package that has been sold keeps the product it was sold as. Switching
+         * Dental to Physio would, through the entitlement model, switch Physio on
+         * and Dental off for every clinic already on it.
+         */
+        $specialty = app(PlanSpecialty::class);
+        $before = $specialty->modulesOfPlan($package);
+        $after = array_values(array_intersect($moduleKeys, array_keys(app(PracticeAreas::class)->modules())));
+
+        $changed = array_diff($before, $after) !== [] || array_diff($after, $before) !== [];
+
+        if ($changed && $package->subscriptions()->exists()) {
+            throw ValidationException::withMessages([
+                'module_keys' => 'This package already has subscribers, so its specialty cannot change. Create a new package for the other specialty instead.',
+            ]);
+        }
 
         $package->update($validated);
         $package->features()->sync(CompanyFeature::whereIn('key', $moduleKeys)->pluck('id'));
@@ -100,10 +136,11 @@ class PackageController extends Controller
         return back()->with('success', 'Package removed.');
     }
 
-    protected function validatePackage(Request $request): array
+    protected function validatePackage(Request $request, ?CompanyPlan $ignore = null): array
     {
-        return $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+        $validated = $request->validate([
+            /* Two packages with one name cannot be told apart in a quotation. */
+            'name' => ['required', 'string', 'max:255', Rule::unique('company_plans', 'name')->ignore($ignore?->id)],
             'description' => ['nullable', 'string', 'max:1000'],
             'price' => ['required', 'numeric', 'min:0'],
             'billing_period' => ['required', 'string', 'in:monthly,yearly'],
@@ -119,6 +156,17 @@ class PackageController extends Controller
             'module_keys' => ['sometimes', 'array'],
             'module_keys.*' => ['string', 'exists:company_features,key'],
         ]);
+
+        /* A package sells one specialty's product, or none (any clinic) — never two at once. */
+        $selling = array_values(array_intersect($validated['module_keys'] ?? [], array_keys(app(PracticeAreas::class)->modules())));
+
+        if (count($selling) > 1) {
+            throw ValidationException::withMessages([
+                'module_keys' => 'A package sells one specialty. Choose Dental or Physiotherapy, or leave it general for any clinic.',
+            ]);
+        }
+
+        return $validated;
     }
 
     protected function transform(CompanyPlan $plan): array
@@ -140,6 +188,8 @@ class PackageController extends Controller
             'trial_duration_days' => $plan->trial_duration_days,
             'subscriptions_count' => $plan->subscriptions_count ?? 0,
             'module_keys' => $plan->features->pluck('key')->all(),
+            /* The specialty product this package sells, or null for a general one: what groups the catalogue. */
+            'specialty' => app(PlanSpecialty::class)->label($plan),
         ];
     }
 }

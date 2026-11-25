@@ -8,7 +8,9 @@ use App\HealthcareSpecialty;
 use App\LeadPriority;
 use App\LeadStatus;
 use App\LostReason;
+use App\Models\CompanyPlan;
 use App\Models\Lead;
+use App\Support\Specialty\PlanSpecialty;
 use App\UserType;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -23,6 +25,26 @@ class StoreLeadRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()->user_type === UserType::MasterAdmin || $this->user()->user_type === UserType::CompanyUser;
+    }
+
+    /**
+     * An untouched optional choice arrives as an empty value, not as no value.
+     *
+     * The create form sends `source: ''` when nobody picked where the deal came
+     * from, and `sometimes|required` reads a present-but-empty key as a missing
+     * answer — so a deal with every required field filled in was refused for a
+     * field the page calls optional. A blank here means "not chosen", so the key
+     * is dropped and the defaults apply.
+     */
+    protected function prepareForValidation(): void
+    {
+        $blank = collect(['source', 'status', 'priority'])
+            ->filter(fn (string $key) => $this->has($key) && blank($this->input($key)))
+            ->all();
+
+        if ($blank !== []) {
+            $this->replace($this->except($blank));
+        }
     }
 
     /**
@@ -200,6 +222,16 @@ class StoreLeadRequest extends FormRequest
                     'healthcare_specialties',
                     'Pick the specialties this multi-specialty organisation covers.'
                 );
+            }
+
+            /* A Dental deal cannot be created already holding the Physio package. */
+            if (filled($this->input('selected_plan_id')) && is_array($specialties)) {
+                $plan = CompanyPlan::find($this->input('selected_plan_id'));
+                $fit = app(PlanSpecialty::class);
+
+                if ($plan && ! $fit->fitsSpecialties($plan, $specialties)) {
+                    $validator->errors()->add('selected_plan_id', $fit->refusal($plan, $specialties));
+                }
             }
 
             // At most one branch may be the main site.

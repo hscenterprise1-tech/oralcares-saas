@@ -71,7 +71,7 @@ export default function TrialsWorkspace({ rows = [], counts, health, filters, lo
     <CrmShell title="Trials">
       <div className="pb-16">
         <CrmPageHead
-          eyebrow="Clinic evaluation watchtower"
+          eyebrow="CRM"
           title="Trials"
         />
 
@@ -451,7 +451,7 @@ function TelemetryBars({ telemetry }: { telemetry: TrialTelemetry | null }) {
 
         return (
           <div key={bar.label} className="flex items-center gap-2">
-            <span className="w-14 shrink-0 text-[10.5px] text-ovs-crm-text-muted">{bar.label}</span>
+            <span className="w-14 shrink-0 text-[11px] text-ovs-crm-text-muted">{bar.label}</span>
             <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-ovs-crm-surface-inset">
               <span
                 className="block h-full rounded-full bg-ovs-crm-brand"

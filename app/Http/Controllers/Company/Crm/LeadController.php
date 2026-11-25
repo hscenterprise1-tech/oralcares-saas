@@ -576,9 +576,18 @@ class LeadController extends Controller
          * intermediate hop, so the toast this flashes was always empty by
          * the time a rep's browser actually landed on the pipeline.
          */
+        /*
+         * Straight to the deal just created when the reader may open it — routing can hand
+         * a new deal to another rep, whose page this one could not see, so those go to the
+         * pipeline instead.
+         */
+        $destination = $request->user()->can('view', $result['lead'])
+            ? redirect()->route('company.crm.leads.show', $result['lead'])
+            : redirect()->route('company.crm.deals.index');
+
         if ($result['duplicate_detected']) {
-            return redirect()->route('company.crm.deals.index')
-                ->with('success', 'Lead ingested successfully.')
+            return $destination
+                ->with('success', 'Deal created.')
                 ->with('duplicate_warning', [
                     'lead_id' => $result['duplicate_lead_id'],
                     'company_name' => $result['duplicate_company_name'],
@@ -586,8 +595,7 @@ class LeadController extends Controller
                 ]);
         }
 
-        return redirect()->route('company.crm.deals.index')
-            ->with('success', 'Lead ingested successfully.');
+        return $destination->with('success', 'Deal created.');
     }
 
     public function update(UpdateLeadRequest $request, Lead $lead)

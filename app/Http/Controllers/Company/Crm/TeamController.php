@@ -235,7 +235,7 @@ class TeamController extends Controller
 
         $leadRows = Lead::query()
             ->whereIn('assigned_user_id', $allMemberIds)
-            ->selectRaw('assigned_user_id, status, count(*) as lead_count, coalesce(sum(expected_mrr), 0) as mrr, coalesce(sum(expected_arr), 0) as arr')
+            ->selectRaw('assigned_user_id, status, count(*) as lead_count, 0 as mrr, coalesce(sum(coalesce(nullif(expected_arr, 0), expected_mrr * 12)), 0) as arr')
             ->groupBy('assigned_user_id', 'status')
             ->get()
             ->groupBy('assigned_user_id');

@@ -364,7 +364,7 @@ function StatCard({
   step?: number;
 }) {
   return (
-    <CrmCard className="flex min-h-[124px] flex-col sm:min-h-[168px]" step={step} frostHue={hue}>
+    <CrmCard className="flex min-h-[112px] flex-col sm:min-h-[132px] lg:min-h-[168px]" step={step} frostHue={hue}>
       <div className="mb-2 flex items-start justify-between gap-2 sm:mb-4">
         <CrmCardIcon icon={Icon as never} hue={hue} />
         {/*
@@ -419,7 +419,7 @@ function Figure({
 }) {
   return (
     <div className="min-w-0">
-      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">{label}</p>
       <p
         className="mt-1.5 text-[26px] font-medium leading-none tracking-[-0.025em] tabular-nums"
         style={hue ? { color: hue } : undefined}
@@ -511,7 +511,7 @@ export default function CrmOverview({
     router.get(route('company.crm.overview'), { period: value }, { preserveState: true, preserveScroll: true });
 
   return (
-    <CrmShell title="Overview">
+    <CrmShell title="CRM overview">
 
       {/*
         * Tighter masthead on a phone. The shared `mb-7` plus `gap-y-6` spent
@@ -522,7 +522,7 @@ export default function CrmOverview({
       <CrmPageHead
         className="mb-4 gap-y-3 sm:mb-7 sm:gap-y-6"
         eyebrow="CRM"
-        title="Overview"
+        title="CRM overview"
         actions={
           <div className="flex items-center gap-1 rounded-full border border-ovs-crm-line bg-white p-1 shadow-ovs-crmPanel">
             {period.options.map((option) => (
@@ -988,7 +988,7 @@ export default function CrmOverview({
                   <div className="mt-5 grid grid-cols-1 gap-4 border-t border-ovs-crm-line pt-4 sm:grid-cols-2">
                     {pipeline?.biggest_drop && (
                       <div>
-                        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                           Biggest drop
                         </p>
                         <p className="mt-1 text-[13px] text-ovs-crm-text-secondary">
@@ -1002,7 +1002,7 @@ export default function CrmOverview({
                     )}
                     {velocity?.bottleneck_stage?.average_days != null && (
                       <div>
-                        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                           Slowest stage
                         </p>
                         <p className="mt-1 text-[13px] text-ovs-crm-text-secondary">
@@ -1173,7 +1173,7 @@ export default function CrmOverview({
                         <span className="block text-[12.5px] font-medium tabular-nums text-ovs-crm-text-primary">
                           {money(row.value)}
                         </span>
-                        <span className="block text-[10.5px] tabular-nums text-ovs-crm-text-muted">
+                        <span className="block text-[11px] tabular-nums text-ovs-crm-text-muted">
                           {row.count} {row.count === 1 ? 'deal' : 'deals'} · {row.share}%
                         </span>
                       </span>
@@ -1440,7 +1440,7 @@ export default function CrmOverview({
                           </CrmStatusPill>
                         ))}
                         {row.facility && (
-                          <span className="text-[10.5px] text-ovs-crm-text-muted">
+                          <span className="text-[11px] text-ovs-crm-text-muted">
                             {row.facility.archetype}
                           </span>
                         )}
@@ -1524,14 +1524,14 @@ export default function CrmOverview({
                           href={`/company/crm/deals?assigned_user_id=${rep.user_id}&stage=demo_scheduled`}
                           className="min-w-0 rounded-[8px] transition hover:opacity-70"
                         >
-                          <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                          <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                             Demos today
                           </span>
                           <span className="mt-0.5 block text-[15px] font-medium tabular-nums text-ovs-crm-text-primary">
                             {rep.demos_today === 0 ? '—' : `${rep.demos_conducted}/${rep.demos_today}`}
                           </span>
                           {demosLeft > 0 && (
-                            <span className="block text-[10.5px] text-ovs-crm-text-muted">
+                            <span className="block text-[11px] text-ovs-crm-text-muted">
                               {demosLeft} still to run
                             </span>
                           )}
@@ -1541,7 +1541,7 @@ export default function CrmOverview({
                           href={`/company/crm/deals?assigned_user_id=${rep.user_id}`}
                           className="min-w-0 rounded-[8px] text-right transition hover:opacity-70"
                         >
-                          <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                          <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                             Pipeline
                           </span>
                           <span className="mt-0.5 block text-[15px] font-medium tabular-nums text-ovs-crm-text-primary">

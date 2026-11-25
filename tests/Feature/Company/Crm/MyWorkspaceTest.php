@@ -14,6 +14,7 @@ use App\TaskPriority;
 use App\TaskStatus;
 use App\TaskType;
 use App\UserType;
+use Database\Seeders\CrmRolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
@@ -297,4 +298,40 @@ it('keeps my work to the acting user even when they can see the whole tenant', f
 
     expect($companies)->not->toContain($this->myLead->company_name)
         ->and($companies)->not->toContain($this->theirLead->company_name);
+});
+
+/* ─────────────── other people's tasks follow the CRM scope ─────────────── */
+
+it('shows a sales executive nobody else\'s tasks on My Work', function () {
+    setPermissionsTeamId(0);
+    $this->seed(CrmRolePermissionSeeder::class);
+
+    $org = Organization::factory()->create();
+    $exec = User::factory()->create(['user_type' => UserType::CompanyUser, 'organization_id' => $org->id]);
+    $exec->assignRole(Role::findByName('Sales Executive', 'web'));
+    $colleague = User::factory()->create(['user_type' => UserType::CompanyUser, 'organization_id' => $org->id]);
+
+    $theirLead = Lead::factory()->create(['organization_id' => $org->id, 'assigned_user_id' => $colleague->id]);
+    scheduleFollowupFor($theirLead, now()->addDay());
+
+    $payload = app(MyWorkspaceService::class)->payload($exec->fresh(), []);
+
+    expect($payload['other_tasks'])->toBe([]);
+});
+
+it('shows a sales manager the team\'s open tasks on My Work', function () {
+    setPermissionsTeamId(0);
+    $this->seed(CrmRolePermissionSeeder::class);
+
+    $org = Organization::factory()->create();
+    $manager = User::factory()->create(['user_type' => UserType::CompanyUser, 'organization_id' => $org->id]);
+    $manager->assignRole(Role::findByName('Sales Manager', 'web'));
+    $rep = User::factory()->create(['user_type' => UserType::CompanyUser, 'organization_id' => $org->id]);
+
+    $lead = Lead::factory()->create(['organization_id' => $org->id, 'assigned_user_id' => $rep->id]);
+    scheduleFollowupFor($lead, now()->addDay());
+
+    $payload = app(MyWorkspaceService::class)->payload($manager->fresh(), []);
+
+    expect($payload['other_tasks'])->not->toBeEmpty();
 });

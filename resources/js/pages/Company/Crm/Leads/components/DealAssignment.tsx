@@ -145,7 +145,7 @@ export function DealAssignment({
 
       {mode === 'auto' && (
         <p className="text-[12px] leading-relaxed text-ovs-crm-text-muted">
-          Left unassigned, routing gives this deal an owner when it is created.
+          Left unassigned, routing picks an owner when the deal is created. If no rep fits, it waits in the unassigned pool and a manager is told.
         </p>
       )}
     </div>

@@ -249,19 +249,19 @@ export function LeadImportModal({ open, onClose }: LeadImportModalProps) {
 
             <div className="grid grid-cols-4 gap-2 text-[11.5px]">
               <div className="rounded-xl border border-ovs-crm-border bg-ovs-crm-surface p-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">Total rows</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">Total rows</p>
                 <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-ovs-crm-text-primary">{preview.total_rows}</p>
               </div>
               <div className="rounded-xl border border-ovs-crm-border bg-ovs-crm-surface p-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">New</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">New</p>
                 <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-ovs-crm-text-primary">{preview.valid_rows}</p>
               </div>
               <div className="rounded-xl border border-ovs-crm-border bg-ovs-crm-surface p-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">Duplicates</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">Duplicates</p>
                 <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-ovs-crm-text-primary">{preview.duplicate_rows}</p>
               </div>
               <div className="rounded-xl border border-ovs-crm-border bg-ovs-crm-surface p-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">Invalid</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">Invalid</p>
                 <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-ovs-crm-text-primary">{preview.invalid_rows}</p>
               </div>
             </div>

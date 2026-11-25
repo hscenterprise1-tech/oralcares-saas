@@ -73,6 +73,7 @@ import { LeadScheduleDemoModal } from './components/LeadScheduleDemoModal';
 import { LeadStartTrialModal } from './components/LeadStartTrialModal';
 import { LeadLostModal } from './components/LeadLostModal';
 import { LeadReopenModal } from './components/LeadReopenModal';
+import { LeadMergeModal } from './components/LeadMergeModal';
 import { QuotationReviseModal } from './components/QuotationReviseModal';
 import { LeadCallModal } from './components/LeadCallModal';
 import { RecordAdvancePaymentModal } from './components/RecordAdvancePaymentModal';
@@ -190,6 +191,7 @@ type Workflow =
   | 'call'
   | 'task'
   | 'reassign'
+  | 'merge'
   | 'delete'
   | 'discovery'
   | 'payment'
@@ -422,14 +424,14 @@ function footprint(deal: Deal): string | null {
   const f = deal.facility;
 
   const parts = [
-    { label: 'sites', value: f?.site_count ?? deal.branches.length },
-    { label: 'doctors', value: f?.doctors ?? null },
-    { label: 'beds', value: f?.beds ?? null },
-    { label: 'theatres', value: f?.theatres ?? null },
-    { label: 'bays', value: f?.stations ?? null },
+    { one: 'site', many: 'sites', value: f?.site_count ?? deal.branches.length },
+    { one: 'doctor', many: 'doctors', value: f?.doctors ?? null },
+    { one: 'bed', many: 'beds', value: f?.beds ?? null },
+    { one: 'theatre', many: 'theatres', value: f?.theatres ?? null },
+    { one: 'bay', many: 'bays', value: f?.stations ?? null },
   ].filter((p) => p.value !== null && p.value > 0);
 
-  return parts.length === 0 ? null : parts.map((p) => `${p.value} ${p.label}`).join(' · ');
+  return parts.length === 0 ? null : parts.map((p) => `${p.value} ${p.value === 1 ? p.one : p.many}`).join(' · ');
 }
 
 function ActionsMenu({
@@ -437,12 +439,14 @@ function ActionsMenu({
   can,
   onMarkLost,
   onReassign,
+  onMerge,
   onDelete,
 }: {
   deal: Deal;
   can: DealCan;
   onMarkLost: () => void;
   onReassign: () => void;
+  onMerge: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -462,6 +466,11 @@ function ActionsMenu({
         <DropdownMenuItem onSelect={onReassign} disabled={!can.update}>
           <UserCog className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
           Reassign owner
+        </DropdownMenuItem>
+
+        <DropdownMenuItem onSelect={onMerge} disabled={!can.update}>
+          <FileText className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+          Merge duplicate deal
         </DropdownMenuItem>
 
         <DropdownMenuItem onSelect={() => router.visit(route('company.crm.leads.profile', deal.id))}>
@@ -527,16 +536,16 @@ function Masthead({
       {/* 1 — who, and what it is worth. */}
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[22px] font-semibold leading-tight text-ovs-crm-text-primary sm:text-[26px]">
+          <h1 className="line-clamp-2 break-words text-[22px] font-semibold leading-tight text-ovs-crm-text-primary sm:text-[26px]">
             {deal.contact_name || deal.company_name}
           </h1>
           {deal.contact_name && (
-            <p className="truncate text-[14px] text-ovs-crm-text-secondary">{deal.company_name}</p>
+            <p className="line-clamp-2 break-words text-[14px] text-ovs-crm-text-secondary">{deal.company_name}</p>
           )}
         </div>
 
         <div className="shrink-0 text-right">
-          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
             Annual value
           </p>
           <p className="text-[24px] font-medium tabular-nums leading-tight text-ovs-crm-text-primary">
@@ -628,6 +637,7 @@ function Masthead({
             can={can}
             onMarkLost={() => onWorkflow('lost')}
             onReassign={() => onWorkflow('reassign')}
+            onMerge={() => onWorkflow('merge')}
             onDelete={() => onWorkflow('delete')}
           />
         </span>
@@ -961,6 +971,22 @@ function TrialHero({
         </p>
       </div>
 
+      {trial.setup_error && (
+        <div role="alert" className="mt-3 space-y-2 rounded-[14px] border border-ovs-crm-accent-yellow-border bg-ovs-crm-accent-yellow-soft px-3.5 py-3">
+          <p className="text-[12.5px] font-medium text-ovs-crm-accent-yellow-text">Trial environment not set up</p>
+          <p className="text-[11.5px] text-ovs-crm-text-secondary">{trial.setup_error}</p>
+          {can.update && (
+            <CrmButton
+              size="sm"
+              tone="primary"
+              onClick={() => router.post(route('company.crm.trials.retry', trial.id), {}, { preserveScroll: true })}
+            >
+              Retry setup
+            </CrmButton>
+          )}
+        </div>
+      )}
+
       {trial.provisioning && (() => {
         const provisioning = trial.provisioning;
 
@@ -971,7 +997,7 @@ function TrialHero({
               <span className="truncate">{provisioning.tenant_url}</span>
               <button
                 type="button"
-                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium text-ovs-crm-text-muted transition hover:bg-white hover:text-ovs-crm-text-primary"
+                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium text-ovs-crm-text-muted transition hover:bg-white hover:text-ovs-crm-text-primary"
                 onClick={() => {
                   navigator.clipboard?.writeText(provisioning.tenant_url);
                   setCopiedTenantUrl(true);
@@ -1074,11 +1100,14 @@ function ClosingHero({
   commercial,
   can,
   dealId,
+  isWon,
   onRecordPayment,
 }: {
   commercial: CommercialData;
   can: DealCan;
   dealId: number;
+  /** A won deal is closed: its quotation can no longer be advanced, paid against or revised from here. */
+  isWon: boolean;
   onRecordPayment: () => void;
 }) {
   const [showHistory, setShowHistory] = React.useState(false);
@@ -1098,9 +1127,23 @@ function ClosingHero({
 
   if (!live) {
     return (
-      <p className="text-[13.5px] text-ovs-crm-text-secondary">
-        This deal is at a closing stage with no quotation raised against it.
-      </p>
+      <>
+        <p className="text-[13.5px] text-ovs-crm-text-secondary">
+          This deal is at a closing stage with no quotation raised against it.
+        </p>
+        {/*
+          * The only way forward from here is a quotation, and the card used to
+          * stop at the sentence. Commercials opens its New quotation form with
+          * this deal already chosen.
+          */}
+        {can.update && (
+          <div className="mt-3">
+            <CrmButton size="sm" tone="primary" icon={FileText} href={route('company.crm.quotations.index', { new: dealId })}>
+              Raise a quotation
+            </CrmButton>
+          </div>
+        )}
+      </>
     );
   }
 
@@ -1138,7 +1181,7 @@ function ClosingHero({
           ['Invoice', live.invoice_number ?? '—'],
         ].map(([label, value]) => (
           <div key={label} className="min-w-0">
-            <dt className="text-[10px] font-bold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
+            <dt className="text-[11px] font-bold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
               {label}
             </dt>
             <dd className="truncate text-[14px] font-medium tabular-nums text-ovs-crm-text-primary">
@@ -1157,7 +1200,15 @@ function ClosingHero({
 
       </div>
 
-      {can.update && (
+      {isWon && priorVersions.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ovs-crm-border pt-3">
+          <CrmButton size="sm" icon={History} onClick={() => setShowHistory(true)}>
+            Version history ({priorVersions.length})
+          </CrmButton>
+        </div>
+      )}
+
+      {can.update && !isWon && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ovs-crm-border pt-3">
           {live.is_settled ? (
             <CrmButton
@@ -1509,7 +1560,7 @@ function WhatsAppChatPanel({
               >
                 <p className="whitespace-pre-wrap break-words">{m.body}</p>
                 <div className="mt-1 flex items-center justify-end gap-1">
-                  <span className="text-[10px] text-ovs-crm-text-muted">{m.at_label}</span>
+                  <span className="text-[11px] text-ovs-crm-text-muted">{m.at_label}</span>
                   {m.direction === 'outbound' && <DeliveryTick status={m.status} />}
                 </div>
               </div>
@@ -2145,7 +2196,13 @@ export default function DealDetail({
   const Icon = FOCUS_ICON[focus];
 
   const demo = evaluation.demos[0];
-  const trial = evaluation.trials.find((t) => t.status === 'active') ?? evaluation.trials[0];
+  /*
+   * A cancelled trial is history, not the deal's current trial. Falling back to
+   * `trials[0]` kept showing it with a countdown and Extend / Mark lost buttons
+   * after it had been cancelled, and hid the way to start a new one.
+   */
+  const trial = evaluation.trials.find((t) => t.status === 'active')
+    ?? evaluation.trials.find((t) => t.status !== 'cancelled');
 
   const received = commercial.payments
     .filter((p) => p.status === 'successful')
@@ -2210,6 +2267,7 @@ export default function DealDetail({
                   commercial={commercial}
                   can={can}
                   dealId={deal.id}
+                  isWon={deal.status === 'won'}
                   onRecordPayment={() => setWorkflow('payment')}
                 />
               )}
@@ -2252,7 +2310,7 @@ export default function DealDetail({
                     ['Received', received > 0 ? inr(received) : '—'],
                   ].map(([label, value]) => (
                     <div key={label} className="min-w-0">
-                      <dt className="text-[10px] font-bold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
+                      <dt className="text-[11px] font-bold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
                         {label}
                       </dt>
                       <dd className="truncate text-[14px] font-medium tabular-nums text-ovs-crm-text-primary">
@@ -2408,6 +2466,13 @@ export default function DealDetail({
         leadId={deal.id}
         companyName={deal.company_name}
         lostReasons={now.stage_control.lost_reasons}
+      />
+
+      <LeadMergeModal
+        isOpen={workflow === 'merge'}
+        onClose={close}
+        leadId={deal.id}
+        companyName={deal.company_name}
       />
 
       <LeadReopenModal

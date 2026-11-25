@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Organization;
+use App\Services\CRM\UpsellEstimator;
+use App\SubscriptionStatus;
 
 class CommercialExpansionService
 {
@@ -33,7 +35,13 @@ class CommercialExpansionService
             'active_branches' => $entitlements['active_branches'],
             'max_branches' => $entitlements['purchased_branches'],
             'has_expansion_opportunity' => $hasExpansionPotential,
-            'potential_arr_upsell' => $hasExpansionPotential ? 240000.00 : 0.00,
+            'potential_arr_upsell' => $hasExpansionPotential
+                ? (app(UpsellEstimator::class)->annualUpsell(
+                    $org->subscriptions()->where('status', SubscriptionStatus::Active->value)->latest('id')->first()?->plan,
+                    (int) $entitlements['used_seats'],
+                    (int) $entitlements['active_branches'],
+                ) ?? 0.0)
+                : 0.0,
         ];
     }
 }

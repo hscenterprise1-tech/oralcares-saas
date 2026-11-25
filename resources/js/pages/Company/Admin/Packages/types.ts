@@ -16,6 +16,8 @@ export interface Package {
   subscriptions_count: number;
   /** The keys of the `CompanyFeature` rows attached to this plan — see `EntitlementResolver::modulesFor()`. */
   module_keys: string[];
+  /** The specialty product the package sells ("Dental"), or null for a general package. */
+  specialty?: string | null;
 }
 
 export interface CompanyFeatureOption {
@@ -25,11 +27,19 @@ export interface CompanyFeatureOption {
   description: string | null;
 }
 
+export interface SpecialtyModuleOption {
+  key: string;
+  label: string;
+}
+
 export interface PackagesIndexProps {
   addons?: Addon[];
   entitlementOptions?: AddonOption[];
   packages: Package[];
+  /** The ordinary modules a package can include. */
   features: CompanyFeatureOption[];
+  /** The specialty products a package can sell — at most one per package. */
+  specialtyModules?: SpecialtyModuleOption[];
 }
 
 export interface AddonOption {

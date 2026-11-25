@@ -70,7 +70,7 @@ export function DealPreviewCard({
 
       <div className="space-y-4 p-5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
             Live preview
           </p>
           <CrmStageBadge stage="new" short />
@@ -132,7 +132,7 @@ export function DealPreviewCard({
             ) : assignedTeamName ? (
               <span className="truncate">{assignedTeamName} team</span>
             ) : (
-              'Auto-assigns on save'
+              'Routed to an owner on save'
             )}
           </span>
         </div>

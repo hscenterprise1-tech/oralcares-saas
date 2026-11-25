@@ -77,7 +77,7 @@ export default function TeamShow({ team, assignableUsers, memberPerformance, can
       />
 
       <CrmPageHead
-        eyebrow="Sales"
+        eyebrow="CRM"
         title={team.name}
         stats={
           team.workload ? (
@@ -134,7 +134,7 @@ export default function TeamShow({ team, assignableUsers, memberPerformance, can
             <CrmCard step={0} className="lg:col-span-7">
               <div className="mb-6 flex items-start justify-between gap-4">
                 <div>
-                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                     Open pipeline
                   </p>
                   <CrmValue value={currency(team.workload.open_pipeline_value)} size="hero" />

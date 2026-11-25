@@ -20,6 +20,7 @@ use App\Services\CrmEmailService;
 use App\Support\CrmPermissions;
 use App\Support\CrmScope;
 use App\Support\DealDomainPresenter;
+use App\Support\Specialty\PlanSpecialty;
 use App\UserType;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -269,17 +270,24 @@ class DealPageService
              * a choice of one — the page used to ship the list on every
              * request whether or not anybody was quoting.
              */
-            'packages' => CompanyPlan::query()
-                ->where('is_active', true)
-                ->orderBy('price')
-                ->get([
-                    'id', 'name', 'price', 'billing_period',
-                    /* The trial form prices and sizes a trial from these. */
-                    'is_trial_available', 'trial_duration_days', 'max_doctors', 'max_users', 'max_branches',
-                ])
+            /* Only the packages this deal's clinic may be sold: its own specialty's, and the general ones. */
+            'packages' => app(PlanSpecialty::class)
+                ->forLead(
+                    CompanyPlan::query()
+                        ->with('features:id,key')
+                        ->where('is_active', true)
+                        ->orderBy('price')
+                        ->get([
+                            'id', 'name', 'price', 'billing_period',
+                            /* The trial form prices and sizes a trial from these. */
+                            'is_trial_available', 'trial_duration_days', 'max_doctors', 'max_users', 'max_branches',
+                        ]),
+                    $lead
+                )
                 ->map(fn (CompanyPlan $p) => [
                     'id' => $p->id,
                     'name' => $p->name,
+                    'specialty' => app(PlanSpecialty::class)->label($p),
                     'price' => (float) $p->price,
                     'billing_period' => $p->billing_period,
                     'is_trial_available' => (bool) $p->is_trial_available,
@@ -469,9 +477,21 @@ class DealPageService
                         'clinic_slug' => $t->clinic->slug,
                         'tenant_url' => $t->clinic->slug.'.'.config('crm.tenant_base_domain'),
                         'admin_email' => $t->lead?->email,
-                        'credentials_sent' => $t->provisioned_at !== null,
+                        /*
+                         * What the handover actually reported, not "the clinic
+                         * exists". The deal said "Admin credentials sent" for a
+                         * trial whose own page said "Not delivered".
+                         */
+                        'credentials_sent' => (bool) ($t->onboarding_checklist['handover']['delivered'] ?? false),
                         'provisioned_at' => $t->provisioned_at?->format('d M Y, h:i A'),
                     ] : null,
+                    /*
+                     * A trial row exists the moment the rep submits the form, but
+                     * the clinic behind it is built afterwards and can fail (no
+                     * plan chosen, engine error). Without this the card showed
+                     * "13 days left" for a trial nobody could log in to.
+                     */
+                    'setup_error' => $t->clinic ? null : ($t->provisioning_error ?: 'The trial environment has not been built yet.'),
                     /*
                      * At most one pending request per trial — a second ask
                      * before the first is decided would just be a duplicate
@@ -623,6 +643,7 @@ class DealPageService
                 ->values()
                 ->all(),
             'packages' => CompanyPlan::query()
+                ->with('features:id,key')
                 ->where('is_active', true)
                 ->orderBy('price')
                 ->get([
@@ -633,6 +654,8 @@ class DealPageService
                 ->map(fn (CompanyPlan $p) => [
                     'id' => $p->id,
                     'name' => $p->name,
+                    /* The editor can pick any package, so it says which specialty each sells; the server refuses a mismatch. */
+                    'specialty' => app(PlanSpecialty::class)->label($p),
                     'price' => (float) $p->price,
                     'billing_period' => $p->billing_period,
                     'is_trial_available' => (bool) $p->is_trial_available,

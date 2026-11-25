@@ -5,16 +5,17 @@ import { CrmModal } from '@/pages/Company/design/CrmOverlay';
 import { CrmButton } from '@/pages/Company/design/CrmControls';
 import { Input } from '@/pages/Company/design/CrmFormPrimitives';
 import { Switch } from '@/pages/Company/design/CrmFormPrimitives';
-import { CompanyFeatureOption, Package } from '../types';
+import { CompanyFeatureOption, Package, SpecialtyModuleOption } from '../types';
 
 interface PackageFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   pkg?: Package | null;
   features: CompanyFeatureOption[];
+  specialtyModules: SpecialtyModuleOption[];
 }
 
-export const PackageFormModal: React.FC<PackageFormModalProps> = ({ isOpen, onClose, pkg, features }) => {
+export const PackageFormModal: React.FC<PackageFormModalProps> = ({ isOpen, onClose, pkg, features, specialtyModules }) => {
   const isEditing = !!pkg;
 
   const { data, setData, post, put, processing, errors, reset } = useForm({
@@ -58,6 +59,18 @@ export const PackageFormModal: React.FC<PackageFormModalProps> = ({ isOpen, onCl
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, pkg]);
+
+  /*
+   * The specialty this package sells is its own choice, held in the same
+   * `module_keys` the server reads but never mixed in with the ordinary modules.
+   * Picking one replaces the other; General removes both.
+   */
+  const specialtyKeys = specialtyModules.map((option) => option.key);
+  const sellsSpecialty = data.module_keys.find((key) => specialtyKeys.includes(key)) ?? '';
+
+  const chooseSpecialty = (key: string) => {
+    setData('module_keys', [...data.module_keys.filter((existing) => ! specialtyKeys.includes(existing)), ...(key ? [key] : [])]);
+  };
 
   const toggleModule = (key: string) => {
     setData('module_keys', data.module_keys.includes(key)
@@ -108,6 +121,39 @@ export const PackageFormModal: React.FC<PackageFormModalProps> = ({ isOpen, onCl
           <div className="space-y-1.5">
             <label className="block text-2xs font-bold uppercase tracking-wider text-ovs-crm-text-secondary">Description</label>
             <Input value={data.description} onChange={(e) => setData('description', e.target.value)} placeholder="Optional" />
+          </div>
+
+          <div className="space-y-2.5" role="radiogroup" aria-label="Who this package is for">
+            <div>
+              <span className="text-2xs font-bold uppercase tracking-wider text-ovs-crm-text-secondary">Who is this package for?</span>
+              <p className="mt-0.5 text-2xs text-ovs-crm-text-muted">
+                A Dental or Physiotherapy package is sold only to clinics of that specialty. General suits any clinic.
+              </p>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[{ key: '', label: 'General', note: 'Any clinic', hue: '#6B7488' },
+                ...specialtyModules.map((option, index) => ({ key: option.key, label: option.label, note: `${option.label} clinics only`, hue: ['#2AA79B', '#7C6FE0', '#2F6BE4'][index % 3] }))].map((choice) => {
+                const selected = sellsSpecialty === choice.key;
+
+                return (
+                  <button
+                    key={choice.key || 'general'}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => chooseSpecialty(choice.key)}
+                    className={`rounded-[16px] border-2 px-3 py-2.5 text-left transition-colors ${selected ? '' : 'border-transparent bg-ovs-crm-surface-inset hover:bg-white'}`}
+                    style={selected ? { borderColor: choice.hue, backgroundColor: `${choice.hue}14` } : undefined}
+                  >
+                    <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ovs-crm-text-primary">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: choice.hue }} aria-hidden="true" />
+                      {choice.label}
+                    </span>
+                    <span className="mt-0.5 block text-2xs text-ovs-crm-text-muted">{choice.note}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -177,9 +223,9 @@ export const PackageFormModal: React.FC<PackageFormModalProps> = ({ isOpen, onCl
           </div>
 
           <div className="p-3 rounded-[16px] bg-ovs-crm-surface-inset border border-ovs-crm-border space-y-2.5">
-            <span className="text-2xs font-bold uppercase tracking-wider text-ovs-crm-text-secondary">Modules</span>
+            <span className="text-2xs font-bold uppercase tracking-wider text-ovs-crm-text-secondary">Included modules</span>
             <p className="text-2xs text-ovs-crm-text-muted">
-              What this package grants access to. Unchecked means the starter set (appointments, patients, billing) applies.
+              What this package includes besides its specialty. Unchecked means the starter set (appointments, patients, billing) applies.
             </p>
             <div className="grid grid-cols-2 gap-1.5">
               {features.map((feature) => (

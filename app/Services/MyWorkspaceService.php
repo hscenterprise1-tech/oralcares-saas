@@ -12,6 +12,7 @@ use App\Models\Trial;
 use App\Models\User;
 use App\QuotationStatus;
 use App\Services\CRM\TrialExtensionApprovalService;
+use App\Support\CrmScope;
 use App\TaskStatus;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -238,26 +239,21 @@ class MyWorkspaceService
      */
     protected function otherTasks(User $user): array
     {
-        $organizationId = $user->resolveOrganizationId();
-
-        if (! $organizationId && ! $user->isMasterAdmin()) {
-            return [];
-        }
-
-        return Task::query()
+        /*
+         * Whatever the CRM scope lets this user see, minus their own.
+         *
+         * This used to be every open task on every lead in the organisation,
+         * for anybody — so a sales executive saw the whole company's work,
+         * which the lead scoping everywhere else had just taken away. Scope now
+         * decides: an executive sees nobody else's, a team leader their team's,
+         * a manager the organisation's.
+         */
+        return CrmScope::tasks($user)
             ->where('status', TaskStatus::Pending)
             ->where(function ($query) use ($user) {
                 $query->whereNull('assigned_user_id')
                     ->orWhere('assigned_user_id', '!=', $user->id);
             })
-            ->when(
-                ! $user->isMasterAdmin(),
-                fn ($query) => $query->whereHasMorph(
-                    'taskable',
-                    [Lead::class],
-                    fn ($q) => $q->where('organization_id', $organizationId)
-                )
-            )
             ->with('assignedUser:id,name')
             ->orderByRaw('due_at is null')
             ->orderBy('due_at')

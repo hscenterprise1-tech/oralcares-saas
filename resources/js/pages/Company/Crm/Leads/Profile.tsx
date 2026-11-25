@@ -214,7 +214,12 @@ function ProfileEditor({
   return (
     <CrmShell title={`${deal.company_name} — profile`}>
       <form onSubmit={submit}>
-        <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-ovs-crm-border bg-ovs-crm-surface/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+        {/*
+          * Sticks below the shell header, not on top of it: both were `top-0`
+          * and the shell's z-40 covered this bar, so once the long form was
+          * scrolled the only Save button sat hidden behind the account menu.
+          */}
+        <header className="sticky top-[64px] z-30 -mx-4 mb-4 border-b sm:top-[68px] border-ovs-crm-border bg-ovs-crm-surface/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
           <div className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-x-4 gap-y-2">
             <CrmIconButton
               icon={ArrowLeft}
@@ -441,7 +446,7 @@ function ProfileEditor({
                     className="rounded-[16px] border border-ovs-crm-border bg-ovs-crm-surface-inset p-4"
                   >
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                      <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                         Branch {index + 1}
                       </span>
 
@@ -841,7 +846,7 @@ function ProfileEditor({
 
             <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <dt className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                   Campaign
                 </dt>
                 <dd className="mt-1 text-[13px] text-ovs-crm-text-primary">
@@ -849,7 +854,7 @@ function ProfileEditor({
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                   Marketing contact
                 </dt>
                 <dd className="mt-1 text-[13px] text-ovs-crm-text-primary">
@@ -857,7 +862,7 @@ function ProfileEditor({
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                   Created
                 </dt>
                 <dd className="mt-1 text-[13px] text-ovs-crm-text-primary">
@@ -865,7 +870,7 @@ function ProfileEditor({
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                   Qualified
                 </dt>
                 <dd className="mt-1 text-[13px] text-ovs-crm-text-primary">

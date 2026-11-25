@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { AlertTriangle, ArrowUpRight, Check, Plus, Search, Send, X } from 'lucide-react';
 import {
@@ -81,7 +81,27 @@ export default function CommercialIndex({
 }: CommercialListPayload) {
   const [search, setSearch] = useState(filters?.search ?? '');
   const [status, setStatus] = useState<QuotationStatusValue | null>(filters?.status ?? null);
-  const [creating, setCreating] = useState(false);
+  /*
+   * `?new=<deal id>` opens the New quotation form on that deal — the link the
+   * deal page's Closing card offers. The parameter is dropped once read so a
+   * refresh does not reopen the form.
+   */
+  const requestedDeal = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    const value = Number(new URLSearchParams(window.location.search).get('new'));
+
+    return Number.isInteger(value) && value > 0 ? value : null;
+  }, []);
+  const [creating, setCreating] = useState(Boolean(can.create && requestedDeal));
+
+  useEffect(() => {
+    if (! requestedDeal) return;
+
+    const timer = window.setTimeout(() => window.history.replaceState(window.history.state, '', window.location.pathname), 300);
+
+    return () => window.clearTimeout(timer);
+  }, [requestedDeal]);
+
   const [action, setAction] = useState<{ row: QuotationRow; kind: QuotationAction } | null>(null);
 
   const visible = useMemo(() => {
@@ -209,6 +229,7 @@ export default function CommercialIndex({
         leads={leads}
         packages={packages}
         addons={addons}
+        initialLeadId={requestedDeal}
       />
 
       {action && (

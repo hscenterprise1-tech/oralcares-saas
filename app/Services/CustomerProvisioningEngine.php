@@ -22,7 +22,9 @@ use App\Models\OnboardingProgress;
 use App\Models\Organization;
 use App\Models\OrganizationSetting;
 use App\Models\SubscriptionEvent;
+use App\Models\Task;
 use App\Models\User;
+use App\Observers\CRM\TrialObserver;
 use App\OrganizationRole;
 use App\OrganizationType;
 use App\QuotationStatus;
@@ -33,6 +35,8 @@ use App\Services\Provisioning\ClinicOperationsProvisioner;
 use App\Services\Provisioning\EntitlementResolver;
 use App\Services\Provisioning\ProvisioningIntent;
 use App\SubscriptionStatus;
+use App\TaskStatus;
+use App\TaskType;
 use App\UserType;
 use Carbon\Carbon;
 use Exception;
@@ -108,6 +112,16 @@ class CustomerProvisioningEngine
                             'followup_notes' => null,
                         ]);
                     }
+
+                    /*
+                     * Winning writes the contract, so the Customers snapshot has to
+                     * be rebuilt here too. Only the fresh-organisation path below
+                     * did it, which left a just-won trial customer on Accounts as
+                     * "Not Provisioned" with no contract until the nightly refresh.
+                     */
+                    $this->closeSalesTasks($existingOrg);
+
+                    app(AccountSnapshotService::class)->refreshIfCustomer($existingOrg);
                 }
 
                 return $existingOrg;
@@ -528,6 +542,27 @@ class CustomerProvisioningEngine
 
             $this->ledger->attachTenant($org, $clinic);
         });
+    }
+
+    /**
+     * Close the demo and trial reminders a won deal leaves open.
+     *
+     * Creating the customer moves the lead's tasks onto the organisation, and
+     * winning only cancels tasks still on the lead — so "Demo Scheduled",
+     * "Post-Demo Follow-up" and (twice, once per trial row) "Trial Ending Soon
+     * Follow-up" stayed pending on the customer forever. Only these sales
+     * reminders are closed; any other work on the account is left alone.
+     */
+    protected function closeSalesTasks(Organization $org): void
+    {
+        Task::query()
+            ->where('taskable_type', $org->getMorphClass())
+            ->where('taskable_id', $org->id)
+            ->where('status', TaskStatus::Pending->value)
+            ->where(fn ($query) => $query
+                ->where('type', TaskType::Demo->value)
+                ->orWhere('title', TrialObserver::ENDING_SOON_TASK_TITLE))
+            ->update(['status' => TaskStatus::Cancelled->value]);
     }
 
     /**

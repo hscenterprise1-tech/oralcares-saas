@@ -276,15 +276,38 @@ function navItem(string $id): array
     throw new RuntimeException("No navigation item declared with id \"{$id}\".");
 }
 
-it('declares exactly the five agreed pillars, in order', function () {
+it('declares exactly the seven agreed modules, in order', function () {
     /*
-     * Seven modules became five pillars. The consolidation that matters is
-     * Revenue: Subscriptions sat under Customer Success, Invoices and Payments
-     * under Finance, and Packages under Administration — three parts of one
-     * story in three menus.
+     * Dashboard, CRM, Marketing, Customers, Finance, People, Admin. Acquisition
+     * held sixteen entries because Marketing was a group inside it, and one
+     * customer's account was spread over Operations, Revenue and Governance;
+     * each now has a module of its own.
      */
     expect(array_keys(companyModules()))
-        ->toBe(['operations', 'revenue', 'acquisition', 'people', 'governance']);
+        ->toBe(['home', 'crm', 'marketing', 'customers', 'finance', 'people', 'admin']);
+});
+
+it('keeps the Dashboard a single destination whose rail is every module\'s overview', function () {
+    $modules = companyModules();
+
+    /* Notifications, Reports and Calendar are not the dashboard's. */
+    expect(array_column($modules['home'], 'id'))->toBe(['ops-dashboard']);
+
+    expect(companyWorkspaces()['home'])
+        ->toBe(['crm-overview', 'mktg-overview', 'cs-overview', 'fin-overview', 'people-employees']);
+});
+
+it('puts everything about a customer in the Customers module', function () {
+    expect(array_column(companyModules()['customers'], 'id'))
+        ->toBe(['cs-overview', 'cs-accounts', 'cs-subscriptions', 'cs-renewals', 'cs-usage', 'cs-lifecycle', 'ops-support']);
+});
+
+it('files Calendar under CRM and Notifications and Reports under Admin', function () {
+    $modules = companyModules();
+
+    expect(array_column($modules['crm'], 'id'))->toContain('ops-calendar', 'admin-sales-teams')
+        ->and(array_column($modules['admin'], 'id'))->toContain('ops-notifications', 'ops-reports', 'admin-packages')
+        ->and(array_column($modules['finance'], 'id'))->not->toContain('admin-packages');
 });
 
 it('declares exactly the five CRM destinations', function () {
@@ -299,32 +322,23 @@ it('declares exactly the five CRM destinations', function () {
      *
      * Read from the `crm` workspace rather than from a pillar: the CRM shares
      * the Acquisition pillar with Marketing now, and it is the workspace — what
-     * CrmShell rails and what CRM_DESTINATIONS exports — that must stay five.
+     * CrmShell rails and what CRM_DESTINATIONS exports — the approved six: My Work first, Team & Targets last.
      */
     expect(companyWorkspaces()['crm'])
-        ->toBe(['crm-overview', 'deals', 'trials', 'commercials', 'my-work']);
+        ->toBe(['my-work', 'crm-overview', 'deals', 'trials', 'commercials', 'crm-targets']);
 });
 
-it('keeps Marketing a labelled group inside Acquisition rather than a flat wall', function () {
-    /*
-     * Fifteen destinations in one dropdown is a wall. The `group` field is what
-     * tells a rep which half they are reading, and the CRM's five must stay
-     * ungrouped and first so the pillar still opens on the pipeline.
-     */
-    $acquisition = companyModules()['acquisition'];
+it('keeps Marketing its own module, and the CRM module opening on the settled six', function () {
+    $modules = companyModules();
 
-    $ungrouped = array_values(array_filter($acquisition, fn ($item) => $item['group'] === null));
-    $marketing = array_values(array_filter($acquisition, fn ($item) => $item['group'] === 'Marketing'));
+    /* The CRM's six lead the module, in order; Calendar and Sales Teams follow. */
+    expect(array_slice(array_column($modules['crm'], 'label'), 0, 6))
+        ->toBe(['CRM Overview', 'Deals', 'Trials', 'Commercials', 'My Work', 'Team & Targets']);
 
-    expect(array_column($ungrouped, 'label'))
-        ->toBe(['CRM Overview', 'Deals', 'Trials', 'Commercials', 'My Work'])
-        ->and(count($marketing))->toBeGreaterThanOrEqual(9);
-
-    /* Ungrouped first: a group heading may never appear above an ungrouped item. */
-    $firstGrouped = array_search('Marketing', array_column($acquisition, 'group'), true);
-
-    expect(array_slice(array_column($acquisition, 'group'), 0, $firstGrouped))
-        ->each->toBeNull();
+    /* Marketing is a module, not a labelled group inside another. */
+    expect(count($modules['marketing']))->toBeGreaterThanOrEqual(9)
+        ->and(array_column($modules['marketing'], 'group'))->each->toBeNull()
+        ->and($modules['marketing'][0]['label'])->toBe('Marketing Overview');
 });
 
 it('puts every destination in exactly one module', function () {
@@ -372,11 +386,18 @@ it('keeps the two kinds of notification apart', function () {
     expect($hrefs)->toContain('/company/notifications-ops')
         ->and(navItem('ops-notifications')['permission'])->toBe('view-notifications');
 
-    /* The personal inbox is on the avatar, and is never permission-gated. */
+    /*
+     * The personal inbox is the header bell, the account is the avatar, and
+     * neither is permission-gated. Signing out lives on the avatar too.
+     */
     $shell = File::get(base_path('resources/js/pages/Company/design/CrmShell.tsx'));
+    $bell = File::get(base_path('resources/js/pages/Company/design/CrmNotificationBell.tsx'));
 
-    expect($shell)->toMatch("#ACCOUNT_LINKS.*'/notifications'#s")
-        ->and($shell)->toMatch("#ACCOUNT_LINKS.*'/profile'#s");
+    expect($bell)->toContain('href="/notifications"')
+        ->and($shell)->toMatch("#ACCOUNT_LINKS.*'/profile'#s")
+        ->and($shell)->toMatch("#ACCOUNT_LINKS.*'/notifications/preferences'#s")
+        ->and($shell)->toContain("router.post('/company/logout')")
+        ->and(Route::has('company.logout'))->toBeTrue();
 });
 
 it('never shows a navigation entry to a user the route would refuse', function () {
@@ -415,8 +436,8 @@ it('gates the Dashboard entry on the permission its route enforces', function ()
             'href' => '/company/dashboard',
             'permission' => 'view executive dashboard',
         ])
-        /* And it is Operations' first entry, not buried in it. */
-        ->and(companyModules()['operations'][0]['id'])->toBe('ops-dashboard')
+        /* And it is the Dashboard module's one entry. */
+        ->and(companyModules()['home'][0]['id'])->toBe('ops-dashboard')
         /* One Dashboard: the standalone pill is gone from the header. */
         ->and($nav)->not->toContain('EXECUTIVE_TOP_LEVEL_DASHBOARD');
 
@@ -471,15 +492,23 @@ it('drives the rail and the palette from the canonical list rather than copies',
     $shell = File::get(base_path('resources/js/pages/Company/design/CrmShell.tsx'));
     $palette = File::get(base_path('resources/js/pages/Company/design/CrmCommandPalette.tsx'));
 
-    /* Both import it, and neither hand-writes a CRM href of its own. */
-    foreach (['CrmShell' => $shell, 'CrmCommandPalette' => $palette] as $name => $source) {
-        expect($source)->toContain('CRM_DESTINATIONS');
+    /*
+     * The rail reads the CRM's destinations and the palette reads the whole
+     * registry — all seven modules — and neither hand-writes a CRM href of its own.
+     */
+    expect($shell)->toContain('CRM_DESTINATIONS')
+        ->and($palette)->toContain('COMPANY_MODULES');
 
+    foreach (['CrmShell' => $shell, 'CrmCommandPalette' => $palette] as $name => $source) {
         preg_match_all("#'(/company/crm[^']*)'#", $source, $hardcoded);
 
         expect($hardcoded[1])
-            ->toBe([], "{$name} hardcodes a CRM destination instead of reading CRM_DESTINATIONS");
+            ->toBe([], "{$name} hardcodes a CRM destination instead of reading the registry");
     }
+
+    /* A record search exists for the palette to call, and the palette calls it. */
+    expect($palette)->toContain('/company/search')
+        ->and(Route::has('company.search'))->toBeTrue();
 });
 
 it('offers no CRM destination that only redirects', function () {

@@ -15,14 +15,18 @@ use App\PaymentMethod;
 use App\QuotationStatus;
 use App\Services\CommercialLedgerService;
 use App\Services\CRM\CommercialPageService;
+use App\Services\CRM\PlanPricingService;
 use App\Services\LeadWorkspaceService;
 use App\Services\Payments\Gateways\GatewayException;
 use App\Services\Payments\OnlinePaymentService;
 use App\Services\QuotationApprovalService;
+use App\Support\Specialty\PlanSpecialty;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use InvalidArgumentException;
 
@@ -49,7 +53,7 @@ class QuotationController extends Controller
          */
         return Inertia::render('Company/Crm/Commercial/Index', $this->page->listPayload(
             $request->user(),
-            $request->only(['search', 'status']),
+            $request->only(['search', 'status', 'new']),
         ));
     }
 
@@ -97,6 +101,9 @@ class QuotationController extends Controller
              * single-line-from-plan behaviour below still applies.
              */
             'additional_users' => 'nullable|integer|min:0',
+            /* How big the clinic is: what decides the doctors and branches beyond the package's own. */
+            'doctors' => 'nullable|integer|min:0|max:100000',
+            'branches' => 'nullable|integer|min:0|max:100000',
             'addon_ids' => 'nullable|array',
             'addon_ids.*' => 'integer|exists:company_package_addons,id',
             'payment_terms' => 'nullable|string|max:2000',
@@ -118,6 +125,14 @@ class QuotationController extends Controller
         }
 
         $companyPlan = ! empty($validated['company_plan_id']) ? CompanyPlan::find($validated['company_plan_id']) : null;
+
+        /* A Dental deal is not quoted the Physio package, whatever the request says. */
+        $specialty = app(PlanSpecialty::class);
+
+        if ($companyPlan && ! $specialty->fitsLead($companyPlan, $lead)) {
+            throw ValidationException::withMessages(['company_plan_id' => $specialty->refusal($companyPlan, $lead)]);
+        }
+
         $hasAmountOverride = $companyPlan && isset($validated['amount']) && (float) $validated['amount'] > 0;
 
         if (! empty($validated['items'])) {
@@ -174,6 +189,31 @@ class QuotationController extends Controller
         }
 
         return back()->with('success', "Quotation {$quotation->quotation_number} generated successfully in Draft mode.");
+    }
+
+    /**
+     * Every active package priced for one deal's clinic, so the quotation is
+     * built from what that clinic needs rather than from the catalogue price.
+     */
+    public function planOptions(Lead $lead, PlanPricingService $pricing): JsonResponse
+    {
+        Gate::authorize('update', $lead);
+
+        $counts = $pricing->facilityCounts($lead);
+        $doctors = request()->integer('doctors', $counts['doctors'] ?? 0);
+        $branches = request()->integer('branches', $counts['branches']);
+
+        return response()->json([
+            'recorded_doctors' => $counts['doctors'],
+            'doctors' => $doctors,
+            'branches' => $branches,
+            /* Only the packages this deal's clinic may be sold: its own specialty's, and the general ones. */
+            'options' => $pricing->options(
+                app(PlanSpecialty::class)->forLead(CompanyPlan::where('is_active', true)->get(), $lead),
+                $doctors,
+                $branches
+            ),
+        ]);
     }
 
     /**

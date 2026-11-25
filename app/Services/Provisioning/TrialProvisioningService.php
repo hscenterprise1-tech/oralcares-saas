@@ -91,6 +91,16 @@ class TrialProvisioningService
                 throw new RuntimeException('No plan selected for this trial. Choose a plan before provisioning.');
             }
 
+            /*
+             * The clinic's first admin is keyed on the deal's email and the setup
+             * link goes there. Checked here, with a message a rep can act on:
+             * left to the database, a deal with no email failed with a raw
+             * "Column 'email' cannot be null" that was then shown on the deal.
+             */
+            if (! filled($lead->email)) {
+                throw new RuntimeException("Add {$lead->company_name}'s email address, then retry — the clinic owner's setup link is sent there.");
+            }
+
             [$startDate, $endDate, $graceEndsAt] = $this->window($trial, $plan);
 
             // A trial has no branch name of its own: it is named after the company, and marked as a fallback.

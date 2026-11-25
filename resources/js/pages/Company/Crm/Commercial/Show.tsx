@@ -478,7 +478,7 @@ export default function CommercialShow({
                           <p className="font-medium text-ovs-crm-text-primary">
                             {item.title}
                             {item.itemType && item.itemType !== 'custom' && (
-                              <span className="ml-2 inline-flex items-center rounded-full bg-ovs-crm-brand-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ovs-crm-brand-text">
+                              <span className="ml-2 inline-flex items-center rounded-full bg-ovs-crm-brand-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ovs-crm-brand-text">
                                 {ITEM_TYPE_LABEL[item.itemType]}
                               </span>
                             )}

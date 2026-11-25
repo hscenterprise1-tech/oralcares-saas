@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import {
@@ -10,7 +10,7 @@ import {
   CrmTextarea,
   inr,
 } from '@/pages/Company/design';
-import type { PickableAddon, PickableLead, PickablePackage } from '../commercial';
+import type { PickableAddon, PickableLead, PickablePackage, PlanSizing } from '../commercial';
 
 /**
  * Raise a quotation against a deal.
@@ -54,15 +54,29 @@ export function QuotationCreateModal({
   leads,
   packages = [],
   addons = [],
+  initialLeadId,
 }: {
   isOpen: boolean;
   onClose: () => void;
   leads: PickableLead[];
   packages?: PickablePackage[];
   addons?: PickableAddon[];
+  /** The deal to start on, when the form is opened from that deal's own page. */
+  initialLeadId?: number | null;
 }) {
   const [leadId, setLeadId] = useState('');
+
+  useEffect(() => {
+    if (isOpen && initialLeadId && !leadId && leads.some((lead) => lead.id === initialLeadId)) {
+      setLeadId(String(initialLeadId));
+    }
+  }, [isOpen, initialLeadId]);
+
   const [packageId, setPackageId] = useState('');
+  /* How big this clinic is, which decides what each package costs for them. */
+  const [doctors, setDoctors] = useState<number | ''>('');
+  const [branches, setBranches] = useState<number | ''>('');
+  const [sizing, setSizing] = useState<PlanSizing | null>(null);
   const [additionalUsers, setAdditionalUsers] = useState(0);
   const [addonIds, setAddonIds] = useState<number[]>([]);
   const [notes, setNotes] = useState('');
@@ -71,12 +85,62 @@ export function QuotationCreateModal({
   const [processing, setProcessing] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  /*
+   * Once the deal is chosen the server says which packages it may be sold — its
+   * own specialty's and the general ones — and only those are offered. A Dental
+   * clinic is not shown the Physio package to pick; the server refuses it anyway.
+   */
+  const offeredPackages = useMemo(
+    () => (sizing ? packages.filter((p) => sizing.options.some((option) => option.plan_id === p.id)) : packages),
+    [packages, sizing],
+  );
+
   const selectedPackage = useMemo(
     () => packages.find((p) => String(p.id) === packageId) ?? null,
     [packages, packageId],
   );
 
-  const packageBaseTotal = selectedPackage?.price ?? 0;
+  /*
+   * The package priced for this clinic. Each doctor or branch beyond what the
+   * package includes is charged at that package's own rate, so the figure here
+   * follows the clinic instead of being the catalogue price whatever its size.
+   */
+  const selectedOption = useMemo(
+    () => sizing?.options.find((option) => String(option.plan_id) === packageId) ?? null,
+    [sizing, packageId],
+  );
+
+  /* Fetch every package priced for the chosen deal, and again when the clinic's size is changed. */
+  useEffect(() => {
+    if (!leadId) {
+      setSizing(null);
+      return;
+    }
+
+    const params = new URLSearchParams();
+    if (doctors !== '') params.set('doctors', String(doctors));
+    if (branches !== '') params.set('branches', String(branches));
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(`${route('company.crm.quotations.plan-options', leadId)}?${params.toString()}`, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return;
+        const data: PlanSizing = await res.json();
+        setSizing(data);
+        /* First time through, show what is recorded on the deal rather than an empty box. */
+        setDoctors((current) => (current === '' ? (data.recorded_doctors ?? '') : current));
+        setBranches((current) => (current === '' ? data.branches : current));
+      } catch {
+        setSizing(null);
+      }
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [leadId, doctors, branches]);
+
+  const packageBaseTotal = selectedOption ? selectedOption.total : (selectedPackage?.price ?? 0);
   const additionalUsersTotal = selectedPackage?.additionalUserPrice
     ? additionalUsers * selectedPackage.additionalUserPrice
     : 0;
@@ -89,6 +153,9 @@ export function QuotationCreateModal({
   const close = () => {
     setLeadId('');
     setPackageId('');
+    setDoctors('');
+    setBranches('');
+    setSizing(null);
     setAdditionalUsers(0);
     setAddonIds([]);
     setNotes('');
@@ -108,6 +175,12 @@ export function QuotationCreateModal({
     e.preventDefault();
     if (!leadId) return;
 
+    /* A package is priced for the clinic's size, so quoting one without knowing the doctors would quote too little. */
+    if (packageId && doctors === '') {
+      setErrors({ doctors: 'Enter how many doctors this clinic has — the package is priced for it.' });
+      return;
+    }
+
     setProcessing(true);
 
     router.post(
@@ -115,6 +188,8 @@ export function QuotationCreateModal({
       {
         lead_id: leadId,
         company_plan_id: packageId || undefined,
+        doctors: packageId && doctors !== '' ? doctors : undefined,
+        branches: packageId && branches !== '' ? branches : undefined,
         additional_users: selectedPackage?.additionalUserPrice ? additionalUsers : undefined,
         addon_ids: addonIds.length > 0 ? addonIds : undefined,
         notes,
@@ -148,16 +223,67 @@ export function QuotationCreateModal({
           </CrmSelect>
         </CrmFormField>
 
+        {leadId && sizing && (
+          <div className="rounded-2xl bg-ovs-crm-surface-inset p-3">
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">This clinic</p>
+            <div className="grid grid-cols-2 gap-3">
+              <CrmFormField label="Doctors" error={errors.doctors} hint={sizing.recorded_doctors === null ? 'Not recorded on the deal — enter it.' : 'From the deal.'}>
+                <CrmInput
+                  type="number"
+                  min={0}
+                  value={doctors}
+                  onChange={(e) => setDoctors(e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value, 10) || 0))}
+                />
+              </CrmFormField>
+              <CrmFormField label="Branches" hint="Sites the clinic runs.">
+                <CrmInput
+                  type="number"
+                  min={1}
+                  value={branches}
+                  onChange={(e) => setBranches(e.target.value === '' ? '' : Math.max(1, parseInt(e.target.value, 10) || 1))}
+                />
+              </CrmFormField>
+            </div>
+            <p className="mt-2 text-xs text-ovs-crm-text-secondary">
+              Each package is priced for this size below. A doctor or branch beyond what a package includes is added from the add-ons you have set up.
+            </p>
+          </div>
+        )}
+
         {packages.length > 0 && (
           <div className="rounded-2xl bg-ovs-crm-surface-inset p-3">
-            <CrmFormField label="Package" error={errors.company_plan_id} hint="Optional — leave unset for a fully custom quotation.">
+            <CrmFormField label="Package" error={errors.company_plan_id ?? errors.items} hint="Optional — leave unset for a fully custom quotation.">
               <CrmSelect value={packageId} onChange={(e) => { setPackageId(e.target.value); setAdditionalUsers(0); }}>
                 <option value="">No package — custom only</option>
-                {packages.map((pkg) => (
-                  <option key={pkg.id} value={pkg.id}>{pkg.name} — {inr(pkg.price)} ({pkg.billingPeriod})</option>
-                ))}
+                {offeredPackages.map((pkg) => {
+                  const option = sizing?.options.find((o) => o.plan_id === pkg.id);
+
+                  return (
+                    <option key={pkg.id} value={pkg.id} disabled={option ? !option.can_price : false}>
+                      {pkg.name} — {inr(option ? option.total : pkg.price)} ({pkg.billingPeriod})
+                      {option?.recommended ? ' · Recommended' : ''}
+                      {option && !option.can_price ? ' · too small for this clinic' : ''}
+                    </option>
+                  );
+                })}
               </CrmSelect>
             </CrmFormField>
+
+            {sizing && sizing.options.some((option) => !option.can_price) && (
+              <p className="mt-2 text-xs text-ovs-semantic-warning">
+                {[...new Set(sizing.options.filter((option) => !option.can_price).flatMap((option) => option.problems))].slice(0, 2).join(' ')}
+                {' '}Add that add-on in Packages to sell it.
+              </p>
+            )}
+
+            {selectedOption && (selectedOption.extra_doctors > 0 || selectedOption.extra_branches > 0) && (
+              <p className="mt-2 rounded-xl bg-ovs-crm-surface px-3 py-2 text-xs text-ovs-crm-text-secondary">
+                {inr(selectedOption.base)} for the package
+                {selectedOption.extra_doctors > 0 ? ` + ${selectedOption.extra_doctors} extra ${selectedOption.extra_doctors === 1 ? 'doctor' : 'doctors'} (add-on)` : ''}
+                {selectedOption.extra_branches > 0 ? ` + ${selectedOption.extra_branches} extra ${selectedOption.extra_branches === 1 ? 'branch' : 'branches'} (add-on)` : ''}
+                {' '}= <span className="font-medium text-ovs-crm-text-primary">{inr(selectedOption.total)}</span>
+              </p>
+            )}
 
             {selectedPackage && (
               <div className="mt-3 space-y-3 border-t border-ovs-crm-border pt-3">
