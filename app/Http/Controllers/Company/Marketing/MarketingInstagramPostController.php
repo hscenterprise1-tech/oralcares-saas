@@ -72,6 +72,8 @@ class MarketingInstagramPostController extends Controller
             'needs_review' => $countFor(self::TAB_STATUSES['needs_review']),
             'approved_scheduled' => $countFor(self::TAB_STATUSES['approved_scheduled']),
             'history' => $countFor(self::TAB_STATUSES['history']),
+            /* The History tab also holds rejected and failed posts; "published" alone is what the header claims. */
+            'published' => $countFor(['published']),
         ];
 
         return Inertia::render('Company/Marketing/Instagram/Index', [
@@ -199,6 +201,39 @@ class MarketingInstagramPostController extends Controller
         return redirect()->back()->with('success', $scheduledAt
             ? "Post approved and scheduled for {$scheduledAt->format('M j, g:i A')}."
             : 'Post approved — publishing now.');
+    }
+
+    /**
+     * Put a failed post back in the review queue so it can be published again.
+     *
+     * A failure (no account connected, a Meta error) used to be a dead end: the
+     * post sat in History with its error and nothing to do about it. It returns
+     * to "needs review" with the error cleared; publishing it again is still an
+     * explicit decision, never automatic.
+     */
+    public function retry(Request $request, int $id)
+    {
+        $orgId = $request->user()?->organization_id;
+
+        $post = MarketingInstagramPost::query()
+            ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
+            ->findOrFail($id);
+
+        $reset = MarketingInstagramPost::where('id', $post->id)
+            ->where('status', 'failed')
+            ->update([
+                'status' => 'pending_approval',
+                'error_message' => null,
+                'scheduled_at' => null,
+                'approved_at' => null,
+                'approved_by_user_id' => null,
+            ]);
+
+        if ($reset === 0) {
+            return redirect()->back()->with('error', 'Only a failed post can be tried again.');
+        }
+
+        return redirect()->back()->with('success', 'Back in Needs review — publish it again when you are ready.');
     }
 
     /**

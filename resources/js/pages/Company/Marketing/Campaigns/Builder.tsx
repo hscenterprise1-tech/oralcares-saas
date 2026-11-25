@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import {
   Select,
   SelectTrigger,
@@ -31,7 +31,6 @@ import {
   ChevronLeft,
   AlertTriangle,
   Save,
-  Clock,
   Send,
   Wifi,
   WifiOff,
@@ -216,11 +215,21 @@ function MessagePreview({
   );
 }
 
-const SENDER_TONE: Record<string, CrmStatusTone> = {
-  connected: 'good',
-  disconnected: 'bad',
-  degraded: 'warn',
-};
+/*
+ * What a sender's health reads as.
+ *
+ * Only connected numbers are offered here, so every one is "Connected" unless
+ * Meta has flagged it. `connection_status` is stored as "active"/"inactive",
+ * not "connected"/"disconnected" — the old map expected the second vocabulary,
+ * so every number fell through to a green pill that printed the raw word
+ * "inactive", and the warning below fired for a perfectly healthy "active" one.
+ */
+function senderHealth(connectionStatus: string | null): { label: string; tone: CrmStatusTone; flagged: boolean } {
+  if (connectionStatus === 'degraded') return { label: 'Degraded', tone: 'warn', flagged: true };
+  if (connectionStatus === 'error') return { label: 'Error', tone: 'bad', flagged: true };
+
+  return { label: 'Connected', tone: 'good', flagged: false };
+}
 
 const STEPS = [
   { key: 1, label: 'Details' },
@@ -343,8 +352,8 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
   if (selectedSegment && selectedSegment.eligible_contacts_count === 0) {
     warnings.push(`"${selectedSegment.name}" currently matches zero eligible contacts — launching now would reach nobody.`);
   }
-  if (selectedSender && selectedSender.connection_status && selectedSender.connection_status !== 'connected') {
-    warnings.push(`${selectedSender.verified_name} is showing as ${selectedSender.connection_status} — messages may not send until it reconnects.`);
+  if (selectedSender && senderHealth(selectedSender.connection_status).flagged) {
+    warnings.push(`${selectedSender.verified_name} is showing as ${senderHealth(selectedSender.connection_status).label.toLowerCase()} — messages may not send until it recovers.`);
   }
   if (quiet_hours_active) {
     warnings.push('Organization quiet hours are active — messages will queue and go out once quiet hours end.');
@@ -426,6 +435,16 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                 Segment
               </h3>
 
+              {segments.length === 0 && (
+                <p className="mb-3 text-[12.5px] text-ovs-crm-text-muted">
+                  No Segment yet —{' '}
+                  <Link href="/company/marketing/audiences/create" className="font-semibold text-ovs-crm-text-primary underline underline-offset-2">
+                    create one
+                  </Link>{' '}
+                  to choose who this campaign reaches.
+                </p>
+              )}
+
               <Select value={form.data.audience_id} onValueChange={(v) => form.setData('audience_id', v)}>
                 <SelectTrigger aria-label="Segment" className="h-11 bg-ovs-crm-surface-inset">
                   <SelectValue placeholder="Choose a Segment" />
@@ -491,7 +510,11 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
 
               {accounts.length === 0 ? (
                 <p className="py-6 text-center text-[12.5px] text-ovs-crm-text-muted">
-                  No connected WhatsApp number yet — connect one in WhatsApp settings first.
+                  No connected WhatsApp number yet —{' '}
+                  <Link href="/company/marketing/whatsapp" className="font-semibold text-ovs-crm-text-primary underline underline-offset-2">
+                    connect one in WhatsApp settings
+                  </Link>{' '}
+                  first.
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -514,7 +537,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                         )}
                       >
                         <span className="shrink-0">
-                          {account.connection_status === 'disconnected' ? (
+                          {senderHealth(account.connection_status).tone === 'bad' ? (
                             <WifiOff className="h-4 w-4 text-ovs-semantic-danger" aria-hidden="true" />
                           ) : (
                             <Wifi className="h-4 w-4 text-ovs-semantic-success" aria-hidden="true" />
@@ -524,12 +547,13 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
                             <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">{account.verified_name}</p>
-                            <CrmStatusPill tone={SENDER_TONE[account.connection_status ?? 'connected'] ?? 'good'}>
-                              {account.connection_status ?? 'connected'}
+                            <CrmStatusPill tone={senderHealth(account.connection_status).tone}>
+                              {senderHealth(account.connection_status).label}
                             </CrmStatusPill>
                           </div>
                           <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
-                            {account.display_phone_number} · Active {relativeTime(account.last_webhook_at)}
+                            {account.display_phone_number} ·{' '}
+                            {account.last_webhook_at ? `Last heard from ${relativeTime(account.last_webhook_at)}` : 'No messages received yet'}
                           </p>
                           {capacityKnown && (
                             <div className="mt-2 max-w-[220px]">
@@ -582,7 +606,11 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
 
               {availableTemplates.length === 0 ? (
                 <p className="py-6 text-center text-[12.5px] text-ovs-crm-text-muted">
-                  No approved template on this number yet — approve one in Templates first.
+                  No approved template on this number yet —{' '}
+                  <Link href="/company/marketing/templates" className="font-semibold text-ovs-crm-text-primary underline underline-offset-2">
+                    create or sync one in Templates
+                  </Link>{' '}
+                  first.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -686,7 +714,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                       key={w}
                       className="flex items-start gap-2.5 rounded-[14px] bg-ovs-semantic-warning-bg p-3 text-[12px] leading-relaxed text-ovs-semantic-warning-text"
                     >
-                      <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                       {w}
                     </div>
                   ))}
@@ -734,6 +762,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                   >
                     <CrmInput
                       type="datetime-local"
+                      min={new Date(Date.now() + 10 * 60 * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
                       value={form.data.scheduled_at}
                       onChange={(e) => form.setData('scheduled_at', e.target.value)}
                     />

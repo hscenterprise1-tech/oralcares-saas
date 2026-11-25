@@ -144,7 +144,8 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
       onConfirm: () => router.delete(`/company/marketing/whatsapp/${account.id}`),
     });
 
-  const webhookUrl = `${window.location.origin}/api/marketing/whatsapp/webhook`;
+  /* The route is `webhooks.whatsapp.handle`. The old `/api/marketing/...` path this showed returns 404, so a pasted URL never received a reply. */
+  const webhookUrl = `${window.location.origin}/webhooks/whatsapp`;
   const isEditing = editingId !== null;
   const editingExisting = Boolean(editingId);
 

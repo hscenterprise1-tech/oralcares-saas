@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Company\Marketing;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Marketing\StoreContactRequest;
 use App\Http\Requests\Marketing\UpdateContactRequest;
+use App\Models\MarketingCampaignRecipient;
 use App\Models\MarketingContact;
 use App\Models\MarketingContactImport;
 use App\Models\MarketingTag;
@@ -12,7 +13,9 @@ use App\Services\Marketing\ContactWorkspaceCounts;
 use App\Services\Marketing\MarketingContactMergeService;
 use App\Services\Marketing\PhoneNormalizer;
 use App\Services\Security\SecurityAudit;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -352,28 +355,7 @@ class MarketingContactController extends Controller
             ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
             ->findOrFail($id);
 
-        // Activity timeline foundation
-        $activities = [
-            [
-                'id' => 'act-1',
-                'title' => 'Contact Created',
-                'description' => "Contact {$contact->name} added to marketing directory.",
-                'user' => $contact->creator?->name ?? 'System Admin',
-                'timestamp' => $contact->created_at->format('d M Y, h:i A'),
-                'type' => 'creation',
-            ],
-        ];
-
-        if ($contact->updated_at->gt($contact->created_at)) {
-            $activities[] = [
-                'id' => 'act-2',
-                'title' => 'Contact Updated',
-                'description' => 'Contact details or tags were modified.',
-                'user' => 'System Admin',
-                'timestamp' => $contact->updated_at->format('d M Y, h:i A'),
-                'type' => 'update',
-            ];
-        }
+        [$activities, $stats] = $this->contactHistory($contact);
 
         $tags = MarketingTag::query()
             ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
@@ -383,8 +365,105 @@ class MarketingContactController extends Controller
         return Inertia::render('Company/Marketing/Contacts/Show', [
             'contact' => $contact,
             'activities' => $activities,
+            'stats' => $stats,
             'tags' => $tags,
         ]);
+    }
+
+    /**
+     * What has happened to this contact, newest first, plus the three headline numbers.
+     *
+     * The page used to show "Contact created" and a hard-coded "System Admin",
+     * which said nothing about the one thing a marketer opens it for: what we
+     * sent them, whether they answered, and whether they were ever opted out.
+     * Everything below comes from rows that already exist.
+     *
+     * @return array{0: list<array<string, mixed>>, 1: array{campaigns: int, replies: int, last_contacted_at: ?string}}
+     */
+    protected function contactHistory(MarketingContact $contact): array
+    {
+        $events = collect();
+
+        $events->push([
+            'id' => 'created',
+            'title' => 'Added to Marketing',
+            'description' => $contact->import_id
+                ? 'Imported'.($contact->importBatch?->original_filename ? " from {$contact->importBatch->original_filename}" : '')
+                : 'Added by hand',
+            'user' => $contact->creator?->name,
+            'at' => $contact->created_at,
+            'type' => 'creation',
+        ]);
+
+        $recipients = MarketingCampaignRecipient::query()
+            ->where('contact_id', $contact->id)
+            ->with('campaign:id,name')
+            ->latest('created_at')
+            ->limit(25)
+            ->get();
+
+        foreach ($recipients as $recipient) {
+            $at = $recipient->replied_at ?? $recipient->read_at ?? $recipient->delivered_at ?? $recipient->sent_at ?? $recipient->failed_at ?? $recipient->created_at;
+            $outcome = match (true) {
+                $recipient->replied_at !== null => 'Replied',
+                $recipient->read_at !== null => 'Read it',
+                $recipient->delivered_at !== null => 'Delivered',
+                $recipient->sent_at !== null => 'Sent',
+                $recipient->failed_at !== null => 'Failed',
+                default => ucfirst((string) $recipient->status),
+            };
+
+            $events->push([
+                'id' => "campaign-{$recipient->id}",
+                'title' => $recipient->campaign?->name ?? 'A campaign',
+                'description' => $outcome.($recipient->failure_reason ? " — {$recipient->failure_reason}" : ''),
+                'user' => null,
+                'at' => $at,
+                'type' => $recipient->replied_at ? 'reply' : 'campaign',
+            ]);
+        }
+
+        $logs = DB::table('marketing_contact_suppression_logs')
+            ->where('contact_id', $contact->id)
+            ->leftJoin('users', 'users.id', '=', 'marketing_contact_suppression_logs.changed_by_user_id')
+            ->orderByDesc('marketing_contact_suppression_logs.created_at')
+            ->limit(15)
+            ->get(['marketing_contact_suppression_logs.id', 'new_status', 'reason', 'marketing_contact_suppression_logs.created_at as at', 'users.name as user']);
+
+        foreach ($logs as $log) {
+            $events->push([
+                'id' => "status-{$log->id}",
+                'title' => match ($log->new_status) {
+                    'opted_out' => 'Opted out',
+                    'suppressed' => 'Suppressed',
+                    'active' => 'Let back in',
+                    default => ucfirst(str_replace('_', ' ', (string) $log->new_status)),
+                },
+                'description' => str_replace('_', ' ', (string) $log->reason),
+                'user' => $log->user,
+                'at' => Carbon::parse($log->at),
+                'type' => 'status',
+            ]);
+        }
+
+        $activities = $events
+            ->sortByDesc(fn (array $event) => $event['at'])
+            ->take(20)
+            ->values()
+            ->map(fn (array $event) => [
+                ...$event,
+                'at' => null,
+                'timestamp' => $event['at']->toIso8601String(),
+            ])
+            ->all();
+
+        $stats = [
+            'campaigns' => MarketingCampaignRecipient::query()->where('contact_id', $contact->id)->count(),
+            'replies' => MarketingCampaignRecipient::query()->where('contact_id', $contact->id)->whereNotNull('replied_at')->count(),
+            'last_contacted_at' => MarketingCampaignRecipient::query()->where('contact_id', $contact->id)->max('sent_at'),
+        ];
+
+        return [$activities, $stats];
     }
 
     /**

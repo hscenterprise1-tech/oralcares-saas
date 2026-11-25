@@ -49,15 +49,22 @@ interface MergeCandidate {
 interface ActivityItem {
   id: string;
   title: string;
-  description: string;
-  user: string;
+  description: string | null;
+  user: string | null;
   timestamp: string;
-  type: string;
+  type: 'creation' | 'campaign' | 'reply' | 'status' | string;
+}
+
+interface ContactStats {
+  campaigns: number;
+  replies: number;
+  last_contacted_at: string | null;
 }
 
 interface ShowProps {
   contact: MarketingContact;
   activities: ActivityItem[];
+  stats: ContactStats;
   /** For the edit modal's tag picker — the organisation's full tag list. */
   tags: MarketingTag[];
 }
@@ -70,7 +77,28 @@ const formatDate = (iso: string) => {
     : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-export default function ContactShow({ contact, activities = [], tags = [] }: ShowProps) {
+/** The dot each kind of event wears in the history. */
+const EVENT_HUE: Record<string, string> = {
+  creation: '#8C9BB5',
+  campaign: '#2F6BE4',
+  reply: '#2FA96B',
+  status: '#EF5B39',
+};
+
+const formatDateTime = (iso: string) => {
+  const d = new Date(iso);
+
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+};
+
+export default function ContactShow({
+  contact,
+  activities = [],
+  stats = { campaigns: 0, replies: 0, last_contacted_at: null },
+  tags = [],
+}: ShowProps) {
   const reachable = contact.marketing_status === 'active' || contact.marketing_status === 'subscribed';
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isMergeOpen, setIsMergeOpen] = useState(false);
@@ -93,19 +121,25 @@ export default function ContactShow({ contact, activities = [], tags = [] }: Sho
     }
   };
 
+  /*
+   * Always the same six boxes, a dash where a fact is unknown. Dropping the
+   * blanks left a ragged grid with a hole in it, and hid the fact that a
+   * contact has no organisation or city on file — which is itself useful.
+   */
   const facts = [
     { icon: Phone, label: 'Phone', value: contact.phone },
     { icon: Building2, label: 'Organisation', value: contact.organization },
     { icon: MapPin, label: 'City', value: contact.city },
     { icon: Clock, label: 'First added', value: formatDate(contact.created_at) },
     {
-      icon: Clock,
+      icon: ShieldAlert,
       label: 'Consent',
       value: contact.consent_source
         ? `${contact.consent_source} · ${formatDate(contact.consent_recorded_at ?? contact.created_at)}`
         : 'Not recorded',
     },
-  ].filter((f) => f.value);
+    { icon: MessageSquare, label: 'Last messaged', value: stats.last_contacted_at ? formatDate(stats.last_contacted_at) : 'Never' },
+  ];
 
   return (
     <MarketingShell title={contact.name}>
@@ -252,7 +286,25 @@ export default function ContactShow({ contact, activities = [], tags = [] }: Sho
                   <fact.icon className="h-3 w-3" aria-hidden="true" />
                   {fact.label}
                 </p>
-                <p className="truncate text-[13px] text-ovs-crm-text-primary">{fact.value}</p>
+                <p className={`truncate text-[13px] ${fact.value ? 'text-ovs-crm-text-primary' : 'text-ovs-crm-text-muted'}`}>
+                  {fact.value || '—'}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {/* Three headline numbers, each in its own colour, so the page opens on what happened rather than on form fields. */}
+          <div className="mt-3 grid grid-cols-3 gap-3">
+            {[
+              { label: 'Campaigns received', value: stats.campaigns, hue: '#2F6BE4' },
+              { label: 'Replied', value: stats.replies, hue: '#2FA96B' },
+              { label: 'Reply rate', value: stats.campaigns > 0 ? `${Math.round((stats.replies / stats.campaigns) * 100)}%` : '—', hue: '#E0B21E' },
+            ].map((tile) => (
+              <div key={tile.label} className="rounded-[18px] p-3" style={{ backgroundColor: `${tile.hue}14` }}>
+                <p className="text-[22px] font-semibold leading-none tracking-[-0.02em] tabular-nums" style={{ color: tile.hue }}>
+                  {tile.value}
+                </p>
+                <p className="mt-1.5 text-[11.5px] leading-tight text-ovs-crm-text-secondary">{tile.label}</p>
               </div>
             ))}
           </div>
@@ -329,27 +381,44 @@ export default function ContactShow({ contact, activities = [], tags = [] }: Sho
             )}
           </CrmCard>
 
-          <CrmSection step={2} title="History" description="What has happened to this record">
+          <CrmSection
+            step={2}
+            title="History"
+            description="Campaigns sent, replies and opt-out changes"
+            actions={
+              <Link
+                href={`/company/marketing/analytics/journey/${contact.id}`}
+                className="text-[12px] font-semibold text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary"
+              >
+                Full journey
+              </Link>
+            }
+          >
             {activities.length === 0 ? (
               <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">
                 Nothing logged yet.
               </p>
             ) : (
-              <div className="-mx-2.5">
+              <ol className="relative ml-1.5 space-y-4 border-l border-ovs-crm-border pl-5">
                 {activities.map((activity) => (
-                  <div key={activity.id} className="rounded-[14px] px-2.5 py-2.5">
-                    <p className="text-[13px] text-ovs-crm-text-primary">{activity.title}</p>
+                  <li key={activity.id} className="relative">
+                    <span
+                      className="absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-white"
+                      style={{ backgroundColor: EVENT_HUE[activity.type] ?? '#8C9BB5' }}
+                      aria-hidden="true"
+                    />
+                    <p className="text-[13px] font-medium text-ovs-crm-text-primary">{activity.title}</p>
                     {activity.description && (
                       <p className="mt-0.5 text-[11.5px] leading-relaxed text-ovs-crm-text-secondary">
                         {activity.description}
                       </p>
                     )}
                     <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
-                      {[activity.user, formatDate(activity.timestamp)].filter(Boolean).join(' · ')}
+                      {[activity.user, formatDateTime(activity.timestamp)].filter(Boolean).join(' · ')}
                     </p>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ol>
             )}
           </CrmSection>
         </div>

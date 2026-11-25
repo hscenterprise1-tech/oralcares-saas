@@ -77,10 +77,14 @@ function Pill({
       onClick={onClick}
       aria-pressed={on}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-medium transition-colors',
+        /*
+         * White with a hairline when off: these sit inside a tinted group, and
+         * the old tinted-on-tinted pill vanished into it, leaving only a dot.
+         */
+        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors',
         on
-          ? 'bg-ovs-crm-ink text-white'
-          : 'bg-ovs-crm-surface-inset text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary'
+          ? 'border-ovs-crm-ink bg-ovs-crm-ink text-white'
+          : 'border-ovs-crm-border-soft bg-white text-ovs-crm-text-secondary hover:border-ovs-crm-border hover:text-ovs-crm-text-primary'
       )}
     >
       {hue && (
@@ -397,7 +401,8 @@ export default function AudienceBuilder({
 
           {/* ── Right: live count + save ─────────────────────────────────── */}
           <div className="lg:col-span-4">
-            <CrmCard step={2} className="sticky top-6">
+            {/* top-24 clears the 75px sticky header; top-6 slid the card underneath it. */}
+            <CrmCard step={2} className="sticky top-24">
               <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 Contacts currently match
               </p>
@@ -406,6 +411,9 @@ export default function AudienceBuilder({
                 size="hero"
                 className={cn('transition-opacity', isLoadingPreview && 'opacity-50')}
               />
+              <p className="mt-1 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
+                Opted-out and suppressed contacts are counted here but skipped when a campaign sends.
+              </p>
 
               {preview.contacts.length > 0 && (
                 <div className="mt-4 space-y-2 border-t border-ovs-crm-border pt-3.5">

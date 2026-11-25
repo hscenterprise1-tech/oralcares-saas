@@ -717,7 +717,8 @@ $companyRoutes = function () {
             Route::post('instagram/generate', [MarketingInstagramPostController::class, 'generate'])->name('instagram.generate');
             Route::put('instagram/{id}', [MarketingInstagramPostController::class, 'update'])->name('instagram.update');
             Route::post('instagram/{id}/approve', [MarketingInstagramPostController::class, 'approve'])->name('instagram.approve');
-            Route::post('instagram/{id}/reject', [MarketingInstagramPostController::class, 'reject'])->name('instagram.reject');
+            Route::post('instagram/{id}/retry', [MarketingInstagramPostController::class, 'retry'])->name('instagram.retry');
+            Route::post('instagram/{id}/reject',[MarketingInstagramPostController::class, 'reject'])->name('instagram.reject');
             Route::delete('instagram/{id}', [MarketingInstagramPostController::class, 'destroy'])->name('instagram.destroy');
 
             // Campaigns Management

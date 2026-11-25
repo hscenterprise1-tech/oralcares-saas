@@ -41,6 +41,8 @@ interface Metrics {
   sending: number;
   completed: number;
   drafts: number;
+  scheduled: number;
+  stopped: number;
 }
 
 interface PaginatedData<T> {
@@ -112,8 +114,10 @@ export default function CampaignsDirectory({ campaigns, metrics, filters }: Inde
    */
   const lifecycle = [
     { key: 'draft', label: 'Draft', count: metrics.drafts, hue: '#C9CDD6', caption: 'Not sent to anyone yet' },
+    { key: 'scheduled', label: 'Scheduled', count: metrics.scheduled, hue: '#7C6FE0', caption: 'Waiting for their send time' },
     { key: 'sending', label: 'Sending', count: metrics.sending, hue: '#E0B21E', caption: 'Going out right now' },
     { key: 'completed', label: 'Completed', count: metrics.completed, hue: '#2FA96B', caption: 'Finished sending' },
+    { key: 'stopped', label: 'Stopped', count: metrics.stopped, hue: '#EF5B39', caption: 'Cancelled, failed or paused' },
   ];
 
   const openCampaign = (id: number) => router.visit(`/company/marketing/campaigns/${id}`);
@@ -147,7 +151,7 @@ export default function CampaignsDirectory({ campaigns, metrics, filters }: Inde
       />
 
       {/* ═══ Where every campaign stands ════════════════════════════════ */}
-      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
         {lifecycle.map((stage, index) => {
           const on = status === stage.key;
 

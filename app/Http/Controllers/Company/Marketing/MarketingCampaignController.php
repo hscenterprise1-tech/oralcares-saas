@@ -22,6 +22,15 @@ use Inertia\Response;
 
 class MarketingCampaignController extends Controller
 {
+    /** The campaign list's status cards, and the statuses each one stands for. */
+    protected const STATUS_GROUPS = [
+        'draft' => ['draft'],
+        'scheduled' => ['scheduled'],
+        'sending' => ['sending', 'preparing'],
+        'completed' => ['completed'],
+        'stopped' => ['cancelled', 'failed', 'paused'],
+    ];
+
     public function __construct(
         protected AudienceQueryService $audienceQueryService,
         protected CampaignAnalyticsService $campaignAnalyticsService
@@ -63,17 +72,33 @@ class MarketingCampaignController extends Controller
             ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
             ->with(['whatsappAccount', 'audience', 'template'])
             ->when($search, fn ($q) => $q->where('name', 'like', "%{$search}%"))
-            ->when($status, fn ($q) => $q->where('status', $status))
+            ->when($status, fn ($q) => $q->whereIn('status', self::STATUS_GROUPS[$status] ?? [$status]))
             ->latest();
 
         $campaigns = $query->paginate(15)->withQueryString();
 
-        // Calculate aggregate metrics across campaigns
+        /*
+         * One grouped query, folded into the same groups the cards filter by, so
+         * every card's number is exactly what clicking it lists — and the five
+         * cards add up to the total. "Sending" includes campaigns still being
+         * prepared; "Stopped" holds the ones that will not send (cancelled,
+         * failed, paused), which no card counted before.
+         */
+        $byStatus = MarketingCampaign::query()
+            ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $inGroup = fn (string $group) => (int) collect(self::STATUS_GROUPS[$group])->sum(fn ($s) => (int) ($byStatus[$s] ?? 0));
+
         $metrics = [
-            'total' => MarketingCampaign::query()->when($orgId, fn ($q) => $q->where('organization_id', $orgId))->count(),
-            'sending' => MarketingCampaign::query()->when($orgId, fn ($q) => $q->where('organization_id', $orgId))->whereIn('status', ['sending', 'preparing'])->count(),
-            'completed' => MarketingCampaign::query()->when($orgId, fn ($q) => $q->where('organization_id', $orgId))->where('status', 'completed')->count(),
-            'drafts' => MarketingCampaign::query()->when($orgId, fn ($q) => $q->where('organization_id', $orgId))->where('status', 'draft')->count(),
+            'total' => (int) $byStatus->sum(),
+            'drafts' => $inGroup('draft'),
+            'scheduled' => $inGroup('scheduled'),
+            'sending' => $inGroup('sending'),
+            'completed' => $inGroup('completed'),
+            'stopped' => $inGroup('stopped'),
         ];
 
         return Inertia::render('Company/Marketing/Campaigns/Index', [

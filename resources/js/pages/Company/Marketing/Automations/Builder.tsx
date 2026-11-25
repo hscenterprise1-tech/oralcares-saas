@@ -92,6 +92,18 @@ const CONDITION_OPERATORS = [
   { value: 'less_than', label: 'less than' },
 ];
 
+/** The colour each kind of step wears. */
+const STEP_HUE: Record<string, string> = {
+  condition: '#7C6FE0',
+  delay: '#E0B21E',
+  send_template: '#2FA96B',
+  create_task: '#2F6BE4',
+  create_lead: '#F59245',
+  handover_to_human: '#2AA79B',
+  add_tag: '#C25A8A',
+  suppress_contact: '#EF5B39',
+};
+
 const STEP_ADD_OPTIONS: { type: string; label: string }[] = [
   { type: 'delay', label: 'Delay' },
   { type: 'condition', label: 'Condition' },
@@ -110,23 +122,21 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
   const [description, setDescription] = useState(automation?.description || '');
   const [triggerType, setTriggerType] = useState(automation?.trigger_type || 'whatsapp.reply_received');
   const [steps, setSteps] = useState<StepItem[]>(
+    /*
+     * No pre-filled condition. The starter used to open with "Lead: Status is
+     * new", but a contact who writes back often has no lead yet, so that rule
+     * made a freshly switched-on automation quietly stop for exactly the people
+     * it was meant for. Conditions are one click away when somebody wants one.
+     */
     automation?.definition?.steps || [
       {
         id: 'step_1',
-        type: 'condition',
-        conditions: {
-          match: 'all',
-          rules: [{ field: 'lead.status', operator: 'is', value: 'new' }],
-        },
-      },
-      {
-        id: 'step_2',
         type: 'delay',
         duration: 30,
         unit: 'minutes',
       },
       {
-        id: 'step_3',
+        id: 'step_2',
         type: 'create_task',
         title: 'Follow up with WhatsApp lead',
       },
@@ -369,16 +379,24 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[11.5px] tabular-nums text-ovs-crm-text-secondary">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[11.5px] font-semibold tabular-nums text-ovs-crm-text-secondary">
                         {idx + 1}
                       </span>
                       {(() => {
                         const StepIcon = STEP_ICON[step.type];
+                        const hue = STEP_HUE[step.type] ?? '#565F73';
+
+                        /* A tinted chip per kind of step, so a long automation reads at a glance. */
                         return StepIcon ? (
-                          <StepIcon className="h-3.5 w-3.5 shrink-0 text-ovs-crm-text-secondary" aria-hidden="true" />
+                          <span
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                            style={{ backgroundColor: `${hue}1F`, color: hue }}
+                          >
+                            <StepIcon className="h-4 w-4" aria-hidden="true" />
+                          </span>
                         ) : null;
                       })()}
-                      <p className="text-[13px] font-medium text-ovs-crm-text-primary">{stepLabel(step.type)}</p>
+                      <p className="text-[13px] font-semibold text-ovs-crm-text-primary">{stepLabel(step.type)}</p>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">
@@ -501,6 +519,13 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
                   {step.type === 'create_lead' && (
                     <p className="mt-2 text-[11.5px] text-ovs-crm-text-muted">
                       Creates a CRM lead from this conversation's contact, assigned to whoever the conversation is assigned to.
+                    </p>
+                  )}
+
+                  {step.type === 'handover_to_human' && (
+                    <p className="mt-2 text-[11.5px] text-ovs-crm-text-muted">
+                      Gives the conversation to a person and notifies them. It goes to whoever already owns this contact's lead, then to
+                      you as the author, then to an admin. A conversation someone is already handling stays with them.
                     </p>
                   )}
 

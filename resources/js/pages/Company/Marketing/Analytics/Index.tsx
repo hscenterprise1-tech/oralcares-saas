@@ -154,8 +154,16 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
    * the only thing anyone reads a funnel for.
    */
   const funnelMax = Math.max(...funnel.stages.map((s) => s.count), 1);
+  /*
+   * A stage can only "lose" people it was handed. Once a stage is empty, every
+   * stage after it is trivially 100% — "Won Customers: 100% leave here" under
+   * a stage of zero — which is arithmetic, not insight, and it swamped the one
+   * real drop-off. So drop-off is read only where the stage before had people.
+   */
+  const cameFromSomeone = (index: number) => index > 0 && funnel.stages[index - 1].count > 0;
   const worstDrop = funnel.stages.reduce(
-    (worst, stage) => (stage.drop_off_rate > (worst?.drop_off_rate ?? -1) ? stage : worst),
+    (worst, stage, index) =>
+      cameFromSomeone(index) && stage.drop_off_rate > (worst?.drop_off_rate ?? -1) ? stage : worst,
     null as FunnelStage | null
   );
 
@@ -371,6 +379,10 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
               <option value="last_30_days">Last 30 days</option>
               <option value="last_90_days">Last 90 days</option>
               <option value="all_time">All time</option>
+              {/* A date range from a link or export has no option of its own; without this the select rendered blank. */}
+              {!['last_7_days', 'last_30_days', 'last_90_days', 'all_time'].includes(filter.period) && (
+                <option value={filter.period}>Custom range</option>
+              )}
             </CrmSelect>
             <CrmButton
               icon={Download}
@@ -407,7 +419,7 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
               <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                The funnel
+                The funnel · leads produced
               </p>
               <CrmValue value={kpis.crm_leads.value} size="hero" />
               <p className="mt-2 text-[11.5px] text-ovs-crm-text-muted">
@@ -430,7 +442,7 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
                       aria-hidden="true"
                     />
                     {stage.label}
-                    {stage.drop_off_rate > 0 && (
+                    {stage.drop_off_rate > 0 && cameFromSomeone(index) && (
                       <span className="text-[11.5px] text-ovs-crm-text-muted">
                         {Math.round(stage.drop_off_rate)}% leave here
                       </span>

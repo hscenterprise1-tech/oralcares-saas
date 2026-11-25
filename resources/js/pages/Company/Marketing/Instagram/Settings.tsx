@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, useForm, Link, router } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
+import { SettingsTabs } from '../Settings/SettingsTabs';
 import {
   CrmPageHead,
   CrmSection,
@@ -104,7 +105,7 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
   return (
     <MarketingShell title="Instagram">
       <CrmPageHead
-        eyebrow="Marketing"
+        eyebrow="Marketing · Settings"
         title="Instagram"
         actions={
           <>
@@ -117,6 +118,8 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
           </>
         }
       />
+
+      <SettingsTabs active="instagram" />
 
       {/*
         * The three things this page configures are genuinely independent —
@@ -136,7 +139,7 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
             </CrmStatusPill>
           }
         >
-          <form onSubmit={handleSaveAccount}>
+          <form onSubmit={handleSaveAccount} className="space-y-4">
             <CrmFormField
               label="Instagram Business account ID"
               error={accountForm.errors.instagram_business_account_id}
@@ -190,7 +193,7 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
               type="submit"
               icon={CheckCircle2}
               loading={accountForm.processing}
-              className="mt-2"
+              className="mt-1"
             >
               Save connection
             </CrmButton>
@@ -208,7 +211,7 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
               </CrmStatusPill>
             }
           >
-            <form onSubmit={handleSaveAi}>
+            <form onSubmit={handleSaveAi} className="space-y-4">
               <CrmFormField
                 label="OpenAI API key"
                 hint={
@@ -246,7 +249,7 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
                 type="submit"
                 icon={CheckCircle2}
                 loading={aiForm.processing}
-                className="mt-2"
+                className="mt-1"
               >
                 Save AI settings
               </CrmButton>
@@ -258,8 +261,8 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
             title="How many drafts to keep ready"
             description="The AI picks its own topics to keep the buffer full. You still approve every post before it goes out."
           >
-            <form onSubmit={handleSaveAutomation}>
-              <div className="mb-3 rounded-[18px] bg-ovs-crm-surface-inset p-4">
+            <form onSubmit={handleSaveAutomation} className="space-y-4">
+              <div className="rounded-[18px] bg-ovs-crm-surface-inset p-4">
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
@@ -298,7 +301,7 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
                 type="submit"
                 icon={CheckCircle2}
                 loading={automationForm.processing}
-                className="mt-2"
+                className="mt-1"
               >
                 Save buffer settings
               </CrmButton>

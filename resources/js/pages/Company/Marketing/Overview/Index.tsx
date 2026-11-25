@@ -463,8 +463,8 @@ export default function MarketingOverviewIndex({
             className="lg:col-span-4"
             eyebrow="Needs attention"
             timestamp={`${urgentItem.level} priority`}
+            /* The title already carries the count; the badge repeated it ("1 post … 1 Pending"). */
             headline={urgentItem.title}
-            emphasis={urgentItem.badge}
             href={urgentItem.action_url}
             label={urgentItem.action_label}
           />
@@ -496,9 +496,18 @@ export default function MarketingOverviewIndex({
           />
 
           {activeCampaigns.length === 0 ? (
-            <p className="py-12 text-center text-[13px] text-ovs-crm-text-muted">
-              No campaigns are currently sending or scheduled.
-            </p>
+            <div className="flex flex-col items-center py-10 text-center">
+              <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-ovs-crm-surface-inset">
+                <Megaphone className="h-5 w-5 text-ovs-crm-text-muted" aria-hidden="true" />
+              </span>
+              <p className="text-[13px] text-ovs-crm-text-muted">No campaigns are currently sending or scheduled.</p>
+              <Link
+                href="/company/marketing/campaigns/create"
+                className="mt-3 inline-flex h-9 items-center rounded-full bg-ovs-crm-ink px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-ovs-crm-ink-soft"
+              >
+                New campaign
+              </Link>
+            </div>
           ) : (
             <div className="space-y-4">
               {activeCampaigns.map((camp) => (

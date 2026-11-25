@@ -300,7 +300,7 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
       count: s.won,
       hue: '#2FA96B',
       rate: r.win_rate,
-      of: s.won_value > 0 ? `of the leads it produced · ${inr(s.won_value, { compact: true })} a year` : 'of the leads it produced',
+      of: 'of the leads it produced',
     },
   ];
   const chainMax = Math.max(s.total, 1);
@@ -623,6 +623,18 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
                 </div>
               ))}
             </div>
+
+            {/* The end of the chain, in money: what the won deals this campaign produced are worth a year. */}
+            {s.won > 0 && (
+              <div className="mt-5 flex items-center justify-between gap-4 rounded-[18px] bg-[#2FA96B]/10 px-4 py-3">
+                <p className="text-[12.5px] font-medium text-ovs-crm-text-secondary">
+                  Won deals, per year
+                </p>
+                <p className="text-[20px] font-semibold tabular-nums tracking-[-0.02em] text-[#1F7A4C]">
+                  {s.won_value > 0 ? inr(s.won_value, { compact: true }) : 'No value entered'}
+                </p>
+              </div>
+            )}
           </CrmCard>
 
           {analytics.time_series.length > 1 && (
