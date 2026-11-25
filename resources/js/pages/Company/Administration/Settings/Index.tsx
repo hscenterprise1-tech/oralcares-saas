@@ -4,9 +4,13 @@ import { ArrowUpRight } from 'lucide-react';
 import { AdministrationShell, CrmPageHead, CrmSection, CrmDataState, CrmTabs } from '@/pages/Company/design';
 import { useNavAuthorization } from '@/hooks/useNavAuthorization';
 import { SETTINGS_SECTIONS, type SettingsLink, type SettingsTabKey } from './settingsSections';
+import { CompanyProfileForm, type CompanyProfile } from './CompanyProfileForm';
 
 interface SettingsIndexProps {
   tab?: string;
+  canEditCompany?: boolean;
+  company?: CompanyProfile | null;
+  timezones?: { value: string; label: string }[];
 }
 
 const TAB_IDS = SETTINGS_SECTIONS.map((section) => section.id);
@@ -24,7 +28,7 @@ function SettingsLinkRow({ link }: { link: SettingsLink }) {
           <p className="text-[13px] font-medium text-ovs-crm-text-primary">{link.label}</p>
           <p className="mt-0.5 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">{link.description}</p>
         </div>
-        <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-ovs-crm-text-muted">
+        <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-ovs-crm-text-muted">
           Not available
         </span>
       </div>
@@ -48,7 +52,7 @@ function SettingsLinkRow({ link }: { link: SettingsLink }) {
   );
 }
 
-export default function AdministrationSettingsIndex({ tab }: SettingsIndexProps) {
+export default function AdministrationSettingsIndex({ tab, canEditCompany = false, company = null, timezones = [] }: SettingsIndexProps) {
   const [activeTab, setActiveTab] = useState<SettingsTabKey>(isSettingsTab(tab) ? tab : 'general');
   const isAuthorized = useNavAuthorization();
 
@@ -59,7 +63,7 @@ export default function AdministrationSettingsIndex({ tab }: SettingsIndexProps)
   return (
     <AdministrationShell title="Settings">
       <CrmPageHead
-        eyebrow="Administration"
+        eyebrow="Admin"
         title="Settings"
         description="The one place to configure every module — WhatsApp, roles, leave policy and more — instead of hunting through each one for its own settings page."
       />
@@ -73,7 +77,9 @@ export default function AdministrationSettingsIndex({ tab }: SettingsIndexProps)
       </div>
 
       <CrmSection title={section.label} description={section.description}>
-        {visibleLinks.length > 0 ? (
+        {section.id === 'general' && canEditCompany && company ? (
+          <CompanyProfileForm company={company} timezones={timezones} />
+        ) : visibleLinks.length > 0 ? (
           <div className="space-y-2">
             {visibleLinks.map((link) => (
               <SettingsLinkRow key={link.id} link={link} />
@@ -90,8 +96,8 @@ export default function AdministrationSettingsIndex({ tab }: SettingsIndexProps)
           <CrmDataState
             kind="empty"
             compact
-            title="Not yet configurable"
-            description="No settings exist for this area yet."
+            title={section.id === 'general' ? 'Company profile is managed by an administrator' : 'Not yet configurable'}
+            description={section.id === 'general' ? 'Ask someone with settings access to change the company name, GSTIN or bank details.' : 'No settings exist for this area yet.'}
           />
         )}
       </CrmSection>
