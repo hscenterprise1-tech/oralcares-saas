@@ -12,6 +12,7 @@ use App\Models\CompanySubscription;
 use App\Models\CompanySubscriptionAddon;
 use App\Services\CustomerSuccess\SubscriptionActionService;
 use App\Support\CrmScope;
+use App\Support\Specialty\PlanSpecialty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -57,6 +58,22 @@ class SubscriptionActionController extends Controller
         ]);
 
         $plan = CompanyPlan::findOrFail($validated['company_plan_id']);
+
+        /* A Dental customer is not moved onto the Physio package, nor the reverse; a general package fits either. */
+        $specialty = app(PlanSpecialty::class);
+
+        if (! $specialty->fitsPlan($plan, $subscription->plan)) {
+            throw ValidationException::withMessages([
+                'company_plan_id' => sprintf(
+                    '"%s" is a %s package; this account is on "%s" (%s). Choose a %s or a general package.',
+                    $plan->name,
+                    $specialty->label($plan) ?? 'general',
+                    $subscription->plan?->name,
+                    $specialty->label($subscription->plan) ?? 'general',
+                    $specialty->label($subscription->plan) ?? 'matching'
+                ),
+            ]);
+        }
 
         return $this->run(
             fn () => $this->actions->changePlan($subscription, $plan, $request->user(), [
@@ -164,6 +181,12 @@ class SubscriptionActionController extends Controller
         $plan = isset($validated['company_plan_id'])
             ? CompanyPlan::findOrFail($validated['company_plan_id'])
             : null;
+
+        if ($plan && ! app(PlanSpecialty::class)->fitsPlan($plan, $subscription->plan)) {
+            throw ValidationException::withMessages([
+                'company_plan_id' => "\"{$plan->name}\" is a different specialty from this account's package; a renewal keeps the product the customer bought.",
+            ]);
+        }
 
         return $this->run(
             fn () => $this->actions->renew($subscription, (int) $validated['months'], $request->user(), [

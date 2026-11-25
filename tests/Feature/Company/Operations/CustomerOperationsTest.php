@@ -371,3 +371,26 @@ it('offers no way to alter a delivery record', function () {
 
     expect($routes->all())->toBe(['GET', 'HEAD']);
 });
+
+it('keeps a clinic\'s patient records out of the company audit trail', function () {
+    foreach (['App\Models\PatientTimelineEvent', 'App\Models\ClinicalEncounter', 'App\Models\Prescription'] as $clinical) {
+        DB::table('activities')->insert([
+            'subject_type' => $clinical, 'subject_id' => 1, 'user_id' => $this->admin->id,
+            'type' => 'record_created', 'description' => 'record_created',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+    DB::table('activities')->insert([
+        'subject_type' => 'lead', 'subject_id' => 1, 'user_id' => $this->admin->id,
+        'type' => 'system_update', 'description' => 'Deal moved to Won.',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    $this->actingAs($this->reader)
+        ->get(route('company.audit.index'))
+        ->assertInertia(fn ($page) => $page
+            ->has('entries', 1)
+            ->where('entries.0.description', 'Deal moved to Won.')
+            ->where('totals.activities', 1)
+            ->where('facets.subjects', fn ($subjects) => collect($subjects)->every(fn ($subject) => ! str_contains($subject, 'Patient') && ! str_contains($subject, 'Clinical'))));
+});

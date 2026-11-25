@@ -138,7 +138,20 @@ interface Props {
 export default function UsageWorkspace({ rows, paginator, filters, summary, owners = [] }: Props) {
   const [dealModalRow, setDealModalRow] = useState<Row | null>(null);
   const [dealType, setDealType] = useState<'expansion' | 'renewal'>('expansion');
-  const [expectedArr, setExpectedArr] = useState<string>('240000');
+  const [expectedArr, setExpectedArr] = useState<string>('');
+  const [dealError, setDealError] = useState<string | null>(null);
+
+  /*
+   * What a deal of this kind is worth is worked out from the account itself:
+   * an expansion is the yearly difference to the next package that fits what
+   * it already uses, a renewal is a year of what it already pays. When that
+   * cannot be worked out the box starts empty and the rep types the figure,
+   * rather than every deal starting at a number made up for the purpose.
+   */
+  const suggestedValue = (row: Row, type: 'expansion' | 'renewal'): string => {
+    const value = type === 'expansion' ? row.potential_arr_upsell : (row.mrr ?? 0) * 12;
+    return value > 0 ? String(Math.round(value)) : '';
+  };
   const [dealNotes, setDealNotes] = useState<string>('');
   const [isSubmittingDeal, setIsSubmittingDeal] = useState<boolean>(false);
 
@@ -163,12 +176,19 @@ export default function UsageWorkspace({ rows, paginator, filters, summary, owne
     e.preventDefault();
     if (!dealModalRow) return;
 
+    const value = parseFloat(expectedArr);
+    if (!(value > 0)) {
+      setDealError('Enter what this deal is expected to be worth a year.');
+      return;
+    }
+    setDealError(null);
+
     setIsSubmittingDeal(true);
     router.post(
       `/company/customer-success/accounts/${dealModalRow.organization_id}/create-deal`,
       {
         deal_type: dealType,
-        expected_revenue: parseFloat(expectedArr) || (dealType === 'expansion' ? 240000 : 50000),
+        expected_revenue: value,
         notes: dealNotes,
       },
       {
@@ -187,7 +207,8 @@ export default function UsageWorkspace({ rows, paginator, filters, summary, owne
   const openDealModal = (row: Row, type: 'expansion' | 'renewal' = 'expansion') => {
     setDealModalRow(row);
     setDealType(type);
-    setExpectedArr(type === 'expansion' ? '240000' : '60000');
+    setExpectedArr(suggestedValue(row, type));
+    setDealError(null);
     setDealNotes(
       type === 'expansion'
         ? `Capacity expansion deal for ${row.account}. Seat utilization at ${row.seat_utilization_pct ?? 0}%, branches at ${row.branch_utilization_pct ?? 0}%.`
@@ -224,10 +245,10 @@ export default function UsageWorkspace({ rows, paginator, filters, summary, owne
      * description line's job.
      */
     <LifecycleShell title="Usage">
-      <Head title="Usage | Customer Success" />
+      <Head title="Usage — OralCares" />
 
       <CrmPageHead
-        eyebrow="Customer success"
+        eyebrow="Customers"
         title="Usage"
         description="What each account is consuming against what it bought — and who is at or over capacity."
         stats={
@@ -288,7 +309,7 @@ export default function UsageWorkspace({ rows, paginator, filters, summary, owne
               <span>{tab.label}</span>
               {tab.count !== undefined && (
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10.5px] font-semibold tabular-nums ${
+                  className={`rounded-full px-1.5 py-0.2 text-[11px] font-semibold tabular-nums ${
                     tab.tone === 'bad'
                       ? 'bg-ovs-crm-danger-soft text-ovs-crm-danger-text'
                       : tab.tone === 'warn'
@@ -651,7 +672,7 @@ export default function UsageWorkspace({ rows, paginator, filters, summary, owne
                     onChange={(e) => {
                       const t = e.target.value as 'expansion' | 'renewal';
                       setDealType(t);
-                      setExpectedArr(t === 'expansion' ? '240000' : '60000');
+                      if (dealModalRow) setExpectedArr(suggestedValue(dealModalRow, t));
                     }}
                   >
                     <option value="expansion">Capacity Expansion (+ARR)</option>
@@ -661,7 +682,7 @@ export default function UsageWorkspace({ rows, paginator, filters, summary, owne
               </div>
 
               <div>
-                <CrmFormField label="Expected ARR (₹)">
+                <CrmFormField label="Expected ARR (₹)" error={dealError ?? undefined}>
                   <CrmInput
                     type="number"
                     step="1000"

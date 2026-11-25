@@ -198,7 +198,14 @@ class FinanceWorkspaceService
     protected function recentCollections(int $limit = 6): array
     {
         return CommercialPayment::query()
-            ->with(['clinic:id,name', 'commercialInvoice:id,invoice_number,status'])
+            /*
+             * The clinic is read without its tenant scope. This is the company's
+             * own book, across every customer, and the scope hid the name of
+             * every clinic that was not the signed-in user's own — so each
+             * payment read "Unattributed" beside an invoice number that plainly
+             * belonged to somebody.
+             */
+            ->with(['clinic' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'name'), 'commercialInvoice:id,invoice_number,status'])
             ->latest('paid_at')
             ->limit($limit)
             ->get()

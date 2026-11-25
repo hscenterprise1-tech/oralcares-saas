@@ -286,6 +286,8 @@ export default function FinanceOverview({
 }: Props) {
   const [view, setView] = React.useState<'movement' | 'recurring'>('movement');
 
+  /* Nothing came in and nothing went out: that is no movement, not a positive one. */
+  const idle = movement.money_in === 0 && movement.money_out === 0;
   const positive = movement.net_movement >= 0;
   const snapshotMonths = trend.filter((point) => point.mrr !== null).length;
   const hasMovement = trend.some((point) => point.collected > 0 || point.money_out > 0);
@@ -297,14 +299,14 @@ export default function FinanceOverview({
 
   return (
     <FinanceShell title="Finance Overview">
-      <Head title="Finance Command Center | Money in, money out" />
+      <Head title="Finance — OralCares" />
 
       {/* ═══ MASTHEAD ════════════════════════════════════════════════════════ */}
       <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-0 shrink-0">
-          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Finance</p>
-          <h1 className="whitespace-nowrap text-[36px] font-bold leading-[1.04] tracking-[-0.035em] text-ovs-crm-text-primary sm:text-[42px]">
-            Command Center
+        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Finance</p>
+          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
+            Revenue overview
           </h1>
           <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
             The company&apos;s own book, across every customer · {movement.period}
@@ -366,11 +368,11 @@ export default function FinanceOverview({
             label="Net movement"
             value={movement.net_movement}
             signed
-            hint={positive ? 'More came in than went out' : 'More went out than came in'}
+            hint={idle ? 'Nothing moved this month' : positive ? 'More came in than went out' : 'More went out than came in'}
             spark={trend.map((point) => point.net)}
             color={positive ? HUE.blue : HUE.coral}
             chip={
-              <CrmStatusPill tone={positive ? 'good' : 'bad'}>{positive ? 'Positive' : 'Negative'}</CrmStatusPill>
+              <CrmStatusPill tone={idle ? 'neutral' : positive ? 'good' : 'bad'}>{idle ? 'No movement' : positive ? 'Positive' : 'Negative'}</CrmStatusPill>
             }
           />
           <MoneyCard
@@ -401,11 +403,13 @@ export default function FinanceOverview({
           timestamp={movement.period}
           tone={positive ? 'calm' : 'urgent'}
           headline={
-            positive
-              ? 'More money came in than went out this month.'
-              : 'More money went out than came in this month.'
+            idle
+              ? 'No money moved in or out this month.'
+              : positive
+                ? 'More money came in than went out this month.'
+                : 'More money went out than came in this month.'
           }
-          emphasis={`${positive ? '+' : ''}${inr(movement.net_movement)}`}
+          emphasis={idle ? undefined : `${positive ? '+' : ''}${inr(movement.net_movement)}`}
           href={can.viewExpenses ? '/company/finance/expenses' : '/company/finance/revenue'}
           label={can.viewExpenses ? 'Review outgoings' : 'Open revenue'}
         />
@@ -748,11 +752,11 @@ export default function FinanceOverview({
 
           <div className="mb-4 flex flex-wrap items-end gap-x-8 gap-y-3">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Paid to date</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Paid to date</p>
               <CrmValue value={compact(payroll.paid_lifetime)} size="minor" className="mt-1" />
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Awaiting</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Awaiting</p>
               <CrmValue value={compact(payroll.awaiting_payment)} size="minor" className="mt-1" />
             </div>
           </div>
@@ -793,7 +797,7 @@ export default function FinanceOverview({
 
           <div className="mb-4 grid grid-cols-2 gap-3">
             <div className="rounded-[18px] bg-ovs-crm-surface-inset px-3.5 py-3">
-              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Invoiced</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Invoiced</p>
               <p className="mt-1 text-[16px] font-semibold tabular-nums text-ovs-crm-text-primary">
                 {compact(invoices.invoiced)}
               </p>
@@ -802,7 +806,7 @@ export default function FinanceOverview({
               </p>
             </div>
             <div className="rounded-[18px] bg-ovs-crm-surface-inset px-3.5 py-3">
-              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Collected</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Collected</p>
               <p className="mt-1 text-[16px] font-semibold tabular-nums text-ovs-crm-text-primary">
                 {compact(invoices.collected)}
               </p>

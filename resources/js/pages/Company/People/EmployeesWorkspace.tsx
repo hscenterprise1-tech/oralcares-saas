@@ -83,8 +83,9 @@ export default function EmployeesWorkspace({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [employeeCode, setEmployeeCode] = useState(`EMP-${Math.floor(1000 + Math.random() * 9000)}`);
-  const [designation, setDesignation] = useState('Software Engineer');
-  const [departmentId, setDepartmentId] = useState<number>(departments[0]?.id ?? 1);
+  const [designation, setDesignation] = useState('');
+  const [departmentId, setDepartmentId] = useState<number>(departments[0]?.id ?? 0);
+  const [formErrors, setFormErrors] = useState<string[]>([]);
   const [employmentStatus, setEmploymentStatus] = useState('active');
   const [joiningDate, setJoiningDate] = useState(new Date().toISOString().split('T')[0]);
 
@@ -106,11 +107,20 @@ export default function EmployeesWorkspace({
     clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => apply({ search: value }), 300);
   };
+  React.useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('create') === '1') {
+      setShowAddModal(true);
+      /* After Inertia has written its own history entry, or it puts the parameter straight back. */
+      window.setTimeout(() => window.history.replaceState(window.history.state, '', window.location.pathname), 300);
+    }
+  }, []);
+
   React.useEffect(() => () => clearTimeout(searchTimer.current), []);
 
   const submitAddEmployee = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setFormErrors([]);
     router.post(
       '/company/people/employees',
       {
@@ -129,9 +139,11 @@ export default function EmployeesWorkspace({
           setSubmitting(false);
           setName('');
           setEmail('');
+          setDesignation('');
           setEmployeeCode(`EMP-${Math.floor(1000 + Math.random() * 9000)}`);
         },
-        onError: () => {
+        onError: (errors) => {
+          setFormErrors(Object.values(errors));
           setSubmitting(false);
         },
       }
@@ -364,6 +376,12 @@ export default function EmployeesWorkspace({
               />
             </div>
           </div>
+
+          {formErrors.length > 0 && (
+            <p className="rounded-2xl bg-red-50 px-4 py-3 text-[13px] font-medium text-red-700" role="alert">
+              {formErrors.join(' ')}
+            </p>
+          )}
         </form>
       </CrmModal>
     </PeopleShell>

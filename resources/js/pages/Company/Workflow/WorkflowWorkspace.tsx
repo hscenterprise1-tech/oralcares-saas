@@ -163,12 +163,12 @@ export default function WorkflowWorkspace({
 
   return (
     <AdministrationShell title="Workflows">
-      <Head title="Workflow administration | Company" />
+      <Head title="Workflow administration — OralCares" />
 
       <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
         <div className="min-w-0">
-          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Company</p>
-          <h1 className="whitespace-nowrap text-[36px] font-bold leading-[1.04] tracking-[-0.035em] text-ovs-crm-text-primary sm:text-[42px]">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Admin</p>
+          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
             Workflows
           </h1>
           <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
@@ -305,7 +305,7 @@ export default function WorkflowWorkspace({
                       { label: 'Runs', value: definition.runs_total, icon: Play },
                     ].map((cell) => (
                       <div key={cell.label}>
-                        <dt className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
+                        <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
                           {cell.label}
                         </dt>
                         <dd className="mt-0.5 text-[16px] font-semibold tabular-nums text-ovs-crm-text-primary">

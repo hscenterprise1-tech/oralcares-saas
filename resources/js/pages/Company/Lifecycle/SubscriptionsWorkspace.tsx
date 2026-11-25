@@ -411,10 +411,10 @@ export default function SubscriptionsWorkspace({
 
   return (
     <LifecycleShell title="Subscriptions">
-      <Head title="Subscriptions | Customer Success" />
+      <Head title="Subscriptions — OralCares" />
 
       <CrmPageHead
-        eyebrow="Customer success"
+        eyebrow="Customers"
         title="Subscriptions"
         description="The contract, plan and entitlement ledger for every customer account."
         stats={

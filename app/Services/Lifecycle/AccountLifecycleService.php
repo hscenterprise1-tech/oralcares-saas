@@ -15,6 +15,7 @@ use App\Models\SubscriptionEvent;
 use App\Models\Trial;
 use App\Models\User;
 use App\Services\CommercialEntitlementService;
+use App\Services\CRM\UpsellEstimator;
 use App\Services\Finance\MrrService;
 use App\Services\Provisioning\EntitlementResolver;
 use App\SubscriptionStatus;
@@ -48,6 +49,7 @@ class AccountLifecycleService
         protected MrrService $mrr,
         protected CommercialEntitlementService $entitlements,
         protected EntitlementResolver $resolver,
+        protected UpsellEstimator $upsell,
     ) {}
 
     /** How close a subscription is to its end date, in days. Null when open-ended. */
@@ -593,9 +595,8 @@ class AccountLifecycleService
                         ? (int) $activeSub->max_doctors
                         : null;
 
-                    $planName = $snapshot->relationLoaded('plan') && $snapshot->plan
-                        ? $snapshot->plan->name
-                        : null;
+                    $currentPlan = $snapshot->relationLoaded('plan') ? $snapshot->plan : null;
+                    $planName = $currentPlan?->name;
 
                     $mrr = $snapshot->mrr !== null ? (float) $snapshot->mrr : null;
                     $daysToExpiry = $snapshot->days_to_expiry;
@@ -623,7 +624,8 @@ class AccountLifecycleService
                         ->latest('id')
                         ->first();
 
-                    $planName = $activeSub?->plan?->name;
+                    $currentPlan = $activeSub?->plan;
+                    $planName = $currentPlan?->name;
                     $mrr = $activeSub?->mrr !== null ? (float) $activeSub->mrr : null;
                     $daysToExpiry = $activeSub ? $this->daysToExpiry($activeSub) : null;
                     $endsAt = $activeSub?->ends_at?->format('Y-m-d');
@@ -652,8 +654,14 @@ class AccountLifecycleService
                 $nearBranchLimit = $branch !== null && $branch >= 90;
                 $overBranchLimit = $purchasedBranches > 0 && $activeBranches > $purchasedBranches;
 
-                $overCapacity = $overSeatLimit || $overBranchLimit || ($seat !== null && $seat >= 100) || ($branch !== null && $branch >= 100);
-                $nearCapacity = ($seat !== null && $seat >= 80 && $seat < 100) || ($branch !== null && $branch >= 80 && $branch < 100);
+                /*
+                 * Over means more used than bought. An account using exactly what
+                 * it bought is at its limit — a reason to talk about expanding —
+                 * but it is not over, and calling it that put every one-branch
+                 * clinic with its one branch in the "Over capacity" count.
+                 */
+                $overCapacity = $overSeatLimit || $overBranchLimit || ($seat !== null && $seat > 100) || ($branch !== null && $branch > 100);
+                $nearCapacity = ! $overCapacity && (($seat !== null && $seat >= 80) || ($branch !== null && $branch >= 80));
 
                 return [
                     'organization_id' => $organization->id,
@@ -683,7 +691,7 @@ class AccountLifecycleService
                     'over_capacity' => $overCapacity,
                     'near_capacity' => $nearCapacity,
                     'expansion_opportunity' => $hasExpansionOpportunity,
-                    'potential_arr_upsell' => $hasExpansionOpportunity ? 240000.00 : 0.00,
+                    'potential_arr_upsell' => $hasExpansionOpportunity ? ($this->upsell->annualUpsell($currentPlan, $usedSeats, $activeBranches) ?? 0.0) : 0.0,
                     'health_score' => $healthScore,
                     'churn_risk' => $churnRisk,
                     'renewal_probability' => $renewalProbability,

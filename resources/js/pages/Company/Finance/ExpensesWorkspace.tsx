@@ -160,6 +160,14 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can }: 
     clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => apply({ search: value }), 300);
   };
+  React.useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('create') === '1') {
+      setAddModalOpen(true);
+      /* After Inertia has written its own history entry, or it puts the parameter straight back. */
+      window.setTimeout(() => window.history.replaceState(window.history.state, '', window.location.pathname), 300);
+    }
+  }, []);
+
   React.useEffect(() => () => clearTimeout(searchTimer.current), []);
 
   const handleSubmit = (e: React.FormEvent) => {

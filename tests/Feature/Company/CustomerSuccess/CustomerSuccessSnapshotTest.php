@@ -310,3 +310,26 @@ it('refreshes snapshots via the artisan command cs:snapshots:refresh', function 
     $this->artisan('cs:snapshots:refresh', ['--chunk' => 5])
         ->assertSuccessful();
 });
+
+it('counts recurring revenue only from a running subscription, never an expired one', function () {
+    $plan = CompanyPlan::factory()->create();
+
+    $lapsed = Organization::factory()->customer()->create(['name' => 'Lapsed Dental']);
+    CompanySubscription::factory()->create([
+        'organization_id' => $lapsed->id,
+        'company_plan_id' => $plan->id,
+        'status' => SubscriptionStatus::Expired,
+        'mrr' => 13500,
+    ]);
+
+    $running = Organization::factory()->customer()->create(['name' => 'Running Dental']);
+    CompanySubscription::factory()->create([
+        'organization_id' => $running->id,
+        'company_plan_id' => $plan->id,
+        'status' => SubscriptionStatus::Active,
+        'mrr' => 25000,
+    ]);
+
+    expect($this->service->computeForOrganization($lapsed)['mrr'])->toBeNull()
+        ->and($this->service->computeForOrganization($running)['mrr'])->toBe(25000.0);
+});

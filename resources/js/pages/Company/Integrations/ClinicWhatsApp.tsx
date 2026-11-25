@@ -9,6 +9,8 @@ import {
   CrmFormField,
   CrmInput,
   CrmModal,
+  CrmPageHead,
+  CrmPageStat,
   CrmStatusPill,
   CrmTextarea,
   type CrmStatusTone,
@@ -117,14 +119,20 @@ export default function ClinicWhatsApp({ connections, requests, automations, web
 
   return (
     <AdministrationShell title="Clinic WhatsApp">
-      <Head title="Clinic WhatsApp | Company" />
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-[26px] font-semibold tracking-tight text-ovs-crm-ink">Clinic WhatsApp</h1>
-          <p className="max-w-2xl text-[13px] text-ovs-crm-text-secondary">The numbers clinics message their patients on. Clinics choose Common or their own number and which messages go out; OralCares sets up, activates and watches every number here. Patient messages never use the Marketing number.</p>
-        </div>
-        {can_manage && <CrmButton tone="primary" icon={Plus} onClick={() => setDraft(blank('company_shared'))}>Add common number</CrmButton>}
-      </div>
+      <Head title="Clinic WhatsApp — OralCares" />
+      <CrmPageHead
+        eyebrow="Admin"
+        title="Clinic WhatsApp"
+        description="The numbers clinics message their patients on. Clinics choose Common or their own number; OralCares sets up, activates and watches every number here. Patient messages never use the Marketing number."
+        stats={
+          <>
+            <CrmPageStat icon={MessageCircle} value={connections.length} caption="Numbers" />
+            <CrmPageStat icon={CheckCircle2} value={connections.filter((c) => c.status === 'active').length} caption="Active" />
+            <CrmPageStat icon={PauseCircle} value={requests.length} caption="Clinics waiting" />
+          </>
+        }
+        actions={can_manage ? <CrmButton tone="primary" icon={Plus} onClick={() => setDraft(blank('company_shared'))}>Add common number</CrmButton> : undefined}
+      />
 
       {errors.whatsapp && <p role="alert" className="mb-4 rounded-2xl bg-rose-50 px-4 py-3 text-[13px] text-rose-800">{errors.whatsapp}</p>}
 

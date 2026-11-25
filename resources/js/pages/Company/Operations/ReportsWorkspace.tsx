@@ -19,7 +19,7 @@ import {
   CrmFormField,
   CrmInput,
 } from '@/pages/Company/design';
-import { OperationsShell } from './components/OperationsShell';
+import { AdministrationShell } from '@/pages/Company/design';
 
 /**
  * Operations → Reports
@@ -132,15 +132,15 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
   const exportUrl = `/company/reports/export?from=${filters.from}&to=${filters.to}`;
 
   return (
-    <OperationsShell title="Reports">
-      <Head title="Reports | Customer Operations" />
+    <AdministrationShell title="Reports">
+      <Head title="Reports — OralCares" />
 
       <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
         <div className="min-w-0 max-w-full sm:shrink-0">
-          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Customer Operations
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+            Admin
           </p>
-          <h1 className="whitespace-nowrap text-[36px] font-bold leading-[1.04] tracking-[-0.035em] text-ovs-crm-text-primary sm:text-[42px]">
+          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
             Reports
           </h1>
           <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
@@ -404,6 +404,6 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
           derive them from, and an approximation would be worse than their absence.
         </p>
       </CrmCard>
-    </OperationsShell>
+    </AdministrationShell>
   );
 }

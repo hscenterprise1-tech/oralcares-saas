@@ -295,7 +295,7 @@ class CompanyReportService
         $active = CompanySubscription::query()->where('status', SubscriptionStatus::Active->value);
 
         return [
-            'accounts' => Organization::query()->count(),
+            'accounts' => Organization::customerAccounts()->count(),
             'active_subscriptions' => (clone $active)->count(),
             'new_subscriptions' => CompanySubscription::query()->whereBetween('starts_at', [$from, $to])->count(),
             'expiring_soon' => CompanySubscription::query()

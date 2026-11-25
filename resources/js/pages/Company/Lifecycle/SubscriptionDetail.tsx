@@ -99,11 +99,11 @@ export default function SubscriptionDetail({ subscription: sub, can }: Props) {
 
   return (
     <LifecycleShell title={sub.account ?? 'Subscription'}>
-      <Head title={`${sub.account ?? 'Subscription'} | Customer Success`} />
+      <Head title={`${sub.account ?? 'Subscription'} — OralCares`} />
 
       <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
         <div className="min-w-0">
-          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
             Subscription · SUB-{String(sub.id).padStart(4, '0')}
           </p>
           <h1 className="text-[32px] font-bold leading-[1.06] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[38px]">

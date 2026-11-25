@@ -320,10 +320,10 @@ export default function RenewalsIndex({
 
   return (
     <CustomerSuccessShell title="Renewals">
-      <Head title="Renewals | Customer Success" />
+      <Head title="Renewals — OralCares" />
 
       <CrmPageHead
-        eyebrow="Customer success"
+        eyebrow="Customers"
         title="Renewals"
         stats={headStats.length > 0 ? <>{headStats}</> : undefined}
       />
@@ -631,7 +631,7 @@ export default function RenewalsIndex({
             {/* Utilization & Capacity */}
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-ovs-crm-border bg-ovs-crm-surface-inset p-3">
-                <span className="text-[10.5px] font-semibold uppercase text-ovs-crm-text-muted">Seat Utilization</span>
+                <span className="text-[11px] font-semibold uppercase text-ovs-crm-text-muted">Seat Utilization</span>
                 <p className="mt-1 text-sm font-bold text-ovs-crm-text-primary">
                   {selectedRenewal.usedSeats ?? 0} / {selectedRenewal.purchasedSeats ?? 0} seats
                   {selectedRenewal.seatUtilizationPct != null && (
@@ -642,7 +642,7 @@ export default function RenewalsIndex({
                 </p>
               </div>
               <div className="rounded-xl border border-ovs-crm-border bg-ovs-crm-surface-inset p-3">
-                <span className="text-[10.5px] font-semibold uppercase text-ovs-crm-text-muted">Branch Utilization</span>
+                <span className="text-[11px] font-semibold uppercase text-ovs-crm-text-muted">Branch Utilization</span>
                 <p className="mt-1 text-sm font-bold text-ovs-crm-text-primary">
                   {selectedRenewal.activeBranches ?? 0} / {selectedRenewal.branchCount ?? 1} clinics
                   {selectedRenewal.branchUtilizationPct != null && (
@@ -657,14 +657,14 @@ export default function RenewalsIndex({
             {/* Account Manager & Contact */}
             <div className="grid grid-cols-2 gap-3 rounded-xl border border-ovs-crm-border bg-ovs-crm-surface-inset p-3">
               <div>
-                <span className="text-[10.5px] font-semibold uppercase text-ovs-crm-text-muted">Primary Contact</span>
+                <span className="text-[11px] font-semibold uppercase text-ovs-crm-text-muted">Primary Contact</span>
                 <p className="mt-0.5 font-medium text-ovs-crm-text-primary">{selectedRenewal.contactName}</p>
                 {selectedRenewal.contactEmail && (
                   <p className="text-[11px] text-ovs-crm-text-muted">{selectedRenewal.contactEmail}</p>
                 )}
               </div>
               <div>
-                <span className="text-[10.5px] font-semibold uppercase text-ovs-crm-text-muted">Account Manager</span>
+                <span className="text-[11px] font-semibold uppercase text-ovs-crm-text-muted">Account Manager</span>
                 <p className="mt-0.5 font-medium text-ovs-crm-text-primary">{selectedRenewal.accountManager?.name ?? 'Unassigned'}</p>
               </div>
             </div>

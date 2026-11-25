@@ -36,10 +36,10 @@ export default function TwoFactor({ enabled, required, enforced, pending, recove
 
   return (
     <AdministrationShell title="Security">
-      <Head title="Two-factor sign-in | Company" />
+      <Head title="Two-factor sign-in — OralCares" />
 
       <div className="mb-7">
-        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Your account</p>
+        <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Your account</p>
         <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[38px]">
           Two-factor sign-in
         </h1>

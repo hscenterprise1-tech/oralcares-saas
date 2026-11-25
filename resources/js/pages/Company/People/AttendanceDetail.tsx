@@ -136,10 +136,10 @@ export default function AttendanceDetail({ employee, summary, can }: Props) {
 
       <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
         <div className="min-w-0">
-          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
             Attendance · {employee.employee_code}
           </p>
-          <h1 className="text-[36px] font-bold leading-[1.04] tracking-[-0.035em] text-ovs-crm-text-primary sm:text-[42px]">
+          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
             {employee.name}
           </h1>
           <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
@@ -202,7 +202,7 @@ export default function AttendanceDetail({ employee, summary, can }: Props) {
 
         <div className="grid grid-cols-7 gap-1.5">
           {WEEK.map((letter, index) => (
-            <div key={index} className="pb-1 text-center text-[10px] font-bold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
+            <div key={index} className="pb-1 text-center text-[11px] font-bold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
               {letter}
             </div>
           ))}

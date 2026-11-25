@@ -65,7 +65,7 @@ const day = (iso: string | null) =>
 function LineList({ title, lines, total, totalLabel }: { title: string; lines: Line[]; total: number; totalLabel: string }) {
   return (
     <CrmCard className="px-5 py-4">
-      <h3 className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">{title}</h3>
+      <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">{title}</h3>
 
       <ul className="mt-3 space-y-2">
         {lines.length === 0 ? (
@@ -106,15 +106,15 @@ export default function Payslip({ period, entry, earnings, deductions }: Props) 
 
       <CrmCard className="flex flex-wrap items-center gap-x-8 gap-y-3 px-5 py-4">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Employee</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Employee</p>
           <p className="mt-0.5 text-[13px] tabular-nums text-ovs-crm-text-primary">{entry.employee_code}</p>
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Period</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Period</p>
           <p className="mt-0.5 text-[13px] text-ovs-crm-text-primary">{period.label}</p>
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Covering</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Covering</p>
           <p className="mt-0.5 text-[13px] text-ovs-crm-text-primary">
             {day(period.period_start)} – {day(period.period_end)}
           </p>

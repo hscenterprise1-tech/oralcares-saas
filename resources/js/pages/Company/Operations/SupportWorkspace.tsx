@@ -16,7 +16,7 @@ import {
   CrmPagination,
   type CrmStatusTone,
 } from '@/pages/Company/design';
-import { OperationsShell } from './components/OperationsShell';
+import { CustomerSuccessShell } from '@/pages/Company/CustomerSuccess/components/CustomerSuccessShell';
 
 /**
  * Operations → Support
@@ -153,15 +153,15 @@ export default function SupportWorkspace({
   };
 
   return (
-    <OperationsShell title="Support">
-      <Head title="Support | Customer Operations" />
+    <CustomerSuccessShell title="Support">
+      <Head title="Support — OralCares" />
 
       <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-0 shrink-0">
-          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Customer Operations
+        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+            Customers
           </p>
-          <h1 className="whitespace-nowrap text-[36px] font-bold leading-[1.04] tracking-[-0.035em] text-ovs-crm-text-primary sm:text-[42px]">
+          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
             Support
           </h1>
           <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
@@ -421,6 +421,6 @@ export default function SupportWorkspace({
           ))}
         </form>
       </CrmModal>
-    </OperationsShell>
+    </CustomerSuccessShell>
   );
 }

@@ -24,8 +24,20 @@ use Inertia\Response;
  */
 class AuditController extends Controller
 {
-    /** Subject types that belong to the Company side of the product. */
-    protected const COMPANY_SUBJECTS = ['lead', 'organization', 'contact', 'clinic', 'App\\Models\\Lead', 'App\\Models\\Organization'];
+    /**
+     * Subject types that belong to the Company side of the product.
+     *
+     * `activities` is one table for the whole platform, so without this the
+     * company's audit trail was mostly a clinic's patient records — timeline
+     * events, encounters, procedures, prescriptions — about 1,200 of 1,500 rows.
+     * That is clinical data the company has no business reading from here, and it
+     * buried the few hundred entries about deals and accounts this page is for.
+     */
+    protected const COMPANY_SUBJECTS = [
+        'lead', 'organization', 'contact', 'clinic',
+        'App\Models\Lead', 'App\Models\Organization', 'App\Models\Contact',
+        'App\Models\CompanyQuotation', 'App\Models\Demo', 'App\Models\Trial', 'App\Models\CompanySubscription',
+    ];
 
     public function index(Request $request): Response
     {
@@ -41,6 +53,7 @@ class AuditController extends Controller
          * mean inventing columns for whichever is missing them.
          */
         $activities = DB::table('activities')
+            ->whereIn('activities.subject_type', self::COMPANY_SUBJECTS)
             ->leftJoin('users', 'users.id', '=', 'activities.user_id')
             ->select([
                 'activities.id',
@@ -118,11 +131,11 @@ class AuditController extends Controller
             'entries' => $entries,
             'filters' => $filters,
             'facets' => [
-                'types' => DB::table('activities')->distinct()->orderBy('type')->pluck('type')->filter()->values(),
-                'subjects' => DB::table('activities')->distinct()->orderBy('subject_type')->pluck('subject_type')->filter()->values(),
+                'types' => DB::table('activities')->whereIn('subject_type', self::COMPANY_SUBJECTS)->distinct()->orderBy('type')->pluck('type')->filter()->values(),
+                'subjects' => DB::table('activities')->whereIn('subject_type', self::COMPANY_SUBJECTS)->distinct()->orderBy('subject_type')->pluck('subject_type')->filter()->values(),
             ],
             'totals' => [
-                'activities' => DB::table('activities')->count(),
+                'activities' => DB::table('activities')->whereIn('subject_type', self::COMPANY_SUBJECTS)->count(),
                 'employee_events' => CompanyEmployeeActivity::query()->count(),
                 'showing' => $entries->count(),
             ],

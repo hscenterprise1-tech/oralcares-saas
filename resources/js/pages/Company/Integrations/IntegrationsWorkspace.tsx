@@ -163,7 +163,7 @@ export default function IntegrationsWorkspace({
 
   return (
     <AdministrationShell title="Integrations">
-      <Head title="Integrations | Company" />
+      <Head title="Integrations — OralCares" />
 
       <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
         {/*
@@ -171,8 +171,8 @@ export default function IntegrationsWorkspace({
           width and the sentence is clipped mid-word by the shell's overflow.
         */}
         <div className="min-w-0">
-          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Company</p>
-          <h1 className="whitespace-nowrap text-[36px] font-bold leading-[1.04] tracking-[-0.035em] text-ovs-crm-text-primary sm:text-[42px]">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Admin</p>
+          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
             Integrations
           </h1>
           <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
@@ -301,7 +301,7 @@ export default function IntegrationsWorkspace({
 
                   <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
                     <div>
-                      <dt className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
+                      <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
                         Last event
                       </dt>
                       <dd className="mt-0.5 text-[12.5px] tabular-nums text-ovs-crm-text-primary">
@@ -312,7 +312,7 @@ export default function IntegrationsWorkspace({
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
+                      <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
                         Last connected
                       </dt>
                       <dd className="mt-0.5 text-[12.5px] tabular-nums text-ovs-crm-text-primary">

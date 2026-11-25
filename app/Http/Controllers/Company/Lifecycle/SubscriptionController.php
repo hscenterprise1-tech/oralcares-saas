@@ -200,11 +200,11 @@ class SubscriptionController extends Controller
                 COUNT(*) as total_accounts,
                 SUM(CASE WHEN (css.used_seats > css.purchased_seats AND css.purchased_seats > 0)
                           OR (css.active_branches > css.purchased_branches AND css.purchased_branches > 0)
-                          OR css.seat_utilization_pct >= 100
-                          OR css.branch_utilization_pct >= 100
+                          OR css.seat_utilization_pct > 100
+                          OR css.branch_utilization_pct > 100
                          THEN 1 ELSE 0 END) as over_capacity,
-                SUM(CASE WHEN (css.seat_utilization_pct >= 80 AND css.seat_utilization_pct < 100)
-                          OR (css.branch_utilization_pct >= 80 AND css.branch_utilization_pct < 100)
+                SUM(CASE WHEN (css.seat_utilization_pct >= 80 OR css.branch_utilization_pct >= 80)
+                          AND NOT ((COALESCE(css.used_seats,0) > COALESCE(css.purchased_seats,0) AND COALESCE(css.purchased_seats,0) > 0) OR (COALESCE(css.active_branches,0) > COALESCE(css.purchased_branches,0) AND COALESCE(css.purchased_branches,0) > 0) OR COALESCE(css.seat_utilization_pct,0) > 100 OR COALESCE(css.branch_utilization_pct,0) > 100)
                          THEN 1 ELSE 0 END) as near_capacity,
                 SUM(CASE WHEN css.expansion_opportunity = 1 THEN 1 ELSE 0 END) as expansion_opportunities,
                 SUM(CASE WHEN css.seat_utilization_pct >= 90
@@ -244,13 +244,12 @@ class SubscriptionController extends Controller
             'over_capacity' => $query->where(function ($q) {
                 $q->whereRaw('css.used_seats > css.purchased_seats AND css.purchased_seats > 0')
                     ->orWhereRaw('css.active_branches > css.purchased_branches AND css.purchased_branches > 0')
-                    ->orWhere('css.seat_utilization_pct', '>=', 100)
-                    ->orWhere('css.branch_utilization_pct', '>=', 100);
+                    ->orWhere('css.seat_utilization_pct', '>', 100)
+                    ->orWhere('css.branch_utilization_pct', '>', 100);
             }),
-            'near_capacity' => $query->where(function ($q) {
-                $q->whereBetween('css.seat_utilization_pct', [80, 99])
-                    ->orWhereBetween('css.branch_utilization_pct', [80, 99]);
-            }),
+            'near_capacity' => $query
+                ->where(fn ($q) => $q->where('css.seat_utilization_pct', '>=', 80)->orWhere('css.branch_utilization_pct', '>=', 80))
+                ->whereRaw('NOT ((COALESCE(css.used_seats,0) > COALESCE(css.purchased_seats,0) AND COALESCE(css.purchased_seats,0) > 0) OR (COALESCE(css.active_branches,0) > COALESCE(css.purchased_branches,0) AND COALESCE(css.purchased_branches,0) > 0) OR COALESCE(css.seat_utilization_pct,0) > 100 OR COALESCE(css.branch_utilization_pct,0) > 100)'),
             'near_limit' => $query->where(function ($q) {
                 $q->where('css.seat_utilization_pct', '>=', 90)
                     ->orWhere('css.branch_utilization_pct', '>=', 90)

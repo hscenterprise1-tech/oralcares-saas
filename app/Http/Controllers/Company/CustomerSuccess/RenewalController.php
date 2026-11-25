@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\CommercialRenewalService;
 use App\Services\LeadWorkspaceService;
 use App\Support\CrmScope;
+use App\Support\Specialty\PlanSpecialty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -48,10 +49,15 @@ class RenewalController extends Controller
              * Another year on the plan they already hold is not a sale, so the
              * contract verbs now live on this page.
              */
+            /* Named with their specialty, since a renewal keeps the product the customer bought. */
             'plans' => CompanyPlan::query()
+                ->with('features:id,key')
                 ->orderBy('name')
                 ->get(['id', 'name'])
-                ->map(fn (CompanyPlan $plan) => ['id' => $plan->id, 'name' => $plan->name])
+                ->map(fn (CompanyPlan $plan) => [
+                    'id' => $plan->id,
+                    'name' => $plan->name.(app(PlanSpecialty::class)->label($plan) ? ' · '.app(PlanSpecialty::class)->label($plan) : ''),
+                ])
                 ->values(),
             'can' => [
                 'manageContract' => Gate::allows('cs.accounts.manage'),

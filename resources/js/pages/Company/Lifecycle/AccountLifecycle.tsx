@@ -85,11 +85,11 @@ export default function AccountLifecycle({ lifecycle, can }: Props) {
 
   return (
     <LifecycleShell title={organization.name}>
-      <Head title={`${organization.name} | Customer Success`} />
+      <Head title={`${organization.name} — OralCares`} />
 
       <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
         <div className="min-w-0">
-          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
             Account lifecycle
           </p>
           <h1 className="text-[32px] font-bold leading-[1.06] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[38px]">

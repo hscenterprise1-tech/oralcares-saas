@@ -227,10 +227,10 @@ export default function CustomerSuccessOverview({
   const peakStage = Math.max(1, ...stages.map((stage) => stage.count));
 
   return (
-    <CustomerSuccessShell title="Overview">
+    <CustomerSuccessShell title="Customer health">
       <CrmPageHead
-        eyebrow="Customer success"
-        title="Overview"
+        eyebrow="Customers"
+        title="Customer health"
         description="The book you are responsible for, and what it needs today."
       />
 

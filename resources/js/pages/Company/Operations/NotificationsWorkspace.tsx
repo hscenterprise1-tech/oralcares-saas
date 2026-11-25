@@ -13,7 +13,7 @@ import {
   CrmHairlineBar,
   CrmDataState,
 } from '@/pages/Company/design';
-import { OperationsShell } from './components/OperationsShell';
+import { AdministrationShell } from '@/pages/Company/design';
 
 /**
  * Operations → Notifications
@@ -85,19 +85,19 @@ export default function NotificationsWorkspace({
   const channelMax = Math.max(...Object.values(byChannel ?? {}), 1);
 
   return (
-    <OperationsShell title="Notifications">
-      <Head title="Notifications | Customer Operations" />
+    <AdministrationShell title="Delivery log">
+      <Head title="Delivery log — OralCares" />
 
       <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-0 shrink-0">
-          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Customer Operations
+        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+            Admin
           </p>
-          <h1 className="whitespace-nowrap text-[36px] font-bold leading-[1.04] tracking-[-0.035em] text-ovs-crm-text-primary sm:text-[42px]">
-            Notifications
+          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
+            Delivery log
           </h1>
           <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            What the system has been sending, and whether it arrived
+            Every message the platform has sent, and whether it arrived
           </p>
         </div>
 
@@ -280,6 +280,6 @@ export default function NotificationsWorkspace({
           )}
         </CrmCard>
       </div>
-    </OperationsShell>
+    </AdministrationShell>
   );
 }

@@ -383,10 +383,10 @@ export default function AccountsIndex({
 
   return (
     <CustomerSuccessShell title="Accounts">
-      <Head title="Accounts | Customer Success" />
+      <Head title="Accounts — OralCares" />
 
       <CrmPageHead
-        eyebrow="Customer success"
+        eyebrow="Customers"
         title="Accounts"
         description="Every customer organisation, and what each one needs from you next."
         stats={headStats.length > 0 ? <>{headStats}</> : undefined}

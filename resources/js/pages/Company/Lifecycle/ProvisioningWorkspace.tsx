@@ -101,10 +101,10 @@ export default function ProvisioningWorkspace({ rows, paginator, filters, summar
 
   return (
     <LifecycleShell title="Lifecycle">
-      <Head title="Lifecycle | Customer Success" />
+      <Head title="Lifecycle — OralCares" />
 
       <CrmPageHead
-        eyebrow="Customer success"
+        eyebrow="Customers"
         title="Lifecycle"
         description="Provisioning, onboarding, trial and go-live, across every account."
         stats={
@@ -208,7 +208,17 @@ export default function ProvisioningWorkspace({ rows, paginator, filters, summar
                     {row.account}
                   </span>
                   <span className="block truncate text-[11.5px] text-ovs-crm-text-muted">
-                    {row.onboarding_step ? `Onboarding: ${humanize(row.onboarding_step)}` : 'Onboarding complete'}
+                    {/*
+                      * By status, not by whether a step is named: a finished onboarding
+                      * still names its last step, and an account that never started one
+                      * has neither a step nor a status — which this used to call
+                      * "complete".
+                      */}
+                    {row.onboarding_status === null
+                      ? 'No onboarding yet'
+                      : row.onboarding_status === 'completed'
+                        ? 'Onboarding complete'
+                        : `Onboarding: ${humanize(row.onboarding_step ?? row.onboarding_status)}`}
                     {row.trial_status ? ` · trial ${humanize(row.trial_status)}` : ''}
                   </span>
                 </span>

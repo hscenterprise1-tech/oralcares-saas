@@ -12,6 +12,7 @@ use App\Models\CommercialInvoice;
 use App\Models\CompanyPackageAddon;
 use App\Models\CompanyPlan;
 use App\Models\CompanyQuotation;
+use App\Models\CompanySubscription;
 use App\Models\CompanySubscriptionAddon;
 use App\Models\CompanySupportTicket;
 use App\Models\CrmDocument;
@@ -30,6 +31,7 @@ use App\Services\Lifecycle\AccountLifecycleService;
 use App\Services\Onboarding\OwnerInvitationService;
 use App\SubscriptionStatus;
 use App\Support\CrmScope;
+use App\Support\Specialty\PlanSpecialty;
 use App\UserType;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -575,9 +577,12 @@ class AccountController extends Controller
                             ->where('css.onboarding_status', '!=', 'completed');
                     });
             }),
+            /* Over means more used than bought; using exactly what was bought is "at its limit", not over. */
             'over_capacity' => $query->where(function ($q) {
-                $q->where('css.seat_utilization_pct', '>=', 100)
-                    ->orWhere('css.branch_utilization_pct', '>=', 100);
+                $q->whereRaw('css.used_seats > css.purchased_seats AND css.purchased_seats > 0')
+                    ->orWhereRaw('css.active_branches > css.purchased_branches AND css.purchased_branches > 0')
+                    ->orWhere('css.seat_utilization_pct', '>', 100)
+                    ->orWhere('css.branch_utilization_pct', '>', 100);
             }),
             'lapsed' => $query->where(function ($q) {
                 $q->where('css.stage', 'lapsed')
@@ -945,7 +950,15 @@ class AccountController extends Controller
                     'steps' => $steps,
                     'status' => $progress?->status ?? 'pending',
                     'current_step' => $progress?->current_step ?? $steps->first()['key'] ?? null,
-                    'completed_steps' => $progress?->completed_steps ?? [],
+                    /*
+                     * A finished onboarding has every step behind it, whatever the
+                     * list happens to hold: accounts taken live directly, and the
+                     * seeded ones, were completed without ticking each step, and
+                     * showed a live customer with five "Mark Done" buttons.
+                     */
+                    'completed_steps' => $progress?->status === 'completed'
+                        ? $steps->pluck('key')->all()
+                        : ($progress?->completed_steps ?? []),
                     'required_steps_complete' => $progress?->hasCompletedRequiredSteps() ?? false,
                 ];
             }, 'setup'),
@@ -988,11 +1001,22 @@ class AccountController extends Controller
              * They are contract verbs, and they belong on the tab that shows
              * the contract.
              */
-            'plans' => Inertia::defer(fn () => CompanyPlan::query()
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->map(fn (CompanyPlan $plan) => ['id' => $plan->id, 'name' => $plan->name])
-                ->values(), 'contract'),
+            'plans' => Inertia::defer(function () use ($organization) {
+                $specialty = app(PlanSpecialty::class);
+                $current = CompanySubscription::query()->where('organization_id', $organization->id)->latest('id')->first()?->plan;
+
+                /* The account's own specialty's packages and the general ones; the server refuses the rest. */
+                return CompanyPlan::query()
+                    ->with('features:id,key')
+                    ->orderBy('name')
+                    ->get(['id', 'name'])
+                    ->filter(fn (CompanyPlan $plan) => $specialty->fitsPlan($plan, $current))
+                    ->map(fn (CompanyPlan $plan) => [
+                        'id' => $plan->id,
+                        'name' => $plan->name.($specialty->label($plan) ? ' · '.$specialty->label($plan) : ''),
+                    ])
+                    ->values();
+            }, 'contract'),
 
             /* What may be attached to a contract: the add-ons currently for sale. */
             'addonCatalogue' => Inertia::defer(fn () => CompanyPackageAddon::query()
@@ -1367,18 +1391,41 @@ class AccountController extends Controller
             'next_step' => 'nullable|string',
         ]);
 
-        $this->withLockedOnboarding($organization, function (OnboardingProgress $onboarding) use ($validated) {
+        $problem = null;
+
+        $this->withLockedOnboarding($organization, function (OnboardingProgress $onboarding) use ($validated, &$problem) {
+            /* A live account stays live: ticking a step later must not send it back into onboarding. */
+            if ($onboarding->status === 'completed') {
+                $problem = 'This account is already live.';
+
+                return;
+            }
+
+            $stepKeys = $onboarding->steps()->pluck('step_key')->all();
+            if ($stepKeys !== [] && ! in_array($validated['step'], $stepKeys, true)) {
+                $problem = "'{$validated['step']}' is not a step of this account's onboarding.";
+
+                return;
+            }
+
             $completed = $onboarding->completed_steps ?? [];
             if (! in_array($validated['step'], $completed, true)) {
                 $completed[] = $validated['step'];
             }
 
-            $onboarding->update([
-                'completed_steps' => $completed,
-                'current_step' => $validated['next_step'] ?? $onboarding->current_step,
-                'status' => empty($validated['next_step']) ? 'completed' : 'in_progress',
-            ]);
+            $onboarding->completed_steps = $completed;
+            $onboarding->current_step = $validated['next_step'] ?? $onboarding->current_step;
+
+            /* Finished only when every required step is, not merely when the last one is ticked. */
+            $onboarding->status = $onboarding->hasCompletedRequiredSteps() && empty($validated['next_step'])
+                ? 'completed'
+                : 'in_progress';
+            $onboarding->save();
         });
+
+        if ($problem !== null) {
+            return back()->withErrors(['step' => $problem]);
+        }
 
         app(AccountSnapshotService::class)->refreshIfCustomer($organization);
 

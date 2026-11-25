@@ -592,7 +592,7 @@ export default function AccountShow({
 
   return (
     <CustomerSuccessShell title={`${account.name} — Account 360`}>
-      <Head title={`${account.name} | Account 360`} />
+      <Head title={`${account.name} — OralCares`} />
 
       <div className="flex w-full flex-col gap-5 pb-12">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1038,7 +1038,8 @@ export default function AccountShow({
                       <Send className="w-3.5 h-3.5 text-ovs-crm-brand-text" />
                       <span>Resend Welcome Invite</span>
                     </button>
-                    {can?.update && (
+                    {onboarding.status === 'completed' && <CrmStatusPill tone="good">Live</CrmStatusPill>}
+                    {can?.update && onboarding.status !== 'completed' && (
                       <button
                         type="button"
                         onClick={handleMarkGoLive}

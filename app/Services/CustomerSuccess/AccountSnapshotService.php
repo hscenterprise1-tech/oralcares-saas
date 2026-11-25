@@ -142,7 +142,18 @@ class AccountSnapshotService
          * Recorded MRR from subscription source.
          * Preserve null when MRR is genuinely unrecorded (do not silently default to 0.00).
          */
-        $mrr = $activeSub && $activeSub->mrr !== null ? (float) $activeSub->mrr : null;
+        /*
+         * Only a subscription that is running contributes. `$activeSub` falls back to
+         * the account's latest subscription of any status so the lifecycle stage can
+         * still be named — but an expired or draft one earns nothing, and summing its
+         * MRR put ₹13.5K of lapsed revenue into a ₹25K book, so the Customers page
+         * disagreed with Finance, the Dashboard and Reports.
+         */
+        $mrr = $activeSub
+            && $activeSub->status === SubscriptionStatus::Active
+            && $activeSub->mrr !== null
+                ? (float) $activeSub->mrr
+                : null;
 
         return [
             'organization_id' => $organization->id,

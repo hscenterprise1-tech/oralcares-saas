@@ -11,7 +11,7 @@ import {
   CrmTextarea,
   type CrmStatusTone,
 } from '@/pages/Company/design';
-import { OperationsShell } from './components/OperationsShell';
+import { CustomerSuccessShell } from '@/pages/Company/CustomerSuccess/components/CustomerSuccessShell';
 
 /**
  * One ticket, and everything that has happened to it.
@@ -107,12 +107,12 @@ export default function SupportTicketDetail({ ticket, events, allowedNext, agent
   };
 
   return (
-    <OperationsShell title={ticket.reference}>
-      <Head title={`${ticket.reference} | Support`} />
+    <CustomerSuccessShell title={ticket.reference}>
+      <Head title={`${ticket.reference} — OralCares`} />
 
       <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
         <div className="min-w-0">
-          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
             Support · {ticket.reference}
           </p>
           <h1 className="text-[30px] font-bold leading-[1.08] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[36px]">
@@ -317,6 +317,6 @@ export default function SupportTicketDetail({ ticket, events, allowedNext, agent
           )}
         </div>
       </div>
-    </OperationsShell>
+    </CustomerSuccessShell>
   );
 }
