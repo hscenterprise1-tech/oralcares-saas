@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Company\People;
 
+use App\ClinicRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\UserType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -54,11 +56,27 @@ class RoleController extends Controller
         return Str::headline($words[0] ?? 'other');
     }
 
+    /**
+     * Roles that belong to a customer clinic, not to this company.
+     *
+     * They live in the same table, so the list used to show a clinic's doctors
+     * and receptionists beside the sales and finance roles, and let this page
+     * hand one of them to a member of staff. The company portal manages its own
+     * people; a clinic manages its own.
+     *
+     * @return list<string>
+     */
+    protected function clinicRoleNames(): array
+    {
+        return [...array_map(fn (ClinicRole $role) => $role->value, ClinicRole::cases()), 'Organization Admin'];
+    }
+
     public function index(): Response
     {
         Gate::authorize('roles.manage');
 
         $roles = Role::query()
+            ->whereNotIn('name', $this->clinicRoleNames())
             ->withCount('permissions')
             ->orderBy('name')
             ->get()
@@ -87,6 +105,7 @@ class RoleController extends Controller
     public function show(Role $role): Response
     {
         Gate::authorize('roles.manage');
+        abort_if(in_array($role->name, $this->clinicRoleNames(), true), 404);
 
         $granted = $role->permissions->pluck('name')->all();
 
@@ -130,7 +149,9 @@ class RoleController extends Controller
             ],
             'matrix' => $matrix,
             'holders' => $holders,
+            /* Only people who work for the company: a clinic's staff are not handed HQ roles from here. */
             'assignableUsers' => User::query()
+                ->whereIn('user_type', [UserType::CompanyUser->value, UserType::MasterAdmin->value])
                 ->whereNotIn('id', $holders->pluck('id'))
                 ->orderBy('name')
                 ->limit(200)
@@ -143,6 +164,7 @@ class RoleController extends Controller
     public function assign(Request $request, Role $role)
     {
         Gate::authorize('roles.manage');
+        abort_if(in_array($role->name, $this->clinicRoleNames(), true), 404);
 
         $validated = $request->validate([
             'user_id' => ['required', 'exists:users,id'],
@@ -158,6 +180,7 @@ class RoleController extends Controller
     public function revoke(Request $request, Role $role)
     {
         Gate::authorize('roles.manage');
+        abort_if(in_array($role->name, $this->clinicRoleNames(), true), 404);
 
         $validated = $request->validate([
             'user_id' => ['required', 'exists:users,id'],

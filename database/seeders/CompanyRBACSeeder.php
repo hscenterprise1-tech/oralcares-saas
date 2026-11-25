@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\LegacyPermissionBridge;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -168,5 +169,11 @@ class CompanyRBACSeeder extends Seeder
             $role = Role::firstOrCreate(['name' => $roleData['name'], 'guard_name' => 'web', 'branch_id' => null]);
             $role->syncPermissions($roleData['permissions']);
         }
+
+        /*
+         * The portal's menu and routes ask for `view-*` names, not these dotted
+         * keys. Without the bridge a freshly seeded CEO saw an empty menu.
+         */
+        app(LegacyPermissionBridge::class)->applyToAll();
     }
 }

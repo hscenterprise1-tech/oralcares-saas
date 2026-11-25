@@ -79,7 +79,7 @@ export default function RoleDetail({ role, matrix, holders, assignableUsers }: P
       </Link>
 
       <CrmPageHead
-        eyebrow="Role"
+        eyebrow="Admin · Role"
         title={role.name}
         stats={
           <>

@@ -38,7 +38,7 @@ export default function RolesWorkspace({ roles, permissionCount }: Props) {
   return (
     <AdministrationShell title="Roles">
       <CrmPageHead
-        eyebrow="People"
+        eyebrow="Admin"
         title="Roles and permissions"
         stats={
           <>
