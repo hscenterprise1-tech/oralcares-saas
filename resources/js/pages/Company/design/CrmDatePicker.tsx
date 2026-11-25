@@ -262,7 +262,7 @@ export function CrmDatePicker({
                 month: 'w-[248px] space-y-2',
                 month_grid: 'w-full border-collapse',
                 weekdays: 'mb-1 flex w-full justify-between border-b border-ovs-crm-border pb-1',
-                weekday: 'w-8 text-center text-[10px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted',
+                weekday: 'w-8 text-center text-[11px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted',
                 week: 'mt-1 flex w-full justify-between',
                 day: 'h-8 w-8 rounded-[10px] text-[12px] text-ovs-crm-text-primary transition-colors hover:bg-ovs-crm-surface-inset',
                 day_button: 'flex h-full w-full cursor-pointer items-center justify-center',

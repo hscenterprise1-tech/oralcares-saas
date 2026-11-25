@@ -66,7 +66,7 @@ export function CrmDisclosure({
         {typeof count === 'number' && (
           <span
             className={cn(
-              'rounded-full px-1.5 text-[10.5px] font-semibold tabular-nums',
+              'rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
               count > 0
                 ? 'bg-ovs-crm-surface-inset text-ovs-crm-text-secondary'
                 : 'text-ovs-crm-text-muted'

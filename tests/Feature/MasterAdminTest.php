@@ -52,6 +52,9 @@ it('renders the dashboard with the payload the page actually reads', function ()
      * and `totalEmployees`. `ExecutiveDashboardService` sends none of those —
      * the dashboard was rebuilt around a snapshot/workspace shape and the test
      * was never moved with it, so it had been asserting a dead contract.
+     *
+     * The dashboard has since been rebuilt again, around `CompanyDashboardService`;
+     * this now names the blocks that page reads.
      */
     $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
     Organization::factory()->count(2)->create();
@@ -61,9 +64,9 @@ it('renders the dashboard with the payload the page actually reads', function ()
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Company/Dashboard')
-            ->has('snapshot')
-            ->has('workspace')
-            ->has('workspace.attention')
+            ->has('dashboard.kpis')
+            ->has('dashboard.queue')
+            ->has('dashboard.funnel')
         );
 });
 

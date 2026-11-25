@@ -1,13 +1,17 @@
 import React from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Search, Plus, Bell, Mail, Menu, X, Settings } from 'lucide-react';
+import { Search, Plus, Bell, Menu, X, Settings, ChevronDown, UserRound, LogOut } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CrmCanvas } from './CrmCanvas';
 import { CrmCommandPalette } from './CrmCommandPalette';
-import { CrmModuleNav, useCompanyModules } from './CrmModuleNav';
+import { CrmNotificationBell } from './CrmNotificationBell';
+import { CrmMessagesPopup } from './CrmMessagesPopup';
+import { CrmModuleNav, moduleLabel, useCompanyModules } from './CrmModuleNav';
 import { useNavAuthorization } from '@/hooks/useNavAuthorization';
-import { CRM_DESTINATIONS, CRM_CREATE_ACTIONS } from '@/ovs/layouts/sidebar-configs';
+import { CRM_DESTINATIONS, allCreate } from '@/ovs/layouts/sidebar-configs';
+import { navMatchLength } from '@/ovs/layouts/sidebar-configs';
+import type { ModuleNavItem } from '@/ovs/layouts/sidebar-configs';
 
 /**
  * The CRM application shell.
@@ -36,9 +40,12 @@ export interface ShellRailTool {
   label: string;
   href: string;
   hue: string;
+  /** Other paths this tool owns, so its pages' children still light it. */
+  also?: string[];
 }
 
 export interface ShellCreateItem {
+  group?: string;
   label: string;
   href: string;
   icon: LucideIcon;
@@ -58,6 +65,7 @@ const CRM_RAIL: ShellRailTool[] = CRM_DESTINATIONS.map((destination) => ({
   label: destination.label,
   href: destination.href,
   hue: destination.hue,
+  also: destination.also,
 }));
 
 /**
@@ -68,27 +76,18 @@ const CRM_RAIL: ShellRailTool[] = CRM_DESTINATIONS.map((destination) => ({
  * dropdown, which is how a personal setting ended up filed beside Packages.
  */
 const ACCOUNT_LINKS: { label: string; href: string; icon: LucideIcon }[] = [
-  { label: 'Notifications', href: '/notifications', icon: Bell },
-  { label: 'Profile', href: '/profile', icon: Settings },
+  { label: 'My profile', href: '/profile', icon: UserRound },
+  { label: 'Notification preferences', href: '/notifications/preferences', icon: Bell },
 ];
 
-const CRM_CREATE: ShellCreateItem[] = CRM_CREATE_ACTIONS.map((action) => ({
-  label: action.label,
-  href: action.href,
-  icon: action.icon as LucideIcon,
-  /*
-   * A create action with no permission would be offered to everybody and then
-   * refused by the route. There is no such entry today; naming the fallback
-   * keeps it that way if one is ever added without one.
-   */
-  permission: action.permission ?? 'create leads',
-}));
+/* Every create action in the product, grouped by module; the menu filters them by permission. */
+const CRM_CREATE: ShellCreateItem[] = allCreate();
 
 interface ShellPageProps {
   crm?: {
     is_manager?: boolean;
   };
-  auth?: { user?: { name?: string; role?: string; permissions?: string[] } };
+  auth?: { user?: { name?: string; email?: string; role?: string; roles?: string[]; permissions?: string[] } };
   [key: string]: unknown;
 }
 
@@ -141,6 +140,51 @@ export function CrmIconButton({
   );
 }
 
+/**
+ * How many notifications the reader has not opened.
+ *
+ * The bell's dot used to be drawn unconditionally, so it was lit whether there
+ * was one unread or none. This asks the notification API, again when the
+ * notifications page marks something read, and once a minute so a new one
+ * arrives without a reload. A failed request keeps the last known count rather
+ * than lighting or clearing the dot on a guess.
+ */
+function useUnreadCount(): number {
+  const [count, setCount] = React.useState(0);
+
+  React.useEffect(() => {
+    let cancelled = false;
+
+    const refresh = () => {
+      fetch('/api/notifications/unread-count', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data: { count?: number } | null) => {
+          if (! cancelled && data && typeof data.count === 'number') {
+            setCount(data.count);
+          }
+        })
+        .catch(() => undefined);
+    };
+
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener('notification-read', refresh);
+    window.addEventListener('notification-read-all', refresh);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('notification-read', refresh);
+      window.removeEventListener('notification-read-all', refresh);
+    };
+  }, []);
+
+  return count;
+}
+
 export function CompanyShell({
   title,
   children,
@@ -165,8 +209,27 @@ export function CompanyShell({
 
   const isManager = props.crm?.is_manager ?? false;
   const mayCreate = useNavAuthorization();
+  const mayOpen = mayCreate;
+  const unread = useUnreadCount();
   const currentPath = url.split('?')[0];
   const userName = props.auth?.user?.name ?? '';
+  const userEmail = props.auth?.user?.email ?? '';
+  const [bellOpen, setBellOpen] = React.useState(false);
+  const [messagesOpen, setMessagesOpen] = React.useState(false);
+  const [scrolled, setScrolled] = React.useState(false);
+
+  React.useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const signOut = () => {
+    setAccountOpen(false);
+    router.post('/company/logout');
+  };
 
   /*
    * A raw `includes` here meant a master admin — who holds no permission rows
@@ -189,8 +252,8 @@ export function CompanyShell({
   }, []);
 
   React.useEffect(() => {
-    if (! createOpen && ! accountOpen) return;
-    const close = () => { setCreateOpen(false); setAccountOpen(false); };
+    if (! createOpen && ! accountOpen && ! bellOpen && ! messagesOpen) return;
+    const close = () => { setCreateOpen(false); setAccountOpen(false); setBellOpen(false); setMessagesOpen(false); };
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('click', close);
     window.addEventListener('keydown', onKey);
@@ -199,17 +262,7 @@ export function CompanyShell({
       window.removeEventListener('click', close);
       window.removeEventListener('keydown', onKey);
     };
-  }, [createOpen, accountOpen]);
-
-  /*
-   * A module's home page matches exactly and never by prefix.
-   *
-   * Overview is the CRM's home; treating it as a prefix would light it up on
-   * every page in the module, since nothing else lives under its path anyway.
-   */
-  const homeHref = CRM_DESTINATIONS[0].href;
-  const isActive = (href: string) =>
-    currentPath === href || (href !== homeHref && currentPath.startsWith(`${href}/`));
+  }, [createOpen, accountOpen, bellOpen, messagesOpen]);
 
   return (
     <CrmCanvas>
@@ -222,139 +275,127 @@ export function CompanyShell({
       <Head title={`${title} — OralCares`} />
 
       {/*
-       * The header spans the whole screen and the rail sits beneath it, which
-       * is how every reference lays this out: brand at the far left over the
-       * rail, module nav centred, identity right, and the page content indented
-       * past the rail. The brand and the rail together form the left column, so
-       * the content's deeper indent reads as structure rather than as drift.
-       */}
-      {/* ── Top bar ──────────────────────────────────────────────────────── */}
-      {/*
-       * No bar. The reference header has no fill and no rule under it — brand,
-       * nav and identity simply sit on the page ground. Giving it a surface and
-       * a border turned it into a separate strip pasted above the app, which is
-       * exactly what it should not read as.
-       */}
-      {/*
         * z-40, above the z-30 that page-level sticky headers use.
         *
-        * Both this and the deal page's own sticky header sat at z-30, and a
-        * z-index tie is broken by DOM order — the page header comes later, so
-        * it won. The navigation's dropdown is `z-50` *inside* this element,
-        * which means it can never rise above whatever this header competes at,
-        * so the menu slid behind the page's own header card.
-        *
-        * The application's chrome belongs above page content by definition,
-        * and stating that here is what keeps every page from having to.
+        * A z-index tie is broken by DOM order, and a page's own sticky header
+        * comes later, so it would win and the navigation's dropdown would slide
+        * behind it. The application's chrome belongs above page content by
+        * definition.
         */}
-      <header className="sticky top-0 z-40 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-3">
+      <header
+        className={cn(
+          'sticky top-0 z-40 px-4 py-3 transition-[background-color,box-shadow,backdrop-filter] duration-200 sm:px-6',
+          /* Transparent on the canvas at the top; solid once content scrolls beneath it, so the two never overprint. */
+          scrolled && 'bg-white/85 shadow-[0_1px_0_rgba(15,23,42,0.06),0_8px_24px_-12px_rgba(15,23,42,0.18)] backdrop-blur-xl'
+        )}
+      >
+        <div className="flex items-center gap-2 sm:gap-3">
           {/*
-           * Brand sits in the rail's width, so the mark and the rail below it
-           * read as one left column and the content's indent past both looks
-           * deliberate.
+           * The wordmark — type alone, no symbol — set the way the Clinic portal
+           * sets it, so the two portals read as one product. Home is the first
+           * destination, whatever that is.
            */}
-          {/* Home is the first destination, whatever that is — not a second copy of its URL. */}
-          <Link href={CRM_DESTINATIONS[0].href} className="flex shrink-0 items-center gap-2.5 xl:w-[64px]">
-            <span className="flex h-9 w-9 items-center justify-center rounded-[14px] bg-ovs-crm-ink text-[13px] font-black text-white">
-              O
-            </span>
-            <span className="text-[15px] font-bold tracking-[-0.03em] text-ovs-crm-text-primary sm:block xl:hidden">
-              oralcares
+          <Link href="/company/dashboard" aria-label="OralCares home" className="flex shrink-0 items-center">
+            <span className="whitespace-nowrap text-[22px] font-bold leading-none tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[26px] lg:text-[22px] 2xl:text-[26px]">
+              OralCares
             </span>
           </Link>
 
           {/* Company module nav — every module, contents on hover */}
-          <div className="mx-auto hidden rounded-full border border-ovs-crm-border-soft bg-white/70 p-1.5 lg:block">
+          <div className="mx-auto hidden rounded-full border border-ovs-crm-border-soft bg-white/70 p-1 lg:block 2xl:p-1.5">
             <CrmModuleNav currentPath={currentPath} />
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
-            <CrmIconButton icon={Search} label="Search OralCares" onClick={() => setCommandOpen(true)} size="lg" />
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 lg:ml-0">
             {/*
-             * Messages and Notifications step out below `sm`.
-             *
-             * This cluster does not shrink — five 44px controls plus their gaps
-             * need 252px, and a 375px screen leaves 220px once the brand has
-             * taken its width, so the menu button was clipped by the canvas's
-             * `overflow-x: clip`. That button is how you navigate on a phone, so
-             * it is the one thing here that cannot be the casualty.
-             *
-             * Both remain reachable: the mobile menu lists Notifications under
-             * Platform, and Messages under CRM.
-             */}
-            <CrmIconButton
-              icon={Mail}
-              label="Conversations"
-              href="/company/marketing/conversations"
-              size="lg"
-              badge
-              className="hidden sm:inline-flex"
+              * A real search field only where the header has room for it (xl and up).
+              * Between lg and xl the seven-module pill and the field together are wider
+              * than the window, which pushed Search, New, the bell and the avatar off the
+              * right edge — so below xl it is the icon button.
+              */}
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Search OralCares"
+              className="hidden h-11 w-[260px] items-center gap-2.5 rounded-full border border-ovs-crm-border-soft bg-ovs-crm-surface-veil-strong px-4 text-left text-[13px] text-ovs-crm-text-muted backdrop-blur transition-colors hover:bg-ovs-crm-surface hover:text-ovs-crm-text-secondary 2xl:flex"
+            >
+              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">Search…</span>
+              <kbd className="rounded-md border border-ovs-crm-border-soft bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-ovs-crm-text-muted">Ctrl K</kbd>
+            </button>
+            <CrmIconButton icon={Search} label="Search OralCares" onClick={() => setCommandOpen(true)} size="lg" className="max-sm:h-10 max-sm:w-10 2xl:hidden" />
+
+            {/* WhatsApp messages as a popup; only for people the inbox would not refuse. */}
+            {mayOpen('view-marketing') && (
+              <CrmMessagesPopup
+                open={messagesOpen}
+                onToggle={() => { setCreateOpen(false); setAccountOpen(false); setBellOpen(false); setMessagesOpen((o) => ! o); }}
+                onClose={() => setMessagesOpen(false)}
+              />
+            )}
+
+            <CrmNotificationBell
+              unread={unread}
+              open={bellOpen}
+              onToggle={() => { setCreateOpen(false); setAccountOpen(false); setMessagesOpen(false); setBellOpen((o) => ! o); }}
+              onClose={() => setBellOpen(false)}
             />
-            {/*
-             * `/notifications` is the registered route; `/company/notifications`
-             * was never one, so this control 404'd while six scheduled jobs
-             * wrote notifications nobody could reach.
-             */}
-            <CrmIconButton icon={Bell} label="Notifications" onClick={() => router.visit('/notifications')} size="lg" badge className="hidden sm:inline-flex" />
 
             {createItems.length > 0 && (
               <div className="relative">
                 <button
                   type="button"
-                  onClick={(e) => { e.stopPropagation(); setCreateOpen((o) => !o); }}
+                  onClick={(e) => { e.stopPropagation(); setAccountOpen(false); setBellOpen(false); setMessagesOpen(false); setCreateOpen((o) => !o); }}
                   aria-expanded={createOpen}
                   aria-haspopup="menu"
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full bg-ovs-crm-ink px-4 text-[13px] font-semibold text-white shadow-ovs-crmInk transition-colors hover:bg-ovs-crm-ink-soft"
+                  aria-label="Create new"
+                  className="inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full bg-ovs-crm-ink text-[13px] max-sm:h-10 max-sm:w-10 font-semibold text-white shadow-ovs-crmInk transition-colors hover:bg-ovs-crm-ink-soft 2xl:w-auto 2xl:px-4"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">New</span>
+                  <span className="hidden 2xl:inline">New</span>
                 </button>
 
                 {createOpen && (
                   <div
                     role="menu"
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 top-full z-40 mt-2 w-52 overflow-hidden rounded-[24px] bg-ovs-crm-surface p-2 shadow-ovs-crmLift"
+                    className="absolute right-0 top-full z-40 mt-2 max-h-[70vh] w-60 overflow-y-auto rounded-[24px] bg-ovs-crm-surface p-2 shadow-ovs-crmLift"
                   >
-                    {createItems.map((item) => (
-                      <Link
-                        key={item.label}
-                        href={item.href}
-                        role="menuitem"
-                        onClick={() => setCreateOpen(false)}
-                        className="flex items-center gap-3 rounded-[24px] px-3 py-2.5 text-[13px] font-medium text-ovs-crm-text-primary transition-colors hover:bg-ovs-crm-surface-inset"
-                      >
-                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ovs-crm-surface-inset">
-                          <item.icon className="h-3.5 w-3.5 text-ovs-crm-text-secondary" aria-hidden="true" />
-                        </span>
-                        New {item.label}
-                      </Link>
+                    {createItems.map((item, index) => (
+                      <React.Fragment key={item.href}>
+                        {item.group && item.group !== createItems[index - 1]?.group && (
+                          <p className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
+                            {item.group}
+                          </p>
+                        )}
+                        <Link
+                          href={item.href}
+                          role="menuitem"
+                          onClick={() => setCreateOpen(false)}
+                          className="flex items-center gap-3 rounded-2xl px-3 py-2 text-[13px] font-medium text-ovs-crm-text-primary transition-colors hover:bg-ovs-crm-surface-inset"
+                        >
+                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ovs-crm-surface-inset">
+                            <item.icon className="h-3.5 w-3.5 text-ovs-crm-text-secondary" aria-hidden="true" />
+                          </span>
+                          New {item.label}
+                        </Link>
+                      </React.Fragment>
                     ))}
                   </div>
                 )}
               </div>
             )}
 
-            {/*
-              * The global utilities, on the avatar.
-              *
-              * Profile and the notification inbox used to be two entries in the
-              * ADMIN dropdown, which put a person's own account settings in a
-              * business module beside Packages and Workflows. They belong to
-              * the reader, not to a module, so they live on the reader's own
-              * control — and this is the only route to them once the module
-              * menus stop carrying them, on every breakpoint including mobile.
-              */}
+            {/* The global utilities, on the avatar: they belong to the reader, not to a module. */}
             <div className="relative">
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); setAccountOpen((open) => ! open); }}
+                onClick={(e) => { e.stopPropagation(); setCreateOpen(false); setBellOpen(false); setMessagesOpen(false); setAccountOpen((open) => ! open); }}
                 aria-expanded={accountOpen}
                 aria-haspopup="menu"
                 aria-label={userName ? `Account: ${userName}` : 'Account'}
                 title={userName}
-                className="flex h-11 w-11 items-center justify-center rounded-full bg-ovs-crm-accent-teal text-[13px] font-bold text-white ring-2 ring-white transition-opacity hover:opacity-90"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-ovs-crm-accent-teal max-sm:h-10 max-sm:w-10 text-[13px] font-bold text-white ring-2 ring-white transition-opacity hover:opacity-90"
               >
                 {userName.charAt(0).toUpperCase() || '?'}
               </button>
@@ -363,12 +404,18 @@ export function CompanyShell({
                 <div
                   role="menu"
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute right-0 top-full z-40 mt-2 w-52 overflow-hidden rounded-[24px] bg-ovs-crm-surface p-2 shadow-ovs-crmLift"
+                  className="absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-[24px] bg-ovs-crm-surface p-2 shadow-ovs-crmLift"
                 >
                   {userName && (
-                    <p className="truncate px-3 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
-                      {userName}
-                    </p>
+                    <div className="mb-1 border-b border-ovs-crm-border-soft px-3 pb-2.5 pt-1.5">
+                      <p className="truncate text-[14px] font-semibold text-ovs-crm-text-primary">{userName}</p>
+                      {userEmail && <p className="truncate text-[12px] text-ovs-crm-text-secondary">{userEmail}</p>}
+                      {(props.auth?.user?.roles?.[0] ?? props.auth?.user?.role) && (
+                        <p className="mt-1 inline-block rounded-full bg-ovs-crm-surface-inset px-2 py-0.5 text-[10.5px] font-semibold text-ovs-crm-text-secondary">
+                          {props.auth?.user?.roles?.[0] ?? props.auth?.user?.role}
+                        </p>
+                      )}
+                    </div>
                   )}
                   {ACCOUNT_LINKS.map((item) => (
                     <Link
@@ -384,6 +431,18 @@ export function CompanyShell({
                       {item.label}
                     </Link>
                   ))}
+                  <div className="my-1 h-px bg-ovs-crm-border-soft" aria-hidden="true" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={signOut}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[13px] font-semibold text-red-600 transition-colors hover:bg-red-50"
+                  >
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-red-50">
+                      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    Sign out
+                  </button>
                 </div>
               )}
             </div>
@@ -393,36 +452,13 @@ export function CompanyShell({
               label={mobileNavOpen ? 'Close menu' : 'Open menu'}
               onClick={() => setMobileNavOpen((o) => !o)}
               size="lg"
-              className="lg:hidden"
+              className="max-sm:h-10 max-sm:w-10 lg:hidden"
             />
           </div>
         </div>
 
         {mobileNavOpen && (
-          <div className="mx-auto mt-3 max-h-[70vh] w-full max-w-[1560px] overflow-y-auto rounded-[24px] border border-ovs-crm-border-soft bg-ovs-crm-surface-veil-strong p-3 shadow-ovs-crmCard backdrop-blur-xl lg:hidden">
-            {modules.map((section) => (
-              <div key={section.id} className="mb-3 last:mb-0">
-                <p className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                  {section.title}
-                </p>
-                <div className="grid grid-cols-2 gap-1">
-                  {section.items.map((item) => (
-                    <Link
-                      key={item.id}
-                      href={item.href}
-                      onClick={() => setMobileNavOpen(false)}
-                      className={cn(
-                        'truncate rounded-[24px] px-3 py-2.5 text-[13px] font-semibold transition-colors',
-                        isActive(item.href) ? 'bg-ovs-crm-ink text-white' : 'text-ovs-crm-text-secondary hover:bg-white/70'
-                      )}
-                    >
-                      {item.label}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+          <MobileNav modules={modules} currentPath={currentPath} onNavigate={() => setMobileNavOpen(false)} />
         )}
       </header>
 
@@ -437,12 +473,140 @@ export function CompanyShell({
   );
 }
 
+type NavModule = ReturnType<typeof useCompanyModules>[number];
+
+/**
+ * The phone and tablet menu: every module is one row, and tapping it opens that
+ * module's pages underneath.
+ *
+ * It was a flat wall — each module's pages in a two-column grid under a small
+ * grey heading — so Dashboard, CRM, Marketing and Finance all read as the same
+ * block of text and nothing said where one module ended. Now a module is a row
+ * with its own icon, the one you are in is open, and the rest are a tap away.
+ * A module with one destination (Dashboard) is a plain link.
+ */
+function MobileNav({
+  modules,
+  currentPath,
+  onNavigate,
+}: {
+  modules: NavModule[];
+  currentPath: string;
+  onNavigate: () => void;
+}) {
+  const claim = (item: NavModule['items'][number]) => navMatchLength(item as ModuleNavItem, currentPath);
+  const currentModule = modules.find((section) => section.items.some((item) => claim(item) > 0))?.id ?? null;
+  const [open, setOpen] = React.useState<string | null>(currentModule);
+
+  return (
+    <nav
+      aria-label="Company navigation"
+      className="mx-auto mt-3 max-h-[75vh] w-full max-w-[640px] space-y-1 overflow-y-auto rounded-[24px] border border-ovs-crm-border-soft bg-white p-2 shadow-ovs-crmCard lg:hidden"
+    >
+      {modules.map((section) => {
+        const Icon = section.icon as LucideIcon | undefined;
+        const here = section.id === currentModule;
+        const expanded = open === section.id;
+        const single = section.items.length === 1 ? section.items[0] : null;
+
+        const row = (
+          <>
+            <span
+              className={cn(
+                'grid h-9 w-9 shrink-0 place-items-center rounded-xl',
+                here ? 'bg-ovs-crm-ink text-white' : 'bg-ovs-crm-surface-inset text-ovs-crm-text-secondary'
+              )}
+            >
+              {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : null}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ovs-crm-text-primary">
+              {single && section.id !== 'home' ? single.label : moduleLabel(section)}
+            </span>
+          </>
+        );
+
+        if (single) {
+          return (
+            <Link
+              key={section.id}
+              href={single.href}
+              onClick={onNavigate}
+              aria-current={here ? 'page' : undefined}
+              className={cn(
+                'flex items-center gap-3 rounded-2xl px-2.5 py-2 transition-colors',
+                here ? 'bg-ovs-crm-surface-inset' : 'hover:bg-ovs-crm-surface-inset'
+              )}
+            >
+              {row}
+            </Link>
+          );
+        }
+
+        return (
+          <div key={section.id}>
+            <button
+              type="button"
+              onClick={() => setOpen(expanded ? null : section.id)}
+              aria-expanded={expanded}
+              className={cn(
+                'flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-colors',
+                expanded || here ? 'bg-ovs-crm-surface-inset' : 'hover:bg-ovs-crm-surface-inset'
+              )}
+            >
+              {row}
+              <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium tabular-nums text-ovs-crm-text-muted">
+                {section.items.length}
+              </span>
+              <ChevronDown
+                className={cn('h-4 w-4 shrink-0 text-ovs-crm-text-muted transition-transform duration-200', expanded && 'rotate-180')}
+                aria-hidden="true"
+              />
+            </button>
+
+            {expanded && (
+              <ul className="mb-1 ml-[18px] mt-1 space-y-0.5 border-l border-ovs-crm-border-soft pl-3">
+                {section.items.map((item) => {
+                  const ItemIcon = item.icon as LucideIcon | undefined;
+                  const current = here && claim(item) > 0 && ! section.items.some((other) => claim(other) > claim(item));
+
+                  return (
+                    <li key={item.id}>
+                      <Link
+                        href={item.href}
+                        onClick={onNavigate}
+                        aria-current={current ? 'page' : undefined}
+                        className={cn(
+                          'flex items-center gap-3 rounded-xl px-2.5 py-2 text-[13.5px] transition-colors',
+                          current ? 'bg-ovs-crm-ink font-semibold text-white' : 'font-medium text-ovs-crm-text-primary hover:bg-ovs-crm-surface-inset'
+                        )}
+                      >
+                        {ItemIcon ? (
+                          <ItemIcon
+                            className="h-4 w-4 shrink-0"
+                            aria-hidden="true"
+                            style={current ? undefined : { color: (item as ModuleNavItem).hue }}
+                          />
+                        ) : null}
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
 /**
  * The slim left tool rail.
  *
- * Icon-only and narrow, matching the reference: verbs and board-level jumps
- * that apply anywhere, sitting beside the page rather than floating over it.
- * It is a real column, so the content next to it is never covered.
+ * Icon-only and narrow: verbs and board-level jumps that apply anywhere,
+ * sitting beside the page rather than floating over it. It is a real column, so
+ * the content next to it is never covered.
  */
 export function CrmToolRail({
   currentPath,
@@ -455,8 +619,6 @@ export function CrmToolRail({
   rail: ShellRailTool[];
   settingsHref: string;
 }) {
-  const isActive = (href: string) => currentPath === href || currentPath.startsWith(`${href}/`);
-
   const railItems: {
     icon: LucideIcon;
     label: string;
@@ -464,32 +626,29 @@ export function CrmToolRail({
     onClick?: () => void;
     hue?: string;
     divider?: boolean;
+    also?: string[];
   }[] = [
-    { icon: Search, label: 'Search', onClick: onSearch },
     ...rail,
     { icon: Settings, label: 'Settings', href: settingsHref, divider: true },
   ];
 
+  /*
+   * One tool is current: the one with the longest claim on the page — its own
+   * href or any path it owns (`also`), so a deal's page lights Deals. A bare
+   * prefix test lit a module's overview on every page beneath it, beside the
+   * entry that was the real match.
+   */
+  const activeHref =
+    railItems
+      .filter((item): item is typeof item & { href: string } => !! item.href && navMatchLength({ href: item.href, also: item.also }, currentPath) > 0)
+      .sort((a, b) => navMatchLength({ href: b.href, also: b.also }, currentPath) - navMatchLength({ href: a.href, also: a.also }, currentPath))[0]?.href ?? null;
+
   return (
     /*
-     * A reserved column, with the pill centred in the viewport inside it.
-     *
-     * The column keeps the rail out of the content's way; centring the pill
-     * within it is what produces the floating look. Two details do the actual
-     * work: real clearance from the window edge, and a lift shadow — pressed
-     * against the edge with a hairline shadow it read as a docked strip, not
-     * as something floating over the page.
-     */
-    /*
-     * The pill centres on the band below the header, not on the whole window —
-     * with a sticky header the window's centre is not the centre of anything
-     * the reader can see, and centring on it left the pill visibly low.
-     *
-     * `--crm-header` is the header's own height, so the two stay in step if the
-     * header's padding ever changes.
-     *
-     * The 84px column puts the pill's axis on 42px, the same axis as the brand
-     * mark in the header above, so the two read as one left column.
+     * A reserved column, with the pill centred on the band below the header
+     * inside it. `--crm-header` is the header's own height, so the two stay in
+     * step if the header's padding ever changes. The 84px column keeps the pill
+     * clear of the window edge and of the content.
      */
     <aside
       aria-label="Module tools"
@@ -497,28 +656,10 @@ export function CrmToolRail({
       className="sticky top-[var(--crm-header)] z-20 hidden h-[calc(100vh-var(--crm-header))] w-[84px] shrink-0 items-center justify-center xl:flex"
     >
       {/*
-       * The rail stays narrow. Only the tool under the cursor opens.
-       *
-       * Hovering an icon does three things at once: that icon swells and slides
-       * out of the pill's left edge, a rounded label capsule springs out beside
-       * it, and its neighbours above and below swell a little less — the dock
-       * magnification curve. Widening the whole rail instead, which is what the
-       * previous version did, moved every icon at once and lost the sense that
-       * you were pointing at one thing.
-       *
-       * Nothing here is clipped, so the swell and the capsule can leave the
-       * pill; the pill is absolutely positioned in a reserved column, so none of
-       * it costs the page any layout.
-       */}
-      {/*
-       * An ordinary flex child, centred by the column's own `items-center`.
-       *
-       * It needed to be positioned only while the whole rail expanded on hover;
-       * now that only the pointed-at tool moves, the pill's own box never
-       * changes size, so it can stay in flow. Taking it out of flow was in fact
-       * what broke its centring: the column stretches to the document's height
-       * in the flex row, and neither `absolute` nor `fixed` resolved against
-       * the viewport once an ancestor established a containing block.
+       * The rail stays narrow. Only the tool under the cursor opens: that icon
+       * swells and slides out of the pill's left edge, a label capsule springs
+       * out beside it, and its neighbours swell a little less. Nothing here is
+       * clipped, and none of it costs the page any layout.
        */}
       <div className="crm-pop flex w-[58px] flex-col gap-1 rounded-[29px] border border-white/90 bg-white/92 p-2 shadow-ovs-crmLift backdrop-blur-xl">
         {railItems.map((item, index) => (
@@ -530,7 +671,7 @@ export function CrmToolRail({
               href={item.href}
               onClick={item.onClick}
               hue={item.hue}
-              active={item.href ? isActive(item.href) : false}
+              active={item.href ? item.href === activeHref : false}
               delay={40 + index * 35}
             />
           </React.Fragment>
@@ -546,11 +687,8 @@ export function CrmToolRail({
  *
  * The magnification and the capsule are driven entirely by CSS — see the
  * `.crm-rail-*` rules — so moving the cursor down the rail costs no React
- * renders, and the neighbour falloff comes from sibling selectors rather than
- * from an index diff held in state.
- *
- * The capsule is absolutely positioned and `pointer-events-none`, so it can
- * leave the rail without stealing the hover that produced it.
+ * renders. The capsule is `pointer-events-none`, so it can leave the rail
+ * without stealing the hover that produced it.
  */
 export function RailItem({
   icon: Icon,

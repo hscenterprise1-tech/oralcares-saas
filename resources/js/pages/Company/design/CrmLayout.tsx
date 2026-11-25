@@ -58,7 +58,7 @@ export function CrmField({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ovs-crm-text-muted">
+        <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ovs-crm-text-muted">
           {label}
         </dt>
         <dd className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">

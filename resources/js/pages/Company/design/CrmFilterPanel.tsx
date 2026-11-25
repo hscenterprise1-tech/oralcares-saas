@@ -94,7 +94,7 @@ export function CrmFilterGroup({
           {label}
         </span>
         {active ? (
-          <span className="ml-auto rounded-full bg-ovs-crm-ink px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+          <span className="ml-auto rounded-full bg-ovs-crm-ink px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-white">
             {active}
           </span>
         ) : null}

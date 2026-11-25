@@ -107,6 +107,8 @@ export function CrmSection({
  * the product read as separately built screens; this exists so none of them has
  * to make that choice again.
  */
+const STAT_HUES = ['#2F6BE4', '#2FA96B', '#7C6FE0', '#E0A02E', '#EF5B39', '#2AA79B'];
+
 export function CrmPageHead({
   eyebrow,
   title,
@@ -132,8 +134,23 @@ export function CrmPageHead({
   actions?: React.ReactNode;
   className?: string;
 }) {
+  /*
+   * A masthead figure that names no hue gets one from the palette, in order.
+   * Without this every page whose stats were not coloured by hand opened with a
+   * row of grey circles, which is most of the product; a page that does pick
+   * its own hues keeps them.
+   */
+  const statList = React.isValidElement(stats) && stats.type === React.Fragment
+    ? (stats.props as { children?: React.ReactNode }).children
+    : stats;
+  const tintedStats = React.Children.map(statList, (child, index) =>
+    React.isValidElement(child) && child.type === CrmPageStat && ! (child.props as { hue?: string }).hue
+      ? React.cloneElement(child as React.ReactElement<{ hue?: string }>, { hue: STAT_HUES[index % STAT_HUES.length] })
+      : child
+  );
+
   return (
-    <div className={cn('mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6', className)}>
+    <div className={cn('mb-5 flex flex-wrap items-center justify-between gap-x-12 gap-y-4 sm:mb-7 sm:gap-y-6', className)}>
       {/*
         * A floor and a basis, not a bare `flex-1`.
         *
@@ -144,7 +161,7 @@ export function CrmPageHead({
         */}
       <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
         {eyebrow && (
-          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
             {eyebrow}
           </p>
         )}
@@ -153,7 +170,7 @@ export function CrmPageHead({
           * choose. "Hegmann-Konopelski" at 42px is wider than a phone, and
           * without this it was clipped at the viewport edge rather than wrapped.
           */}
-        <h1 className="break-words text-[36px] font-bold leading-[1.04] tracking-[-0.035em] text-ovs-crm-text-primary sm:text-[42px]">
+        <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
           {title}
         </h1>
         {description && (
@@ -162,7 +179,7 @@ export function CrmPageHead({
       </div>
 
       {(stats || actions) && (
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
+        <div className="flex w-full flex-wrap items-center gap-x-9 gap-y-5 sm:w-auto">
           {/*
            * Stats wrap among themselves, and the actions move as one block.
            *
@@ -172,14 +189,14 @@ export function CrmPageHead({
            * which reads as a layout accident rather than a masthead. Grouping
            * each side means the row still gives, but it gives in whole units.
            */}
-          {stats && <div className="flex flex-wrap items-center gap-x-9 gap-y-5">{stats}</div>}
+          {stats && <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-9">{tintedStats}</div>}
           {/*
            * The actions wrap too: a page passing three controls — a back link,
            * a select and a primary button — laid them out in a single 475px
            * line inside a 375px screen, and the primary action ended up past
            * the right edge where the canvas clips.
            */}
-          {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end">{actions}</div>}
         </div>
       )}
     </div>
@@ -196,25 +213,39 @@ export function CrmPageStat({
   chip,
   chipHue,
   caption,
+  hue,
 }: {
   icon: LucideIcon;
   value: React.ReactNode;
   chip?: string;
   chipHue?: string;
   caption: string;
+  /** Accent colour for the icon. Unset takes one from the palette, keyed by the caption so it is stable. */
+  hue?: string;
 }) {
+  /*
+   * A figure with no hue used to render as a grey circle, and most pages name
+   * none. The caption picks the colour, so the same figure is the same colour
+   * on every visit, and the masthead is never a row of grey.
+   */
+  const tint =
+    hue ?? STAT_HUES[[...caption].reduce((sum, char) => sum + char.charCodeAt(0), 0) % STAT_HUES.length];
+
   return (
     <div className="flex items-start gap-3">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ovs-crm-border bg-white text-ovs-crm-text-secondary">
+      <span
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ovs-crm-border bg-white text-ovs-crm-text-secondary"
+        style={{ backgroundColor: `${tint}1A`, borderColor: `${tint}40`, color: tint }}
+      >
         <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
       </span>
 
       <div className="min-w-0">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <CrmValue value={value} size="minor" />
           {chip && (
             <span
-              className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+              className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
               style={{ backgroundColor: `${chipHue ?? '#6B7488'}1F`, color: chipHue ?? '#6B7488' }}
             >
               {chip}

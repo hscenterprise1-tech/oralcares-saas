@@ -417,6 +417,18 @@ export const CrmSelect = React.forwardRef<HTMLButtonElement, CrmSelectProps>(fun
   const currentValue = isControlled ? toSelectValue(String(value)) : uncontrolledValue;
 
   const handleValueChange = (nextRadixValue: string) => {
+    /*
+     * Radix cannot hold an item whose value is '' (that is what EMPTY_SELECT_VALUE
+     * stands in for), so a bare '' is never a choice the user made. Its hidden
+     * native select reports one right after a value is set programmatically while
+     * the option list is closed and unmounted, and passing it on cleared a
+     * pre-selected value straight away — the trial package and the quotation deal
+     * both opened blank for that reason.
+     */
+    if (nextRadixValue === '') {
+      return;
+    }
+
     if (!isControlled) {
       setUncontrolledValue(nextRadixValue);
     }
@@ -550,7 +562,7 @@ export function CrmTabs<T extends string>({
               {tab.count !== undefined && (
                 <span
                   className={cn(
-                    'rounded-full px-1.5 text-[10px] font-semibold tabular-nums',
+                    'rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
                     active ? 'bg-white/25 text-white' : 'bg-ovs-crm-surface-inset text-ovs-crm-text-muted'
                   )}
                 >

@@ -3,20 +3,42 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\UserType;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ProfileController extends Controller
 {
     /**
      * Display the user's profile form.
      */
-    public function edit(Request $request): View
+    public function edit(Request $request): View|Response
     {
+        $user = $request->user();
+
+        /*
+         * Company users get the Company shell; everyone else keeps the Blade
+         * form they have always had.
+         */
+        if (in_array($user->user_type, [UserType::CompanyUser, UserType::MasterAdmin], true)) {
+            return Inertia::render('Company/Account/Profile', [
+                'profile' => [
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'must_verify' => $user instanceof MustVerifyEmail,
+                    'verified' => $user instanceof MustVerifyEmail ? $user->hasVerifiedEmail() : true,
+                ],
+            ]);
+        }
+
         return view('profile.edit', [
-            'user' => $request->user(),
+            'user' => $user,
         ]);
     }
 

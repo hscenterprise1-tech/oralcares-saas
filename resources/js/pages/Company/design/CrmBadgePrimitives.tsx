@@ -68,7 +68,7 @@ const DOT: Record<BadgeVariant, string> = {
 export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
   ({ className, variant = 'neutral', size = 'default', family = 'status', dot = false, children, ...props }, ref) => {
     const sizes: Record<BadgeSize, string> = {
-      compact: 'h-5 rounded-full px-2.5 text-[10px]',
+      compact: 'h-5 rounded-full px-2.5 text-[11px]',
       default: 'h-6 rounded-full px-2.5 text-[11.5px]',
       lg: 'h-7 rounded-full px-3 text-[13px]',
     };

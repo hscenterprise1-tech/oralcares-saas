@@ -235,7 +235,7 @@ export const IconChip: React.FC<IconChipProps> = ({
   ...props
 }) => {
   const sizeClasses: Record<IconChipSize, string> = {
-    xs: 'h-7 w-7 text-[10px]',
+    xs: 'h-7 w-7 text-[11px]',
     sm: 'h-8 w-8 text-[11.5px]',
     md: 'h-10 w-10 text-[13px]',
     lg: 'h-11 w-11 text-[13px]',

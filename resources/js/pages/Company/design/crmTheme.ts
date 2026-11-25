@@ -29,7 +29,7 @@
  * cannot drift again.
  */
 export const TYPE = {
-  display: 'text-[42px] font-bold leading-[0.96] tracking-[-0.042em] sm:text-[48px]',
+  display: 'text-[30px] font-bold leading-[0.98] tracking-[-0.04em] sm:text-[42px] lg:text-[48px]',
   numberHero: 'text-[34px] font-bold leading-none tracking-[-0.04em] tabular-nums',
   numberMajor: 'text-[24px] font-bold leading-none tracking-[-0.035em] tabular-nums',
   numberMinor: 'text-[18px] font-bold leading-none tracking-[-0.02em] tabular-nums',

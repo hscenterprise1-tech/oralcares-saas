@@ -81,6 +81,13 @@ export interface CrmTableProps<T> {
    * so the short object-like lists keep the softer voice.
    */
   variant?: 'pill' | 'ruled';
+  /**
+   * A purpose-built card for phones and tablets, replacing the generic
+   * title-plus-label/value grid. The generic card gives every field the same
+   * weight, which is right for a settings list and wrong for a pipeline, where
+   * the reader wants the name, the stage, the value and the next step at a glance.
+   */
+  mobileCard?: (row: T) => React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
 }
@@ -106,6 +113,7 @@ export function CrmTable<T>({
   rowActions,
   footer,
   variant = 'pill',
+  mobileCard,
   className,
 }: CrmTableProps<T>) {
   const ruled = variant === 'ruled';
@@ -166,7 +174,7 @@ export function CrmTable<T>({
       )}
     >
       {/* Desktop */}
-      <div className="hidden overflow-x-auto md:block">
+      <div className="hidden overflow-x-auto lg:block">
         <table
           className={cn(
             'w-full min-w-full text-left',
@@ -212,7 +220,8 @@ export function CrmTable<T>({
                 </th>
               ))}
               {rowActions && (
-                <th scope="col" className={cn('w-20 px-4', ruled ? 'py-3' : 'pb-2')} />
+                /* Wide enough for three 32px buttons and their gaps, and fixed, so every row's actions end on the same edge. */
+                <th scope="col" className={cn('w-[136px] min-w-[136px] px-4', ruled ? 'py-3' : 'pb-2')} />
               )}
             </tr>
           </thead>
@@ -307,12 +316,12 @@ export function CrmTable<T>({
 
       {/* Mobile: stacked cards — a wide table scrolled sideways on a phone is
           technically responsive and practically unusable. */}
-      <ul className={cn('md:hidden', ruled ? 'divide-y divide-ovs-crm-line' : 'space-y-2')}>
+      <ul className={cn('lg:hidden', ruled ? 'divide-y divide-ovs-crm-line' : 'space-y-2')}>
         {rows.map((row) => (
           <li key={rowKey(row)}>
             <div
               className={cn(
-                'p-4',
+                'relative px-3.5 py-3',
                 ruled ? 'bg-ovs-crm-surface' : 'rounded-[18px] bg-ovs-crm-surface-inset',
                 onRowClick && ruled && 'cursor-pointer hover:bg-ovs-crm-surface-inset',
                 onRowClick && ! ruled && 'crm-lift cursor-pointer hover:bg-white hover:shadow-ovs-crmCard'
@@ -331,10 +340,12 @@ export function CrmTable<T>({
                   : undefined
               }
             >
-              <div className="mb-3 text-[13px] font-semibold text-ovs-crm-text-primary">
+              {mobileCard ? mobileCard(row) : (<>
+              {/* The table's primary cell is sized for a column; in a card it spans the width, so its trailing avatar lands on the card's edge. */}
+              <div className="mb-2 text-[13px] font-semibold text-ovs-crm-text-primary [&>*]:!max-w-none">
                 {primaryColumn?.cell(row)}
               </div>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-4">
                 {mobileColumns
                   .filter((column) => column.key !== primaryColumn?.key)
                   .map((column) => (
@@ -342,14 +353,15 @@ export function CrmTable<T>({
                       <dt className="text-[11.5px] text-ovs-crm-text-muted">
                         {column.mobileLabel ?? column.header}
                       </dt>
-                      <dd className="truncate text-[13px] text-ovs-crm-text-primary">{column.cell(row)}</dd>
+                      <dd className="truncate text-[13px] text-ovs-crm-text-primary [&_.text-right]:text-left">{column.cell(row)}</dd>
                     </div>
                   ))}
               </dl>
+              </>)}
               {rowActions && (
                 <div
                   className={cn(
-                    'mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3',
+                    'mt-2 flex flex-wrap items-center gap-1.5 border-t pt-2',
                     ruled ? 'border-ovs-crm-line' : 'border-white/70'
                   )}
                   onClick={(event) => event.stopPropagation()}

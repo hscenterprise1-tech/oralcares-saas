@@ -3,9 +3,9 @@ import { Link, usePage } from '@inertiajs/react';
 import { ChevronDown } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { EXECUTIVE_NAV_GROUPS } from '@/ovs/layouts/sidebar-configs';
+import { EXECUTIVE_NAV_GROUPS, navMatchLength } from '@/ovs/layouts/sidebar-configs';
 import { useNavAuthorization } from '@/hooks/useNavAuthorization';
-import type { ModuleNavItem, SidebarNavItem, SidebarNavSection } from '@/ovs/layouts/sidebar-configs';
+import type { ModuleNavItem, SidebarNavSection } from '@/ovs/layouts/sidebar-configs';
 
 /**
  * Company-wide module navigation for the header.
@@ -24,16 +24,18 @@ import type { ModuleNavItem, SidebarNavItem, SidebarNavSection } from '@/ovs/lay
 /**
  * Pillar id → the label the header shows. Titles are shouty for a sidebar.
  *
- * Five entries, matching COMPANY_MODULES. The header has room for five words
- * and not for five phrases, so "Revenue & Subscriptions" is "Revenue" here and
- * keeps its full name as the dropdown's own heading.
+ * Seven entries, matching COMPANY_MODULES. The header has room for seven words
+ * and not for seven phrases, so "People & HR" is "People" here and keeps its
+ * full name as the dropdown's own heading.
  */
 const MODULE_LABELS: Record<string, string> = {
-  operations: 'Operations',
-  revenue: 'Revenue',
-  acquisition: 'Acquisition',
+  home: 'Dashboard',
+  crm: 'CRM',
+  marketing: 'Marketing',
+  customers: 'Customers',
+  finance: 'Finance',
   people: 'People',
-  governance: 'Governance',
+  admin: 'Admin',
 };
 
 interface NavPageProps {
@@ -41,7 +43,7 @@ interface NavPageProps {
   [key: string]: unknown;
 }
 
-function moduleLabel(section: SidebarNavSection): string {
+export function moduleLabel(section: SidebarNavSection): string {
   return MODULE_LABELS[section.id] ?? section.title.replace(/\s*\(.*\)\s*/, '').toLowerCase()
     .replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 }
@@ -90,12 +92,19 @@ export function CrmModuleNav({ currentPath }: { currentPath: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const sectionIsActive = (section: SidebarNavSection) =>
-    section.items.some((item) => item.href !== '#' && currentPath.startsWith(item.href));
+  const claim = (item: SidebarNavSection['items'][number]) => navMatchLength(item as ModuleNavItem, currentPath);
 
-  const itemIsActive = (item: SidebarNavItem) =>
-    currentPath === item.href || (item.href !== '#' && currentPath.startsWith(`${item.href}/`));
+  const sectionIsActive = (section: SidebarNavSection) => section.items.some((item) => claim(item) > 0);
 
+  /*
+   * The one entry of a section the current page belongs to: the longest href
+   * that matches. A bare prefix lit Customer Health on every page beneath
+   * /customer-success, beside the Subscriptions entry that was the real match.
+   */
+  const activeHrefIn = (section: SidebarNavSection): string | null =>
+    [...section.items]
+      .filter((item) => claim(item) > 0)
+      .sort((a, b) => claim(b) - claim(a))[0]?.href ?? null;
 
   return (
     <nav aria-label="Company pillars" className="relative hidden items-center gap-0.5 lg:flex">
@@ -111,6 +120,33 @@ export function CrmModuleNav({ currentPath }: { currentPath: string }) {
       {modules.map((section) => {
         const open = openId === section.id;
         const active = sectionIsActive(section);
+        const activeHref = activeHrefIn(section);
+
+        /*
+         * A module with a single destination — the Dashboard — is a plain link.
+         * A dropdown that opens onto one entry makes you hover to learn there is
+         * nothing to choose.
+         */
+        if (section.items.length === 1) {
+          const only = section.items[0];
+
+          return (
+            <Link
+              key={section.id}
+              href={only.href}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'inline-flex items-center rounded-full px-2 py-2 text-[13px] font-semibold transition-colors 2xl:px-3',
+                active
+                  ? 'bg-ovs-crm-ink text-white'
+                  : 'text-ovs-crm-text-secondary hover:bg-white/70 hover:text-ovs-crm-text-primary'
+              )}
+            >
+              {/* "Admin" opening a lone Settings entry would mislabel it; only Dashboard keeps the module name. */}
+              {section.id === 'home' ? moduleLabel(section) : only.label}
+            </Link>
+          );
+        }
 
         return (
           <div
@@ -126,7 +162,7 @@ export function CrmModuleNav({ currentPath }: { currentPath: string }) {
               onFocus={() => { cancelClose(); setOpenId(section.id); }}
               onClick={() => setOpenId(open ? null : section.id)}
               className={cn(
-                'inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors',
+                'inline-flex items-center gap-1 rounded-full px-2 py-2 text-[13px] font-semibold transition-colors 2xl:px-3',
                 active || open
                   ? 'bg-ovs-crm-ink text-white'
                   : 'text-ovs-crm-text-secondary hover:bg-white/70 hover:text-ovs-crm-text-primary'
@@ -152,14 +188,14 @@ export function CrmModuleNav({ currentPath }: { currentPath: string }) {
                   section.items.length > 6 ? 'w-[520px]' : 'w-[280px]'
                 )}
               >
-                <p className="px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                <p className="px-2 pb-2 pt-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                   {section.title}
                 </p>
 
                 <div className={cn('grid gap-0.5', section.items.length > 6 ? 'grid-cols-2' : 'grid-cols-1')}>
                   {section.items.map((item, index) => {
                     const Icon = item.icon as LucideIcon | undefined;
-                    const itemActive = itemIsActive(item);
+                    const itemActive = item.href === activeHref;
                     /*
                      * A sub-heading, drawn once where the group changes.
                      *
@@ -176,7 +212,7 @@ export function CrmModuleNav({ currentPath }: { currentPath: string }) {
                     return (
                       <React.Fragment key={`${item.id}-cell`}>
                         {startsGroup && (
-                          <p className="col-span-full mt-2 border-t border-ovs-crm-border-soft px-2.5 pb-1 pt-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                          <p className="col-span-full mt-2 border-t border-ovs-crm-border-soft px-2.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                             {group}
                           </p>
                         )}

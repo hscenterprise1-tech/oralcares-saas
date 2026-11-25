@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\UserType;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -101,4 +102,41 @@ test('account deletion is refused before the password is checked', function () {
         ->assertSessionHasNoErrors();
 
     $this->assertNotNull($user->fresh());
+});
+
+/*
+ * Company users get the profile and notification pages inside the Company
+ * shell; every other user type keeps the Blade pages. The forms, routes and
+ * notification API are the same for both.
+ */
+test('a company user gets the profile page in the Company shell', function () {
+    $user = User::factory()->companyUser()->create(['phone' => '+91 98765 43210']);
+
+    $this->actingAs($user)
+        ->get('/profile')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Company/Account/Profile')
+            ->where('profile.name', $user->name)
+            ->where('profile.email', $user->email)
+            ->where('profile.phone', '+91 98765 43210'));
+});
+
+test('a company user gets the notification pages in the Company shell', function () {
+    $user = User::factory()->companyUser()->create();
+
+    $this->actingAs($user)->get('/notifications')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Company/Account/Notifications'));
+
+    $this->actingAs($user)->get('/notifications/preferences')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('Company/Account/NotificationPreferences'));
+});
+
+test('a clinic user keeps the Blade profile and notification pages', function () {
+    $user = User::factory()->create(['user_type' => UserType::ClinicUser]);
+
+    $this->actingAs($user)->get('/profile')->assertOk()->assertViewIs('profile.edit');
+    $this->actingAs($user)->get('/notifications')->assertOk()->assertViewIs('notifications.index');
 });

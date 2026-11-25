@@ -165,8 +165,8 @@ export function CrmValue({
   className?: string;
 }) {
   const scale = {
-    hero: 'text-[48px] leading-[0.9]',
-    major: 'text-[34px] leading-[0.92]',
+    hero: 'text-[36px] leading-[0.9] sm:text-[44px] lg:text-[48px]',
+    major: 'text-[26px] leading-[0.95] sm:text-[30px] lg:text-[34px]',
     minor: 'text-[24px] leading-none',
   }[size];
 
@@ -487,7 +487,7 @@ export function CrmGradientCard({
 }) {
   return (
     <section
-      className={cn('crm-rise crm-lift relative flex min-h-[240px] flex-col overflow-hidden rounded-[24px] p-5', className)}
+      className={cn('crm-rise crm-lift relative flex min-h-[132px] flex-col overflow-hidden rounded-[24px] p-4 sm:min-h-[150px] sm:p-5 lg:min-h-[240px]', className)}
       style={{
         background: GRADIENT_TONE[tone],
         animationDelay: '180ms',
@@ -501,7 +501,7 @@ export function CrmGradientCard({
       <div className="mt-auto">
         {people && <div className="mb-3 flex items-center gap-2">{people}</div>}
 
-        <p className="max-w-[22ch] text-[34px] font-light leading-[1.12] tracking-[-0.02em] text-white drop-shadow-[0_1px_10px_rgba(0,0,0,0.14)]">
+        <p className="max-w-[22ch] text-[24px] font-light leading-[1.15] tracking-[-0.02em] text-white sm:text-[28px] lg:text-[34px] drop-shadow-[0_1px_10px_rgba(0,0,0,0.14)]">
           {headline}
           {emphasis && <span className="font-semibold"> {emphasis}</span>}
         </p>
