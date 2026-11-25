@@ -9,12 +9,14 @@ use App\Models\MarketingContact;
 use App\Models\MarketingContactImport;
 use App\Models\MarketingTag;
 use App\Services\Marketing\ContactWorkspaceCounts;
+use App\Services\Marketing\MarketingContactMergeService;
 use App\Services\Marketing\PhoneNormalizer;
 use App\Services\Security\SecurityAudit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MarketingContactController extends Controller
@@ -198,6 +200,45 @@ class MarketingContactController extends Controller
     }
 
     /**
+     * Contacts that could be the same person, for the merge picker.
+     */
+    public function mergeCandidates(Request $request, int $id)
+    {
+        $orgId = $request->user()?->organization_id;
+        $contact = MarketingContact::query()->when($orgId, fn ($q) => $q->where('organization_id', $orgId))->findOrFail($id);
+
+        return response()->json(
+            MarketingContact::query()
+                ->where('organization_id', $contact->organization_id)
+                ->whereKeyNot($contact->id)
+                ->search($request->input('q'))
+                ->orderBy('name')
+                ->limit(8)
+                ->get(['id', 'name', 'phone', 'organization', 'city', 'marketing_status'])
+        );
+    }
+
+    /**
+     * Fold a duplicate contact into this one.
+     */
+    public function merge(Request $request, int $id, MarketingContactMergeService $merger)
+    {
+        $orgId = $request->user()?->organization_id;
+        $validated = $request->validate(['merge_contact_id' => 'required|integer']);
+
+        $keep = MarketingContact::query()->when($orgId, fn ($q) => $q->where('organization_id', $orgId))->findOrFail($id);
+        $duplicate = MarketingContact::query()->when($orgId, fn ($q) => $q->where('organization_id', $orgId))->findOrFail($validated['merge_contact_id']);
+
+        try {
+            $merger->merge($keep, $duplicate);
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "{$duplicate->name} was merged into {$keep->name}.");
+    }
+
+    /**
      * Download the contacts matching the current filters as a CSV.
      *
      * A contact list is the most sensitive thing this module holds, so every
@@ -230,7 +271,14 @@ class MarketingContactController extends Controller
             'rows' => (clone $query)->count(),
         ]);
 
-        $safe = fn (mixed $value): string => preg_match('/^[=+\-@\t\r]/', (string) $value) ? "'".$value : (string) $value;
+        /*
+         * Anything a spreadsheet could run as a formula gets a leading quote.
+         * A phone number such as "+91 98111 00001" is the one thing that starts
+         * with "+" legitimately, and quoting it would corrupt the main column.
+         */
+        $safe = fn (mixed $value): string => preg_match('/^[=+\-@\t\r]/', (string) $value) && ! preg_match('/^\+[\d\s()\-]+$/', (string) $value)
+            ? "'".$value
+            : (string) $value;
 
         return response()->streamDownload(function () use ($query, $safe) {
             $out = fopen('php://output', 'w');

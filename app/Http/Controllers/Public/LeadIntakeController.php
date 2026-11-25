@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Public;
 
 use App\ClinicType;
 use App\Http\Controllers\Controller;
+use App\Models\MarketingCampaign;
 use App\Models\Organization;
 use App\OrganizationRole;
 use App\Scopes\OrganizationScope;
@@ -52,7 +53,7 @@ class LeadIntakeController extends Controller
      * there is one place to change the fields. A site can still post to it
      * directly from its own markup.
      */
-    public function show(): Response
+    public function show(Request $request): Response
     {
         /*
          * `ClinicType` is the vocabulary the business already uses for what a
@@ -62,6 +63,8 @@ class LeadIntakeController extends Controller
          * mapped later.
          */
         return Inertia::render('Public/LeadIntake', [
+            /* From a campaign's link (`/enquiry?campaign=12`); the form carries it back on submit. */
+            'campaign' => $request->integer('campaign') ?: null,
             'clinicTypes' => array_map(
                 fn (ClinicType $type) => ['value' => $type->value, 'label' => $type->value],
                 ClinicType::cases()
@@ -93,6 +96,7 @@ class LeadIntakeController extends Controller
             'healthcare_specialty' => ['nullable', Rule::in(array_column(ClinicType::cases(), 'value'))],
             'branch_count' => ['nullable', 'integer', 'min:1', 'max:500'],
             'message' => ['nullable', 'string', 'max:2000'],
+            'campaign' => ['nullable', 'integer', 'min:1'],
         ], [
             'company_name.required' => 'Please tell us the name of your clinic or hospital.',
             'contact_name.required' => 'Please tell us who we should ask for.',
@@ -131,6 +135,7 @@ class LeadIntakeController extends Controller
             'healthcare_specialty' => $validated['healthcare_specialty'] ?? null,
             'branch_count' => $validated['branch_count'] ?? null,
             'followup_notes' => $validated['message'] ?? null,
+            'marketing_campaign_id' => $this->resolveCampaign($validated['campaign'] ?? null, $organizationId),
         ], fn ($value) => $value !== null && $value !== '');
 
         /*
@@ -153,6 +158,27 @@ class LeadIntakeController extends Controller
         ]));
 
         return back()->with('success', 'Thanks — we will be in touch shortly.');
+    }
+
+    /**
+     * The campaign whose link brought the visitor here, so Analytics can credit it.
+     *
+     * Only a campaign of the organisation that owns the lead counts. The number
+     * is read off a URL anybody can edit, so an unknown or foreign id is dropped
+     * silently: a visitor with a mistyped link still gets their enquiry in.
+     */
+    protected function resolveCampaign(?int $campaignId, int $organizationId): ?int
+    {
+        if (! $campaignId) {
+            return null;
+        }
+
+        return OrganizationScope::asSystem(
+            fn () => MarketingCampaign::query()
+                ->where('organization_id', $organizationId)
+                ->whereKey($campaignId)
+                ->value('id')
+        );
     }
 
     /**

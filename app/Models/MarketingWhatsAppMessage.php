@@ -31,6 +31,8 @@ class MarketingWhatsAppMessage extends Model
         'payload',
     ];
 
+    protected $appends = ['media'];
+
     protected function casts(): array
     {
         return [
@@ -39,6 +41,34 @@ class MarketingWhatsAppMessage extends Model
             'delivered_at' => 'datetime',
             'read_at' => 'datetime',
             'failed_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * The attachment on this message, shaped for the inbox, or null for plain text.
+     *
+     * `available` is false while an inbound file is still being fetched.
+     *
+     * @return array{kind: string, filename: string|null, mime_type: string|null, available: bool, url: string|null}|null
+     */
+    public function getMediaAttribute(): ?array
+    {
+        if (! in_array($this->message_type, ['image', 'document', 'audio', 'video', 'sticker'], true)) {
+            return null;
+        }
+
+        $payload = $this->payload ?? [];
+        $stored = $payload['stored_media'] ?? null;
+        $available = ! empty($stored['path']);
+
+        return [
+            'kind' => $this->message_type,
+            'filename' => $stored['filename'] ?? ($payload[$this->message_type]['filename'] ?? null),
+            'mime_type' => $stored['mime_type'] ?? ($payload[$this->message_type]['mime_type'] ?? null),
+            'available' => $available,
+            'url' => $available
+                ? route('company.marketing.conversations.media', [$this->conversation_id, $this->id])
+                : null,
         ];
     }
 

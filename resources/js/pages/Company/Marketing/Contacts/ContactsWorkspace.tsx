@@ -68,7 +68,7 @@ export function ContactsWorkspaceHead({
        * wraps. `min-h-10` is one CrmButton tall, so the reserved line is
        * measured by the control it holds rather than a number chosen to fit.
        */}
-      <div className="mb-4 flex min-h-10 flex-wrap items-center justify-end gap-2 sm:hidden">
+      <div className="mb-4 flex min-h-10 flex-wrap items-center justify-start gap-2 sm:hidden">
         {actions}
       </div>
 

@@ -128,7 +128,7 @@ export default function AudienceShow({ audience, campaigns, preview }: ShowProps
           )}
 
           {/* Who this includes, read as a plain AND-chain. */}
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
             Who this includes
           </p>
 
@@ -156,7 +156,7 @@ export default function AudienceShow({ audience, campaigns, preview }: ShowProps
 
         {/* ═══ How many match right now ═══════════════════════════════ */}
         <CrmCard step={1} className="lg:col-span-7">
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
             Matching contacts
           </p>
           <CrmValue value={audience.match_count.toLocaleString('en-IN')} size="hero" />

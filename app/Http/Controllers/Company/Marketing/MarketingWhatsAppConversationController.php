@@ -8,14 +8,17 @@ use App\Models\MarketingCampaignRecipient;
 use App\Models\MarketingContact;
 use App\Models\MarketingWhatsAppAccount;
 use App\Models\MarketingWhatsAppConversation;
+use App\Models\MarketingWhatsAppMessage;
 use App\Models\User;
 use App\Services\Marketing\WhatsAppConversationService;
 use App\Services\Marketing\WhatsAppLeadService;
 use App\Services\Marketing\WhatsAppMessageService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -69,6 +72,55 @@ class MarketingWhatsAppConversationController extends Controller
     }
 
     /**
+     * The header's message popup: the newest conversations and how many are
+     * unread, without opening the inbox.
+     *
+     * Unlike index(), this never marks anything read — glancing at the popup
+     * must not clear what the inbox still shows as waiting.
+     */
+    public function recent(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $orgId = $user?->organization_id;
+
+        $visible = fn () => $this->visibleTo(
+            MarketingWhatsAppConversation::query()->when($orgId, fn ($q) => $q->where('organization_id', $orgId))->open(),
+            $user
+        );
+
+        $items = $visible()
+            ->with(['contact:id,name', 'crmLead:id'])
+            ->latest('last_message_at')
+            ->limit(6)
+            ->get();
+
+        $previews = MarketingWhatsAppMessage::query()
+            ->whereIn('id', MarketingWhatsAppMessage::query()
+                ->selectRaw('MAX(id)')
+                ->whereIn('conversation_id', $items->pluck('id'))
+                ->groupBy('conversation_id'))
+            ->get(['id', 'conversation_id', 'direction', 'message_type', 'body'])
+            ->keyBy('conversation_id');
+
+        return response()->json([
+            'unread' => (int) $visible()->where('unread_count', '>', 0)->count(),
+            'conversations' => $items->map(function (MarketingWhatsAppConversation $conversation) use ($previews) {
+                $last = $previews->get($conversation->id);
+
+                return [
+                    'id' => $conversation->id,
+                    'name' => $conversation->contact?->name ?: $conversation->phone,
+                    'phone' => $conversation->phone,
+                    'unread_count' => (int) $conversation->unread_count,
+                    'last_message_at' => $conversation->last_message_at?->toIso8601String(),
+                    'preview' => $last ? ($last->body ?: '['.str_replace('_', ' ', (string) $last->message_type).']') : null,
+                    'from_us' => $last?->direction === 'outbound',
+                ];
+            })->values(),
+        ]);
+    }
+
+    /**
      * Display 2-Column Messaging Workspace (Left: Threads, Right: Messages Timeline & Reply Bar).
      */
     public function index(Request $request): Response
@@ -110,6 +162,12 @@ class MarketingWhatsAppConversationController extends Controller
 
         if ($purpose) {
             $query->whereHas('whatsappAccount', fn ($q) => $q->where('purpose', $purpose));
+        }
+
+        if ($filter === 'closed') {
+            $query->where('status', 'closed');
+        } else {
+            $query->open();
         }
 
         if ($filter === 'unread') {
@@ -279,11 +337,12 @@ class MarketingWhatsAppConversationController extends Controller
         );
 
         return [
-            'total' => (int) $base()->count(),
-            'unread' => (int) $base()->where('unread_count', '>', 0)->count(),
-            'needs_reply' => (int) $base()->needsReply()->count(),
-            'mine' => (int) $base()->where('assigned_user_id', $user->id)->count(),
-            'unclaimed' => (int) $base()->whereNull('assigned_user_id')->count(),
+            'total' => (int) $base()->open()->count(),
+            'closed' => (int) $base()->where('status', 'closed')->count(),
+            'unread' => (int) $base()->open()->where('unread_count', '>', 0)->count(),
+            'needs_reply' => (int) $base()->open()->needsReply()->count(),
+            'mine' => (int) $base()->open()->where('assigned_user_id', $user->id)->count(),
+            'unclaimed' => (int) $base()->open()->whereNull('assigned_user_id')->count(),
         ];
     }
 
@@ -338,7 +397,9 @@ class MarketingWhatsAppConversationController extends Controller
         $orgId = $user?->organization_id;
 
         $validated = $request->validate([
-            'message' => 'required|string|max:4000',
+            'message' => 'required_without:attachment|nullable|string|max:4000',
+            /* What WhatsApp accepts for a customer-service reply that is worth supporting: pictures and PDFs, up to 5 MB. */
+            'attachment' => 'nullable|file|max:5120|mimes:jpg,jpeg,png,pdf',
         ]);
 
         $conversationQuery = MarketingWhatsAppConversation::query()
@@ -363,7 +424,11 @@ class MarketingWhatsAppConversationController extends Controller
             return redirect()->back()->with('error', 'Connected WhatsApp account required to send replies.');
         }
 
-        $result = $this->messageService->sendOutboundMessage($account, $conversation->phone, trim($validated['message']));
+        $text = trim((string) ($validated['message'] ?? ''));
+
+        $result = $request->hasFile('attachment')
+            ? $this->messageService->sendOutboundMedia($account, $conversation->phone, $request->file('attachment'), $text !== '' ? $text : null)
+            : $this->messageService->sendOutboundMessage($account, $conversation->phone, $text);
 
         if (! $result['success']) {
             return redirect()->back()->with('error', $result['error'] ?? 'Failed to send message.');
@@ -487,6 +552,88 @@ class MarketingWhatsAppConversationController extends Controller
         return redirect()->route('company.marketing.conversations.index', [
             'conversation_id' => $conversation->id,
         ])->with('success', $targetUserId ? 'Conversation assigned.' : 'Conversation unassigned.');
+    }
+
+    /**
+     * Serve a file sent in a conversation, to people who may see that conversation.
+     */
+    public function media(Request $request, int $id, int $messageId)
+    {
+        $conversation = $this->findVisible($request, $id);
+        $this->authorize('view', $conversation);
+
+        $message = $conversation->messages()->findOrFail($messageId);
+        $stored = $message->payload['stored_media'] ?? null;
+
+        abort_unless($stored && Storage::disk('local')->exists($stored['path']), 404);
+
+        $inline = str_starts_with((string) ($stored['mime_type'] ?? ''), 'image/') || ($stored['mime_type'] ?? '') === 'application/pdf';
+
+        return Storage::disk('local')->response(
+            $stored['path'],
+            $stored['filename'] ?: basename($stored['path']),
+            ['Content-Type' => $stored['mime_type'] ?? 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff'],
+            $inline ? 'inline' : 'attachment'
+        );
+    }
+
+    /**
+     * Close a finished conversation, or bring a closed one back.
+     */
+    public function setStatus(Request $request, int $id, string $status)
+    {
+        abort_unless(in_array($status, ['open', 'closed'], true), 404);
+
+        $conversation = $this->findVisible($request, $id);
+        $this->authorize('reply', $conversation);
+
+        $conversation->update(['status' => $status]);
+
+        return redirect()->route('company.marketing.conversations.index', array_filter([
+            'conversation_id' => $status === 'open' ? $conversation->id : null,
+        ]))->with('success', $status === 'closed' ? 'Conversation closed.' : 'Conversation reopened.');
+    }
+
+    /**
+     * The private notes on a conversation, oldest first.
+     */
+    public function notes(Request $request, int $id)
+    {
+        $conversation = $this->findVisible($request, $id);
+        $this->authorize('view', $conversation);
+
+        return response()->json($conversation->notes()->with('author:id,name')->oldest()->get()->map(fn ($note) => [
+            'id' => $note->id,
+            'body' => $note->body,
+            'author' => $note->author?->name,
+            'created_at' => $note->created_at,
+        ]));
+    }
+
+    /**
+     * Leave a private note. It is never sent to the customer.
+     */
+    public function addNote(Request $request, int $id)
+    {
+        $conversation = $this->findVisible($request, $id);
+        $this->authorize('reply', $conversation);
+
+        $validated = $request->validate(['body' => 'required|string|max:2000']);
+
+        $conversation->notes()->create(['user_id' => $request->user()->id, 'body' => trim($validated['body'])]);
+
+        return back()->with('success', 'Note saved.');
+    }
+
+    protected function findVisible(Request $request, int $id): MarketingWhatsAppConversation
+    {
+        $user = $request->user();
+        $orgId = $user?->organization_id;
+
+        return $this->visibleTo(
+            MarketingWhatsAppConversation::query()->when($orgId, fn ($q) => $q->where('organization_id', $orgId)),
+            $user
+        )->findOrFail($id);
     }
 
     /**

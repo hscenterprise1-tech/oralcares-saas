@@ -49,6 +49,9 @@ class MarketingWhatsAppAccountController extends Controller
             'connection_status' => $account->connection_status,
             'last_connected_at' => $account->last_connected_at?->toIso8601String(),
             'last_webhook_at' => $account->last_webhook_at?->toIso8601String(),
+            'quality_rating' => $account->metadata['quality_rating'] ?? null,
+            'messaging_limit' => $account->metadata['messaging_limit'] ?? null,
+            'health_checked_at' => $account->metadata['health_checked_at'] ?? null,
         ];
 
         return Inertia::render('Company/Marketing/WhatsApp/Index', [

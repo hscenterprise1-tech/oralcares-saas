@@ -184,7 +184,7 @@ export default function AutomationsIndex({ recipes = [], automations, metrics, f
                 className="block w-full rounded-[24px] p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20"
               >
                 <div className="mb-3 flex items-start justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                     {band.label}
                   </p>
                   <span

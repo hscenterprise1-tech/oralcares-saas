@@ -22,6 +22,7 @@ interface ClinicTypeOption {
 }
 
 interface PageProps {
+  campaign?: number | null;
   clinicTypes: ClinicTypeOption[];
   [key: string]: unknown;
 }
@@ -38,6 +39,8 @@ export default function LeadIntake() {
     city: '',
     healthcare_specialty: '',
     message: '',
+    /** The campaign link that brought the visitor, if any; the server checks it. */
+    campaign: props.campaign ?? '',
     /** The honeypot. Never shown, never filled by a person. */
     website_url: '',
   });

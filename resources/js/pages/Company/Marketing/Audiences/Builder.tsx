@@ -227,7 +227,7 @@ export default function AudienceBuilder({
           {/* ── Left: identity + targeting rules ────────────────────────── */}
           <div className="space-y-4 lg:col-span-8">
             <CrmCard step={0}>
-              <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+              <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 Segment name
               </p>
               <CrmInput
@@ -357,7 +357,7 @@ export default function AudienceBuilder({
                   </Select>
 
                   <div>
-                    <span className="mb-1 block text-[10.5px] font-medium uppercase tracking-[0.08em] text-ovs-crm-text-muted">
+                    <span className="mb-1 block text-[11px] font-medium uppercase tracking-[0.08em] text-ovs-crm-text-muted">
                       Added between
                     </span>
                     <div className="flex items-center gap-2">
@@ -398,7 +398,7 @@ export default function AudienceBuilder({
           {/* ── Right: live count + save ─────────────────────────────────── */}
           <div className="lg:col-span-4">
             <CrmCard step={2} className="sticky top-6">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 Contacts currently match
               </p>
               <CrmValue

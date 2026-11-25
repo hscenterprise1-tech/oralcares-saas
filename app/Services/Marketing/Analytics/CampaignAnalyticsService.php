@@ -11,6 +11,13 @@ use Illuminate\Support\Facades\DB;
 class CampaignAnalyticsService
 {
     /**
+     * A deal's yearly value, the way the CRM pipeline counts it: the explicit
+     * ARR, or twelve months of MRR when only that was entered. Using the same
+     * rule keeps a campaign's "won value" and the CRM's figures from disagreeing.
+     */
+    private const DEAL_ANNUAL_VALUE = 'COALESCE(NULLIF(expected_arr, 0), expected_mrr * 12, 0)';
+
+    /**
      * Get campaign performance directory table data.
      *
      * Batched into 3 fixed queries regardless of campaign count — previously
@@ -62,7 +69,7 @@ class CampaignAnalyticsService
             ->where('organization_id', $orgId)
             ->whereIn('marketing_campaign_id', $campaignIds)
             ->when($filter->startDate && $filter->endDate, fn ($q) => $q->whereBetween('created_at', [$filter->startDate, $filter->endDate]))
-            ->selectRaw('marketing_campaign_id, status, COUNT(*) as total')
+            ->selectRaw('marketing_campaign_id, status, COUNT(*) as total, SUM('.self::DEAL_ANNUAL_VALUE.') as annual_value')
             ->groupBy('marketing_campaign_id', 'status')
             ->get()
             ->groupBy('marketing_campaign_id');
@@ -82,6 +89,8 @@ class CampaignAnalyticsService
             $leadStatusCounts = ($leadCounts->get($camp->id) ?? collect())->pluck('total', 'status');
             $leadsCount = (int) $leadStatusCounts->sum();
             $wonCount = (int) ($leadStatusCounts[LeadStatus::Won->value] ?? 0);
+            $wonValue = (float) ($leadCounts->get($camp->id) ?? collect())
+                ->firstWhere('status', LeadStatus::Won->value)?->annual_value;
 
             if ($total === 0 && $leadsCount === 0) {
                 continue;
@@ -100,6 +109,7 @@ class CampaignAnalyticsService
                 'failed' => $failed,
                 'leads' => $leadsCount,
                 'won' => $wonCount,
+                'won_value' => round($wonValue, 2),
                 'delivery_rate' => $total > 0 ? round(($delivered / $total) * 100, 1) : 0,
                 'read_rate' => $delivered > 0 ? round(($read / $delivered) * 100, 1) : 0,
                 'reply_rate' => $read > 0 ? round(($replied / $read) * 100, 1) : 0,
@@ -126,6 +136,9 @@ class CampaignAnalyticsService
             ->where('marketing_campaign_id', $campaign->id);
         $leadsCount = (clone $leadsQuery)->count();
         $wonCount = (clone $leadsQuery)->where('status', LeadStatus::Won)->count();
+        $wonValue = (float) (clone $leadsQuery)
+            ->where('status', LeadStatus::Won)
+            ->sum(DB::raw(self::DEAL_ANNUAL_VALUE));
 
         // Time-series breakdown by date
         $timeSeries = MarketingCampaignRecipient::query()
@@ -153,6 +166,7 @@ class CampaignAnalyticsService
                 'skipped' => $skipped,
                 'leads' => $leadsCount,
                 'won' => $wonCount,
+                'won_value' => round($wonValue, 2),
             ],
             'rates' => [
                 'delivery_rate' => $total > 0 ? round(($delivered / $total) * 100, 2) : 0,

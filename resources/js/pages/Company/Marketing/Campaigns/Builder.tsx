@@ -195,9 +195,9 @@ function MessagePreview({
         </p>
         {template.footer && <p className="mt-1.5 text-[11px] text-ovs-crm-text-muted">{template.footer}</p>}
         {contact ? (
-          <p className="mt-2 text-[10px] italic text-ovs-crm-text-muted">Sample: {contact.name}</p>
+          <p className="mt-2 text-[11px] italic text-ovs-crm-text-muted">Sample: {contact.name}</p>
         ) : (
-          <p className="mt-2 text-[10px] italic text-ovs-crm-text-muted">No matching contact to sample yet</p>
+          <p className="mt-2 text-[11px] italic text-ovs-crm-text-muted">No matching contact to sample yet</p>
         )}
       </div>
       {template.buttons && template.buttons.length > 0 && (
@@ -533,7 +533,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                           </p>
                           {capacityKnown && (
                             <div className="mt-2 max-w-[220px]">
-                              <div className="mb-1 flex items-center justify-between text-[10.5px] text-ovs-crm-text-muted">
+                              <div className="mb-1 flex items-center justify-between text-[11px] text-ovs-crm-text-muted">
                                 <span>Today</span>
                                 <span className="tabular-nums">
                                   {account.sent_today.toLocaleString('en-IN')} / {(account.max_daily_messages as number).toLocaleString('en-IN')}
@@ -791,7 +791,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
 function SummaryTile({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="rounded-[14px] bg-ovs-crm-surface-inset p-3.5">
-      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-ovs-crm-text-muted">{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-ovs-crm-text-muted">{label}</p>
       <p className={cn('mt-1 truncate text-[13px] font-medium text-ovs-crm-text-primary', mono && 'font-mono')}>{value || '—'}</p>
     </div>
   );

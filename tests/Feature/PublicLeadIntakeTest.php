@@ -1,9 +1,15 @@
 <?php
 
 use App\Models\Lead;
+use App\Models\MarketingAudience;
+use App\Models\MarketingCampaign;
+use App\Models\MarketingWhatsAppAccount;
+use App\Models\MarketingWhatsAppTemplate;
 use App\Models\Organization;
 use App\Models\User;
+use App\UserType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
 
 use function Pest\Laravel\get;
 use function Pest\Laravel\post;
@@ -29,6 +35,16 @@ it('serves the enquiry form to a visitor who is not logged in', function () {
 });
 
 it('creates a lead from a public submission and gives it an owner', function () {
+    // Routing hands a lead to a sales rep (territory, least-loaded, rota) and
+    // never to an arbitrary admin, so the organisation needs a salesperson.
+    setPermissionsTeamId(0);
+    Role::firstOrCreate(['name' => 'Sales Representative', 'guard_name' => 'web']);
+    $salesRep = User::factory()->create([
+        'organization_id' => $this->organization->id,
+        'user_type' => UserType::CompanyUser,
+    ]);
+    $salesRep->assignRole('Sales Representative');
+
     post('/enquiry', [
         'company_name' => 'Riverside Physiotherapy',
         'contact_name' => 'Dr. Meera Shah',
@@ -41,7 +57,7 @@ it('creates a lead from a public submission and gives it an owner', function () 
         ->and($lead->organization_id)->toBe($this->organization->id)
         // The point of the whole path: an enquiry that arrives at 2am is
         // somebody's responsibility by 2:01.
-        ->and($lead->assigned_user_id)->not->toBeNull();
+        ->and($lead->assigned_user_id)->toBe($salesRep->id);
 });
 
 it('omits blank optional fields rather than writing null over a column default', function () {
@@ -146,4 +162,83 @@ it('answers 404 while the public door is shut', function () {
     ])->assertNotFound();
 
     expect(Lead::count())->toBe(0);
+});
+
+/**
+ * A campaign's link carries its id, so the lead it produces is credited to it
+ * in Analytics. The id comes off a URL anybody can edit, so it is only trusted
+ * when it names a campaign of the organisation that owns the lead.
+ */
+function intakeCampaign(Organization $organization): MarketingCampaign
+{
+    $account = MarketingWhatsAppAccount::create([
+        'organization_id' => $organization->id,
+        'provider' => 'meta',
+        'phone_number_id' => 'intake-'.uniqid(),
+        'status' => 'connected',
+    ]);
+
+    $audience = MarketingAudience::create([
+        'organization_id' => $organization->id,
+        'name' => 'Everyone',
+        'rules' => ['match' => 'all', 'rules' => []],
+    ]);
+
+    $template = MarketingWhatsAppTemplate::create([
+        'organization_id' => $organization->id,
+        'whatsapp_account_id' => $account->id,
+        'name' => 'intake_template',
+        'language' => 'en',
+        'category' => 'MARKETING',
+        'status' => 'approved',
+        'body' => 'Hello {{1}}',
+        'components' => [],
+    ]);
+
+    return MarketingCampaign::create([
+        'organization_id' => $organization->id,
+        'whatsapp_account_id' => $account->id,
+        'audience_id' => $audience->id,
+        'template_id' => $template->id,
+        'name' => 'Diwali Outreach',
+        'status' => 'completed',
+    ]);
+}
+
+it('credits the campaign whose link brought the visitor', function () {
+    $campaign = intakeCampaign($this->organization);
+
+    get('/enquiry?campaign='.$campaign->id)
+        ->assertInertia(fn ($page) => $page->where('campaign', $campaign->id));
+
+    post('/enquiry', [
+        'company_name' => 'Campaign Clinic',
+        'contact_name' => 'Dr. Rao',
+        'phone' => '9812200031',
+        'campaign' => $campaign->id,
+    ])->assertSessionHasNoErrors();
+
+    expect(Lead::where('company_name', 'Campaign Clinic')->firstOrFail()->marketing_campaign_id)->toBe($campaign->id);
+});
+
+it('still takes the enquiry when the campaign id belongs to another organisation or does not exist', function () {
+    $other = Organization::factory()->provider()->create();
+    $foreign = intakeCampaign($other);
+
+    post('/enquiry', [
+        'company_name' => 'Foreign Campaign Clinic',
+        'contact_name' => 'Dr. Rao',
+        'phone' => '9812200032',
+        'campaign' => $foreign->id,
+    ])->assertSessionHasNoErrors();
+
+    post('/enquiry', [
+        'company_name' => 'Missing Campaign Clinic',
+        'contact_name' => 'Dr. Rao',
+        'phone' => '9812200033',
+        'campaign' => 999999,
+    ])->assertSessionHasNoErrors();
+
+    expect(Lead::where('company_name', 'Foreign Campaign Clinic')->firstOrFail()->marketing_campaign_id)->toBeNull()
+        ->and(Lead::where('company_name', 'Missing Campaign Clinic')->firstOrFail()->marketing_campaign_id)->toBeNull();
 });

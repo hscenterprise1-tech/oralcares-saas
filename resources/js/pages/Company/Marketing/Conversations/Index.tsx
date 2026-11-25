@@ -23,6 +23,7 @@ import {
   Link2,
   Megaphone,
   MessageSquare,
+  Paperclip,
   Send,
   ShieldAlert,
   Smartphone,
@@ -130,6 +131,14 @@ interface MessageItem {
   body: string;
   status: 'queued' | 'sent' | 'delivered' | 'read' | 'failed' | 'received';
   created_at: string;
+  /** A picture or file on the message; `available` is false while it is still being fetched. */
+  media?: {
+    kind: string;
+    filename: string | null;
+    mime_type: string | null;
+    available: boolean;
+    url: string | null;
+  } | null;
 }
 
 interface PaginatedData<T> {
@@ -152,11 +161,19 @@ interface ConversationStats {
   total: number;
   unread: number;
   needs_reply: number;
+  closed?: number;
   mine: number;
   unclaimed: number;
 }
 
-type ConversationFilter = 'all' | 'unread' | 'needs_reply';
+type ConversationFilter = 'all' | 'unread' | 'needs_reply' | 'closed';
+
+interface ConversationNote {
+  id: number;
+  body: string;
+  author: string | null;
+  created_at: string;
+}
 
 interface IndexProps {
   conversations: PaginatedData<ConversationItem>;
@@ -203,6 +220,24 @@ export default function ConversationsWorkspace({
   const activeLine = filters.account ? String(filters.account) : null;
   const [showCreateLeadModal, setShowCreateLeadModal] = useState(false);
   const [showLinkLeadModal, setShowLinkLeadModal] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
+  const [notes, setNotes] = useState<ConversationNote[]>([]);
+  const noteForm = useForm({ body: '' });
+
+  const loadNotes = async (conversationId: number) => {
+    try {
+      const res = await fetch(`/company/marketing/conversations/${conversationId}/notes`, {
+        headers: { Accept: 'application/json' },
+      });
+      setNotes(res.ok ? await res.json() : []);
+    } catch {
+      setNotes([]);
+    }
+  };
+
+  const setConversationStatus = (conversationId: number, status: 'open' | 'closed') => {
+    router.post(`/company/marketing/conversations/${conversationId}/status/${status}`, {}, { preserveScroll: true });
+  };
 
   // The visible message list — seeded from the page's initial (most recent)
   // page, then grown backward as "Load earlier" pulls older pages in. Reset
@@ -248,8 +283,10 @@ export default function ConversationsWorkspace({
     : false;
 
   // Reply Form
-  const replyForm = useForm({
+  const attachInput = useRef<HTMLInputElement>(null);
+  const replyForm = useForm<{ message: string; attachment: File | null }>({
     message: '',
+    attachment: null,
   });
 
   // Create Lead Form
@@ -334,11 +371,15 @@ export default function ConversationsWorkspace({
 
   const handleSendReply = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeConversation || !replyForm.data.message.trim()) return;
+    if (!activeConversation || (!replyForm.data.message.trim() && !replyForm.data.attachment)) return;
 
     replyForm.post(`/company/marketing/conversations/${activeConversation.id}/reply`, {
       preserveScroll: true,
-      onSuccess: () => replyForm.reset('message'),
+      forceFormData: true,
+      onSuccess: () => {
+        replyForm.reset('message', 'attachment');
+        if (attachInput.current) attachInput.current.value = '';
+      },
     });
   };
 
@@ -443,6 +484,7 @@ export default function ConversationsWorkspace({
               { key: 'all', label: 'All', count: stats.total },
               { key: 'unread', label: 'Unread', count: stats.unread },
               { key: 'needs_reply', label: 'Needs reply', count: stats.needs_reply },
+              { key: 'closed', label: 'Closed', count: stats.closed ?? 0 },
             ]}
             segmentValue={activeFilter}
             onSegmentChange={handleFilterChange}
@@ -592,7 +634,7 @@ export default function ConversationsWorkspace({
               {/* Who, and who owns them */}
               <div className="flex flex-wrap items-center gap-3 border-b border-ovs-crm-border px-5 py-4">
                 <CrmAvatar name={activeConversation.contact?.name || activeConversation.phone} size="sm" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-[min(100%,220px)] flex-1 basis-[220px]">
                   <h2 className="truncate text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
                     {activeConversation.contact?.name || activeConversation.phone}
                   </h2>
@@ -661,6 +703,27 @@ export default function ConversationsWorkspace({
                       </CrmButton>
                     )
                   )}
+
+                  <CrmButton
+                    size="sm"
+                    onClick={() => {
+                      setShowNotes(true);
+                      loadNotes(activeConversation.id);
+                    }}
+                  >
+                    Notes
+                  </CrmButton>
+                  <CrmButton
+                    size="sm"
+                    onClick={() =>
+                      setConversationStatus(
+                        activeConversation.id,
+                        activeConversation.status === 'closed' ? 'open' : 'closed'
+                      )
+                    }
+                  >
+                    {activeConversation.status === 'closed' ? 'Reopen' : 'Close'}
+                  </CrmButton>
 
                   {activeLead ? (
                     <CrmButton size="sm" icon={ExternalLink} href={`/company/crm/leads/${activeLead.id}`}>
@@ -736,7 +799,37 @@ export default function ConversationsWorkspace({
                               : 'bg-ovs-crm-surface-inset text-ovs-crm-text-primary'
                           )}
                         >
-                          <p className="whitespace-pre-wrap text-[13px] leading-relaxed">{message.body}</p>
+                          {message.media && (
+                            <div className="mb-1.5">
+                              {!message.media.available ? (
+                                <p className="text-[12.5px] italic opacity-70">
+                                  {message.media.kind === 'image' ? 'Picture' : 'File'} is being fetched…
+                                </p>
+                              ) : message.media.kind === 'image' || message.media.kind === 'sticker' ? (
+                                <a href={message.media.url ?? '#'} target="_blank" rel="noreferrer">
+                                  <img
+                                    src={message.media.url ?? ''}
+                                    alt={message.media.filename ?? 'Picture sent in this conversation'}
+                                    className="max-h-60 w-full max-w-[260px] rounded-[12px] object-cover"
+                                    loading="lazy"
+                                  />
+                                </a>
+                              ) : (
+                                <a
+                                  href={message.media.url ?? '#'}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex max-w-full items-center gap-2 rounded-[12px] bg-black/10 px-3 py-2 text-[12.5px] underline-offset-2 hover:underline"
+                                >
+                                  <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                  <span className="truncate">{message.media.filename ?? 'Open the file'}</span>
+                                </a>
+                              )}
+                            </div>
+                          )}
+                          {message.body && (
+                            <p className="whitespace-pre-wrap text-[13px] leading-relaxed">{message.body}</p>
+                          )}
                           <p
                             className={cn(
                               'mt-1 text-[11.5px] tabular-nums',
@@ -763,20 +856,60 @@ export default function ConversationsWorkspace({
                 onSubmit={handleSendReply}
                 className="flex items-center gap-2 border-t border-ovs-crm-border px-5 py-4"
               >
-                <CrmInput
-                  value={replyForm.data.message}
-                  onChange={(e) => replyForm.setData('message', e.target.value)}
-                  placeholder={complianceBlocked ? 'Sending is blocked for this contact' : 'Write a reply…'}
-                  aria-label="Reply message"
-                  disabled={complianceBlocked}
-                  className="min-w-0 flex-1"
+                <input
+                  ref={attachInput}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.pdf"
+                  className="hidden"
+                  onChange={(e) => replyForm.setData('attachment', e.target.files?.[0] ?? null)}
                 />
+                <CrmButton
+                  type="button"
+                  icon={Paperclip}
+                  aria-label="Attach a picture or PDF"
+                  disabled={complianceBlocked}
+                  onClick={() => attachInput.current?.click()}
+                />
+                <div className="min-w-0 flex-1">
+                  {replyForm.data.attachment && (
+                    <p className="mb-1 flex items-center gap-2 truncate text-[11.5px] text-ovs-crm-text-muted">
+                      <span className="truncate">{replyForm.data.attachment.name}</span>
+                      <button
+                        type="button"
+                        className="shrink-0 underline"
+                        onClick={() => {
+                          replyForm.setData('attachment', null);
+                          if (attachInput.current) attachInput.current.value = '';
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </p>
+                  )}
+                  {replyForm.errors.attachment && (
+                    <p className="mb-1 text-[11.5px] text-ovs-semantic-danger">{replyForm.errors.attachment}</p>
+                  )}
+                  <CrmInput
+                    value={replyForm.data.message}
+                    onChange={(e) => replyForm.setData('message', e.target.value)}
+                    placeholder={
+                      complianceBlocked
+                        ? 'Sending is blocked for this contact'
+                        : replyForm.data.attachment
+                          ? 'Add a caption (optional)'
+                          : 'Write a reply…'
+                    }
+                    aria-label="Reply message"
+                    disabled={complianceBlocked}
+                    className="w-full"
+                  />
+                </div>
                 <CrmButton
                   tone="primary"
                   type="submit"
                   icon={Send}
                   loading={replyForm.processing}
-                  disabled={complianceBlocked || !replyForm.data.message.trim()}
+                  disabled={complianceBlocked || (!replyForm.data.message.trim() && !replyForm.data.attachment)}
                 >
                   Send
                 </CrmButton>
@@ -836,6 +969,54 @@ export default function ConversationsWorkspace({
               placeholder="Dr. Ramesh Rao"
             />
           </CrmFormField>
+        </form>
+      </CrmModal>
+
+      {/* ═══ Private notes ══════════════════════════════════════════════ */}
+      <CrmModal
+        open={showNotes}
+        onClose={() => setShowNotes(false)}
+        size="sm"
+        title="Notes"
+        description="Only your team sees these. They are never sent to the customer."
+        footer={<CrmButton onClick={() => setShowNotes(false)}>Done</CrmButton>}
+      >
+        <ul className="mb-4 max-h-64 space-y-3 overflow-y-auto">
+          {notes.length === 0 && <li className="text-[13px] text-ovs-crm-text-muted">No notes yet.</li>}
+          {notes.map((note) => (
+            <li key={note.id} className="rounded-[14px] bg-ovs-crm-surface-inset px-3 py-2">
+              <p className="whitespace-pre-wrap text-[13px] text-ovs-crm-text-primary">{note.body}</p>
+              <p className="mt-1 text-[11px] text-ovs-crm-text-muted">
+                {note.author ?? 'Someone'} · {new Date(note.created_at).toLocaleString('en-IN')}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!activeConversation) return;
+            noteForm.post(`/company/marketing/conversations/${activeConversation.id}/notes`, {
+              preserveScroll: true,
+              onSuccess: () => {
+                noteForm.reset();
+                loadNotes(activeConversation.id);
+              },
+            });
+          }}
+          className="flex items-end gap-2"
+        >
+          <CrmInput
+            required
+            maxLength={2000}
+            value={noteForm.data.body}
+            onChange={(e) => noteForm.setData('body', e.target.value)}
+            placeholder="Add a note"
+            aria-label="Add a note"
+          />
+          <CrmButton tone="primary" type="submit" loading={noteForm.processing}>
+            Add
+          </CrmButton>
         </form>
       </CrmModal>
 

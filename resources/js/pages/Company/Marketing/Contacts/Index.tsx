@@ -187,6 +187,8 @@ export default function ContactsIndex({
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('create') === '1') {
       setIsAddModalOpen(true);
+      /* After Inertia has written its own history entry, or it puts the parameter straight back. */
+      window.setTimeout(() => window.history.replaceState(window.history.state, '', window.location.pathname), 300);
     }
   }, []);
 

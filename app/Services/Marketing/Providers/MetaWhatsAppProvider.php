@@ -221,6 +221,154 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
     }
 
     /**
+     * Upload a file to Meta, then send it to the customer as an image or document.
+     */
+    public function sendMedia(WhatsAppCredentials $account, string $recipientPhone, string $absolutePath, string $mimeType, string $filename, ?string $caption = null): array
+    {
+        $token = $account->whatsAppAccessToken();
+        $phoneNumberId = $account->whatsAppPhoneNumberId();
+        $kind = str_starts_with($mimeType, 'image/') ? 'image' : 'document';
+
+        if (empty($token) || empty($phoneNumberId) || str_contains($token, 'test_token')) {
+            return [
+                'success' => true,
+                'provider_message_id' => 'wamid.HBgL'.Str::random(24),
+                'payload' => ['fake' => true, 'kind' => $kind, 'filename' => $filename],
+            ];
+        }
+
+        try {
+            $version = $this->getApiVersion();
+
+            $upload = Http::withToken($token)->timeout(60)
+                ->attach('file', file_get_contents($absolutePath), $filename, ['Content-Type' => $mimeType])
+                ->post("https://graph.facebook.com/{$version}/{$phoneNumberId}/media", [
+                    'messaging_product' => 'whatsapp',
+                    'type' => $mimeType,
+                ]);
+
+            if (! $upload->successful() || ! $upload->json('id')) {
+                return ['success' => false, 'error' => $upload->json('error.message') ?? 'Meta did not accept the file.'];
+            }
+
+            $media = ['id' => $upload->json('id')];
+            if ($kind === 'document') {
+                $media['filename'] = $filename;
+            }
+            if ($caption !== null && $caption !== '') {
+                $media['caption'] = $caption;
+            }
+
+            $response = Http::withToken($token)->timeout(30)->post("https://graph.facebook.com/{$version}/{$phoneNumberId}/messages", [
+                'messaging_product' => 'whatsapp',
+                'recipient_type' => 'individual',
+                'to' => $recipientPhone,
+                'type' => $kind,
+                $kind => $media,
+            ]);
+
+            if ($response->successful()) {
+                return [
+                    'success' => true,
+                    'provider_message_id' => $response->json('messages.0.id') ?? ('wamid.'.Str::random(20)),
+                    'payload' => $response->json(),
+                ];
+            }
+
+            return ['success' => false, 'error' => $response->json('error.message') ?? 'Failed to send the file via Meta WhatsApp API'];
+        } catch (\Throwable $e) {
+            Log::error('Meta WhatsApp media send exception: '.$e->getMessage());
+
+            return ['success' => false, 'error' => 'Network error connecting to Meta WhatsApp API'];
+        }
+    }
+
+    /**
+     * Resolve a media id to its short-lived URL, then download the bytes.
+     */
+    public function downloadMedia(WhatsAppCredentials $account, string $mediaId): ?array
+    {
+        $token = $account->whatsAppAccessToken();
+
+        if (empty($token) || str_contains($token, 'test_token')) {
+            return null;
+        }
+
+        try {
+            $version = $this->getApiVersion();
+            $meta = Http::withToken($token)->timeout(20)->get("https://graph.facebook.com/{$version}/{$mediaId}");
+
+            if (! $meta->successful() || ! $meta->json('url')) {
+                return null;
+            }
+
+            $file = Http::withToken($token)->timeout(60)->get($meta->json('url'));
+
+            if (! $file->successful()) {
+                return null;
+            }
+
+            return ['body' => $file->body(), 'mime_type' => (string) ($meta->json('mime_type') ?? $file->header('Content-Type'))];
+        } catch (\Throwable $e) {
+            Log::warning('Meta WhatsApp media download failed: '.$e->getMessage());
+
+            return null;
+        }
+    }
+
+    /**
+     * Quality rating and daily messaging limit from the Graph API.
+     *
+     * Meta expresses the limit as a tier name (TIER_1K, TIER_10K, TIER_100K,
+     * TIER_UNLIMITED); it is turned into the number of people a day here so
+     * the screen never has to know Meta's vocabulary.
+     */
+    public function fetchHealth(WhatsAppCredentials $account): ?array
+    {
+        $token = $account->whatsAppAccessToken();
+        $phoneNumberId = $account->whatsAppPhoneNumberId();
+
+        if (empty($token) || empty($phoneNumberId)) {
+            return null;
+        }
+
+        if (str_contains($token, 'test_token')) {
+            return ['quality_rating' => 'GREEN', 'messaging_limit' => 1000, 'messaging_tier' => 'TIER_1K'];
+        }
+
+        try {
+            $version = $this->getApiVersion();
+            $response = Http::withToken($token)->timeout(15)->get(
+                "https://graph.facebook.com/{$version}/{$phoneNumberId}",
+                ['fields' => 'quality_rating,messaging_limit_tier']
+            );
+
+            if (! $response->successful()) {
+                return null;
+            }
+
+            $tier = $response->json('messaging_limit_tier');
+
+            return [
+                'quality_rating' => $response->json('quality_rating'),
+                'messaging_limit' => match ($tier) {
+                    'TIER_50' => 50,
+                    'TIER_250' => 250,
+                    'TIER_500' => 500,
+                    'TIER_1K' => 1000,
+                    'TIER_2K' => 2000,
+                    'TIER_10K' => 10000,
+                    'TIER_100K' => 100000,
+                    default => null,
+                },
+                'messaging_tier' => $tier,
+            ];
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * Parse raw Meta WhatsApp webhook payload into standardized events.
      */
     public function parseWebhookPayload(array $payload): array
@@ -260,7 +408,16 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
                         $buttonId = $msg['button']['payload'] ?? $buttonTitle;
                         $body = $buttonTitle ?? '';
                     } else {
-                        $body = $msg['text']['body'] ?? ($msg['caption'] ?? '');
+                        $body = $msg['text']['body'] ?? ($msg[$msgType]['caption'] ?? ($msg['caption'] ?? ''));
+                    }
+
+                    $media = null;
+                    if (in_array($msgType, ['image', 'document', 'audio', 'video', 'sticker'], true) && ! empty($msg[$msgType]['id'])) {
+                        $media = [
+                            'id' => $msg[$msgType]['id'],
+                            'mime_type' => $msg[$msgType]['mime_type'] ?? null,
+                            'filename' => $msg[$msgType]['filename'] ?? null,
+                        ];
                     }
 
                     $events[] = [
@@ -272,6 +429,7 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
                         'body' => $body,
                         'button_id' => $buttonId,
                         'button_title' => $buttonTitle,
+                        'media' => $media,
                         'timestamp' => $msg['timestamp'] ?? time(),
                         'raw' => $msg,
                     ];

@@ -80,3 +80,11 @@ it('keeps the export from someone who can only read contacts', function () {
 
     $this->actingAs($reader)->get(route('company.marketing.contacts.export'))->assertForbidden();
 });
+
+it('leaves an international phone number readable in the export', function () {
+    MarketingContact::create(['organization_id' => $this->org->id, 'name' => 'Intl', 'phone' => '+91 98111 00001', 'normalized_phone' => '9811100001', 'marketing_status' => 'active']);
+
+    $csv = $this->actingAs($this->user)->get(route('company.marketing.contacts.export'))->streamedContent();
+
+    expect($csv)->toContain('"+91 98111 00001"')->not->toContain("'+91");
+});

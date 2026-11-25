@@ -188,7 +188,7 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
         <CrmCard step={0} className="lg:col-span-7">
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+              <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 Runs when
               </p>
               <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">

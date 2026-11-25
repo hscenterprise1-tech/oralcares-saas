@@ -195,7 +195,7 @@ export default function SuppressionIndex({ contacts, summary, filters, workspace
         {authority.map((band, index) => (
           <CrmCard key={band.label} step={index}>
             <div className="mb-3 flex items-start justify-between gap-2">
-              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 {band.label}
               </p>
               <span

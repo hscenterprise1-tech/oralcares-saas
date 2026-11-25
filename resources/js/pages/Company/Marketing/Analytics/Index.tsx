@@ -15,6 +15,7 @@ import {
   CrmFilterBar,
   CrmTable,
   CrmStatusPill,
+  inr,
   type CrmFilterDef,
   type CrmColumn,
   type CrmStatusTone,
@@ -56,6 +57,7 @@ interface CampaignRow {
   failed: number;
   leads: number;
   won: number;
+  won_value: number;
   delivery_rate: number;
   read_rate: number;
   reply_rate: number;
@@ -310,6 +312,16 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
       align: 'right',
       cell: (row) => <span className="tabular-nums font-medium text-ovs-crm-success">{row.won}</span>,
     },
+    {
+      key: 'won_value',
+      header: 'Won value / yr',
+      align: 'right',
+      cell: (row) => (
+        <span className="tabular-nums font-medium text-ovs-crm-text-primary">
+          {row.won_value > 0 ? inr(row.won_value, { compact: true }) : '—'}
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -394,7 +406,7 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
         <CrmCard step={0} className="lg:col-span-8">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 The funnel
               </p>
               <CrmValue value={kpis.crm_leads.value} size="hero" />

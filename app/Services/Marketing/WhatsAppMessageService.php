@@ -2,8 +2,10 @@
 
 namespace App\Services\Marketing;
 
+use App\Jobs\StoreWhatsAppMediaJob;
 use App\Models\MarketingWhatsAppAccount;
 use App\Models\MarketingWhatsAppMessage;
+use Illuminate\Http\UploadedFile;
 
 class WhatsAppMessageService
 {
@@ -49,6 +51,54 @@ class WhatsAppMessageService
             'success' => true,
             'message' => $message,
         ];
+    }
+
+    /**
+     * Send an image or a document, with an optional caption.
+     *
+     * A copy is kept so the inbox can show what was sent.
+     */
+    public function sendOutboundMedia(MarketingWhatsAppAccount $account, string $recipientPhone, UploadedFile $file, ?string $caption = null): array
+    {
+        $conversation = $this->conversationService->resolveConversation($account, $recipientPhone);
+        $provider = $this->whatsappManager->driver($account->provider);
+
+        $mimeType = (string) $file->getMimeType();
+        $filename = $file->getClientOriginalName();
+
+        $result = $provider->sendMedia($account, $recipientPhone, $file->getRealPath(), $mimeType, $filename, $caption);
+
+        if (! $result['success']) {
+            return $result;
+        }
+
+        $kind = str_starts_with($mimeType, 'image/') ? 'image' : 'document';
+
+        $message = MarketingWhatsAppMessage::create([
+            'organization_id' => $account->organization_id,
+            'whatsapp_account_id' => $account->id,
+            'conversation_id' => $conversation->id,
+            'contact_id' => $conversation->contact_id,
+            'provider_message_id' => $result['provider_message_id'],
+            'direction' => 'outbound',
+            'message_type' => $kind,
+            'body' => $caption ?? '',
+            'status' => 'sent',
+            'sent_at' => now(),
+            'payload' => $result['payload'] ?? [],
+        ]);
+
+        $path = $file->storeAs("whatsapp-media/{$account->organization_id}", $message->id.'.'.($file->guessExtension() ?: 'bin'), 'local');
+        $message->update(['payload' => array_merge($message->payload ?? [], [
+            'stored_media' => ['path' => $path, 'mime_type' => $mimeType, 'filename' => $filename],
+        ])]);
+
+        $conversation->update([
+            'last_message_at' => now(),
+            'last_outbound_at' => now(),
+        ]);
+
+        return ['success' => true, 'message' => $message];
     }
 
     /**
@@ -142,10 +192,16 @@ class WhatsAppMessageService
             ]
         );
 
+        if (! empty($event['media']['id']) && empty($message->payload['stored_media']['path'])) {
+            StoreWhatsAppMediaJob::dispatch($message->id);
+        }
+
         $conversation->increment('unread_count');
         $conversation->update([
             'last_message_at' => now(),
             'last_inbound_at' => now(),
+            /* A customer writing again reopens a conversation somebody closed. */
+            'status' => 'open',
         ]);
 
         return $message;

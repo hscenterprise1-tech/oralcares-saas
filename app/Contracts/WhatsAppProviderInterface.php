@@ -28,6 +28,27 @@ interface WhatsAppProviderInterface
     public function testConnection(WhatsAppCredentials $account): bool;
 
     /**
+     * How the provider rates this number and how many people it may message in a day.
+     *
+     * @return array{quality_rating: string|null, messaging_limit: int|null, messaging_tier: string|null}|null null when the provider could not be reached
+     */
+    public function fetchHealth(WhatsAppCredentials $account): ?array;
+
+    /**
+     * Upload a local file and send it as an image or document.
+     *
+     * @return array{success: bool, provider_message_id?: string, payload?: array<string, mixed>, error?: string}
+     */
+    public function sendMedia(WhatsAppCredentials $account, string $recipientPhone, string $absolutePath, string $mimeType, string $filename, ?string $caption = null): array;
+
+    /**
+     * Fetch the bytes of a file the customer sent.
+     *
+     * @return array{body: string, mime_type: string}|null null when it could not be fetched
+     */
+    public function downloadMedia(WhatsAppCredentials $account, string $mediaId): ?array;
+
+    /**
      * Parse raw webhook payload into standardized internal events structure.
      */
     public function parseWebhookPayload(array $payload): array;

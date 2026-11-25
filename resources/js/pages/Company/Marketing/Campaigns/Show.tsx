@@ -16,6 +16,7 @@ import {
   CrmPagination,
   CrmTabs,
   CrmTable,
+  inr,
   useCrmConfirm,
   type CrmStatusTone,
 } from '@/pages/Company/design';
@@ -86,6 +87,7 @@ interface AnalyticsDetail {
     skipped: number;
     leads: number;
     won: number;
+    won_value: number;
   };
   rates: {
     delivery_rate: number;
@@ -293,7 +295,13 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
     { label: 'Read', count: s.read, hue: '#7C6FE0', rate: r.read_rate, of: 'of those delivered' },
     { label: 'Replied', count: s.replies, hue: '#E0B21E', rate: r.reply_rate, of: 'of those who read it' },
     { label: 'Became a lead', count: s.leads, hue: '#2F6BE4', rate: r.lead_conversion, of: 'of those who replied' },
-    { label: 'Won', count: s.won, hue: '#2FA96B', rate: r.win_rate, of: 'of the leads it produced' },
+    {
+      label: 'Won',
+      count: s.won,
+      hue: '#2FA96B',
+      rate: r.win_rate,
+      of: s.won_value > 0 ? `of the leads it produced · ${inr(s.won_value, { compact: true })} a year` : 'of the leads it produced',
+    },
   ];
   const chainMax = Math.max(s.total, 1);
 
@@ -371,7 +379,7 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
           <CrmCard step={0} className="lg:col-span-7">
             <div className="mb-6 flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                   How far it got
                 </p>
                 <CrmValue value={metrics.total.toLocaleString('en-IN')} size="hero" />
@@ -573,7 +581,7 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
           <CrmCard step={0}>
             <div className="mb-6 flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                   Addressed
                 </p>
                 <CrmValue value={s.total.toLocaleString('en-IN')} size="hero" />
@@ -583,7 +591,7 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
               </div>
               {s.leads > 0 && (
                 <div className="text-right">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Leads</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Leads</p>
                   <p className="text-[15px] font-semibold text-ovs-crm-text-primary">
                     {s.leads}
                     {s.won > 0 && <span className="ml-1.5 text-[11.5px] font-normal text-ovs-crm-accent-teal">{s.won} won</span>}

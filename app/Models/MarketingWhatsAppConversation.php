@@ -55,6 +55,17 @@ class MarketingWhatsAppConversation extends Model
         return $this->belongsTo(MarketingWhatsAppAccount::class, 'whatsapp_account_id');
     }
 
+    public function notes(): HasMany
+    {
+        return $this->hasMany(MarketingWhatsAppConversationNote::class, 'conversation_id');
+    }
+
+    /** Conversations still being worked — everything except the closed ones. */
+    public function scopeOpen(Builder $query): Builder
+    {
+        return $query->where('status', '!=', 'closed');
+    }
+
     public function messages(): HasMany
     {
         return $this->hasMany(MarketingWhatsAppMessage::class, 'conversation_id');

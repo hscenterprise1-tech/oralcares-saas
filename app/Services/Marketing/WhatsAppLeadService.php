@@ -133,7 +133,15 @@ class WhatsAppLeadService
                 'priority' => $leadData['priority'] ?? LeadPriority::Medium,
                 'source' => $source,
                 'organization_id' => $user->organization_id,
-                'assigned_user_id' => $leadData['assigned_user_id'] ?? $user->id,
+                /*
+                 * An explicit owner wins, even an explicit null: the automation
+                 * passes the conversation's rep, or null when nobody has the
+                 * chat yet, and null hands the lead to the CRM's own routing
+                 * (territory, least-loaded, pool) instead of to whoever the
+                 * automation happened to be attributed to. A person clicking
+                 * "Create lead" names no owner, so the lead is theirs.
+                 */
+                'assigned_user_id' => array_key_exists('assigned_user_id', $leadData) ? $leadData['assigned_user_id'] : $user->id,
                 'marketing_contact_id' => $contact?->id,
                 'marketing_campaign_id' => $campaignId,
             ]);
@@ -142,6 +150,17 @@ class WhatsAppLeadService
 
             // Link conversation
             $conversation->update(['crm_lead_id' => $lead->id]);
+
+            /*
+             * Routing may have chosen the owner just now. The conversation follows
+             * the lead, so the rep who got the deal also gets the chat, and an
+             * unassigned chat stops being visible to every rep in the inbox.
+             */
+            $lead->refresh();
+
+            if ($conversation->assigned_user_id === null && $lead->assigned_user_id !== null) {
+                $conversation->forceFill(['assigned_user_id' => $lead->assigned_user_id])->save();
+            }
 
             // If campaign recipient exists, link crm_lead_id
             if ($campaignRecipient) {

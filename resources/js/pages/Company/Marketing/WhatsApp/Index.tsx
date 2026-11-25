@@ -32,6 +32,11 @@ interface SafeWhatsAppAccount {
   connection_status: 'active' | 'inactive';
   last_connected_at: string | null;
   last_webhook_at: string | null;
+  /** Meta's rating of the number: GREEN, YELLOW or RED. */
+  quality_rating?: string | null;
+  /** How many people the number may start a conversation with in a day. */
+  messaging_limit?: number | null;
+  health_checked_at?: string | null;
 }
 
 interface IndexProps {
@@ -309,7 +314,7 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
                           {account.verified_name || account.display_phone_number}
                         </h2>
                         {isDefault && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-ovs-crm-surface-inset px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-ovs-crm-text-secondary">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-ovs-crm-surface-inset px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ovs-crm-text-secondary">
                             <Star className="h-3 w-3" aria-hidden="true" />
                             Default
                           </span>
@@ -329,6 +334,18 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
                       { label: 'Business account', value: account.business_account_id },
                       { label: 'Phone number ID', value: account.phone_number_id },
                       { label: 'Access token', value: account.masked_token || 'Not set' },
+                      {
+                        label: 'Quality rating',
+                        value: account.quality_rating
+                          ? account.quality_rating.charAt(0) + account.quality_rating.slice(1).toLowerCase()
+                          : 'Not read yet',
+                      },
+                      {
+                        label: 'Daily message limit',
+                        value: account.messaging_limit
+                          ? `${account.messaging_limit.toLocaleString('en-IN')} people a day`
+                          : 'Not read yet',
+                      },
                       { label: 'Last connected', value: shortDate(account.last_connected_at) },
                       { label: 'Last webhook', value: shortDate(account.last_webhook_at) },
                     ].map((row) => (
@@ -361,7 +378,7 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
         <div className="grid grid-cols-1 gap-4 lg:col-span-5">
           <CrmSection step={1} title="Your webhook" description="Paste this into Meta so replies reach the inbox.">
             <div className="rounded-[18px] bg-ovs-crm-surface-inset p-3">
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+              <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 Callback URL
               </p>
               <p className="break-all text-[13px] tabular-nums text-ovs-crm-text-primary">{webhookUrl}</p>

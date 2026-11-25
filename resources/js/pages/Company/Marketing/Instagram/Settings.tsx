@@ -310,7 +310,7 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
               * existing logo, they can only approximate one.
               */}
             <div className="mt-4 border-t border-ovs-crm-border pt-4">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 Logo
               </p>
 

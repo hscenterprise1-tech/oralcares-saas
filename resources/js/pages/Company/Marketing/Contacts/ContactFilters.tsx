@@ -316,7 +316,7 @@ export function FiltersPanel({
             />
 
             <div>
-              <span className="mb-1 block text-[10.5px] font-medium uppercase tracking-[0.08em] text-ovs-crm-text-muted">
+              <span className="mb-1 block text-[11px] font-medium uppercase tracking-[0.08em] text-ovs-crm-text-muted">
                 Added between
               </span>
               <div className="flex items-center gap-2">

@@ -139,7 +139,7 @@ export default function AudienceAnalyticsDetail({ audience, campaigns, summary }
         <CrmCard step={1} className="lg:col-span-8">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 Campaigns sent to this segment
               </p>
               <CrmValue value={summary.campaigns_count} size="hero" />

@@ -4,6 +4,7 @@ namespace App\Services\Marketing;
 
 use App\Models\MarketingWhatsAppAccount;
 use App\Models\User;
+use Throwable;
 
 class WhatsAppAccountService
 {
@@ -78,7 +79,46 @@ class WhatsAppAccountService
 
         $account->save();
 
+        if ($account->wasRecentlyCreated) {
+            $this->installStarterAutomations($account, $user);
+        }
+
         return $account;
+    }
+
+    /**
+     * Switch on the two reply automations the first time an organisation connects a marketing number.
+     *
+     * Without them a client tapping "Interested" lands in the inbox and nothing
+     * else happens, so a fresh account produced no leads until someone found the
+     * recipes page. Only the organisation's first marketing number triggers it:
+     * a second number, or one reconnected after the recipes were archived on
+     * purpose, must not bring them back. A failure here never blocks the
+     * connection itself.
+     */
+    protected function installStarterAutomations(MarketingWhatsAppAccount $account, ?User $user): void
+    {
+        $isMarketing = ($account->purpose?->value ?? $account->purpose) === 'marketing';
+
+        $hadAnotherMarketingNumber = MarketingWhatsAppAccount::query()
+            ->where('organization_id', $account->organization_id)
+            ->where('purpose', 'marketing')
+            ->whereKeyNot($account->getKey())
+            ->exists();
+
+        if (! $isMarketing || $hadAnotherMarketingNumber) {
+            return;
+        }
+
+        $recipes = app(MarketingAutomationRecipes::class);
+
+        foreach (array_keys($recipes->all()) as $key) {
+            try {
+                $recipes->install($account->organization_id, $key, $user?->id);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
     }
 
     /**
@@ -90,6 +130,30 @@ class WhatsAppAccountService
             'status' => 'disconnected',
             'connection_status' => 'inactive',
         ]);
+    }
+
+    /**
+     * Record the number's quality rating and daily limit on the account.
+     *
+     * A failed lookup leaves the last known values alone: an old rating is more
+     * useful than a blank one, and it carries the time it was read.
+     */
+    public function refreshHealth(MarketingWhatsAppAccount $account): bool
+    {
+        $health = $this->whatsappManager->driver($account->provider)->fetchHealth($account);
+
+        if ($health === null) {
+            return false;
+        }
+
+        $account->update(['metadata' => array_merge($account->metadata ?? [], [
+            'quality_rating' => $health['quality_rating'],
+            'messaging_limit' => $health['messaging_limit'],
+            'messaging_tier' => $health['messaging_tier'],
+            'health_checked_at' => now()->toIso8601String(),
+        ])]);
+
+        return true;
     }
 
     /**
@@ -105,6 +169,7 @@ class WhatsAppAccountService
                 'status' => 'connected',
                 'last_connected_at' => now(),
             ]);
+            $this->refreshHealth($account);
         } else {
             $account->update([
                 'status' => 'error',

@@ -169,7 +169,7 @@ export default function ImportBatchShow({
         <CrmCard step={0} className="lg:col-span-5">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 Rows in the file
               </p>
               <CrmValue value={batch.total_rows.toLocaleString('en-IN')} size="hero" />
@@ -230,7 +230,7 @@ export default function ImportBatchShow({
         <CrmCard step={1} className="lg:col-span-7">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 Still to reach
               </p>
               <CrmValue value={statusSummary.never_contacted.toLocaleString('en-IN')} size="hero" />
