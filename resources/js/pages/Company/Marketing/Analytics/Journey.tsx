@@ -85,6 +85,7 @@ export default function CustomerJourneyView({ contact, timeline }: JourneyProps)
       <CrmPageHead
         eyebrow="Marketing"
         title={contact.name}
+        back={{ href: `/company/marketing/contacts/${contact.id}`, label: contact.name }}
         actions={
           <>
             <CrmButton href="/company/marketing/analytics">Analytics</CrmButton>

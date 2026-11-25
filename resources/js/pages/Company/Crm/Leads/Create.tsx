@@ -6,7 +6,6 @@ import {
   CrmCard,
   CrmSection,
   CrmButton,
-  CrmIconButton,
   CrmInput,
   CrmSelect,
   CrmTextarea,
@@ -18,7 +17,7 @@ import {
   sourceTone,
   toneHex,
 } from '@/pages/Company/design';
-import { AlertTriangle, ArrowLeft, Building2, Check, Contact2, X } from 'lucide-react';
+import { AlertTriangle, Building2, Check, Contact2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DealAssignment } from './components/DealAssignment';
 import { DealPreviewCard } from './components/DealPreviewCard';
@@ -182,16 +181,9 @@ export default function CreateDeal({
   return (
     <CrmShell title="New deal">
       <div className="mx-auto min-w-0 max-w-[1480px] space-y-4 overflow-x-hidden pb-16">
-        <CrmIconButton
-          icon={ArrowLeft}
-          label="Back to deals"
-          tone="ghost"
-          href={route('company.crm.deals.index')}
-          className="mb-2"
-        />
-
         <CrmPageHead
           className="mb-1"
+          back={{ href: route('company.crm.deals.index'), label: 'Deals' }}
           eyebrow="CRM"
           title="New deal"
           description="Five answers from the first call. The rest is captured on the deal, once you have spoken to them."

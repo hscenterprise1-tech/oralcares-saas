@@ -115,6 +115,7 @@ export default function ImportBatchShow({
       <CrmPageHead
         eyebrow="Marketing"
         title={batchLabel(batch)}
+        back={{ href: '/company/marketing/contacts/import', label: 'Import batches' }}
         stats={
           <>
             <CrmPageStat
@@ -137,7 +138,6 @@ export default function ImportBatchShow({
         }
         actions={
           <>
-            <CrmButton href="/company/marketing/contacts/import">All batches</CrmButton>
             <CrmButton
               tone="primary"
               icon={Users}

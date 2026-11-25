@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Receipt } from 'lucide-react';
+import { Receipt } from 'lucide-react';
 import {
   CrmPageHead,
   CrmCard,
@@ -92,13 +92,11 @@ export default function Payslip({ period, entry, earnings, deductions }: Props) 
   return (
     <PeopleShell title={`Payslip · ${entry.employee_name}`}>
       <CrmPageHead
+        back={{ href: `/company/people/payroll/${period.id}`, label: 'Payroll run' }}
         eyebrow={`Payslip · ${period.code}`}
         title={entry.employee_name}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <CrmButton size="sm" icon={ArrowLeft} href={`/company/people/payroll/${period.id}`}>
-              Back to run
-            </CrmButton>
             <CrmStatusPill tone={STATUS_TONE[period.status] ?? 'neutral'}>{period.status_label}</CrmStatusPill>
           </div>
         }

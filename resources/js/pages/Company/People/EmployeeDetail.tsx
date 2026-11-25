@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Link, router } from '@inertiajs/react';
-import { ArrowLeft, Activity, Users } from 'lucide-react';
+import { router } from '@inertiajs/react';
+import { Activity, Users } from 'lucide-react';
 import {
   CrmPageHead,
   CrmSection,
@@ -96,15 +96,8 @@ export default function EmployeeDetail({ employee }: EmployeeDetailProps) {
 
   return (
     <PeopleShell title={person.name ?? employee.employee_code}>
-      <Link
-        href={route('company.people.employees.index')}
-        className="mb-3 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-ovs-crm-text-secondary transition hover:text-ovs-crm-text-primary"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        All employees
-      </Link>
-
       <CrmPageHead
+        back={{ href: route('company.people.employees.index'), label: 'Employees' }}
         eyebrow="People"
         title={person.name ?? 'Employee'}
         stats={

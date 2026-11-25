@@ -7,7 +7,6 @@ import {
   CrmValue,
   CrmRing,
   CrmHairlineBar,
-  CrmIconButton,
 } from '../components';
 import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
@@ -22,7 +21,7 @@ import {
   TableRow,
   TableCell,
 } from '../components/CrmDataTable';
-import { ArrowLeft, Briefcase, MapPin, Power, Shuffle, UserCheck, UserMinus, UserPlus, Users } from 'lucide-react';
+import { Briefcase, MapPin, Power, Shuffle, UserCheck, UserMinus, UserPlus, Users } from 'lucide-react';
 import { TeamShowProps } from './types';
 import { useCrmConfirm } from '../components';
 
@@ -68,15 +67,8 @@ export default function TeamShow({ team, assignableUsers, memberPerformance, can
 
   return (
     <CrmShell title={team.name}>
-      <CrmIconButton
-        icon={ArrowLeft}
-        label="Back to teams"
-        tone="ghost"
-        href={route('company.crm.teams.index')}
-        className="mb-2"
-      />
-
       <CrmPageHead
+        back={{ href: route('company.crm.teams.index'), label: 'Teams' }}
         eyebrow="CRM"
         title={team.name}
         stats={

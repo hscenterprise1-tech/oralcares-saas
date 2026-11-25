@@ -361,7 +361,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
 
   return (
     <MarketingShell title="New campaign">
-      <CrmPageHead eyebrow="Marketing" title="New campaign" />
+      <CrmPageHead eyebrow="Marketing" title="New campaign" back={{ href: '/company/marketing/campaigns', label: 'Campaigns' }} />
 
       {/* Matches the Automations builder's width, so the two read as one pattern. */}
       <div className="mx-auto max-w-5xl space-y-4 pb-16">

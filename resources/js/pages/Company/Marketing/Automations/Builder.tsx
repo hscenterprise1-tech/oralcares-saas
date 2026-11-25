@@ -279,14 +279,9 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
       <CrmPageHead
         eyebrow="Marketing"
         title={isEdit ? 'Edit automation' : 'New automation'}
+        back={{ href: '/company/marketing/automations', label: 'Automations' }}
         actions={
           <>
-            {/*
-              * The way out. Building an automation is a long form, and it had
-              * no route back to the list at all — the only exits were saving
-              * it or the browser's own back button.
-              */}
-            <CrmButton href="/company/marketing/automations">All automations</CrmButton>
             <CrmButton icon={Save} onClick={() => handleSave(false)} disabled={isSaving}>
               Save as draft
             </CrmButton>

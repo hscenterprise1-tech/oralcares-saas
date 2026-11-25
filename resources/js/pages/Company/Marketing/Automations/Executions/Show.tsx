@@ -11,7 +11,7 @@ import {
   toneClasses,
   type CrmStatusTone,
 } from '@/pages/Company/design';
-import { Activity, ArrowLeft, Clock, ExternalLink, ListOrdered } from 'lucide-react';
+import { Activity, Clock, ExternalLink, ListOrdered } from 'lucide-react';
 import { humanize, stepLabel } from '../labels';
 
 /**
@@ -93,6 +93,7 @@ export default function ExecutionShow({ execution }: { execution: ExecutionModel
             : 'No longer linked to an automation'
         }
         title={title}
+        back={{ href: '/company/marketing/executions', label: 'All runs' }}
         stats={
           <>
             <CrmPageStat
@@ -106,9 +107,6 @@ export default function ExecutionShow({ execution }: { execution: ExecutionModel
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <CrmButton size="sm" icon={ArrowLeft} href="/company/marketing/executions">
-              All runs
-            </CrmButton>
             {execution.automation && (
               <CrmButton
                 size="sm"

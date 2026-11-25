@@ -310,6 +310,7 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
       <CrmPageHead
         eyebrow="Marketing"
         title={campaign.name}
+        back={{ href: '/company/marketing/campaigns', label: 'Campaigns' }}
         stats={
           <>
             <CrmPageStat
@@ -328,7 +329,6 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
         }
         actions={
           <>
-            <CrmButton href="/company/marketing/campaigns">All campaigns</CrmButton>
             <CrmButton icon={Copy} onClick={handleDuplicate}>
               Duplicate
             </CrmButton>

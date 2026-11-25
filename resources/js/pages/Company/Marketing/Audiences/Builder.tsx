@@ -224,7 +224,11 @@ export default function AudienceBuilder({
 
   return (
     <MarketingShell title={isEditing ? 'Edit Segment' : 'New Segment'}>
-      <CrmPageHead eyebrow="Marketing" title={isEditing ? 'Edit Segment' : 'New Segment'} />
+      <CrmPageHead
+        eyebrow="Marketing"
+        title={isEditing ? 'Edit Segment' : 'New Segment'}
+        back={{ href: '/company/marketing/audiences', label: 'Segments' }}
+      />
 
       <form onSubmit={handleSubmit} className="space-y-4 pb-12">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

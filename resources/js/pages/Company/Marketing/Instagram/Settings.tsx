@@ -107,9 +107,9 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
       <CrmPageHead
         eyebrow="Marketing · Settings"
         title="Instagram"
+        back={{ href: '/company/marketing/instagram', label: 'Content queue' }}
         actions={
           <>
-            <CrmButton href="/company/marketing/instagram">Content queue</CrmButton>
             {account && (
               <CrmButton icon={RefreshCw} onClick={handleTestConnection}>
                 Test connection

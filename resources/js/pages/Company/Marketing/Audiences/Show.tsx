@@ -76,9 +76,9 @@ export default function AudienceShow({ audience, campaigns, preview }: ShowProps
       <CrmPageHead
         eyebrow="Marketing"
         title={audience.name}
+        back={{ href: '/company/marketing/audiences', label: 'Segments' }}
         actions={
           <>
-            <CrmButton href="/company/marketing/audiences">All Segments</CrmButton>
             {/*
               * How this segment has actually performed — every campaign sent
               * to it, with reply rates. The page already existed and was

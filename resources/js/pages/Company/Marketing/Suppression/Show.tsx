@@ -89,7 +89,7 @@ export default function ContactSuppressionDetail({ contact, logs }: ShowProps) {
       <CrmPageHead
         eyebrow="Marketing"
         title={contact.name}
-        actions={<CrmButton href="/company/marketing/suppression">Back to the register</CrmButton>}
+        back={{ href: '/company/marketing/suppression', label: 'Compliance' }}
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

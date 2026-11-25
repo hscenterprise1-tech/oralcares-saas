@@ -142,6 +142,7 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
       <CrmPageHead
         eyebrow="Marketing"
         title={automation.name}
+        back={{ href: '/company/marketing/automations', label: 'Automations' }}
         stats={
           <>
             <CrmPageStat
@@ -160,7 +161,6 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
         }
         actions={
           <>
-            <CrmButton href="/company/marketing/automations">All automations</CrmButton>
             <CrmButton icon={Copy} onClick={handleDuplicate}>
               Duplicate
             </CrmButton>

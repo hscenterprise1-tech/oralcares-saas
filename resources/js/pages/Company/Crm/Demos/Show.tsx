@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, router } from '@inertiajs/react';
-import { ArrowLeft, CalendarDays, Check, X, RefreshCw, Phone, Mail, User, Ban } from 'lucide-react';
+import { CalendarDays, Check, X, RefreshCw, Phone, Mail, User, Ban } from 'lucide-react';
 import {
   CrmShell,
   CrmPageHead,
@@ -8,7 +8,6 @@ import {
   CrmSection,
   CrmStatusPill,
   CrmButton,
-  CrmIconButton,
   CrmAvatar,
   CrmModal,
   CrmFormField,
@@ -145,15 +144,11 @@ export default function DemoShow({ demo }: { demo: Demo }) {
 
   return (
     <CrmShell title={demo.lead?.company_name ?? 'Demo'}>
-      <CrmIconButton
-        icon={ArrowLeft}
-        label={demo.lead ? 'Back to deal' : 'Back to My Work'}
-        tone="ghost"
-        href={demo.lead ? route('company.crm.leads.show', demo.lead.id) : route('company.crm.my-workspace')}
-        className="mb-2"
-      />
-
       <CrmPageHead
+        back={{
+          href: demo.lead ? route('company.crm.leads.show', demo.lead.id) : route('company.crm.my-workspace'),
+          label: demo.lead ? 'Deal' : 'My Work',
+        }}
         eyebrow="CRM"
         title={demo.lead?.company_name ?? 'Product demo'}
         actions={

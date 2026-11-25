@@ -88,6 +88,7 @@ export default function AudienceAnalyticsDetail({ audience, campaigns, summary }
       <CrmPageHead
         eyebrow="Marketing"
         title={audience.name}
+        back={{ href: '/company/marketing/analytics', label: 'Analytics' }}
         stats={
           <>
             <CrmPageStat

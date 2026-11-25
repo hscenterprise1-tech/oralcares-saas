@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Link, router } from '@inertiajs/react';
-import { ArrowLeft, ShieldCheck, Check, UserPlus, X } from 'lucide-react';
+import { router } from '@inertiajs/react';
+import { ShieldCheck, Check, UserPlus, X } from 'lucide-react';
 import {
   CrmPageHead,
   CrmSection,
@@ -70,15 +70,8 @@ export default function RoleDetail({ role, matrix, holders, assignableUsers }: P
 
   return (
     <AdministrationShell title={role.name}>
-      <Link
-        href="/company/people/roles"
-        className="mb-3 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-ovs-crm-text-secondary transition hover:text-ovs-crm-text-primary"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        All roles
-      </Link>
-
       <CrmPageHead
+        back={{ href: '/company/people/roles', label: 'Roles' }}
         eyebrow="Admin · Role"
         title={role.name}
         stats={

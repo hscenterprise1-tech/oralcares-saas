@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { ArrowLeft, Calculator, FileText, Lock, Users } from 'lucide-react';
+import { Calculator, FileText, Lock, Users } from 'lucide-react';
 import {
   CrmPageHead,
   CrmPageStat,
@@ -114,6 +114,7 @@ export default function PayrollPeriodDetail({ period, entries, allowedNext, can 
   return (
     <PeopleShell title={period.label}>
       <CrmPageHead
+        back={{ href: '/company/people/payroll', label: 'Payroll' }}
         eyebrow={`Payroll · ${period.code}`}
         title={period.label}
         stats={
@@ -126,10 +127,6 @@ export default function PayrollPeriodDetail({ period, entries, allowedNext, can 
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <CrmButton size="sm" icon={ArrowLeft} href="/company/people/payroll">
-              All runs
-            </CrmButton>
-
             <CrmStatusPill tone={STATUS_TONE[period.status] ?? 'neutral'}>{period.status_label}</CrmStatusPill>
 
             {can.manage && period.is_mutable && (

@@ -146,9 +146,9 @@ export default function ContactShow({
       <CrmPageHead
         eyebrow="Marketing"
         title={contact.name}
+        back={{ href: '/company/marketing/contacts', label: 'Contacts' }}
         actions={
           <>
-            <CrmButton href="/company/marketing/contacts">All contacts</CrmButton>
             {/*
               * The one place this record can be edited.
               *

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import {
   Building2,
   HeartPulse,
@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  ArrowLeft,
   Users,
   ShieldCheck,
   ShieldAlert,
@@ -595,20 +594,6 @@ export default function AccountShow({
       <Head title={`${account.name} — OralCares`} />
 
       <div className="flex w-full flex-col gap-5 pb-12">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href={route('company.customer-success.accounts.index')}
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-ovs-crm-text-secondary transition-colors hover:text-ovs-crm-text-primary"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>All accounts</span>
-          </Link>
-
-          <span className="text-[11.5px] text-ovs-crm-text-muted">
-            Account <span className="tabular-nums text-ovs-crm-text-secondary">#{account.id}</span>
-          </span>
-        </div>
-
         {/*
          * The account's masthead, on the product's own page furniture.
          *
@@ -625,6 +610,8 @@ export default function AccountShow({
           * you where you are for the third time on one screen.
           */}
         <CrmPageHead
+          back={{ href: route('company.customer-success.accounts.index'), label: 'Accounts' }}
+          eyebrow={`Account #${account.id}`}
           title={account.name}
           description={
             [

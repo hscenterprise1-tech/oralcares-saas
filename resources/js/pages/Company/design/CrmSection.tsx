@@ -1,4 +1,6 @@
 import React from 'react';
+import { Link } from '@inertiajs/react';
+import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CrmCard, CrmCardIcon, CrmOpenButton, CrmValue } from './CrmSurface';
 import type { LucideIcon } from 'lucide-react';
@@ -112,6 +114,7 @@ const STAT_HUES = ['#2F6BE4', '#2FA96B', '#7C6FE0', '#E0A02E', '#EF5B39', '#2AA7
 export function CrmPageHead({
   eyebrow,
   title,
+  back,
   description,
   stats,
   actions,
@@ -119,6 +122,15 @@ export function CrmPageHead({
 }: {
   eyebrow?: string;
   title: string;
+  /**
+   * Where "back" goes, for any page you arrive at by drilling into something
+   * (a record, a builder, a settings screen). Drawn as an arrow above the title.
+   *
+   * Those pages used to offer only a text button among the actions ("All
+   * contacts") — easy to read as one more action rather than as the way out,
+   * and nothing at all on a page that had no such button.
+   */
+  back?: { href: string; label: string };
   /**
    * One line under the title saying what the page is for.
    *
@@ -159,7 +171,33 @@ export function CrmPageHead({
         * and actions wanted room, which set a long account name one letter per
         * line. It starts wide, yields to a point, then wraps.
         */}
-      <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
+      <div className="flex min-w-[min(100%,240px)] flex-1 basis-[340px] items-start gap-3 sm:gap-4">
+        {/*
+          * Back is a round arrow standing beside the title, not a link above it.
+          *
+          * It has to be seen and it must not cost height. A pill above the title
+          * pushed every drill-down page down a row; a small uppercase text link
+          * on the eyebrow line cost nothing but read as a caption, and nobody
+          * found it. Beside the title it is as large as a button should be, and
+          * the page is exactly as tall as it was. Its top margin centres it on
+          * the title's first line (the eyebrow, when there is one, sits above).
+          */}
+        {back && (
+          <Link
+            href={back.href}
+            aria-label={`Back to ${back.label}`}
+            title={`Back to ${back.label}`}
+            className={cn(
+              'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ovs-crm-border bg-white text-ovs-crm-text-primary shadow-ovs-crmPanel',
+              'transition-colors hover:bg-ovs-crm-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30 sm:h-11 sm:w-11',
+              eyebrow ? 'mt-[14px] sm:mt-[17px] lg:mt-[22px]' : 'mt-0 lg:mt-0.5'
+            )}
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </Link>
+        )}
+
+        <div className="min-w-0 flex-1">
         {eyebrow && (
           <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
             {eyebrow}
@@ -176,6 +214,7 @@ export function CrmPageHead({
         {description && (
           <p className="mt-1.5 max-w-[62ch] text-[13px] text-ovs-crm-text-secondary">{description}</p>
         )}
+        </div>
       </div>
 
       {(stats || actions) && (
