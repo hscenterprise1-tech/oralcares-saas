@@ -21,11 +21,13 @@ use App\Models\MarketingAutomation;
 use App\Models\MarketingAutomationEvent;
 use App\Models\MarketingAutomationExecution;
 use App\Models\MarketingCampaign;
+use App\Models\MarketingCannedReply;
 use App\Models\MarketingContact;
 use App\Models\MarketingContactImport;
 use App\Models\MarketingContactSuppressionLog;
 use App\Models\MarketingInstagramAccount;
 use App\Models\MarketingInstagramPost;
+use App\Models\MarketingLeadSource;
 use App\Models\MarketingSettings;
 use App\Models\MarketingTag;
 use App\Models\MarketingWhatsAppAccount;
@@ -39,6 +41,7 @@ use App\Models\Organization;
 use App\Models\Patient;
 use App\Models\PatientTimelineEvent;
 use App\Models\Practitioner;
+use App\Models\SalesTarget;
 use App\Models\SubscriptionEvent;
 use App\Models\Task;
 use App\Models\Team;
@@ -466,6 +469,16 @@ const UNSCOPED_BY_DESIGN = [
     MarketingWhatsAppMessage::class,
     MarketingWhatsAppTemplate::class,
     MarketingWhatsAppWebhookEvent::class,
+
+    /*
+     * Provider-owned, and every query names the organisation itself. The global
+     * scope would break them: it reads the user's own `organization_id`, which
+     * is null for head-office staff (they work as the provider organisation),
+     * and the lead-source match runs in a webhook with no user at all.
+     */
+    MarketingCannedReply::class,
+    MarketingLeadSource::class,
+    SalesTarget::class,
 
     /* Clinic domain entities carrying organization_id for Tier 1 denormalization, scoped by ClinicScoped / TenantScope */
     Appointment::class,
