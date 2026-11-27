@@ -68,6 +68,7 @@ use App\Http\Controllers\Company\Admin\PackageController;
 use App\Http\Controllers\Company\Administration\SettingsController as CompanyAdministrationSettingsController;
 use App\Http\Controllers\Company\Calendar\CalendarController;
 use App\Http\Controllers\Company\CompanyDashboardController;
+use App\Http\Controllers\Company\CompanySearchController;
 use App\Http\Controllers\Company\Crm\CrmDashboardController;
 use App\Http\Controllers\Company\Crm\CrmDocumentController;
 use App\Http\Controllers\Company\Crm\CrmTaskController;
@@ -100,10 +101,12 @@ use App\Http\Controllers\Company\Marketing\MarketingAudienceController;
 use App\Http\Controllers\Company\Marketing\MarketingAutomationController;
 use App\Http\Controllers\Company\Marketing\MarketingAutomationExecutionController;
 use App\Http\Controllers\Company\Marketing\MarketingCampaignController;
+use App\Http\Controllers\Company\Marketing\MarketingCannedReplyController;
 use App\Http\Controllers\Company\Marketing\MarketingContactController;
 use App\Http\Controllers\Company\Marketing\MarketingContactImportController;
 use App\Http\Controllers\Company\Marketing\MarketingInstagramAccountController;
 use App\Http\Controllers\Company\Marketing\MarketingInstagramPostController;
+use App\Http\Controllers\Company\Marketing\MarketingLeadSourceController;
 use App\Http\Controllers\Company\Marketing\MarketingOverviewController;
 use App\Http\Controllers\Company\Marketing\MarketingSettingsController;
 use App\Http\Controllers\Company\Marketing\MarketingSuppressionController;
@@ -134,6 +137,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Public\LeadIntakeController;
 use App\Http\Controllers\QuotationShareController;
 use App\Http\Controllers\Webhooks\ClinicWhatsAppWebhookController;
+use App\Http\Controllers\Webhooks\LeadCaptureController;
 use App\Http\Controllers\Webhooks\PaymentGatewayWebhookController;
 use App\Models\OnboardingProgress;
 use App\Models\Organization;
@@ -175,6 +179,11 @@ Route::get('q/{quotation}', [QuotationShareController::class, 'show'])
 Route::post('webhooks/payments/razorpay', [PaymentGatewayWebhookController::class, 'razorpay'])
     ->middleware('throttle:300,1')
     ->name('webhooks.payments.razorpay');
+
+/* A website form or lead ad posting a lead in. Authenticated by the secret token in the address, not a session. */
+Route::post('webhooks/lead-capture/{token}', [LeadCaptureController::class, 'store'])
+    ->middleware('throttle:60,1')
+    ->name('webhooks.lead-capture');
 
 Route::get('webhooks/clinic-whatsapp', [ClinicWhatsAppWebhookController::class, 'verify'])->name('webhooks.clinic-whatsapp.verify');
 Route::post('webhooks/clinic-whatsapp', [ClinicWhatsAppWebhookController::class, 'handle'])->middleware('throttle:600,1')->name('webhooks.clinic-whatsapp.handle');
@@ -627,7 +636,7 @@ $companyRoutes = function () {
             ->name('company.notifications.ops');
 
         // Record search for the header palette. Each group inside is gated by its own module permission.
-        Route::get('/search', \App\Http\Controllers\Company\CompanySearchController::class)
+        Route::get('/search', CompanySearchController::class)
             ->middleware(['can:company.search', 'throttle:api-global-search'])
             ->name('company.search');
 
@@ -695,6 +704,18 @@ $companyRoutes = function () {
             Route::get('conversations/{id}/messages/{messageId}/media', [MarketingWhatsAppConversationController::class, 'media'])->whereNumber(['id', 'messageId'])->name('conversations.media');
             Route::get('conversations/{id}/notes', [MarketingWhatsAppConversationController::class, 'notes'])->name('conversations.notes');
             Route::post('conversations/{id}/notes', [MarketingWhatsAppConversationController::class, 'addNote'])->name('conversations.notes.store');
+            Route::get('canned-replies', [MarketingCannedReplyController::class, 'index'])->name('canned-replies.index');
+            Route::post('canned-replies', [MarketingCannedReplyController::class, 'store'])->name('canned-replies.store');
+            Route::put('canned-replies/{id}', [MarketingCannedReplyController::class, 'update'])->whereNumber('id')->name('canned-replies.update');
+            Route::delete('canned-replies/{id}', [MarketingCannedReplyController::class, 'destroy'])->whereNumber('id')->name('canned-replies.destroy');
+            Route::post('canned-replies/{id}/used', [MarketingCannedReplyController::class, 'used'])->whereNumber('id')->name('canned-replies.used');
+
+            /* Where leads come from: tracked WhatsApp links and the address a form or ad posts to. */
+            Route::get('lead-sources', [MarketingLeadSourceController::class, 'index'])->name('lead-sources.index');
+            Route::post('lead-sources', [MarketingLeadSourceController::class, 'store'])->middleware('can:manage-marketing-settings')->name('lead-sources.store');
+            Route::put('lead-sources/{id}', [MarketingLeadSourceController::class, 'update'])->whereNumber('id')->middleware('can:manage-marketing-settings')->name('lead-sources.update');
+            Route::delete('lead-sources/{id}', [MarketingLeadSourceController::class, 'destroy'])->whereNumber('id')->middleware('can:manage-marketing-settings')->name('lead-sources.destroy');
+            Route::post('lead-sources/capture-token', [MarketingLeadSourceController::class, 'regenerateToken'])->middleware('can:manage-marketing-settings')->name('lead-sources.capture-token');
             Route::post('conversations/{id}/assign', [MarketingWhatsAppConversationController::class, 'assign'])->name('conversations.assign');
 
             // Templates Management
@@ -718,7 +739,7 @@ $companyRoutes = function () {
             Route::put('instagram/{id}', [MarketingInstagramPostController::class, 'update'])->name('instagram.update');
             Route::post('instagram/{id}/approve', [MarketingInstagramPostController::class, 'approve'])->name('instagram.approve');
             Route::post('instagram/{id}/retry', [MarketingInstagramPostController::class, 'retry'])->name('instagram.retry');
-            Route::post('instagram/{id}/reject',[MarketingInstagramPostController::class, 'reject'])->name('instagram.reject');
+            Route::post('instagram/{id}/reject', [MarketingInstagramPostController::class, 'reject'])->name('instagram.reject');
             Route::delete('instagram/{id}', [MarketingInstagramPostController::class, 'destroy'])->name('instagram.destroy');
 
             // Campaigns Management
@@ -727,6 +748,7 @@ $companyRoutes = function () {
             Route::post('campaigns', [MarketingCampaignController::class, 'store'])->middleware('can:send-marketing-campaigns')
                 ->name('campaigns.store');
             Route::get('campaigns/{campaign}', [MarketingCampaignController::class, 'show'])->name('campaigns.show');
+            Route::get('campaigns/{campaign}/export', [MarketingCampaignController::class, 'export'])->name('campaigns.export');
             Route::post('campaigns/{campaign}/launch', [MarketingCampaignController::class, 'launch'])->middleware('can:send-marketing-campaigns')
                 ->name('campaigns.launch');
             Route::post('campaigns/{campaign}/pause', [MarketingCampaignController::class, 'pause'])->middleware('can:send-marketing-campaigns')
@@ -782,6 +804,9 @@ $companyRoutes = function () {
 
             // Marketing Overview Dashboard
             Route::get('overview', [MarketingOverviewController::class, 'index'])->name('overview');
+
+            // The bare module URL is what people type; send it to the overview rather than a 404.
+            Route::redirect('/', '/company/marketing/overview');
         });
 
         // Enterprise CRM (Phase E-2)
