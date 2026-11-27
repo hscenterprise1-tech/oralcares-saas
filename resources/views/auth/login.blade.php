@@ -25,7 +25,6 @@
 
             <div class="relative z-10">
                 <div class="flex items-center gap-4">
-                    <img src="{{ asset('images/oralcares-logo-mark.png') }}" alt="OralCares logo" class="h-12 w-12 object-contain">
                     <div>
                         <p class="text-[30px] font-bold leading-none tracking-normal">
                             <span class="text-[#003DA3]">Oral</span><span class="text-[#009DC7]">Cares</span>

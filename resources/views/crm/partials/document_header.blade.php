@@ -20,7 +20,6 @@
     <table class="doc-header-table">
         <tr>
             <td style="width:56%;">
-                <span class="doc-brand-mark">O</span>
                 <span class="doc-brand-name">{{ $sellerName }}</span>
                 <div class="doc-brand-sub">COMMERCIAL SALES &amp; LICENSING DIVISION</div>
                 @if($seller)

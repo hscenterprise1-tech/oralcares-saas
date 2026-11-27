@@ -91,11 +91,6 @@
     .doc-header-accent { height: 5px; background: var(--doc-teal); }
     .doc-header-table { width: 100%; border-collapse: collapse; }
     .doc-header-table td { vertical-align: top; padding: 0; border: none; }
-    .doc-brand-mark {
-        display: inline-block; width: 30px; height: 30px; line-height: 30px;
-        background: var(--doc-teal); color: var(--doc-navy); font-weight: 800; font-size: 16px;
-        text-align: center; border-radius: 8px; vertical-align: middle; margin-right: 10px;
-    }
     .doc-brand-name { color: #fff; font-size: 21px; font-weight: 800; letter-spacing: -0.3px; vertical-align: middle; }
     .doc-brand-sub { color: #9FC2D6; font-size: 10.5px; margin-top: 3px; letter-spacing: 0.2px; }
     .doc-brand-meta { color: #B9CEDD; font-size: 10px; margin-top: 10px; line-height: 1.6; }

@@ -35,7 +35,7 @@
             
             <!-- Top Branding Header -->
             <div>
-                <img src="{{ asset('images/logo.png') }}" alt="OralCares Enterprise" class="h-11 sm:h-12 w-auto object-contain">
+                <p class="text-[30px] font-extrabold leading-none tracking-tight text-slate-900">OralCares</p>
             </div>
 
             <!-- Middle Main Hero & Visual Split -->

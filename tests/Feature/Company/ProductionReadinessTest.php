@@ -349,15 +349,14 @@ it('renders the pushed script stack the notification pages depend on', function 
     }
 });
 
-it('points the shared logo at a file that exists', function () {
-    /* The component asked for `oral-cares-logo.png`; the file is `oralcares-logo.png`. */
+it('shows the company name in type, with no logo image to go missing', function () {
+    /*
+     * The shared component once asked for a file that did not exist. The company
+     * has no logo, so it now writes the name and asks for no file at all.
+     */
     $component = file_get_contents(resource_path('views/components/application-logo.blade.php'));
 
-    preg_match_all("#asset\('([^']+)'\)#", $component, $matches);
-
-    expect($matches[1])->not->toBeEmpty();
-
-    foreach (array_unique($matches[1]) as $asset) {
-        expect(file_exists(public_path($asset)))->toBeTrue("the logo points at {$asset}, which is not in public/");
-    }
+    expect($component)->toContain('OralCares')
+        ->and($component)->not->toContain('<img')
+        ->and($component)->not->toContain('asset(');
 });
