@@ -558,8 +558,9 @@ class MarketingAnalyticsTest extends TestCase
         expect($rows)->toHaveCount(13); // 12 bulk + the beforeEach campaignA
         // Campaigns + eager-loaded audience/whatsappAccount + recipient
         // aggregation + lead aggregation — a small fixed number, not one
-        // pair of queries per campaign (which would be 24+ here).
-        expect($queryCount)->toBeLessThanOrEqual(6);
+        // pair of queries per campaign (which would be 24+ here). Plus the
+        // templates (for the cost estimate) and the cost rates, each loaded once.
+        expect($queryCount)->toBeLessThanOrEqual(8);
     }
 
     // ── FIX 5: executive KPI filter consistency ───────────────────────────

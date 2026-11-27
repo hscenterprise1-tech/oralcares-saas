@@ -6,6 +6,8 @@ use App\LeadStatus;
 use App\Models\Lead;
 use App\Models\MarketingCampaignRecipient;
 use App\Models\MarketingContact;
+use App\Models\Organization;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 class MarketingAnalyticsService
@@ -41,6 +43,8 @@ class MarketingAnalyticsService
             $safetyMetrics = $this->calculateSafetyMetrics($orgId);
 
             return [
+                'best_times' => $this->bestTimes($orgId, $filter),
+                'daily' => $this->dailySeries($orgId, $filter),
                 'kpis' => $kpis,
                 'funnel' => $funnel,
                 'campaign_performance' => $campaignPerformance,
@@ -49,6 +53,166 @@ class MarketingAnalyticsService
                 'filter' => $filter->toArray(),
             ];
         });
+    }
+
+    /**
+     * When messages sent by this organisation actually get read and answered.
+     *
+     * Grouped by the hour (and weekday) a message was sent, in the organisation's own
+     * clock, with the share of delivered messages that were read and replied to. The
+     * answer is only worth showing once there is enough to be an answer: a window with
+     * two messages in it reading 100% is noise, so the best window is picked only
+     * among those with a fair number of deliveries, and the whole block says it is not
+     * ready until the sample is large enough.
+     *
+     * @return array{ready: bool, delivered: int, hours: list<array<string, int|float>>, weekdays: list<array<string, int|float|string>>, best_hour: ?int, best_weekday: ?string, average_read_rate: ?float}
+     */
+    protected function bestTimes(int $orgId, MarketingAnalyticsFilter $filter): array
+    {
+        $timezone = MarketingContact::resolveBusinessTimezone(Organization::find($orgId));
+
+        $rows = MarketingCampaignRecipient::query()
+            ->whereHas('campaign', function ($q) use ($orgId, $filter) {
+                $q->where('organization_id', $orgId);
+                if ($filter->campaignId) {
+                    $q->where('id', $filter->campaignId);
+                }
+                if ($filter->audienceId) {
+                    $q->where('audience_id', $filter->audienceId);
+                }
+                if ($filter->whatsappAccountId) {
+                    $q->where('whatsapp_account_id', $filter->whatsappAccountId);
+                }
+            })
+            ->whereNotNull('sent_at')
+            ->whereNotNull('delivered_at')
+            ->when($filter->startDate && $filter->endDate, fn ($q) => $q->whereBetween('created_at', [$filter->startDate, $filter->endDate]))
+            ->limit(50000)
+            ->get(['sent_at', 'read_at', 'replied_at']);
+
+        $hours = array_fill(0, 24, ['delivered' => 0, 'read' => 0, 'replied' => 0]);
+        $days = array_fill(0, 7, ['delivered' => 0, 'read' => 0, 'replied' => 0]);
+
+        foreach ($rows as $row) {
+            $local = $row->sent_at->copy()->setTimezone($timezone);
+            $h = (int) $local->format('G');
+            $d = (int) $local->format('w');
+
+            $hours[$h]['delivered']++;
+            $days[$d]['delivered']++;
+
+            if ($row->read_at) {
+                $hours[$h]['read']++;
+                $days[$d]['read']++;
+            }
+
+            if ($row->replied_at) {
+                $hours[$h]['replied']++;
+                $days[$d]['replied']++;
+            }
+        }
+
+        $delivered = $rows->count();
+        $read = $rows->whereNotNull('read_at')->count();
+        $average = $delivered > 0 ? round($read / $delivered * 100, 1) : null;
+
+        $rate = fn (array $b) => $b['delivered'] > 0 ? round($b['read'] / $b['delivered'] * 100, 1) : 0.0;
+
+        $hourList = [];
+        foreach ($hours as $hour => $b) {
+            $hourList[] = ['hour' => $hour, 'delivered' => $b['delivered'], 'read' => $b['read'], 'replied' => $b['replied'], 'read_rate' => $rate($b)];
+        }
+
+        $dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        $dayList = [];
+        foreach ($days as $day => $b) {
+            $dayList[] = ['day' => $dayNames[$day], 'delivered' => $b['delivered'], 'read' => $b['read'], 'replied' => $b['replied'], 'read_rate' => $rate($b)];
+        }
+
+        /* A window needs a fair number of deliveries before it can be called best. */
+        $enough = fn (array $b) => $b['delivered'] >= 10;
+        $bestHour = collect($hourList)->filter($enough)->sortByDesc('read_rate')->first();
+        $bestDay = collect($dayList)->filter($enough)->sortByDesc('read_rate')->first();
+
+        return [
+            'ready' => $delivered >= 50,
+            'delivered' => $delivered,
+            'hours' => $hourList,
+            'weekdays' => $dayList,
+            'best_hour' => $delivered >= 50 ? ($bestHour['hour'] ?? null) : null,
+            'best_weekday' => $delivered >= 50 ? ($bestDay['day'] ?? null) : null,
+            'average_read_rate' => $average,
+        ];
+    }
+
+    /**
+     * Messages per day over the selected period: how many went out, and how many of
+     * those were delivered, read and answered.
+     *
+     * Every other figure on the page is a total, so there was no way to see a
+     * campaign's effect arrive, or a quiet fortnight. A message is counted on the
+     * day it was queued — the same `created_at` the KPI band and funnel filter on —
+     * so the days add up to the headline numbers. Days with nothing are returned as
+     * zeros so the line does not skip across a gap.
+     *
+     * @return list<array{date: string, sent: int, delivered: int, read: int, replied: int}>
+     */
+    protected function dailySeries(int $orgId, MarketingAnalyticsFilter $filter): array
+    {
+        $rows = MarketingCampaignRecipient::query()
+            ->whereHas('campaign', function ($q) use ($orgId, $filter) {
+                $q->where('organization_id', $orgId);
+                if ($filter->campaignId) {
+                    $q->where('id', $filter->campaignId);
+                }
+                if ($filter->audienceId) {
+                    $q->where('audience_id', $filter->audienceId);
+                }
+                if ($filter->whatsappAccountId) {
+                    $q->where('whatsapp_account_id', $filter->whatsappAccountId);
+                }
+            })
+            ->when($filter->startDate && $filter->endDate, fn ($q) => $q->whereBetween('created_at', [$filter->startDate, $filter->endDate]))
+            ->selectRaw(
+                'DATE(created_at) as day,
+                SUM(CASE WHEN sent_at IS NOT NULL THEN 1 ELSE 0 END) as sent,
+                SUM(CASE WHEN delivered_at IS NOT NULL THEN 1 ELSE 0 END) as delivered,
+                SUM(CASE WHEN read_at IS NOT NULL THEN 1 ELSE 0 END) as read_count,
+                SUM(CASE WHEN replied_at IS NOT NULL THEN 1 ELSE 0 END) as replied'
+            )
+            ->groupBy('day')
+            ->orderBy('day')
+            ->get()
+            ->keyBy('day');
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        /* "All time" has no start; begin at the first day anything was sent, and never plot more than 120 days. */
+        $start = $filter->startDate?->copy()->startOfDay() ?? Carbon::parse($rows->keys()->first())->startOfDay();
+        $end = ($filter->endDate?->copy() ?? now())->startOfDay();
+
+        if ($start->diffInDays($end) > 120) {
+            $start = $end->copy()->subDays(120);
+        }
+
+        $series = [];
+
+        for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
+            $key = $day->toDateString();
+            $row = $rows->get($key);
+
+            $series[] = [
+                'date' => $key,
+                'sent' => (int) ($row->sent ?? 0),
+                'delivered' => (int) ($row->delivered ?? 0),
+                'read' => (int) ($row->read_count ?? 0),
+                'replied' => (int) ($row->replied ?? 0),
+            ];
+        }
+
+        return $series;
     }
 
     /**

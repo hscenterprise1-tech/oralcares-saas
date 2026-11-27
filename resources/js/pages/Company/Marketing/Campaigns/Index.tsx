@@ -1,29 +1,34 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
 import {
   CrmPageHead,
   CrmPageStat,
-  CrmCard,
   CrmSection,
-  CrmValue,
-  CrmHairlineBar,
   CrmStatusPill,
   CrmButton,
   CrmInput,
-  CrmAvatar,
   CrmPagination,
+  CrmTabs,
+  CrmTable,
   useCrmConfirm,
+  type CrmColumn,
   type CrmStatusTone,
 } from '@/pages/Company/design';
-import {
-  ArrowUpRight,
-  CheckCircle2,
-  Copy,
-  Megaphone,
-  Plus,
-  Search,
-} from 'lucide-react';
+import { Copy, Megaphone, MessageSquare, Plus, Search, Send, Target } from 'lucide-react';
+
+interface CampaignStats {
+  recipients: number;
+  sent: number;
+  delivered: number;
+  read: number;
+  replied: number;
+  failed: number;
+  leads: number;
+  won: number;
+  won_value: number;
+  cost: number;
+}
 
 interface CampaignItem {
   id: number;
@@ -31,9 +36,13 @@ interface CampaignItem {
   description: string | null;
   status: 'draft' | 'scheduled' | 'preparing' | 'sending' | 'paused' | 'completed' | 'cancelled' | 'failed';
   created_at: string;
+  scheduled_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
   whatsapp_account?: { verified_name: string; display_phone_number: string };
   audience?: { name: string };
   template?: { name: string };
+  stats: CampaignStats;
 }
 
 interface Metrics {
@@ -43,6 +52,14 @@ interface Metrics {
   drafts: number;
   scheduled: number;
   stopped: number;
+}
+
+interface Last30 {
+  sent: number;
+  delivered: number;
+  read: number;
+  replied: number;
+  leads: number;
 }
 
 interface PaginatedData<T> {
@@ -59,11 +76,14 @@ interface PaginatedData<T> {
 interface IndexProps {
   campaigns: PaginatedData<CampaignItem>;
   metrics: Metrics;
+  last30: Last30;
   filters: {
     search: string;
     status: string;
   };
 }
+
+type StatusKey = 'all' | 'draft' | 'scheduled' | 'sending' | 'completed' | 'stopped';
 
 /** Campaign status → the pill tone that means the same thing. */
 const CAMPAIGN_TONE: Record<string, CrmStatusTone> = {
@@ -79,22 +99,56 @@ const CAMPAIGN_TONE: Record<string, CrmStatusTone> = {
 
 const humanize = (value: string) => value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-export default function CampaignsDirectory({ campaigns, metrics, filters }: IndexProps) {
+/** A share, rounded, or null when there is nothing to divide by. */
+const pct = (part: number, whole: number): number | null => (whole > 0 ? Math.round((part / whole) * 100) : null);
+
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+const shortDateTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+/** The one date worth showing for a campaign, with what it means. */
+function whenOf(c: CampaignItem): { label: string; date: string } {
+  if (c.status === 'scheduled' && c.scheduled_at) return { label: 'Goes out', date: shortDateTime(c.scheduled_at) };
+  if (c.completed_at) return { label: 'Finished', date: shortDate(c.completed_at) };
+  if (c.started_at) return { label: 'Started', date: shortDate(c.started_at) };
+
+  return { label: 'Created', date: shortDate(c.created_at) };
+}
+
+/** A figure with a thin bar under it, so a column of rates can be compared by eye. */
+function RateCell({ value, hue }: { value: number | null; hue: string }) {
+  if (value === null) {
+    return <span className="text-ovs-crm-text-muted">—</span>;
+  }
+
+  return (
+    <div className="ml-auto w-[68px]">
+      <p className="text-right text-[13px] font-medium tabular-nums text-ovs-crm-text-primary">{value}%</p>
+      <div className="mt-1 h-1 overflow-hidden rounded-full bg-ovs-crm-surface-inset">
+        <div className="h-full rounded-full" style={{ width: `${value}%`, backgroundColor: hue }} />
+      </div>
+    </div>
+  );
+}
+
+export default function CampaignsDirectory({ campaigns, metrics, last30, filters }: IndexProps) {
   const [search, setSearch] = useState(filters.search || '');
-  const [status, setStatus] = useState(filters.status || 'all');
+  const status = (filters.status || 'all') as StatusKey;
   const { confirm, dialog: confirmDialog } = useCrmConfirm();
 
-  const applyFilters = (newFilters: { search?: string; status?: string }) => {
+  const applyFilters = (next: { search?: string; status?: StatusKey }) => {
+    const nextStatus = next.status ?? status;
+
     router.get(
       '/company/marketing/campaigns',
       {
-        search: newFilters.search !== undefined ? newFilters.search : search,
-        status: newFilters.status !== undefined ? newFilters.status : status,
+        search: next.search !== undefined ? next.search : search,
+        // "All" is the absence of a filter, not a status to look for.
+        status: nextStatus === 'all' ? '' : nextStatus,
       },
-      {
-        preserveState: true,
-        preserveScroll: true,
-      }
+      { preserveState: true, preserveScroll: true, replace: true }
     );
   };
 
@@ -107,20 +161,122 @@ export default function CampaignsDirectory({ campaigns, metrics, filters }: Inde
     });
   };
 
-  /*
-   * A campaign is a batch of messages with a lifecycle, so the board is
-   * organised around where each one currently is rather than around its
-   * columns. The counts come off the metrics the controller already sends.
-   */
-  const lifecycle = [
-    { key: 'draft', label: 'Draft', count: metrics.drafts, hue: '#C9CDD6', caption: 'Not sent to anyone yet' },
-    { key: 'scheduled', label: 'Scheduled', count: metrics.scheduled, hue: '#7C6FE0', caption: 'Waiting for their send time' },
-    { key: 'sending', label: 'Sending', count: metrics.sending, hue: '#E0B21E', caption: 'Going out right now' },
-    { key: 'completed', label: 'Completed', count: metrics.completed, hue: '#2FA96B', caption: 'Finished sending' },
-    { key: 'stopped', label: 'Stopped', count: metrics.stopped, hue: '#EF5B39', caption: 'Cancelled, failed or paused' },
+  const columns: CrmColumn<CampaignItem>[] = [
+    {
+      key: 'name',
+      header: 'Campaign',
+      primary: true,
+      cell: (c) => (
+        <div className="min-w-0">
+          <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{c.name}</p>
+          <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
+            {[c.audience?.name, c.template?.name].filter(Boolean).join(' → ') || 'No audience or template yet'}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      width: '112px',
+      cell: (c) => <CrmStatusPill tone={CAMPAIGN_TONE[c.status] ?? 'neutral'}>{humanize(c.status)}</CrmStatusPill>,
+    },
+    {
+      key: 'when',
+      header: 'Date',
+      width: '150px',
+      hideOnMobile: true,
+      cell: (c) => {
+        const w = whenOf(c);
+
+        return (
+          <div>
+            <p className="text-[12.5px] text-ovs-crm-text-primary">{w.date}</p>
+            <p className="text-[11px] text-ovs-crm-text-muted">{w.label}</p>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'recipients',
+      header: 'Recipients',
+      align: 'right',
+      width: '96px',
+      cell: (c) =>
+        c.stats.recipients > 0 ? (
+          <span className="text-[13px] tabular-nums text-ovs-crm-text-primary">{c.stats.recipients.toLocaleString('en-IN')}</span>
+        ) : (
+          <span className="text-ovs-crm-text-muted">—</span>
+        ),
+    },
+    {
+      key: 'delivered',
+      header: 'Delivered',
+      align: 'right',
+      width: '92px',
+      hideOnMobile: true,
+      cell: (c) => <RateCell value={pct(c.stats.delivered, c.stats.sent)} hue="#3E93A3" />,
+    },
+    {
+      key: 'read',
+      header: 'Read',
+      align: 'right',
+      width: '92px',
+      hideOnMobile: true,
+      cell: (c) => <RateCell value={pct(c.stats.read, c.stats.delivered)} hue="#7C6FE0" />,
+    },
+    {
+      key: 'replied',
+      header: 'Replied',
+      align: 'right',
+      width: '92px',
+      cell: (c) => <RateCell value={pct(c.stats.replied, c.stats.delivered)} hue="#2FA96B" />,
+    },
+    {
+      key: 'cost',
+      header: 'Est. cost',
+      align: 'right',
+      width: '92px',
+      hideOnMobile: true,
+      cell: (c) =>
+        c.stats.cost > 0 ? (
+          <div className="text-right">
+            <p className="text-[13px] tabular-nums text-ovs-crm-text-primary">₹{c.stats.cost.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</p>
+            {c.stats.leads > 0 && (
+              <p className="text-[11px] tabular-nums text-ovs-crm-text-muted">₹{Math.round(c.stats.cost / c.stats.leads).toLocaleString('en-IN')}/lead</p>
+            )}
+          </div>
+        ) : (
+          <span className="text-ovs-crm-text-muted">—</span>
+        ),
+    },
+    {
+      key: 'leads',
+      header: 'Leads',
+      align: 'right',
+      width: '92px',
+      cell: (c) =>
+        c.stats.leads > 0 ? (
+          <div className="text-right">
+            <p className="text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">{c.stats.leads}</p>
+            {c.stats.won > 0 && <p className="text-[11px] font-medium text-ovs-crm-success">{c.stats.won} won</p>}
+          </div>
+        ) : (
+          <span className="text-ovs-crm-text-muted">—</span>
+        ),
+    },
   ];
 
-  const openCampaign = (id: number) => router.visit(`/company/marketing/campaigns/${id}`);
+  const tabs: { key: StatusKey; label: string; count: number }[] = [
+    { key: 'all', label: 'All', count: metrics.total },
+    { key: 'draft', label: 'Draft', count: metrics.drafts },
+    { key: 'scheduled', label: 'Scheduled', count: metrics.scheduled },
+    { key: 'sending', label: 'Sending', count: metrics.sending },
+    { key: 'completed', label: 'Completed', count: metrics.completed },
+    { key: 'stopped', label: 'Stopped', count: metrics.stopped },
+  ];
+
+  const filtered = Boolean(search) || status !== 'all';
 
   return (
     <MarketingShell title="Campaigns">
@@ -130,17 +286,16 @@ export default function CampaignsDirectory({ campaigns, metrics, filters }: Inde
         stats={
           <>
             <CrmPageStat
-              icon={Megaphone}
-              value={metrics.total}
-              chip={metrics.sending > 0 ? `${metrics.sending} sending` : undefined}
-              chipHue="#E0B21E"
-              caption="Campaigns built so far"
+              icon={Send}
+              value={last30.sent.toLocaleString('en-IN')}
+              caption="Messages sent, last 30 days"
             />
             <CrmPageStat
-              icon={CheckCircle2}
-              value={metrics.completed}
-              caption="Have finished sending"
+              icon={MessageSquare}
+              value={pct(last30.replied, last30.delivered) === null ? '—' : `${pct(last30.replied, last30.delivered)}%`}
+              caption="Reply rate, last 30 days"
             />
+            <CrmPageStat icon={Target} value={last30.leads} caption="Leads from campaigns" />
           </>
         }
         actions={
@@ -150,54 +305,18 @@ export default function CampaignsDirectory({ campaigns, metrics, filters }: Inde
         }
       />
 
-      {/* ═══ Where every campaign stands ════════════════════════════════ */}
-      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
-        {lifecycle.map((stage, index) => {
-          const on = status === stage.key;
+      {/* One strip of status filters with their counts — it replaced five tall cards that only repeated the numbers. */}
+      <CrmTabs
+        className="mb-4"
+        value={status}
+        onChange={(key) => applyFilters({ status: key })}
+        tabs={tabs.map((t) => ({ key: t.key, label: t.label, count: t.count }))}
+      />
 
-          return (
-            <CrmCard key={stage.key} step={index} className="!p-0">
-              <button
-                type="button"
-                onClick={() => {
-                  const next = on ? 'all' : stage.key;
-                  setStatus(next);
-                  applyFilters({ status: next });
-                }}
-                aria-pressed={on}
-                className="block w-full rounded-[24px] p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20"
-              >
-                <div className="mb-3 flex items-start justify-between gap-2">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                    {stage.label}
-                  </p>
-                  <span
-                    className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: stage.hue }}
-                    aria-hidden="true"
-                  />
-                </div>
-                <CrmValue value={stage.count} size="major" />
-                <p className="mt-1.5 text-[11.5px] text-ovs-crm-text-muted">
-                  {on ? 'Showing these · tap to clear' : stage.caption}
-                </p>
-                <CrmHairlineBar
-                  className="mt-3"
-                  value={stage.count}
-                  max={Math.max(metrics.total, 1)}
-                  color={stage.hue}
-                />
-              </button>
-            </CrmCard>
-          );
-        })}
-      </div>
-
-      {/* ═══ The campaigns ══════════════════════════════════════════════ */}
       <CrmSection
-        step={3}
+        step={1}
         title="All campaigns"
-        description={`${campaigns.total} campaign${campaigns.total === 1 ? '' : 's'} matching`}
+        description={`${campaigns.total} campaign${campaigns.total === 1 ? '' : 's'}${filtered ? ' matching' : ''}`}
         actions={
           <div className="relative">
             <Search
@@ -218,89 +337,37 @@ export default function CampaignsDirectory({ campaigns, metrics, filters }: Inde
           </div>
         }
       >
-        {campaigns.data.length === 0 ? (
-          <div className="py-16 text-center">
-            <p className="text-[13px] text-ovs-crm-text-muted">
-              {search || status !== 'all'
-                ? 'Nothing matches these filters.'
-                : 'No campaigns yet. A campaign sends one approved template to one audience.'}
-            </p>
+        <CrmTable
+          variant="ruled"
+          columns={columns}
+          rows={campaigns.data}
+          rowKey={(c) => c.id}
+          onRowClick={(c) => router.visit(`/company/marketing/campaigns/${c.id}`)}
+          isFiltered={filtered}
+          empty={{
+            icon: Megaphone,
+            title: 'No campaigns yet',
+            description: 'A campaign sends one approved template to one segment.',
+            action: (
+              <CrmButton tone="primary" icon={Plus} href="/company/marketing/campaigns/create">
+                Build the first one
+              </CrmButton>
+            ),
+          }}
+          emptyFiltered={{ title: 'Nothing matches these filters', description: 'Try another status or clear the search.' }}
+          rowActions={(c) => (
             <CrmButton
-              tone="primary"
-              icon={Plus}
-              className="mt-4"
-              href="/company/marketing/campaigns/create"
+              size="sm"
+              icon={Copy}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleDuplicate(c.id);
+              }}
             >
-              Build the first one
+              Duplicate
             </CrmButton>
-          </div>
-        ) : (
-          <div className="-mx-2.5">
-            {campaigns.data.map((campaign) => (
-              <div
-                key={campaign.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => openCampaign(campaign.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    openCampaign(campaign.id);
-                  }
-                }}
-                className="group flex cursor-pointer items-center gap-4 rounded-[14px] px-2.5 py-3 transition-colors hover:bg-ovs-crm-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20"
-              >
-                <CrmAvatar name={campaign.name} size="sm" />
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                    {campaign.name}
-                  </p>
-                  <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
-                    {[
-                      campaign.audience?.name,
-                      campaign.template?.name,
-                      campaign.whatsapp_account?.display_phone_number,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || 'No audience or template picked yet'}
-                  </p>
-                </div>
-
-                <span className="hidden w-28 shrink-0 justify-end md:flex">
-                  <CrmStatusPill tone={CAMPAIGN_TONE[campaign.status] ?? 'neutral'}>
-                    {humanize(campaign.status)}
-                  </CrmStatusPill>
-                </span>
-
-                {/*
-                  * Duplicate and the open affordance are visible at rest —
-                  * a row action nobody can see until they hover it is, for
-                  * a touch user, a row action that does not exist. Hover
-                  * still darkens the row and the arrow; it just is not what
-                  * brings them into being.
-                  */}
-                <span className="flex shrink-0 items-center">
-                  <CrmButton
-                    size="sm"
-                    icon={Copy}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDuplicate(campaign.id);
-                    }}
-                  >
-                    Duplicate
-                  </CrmButton>
-                </span>
-
-                <ArrowUpRight
-                  className="h-4 w-4 shrink-0 text-ovs-crm-text-muted transition-colors group-hover:text-ovs-crm-text-primary"
-                  aria-hidden="true"
-                />
-              </div>
-            ))}
-          </div>
-        )}
+          )}
+        />
 
         <CrmPagination
           links={campaigns.links}

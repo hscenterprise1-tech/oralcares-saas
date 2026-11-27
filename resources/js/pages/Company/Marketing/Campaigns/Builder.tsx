@@ -110,6 +110,7 @@ interface BuilderProps {
   audiences: Segment[];
   accounts: WhatsAppSender[];
   templates: Template[];
+  messageRates?: Record<string, number>;
   quiet_hours_active?: boolean;
 }
 
@@ -277,7 +278,7 @@ function loadDraft(segments: Segment[], accounts: WhatsAppSender[], templates: T
   }
 }
 
-export default function CampaignBuilder({ audiences: segments, accounts, templates, quiet_hours_active }: BuilderProps) {
+export default function CampaignBuilder({ audiences: segments, accounts, templates, messageRates = {}, quiet_hours_active }: BuilderProps) {
   const restored = useRef(loadDraft(segments, accounts, templates)).current;
 
   const [currentStep, setCurrentStep] = useState(restored?.step ?? 1);
@@ -706,6 +707,33 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                 />
                 <SummaryTile label="Template" value={selectedTemplate?.name ?? '—'} mono />
               </div>
+
+              {/*
+                * What this will cost before it is sent. Meta bills each delivered
+                * template message by category, and an organisation that finds the
+                * bill after the fact stops trusting the send button. It is the
+                * worst case — everyone eligible receives it — and says it is an
+                * estimate; the rate is the one in Marketing Settings.
+                */}
+              {selectedSegment && selectedTemplate && (() => {
+                const rate = messageRates[selectedTemplate.category?.toUpperCase()] ?? messageRates.MARKETING ?? 0;
+                const upTo = selectedSegment.eligible_contacts_count * rate;
+
+                return (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[#E7F0FF] px-4 py-3">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#2F6BE4]">Estimated WhatsApp charge</p>
+                      <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-secondary">
+                        Up to {selectedSegment.eligible_contacts_count.toLocaleString('en-IN')} × ₹{rate.toFixed(4)} per delivered{' '}
+                        {selectedTemplate.category?.toLowerCase()} message. Billed by Meta, not by us.
+                      </p>
+                    </div>
+                    <p className="text-[22px] font-semibold tabular-nums tracking-[-0.02em] text-[#1B4FB8]">
+                      ₹{upTo.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                    </p>
+                  </div>
+                );
+              })()}
 
               {warnings.length > 0 && (
                 <div className="mt-4 space-y-2">

@@ -1,6 +1,8 @@
 import React from 'react';
 import { router } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
+import { ActivityChart, type ActivityPoint } from '../components/ActivityChart';
+import { BestTimeCard, type BestTimes } from '../components/BestTimeCard';
 import {
   CrmPageHead,
   CrmPageStat,
@@ -58,6 +60,7 @@ interface CampaignRow {
   leads: number;
   won: number;
   won_value: number;
+  cost: number;
   delivery_rate: number;
   read_rate: number;
   reply_rate: number;
@@ -80,6 +83,8 @@ interface FilterOption {
 }
 
 interface AnalyticsPayload {
+  daily: ActivityPoint[];
+  best_times?: BestTimes;
   kpis: {
     messages_delivered: KpiItem;
     replies: KpiItem;
@@ -145,7 +150,7 @@ const STAGE_HUES = ['#C9CDD6', '#2F6BE4', '#3E93A3', '#E0B21E', '#F59245', '#2FA
 type DrillDownKey = 'campaign_id' | 'audience_id' | 'whatsapp_account_id';
 
 export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps) {
-  const { kpis, funnel, campaign_performance = [], lead_attribution = [], safety_metrics, filter } = analytics;
+  const { kpis, funnel, campaign_performance = [], lead_attribution = [], safety_metrics, filter, daily = [] } = analytics;
 
   /*
    * The funnel is this page's spine. The server already computes each stage's
@@ -321,6 +326,20 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
       cell: (row) => <span className="tabular-nums font-medium text-ovs-crm-success">{row.won}</span>,
     },
     {
+      key: 'cost',
+      header: 'Est. cost',
+      align: 'right',
+      hideOnMobile: true,
+      cell: (row) => (
+        <div className="text-right">
+          <p className="tabular-nums text-ovs-crm-text-primary">{row.cost > 0 ? `₹${row.cost.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'}</p>
+          {row.cost > 0 && row.leads > 0 && (
+            <p className="text-[11px] tabular-nums text-ovs-crm-text-muted">₹{Math.round(row.cost / row.leads).toLocaleString('en-IN')} / lead</p>
+          )}
+        </div>
+      ),
+    },
+    {
       key: 'won_value',
       header: 'Won value / yr',
       align: 'right',
@@ -412,6 +431,38 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
         resultCount={campaign_performance.length}
         resultNoun="campaign"
       />
+
+      {/* ═══ Messages over time ═════════════════════════════════════════ */}
+      <CrmSection
+        step={0}
+        title="Messages over time"
+        description="Sent, delivered, read and replied, by the day they were sent"
+        className="mb-4"
+      >
+        {daily.length > 1 ? (
+          <ActivityChart data={daily} />
+        ) : (
+          <div className="flex flex-col items-center py-12 text-center">
+            <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-ovs-crm-surface-inset">
+              <Send className="h-5 w-5 text-ovs-crm-text-muted" aria-hidden="true" />
+            </span>
+            <p className="max-w-[44ch] text-[13px] leading-relaxed text-ovs-crm-text-muted">
+              Nothing was sent in this period. Pick a longer period above, or send a campaign — the days will fill in here.
+            </p>
+          </div>
+        )}
+      </CrmSection>
+
+      {analytics.best_times && (
+        <CrmSection
+          step={0}
+          title="When people read your messages"
+          description="Share of delivered messages that were read, by the hour they were sent (your clock)"
+          className="mb-4"
+        >
+          <BestTimeCard data={analytics.best_times} />
+        </CrmSection>
+      )}
 
       {/* ═══ Where people fall out ══════════════════════════════════════ */}
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">

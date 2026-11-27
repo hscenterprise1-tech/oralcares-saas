@@ -12,6 +12,7 @@ use App\Models\MarketingWhatsAppAccount;
 use App\Models\MarketingWhatsAppTemplate;
 use App\Services\Marketing\Analytics\CampaignAnalyticsService;
 use App\Services\Marketing\AudienceQueryService;
+use App\Services\Marketing\MarketingCostEstimator;
 use App\Services\Marketing\MarketingSettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MarketingCampaignController extends Controller
 {
@@ -68,6 +70,11 @@ class MarketingCampaignController extends Controller
         $search = $request->input('search');
         $status = $request->input('status');
 
+        // "all" is no filter at all; left as a value it matched no status and emptied the list.
+        if ($status === 'all') {
+            $status = null;
+        }
+
         $query = MarketingCampaign::query()
             ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
             ->with(['whatsappAccount', 'audience', 'template'])
@@ -76,6 +83,51 @@ class MarketingCampaignController extends Controller
             ->latest();
 
         $campaigns = $query->paginate(15)->withQueryString();
+
+        /*
+         * Every row carries its own numbers. The list used to show a name, a
+         * status and a Duplicate button, so the page where campaigns are judged
+         * could not say which one worked.
+         */
+        $rowMetrics = app(CampaignAnalyticsService::class)->listMetrics($campaigns->getCollection()->pluck('id')->all());
+        $estimator = app(MarketingCostEstimator::class);
+        $rates = $estimator->rates($orgId);
+        $campaigns->through(fn (MarketingCampaign $campaign) => [
+            ...$campaign->toArray(),
+            'stats' => [
+                ...$rowMetrics[$campaign->id],
+                /* Meta bills per delivered message, at the template category's rate. */
+                'cost' => $estimator->costWith($rates, $rowMetrics[$campaign->id]['delivered'], $campaign->template?->category),
+            ],
+        ]);
+
+        /* Thirty days of sending across every campaign, for the strip above the table. */
+        $recent = DB::table('marketing_campaign_recipients as r')
+            ->join('marketing_campaigns as c', 'c.id', '=', 'r.campaign_id')
+            ->when($orgId, fn ($q) => $q->where('c.organization_id', $orgId))
+            ->where('r.sent_at', '>=', now()->subDays(30))
+            ->selectRaw(
+                'COUNT(*) as sent,
+                SUM(CASE WHEN r.delivered_at IS NOT NULL THEN 1 ELSE 0 END) as delivered,
+                SUM(CASE WHEN r.read_at IS NOT NULL THEN 1 ELSE 0 END) as read_count,
+                SUM(CASE WHEN r.replied_at IS NOT NULL THEN 1 ELSE 0 END) as replied'
+            )
+            ->first();
+
+        $recentLeads = DB::table('leads')
+            ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
+            ->whereNotNull('marketing_campaign_id')
+            ->whereNull('deleted_at')
+            ->where('created_at', '>=', now()->subDays(30))
+            ->count();
+
+        $last30 = [
+            'sent' => (int) ($recent->sent ?? 0),
+            'delivered' => (int) ($recent->delivered ?? 0),
+            'read' => (int) ($recent->read_count ?? 0),
+            'replied' => (int) ($recent->replied ?? 0),
+            'leads' => $recentLeads,
+        ];
 
         /*
          * One grouped query, folded into the same groups the cards filter by, so
@@ -104,6 +156,7 @@ class MarketingCampaignController extends Controller
         return Inertia::render('Company/Marketing/Campaigns/Index', [
             'campaigns' => $campaigns,
             'metrics' => $metrics,
+            'last30' => $last30,
             'filters' => [
                 'search' => $search ?? '',
                 'status' => $status ?? '',
@@ -193,6 +246,7 @@ class MarketingCampaignController extends Controller
             'accounts' => $accounts,
             'templates' => $templates,
             'defaultAccountId' => $defaultAccountId,
+            'messageRates' => app(MarketingCostEstimator::class)->rates($orgId),
             'quiet_hours_active' => $orgId ? app(MarketingSettingsService::class)->isInQuietHours($orgId) : false,
         ]);
     }
@@ -295,12 +349,37 @@ class MarketingCampaignController extends Controller
 
         $search = $request->input('search');
         $status = $request->input('status');
+        $reason = $request->input('reason');
+
+        // "all" is no filter; as a value it matched no recipient and emptied the table.
+        if ($status === 'all') {
+            $status = null;
+        }
 
         return Inertia::render('Company/Marketing/Campaigns/Show', [
             'campaign' => $campaign,
             'metrics' => fn () => $campaign->calculateMetrics(),
+            /*
+             * Why messages failed, most common first. "Failed: 14" says a campaign
+             * had a problem; "Not on WhatsApp ×9, template paused ×5" says what to
+             * fix. Each reason filters the recipient table below it.
+             */
+            'failureReasons' => fn () => $campaign->recipients()
+                ->where('status', 'failed')
+                ->selectRaw('failure_reason, COUNT(*) as total')
+                ->groupBy('failure_reason')
+                ->orderByDesc('total')
+                ->limit(8)
+                ->get()
+                ->map(fn ($row) => ['reason' => $row->failure_reason ?: 'No reason given', 'raw' => $row->failure_reason, 'total' => (int) $row->total])
+                ->values(),
             'recipients' => fn () => $campaign->recipients()
                 ->with('contact')
+                ->when($reason !== null && $reason !== '', fn ($q) => $q->where('status', 'failed')->where(
+                    fn ($sub) => $reason === 'No reason given'
+                        ? $sub->whereNull('failure_reason')->orWhere('failure_reason', '')
+                        : $sub->where('failure_reason', $reason)
+                ))
                 ->when($search, function ($q) use ($search) {
                     $q->where(function ($sub) use ($search) {
                         $sub->where('phone', 'like', "%{$search}%")
@@ -312,11 +391,63 @@ class MarketingCampaignController extends Controller
                 ->paginate(20)
                 ->withQueryString(),
             'analytics' => fn () => $this->campaignAnalyticsService->getCampaignDetailAnalytics($campaign),
+            /* What this campaign has cost so far: delivered messages at the template's category rate. */
+            'cost' => fn () => (function () use ($campaign) {
+                $estimator = app(MarketingCostEstimator::class);
+                $delivered = (int) $campaign->recipients()->whereNotNull('delivered_at')->count();
+                $rate = $estimator->rateFor($campaign->template?->category, $campaign->organization_id);
+
+                return ['rate' => $rate, 'delivered' => $delivered, 'estimated' => round($delivered * $rate, 2), 'category' => $campaign->template?->category];
+            })(),
             'filters' => [
                 'search' => $search ?? '',
                 'status' => $status ?? '',
+                'reason' => $reason ?? '',
             ],
         ]);
+    }
+
+    /**
+     * The recipient-by-recipient report as a spreadsheet: who was messaged, and when
+     * each stage happened — sent, delivered, read, replied — or why it failed.
+     */
+    public function export(Request $request, int $id): StreamedResponse
+    {
+        $orgId = $request->user()?->organization_id;
+
+        $campaign = MarketingCampaign::query()
+            ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
+            ->findOrFail($id);
+
+        /* A cell a spreadsheet would run as a formula gets a leading quote; a plain +91 number stays as it is. */
+        $safe = fn (mixed $value): string => preg_match('/^[=+\-@\t\r]/', (string) $value) && ! preg_match('/^\+[\d\s()\-]+$/', (string) $value)
+            ? "'".$value
+            : (string) $value;
+
+        $stamp = fn ($at) => $at?->toDateTimeString();
+
+        return response()->streamDownload(function () use ($campaign, $safe, $stamp) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Name', 'Phone', 'Organisation', 'Status', 'Sent', 'Delivered', 'Read', 'Replied', 'Failure reason']);
+
+            $campaign->recipients()->with('contact:id,name,organization')->chunkById(500, function ($recipients) use ($out, $safe, $stamp) {
+                foreach ($recipients as $recipient) {
+                    fputcsv($out, array_map($safe, [
+                        $recipient->contact?->name,
+                        $recipient->phone,
+                        $recipient->contact?->organization,
+                        $recipient->status,
+                        $stamp($recipient->sent_at),
+                        $stamp($recipient->delivered_at),
+                        $stamp($recipient->read_at),
+                        $stamp($recipient->replied_at),
+                        $recipient->failure_reason,
+                    ]));
+                }
+            });
+
+            fclose($out);
+        }, 'campaign-'.$campaign->id.'-recipients-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
     }
 
     /**

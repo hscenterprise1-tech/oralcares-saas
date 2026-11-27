@@ -46,6 +46,8 @@ interface ConnectionsSummary {
 
 interface IndexProps {
   settings: SettingsPayload;
+  messageRates: Record<string, number>;
+  defaultMessageRates: Record<string, number>;
   accounts: AccountItem[];
   connectionsSummary: ConnectionsSummary;
   /** Business timezone quiet hours are evaluated in — shown, never guessed at. */
@@ -58,6 +60,8 @@ const LOCAL_TABS: SettingsTabKey[] = ['general', 'sending', 'compliance', 'safet
 
 export default function MarketingSettingsIndex({
   settings,
+  messageRates,
+  defaultMessageRates,
   accounts,
   connectionsSummary,
   timezone,
@@ -80,6 +84,12 @@ export default function MarketingSettingsIndex({
     opt_out_keywords: (settings.opt_out_keywords || ['STOP', 'UNSUBSCRIBE', 'REMOVE', 'CANCEL']).join(', '),
     auto_suppress_on_failures: settings.auto_suppress_on_failures !== false,
     max_consecutive_failures: settings.max_consecutive_failures || 3,
+    /* What the organisation has typed, as text; a blank field means "use Meta's default". */
+    message_rates: {
+      MARKETING: String((settings as { message_rates?: Record<string, number> }).message_rates?.MARKETING ?? ''),
+      UTILITY: String((settings as { message_rates?: Record<string, number> }).message_rates?.UTILITY ?? ''),
+      AUTHENTICATION: String((settings as { message_rates?: Record<string, number> }).message_rates?.AUTHENTICATION ?? ''),
+    } as Record<string, string>,
   });
 
   const handleFormSubmit = (e: React.FormEvent) => {
@@ -169,7 +179,7 @@ export default function MarketingSettingsIndex({
               </CrmSelect>
             </CrmFormField>
 
-            <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
                 { label: 'Numbers connected', value: `${connectionsSummary.whatsapp_connected} of ${connectionsSummary.whatsapp_total}` },
                 { label: 'Approved templates', value: connectionsSummary.templates_approved },
@@ -285,6 +295,37 @@ export default function MarketingSettingsIndex({
                   </>
                 )}
               </div>
+            </CrmSection>
+
+            <CrmSection
+              step={2}
+              title="What a message costs"
+              description="Meta charges each delivered template message. The cost shown on campaigns is built from these rupee rates — set them to match your Meta invoice."
+              className="lg:col-span-12"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {(['MARKETING', 'UTILITY', 'AUTHENTICATION'] as const).map((category) => (
+                  <CrmFormField
+                    key={category}
+                    label={`${category.charAt(0)}${category.slice(1).toLowerCase()} message`}
+                    hint={`In use: ₹${(messageRates[category] ?? defaultMessageRates[category]).toFixed(4)} · Meta default ₹${defaultMessageRates[category].toFixed(4)}`}
+                    error={(errors as Record<string, string>)[`message_rates.${category}`]}
+                  >
+                    <CrmInput
+                      type="number"
+                      min={0}
+                      step="0.0001"
+                      placeholder={String(defaultMessageRates[category])}
+                      value={data.message_rates[category]}
+                      onChange={(e) => setData('message_rates', { ...data.message_rates, [category]: e.target.value })}
+                    />
+                  </CrmFormField>
+                ))}
+              </div>
+              <p className="mt-3 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
+                An estimate only: the invoice is Meta&rsquo;s, and its rate depends on the recipient&rsquo;s country.
+                Leave a field blank to use the default. Replies inside 24 hours of a customer writing first are free.
+              </p>
             </CrmSection>
           </div>
         )}

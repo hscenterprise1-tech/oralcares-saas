@@ -6,6 +6,7 @@ use App\LeadStatus;
 use App\Models\Lead;
 use App\Models\MarketingCampaign;
 use App\Models\MarketingCampaignRecipient;
+use App\Services\Marketing\MarketingCostEstimator;
 use Illuminate\Support\Facades\DB;
 
 class CampaignAnalyticsService
@@ -16,6 +17,69 @@ class CampaignAnalyticsService
      * rule keeps a campaign's "won value" and the CRM's figures from disagreeing.
      */
     private const DEAL_ANNUAL_VALUE = 'COALESCE(NULLIF(expected_arr, 0), expected_mrr * 12, 0)';
+
+    /**
+     * What each of these campaigns did, for a list row: who it reached, how far it
+     * got, and the leads and money it produced. Two grouped queries however many
+     * campaigns are asked about.
+     *
+     * @param  list<int>  $campaignIds
+     * @return array<int, array{recipients: int, sent: int, delivered: int, read: int, replied: int, failed: int, leads: int, won: int, won_value: float}>
+     */
+    public function listMetrics(array $campaignIds): array
+    {
+        if ($campaignIds === []) {
+            return [];
+        }
+
+        $recipients = DB::table('marketing_campaign_recipients')
+            ->whereIn('campaign_id', $campaignIds)
+            ->selectRaw(
+                'campaign_id, COUNT(*) as recipients,
+                SUM(CASE WHEN sent_at IS NOT NULL THEN 1 ELSE 0 END) as sent,
+                SUM(CASE WHEN delivered_at IS NOT NULL THEN 1 ELSE 0 END) as delivered,
+                SUM(CASE WHEN read_at IS NOT NULL THEN 1 ELSE 0 END) as read_count,
+                SUM(CASE WHEN replied_at IS NOT NULL THEN 1 ELSE 0 END) as replied,
+                SUM(CASE WHEN status = \'failed\' THEN 1 ELSE 0 END) as failed'
+            )
+            ->groupBy('campaign_id')
+            ->get()
+            ->keyBy('campaign_id');
+
+        $leads = DB::table('leads')
+            ->whereIn('marketing_campaign_id', $campaignIds)
+            ->whereNull('deleted_at')
+            ->selectRaw(
+                'marketing_campaign_id, COUNT(*) as leads,
+                SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as won,
+                SUM(CASE WHEN status = ? THEN '.self::DEAL_ANNUAL_VALUE.' ELSE 0 END) as won_value',
+                [LeadStatus::Won->value, LeadStatus::Won->value]
+            )
+            ->groupBy('marketing_campaign_id')
+            ->get()
+            ->keyBy('marketing_campaign_id');
+
+        $out = [];
+
+        foreach ($campaignIds as $id) {
+            $r = $recipients->get($id);
+            $l = $leads->get($id);
+
+            $out[$id] = [
+                'recipients' => (int) ($r->recipients ?? 0),
+                'sent' => (int) ($r->sent ?? 0),
+                'delivered' => (int) ($r->delivered ?? 0),
+                'read' => (int) ($r->read_count ?? 0),
+                'replied' => (int) ($r->replied ?? 0),
+                'failed' => (int) ($r->failed ?? 0),
+                'leads' => (int) ($l->leads ?? 0),
+                'won' => (int) ($l->won ?? 0),
+                'won_value' => round((float) ($l->won_value ?? 0), 2),
+            ];
+        }
+
+        return $out;
+    }
 
     /**
      * Get campaign performance directory table data.
@@ -43,7 +107,7 @@ class CampaignAnalyticsService
             ->when($filter->campaignId, fn ($q) => $q->where('id', $filter->campaignId))
             ->when($filter->audienceId, fn ($q) => $q->where('audience_id', $filter->audienceId))
             ->when($filter->whatsappAccountId, fn ($q) => $q->where('whatsapp_account_id', $filter->whatsappAccountId))
-            ->with(['audience', 'whatsappAccount'])
+            ->with(['audience', 'whatsappAccount', 'template'])
             ->latest()
             ->get();
 
@@ -73,6 +137,9 @@ class CampaignAnalyticsService
             ->groupBy('marketing_campaign_id', 'status')
             ->get()
             ->groupBy('marketing_campaign_id');
+
+        $estimator = app(MarketingCostEstimator::class);
+        $rates = $estimator->rates($orgId);
 
         $rows = [];
         foreach ($campaigns as $camp) {
@@ -110,6 +177,8 @@ class CampaignAnalyticsService
                 'leads' => $leadsCount,
                 'won' => $wonCount,
                 'won_value' => round($wonValue, 2),
+                /* Delivered messages at the template category's rate: what Meta will bill for this campaign. */
+                'cost' => $estimator->costWith($rates, $delivered, $camp->template?->category),
                 'delivery_rate' => $total > 0 ? round(($delivered / $total) * 100, 1) : 0,
                 'read_rate' => $delivered > 0 ? round(($read / $delivered) * 100, 1) : 0,
                 'reply_rate' => $read > 0 ? round(($replied / $read) * 100, 1) : 0,

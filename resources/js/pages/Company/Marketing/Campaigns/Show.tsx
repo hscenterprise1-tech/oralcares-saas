@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { router, usePoll } from '@inertiajs/react';
+import { cn } from '@/lib/utils';
 import { MarketingShell } from '../components/MarketingShell';
 import {
   CrmPageHead,
@@ -16,6 +17,7 @@ import {
   CrmPagination,
   CrmTabs,
   CrmTable,
+  type CrmColumn,
   inr,
   useCrmConfirm,
   type CrmStatusTone,
@@ -29,6 +31,7 @@ import {
 } from '@/pages/Company/design/CrmSelectPrimitives';
 import {
   Copy,
+  Download,
   MessageSquare,
   PauseCircle,
   PlayCircle,
@@ -36,6 +39,7 @@ import {
   Search,
   Send,
   Target,
+  Wallet,
   XCircle,
 } from 'lucide-react';
 
@@ -114,9 +118,12 @@ interface ShowProps {
   recipients: PaginatedData<CampaignRecipient>;
   metrics: Metrics;
   analytics: AnalyticsDetail;
+  failureReasons?: { reason: string; raw: string | null; total: number }[];
+  cost?: { rate: number; delivered: number; estimated: number; category: string | null };
   filters: {
     search: string;
     status: string;
+    reason?: string;
   };
 }
 
@@ -148,17 +155,33 @@ const RECIPIENT_TONE: Record<string, CrmStatusTone> = {
 
 const humanize = (value: string) => value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-export default function CampaignDetailWorkspace({ campaign, recipients, metrics, analytics, filters }: ShowProps) {
+const stamp = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : null;
+
+/** One stage's time, or a dash — the table reads left to right as the message's journey. */
+function StageTime({ at }: { at: string | null }) {
+  const text = stamp(at);
+
+  return text ? (
+    <span className="text-[12px] tabular-nums text-ovs-crm-text-secondary">{text}</span>
+  ) : (
+    <span className="text-ovs-crm-text-muted">—</span>
+  );
+}
+
+export default function CampaignDetailWorkspace({ campaign, recipients, metrics, analytics, failureReasons = [], cost, filters }: ShowProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [search, setSearch] = useState(filters.search || '');
   const [status, setStatus] = useState(filters.status || 'all');
+  const [reason, setReason] = useState(filters.reason || '');
 
-  const applyFilters = (newFilters: { search?: string; status?: string }) => {
+  const applyFilters = (newFilters: { search?: string; status?: string; reason?: string }) => {
     router.get(
       `/company/marketing/campaigns/${campaign.id}`,
       {
         search: newFilters.search !== undefined ? newFilters.search : search,
-        status: newFilters.status !== undefined ? newFilters.status : status,
+        status: (newFilters.status !== undefined ? newFilters.status : status) === 'all' ? '' : newFilters.status ?? status,
+        reason: newFilters.reason !== undefined ? newFilters.reason : reason,
       },
       {
         preserveState: true,
@@ -167,6 +190,51 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
       }
     );
   };
+
+  const recipientColumns: CrmColumn<CampaignRecipient>[] = [
+    {
+      key: 'contact',
+      header: 'Contact',
+      primary: true,
+      cell: (r) => (
+        <div className="flex min-w-0 items-center gap-3">
+          <CrmAvatar name={r.contact?.name ?? r.phone} size="sm" />
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{r.contact?.name ?? r.phone}</p>
+            <p className="truncate text-[11.5px] text-ovs-crm-text-muted">{r.contact?.organization || r.phone}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'phone',
+      header: 'Phone',
+      width: '140px',
+      hideOnMobile: true,
+      cell: (r) => <span className="text-[12.5px] tabular-nums text-ovs-crm-text-secondary">{r.phone}</span>,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      width: '112px',
+      cell: (r) => <CrmStatusPill tone={RECIPIENT_TONE[r.status] ?? 'neutral'}>{humanize(r.status)}</CrmStatusPill>,
+    },
+    { key: 'sent', header: 'Sent', width: '132px', hideOnMobile: true, cell: (r) => <StageTime at={r.sent_at} /> },
+    { key: 'delivered', header: 'Delivered', width: '132px', hideOnMobile: true, cell: (r) => <StageTime at={r.delivered_at} /> },
+    { key: 'read', header: 'Read', width: '132px', hideOnMobile: true, cell: (r) => <StageTime at={r.read_at} /> },
+    { key: 'replied', header: 'Replied', width: '132px', hideOnMobile: true, cell: (r) => <StageTime at={r.replied_at} /> },
+    {
+      key: 'reason',
+      header: 'Why it failed',
+      hideOnMobile: true,
+      cell: (r) =>
+        r.status === 'failed' ? (
+          <span className="block truncate text-[12px] text-ovs-crm-danger-text">{r.failure_reason || 'No reason given'}</span>
+        ) : (
+          <span className="text-ovs-crm-text-muted">—</span>
+        ),
+    },
+  ];
 
   /*
    * A campaign only changes on its own while it is actually sending — a
@@ -325,6 +393,13 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
               value={metrics.replied}
               caption="People who wrote back"
             />
+            {cost && cost.delivered > 0 && (
+              <CrmPageStat
+                icon={Wallet}
+                value={`₹${cost.estimated.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`}
+                caption={`Estimated cost · ₹${cost.rate.toFixed(4)} per delivered`}
+              />
+            )}
           </>
         }
         actions={
@@ -486,6 +561,12 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
           description={`${recipients.total.toLocaleString('en-IN')} matching`}
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              <CrmButton
+                icon={Download}
+                onClick={() => window.open(`/company/marketing/campaigns/${campaign.id}/export`, '_blank', 'noreferrer')}
+              >
+                Export
+              </CrmButton>
               <Select
                 value={status}
                 onValueChange={(value) => {
@@ -529,41 +610,50 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
             </div>
           }
         >
-          {recipients.data.length === 0 ? (
-            <p className="py-12 text-center text-[13px] text-ovs-crm-text-muted">
-              {search || status !== 'all'
-                ? 'Nothing matches these filters.'
-                : 'This campaign has no recipients yet.'}
-            </p>
-          ) : (
-            <div className="-mx-2.5">
-              {recipients.data.map((recipient) => (
-                <div
-                  key={recipient.id}
-                  className="flex items-center gap-4 rounded-[14px] px-2.5 py-3 hover:bg-ovs-crm-surface-inset"
-                >
-                  <CrmAvatar name={recipient.contact?.name ?? recipient.phone} size="sm" />
+          {/*
+            * Why messages failed, most common first, each a filter. "Failed: 14"
+            * says there was a problem; "Not on WhatsApp ×9" says what to fix.
+            */}
+          {failureReasons.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[18px] bg-ovs-crm-danger-soft px-4 py-3">
+              <span className="mr-1 text-[12px] font-semibold text-ovs-crm-danger-text">Why messages failed</span>
+              {failureReasons.map((item) => {
+                const on = reason === item.reason;
 
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                      {recipient.contact?.name ?? recipient.phone}
-                    </p>
-                    <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
-                      {recipient.failure_reason
-                        ? recipient.failure_reason
-                        : [recipient.phone, recipient.contact?.organization].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-
-                  <span className="shrink-0">
-                    <CrmStatusPill tone={RECIPIENT_TONE[recipient.status] ?? 'neutral'}>
-                      {humanize(recipient.status)}
-                    </CrmStatusPill>
-                  </span>
-                </div>
-              ))}
+                return (
+                  <button
+                    key={item.reason}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      const next = on ? '' : item.reason;
+                      setReason(next);
+                      applyFilters({ reason: next });
+                    }}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-medium transition-colors',
+                      on
+                        ? 'border-ovs-crm-danger-text bg-ovs-crm-danger-text text-white'
+                        : 'border-ovs-crm-danger-border bg-white text-ovs-crm-danger-text hover:bg-white/70'
+                    )}
+                  >
+                    {item.reason}
+                    <span className="tabular-nums opacity-80">×{item.total}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
+
+          <CrmTable
+            variant="ruled"
+            columns={recipientColumns}
+            rows={recipients.data}
+            rowKey={(r) => r.id}
+            isFiltered={Boolean(search) || status !== 'all' || Boolean(reason)}
+            empty={{ icon: Send, title: 'No recipients yet', description: 'They appear here once the campaign is launched.' }}
+            emptyFiltered={{ title: 'Nothing matches these filters', description: 'Clear the status, reason or search.' }}
+          />
 
           <CrmPagination
             links={recipients.links}

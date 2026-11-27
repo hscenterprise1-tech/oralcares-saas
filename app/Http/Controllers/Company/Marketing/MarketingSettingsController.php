@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MarketingContact;
 use App\Models\MarketingWhatsAppAccount;
 use App\Models\MarketingWhatsAppTemplate;
+use App\Services\Marketing\MarketingCostEstimator;
 use App\Services\Marketing\MarketingSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,6 +42,9 @@ class MarketingSettingsController extends Controller
 
         return Inertia::render('Company/Marketing/Settings/Index', [
             'settings' => $settings,
+            /* What the cost estimate uses right now (the organisation's own figure, else the default). */
+            'messageRates' => app(MarketingCostEstimator::class)->rates($orgId),
+            'defaultMessageRates' => MarketingCostEstimator::DEFAULT_RATES,
             'accounts' => $accounts,
             // The clock quiet hours are read against — shown on the page so
             // the hours a user picks are unambiguous.
@@ -73,7 +77,17 @@ class MarketingSettingsController extends Controller
             'opt_out_keywords' => 'nullable|string',
             'auto_suppress_on_failures' => 'required|boolean',
             'max_consecutive_failures' => 'required|integer|min:1|max:10',
+            'message_rates' => 'nullable|array',
+            'message_rates.MARKETING' => 'nullable|numeric|min:0|max:100',
+            'message_rates.UTILITY' => 'nullable|numeric|min:0|max:100',
+            'message_rates.AUTHENTICATION' => 'nullable|numeric|min:0|max:100',
         ]);
+
+        /* A blank rate falls back to the default; only figures the organisation typed are stored. */
+        $validated['message_rates'] = collect($validated['message_rates'] ?? [])
+            ->filter(fn ($rate) => $rate !== null && $rate !== '')
+            ->map(fn ($rate) => (float) $rate)
+            ->all();
 
         $this->settingsService->updateSettings($orgId, $validated);
 
