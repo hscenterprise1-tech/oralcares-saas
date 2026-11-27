@@ -1010,6 +1010,7 @@ $companyRoutes = function () {
             Route::put('quotations/{quotation}/discount', [QuotationController::class, 'discount'])->name('quotations.discount');
             Route::post('quotations/{quotation}/payments', [QuotationController::class, 'storePayment'])->name('quotations.payments.store');
             Route::get('leads/{lead}/plan-options', [QuotationController::class, 'planOptions'])->name('quotations.plan-options');
+            Route::get('quotations/deal-options', [QuotationController::class, 'dealOptions'])->name('quotations.deal-options');
             Route::post('quotations/{quotation}/resend', [QuotationController::class, 'resend'])->middleware('throttle:10,1')->name('quotations.resend');
             Route::post('quotations/{quotation}/payment-link', [QuotationController::class, 'paymentLink'])->middleware('throttle:20,1')->name('quotations.payment-link');
             Route::post('quotations/{quotation}/approve', [QuotationController::class, 'approve'])->name('quotations.approve');
