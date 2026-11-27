@@ -13,8 +13,9 @@ import {
   CrmFormField,
   CrmStatusPill,
   CrmConfirm,
+  CrmValue,
 } from '@/pages/Company/design';
-import { CheckCircle2, PlayCircle, Snowflake } from 'lucide-react';
+import { Ban, CheckCircle2, Gauge, IndianRupee, Moon, PhoneOff, PlayCircle, Send, Snowflake } from 'lucide-react';
 
 interface SettingsPayload {
   id: number;
@@ -160,6 +161,9 @@ export default function MarketingSettingsIndex({
             step={0}
             title="Default sender"
             description="Which connected number a new campaign starts out set to."
+            icon={Send}
+            hue="#7C6FE0"
+            frost
           >
             <CrmFormField
               label="Default WhatsApp number"
@@ -181,15 +185,13 @@ export default function MarketingSettingsIndex({
 
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
-                { label: 'Numbers connected', value: `${connectionsSummary.whatsapp_connected} of ${connectionsSummary.whatsapp_total}` },
-                { label: 'Approved templates', value: connectionsSummary.templates_approved },
-                { label: 'On the suppression register', value: connectionsSummary.suppressed_total },
+                { label: 'Numbers connected', hue: '#2F6BE4', value: `${connectionsSummary.whatsapp_connected} of ${connectionsSummary.whatsapp_total}` },
+                { label: 'Approved templates', hue: '#2FA96B', value: connectionsSummary.templates_approved },
+                { label: 'On the suppression register', hue: '#EF5B39', value: connectionsSummary.suppressed_total },
               ].map((stat) => (
-                <div key={stat.label} className="rounded-[18px] bg-ovs-crm-surface-inset p-4">
-                  <p className="text-[15px] font-semibold tabular-nums text-ovs-crm-text-primary">
-                    {stat.value}
-                  </p>
-                  <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">{stat.label}</p>
+                <div key={stat.label} className="rounded-[18px] p-4" style={{ backgroundColor: `${stat.hue}17` }}>
+                  <CrmValue value={stat.value} size="minor" />
+                  <p className="mt-1 text-[11.5px] font-semibold" style={{ color: stat.hue }}>{stat.label}</p>
                 </div>
               ))}
             </div>
@@ -204,6 +206,9 @@ export default function MarketingSettingsIndex({
               title="Pace and volume"
               description="Meta throttles bursts. These two caps keep a large send from tripping that."
               className="lg:col-span-7"
+              icon={Gauge}
+              hue="#2F6BE4"
+              frost
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <CrmFormField
@@ -244,8 +249,11 @@ export default function MarketingSettingsIndex({
               title="Quiet hours"
               description="Nothing goes out inside this window."
               className="lg:col-span-5"
+              icon={Moon}
+              hue="#7C6FE0"
+              frost
             >
-              <div className="rounded-[18px] bg-ovs-crm-surface-inset p-4">
+              <div className="rounded-[18px] bg-white/75 p-4">
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
@@ -302,6 +310,9 @@ export default function MarketingSettingsIndex({
               title="What a message costs"
               description="Meta charges each delivered template message. The cost shown on campaigns is built from these rupee rates — set them to match your Meta invoice."
               className="lg:col-span-12"
+              icon={IndianRupee}
+              hue="#2FA96B"
+              frost
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {(['MARKETING', 'UTILITY', 'AUTHENTICATION'] as const).map((category) => (
@@ -338,6 +349,9 @@ export default function MarketingSettingsIndex({
               title="How someone tells you to stop"
               description="Checked against every inbound message as it arrives."
               className="lg:col-span-6"
+              icon={Ban}
+              hue="#EF5B39"
+              frost
             >
               <CrmFormField
                 label="Words that mean stop"
@@ -358,8 +372,11 @@ export default function MarketingSettingsIndex({
               title="Numbers that keep failing"
               description="Protects the reputation of the number you send from."
               className="lg:col-span-6"
+              icon={PhoneOff}
+              hue="#E0932E"
+              frost
             >
-              <div className="rounded-[18px] bg-ovs-crm-surface-inset p-4">
+              <div className="rounded-[18px] bg-white/75 p-4">
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
@@ -402,7 +419,7 @@ export default function MarketingSettingsIndex({
         * that waits for a Save, it is a switch that takes effect at once.
         */}
       {activeTab === 'safety' && (
-        <CrmCard step={0}>
+        <CrmCard step={0} frostHue={frozen ? '#EF5B39' : '#2FA96B'}>
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
@@ -417,7 +434,7 @@ export default function MarketingSettingsIndex({
             </CrmStatusPill>
           </div>
 
-          <div className="rounded-[18px] bg-ovs-crm-surface-inset p-4">
+          <div className="rounded-[18px] bg-white/75 p-4">
             <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">
               While frozen, campaign messages are held and automations stop starting new runs.
               Nothing is cancelled and nothing is lost — every held message goes out when you lift

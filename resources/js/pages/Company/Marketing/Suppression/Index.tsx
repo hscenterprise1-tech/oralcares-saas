@@ -293,7 +293,7 @@ export default function SuppressionIndex({ contacts, summary, filters, workspace
       {/* ═══ On whose authority ═════════════════════════════════════════ */}
       <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {authority.map((band, index) => (
-          <CrmCard key={band.label} step={index}>
+          <CrmCard key={band.label} step={index} frostHue={band.hue}>
             <div className="mb-3 flex items-start justify-between gap-2">
               <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 {band.label}

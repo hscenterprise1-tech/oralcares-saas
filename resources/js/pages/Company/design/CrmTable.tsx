@@ -119,6 +119,8 @@ export function CrmTable<T>({
   const ruled = variant === 'ruled';
   const mobileColumns = columns.filter((column) => !column.hideOnMobile);
   const primaryColumn = columns.find((column) => column.primary) ?? columns[0];
+  /* The unheaded column of buttons a few lists end with. */
+  const isActionColumn = (column: CrmColumn<T>) => column.key !== primaryColumn?.key && column.header === '';
 
   const selected = new Set(selectedKeys);
   const allSelected = rows.length > 0 && rows.every((row) => selected.has(rowKey(row)));
@@ -347,7 +349,7 @@ export function CrmTable<T>({
               </div>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-4">
                 {mobileColumns
-                  .filter((column) => column.key !== primaryColumn?.key)
+                  .filter((column) => column.key !== primaryColumn?.key && ! isActionColumn(column))
                   .map((column) => (
                     <div key={column.key} className="min-w-0">
                       <dt className="text-[11.5px] text-ovs-crm-text-muted">
@@ -357,6 +359,20 @@ export function CrmTable<T>({
                     </div>
                   ))}
               </dl>
+              {/*
+                * A column of buttons is not a field. Squeezed into one cell of the
+                * grid above, which clips what does not fit, the second button was
+                * cut in half; here it has the card's whole width and may wrap.
+                */}
+              {mobileColumns.filter(isActionColumn).map((column) => (
+                <div
+                  key={column.key}
+                  className={cn('mt-2 flex flex-wrap items-center border-t pt-2 [&>*]:!justify-start [&>*]:flex-wrap', ruled ? 'border-ovs-crm-line' : 'border-white/70')}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {column.cell(row)}
+                </div>
+              ))}
               </>)}
               {rowActions && (
                 <div
