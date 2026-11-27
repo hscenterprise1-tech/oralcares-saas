@@ -1,30 +1,19 @@
 import React from 'react';
+import { usePage } from '@inertiajs/react';
 import { cn } from '@/lib/utils';
+import { MODULE_ACCENTS, moduleOfPath } from './crmAccent';
 
 /**
- * The application ground.
+ * The application ground, and the module's colours.
  *
- * A quiet near-white cool grey, and nothing else.
- *
- * This previously painted four large blurred orbs across every page —
- * lavender, teal, green and violet — on a blue-tinted base. Measured against
- * the reference screenshots that was wrong on three counts: the references use
- * a neutral ground and never a coloured one; they reserve violet, teal and lime
- * for status and never use them as decoration; and where they do use a gradient
- * mesh it sits *behind a cluster of cards* in warm hues, not across the whole
- * viewport.
- *
- * The orbs were justified in this file as making "translucent panels read as
- * glass". That justification had expired: no page in CRM or Marketing uses a
- * translucent card surface, the `glass` variants in CrmCardPrimitives and
- * CrmFormPrimitives have zero call sites, and every measured card renders solid
- * white with no backdrop-filter. The orbs were tinting the gaps between cards
- * and nothing else, which is what made every screen read pale and hazy.
- *
- * Colour now lives where it carries meaning — stage, status, channel, priority,
- * all from `crmTheme` — and, deliberately and sparingly, in `CrmMesh`.
+ * The ground is one soft, nearly white wash, the same on every page (`crm-ground`
+ * in app.css). The two accent variables set here, one pair per module (see
+ * `crmAccent`), are what card heads, table heads, tiles and empty states are
+ * tinted with — lightly, so a whole page reads as one design.
  */
 export function CrmCanvas({ children, className }: { children: React.ReactNode; className?: string }) {
+  const [accent, second] = MODULE_ACCENTS[moduleOfPath(usePage().url)];
+
   return (
     /*
      * `overflow-x: clip`, never `hidden`.
@@ -45,7 +34,10 @@ export function CrmCanvas({ children, className }: { children: React.ReactNode; 
      * default here keeps that inheritance inside the CRM's own token set
      * without touching the global base, which every other module still uses.
      */
-    <div className={cn('relative min-h-screen overflow-x-clip bg-ovs-crm-canvas text-ovs-crm-text-primary', className)}>
+    <div
+      className={cn('crm-ground relative min-h-screen overflow-x-clip bg-ovs-crm-canvas text-ovs-crm-text-primary', className)}
+      style={{ '--crm-accent': accent, '--crm-accent-2': second } as React.CSSProperties}
+    >
       {children}
     </div>
   );

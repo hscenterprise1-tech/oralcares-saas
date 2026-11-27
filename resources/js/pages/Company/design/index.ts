@@ -69,6 +69,9 @@ export type { CrmDataStateProps, CrmStateKind, CrmSkeletonShape } from './CrmDat
 export { CrmFilterBar } from './CrmFilterBar';
 export type { CrmFilterBarProps, CrmFilterDef, CrmFilterOption, CrmFilterChip } from './CrmFilterBar';
 
+export { CRM_HUES, hueFor } from './crmHues';
+export { CrmIconTile, CrmChip } from './CrmChip';
+
 export { CrmSection, CrmMetric, CrmPageHead, CrmPageStat, CrmBackButton } from './CrmSection';
 export type { CrmSectionProps } from './CrmSection';
 

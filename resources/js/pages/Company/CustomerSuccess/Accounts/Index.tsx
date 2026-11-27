@@ -436,7 +436,7 @@ export default function AccountsIndex({
         />
 
         {can.manageAccount && selectedKeys.length > 0 && (
-          <div className="flex flex-wrap items-center gap-3 rounded-[18px] border border-ovs-crm-border bg-ovs-crm-surface-inset px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3 crm-surface rounded-[18px] border border-ovs-crm-border bg-ovs-crm-surface-inset px-4 py-3">
             <span className="text-[13px] font-semibold text-ovs-crm-text-primary">
               {selectedKeys.length} selected
             </span>

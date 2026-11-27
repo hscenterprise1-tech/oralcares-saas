@@ -18,7 +18,7 @@ import { Addon, Package, PackagesIndexProps } from './types';
 import { useCrmConfirm } from '@/pages/Company/design';
 
 const PACKAGE_ACCENTS = [
-  { card: 'bg-gradient-to-br from-ovs-crm-surface-inset to-white', border: 'border-ovs-crm-border hover:border-ovs-crm-border', dot: 'bg-ovs-crm-text-secondary' },
+  { card: 'crm-surface', border: 'border-[#C9DAF8] hover:border-[#C9DAF8]', dot: 'bg-[#2F6BE4]' },
   { card: 'bg-gradient-to-br from-ovs-crm-accent-teal-soft to-white', border: 'border-ovs-crm-accent-teal-border hover:border-ovs-crm-accent-teal-border', dot: 'bg-ovs-crm-accent-teal' },
   { card: 'bg-gradient-to-br from-ovs-crm-accent-violet-soft to-white', border: 'border-ovs-crm-accent-violet-border hover:border-ovs-crm-accent-violet-border', dot: 'bg-ovs-crm-accent-violet' },
 ] as const;
@@ -136,7 +136,7 @@ export default function PackagesIndex({ packages = [], features = [], specialtyM
 
       <div className="space-y-6 pb-12">
         {packages.length === 0 ? (
-          <Card elevation="surface" className="border border-ovs-crm-border p-10 text-center">
+          <Card elevation="surface" className="crm-surface border border-ovs-crm-border p-10 text-center">
             <div className="w-12 h-12 rounded-[24px] bg-ovs-crm-border/80 border border-ovs-crm-border flex items-center justify-center mb-4 mx-auto text-ovs-crm-text-muted">
               <CreditCard className="w-6 h-6" />
             </div>
@@ -272,13 +272,13 @@ export default function PackagesIndex({ packages = [], features = [], specialtyM
         </div>
 
         {addons.length === 0 ? (
-          <Card elevation="surface" className="border border-ovs-crm-border p-8 text-center">
+          <Card elevation="surface" className="crm-surface border border-ovs-crm-border p-8 text-center">
             <p className="text-[12.5px] text-ovs-crm-text-secondary">
               No add-ons yet. Create one to price extra branches or logins and attach them to a contract.
             </p>
           </Card>
         ) : (
-          <Card elevation="surface" className="border border-ovs-crm-border divide-y divide-ovs-crm-border">
+          <Card elevation="surface" className="crm-surface border border-ovs-crm-border divide-y divide-ovs-crm-border">
             {addons.map((addon) => (
               <div key={addon.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
                 <div className="min-w-[180px] flex-1">

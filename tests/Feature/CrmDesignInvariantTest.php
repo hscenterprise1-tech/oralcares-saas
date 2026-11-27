@@ -3,14 +3,10 @@
 /*
  * Design invariants for the company product ground.
  *
- * The CRM and Marketing share one canvas. It previously painted four large
- * blurred orbs — lavender, teal, green and violet — over a blue-tinted base,
- * which contradicted the approved reference direction on two explicit points:
- * the ground must be a near-white neutral and never coloured, and violet, teal
- * and lime are status colours, never decoration.
- *
- * Those are the kind of rules that quietly regrow, so they are asserted here
- * rather than left to a periodic manual audit.
+ * The ground was once required to be a flat near-white. On 2026-11-27 the owner
+ * asked for some colour in it, and rejected a heavy one: it is now one soft wash,
+ * the same on every page, painted in one place. The base token underneath stays
+ * neutral, and the earlier retired orb colours stay retired.
  */
 
 use Illuminate\Support\Facades\File;
@@ -37,12 +33,22 @@ it('keeps the application ground a neutral near-white', function () {
         ->and($lightness)->toBeGreaterThanOrEqual(94);
 });
 
-it('does not paint a decorative colour field across the whole viewport', function () {
+it('paints one soft ground, the same on every page, in one place', function () {
     $canvas = File::get(designPath('CrmCanvas.tsx'));
+    $css = File::get(base_path('resources/css/app.css'));
 
-    // A fixed, full-bleed, pointer-events-none layer is how the orb field was
-    // built. CrmMesh is deliberately absolute and section-scoped instead.
-    expect($canvas)->not->toContain('fixed inset-0');
+    preg_match('/\.crm-ground\s*\{[^}]*\}/', $css, $ground);
+
+    expect($canvas)->toContain('crm-ground')
+        ->and($ground)->not->toBeEmpty()
+        // Same on every module: the ground takes no accent.
+        ->and($ground[0])->not->toContain('--crm-accent');
+
+    // Soft: no wash in it may be stronger than a tenth.
+    preg_match_all('/\/\s*(0?\.\d+)\)/', $ground[0], $alphas);
+
+    expect($alphas[1])->not->toBeEmpty()
+        ->and(max(array_map('floatval', $alphas[1])))->toBeLessThanOrEqual(0.1);
 });
 
 it('scopes the gradient mesh to a section rather than the page', function () {

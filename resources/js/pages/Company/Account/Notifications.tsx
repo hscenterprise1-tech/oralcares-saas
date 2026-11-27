@@ -222,7 +222,7 @@ export default function Notifications() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-[28px] border border-ovs-crm-border bg-white pb-1">
+      <div className="overflow-hidden rounded-[28px] border border-ovs-crm-border bg-white crm-surface pb-1">
         {loading ? (
           <ul aria-busy="true" className="divide-y divide-ovs-crm-border">
             {[0, 1, 2, 3].map((row) => (

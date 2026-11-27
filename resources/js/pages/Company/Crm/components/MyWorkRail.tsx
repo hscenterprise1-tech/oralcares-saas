@@ -95,7 +95,7 @@ export function MyTasksCard({
   const filtered = taskType !== 'all' || taskPriority !== 'all';
 
   return (
-    <section className="rounded-[28px] border border-ovs-crm-border bg-white p-4 sm:p-5">
+    <section className="rounded-[28px] border border-ovs-crm-border bg-white crm-surface p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-[15px] font-semibold text-ovs-crm-text-primary">My tasks</h2>
@@ -219,7 +219,7 @@ export function UpcomingCard({ items }: { items: RailUpcoming[] }) {
   }
 
   return (
-    <section className="rounded-[28px] border border-ovs-crm-border bg-white p-4 sm:p-5">
+    <section className="rounded-[28px] border border-ovs-crm-border bg-white crm-surface p-4 sm:p-5">
       <div className="flex items-center gap-2">
         <span className="grid h-7 w-7 place-items-center rounded-full bg-[#2F6BE41A] text-[#2F6BE4]">
           <Calendar className="h-3.5 w-3.5" aria-hidden />

@@ -284,7 +284,7 @@ export default function UsageWorkspace({ rows, paginator, filters, summary, owne
       />
 
       {/* ── 2. Capacity Worklist Horizon Tabs ─────────────────────────────────── */}
-      <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-xl border border-ovs-crm-border bg-white p-1 shadow-sm">
+      <div className="crm-surface mb-4 flex flex-wrap items-center gap-1.5 rounded-xl border border-ovs-crm-border bg-white p-1 shadow-sm">
         {[
           { key: 'all', label: 'All Accounts', count: summary.total_accounts },
           { key: 'over_capacity', label: 'Over Capacity', count: summary.over_capacity, tone: 'bad' },

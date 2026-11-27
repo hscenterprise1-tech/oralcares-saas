@@ -337,6 +337,45 @@
   }
   .crm-lift:hover { transform: translateY(-2px); }
 
+  /*
+   * The ground is the same on every page: nearly white, with a breath of blue and
+   * violet at the top. Colour belongs to what sits on it. A heavy per-module wash
+   * was tried here and rejected by the owner as overpowering.
+   */
+  .crm-ground {
+    background-color: #F6F8FC;
+    background-image:
+      radial-gradient(64rem 30rem at 0% 0%, rgb(79 125 243 / 0.085), transparent 70%),
+      radial-gradient(58rem 28rem at 100% 0%, rgb(139 108 240 / 0.065), transparent 70%),
+      radial-gradient(70rem 36rem at 50% 108%, rgb(34 179 214 / 0.045), transparent 70%);
+    background-attachment: fixed;
+  }
+
+  /*
+   * Everything below takes the module's two accents, which CrmCanvas sets as
+   * --crm-accent and --crm-accent-2 (see crmAccent.ts), in light tints.
+   */
+
+  /* A card or panel: white, with a faint head in the module's colour. */
+  .crm-surface {
+    background-color: #FFFFFF;
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--crm-accent, #4F7DF3) 6%, transparent) 0, transparent 96px);
+    border: 1px solid rgb(226 232 242 / 0.8);
+  }
+
+  .crm-table-head {
+    background-image: linear-gradient(90deg,
+      color-mix(in srgb, var(--crm-accent, #4F7DF3) 9%, #FFFFFF),
+      color-mix(in srgb, var(--crm-accent-2, #9B6CF0) 8%, #FFFFFF));
+    color: color-mix(in srgb, var(--crm-accent, #4F7DF3) 32%, #1B2033);
+  }
+
+  .group:hover > .crm-cell-hover { background-color: color-mix(in srgb, var(--crm-accent, #4F7DF3) 5%, #FFFFFF); }
+  .crm-row-hover:hover { background-color: color-mix(in srgb, var(--crm-accent, #4F7DF3) 5%, #FFFFFF); }
+
+  .crm-tile { background-image: linear-gradient(135deg, var(--crm-accent, #4F7DF3), var(--crm-accent-2, #9B6CF0)); color: #FFFFFF; }
+  .crm-soft { background-color: color-mix(in srgb, var(--crm-accent, #4F7DF3) 7%, #FFFFFF); }
+
   @media (prefers-reduced-motion: reduce) {
     .crm-rise, .crm-fade, .crm-pop, .crm-lift {
       animation: none !important;

@@ -730,7 +730,7 @@ export default function AccountShow({
                 {attention.map((item, index) => (
                   <div
                     key={`${item.title}-${index}`}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[18px] border border-ovs-crm-border bg-ovs-crm-surface px-4 py-3"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-2 crm-surface rounded-[18px] border border-ovs-crm-border bg-ovs-crm-surface px-4 py-3"
                   >
                     <CrmStatusPill tone={item.tone}>
                       {item.tone === 'bad' ? 'Act now' : item.tone === 'warn' ? 'Soon' : 'Note'}
@@ -754,7 +754,7 @@ export default function AccountShow({
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white p-5 rounded-2xl border border-ovs-crm-border shadow-2xs flex flex-col justify-between">
+              <div className="bg-white crm-surface p-5 rounded-2xl border border-ovs-crm-border shadow-2xs flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs text-ovs-crm-text-secondary font-semibold uppercase tracking-wider">
                   <span>Health Score</span>
                   <CrmStatusPill tone={healthPillTone}>{healthScoreVal}/100</CrmStatusPill>
@@ -769,7 +769,7 @@ export default function AccountShow({
                 </div>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-ovs-crm-border shadow-2xs flex flex-col justify-between">
+              <div className="bg-white crm-surface p-5 rounded-2xl border border-ovs-crm-border shadow-2xs flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs text-ovs-crm-text-secondary font-semibold uppercase tracking-wider">
                   <span>Subscription MRR</span>
                   <span className="text-xs font-semibold text-ovs-crm-brand-text">{activeSubscription?.billingPeriod ?? 'Active'}</span>
@@ -783,7 +783,7 @@ export default function AccountShow({
                 </div>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-ovs-crm-border shadow-2xs flex flex-col justify-between">
+              <div className="bg-white crm-surface p-5 rounded-2xl border border-ovs-crm-border shadow-2xs flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs text-ovs-crm-text-secondary font-semibold uppercase tracking-wider">
                   <span>Next Renewal</span>
                   <Calendar className="w-4 h-4 text-ovs-crm-text-muted" />
@@ -801,7 +801,7 @@ export default function AccountShow({
                 </div>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-ovs-crm-border shadow-2xs flex flex-col justify-between">
+              <div className="bg-white crm-surface p-5 rounded-2xl border border-ovs-crm-border shadow-2xs flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs text-ovs-crm-text-secondary font-semibold uppercase tracking-wider">
                   <span>Lifecycle Stage</span>
                   <ShieldCheck className="w-4 h-4 text-ovs-crm-success-text" />
@@ -820,7 +820,7 @@ export default function AccountShow({
 
             {/* Quick 360 Health & Telemetry Section */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-5">
+              <div className="lg:col-span-2 bg-white crm-surface p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-ovs-crm-text-primary uppercase tracking-wider">
                     5-Dimensional Health Breakdown
@@ -859,7 +859,7 @@ export default function AccountShow({
                 )}
               </div>
 
-              <div className="bg-white p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-5">
+              <div className="bg-white crm-surface p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-ovs-crm-text-primary uppercase tracking-wider">Entitlements & Capacity</h3>
                   <button
@@ -953,7 +953,7 @@ export default function AccountShow({
               </CrmSection>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="bg-white p-6 rounded-3xl border border-ovs-crm-border shadow-2xs flex flex-col justify-between">
+                <div className="bg-white crm-surface p-6 rounded-3xl border border-ovs-crm-border shadow-2xs flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-wider text-ovs-crm-text-muted">
@@ -975,7 +975,7 @@ export default function AccountShow({
                   </div>
                 </div>
 
-                <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-4">
+                <div className="lg:col-span-2 bg-white crm-surface p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-4">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-ovs-crm-text-muted">5-Dimensional Breakdown</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {Object.entries(healthData.dimensions).map(([key, dim]) => (
@@ -1008,7 +1008,7 @@ export default function AccountShow({
             {!onboarding ? (
               <DeferredSkeleton rows={3} height="h-32" />
             ) : (
-              <div className="bg-white p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-6">
+              <div className="bg-white crm-surface p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-ovs-crm-border pb-4">
                   <div>
                     <h2 className="text-base font-bold text-ovs-crm-text-primary">Onboarding Pipeline & Activation</h2>
@@ -1108,7 +1108,7 @@ export default function AccountShow({
               * the pipeline built for winning strangers. None of them is a sale.
               */}
             {can?.update && activeSubscription && (
-              <div className="flex flex-wrap items-center gap-2 rounded-[18px] border border-ovs-crm-border bg-ovs-crm-surface-inset px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2 crm-surface rounded-[18px] border border-ovs-crm-border bg-ovs-crm-surface-inset px-4 py-3">
                 <span className="mr-1 text-[12.5px] font-semibold text-ovs-crm-text-primary">Change this contract</span>
 
                 <CrmButton
@@ -1154,7 +1154,7 @@ export default function AccountShow({
               />
             )}
 
-            <div className="bg-white p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-4">
+            <div className="bg-white crm-surface p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-4">
               <h3 className="text-base font-bold text-ovs-crm-text-primary">Active Contract & Billing</h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-4 rounded-2xl bg-ovs-crm-surface-inset border border-ovs-crm-border">
@@ -1248,7 +1248,7 @@ export default function AccountShow({
               <DeferredSkeleton rows={3} height="h-28" />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="bg-white p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-4">
+                <div className="bg-white crm-surface p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-4">
                   <h3 className="text-sm font-bold text-ovs-crm-text-primary uppercase tracking-wider">Seat Allocation</h3>
                   <div className="flex items-baseline justify-between">
                     <span className="text-3xl font-black text-ovs-crm-text-primary">
@@ -1269,7 +1269,7 @@ export default function AccountShow({
                   </p>
                 </div>
 
-                <div className="bg-white p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-4">
+                <div className="bg-white crm-surface p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-4">
                   <h3 className="text-sm font-bold text-ovs-crm-text-primary uppercase tracking-wider">Branch Capacity</h3>
                   <div className="flex items-baseline justify-between">
                     <span className="text-3xl font-black text-ovs-crm-text-primary">
@@ -1300,7 +1300,7 @@ export default function AccountShow({
             {!license ? (
               <DeferredSkeleton rows={2} height="h-28" />
             ) : (
-              <div className="bg-white p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-6">
+              <div className="bg-white crm-surface p-6 rounded-3xl border border-ovs-crm-border shadow-2xs space-y-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-base font-bold text-ovs-crm-text-primary">Software License & Modules</h3>
@@ -1457,7 +1457,7 @@ export default function AccountShow({
             {!clinics ? (
               <DeferredSkeleton rows={3} height="h-32" />
             ) : clinics.length === 0 ? (
-              <div className="bg-white p-12 text-center rounded-3xl border border-ovs-crm-border">
+              <div className="bg-white crm-surface p-12 text-center rounded-3xl border border-ovs-crm-border">
                 <Building className="w-12 h-12 text-ovs-crm-text-muted mx-auto mb-3" />
                 <h4 className="text-sm font-bold text-ovs-crm-text-primary">No clinics provisioned yet</h4>
                 <p className="text-xs text-ovs-crm-text-secondary mt-1 max-w-sm mx-auto">
@@ -1467,7 +1467,7 @@ export default function AccountShow({
             ) : (
               <div className="grid grid-cols-1 gap-6">
                 {clinics.map((clinic) => (
-                  <div key={clinic.id} className="bg-white rounded-3xl border border-ovs-crm-border shadow-2xs overflow-hidden">
+                  <div key={clinic.id} className="bg-white crm-surface rounded-3xl border border-ovs-crm-border shadow-2xs overflow-hidden">
                     <div className="p-5 border-b border-ovs-crm-border flex items-center justify-between bg-ovs-crm-surface-inset/50">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-xl bg-ovs-crm-brand-soft border border-ovs-crm-brand-border flex items-center justify-center text-ovs-crm-brand-text font-bold">
@@ -1509,7 +1509,7 @@ export default function AccountShow({
                         {clinic.branches.map((b) => (
                           <div
                             key={b.id}
-                            className="p-4 rounded-2xl border border-ovs-crm-border bg-white shadow-2xs flex flex-col justify-between"
+                            className="p-4 rounded-2xl border border-ovs-crm-border bg-white crm-surface shadow-2xs flex flex-col justify-between"
                           >
                             <div>
                               <div className="flex items-center justify-between mb-1.5">

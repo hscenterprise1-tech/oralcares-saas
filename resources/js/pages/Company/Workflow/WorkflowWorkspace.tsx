@@ -196,13 +196,9 @@ export default function WorkflowWorkspace({
             HQ oversees these workflows and does not author them
           </p>
           <p className="mt-0.5 text-[12px] text-ovs-crm-text-secondary">
-            A definition belongs to a clinic, a run to a patient encounter, and every history entry records the person
-            who acted as a row in{' '}
-            <code className="rounded bg-ovs-crm-surface-inset px-1 py-0.5 text-[11px]">
-              {unsupported.performer_scope}
-            </code>
-            . There is no shape in which an HQ user can move a case, so this page reads and reports rather than
-            offering buttons that could not record who pressed them.
+            A workflow belongs to a clinic and runs on a patient&rsquo;s visit, and every step records the clinic staff
+            member who took it. Company staff cannot be recorded that way, so this page shows what is set up and what
+            has happened, with no buttons to move anything.
           </p>
         </div>
       </CrmCard>

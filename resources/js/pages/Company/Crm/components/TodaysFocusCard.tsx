@@ -81,7 +81,7 @@ export function TodaysFocusCard({ items, total, isClear }: Props) {
   const shown = only ? groups.filter(([kind]) => kind === only) : groups;
 
   return (
-    <section className="overflow-hidden rounded-[28px] border border-ovs-crm-border bg-white">
+    <section className="overflow-hidden rounded-[28px] border border-ovs-crm-border bg-white crm-surface">
       <header
         className="px-5 pb-4 pt-5 sm:px-6"
         style={{ background: 'linear-gradient(135deg, #2AA79B1F 0%, #2F6BE41A 55%, #7C6FE014 100%)' }}

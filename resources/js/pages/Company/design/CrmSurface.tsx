@@ -32,14 +32,12 @@ export function CrmCard({
    * a short window, which makes a dense dashboard feel assembled rather than
    * dumped. The whole sequence is capped so late cards never crawl in.
    */
-  step = 0,
+  step,
   tone = 'white',
-  /**
-   * Frosted variant: a soft wash of the hue across the card, the CreditKarma
-   * "Credit Card Use" treatment. Exactly one card per row should take it —
-   * it is emphasis, and emphasis stops working once it is everywhere.
-   */
+  /** The colour washed across the card. Left out, the card takes one itself. */
   frostHue,
+  /** Keeps the card pure white, for something that must not carry a colour. */
+  plain = false,
   /**
    * The element this renders as, and its label.
    *
@@ -59,24 +57,34 @@ export function CrmCard({
   /** `sunken` is the inset panel used for grouped content inside a card. */
   tone?: 'white' | 'sunken' | 'ink';
   frostHue?: string;
+  plain?: boolean;
   as?: 'div' | 'section' | 'header' | 'article' | 'aside';
   'aria-label'?: string;
 }) {
+  /*
+   * A white card with no colour of its own is headed in the module's colour, so
+   * every card on a page agrees. A named hue is for a figure whose colour means
+   * something; a caller that painted its own background is left alone.
+   */
+  const paintsItself = /(^|\s)!?bg-/.test(className ?? '');
+  const headed = tone === 'white' && ! frostHue && ! plain && ! paintsItself;
+
   return (
     <Element
       aria-label={ariaLabel}
       className={cn(
         'crm-rise crm-lift rounded-[24px] p-5',
-        tone === 'white' && !frostHue && 'bg-white shadow-ovs-crmPanel hover:shadow-ovs-crmLift',
-        tone === 'white' && frostHue && 'shadow-ovs-crmPanel hover:shadow-ovs-crmLift',
+        tone === 'white' && 'shadow-ovs-crmPanel hover:shadow-ovs-crmLift',
+        headed && 'crm-surface',
+        tone === 'white' && plain && ! frostHue && 'bg-white',
         tone === 'sunken' && 'bg-ovs-crm-surface-inset',
         tone === 'ink' && 'bg-ovs-crm-ink text-white shadow-ovs-crmInk',
         className
       )}
       style={{
-        animationDelay: `${Math.min(step, 12) * 45}ms`,
+        animationDelay: `${Math.min(step ?? 0, 12) * 45}ms`,
         ...(frostHue
-          ? { background: `linear-gradient(150deg, ${frostHue}26 0%, ${frostHue}0F 45%, #FFFFFF 100%)` }
+          ? { background: `linear-gradient(150deg, ${frostHue}1C 0%, ${frostHue}0A 45%, #FFFFFF 100%)` }
           : null),
       }}
     >

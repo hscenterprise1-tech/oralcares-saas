@@ -152,8 +152,8 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
       <SettingsTabs active="leadsources" />
 
       {sources.length === 0 ? (
-        <CrmCard frostHue="#7C6FE0" className="mb-4 flex flex-col items-center px-6 py-12 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-[20px] bg-gradient-to-br from-[#7C6FE0] to-[#2F6BE4] text-white">
+        <CrmCard className="mb-4 flex flex-col items-center px-6 py-12 text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-[20px] crm-tile">
             <Link2 className="h-6 w-6" aria-hidden="true" />
           </span>
           <h2 className="mt-4 text-[16px] font-semibold text-ovs-crm-text-primary">No sources yet</h2>
@@ -182,7 +182,7 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <CrmCard step={1} frostHue="#E0932E" className="lg:col-span-4">
+        <CrmCard step={1} className="lg:col-span-4">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
               <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">Ads that open WhatsApp</h2>
@@ -197,7 +197,7 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
           </p>
         </CrmCard>
 
-        <CrmCard step={2} frostHue="#2A9DB0" className="lg:col-span-8">
+        <CrmCard step={2} className="lg:col-span-8">
           <div className="mb-4 flex flex-wrap items-start gap-3">
             <CrmCardIcon icon={Webhook} hue="#2A9DB0" />
             <div className="min-w-0 flex-1 basis-[240px]">

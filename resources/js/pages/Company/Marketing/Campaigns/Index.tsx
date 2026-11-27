@@ -11,6 +11,7 @@ import {
   CrmPagination,
   CrmTabs,
   CrmTable,
+  CrmIconTile,
   useCrmConfirm,
   type CrmColumn,
   type CrmStatusTone,
@@ -97,7 +98,19 @@ const CAMPAIGN_TONE: Record<string, CrmStatusTone> = {
   failed: 'bad',
 };
 
-const humanize = (value: string) => value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+/** The colour a campaign's row leads with, by where it has got to. */
+const CAMPAIGN_HUE: Record<string, string> = {
+  draft: '#7C6FE0',
+  scheduled: '#E0932E',
+  preparing: '#E0932E',
+  sending: '#2F6BE4',
+  paused: '#E0932E',
+  completed: '#2FA96B',
+  cancelled: '#C2478C',
+  failed: '#EF6F4E',
+};
+
+const humanize = (value: string) =>value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** A share, rounded, or null when there is nothing to divide by. */
 const pct = (part: number, whole: number): number | null => (whole > 0 ? Math.round((part / whole) * 100) : null);
@@ -126,7 +139,7 @@ function RateCell({ value, hue }: { value: number | null; hue: string }) {
   return (
     <div className="ml-auto w-[68px]">
       <p className="text-right text-[13px] font-medium tabular-nums text-ovs-crm-text-primary">{value}%</p>
-      <div className="mt-1 h-1 overflow-hidden rounded-full bg-ovs-crm-surface-inset">
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: `${hue}26` }}>
         <div className="h-full rounded-full" style={{ width: `${value}%`, backgroundColor: hue }} />
       </div>
     </div>
@@ -167,11 +180,14 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
       header: 'Campaign',
       primary: true,
       cell: (c) => (
-        <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{c.name}</p>
-          <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
-            {[c.audience?.name, c.template?.name].filter(Boolean).join(' → ') || 'No audience or template yet'}
-          </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <CrmIconTile icon={Megaphone} hue={CAMPAIGN_HUE[c.status] ?? '#7C6FE0'} />
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{c.name}</p>
+            <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
+              {[c.audience?.name, c.template?.name].filter(Boolean).join(' → ') || 'No audience or template yet'}
+            </p>
+          </div>
         </div>
       ),
     },

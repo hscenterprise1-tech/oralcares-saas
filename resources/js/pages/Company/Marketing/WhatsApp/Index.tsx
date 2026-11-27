@@ -392,7 +392,7 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
             </p>
           </CrmSection>
 
-          <CrmCard step={2} tone="sunken">
+          <CrmCard step={2}>
             <div className="flex items-start gap-3">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
               <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-ovs-crm-text-secondary">

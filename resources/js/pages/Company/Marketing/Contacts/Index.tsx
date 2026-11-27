@@ -10,6 +10,8 @@ import {
   CrmButton,
   CrmInput,
   CrmAvatar,
+  CrmChip,
+  hueFor,
   CrmPagination,
   CrmTabs,
   CrmFilterBar,
@@ -343,12 +345,9 @@ export default function ContactsIndex({
         ) : (
           <div className="flex flex-wrap gap-1">
             {contact.tags.slice(0, 2).map((tag) => (
-              <span
-                key={tag.id}
-                className="max-w-[88px] truncate rounded-full bg-ovs-crm-surface-inset px-2 py-0.5 text-[11px] font-medium text-ovs-crm-text-secondary"
-              >
+              <CrmChip key={tag.id} hue={tag.color || hueFor(tag.name)} dot className="max-w-[96px]">
                 {tag.name}
-              </span>
+              </CrmChip>
             ))}
             {contact.tags.length > 2 && (
               <span className="rounded-full bg-ovs-crm-surface-inset px-2 py-0.5 text-[11px] text-ovs-crm-text-muted">

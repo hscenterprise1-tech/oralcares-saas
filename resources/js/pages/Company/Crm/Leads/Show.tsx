@@ -1683,7 +1683,7 @@ function EmailPanel({
           </div>
         ) : (
           email.threads.map((thread) => (
-            <div key={thread.id} className="rounded-2xl border border-ovs-crm-border bg-white px-3.5 py-3 shadow-sm">
+            <div key={thread.id} className="rounded-2xl border border-ovs-crm-border bg-white crm-surface px-3.5 py-3 shadow-sm">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate text-[12.5px] font-semibold text-ovs-crm-text-primary">{thread.subject}</p>

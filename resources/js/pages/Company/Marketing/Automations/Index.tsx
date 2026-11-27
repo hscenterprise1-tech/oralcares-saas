@@ -15,6 +15,7 @@ import {
   CrmPagination,
   CrmTabs,
   CrmTable,
+  CrmIconTile,
   type CrmColumn,
   type CrmStatusTone,
 } from '@/pages/Company/design';
@@ -138,12 +139,12 @@ export default function AutomationsIndex({ recipes = [], automations, metrics, f
         const TriggerIcon = TRIGGER_ICON[a.trigger_type];
 
         return (
-          <div className="min-w-0">
-            <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{a.name}</p>
-            <p className="flex items-center gap-1 truncate text-[11.5px] text-ovs-crm-text-muted">
-              {TriggerIcon && <TriggerIcon className="h-3 w-3 shrink-0" aria-hidden="true" />}
-              <span className="truncate">{triggerLabel(a.trigger_type)}</span>
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            <CrmIconTile icon={TriggerIcon ?? Zap} />
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{a.name}</p>
+              <p className="truncate text-[11.5px] text-ovs-crm-text-muted">{triggerLabel(a.trigger_type)}</p>
+            </div>
           </div>
         );
       },
@@ -269,9 +270,10 @@ export default function AutomationsIndex({ recipes = [], automations, metrics, f
           description="Ready-made rules for replies to your messages. Each works on the buttons of your templates."
           className="mb-4"
         >
-          <ul className="divide-y divide-ovs-crm-border">
+          <ul className="space-y-2">
             {recipes.map((recipe) => (
-              <li key={recipe.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+              <li key={recipe.key} className="crm-soft flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[18px] p-3">
+                <CrmIconTile icon={Zap} />
                 <div className="min-w-[220px] flex-1">
                   <p className="text-[13px] font-medium text-ovs-crm-text-primary">{recipe.name}</p>
                   <p className="text-[11.5px] text-ovs-crm-text-muted">{recipe.summary}</p>

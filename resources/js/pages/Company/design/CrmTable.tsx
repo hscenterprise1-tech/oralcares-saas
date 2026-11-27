@@ -171,7 +171,7 @@ export function CrmTable<T>({
     <div
       className={cn(
         ruled &&
-          'overflow-hidden rounded-[18px] border border-ovs-crm-border bg-ovs-crm-surface shadow-ovs-crmCard',
+          'overflow-hidden rounded-[18px] border border-ovs-crm-border bg-white/90 shadow-ovs-crmCard',
         className
       )}
     >
@@ -184,7 +184,7 @@ export function CrmTable<T>({
           )}
         >
           <thead>
-            <tr className={cn(ruled && 'border-b border-ovs-crm-border bg-ovs-crm-surface-inset')}>
+            <tr className={cn(ruled && 'crm-table-head border-b border-ovs-crm-border')}>
               {selectable && (
                 <th scope="col" className={cn('w-10 px-4', ruled ? 'py-3' : 'pb-2.5')}>
                   <input
@@ -210,10 +210,10 @@ export function CrmTable<T>({
                    */
                   style={column.width ? { width: column.width } : undefined}
                   className={cn(
-                    'px-4 text-ovs-crm-text-muted',
+                    'px-4',
                     ruled
-                      ? 'py-3 text-[11px] font-semibold uppercase tracking-[0.06em]'
-                      : 'pb-2.5 text-[11.5px] font-normal',
+                      ? 'py-3 text-[11px] font-bold uppercase tracking-[0.06em]'
+                      : 'pb-2.5 text-[11.5px] font-semibold text-ovs-crm-text-secondary',
                     column.align === 'right' && 'text-right',
                     column.align === 'center' && 'text-center'
                   )}
@@ -255,7 +255,7 @@ export function CrmTable<T>({
                     className={cn(
                       'px-4 py-3.5 align-middle transition-colors',
                       ! ruled && 'rounded-l-[18px]',
-                      onRowClick && 'group-hover:bg-ovs-crm-surface-inset'
+                      ! ruled && 'bg-white/90', onRowClick && 'crm-cell-hover'
                     )}
                     onClick={(event) => event.stopPropagation()}
                   >
@@ -273,7 +273,7 @@ export function CrmTable<T>({
                     key={column.key}
                     className={cn(
                       'px-4 py-3.5 align-middle text-[13px] text-ovs-crm-text-primary transition-colors',
-                      onRowClick && 'group-hover:bg-ovs-crm-surface-inset',
+                      ! ruled && 'bg-white/90', onRowClick && 'crm-cell-hover',
                       // Pill row: round the outer edges of first/last cell.
                       ! ruled && index === 0 && ! selectable && 'rounded-l-[18px]',
                       ! ruled && index === columns.length - 1 && ! rowActions && 'rounded-r-[18px]',
@@ -290,7 +290,7 @@ export function CrmTable<T>({
                     className={cn(
                       'px-4 py-3.5 text-right align-middle transition-colors',
                       ! ruled && 'rounded-r-[18px]',
-                      onRowClick && 'group-hover:bg-ovs-crm-surface-inset'
+                      ! ruled && 'bg-white/90', onRowClick && 'crm-cell-hover'
                     )}
                     onClick={(event) => event.stopPropagation()}
                   >
@@ -324,8 +324,8 @@ export function CrmTable<T>({
             <div
               className={cn(
                 'relative px-3.5 py-3',
-                ruled ? 'bg-ovs-crm-surface' : 'rounded-[18px] bg-ovs-crm-surface-inset',
-                onRowClick && ruled && 'cursor-pointer hover:bg-ovs-crm-surface-inset',
+                ruled ? 'bg-white/80' : 'rounded-[18px] bg-white/90',
+                onRowClick && ruled && 'crm-row-hover cursor-pointer',
                 onRowClick && ! ruled && 'crm-lift cursor-pointer hover:bg-white hover:shadow-ovs-crmCard'
               )}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -355,7 +355,8 @@ export function CrmTable<T>({
                       <dt className="text-[11.5px] text-ovs-crm-text-muted">
                         {column.mobileLabel ?? column.header}
                       </dt>
-                      <dd className="truncate text-[13px] text-ovs-crm-text-primary [&_.text-right]:text-left">{column.cell(row)}</dd>
+                      {/* A pill wraps rather than being cut: "Expansion Opportunity" lost its last letters. */}
+                      <dd className="truncate text-[13px] text-ovs-crm-text-primary [&_.rounded-full]:whitespace-normal [&_.text-right]:text-left">{column.cell(row)}</dd>
                     </div>
                   ))}
               </dl>

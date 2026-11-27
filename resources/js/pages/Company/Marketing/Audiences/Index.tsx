@@ -12,6 +12,7 @@ import {
   CrmSelect,
   CrmPagination,
   CrmTable,
+  CrmIconTile,
   type CrmColumn,
   useCrmConfirm,
 } from '@/pages/Company/design';
@@ -123,9 +124,12 @@ export default function AudiencesIndex({
       header: 'Segment',
       primary: true,
       cell: (segment) => (
-        <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{segment.name}</p>
-          {segment.description && <p className="truncate text-[11.5px] text-ovs-crm-text-muted">{segment.description}</p>}
+        <div className="flex min-w-0 items-center gap-3">
+          <CrmIconTile icon={Target} />
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{segment.name}</p>
+            {segment.description && <p className="truncate text-[11.5px] text-ovs-crm-text-muted">{segment.description}</p>}
+          </div>
         </div>
       ),
     },
@@ -137,11 +141,11 @@ export default function AudiencesIndex({
         const chips = describeRules(segment.rules);
 
         return chips.length === 0 ? (
-          <span className="text-[12px] text-ovs-crm-text-muted">Everyone</span>
+          <span className="text-[12.5px] text-ovs-crm-text-secondary">Everyone</span>
         ) : (
           <div className="flex flex-wrap gap-1">
             {chips.slice(0, 3).map((chip) => (
-              <span key={chip.key} className="rounded-full bg-ovs-crm-surface-inset px-2 py-0.5 text-[11px] font-medium text-ovs-crm-text-secondary">
+              <span key={chip.key} className="crm-soft rounded-full px-2 py-0.5 text-[11px] font-medium text-ovs-crm-text-primary">
                 {chip.label}
               </span>
             ))}

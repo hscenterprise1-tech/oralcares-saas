@@ -28,8 +28,6 @@ export interface CrmSectionProps {
   icon?: LucideIcon;
   /** Subject hue: tints the icon disc, and should match the data below. */
   hue?: string;
-  /** Washes the card in that hue as well, for sections that are otherwise plain white. */
-  frost?: boolean;
   /** Right-aligned controls in the section header. */
   actions?: React.ReactNode;
   /** Renders the black circular arrow at the far right. */
@@ -49,7 +47,6 @@ export function CrmSection({
   description,
   icon,
   hue,
-  frost = false,
   actions,
   href,
   openLabel,
@@ -62,7 +59,7 @@ export function CrmSection({
   const hasHeader = Boolean(title || actions || href);
 
   return (
-    <CrmCard step={step} frostHue={frost ? hue : undefined} className={cn('overflow-hidden', flush && '!p-0', className)}>
+    <CrmCard step={step} className={cn('overflow-hidden', flush && '!p-0', className)}>
       {hasHeader && (
         <div className={cn('flex flex-wrap items-start gap-3', flush ? 'px-5 pb-4 pt-5' : 'mb-5')}>
           <div className="min-w-0 flex-1">
@@ -352,7 +349,7 @@ export function CrmMetric({
   }[tone];
 
   return (
-    <div className={cn('rounded-[18px] bg-ovs-crm-surface-inset p-3.5', className)}>
+    <div className={cn('rounded-[18px] p-3.5', ! toneHue && 'crm-soft', className)} style={toneHue ? { backgroundColor: `${toneHue}17` } : undefined}>
       {toneHue && (
         <span className="mb-2 block h-[3px] w-7 rounded-full" style={{ backgroundColor: toneHue }} aria-hidden="true" />
       )}

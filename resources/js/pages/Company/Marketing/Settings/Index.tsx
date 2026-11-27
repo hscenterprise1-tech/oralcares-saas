@@ -163,7 +163,6 @@ export default function MarketingSettingsIndex({
             description="Which connected number a new campaign starts out set to."
             icon={Send}
             hue="#7C6FE0"
-            frost
           >
             <CrmFormField
               label="Default WhatsApp number"
@@ -208,7 +207,6 @@ export default function MarketingSettingsIndex({
               className="lg:col-span-7"
               icon={Gauge}
               hue="#2F6BE4"
-              frost
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <CrmFormField
@@ -251,7 +249,6 @@ export default function MarketingSettingsIndex({
               className="lg:col-span-5"
               icon={Moon}
               hue="#7C6FE0"
-              frost
             >
               <div className="rounded-[18px] bg-white/75 p-4">
                 <label className="flex cursor-pointer items-start gap-3">
@@ -312,7 +309,6 @@ export default function MarketingSettingsIndex({
               className="lg:col-span-12"
               icon={IndianRupee}
               hue="#2FA96B"
-              frost
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {(['MARKETING', 'UTILITY', 'AUTHENTICATION'] as const).map((category) => (
@@ -351,7 +347,6 @@ export default function MarketingSettingsIndex({
               className="lg:col-span-6"
               icon={Ban}
               hue="#EF5B39"
-              frost
             >
               <CrmFormField
                 label="Words that mean stop"
@@ -374,7 +369,6 @@ export default function MarketingSettingsIndex({
               className="lg:col-span-6"
               icon={PhoneOff}
               hue="#E0932E"
-              frost
             >
               <div className="rounded-[18px] bg-white/75 p-4">
                 <label className="flex cursor-pointer items-start gap-3">

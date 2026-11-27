@@ -1674,7 +1674,7 @@ function ApprovalsTab({
           return (
             <li
               key={key}
-              className="flex flex-col gap-3 rounded-3xl border border-ovs-crm-border bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded-3xl border border-ovs-crm-border bg-white crm-surface p-4 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0">
                 <Link

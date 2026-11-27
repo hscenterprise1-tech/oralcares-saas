@@ -92,7 +92,7 @@ export function ContractAddons({
   };
 
   return (
-    <div className="rounded-3xl border border-ovs-crm-border bg-white p-6 shadow-2xs">
+    <div className="rounded-3xl border border-ovs-crm-border bg-white crm-surface p-6 shadow-2xs">
       <div className="mb-4 flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="text-base font-bold text-ovs-crm-text-primary">Add-ons</h3>
