@@ -8,11 +8,14 @@ use App\Models\CommercialPayment;
 use App\Models\CompanyExpense;
 use App\Models\MrrSnapshot;
 use App\Models\PayrollPeriod;
+use App\PaymentMethod;
 use App\PayrollPeriodStatus;
 use App\Services\Finance\MrrService;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The vendor's own books.
@@ -397,7 +400,11 @@ class FinanceWorkspaceService
     public function getInvoicesPayload(array $filters = []): array
     {
         $invoices = CommercialInvoice::query()
-            ->with(['clinic:id,name', 'payments:id,commercial_invoice_id,amount,payment_type,document_number'])
+            ->with([
+                'clinic' => $this->unscopedName(),
+                'quotation.lead' => $this->unscopedCompany(),
+                'payments:id,commercial_invoice_id,amount,payment_type,document_number',
+            ])
             ->when($filters['search'] ?? null, fn (Builder $q, string $search) => $this->searchInvoices($q, $search))
             ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
             ->latest('id')
@@ -422,7 +429,9 @@ class FinanceWorkspaceService
             $invoice->setAttribute('credited', $credited);
             $invoice->setAttribute('creditable', round(max(0.0, (float) $invoice->final_amount - $credited), 2));
             $invoice->setAttribute('credit_notes', $invoice->payments->where('payment_type', CommercialPayment::TYPE_CREDIT_NOTE)->pluck('document_number')->values());
+            $invoice->setAttribute('payer', $invoice->clinic?->name ?? $invoice->quotation?->lead?->company_name);
             $invoice->unsetRelation('payments');
+            $invoice->unsetRelation('quotation');
         });
 
         return [
@@ -444,7 +453,11 @@ class FinanceWorkspaceService
     public function getPaymentsPayload(array $filters = []): array
     {
         $payments = CommercialPayment::query()
-            ->with(['clinic:id,name', 'commercialInvoice:id,invoice_number'])
+            ->with([
+                'clinic' => $this->unscopedName(),
+                'commercialInvoice:id,invoice_number',
+                'payment.lead' => $this->unscopedCompany(),
+            ])
             ->when($filters['search'] ?? null, fn (Builder $q, string $search) => $this->searchPayments($q, $search))
             ->when($filters['payment_method'] ?? null, fn (Builder $q, string $method) => $q->where('payment_method', $method))
             ->when($filters['month'] ?? null, fn (Builder $q, string $month) => $this->scopeToMonth($q, 'paid_at', $month))
@@ -452,9 +465,20 @@ class FinanceWorkspaceService
             ->paginate(15)
             ->withQueryString();
 
+        $payments->getCollection()->each(function (CommercialPayment $payment) {
+            $payment->setAttribute('payer', $payment->clinic?->name ?? $payment->payment?->lead?->company_name);
+            $payment->setAttribute('method_label', $this->methodLabel((string) $payment->payment_method));
+            $payment->unsetRelation('payment');
+        });
+
         return [
             'payments' => $payments,
             'filters' => $filters,
+            /* The methods actually on the books, so the filter cannot offer one that matches nothing. */
+            'methods' => CommercialPayment::query()->distinct()->orderBy('payment_method')->pluck('payment_method')
+                ->filter()
+                ->map(fn (string $method) => ['value' => $method, 'label' => $this->methodLabel($method)])
+                ->values(),
             'kpi' => [
                 'total_collected' => (float) CommercialPayment::sum(CommercialPayment::netExpression()),
                 /*
@@ -571,8 +595,29 @@ class FinanceWorkspaceService
     {
         $query->where(function (Builder $inner) use ($search) {
             $inner->where('invoice_number', 'like', "%{$search}%")
-                ->orWhereHas('clinic', fn ($q) => $q->where('name', 'like', "%{$search}%"));
+                ->orWhereHas('clinic', fn ($q) => $q->withoutGlobalScopes()->where('name', 'like', "%{$search}%"))
+                ->orWhereHas('quotation.lead', fn ($q) => $q->withoutGlobalScopes()->where('company_name', 'like', "%{$search}%"));
         });
+    }
+
+    /**
+     * A clinic's name read without its tenant scope: these are the company's own
+     * books, and the scope hid every clinic that was not the reader's own.
+     */
+    private function unscopedName(): Closure
+    {
+        return fn ($query) => $query->withoutGlobalScopes()->select('id', 'name');
+    }
+
+    /** Money taken before a clinic exists still belongs to a named company: the deal's. */
+    private function unscopedCompany(): Closure
+    {
+        return fn ($query) => $query->withoutGlobalScopes()->select('id', 'company_name');
+    }
+
+    private function methodLabel(string $method): string
+    {
+        return PaymentMethod::tryFrom($method)?->label() ?? Str::headline($method);
     }
 
     /** @param  Builder<CommercialPayment>  $query */
@@ -580,7 +625,8 @@ class FinanceWorkspaceService
     {
         $query->where(function (Builder $inner) use ($search) {
             $inner->where('transaction_reference', 'like', "%{$search}%")
-                ->orWhereHas('clinic', fn ($q) => $q->where('name', 'like', "%{$search}%"));
+                ->orWhereHas('clinic', fn ($q) => $q->withoutGlobalScopes()->where('name', 'like', "%{$search}%"))
+                ->orWhereHas('payment.lead', fn ($q) => $q->withoutGlobalScopes()->where('company_name', 'like', "%{$search}%"));
         });
     }
 

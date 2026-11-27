@@ -245,6 +245,14 @@ export default function SubscriptionsWorkspace({
     );
   };
 
+  /** "03 Sep 2026", the way the renewals queue writes the same date. */
+  const termDate = (iso: string | null) => {
+    if (! iso) return '—';
+    const date = new Date(`${iso.slice(0, 10)}T00:00:00`);
+
+    return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  };
+
   /** How close the term is, said as a state rather than a raw number of days. */
   const expiryPill = (row: SubscriptionRow) => {
     const days = row.days_to_expiry;
@@ -344,8 +352,8 @@ export default function SubscriptionsWorkspace({
       width: '150px',
       cell: (row) => (
         <span className="block">
-          <span className="block text-[12.5px] tabular-nums text-ovs-crm-text-primary">{row.ends_at ?? '—'}</span>
-          <span className="block text-[11.5px]">{expiryPill(row)}</span>
+          <span className="block whitespace-nowrap text-[12.5px] tabular-nums text-ovs-crm-text-primary">{termDate(row.ends_at)}</span>
+          <span className="block whitespace-nowrap text-[11.5px]">{expiryPill(row)}</span>
         </span>
       ),
     },

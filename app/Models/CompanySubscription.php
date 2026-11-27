@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\SubscriptionStatus;
 use Database\Factories\CompanySubscriptionFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -84,6 +85,19 @@ class CompanySubscription extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(CompanyPlan::class, 'company_plan_id');
+    }
+
+    /**
+     * The company's book: subscriptions held by customer accounts.
+     *
+     * Leaves out the company's own subscription and any linked to no account, so
+     * every page that counts subscriptions counts the same ones.
+     *
+     * @param  Builder<CompanySubscription>  $query
+     */
+    public function scopeHeldByCustomers(Builder $query): void
+    {
+        $query->whereIn($this->qualifyColumn('organization_id'), Organization::query()->customerAccounts()->select('organizations.id'));
     }
 
     /**

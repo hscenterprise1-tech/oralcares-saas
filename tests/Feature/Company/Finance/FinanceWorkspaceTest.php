@@ -7,8 +7,10 @@ use App\Models\CommercialPayment;
 use App\Models\CompanyExpense;
 use App\Models\CompanyPlan;
 use App\Models\CompanySubscription;
+use App\Models\Lead;
 use App\Models\MrrSnapshot;
 use App\Models\Organization;
+use App\Models\Payment;
 use App\Models\PayrollPeriod;
 use App\Models\User;
 use App\PayrollPeriodStatus;
@@ -564,4 +566,33 @@ it('refuses a reader a Finance surface they hold no permission for', function ()
     $this->actingAs($narrow)->get(route('company.finance.expenses.index'))->assertOk();
     $this->actingAs($narrow)->get(route('company.finance.revenue.index'))->assertForbidden();
     $this->actingAs($narrow)->get(route('company.finance.payments.index'))->assertForbidden();
+});
+
+it('leaves the company\'s own subscription and an unlinked one out of recurring revenue', function () {
+    subscriptionWorth(1000);
+    subscriptionWorth(5000, ['organization_id' => Organization::factory()->provider()->create()->id]);
+    subscriptionWorth(7000, ['organization_id' => null]);
+
+    $position = app(MrrService::class)->currentPosition();
+
+    expect($position['mrr'])->toBe(1000.0)
+        ->and($position['active_subscriptions'])->toBe(1);
+});
+
+it('names who paid when there is no clinic yet, and finds them by that name', function () {
+    $lead = Lead::factory()->create(['company_name' => 'Zeta Dental Studio']);
+    $payment = Payment::factory()->create(['lead_id' => $lead->id]);
+    /* Recording a payment may already write the ledger row, and there is one per payment. */
+    CommercialPayment::updateOrCreate(
+        ['payment_id' => $payment->id],
+        ['amount' => 900, 'payment_method' => 'bank_transfer', 'paid_at' => now()],
+    );
+
+    $this->actingAs($this->reader)
+        ->get(route('company.finance.payments.index', ['search' => 'Zeta']))
+        ->assertInertia(fn ($page) => $page
+            ->has('payments.data', 1)
+            ->where('payments.data.0.payer', 'Zeta Dental Studio')
+            ->where('payments.data.0.method_label', 'Bank Transfer')
+            ->where('methods.0.value', 'bank_transfer'));
 });

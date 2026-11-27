@@ -588,3 +588,17 @@ it('sorts the accounts list on bare indexed columns', function () {
         ->and($sortSection)->not->toContain('CASE WHEN')
         ->and($sortSection)->not->toContain('orderByRaw');
 });
+
+it('clears the projection of an account that was deleted without model events', function () {
+    $kept = Organization::factory()->customer()->create();
+    $gone = Organization::factory()->customer()->create();
+
+    /* A bulk delete: no observer runs, so the row is left behind. */
+    Organization::query()->whereKey($gone->id)->delete();
+    expect(CustomerSuccessSnapshot::where('organization_id', $gone->id)->exists())->toBeTrue();
+
+    $this->artisan('cs:snapshots:refresh')->assertSuccessful();
+
+    expect(CustomerSuccessSnapshot::where('organization_id', $gone->id)->exists())->toBeFalse()
+        ->and(CustomerSuccessSnapshot::where('organization_id', $kept->id)->exists())->toBeTrue();
+});

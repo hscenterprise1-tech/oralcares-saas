@@ -1,7 +1,8 @@
 import React from 'react';
 import { Head } from '@inertiajs/react';
-import { ArrowLeft, Boxes, CalendarClock, CreditCard, FileText, History, Landmark, Users } from 'lucide-react';
+import { Boxes, CalendarClock, CreditCard, FileText, History, Landmark, Users } from 'lucide-react';
 import {
+  CrmPageHead,
   CrmCard,
   CrmCardIcon,
   CrmValue,
@@ -93,6 +94,16 @@ const WINDOW_TONE: Record<string, CrmStatusTone> = {
 const inr = (value: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value ?? 0);
 
+const capitalised = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+/** "03 Sep 2026" rather than the stored "2026-09-03". */
+const writtenDate = (iso: string | null | undefined): string | null => {
+  if (! iso) return null;
+  const date = new Date(`${iso.slice(0, 10)}T00:00:00`);
+
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
 export default function SubscriptionDetail({ subscription: sub, can }: Props) {
   const ent = sub.entitlements;
   const state = sub.resolved?.window?.state ?? 'none';
@@ -101,58 +112,54 @@ export default function SubscriptionDetail({ subscription: sub, can }: Props) {
     <LifecycleShell title={sub.account ?? 'Subscription'}>
       <Head title={`${sub.account ?? 'Subscription'} — OralCares`} />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-0">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Subscription · SUB-{String(sub.id).padStart(4, '0')}
-          </p>
-          <h1 className="text-[32px] font-bold leading-[1.06] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[38px]">
-            {sub.account ?? 'Unattributed account'}
-          </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <CrmStatusPill tone={WINDOW_TONE[state] ?? 'neutral'}>{state}</CrmStatusPill>
+      <CrmPageHead
+        eyebrow={`Subscription · SUB-${String(sub.id).padStart(4, '0')}`}
+        title={sub.account ?? 'Unattributed account'}
+        back={{ href: '/company/customer-success/subscriptions', label: 'Subscriptions' }}
+        meta={
+          <>
+            <CrmStatusPill tone={WINDOW_TONE[state] ?? 'neutral'}>{capitalised(state)}</CrmStatusPill>
             <CrmStatusPill tone={sub.resolved?.grants_access ? 'good' : 'bad'}>
               {sub.resolved?.grants_access ? 'Access granted' : 'Access closed'}
             </CrmStatusPill>
             {sub.plan && <CrmStatusPill tone="neutral">{sub.plan}</CrmStatusPill>}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat
-            icon={Landmark}
-            value={sub.mrr === null ? 'Not recorded' : inr(sub.mrr)}
-            caption="Recurring monthly"
-          />
-          <CrmPageStat icon={Users} value={`${ent?.used_seats ?? 0} / ${ent?.purchased_seats ?? 0}`} caption="Seats" />
-          <CrmPageStat
-            icon={CalendarClock}
-            value={sub.days_to_expiry === null ? 'Open-ended' : `${sub.days_to_expiry}d`}
-            caption="To expiry"
-          />
-        </div>
-      </div>
-
-      <div className="mb-4 flex flex-wrap gap-2">
-        <CrmButton size="sm" icon={ArrowLeft} href="/company/customer-success/subscriptions">
-          All subscriptions
-        </CrmButton>
-        {can.viewAccounts && sub.organization_id && (
-          <CrmButton size="sm" href={`/company/customer-success/accounts/${sub.organization_id}`}>
-            Account 360
-          </CrmButton>
-        )}
-        {sub.organization_id && (
-          <CrmButton size="sm" href={`/company/customer-success/accounts/${sub.organization_id}?tab=lifecycle`}>
-            Lifecycle
-          </CrmButton>
-        )}
-        {can.viewRenewals && (
-          <CrmButton size="sm" href={`/company/customer-success/renewals?search=${encodeURIComponent(sub.account || '')}`}>
-            Renewals
-          </CrmButton>
-        )}
-      </div>
+          </>
+        }
+        stats={
+          <>
+            <CrmPageStat
+              icon={Landmark}
+              value={sub.mrr === null ? 'Not recorded' : inr(sub.mrr)}
+              caption="Recurring monthly"
+            />
+            <CrmPageStat icon={Users} value={`${ent?.used_seats ?? 0} / ${ent?.purchased_seats ?? 0}`} caption="Seats" />
+            <CrmPageStat
+              icon={CalendarClock}
+              value={sub.days_to_expiry === null ? 'Open-ended' : `${sub.days_to_expiry}d`}
+              caption="To expiry"
+            />
+          </>
+        }
+        actions={
+          <>
+            {can.viewAccounts && sub.organization_id && (
+              <CrmButton size="sm" href={`/company/customer-success/accounts/${sub.organization_id}`}>
+                Account 360
+              </CrmButton>
+            )}
+            {sub.organization_id && (
+              <CrmButton size="sm" href={`/company/customer-success/accounts/${sub.organization_id}?tab=lifecycle`}>
+                Lifecycle
+              </CrmButton>
+            )}
+            {can.viewRenewals && (
+              <CrmButton size="sm" href={`/company/customer-success/renewals?search=${encodeURIComponent(sub.account || '')}`}>
+                Renewals
+              </CrmButton>
+            )}
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <CrmCard className="p-6">
@@ -165,11 +172,11 @@ export default function SubscriptionDetail({ subscription: sub, can }: Props) {
 
           <dl className="space-y-2.5">
             {[
-              ['Started', sub.starts_at],
-              ['Trial ends', sub.trial_ends_at],
-              ['Grace ends', sub.grace_ends_at],
-              ['Ends', sub.ends_at],
-              ['Billing', sub.billing_period],
+              ['Started', writtenDate(sub.starts_at)],
+              ['Trial ends', writtenDate(sub.trial_ends_at)],
+              ['Grace ends', writtenDate(sub.grace_ends_at)],
+              ['Ends', writtenDate(sub.ends_at)],
+              ['Billing', sub.billing_period ? capitalised(sub.billing_period) : null],
             ].map(([label, value]) => (
               <div key={label as string} className="flex items-baseline justify-between gap-3">
                 <dt className="text-[12.5px] text-ovs-crm-text-secondary">{label as string}</dt>

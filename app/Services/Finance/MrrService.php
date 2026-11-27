@@ -63,6 +63,11 @@ class MrrService
     /**
      * What the active book is worth right now.
      *
+     * The book is customers' subscriptions, the same accounts the Customers
+     * pages count. The company's own subscription is not revenue, and one linked
+     * to no account belongs to nobody's book; counting both had Finance report
+     * 13 active where Customers reported 10.
+     *
      * `unrecorded` counts active subscriptions carrying no MRR — the two that
      * predate this column, and anything provisioned without a plan. They are
      * reported, never assumed to be zero.
@@ -72,6 +77,7 @@ class MrrService
     public function currentPosition(): array
     {
         $active = CompanySubscription::query()
+            ->heldByCustomers()
             ->where('status', SubscriptionStatus::Active->value)
             ->get(['id', 'organization_id', 'mrr']);
 

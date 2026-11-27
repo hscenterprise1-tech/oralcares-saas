@@ -5,6 +5,7 @@ import { FinanceShell } from './components/FinanceShell';
 import {
   CrmPageHead,
   CrmPageStat,
+  CrmAvatar,
   CrmSection,
   CrmInput,
   CrmSelect,
@@ -25,8 +26,10 @@ interface PaymentItem {
   payment_method: string;
   status: string;
   paid_at: string;
-  clinic?: { id: number; name: string };
-  commercialInvoice?: { id: number; invoice_number: string };
+  /** The clinic's name, or the deal's company for money taken before a clinic existed. */
+  payer: string | null;
+  method_label: string;
+  commercial_invoice?: { id: number; invoice_number: string } | null;
 }
 
 interface PaymentsWorkspaceProps {
@@ -49,6 +52,7 @@ interface PaymentsWorkspaceProps {
     this_month: number;
     transactions_count: number;
   };
+  methods?: Array<{ value: string; label: string }>;
 }
 
 const formatCurrency = (val: number) =>
@@ -62,7 +66,7 @@ const shortDate = (iso: string | null | undefined) => {
     : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
 };
 
-export default function PaymentsWorkspace({ payments, filters = {}, kpi }: PaymentsWorkspaceProps) {
+export default function PaymentsWorkspace({ payments, filters = {}, kpi, methods = [] }: PaymentsWorkspaceProps) {
   const [search, setSearch] = useState(filters.search || '');
 
   const apply = (changes: Record<string, string | undefined>) => {
@@ -126,7 +130,7 @@ export default function PaymentsWorkspace({ payments, filters = {}, kpi }: Payme
                 type="search"
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search reference or clinic"
+                placeholder="Search reference or customer"
                 aria-label="Search payments"
                 className="w-full pl-9 sm:w-64"
               />
@@ -138,10 +142,9 @@ export default function PaymentsWorkspace({ payments, filters = {}, kpi }: Payme
               className="w-auto"
             >
               <option value="all">All methods</option>
-              <option value="razorpay">Razorpay / UPI</option>
-              <option value="bank_transfer">Bank Transfer</option>
-              <option value="cheque">Cheque</option>
-              <option value="stripe">Stripe</option>
+              {methods.map((method) => (
+                <option key={method.value} value={method.value}>{method.label}</option>
+              ))}
             </CrmSelect>
             {/*
               A month filter that knows its year. The KPI beside it used to be
@@ -173,23 +176,23 @@ export default function PaymentsWorkspace({ payments, filters = {}, kpi }: Payme
                 key={pay.id}
                 className="group flex cursor-default items-center gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors hover:bg-ovs-crm-surface-inset"
               >
-                {/* Reference & Clinic */}
+                <CrmAvatar name={pay.payer ?? '?'} size="sm" />
+
+                {/* Who paid, and the reference if one was recorded */}
                 <div className="min-w-0 flex-[1.5]">
-                  <p className="truncate text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">
-                    {pay.transaction_reference}
+                  <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">
+                    {pay.payer ?? 'Payer not recorded'}
                   </p>
-                  <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
-                    {pay.clinic?.name || 'Commercial Client'}
+                  <p className="truncate text-[11.5px] tabular-nums text-ovs-crm-text-muted">
+                    {pay.transaction_reference || 'No reference'}
                   </p>
                 </div>
 
-                {/* Invoice link */}
+                {/* How it came in, and against which invoice */}
                 <div className="hidden min-w-0 flex-1 lg:block">
-                  <p className="truncate text-[11.5px] tabular-nums text-ovs-crm-text-secondary">
-                    {pay.commercialInvoice?.invoice_number || 'Direct Deposit'}
-                  </p>
-                  <p className="truncate text-[11.5px] uppercase text-ovs-crm-text-muted">
-                    {pay.payment_method}
+                  <CrmStatusPill tone={pay.method_label === 'UPI' ? 'info' : 'neutral'}>{pay.method_label}</CrmStatusPill>
+                  <p className="truncate text-[11.5px] tabular-nums text-ovs-crm-text-muted">
+                    {pay.commercial_invoice?.invoice_number ?? 'No invoice'}
                   </p>
                 </div>
 

@@ -5,6 +5,7 @@ import { FinanceShell } from './components/FinanceShell';
 import {
   CrmPageHead,
   CrmPageStat,
+  CrmAvatar,
   CrmSection,
   CrmFilterBar,
   CrmInput,
@@ -34,10 +35,8 @@ interface InvoiceItem {
   status: string;
   due_date: string;
   created_at: string;
-  clinic?: {
-    id: number;
-    name: string;
-  };
+  /** The clinic's name, or the deal's company before a clinic exists. */
+  payer: string | null;
   /** Still paid on the invoice, after refunds. */
   net_paid: number;
   refunded: number;
@@ -301,7 +300,7 @@ export default function InvoicesWorkspace({ invoices, filters = {}, kpi, can, re
               type="search"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search invoices"
+              placeholder="Search number or customer"
               aria-label="Search invoices"
               className="w-full pl-9 sm:w-64"
             />
@@ -334,13 +333,15 @@ export default function InvoicesWorkspace({ invoices, filters = {}, kpi, can, re
                 key={inv.id}
                 className="group flex cursor-pointer items-center gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors hover:bg-ovs-crm-surface-inset"
               >
+                <CrmAvatar name={inv.payer ?? '?'} size="sm" />
+
                 {/* Invoice number */}
                 <div className="min-w-0 flex-[1.5]">
                   <p className="truncate text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">
                     {inv.invoice_number}
                   </p>
                   <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
-                    {inv.clinic?.name || 'Commercial Client'}
+                    {inv.payer ?? 'Customer not recorded'}
                   </p>
                 </div>
 

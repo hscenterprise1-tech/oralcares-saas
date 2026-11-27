@@ -281,6 +281,16 @@ class AccountSnapshotService
      */
     public function refreshAllChunks(int $chunkSize = 100, ?callable $onProgress = null): int
     {
+        /*
+         * A deleted account must hold no row: the Accounts list relies on that
+         * to leave it out. `OrganizationObserver` removes it on a model delete,
+         * but a bulk delete fires no model events, so those are cleared here —
+         * three such rows made Accounts count 46 customers where Health said 43.
+         */
+        CustomerSuccessSnapshot::query()
+            ->whereIn('organization_id', Organization::onlyTrashed()->select('id'))
+            ->delete();
+
         $totalProcessed = 0;
 
         $query = Organization::query()

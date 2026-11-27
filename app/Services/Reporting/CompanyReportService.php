@@ -87,6 +87,7 @@ class CompanyReportService
     protected function renewals(Carbon $from, Carbon $to): array
     {
         $due = fn (int $days) => CompanySubscription::query()
+            ->heldByCustomers()
             ->where('status', SubscriptionStatus::Active->value)
             ->whereNull('canceled_at')
             ->whereBetween('ends_at', [now(), now()->addDays($days)]);
@@ -292,14 +293,13 @@ class CompanyReportService
     /** @return array<string, mixed> */
     protected function customers(Carbon $from, Carbon $to): array
     {
-        $active = CompanySubscription::query()->where('status', SubscriptionStatus::Active->value);
+        $active = CompanySubscription::query()->heldByCustomers()->where('status', SubscriptionStatus::Active->value);
 
         return [
             'accounts' => Organization::customerAccounts()->count(),
             'active_subscriptions' => (clone $active)->count(),
-            'new_subscriptions' => CompanySubscription::query()->whereBetween('starts_at', [$from, $to])->count(),
-            'expiring_soon' => CompanySubscription::query()
-                ->where('status', SubscriptionStatus::Active->value)
+            'new_subscriptions' => CompanySubscription::query()->heldByCustomers()->whereBetween('starts_at', [$from, $to])->count(),
+            'expiring_soon' => (clone $active)
                 ->whereBetween('ends_at', [now(), now()->addDays(60)])
                 ->count(),
         ];

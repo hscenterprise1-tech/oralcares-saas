@@ -11,6 +11,7 @@ use App\Models\CompanySubscription;
 use App\Models\Organization;
 use App\Models\User;
 use App\UserType;
+use Carbon\CarbonInterface;
 use Database\Seeders\CrmRolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -523,4 +524,35 @@ it('provides backward-compatible 301 redirects from legacy subscription paths', 
         ->get(route('company.subscriptions.show', $customerSub))
         ->assertStatus(301)
         ->assertRedirect('/company/customer-success/subscriptions/'.$customerSub->id);
+});
+
+it('shows the same number on a tab as the list under it holds', function () {
+    $make = fn (string $status, ?CarbonInterface $ends) => CompanySubscription::factory()->create([
+        'organization_id' => $this->customerOrgA->id,
+        'company_plan_id' => $this->growthPlan->id,
+        'status' => $status,
+        'ends_at' => $ends,
+    ]);
+
+    $make('active', now()->addDays(10));
+    $make('active', now()->subDays(3));
+    $make('expired', now()->subDays(40));
+    $make('expired', now()->subDays(50));
+    $make('cancelled', now()->subDays(60));
+    $make('draft', now()->addDays(5));
+
+    foreach (['active' => 'active', 'expiring_30' => 'expiring_30', 'expired' => 'lapsed', 'cancelled' => null] as $window => $summaryKey) {
+        $this->actingAs($this->masterAdmin)
+            ->get(route('company.customer-success.subscriptions.index', ['window' => $window]))
+            ->assertInertia(function ($page) use ($summaryKey) {
+                $props = $page->toArray()['props'];
+                $count = $summaryKey ? $props['summary'][$summaryKey] : $props['summary']['by_status']['cancelled'];
+
+                expect($props['subscriptions']['total'])->toBe($count);
+            });
+    }
+
+    $this->actingAs($this->masterAdmin)
+        ->get(route('company.customer-success.subscriptions.index'))
+        ->assertInertia(fn ($page) => $page->where('summary.lapsed', 3)->where('summary.expiring_30', 1));
 });

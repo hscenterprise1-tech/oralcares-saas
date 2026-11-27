@@ -127,6 +127,33 @@ class AccountLifecycleService
     }
 
     /**
+     * What each tab of the subscription book holds.
+     *
+     * The tab's count and the list under it both come from here. They used to be
+     * written separately and disagreed: "Lapsed 0" counted only active contracts
+     * past their date, while the tab listed the ten that had actually expired.
+     *
+     * @param  Builder<CompanySubscription>  $query
+     * @return Builder<CompanySubscription>
+     */
+    public function applySubscriptionWindow(Builder $query, string $window): Builder
+    {
+        return match ($window) {
+            'active' => $query->where('status', SubscriptionStatus::Active->value),
+            'expiring_30', 'expiring_60', 'expiring_90' => $query
+                ->where('status', SubscriptionStatus::Active->value)
+                ->whereBetween('ends_at', [now(), now()->addDays((int) substr($window, -2))]),
+            'expired', 'lapsed' => $query->where(fn (Builder $lapsed) => $lapsed
+                ->where('status', SubscriptionStatus::Expired->value)
+                ->orWhere(fn (Builder $past) => $past
+                    ->where('ends_at', '<', now())
+                    ->whereIn('status', [SubscriptionStatus::Active->value, SubscriptionStatus::Suspended->value]))),
+            'cancelled' => $query->where('status', SubscriptionStatus::Cancelled->value),
+            default => $query,
+        };
+    }
+
+    /**
      * Headline counts for the subscription book.
      *
      * Aggregated in SQL rather than by loading every subscription — this has to
@@ -157,8 +184,7 @@ class AccountLifecycleService
                 SUM(CASE WHEN mrr IS NOT NULL THEN 1 ELSE 0 END) as recorded_count,
                 SUM(CASE WHEN ends_at >= '{$now}' AND ends_at <= '{$in30}' THEN 1 ELSE 0 END) as exp_30,
                 SUM(CASE WHEN ends_at >= '{$now}' AND ends_at <= '{$in60}' THEN 1 ELSE 0 END) as exp_60,
-                SUM(CASE WHEN ends_at >= '{$now}' AND ends_at <= '{$in90}' THEN 1 ELSE 0 END) as exp_90,
-                SUM(CASE WHEN ends_at < '{$now}' THEN 1 ELSE 0 END) as lapsed_count
+                SUM(CASE WHEN ends_at >= '{$now}' AND ends_at <= '{$in90}' THEN 1 ELSE 0 END) as exp_90
             ")
             ->first();
 
@@ -174,7 +200,7 @@ class AccountLifecycleService
             'expiring_30' => (int) ($metrics->exp_30 ?? 0),
             'expiring_60' => (int) ($metrics->exp_60 ?? 0),
             'expiring_90' => (int) ($metrics->exp_90 ?? 0),
-            'lapsed' => (int) ($metrics->lapsed_count ?? 0),
+            'lapsed' => $this->applySubscriptionWindow(clone $base, 'lapsed')->count(),
             'mrr' => $scopedMrr > 0 ? round($scopedMrr, 2) : null,
             'arr' => $scopedMrr > 0 ? round($scopedMrr * 12, 2) : null,
             'mrr_unrecorded' => $unrecorded,

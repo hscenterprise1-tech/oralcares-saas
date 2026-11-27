@@ -82,22 +82,11 @@ class SubscriptionController extends Controller
             $builder->whereHas('plan', fn ($pq) => $pq->where('billing_period', $period));
         });
 
-        // Time horizon / quick view windows
-        $query->when($filters['window'] ?? null, function ($builder, $window) {
-            match ($window) {
-                'active' => $builder->where('status', SubscriptionStatus::Active->value),
-                'expiring_30' => $builder->whereBetween('ends_at', [now(), now()->addDays(30)])->where('status', '!=', 'cancelled'),
-                'expiring_60' => $builder->whereBetween('ends_at', [now(), now()->addDays(60)])->where('status', '!=', 'cancelled'),
-                'expiring_90' => $builder->whereBetween('ends_at', [now(), now()->addDays(90)])->where('status', '!=', 'cancelled'),
-                'expired', 'lapsed' => $builder->where(function ($q) {
-                    $q->where(function ($sub) {
-                        $sub->whereNotNull('ends_at')->where('ends_at', '<', now());
-                    })->orWhereIn('status', ['expired', 'lapsed']);
-                }),
-                'cancelled' => $builder->where('status', 'cancelled'),
-                default => null,
-            };
-        });
+        // Time horizon / quick view windows, defined with the counts above the list.
+        $query->when(
+            $filters['window'] ?? null,
+            fn ($builder, $window) => $this->lifecycle->applySubscriptionWindow($builder, (string) $window),
+        );
 
         // Date range filters
         $query->when($filters['date_from'] ?? null, fn ($b, $from) => $b->whereDate('ends_at', '>=', $from));
