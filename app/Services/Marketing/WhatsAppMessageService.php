@@ -204,6 +204,9 @@ class WhatsAppMessageService
             'status' => 'open',
         ]);
 
+        /* Where did this chat come from — a click-to-WhatsApp ad, or a tracking code in the first message? */
+        app(LeadSourceTracker::class)->attribute($conversation, $event['body'] ?? null, $event['referral'] ?? null);
+
         return $message;
     }
 

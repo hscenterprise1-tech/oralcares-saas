@@ -34,6 +34,7 @@ class MarketingWhatsAppConversation extends Model
     {
         return [
             'metadata' => 'array',
+            'referral' => 'array',
             'last_message_at' => 'datetime',
             'last_inbound_at' => 'datetime',
             'last_outbound_at' => 'datetime',
@@ -43,6 +44,11 @@ class MarketingWhatsAppConversation extends Model
     public function crmLead(): BelongsTo
     {
         return $this->belongsTo(Lead::class, 'crm_lead_id');
+    }
+
+    public function leadSource(): BelongsTo
+    {
+        return $this->belongsTo(MarketingLeadSource::class, 'lead_source_id');
     }
 
     public function contact(): BelongsTo

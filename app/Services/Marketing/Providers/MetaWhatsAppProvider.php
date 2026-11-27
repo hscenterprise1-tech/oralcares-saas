@@ -430,6 +430,8 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
                         'button_id' => $buttonId,
                         'button_title' => $buttonTitle,
                         'media' => $media,
+                        /* Present when the chat was opened from a Meta click-to-WhatsApp ad. */
+                        'referral' => is_array($msg['referral'] ?? null) ? $msg['referral'] : null,
                         'timestamp' => $msg['timestamp'] ?? time(),
                         'raw' => $msg,
                     ];

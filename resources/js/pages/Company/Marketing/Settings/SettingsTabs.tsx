@@ -18,12 +18,13 @@ import { CrmTabs } from '@/pages/Company/design';
  * between.
  */
 
-export type SettingsTabKey = 'general' | 'whatsapp' | 'templates' | 'instagram' | 'sending' | 'compliance' | 'safety';
+export type SettingsTabKey = 'general' | 'whatsapp' | 'templates' | 'instagram' | 'leadsources' | 'sending' | 'compliance' | 'safety';
 
 const ROUTES: Partial<Record<SettingsTabKey, string>> = {
   whatsapp: '/company/marketing/whatsapp',
   templates: '/company/marketing/templates',
   instagram: '/company/marketing/instagram/settings',
+  leadsources: '/company/marketing/lead-sources',
 };
 
 const SETTINGS_ROUTE = '/company/marketing/settings';
@@ -70,6 +71,7 @@ export function SettingsTabs({
           { key: 'whatsapp', label: 'WhatsApp Accounts' },
           { key: 'templates', label: 'Message Templates' },
           { key: 'instagram', label: 'Instagram' },
+          { key: 'leadsources', label: 'Lead sources' },
           { key: 'sending', label: 'Sending & Delivery' },
           { key: 'compliance', label: 'Compliance' },
           { key: 'safety', label: 'Safety' },

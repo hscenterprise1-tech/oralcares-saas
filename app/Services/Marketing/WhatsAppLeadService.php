@@ -110,6 +110,20 @@ class WhatsAppLeadService
             $campaignId = $leadData['marketing_campaign_id'] ?? $campaignRecipient?->campaign_id;
             $source = $campaignId ? 'whatsapp' : ($leadData['source'] ?? 'whatsapp');
 
+            /*
+             * Where the chat began, when it is known: a lead source's link, or a Meta
+             * click-to-WhatsApp ad. Only when no campaign claims the lead — a campaign
+             * the contact was messaged by is the stronger, more specific answer.
+             */
+            $leadSource = $conversation->leadSource;
+            $adReferral = $conversation->referral;
+
+            if (! $campaignId && $leadSource) {
+                $source = $leadSource->channel;
+            } elseif (! $campaignId && ! empty($adReferral)) {
+                $source = 'whatsapp_ad';
+            }
+
             // Marketing-originated leads run through the same duplicate check
             // as manual creation — an inbound WhatsApp conversation is one of
             // the likeliest sources of a repeat enquiry.
@@ -144,6 +158,8 @@ class WhatsAppLeadService
                 'assigned_user_id' => array_key_exists('assigned_user_id', $leadData) ? $leadData['assigned_user_id'] : $user->id,
                 'marketing_contact_id' => $contact?->id,
                 'marketing_campaign_id' => $campaignId,
+                'marketing_lead_source_id' => $leadSource?->id,
+                'followup_notes' => ! empty($adReferral['headline']) ? 'From the ad: '.$adReferral['headline'] : null,
             ]);
 
             $workspaceService->flagDuplicate($lead, $duplicate, $user);

@@ -24,9 +24,12 @@ class MarketingSettings extends Model
         'opt_out_keywords',
         'auto_suppress_on_failures',
         'max_consecutive_failures',
+        'message_rates',
+        'lead_capture_token',
     ];
 
     protected $casts = [
+        'message_rates' => 'array',
         'quiet_hours_enabled' => 'boolean',
         'emergency_freeze_enabled' => 'boolean',
         'auto_suppress_on_failures' => 'boolean',
