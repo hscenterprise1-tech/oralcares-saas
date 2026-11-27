@@ -13,6 +13,9 @@ import {
   CrmInput,
   CrmAvatar,
   CrmPagination,
+  CrmTabs,
+  CrmTable,
+  type CrmColumn,
   type CrmStatusTone,
 } from '@/pages/Company/design';
 import {
@@ -33,6 +36,8 @@ interface AutomationItem {
   status: 'draft' | 'active' | 'paused' | 'archived';
   trigger_type: string;
   executions_count: number;
+  steps_count: number;
+  run_stats: { total: number; completed: number; failed: number; last_run_at: string | null };
   created_at: string;
   updated_at: string;
 }
@@ -117,20 +122,92 @@ export default function AutomationsIndex({ recipes = [], automations, metrics, f
    */
   const openAutomation = (id: number) => router.visit(`/company/marketing/automations/${id}`);
 
-  const lifecycle = [
+  /*
+   * An automation runs without anyone watching, so what matters is whether it is
+   * on and whether its runs get through. Each row says what starts it, how many
+   * steps it has, how many runs there have been, how many of those ended in
+   * failure, and when it last ran — the figures that tell a healthy rule from one
+   * failing every time.
+   */
+  const automationColumns: CrmColumn<AutomationItem>[] = [
     {
-      key: 'active',
-      label: 'Switched on',
-      count: metrics.activeCount,
-      hue: '#2FA96B',
-      caption: 'Running without you',
+      key: 'name',
+      header: 'Automation',
+      primary: true,
+      cell: (a) => {
+        const TriggerIcon = TRIGGER_ICON[a.trigger_type];
+
+        return (
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{a.name}</p>
+            <p className="flex items-center gap-1 truncate text-[11.5px] text-ovs-crm-text-muted">
+              {TriggerIcon && <TriggerIcon className="h-3 w-3 shrink-0" aria-hidden="true" />}
+              <span className="truncate">{triggerLabel(a.trigger_type)}</span>
+            </p>
+          </div>
+        );
+      },
     },
     {
-      key: 'draft',
-      label: 'Not live',
-      count: Math.max(metrics.totalAutomations - metrics.activeCount, 0),
-      hue: '#C9CDD6',
-      caption: 'Built but never switched on',
+      key: 'status',
+      header: 'Status',
+      width: '104px',
+      cell: (a) => <CrmStatusPill tone={AUTOMATION_TONE[a.status] ?? 'neutral'}>{a.status === 'active' ? 'On' : humanize(a.status)}</CrmStatusPill>,
+    },
+    {
+      key: 'steps',
+      header: 'Steps',
+      align: 'right',
+      width: '72px',
+      hideOnMobile: true,
+      cell: (a) => <span className="text-[13px] tabular-nums text-ovs-crm-text-secondary">{a.steps_count}</span>,
+    },
+    {
+      key: 'runs',
+      header: 'Runs',
+      align: 'right',
+      width: '88px',
+      cell: (a) =>
+        a.run_stats.total > 0 ? (
+          <span className="text-[13px] tabular-nums text-ovs-crm-text-primary">{a.run_stats.total.toLocaleString('en-IN')}</span>
+        ) : (
+          <span className="text-ovs-crm-text-muted">—</span>
+        ),
+    },
+    {
+      key: 'health',
+      header: 'Succeeded',
+      align: 'right',
+      width: '112px',
+      hideOnMobile: true,
+      cell: (a) => {
+        const done = a.run_stats.completed + a.run_stats.failed;
+
+        if (done === 0) return <span className="text-ovs-crm-text-muted">—</span>;
+
+        const rate = Math.round((a.run_stats.completed / done) * 100);
+
+        return (
+          <div className="text-right">
+            <p className={`text-[13px] font-medium tabular-nums ${rate >= 90 ? 'text-ovs-crm-success' : rate >= 60 ? 'text-ovs-crm-text-primary' : 'text-ovs-crm-danger-text'}`}>{rate}%</p>
+            {a.run_stats.failed > 0 && <p className="text-[11px] tabular-nums text-ovs-crm-danger-text">{a.run_stats.failed} failed</p>}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'last',
+      header: 'Last run',
+      width: '128px',
+      hideOnMobile: true,
+      cell: (a) =>
+        a.run_stats.last_run_at ? (
+          <span className="text-[12px] tabular-nums text-ovs-crm-text-secondary">
+            {new Date(a.run_stats.last_run_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+          </span>
+        ) : (
+          <span className="text-[12px] text-ovs-crm-text-muted">Never</span>
+        ),
     },
   ];
 
@@ -165,49 +242,20 @@ export default function AutomationsIndex({ recipes = [], automations, metrics, f
           </CrmButton>
         }
       />
-
-      {/* ═══ On, or built and left off ══════════════════════════════════ */}
-      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {lifecycle.map((band, index) => {
-          const on = status === band.key;
-
-          return (
-            <CrmCard key={band.key} step={index} className="!p-0">
-              <button
-                type="button"
-                onClick={() => {
-                  const next = on ? 'all' : band.key;
-                  setStatus(next);
-                  applyFilters({ status: next });
-                }}
-                aria-pressed={on}
-                className="block w-full rounded-[24px] p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20"
-              >
-                <div className="mb-3 flex items-start justify-between gap-2">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                    {band.label}
-                  </p>
-                  <span
-                    className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: band.hue }}
-                    aria-hidden="true"
-                  />
-                </div>
-                <CrmValue value={band.count} size="major" />
-                <p className="mt-1.5 text-[11.5px] text-ovs-crm-text-muted">
-                  {on ? 'Showing these · tap to clear' : band.caption}
-                </p>
-                <CrmHairlineBar
-                  className="mt-3"
-                  value={band.count}
-                  max={Math.max(metrics.totalAutomations, 1)}
-                  color={band.hue}
-                />
-              </button>
-            </CrmCard>
-          );
-        })}
-      </div>
+      {/* One strip of filters with counts, in place of two tall cards that repeated them. */}
+      <CrmTabs
+        className="mb-4"
+        value={status as 'all' | 'active' | 'not_live'}
+        onChange={(key) => {
+          setStatus(key);
+          applyFilters({ status: key });
+        }}
+        tabs={[
+          { key: 'all', label: 'All', count: metrics.totalAutomations },
+          { key: 'active', label: 'Switched on', count: metrics.activeCount },
+          { key: 'not_live', label: 'Not live', count: Math.max(metrics.totalAutomations - metrics.activeCount, 0) },
+        ]}
+      />
 
       {/*
         * Ready-made rules. Without these a client tapping "Interested" did nothing
@@ -272,105 +320,53 @@ export default function AutomationsIndex({ recipes = [], automations, metrics, f
           </div>
         }
       >
-        {automations.data.length === 0 ? (
-          <div className="mx-auto max-w-md py-16 text-center">
-            {search || status !== 'all' ? (
-              <p className="text-[13px] text-ovs-crm-text-muted">Nothing matches these filters.</p>
-            ) : (
-              <>
-                <p className="text-[13px] text-ovs-crm-text-primary">
-                  A campaign sends planned outreach to a segment. An automation reacts on its own.
-                </p>
-                <p className="mt-1.5 text-[13px] text-ovs-crm-text-muted">
-                  For example: the moment a contact replies on WhatsApp, turn it into a CRM lead — no one has to be watching.
-                </p>
-              </>
-            )}
-            <CrmButton
-              tone="primary"
-              icon={Plus}
-              className="mt-4"
-              href="/company/marketing/automations/create"
-            >
-              Build the first one
-            </CrmButton>
-          </div>
-        ) : (
-          <div className="-mx-2.5">
-            {automations.data.map((automation) => {
-              const live = automation.status === 'active';
-
-              return (
-                <div
-                  key={automation.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openAutomation(automation.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      openAutomation(automation.id);
-                    }
+        <CrmTable
+          variant="ruled"
+          columns={automationColumns}
+          rows={automations.data}
+          rowKey={(a) => a.id}
+          onRowClick={(a) => openAutomation(a.id)}
+          isFiltered={Boolean(search) || status !== 'all'}
+          empty={{
+            icon: Zap,
+            title: 'No automations yet',
+            description:
+              'A campaign sends planned outreach to a segment. An automation reacts on its own — for example, the moment a contact replies on WhatsApp it can become a CRM lead.',
+            action: (
+              <CrmButton tone="primary" icon={Plus} href="/company/marketing/automations/create">
+                Build the first one
+              </CrmButton>
+            ),
+          }}
+          emptyFiltered={{ title: 'Nothing matches these filters', description: 'Try another tab or clear the search.' }}
+          rowActions={(automation) => (
+            <div className="flex items-center gap-1">
+              <CrmButton
+                size="sm"
+                icon={Copy}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDuplicate(automation.id);
+                }}
+              >
+                Duplicate
+              </CrmButton>
+              {automation.status !== 'archived' && (
+                <CrmButton
+                  size="sm"
+                  tone={automation.status === 'active' ? 'secondary' : 'primary'}
+                  icon={automation.status === 'active' ? PauseCircle : PlayCircle}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleToggleActive(automation.id, automation.status);
                   }}
-                  className="group flex cursor-pointer items-center gap-4 rounded-[14px] px-2.5 py-3 transition-colors hover:bg-ovs-crm-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20"
                 >
-                  <CrmAvatar name={automation.name} size="sm" />
-
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                      {automation.name}
-                    </p>
-                    <p className="flex items-center gap-1 truncate text-[11.5px] text-ovs-crm-text-muted">
-                      {(() => {
-                        const TriggerIcon = TRIGGER_ICON[automation.trigger_type];
-                        return TriggerIcon ? <TriggerIcon className="h-3 w-3 shrink-0" aria-hidden="true" /> : null;
-                      })()}
-                      <span className="truncate">
-                        {triggerLabel(automation.trigger_type)}
-                        {' · '}
-                        {automation.executions_count === 0
-                          ? 'never run'
-                          : `${automation.executions_count} run${automation.executions_count === 1 ? '' : 's'}`}
-                      </span>
-                    </p>
-                  </div>
-
-                  <span className="hidden w-24 shrink-0 justify-end md:flex">
-                    <CrmStatusPill tone={AUTOMATION_TONE[automation.status] ?? 'neutral'}>
-                      {humanize(automation.status)}
-                    </CrmStatusPill>
-                  </span>
-
-                  <span className="flex shrink-0 items-center gap-1">
-                    <CrmButton
-                      size="sm"
-                      icon={Copy}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDuplicate(automation.id);
-                      }}
-                    >
-                      Duplicate
-                    </CrmButton>
-                    {automation.status !== 'archived' && (
-                      <CrmButton
-                        size="sm"
-                        tone={live ? 'secondary' : 'primary'}
-                        icon={live ? PauseCircle : PlayCircle}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleToggleActive(automation.id, automation.status);
-                        }}
-                      >
-                        {live ? 'Pause' : 'Switch on'}
-                      </CrmButton>
-                    )}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                  {automation.status === 'active' ? 'Pause' : 'Switch on'}
+                </CrmButton>
+              )}
+            </div>
+          )}
+        />
 
         <CrmPagination
           links={automations.links}

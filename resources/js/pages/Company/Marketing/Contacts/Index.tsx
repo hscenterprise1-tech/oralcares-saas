@@ -13,6 +13,8 @@ import {
   CrmPagination,
   CrmTabs,
   CrmFilterBar,
+  CrmTable,
+  type CrmColumn,
   useCrmConfirm,
 } from '@/pages/Company/design';
 import {
@@ -293,6 +295,130 @@ export default function ContactsIndex({
   const chips = activeChips(filters, { states, cities, areas, tags, importBatches }, apply);
   const activeFilters = chips.length;
 
+  /*
+   * Labelled columns, so a row reads as a record rather than as five loose
+   * strings: who, how to reach them, where, what we know about them, how they
+   * got here, when we last messaged them, and where they stand.
+   */
+  const contactColumns: CrmColumn<MarketingContact>[] = [
+    {
+      key: 'name',
+      header: 'Contact',
+      primary: true,
+      cell: (contact) => (
+        <div className="flex min-w-0 items-center gap-3">
+          <CrmAvatar name={contact.name} size="sm" />
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{contact.name}</p>
+            <p className="truncate text-[11.5px] text-ovs-crm-text-muted">{contact.organization || 'No organisation'}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'phone',
+      header: 'Phone',
+      width: '148px',
+      cell: (contact) => <span className="text-[12.5px] tabular-nums text-ovs-crm-text-secondary">{contact.phone}</span>,
+    },
+    {
+      key: 'place',
+      header: 'Location',
+      width: '150px',
+      hideOnMobile: true,
+      cell: (contact) => {
+        const place = [contact.area, contact.city, contact.state].filter(Boolean).join(', ');
+
+        return <span className="block truncate text-[12.5px] text-ovs-crm-text-secondary">{place || '—'}</span>;
+      },
+    },
+    {
+      key: 'tags',
+      header: 'Tags',
+      width: '150px',
+      hideOnMobile: true,
+      cell: (contact) =>
+        contact.tags.length === 0 ? (
+          <span className="text-ovs-crm-text-muted">—</span>
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {contact.tags.slice(0, 2).map((tag) => (
+              <span
+                key={tag.id}
+                className="max-w-[88px] truncate rounded-full bg-ovs-crm-surface-inset px-2 py-0.5 text-[11px] font-medium text-ovs-crm-text-secondary"
+              >
+                {tag.name}
+              </span>
+            ))}
+            {contact.tags.length > 2 && (
+              <span className="rounded-full bg-ovs-crm-surface-inset px-2 py-0.5 text-[11px] text-ovs-crm-text-muted">
+                +{contact.tags.length - 2}
+              </span>
+            )}
+          </div>
+        ),
+    },
+    {
+      key: 'source',
+      header: 'Added',
+      width: '150px',
+      hideOnMobile: true,
+      cell: (contact) => (
+        <div className="min-w-0">
+          {contact.import_batch ? (
+            <Link
+              href={`/company/marketing/contacts/import/${contact.import_batch.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="block truncate text-[12px] text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary"
+            >
+              {batchLabel(contact.import_batch)}
+            </Link>
+          ) : (
+            <span className="block text-[12px] text-ovs-crm-text-secondary">By hand</span>
+          )}
+          <p className="text-[11px] tabular-nums text-ovs-crm-text-muted">{shortDate(contact.created_at, timezone)}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'last',
+      header: 'Last messaged',
+      align: 'right',
+      width: '136px',
+      hideOnMobile: true,
+      cell: (contact) => (
+        <span className="text-[12px] tabular-nums text-ovs-crm-text-secondary">
+          {contact.last_campaign_at ? shortDate(contact.last_campaign_at, timezone) : 'Never'}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      width: '136px',
+      cell: (contact) => {
+        const stage = lifecycleOf(contact);
+
+        return (
+          <div className="flex items-center gap-2">
+            <CrmStatusPill tone={stage.tone}>{stage.label}</CrmStatusPill>
+            {contact.crm_lead_id && (
+              <Link
+                href={`/company/crm/leads/${contact.crm_lead_id}`}
+                onClick={(e) => e.stopPropagation()}
+                aria-label="Open the lead in the CRM"
+                title="Open the lead in the CRM"
+                className="text-ovs-crm-text-muted hover:text-ovs-crm-text-primary"
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
+
   return (
     <MarketingShell title="Contacts">
       <ContactsWorkspaceHead
@@ -436,121 +562,28 @@ export default function ContactsIndex({
           />
         )}
 
-        {contacts.data.length === 0 ? (
-          <div className="py-16 text-center">
-            <p className="text-[13px] text-ovs-crm-text-muted">
-              {search || activeFilters > 0
-                ? 'Nothing matches these filters.'
-                : 'No contacts yet. Import a file to get started — every upload is kept as a batch you can come back to.'}
-            </p>
-            <CrmButton
-              tone="primary"
-              icon={Upload}
-              className="mt-4"
-              onClick={() => setIsImportModalOpen(true)}
-            >
-              Import contacts
-            </CrmButton>
-          </div>
-        ) : (
-          <div className="-mx-2.5">
-            {contacts.data.map((contact) => {
-              const selected = selectedContactIds.includes(contact.id);
-              const stage = lifecycleOf(contact);
-              const place = [contact.area, contact.city, contact.state].filter(Boolean).join(', ');
-
-              return (
-                <div
-                  key={contact.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openContact(contact)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      openContact(contact);
-                    }
-                  }}
-                  className="group flex cursor-pointer items-center gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors hover:bg-ovs-crm-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20"
-                >
-                  <button
-                    type="button"
-                    onClick={(e) => toggleSelectRow(e, contact.id)}
-                    aria-label={selected ? `Deselect ${contact.name}` : `Select ${contact.name}`}
-                    aria-pressed={selected}
-                    className={cn(
-                      'flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border transition-colors',
-                      selected
-                        ? 'border-ovs-crm-ink bg-ovs-crm-ink text-white'
-                        : 'border-ovs-crm-border bg-white text-transparent hover:border-ovs-crm-text-muted'
-                    )}
-                  >
-                    <Check className="h-3 w-3" aria-hidden="true" />
-                  </button>
-
-                  <CrmAvatar name={contact.name} size="sm" />
-
-                  {/* Who, and where they work */}
-                  <div className="min-w-0 flex-[2]">
-                    <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                      {contact.name}
-                    </p>
-                    <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
-                      {contact.organization || 'No organisation'}
-                    </p>
-                  </div>
-
-                  <div className="hidden min-w-0 flex-1 lg:block">
-                    <p className="truncate text-[11.5px] tabular-nums text-ovs-crm-text-secondary">
-                      {contact.phone}
-                    </p>
-                    <p className="truncate text-[11.5px] text-ovs-crm-text-muted">{place || '—'}</p>
-                  </div>
-
-                  {/* How they got here */}
-                  <div className="hidden min-w-0 w-40 shrink-0 xl:block">
-                    {contact.import_batch ? (
-                      <Link
-                        href={`/company/marketing/contacts/import/${contact.import_batch.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="truncate text-[11.5px] text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary"
-                      >
-                        {batchLabel(contact.import_batch)}
-                      </Link>
-                    ) : (
-                      <span className="text-[11.5px] text-ovs-crm-text-muted">Added by hand</span>
-                    )}
-                    <p className="truncate text-[11.5px] tabular-nums text-ovs-crm-text-muted">
-                      {shortDate(contact.created_at, timezone)}
-                    </p>
-                  </div>
-
-                  <span className="hidden w-20 shrink-0 text-right text-[11.5px] tabular-nums text-ovs-crm-text-muted sm:block">
-                    {shortDate(contact.last_campaign_at, timezone)}
-                  </span>
-
-                  <span className="hidden w-32 shrink-0 justify-end md:flex">
-                    <CrmStatusPill tone={stage.tone}>{stage.label}</CrmStatusPill>
-                  </span>
-
-                  {/*
-                    * No per-row Edit here. The whole row already opens the
-                    * contact, and editing lives on that page — a button on
-                    * every row that does the same thing as clicking the row
-                    * was a second way to do one thing, not a shortcut.
-                    */}
-                  {contact.crm_lead_id && (
-                    <span className="flex shrink-0 items-center">
-                      <CrmButton size="sm" icon={ExternalLink} href={`/company/crm/leads/${contact.crm_lead_id}`}>
-                        Lead
-                      </CrmButton>
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <CrmTable
+          variant="ruled"
+          columns={contactColumns}
+          rows={contacts.data}
+          rowKey={(c) => c.id}
+          onRowClick={openContact}
+          selectable
+          selectedKeys={selectedContactIds}
+          onSelectionChange={(keys) => setSelectedContactIds(keys as number[])}
+          isFiltered={Boolean(search) || activeFilters > 0}
+          empty={{
+            icon: Users,
+            title: 'No contacts yet',
+            description: 'Import a file to get started — every upload is kept as a batch you can come back to.',
+            action: (
+              <CrmButton tone="primary" icon={Upload} onClick={() => setIsImportModalOpen(true)}>
+                Import contacts
+              </CrmButton>
+            ),
+          }}
+          emptyFiltered={{ title: 'Nothing matches these filters', description: 'Clear a filter or try another search.' }}
+        />
 
         <CrmPagination
           links={contacts.links}

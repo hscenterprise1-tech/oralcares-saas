@@ -473,11 +473,21 @@ export default function MarketingOverviewIndex({
             className="lg:col-span-4"
             tone="calm"
             eyebrow="Needs attention"
-            timestamp="Nothing outstanding"
-            headline="Campaigns running, inbox"
+            /*
+             * "Nothing outstanding" was printed beside a list showing untouched
+             * contacts, and "campaigns running" with none running. This only says
+             * what the figures support: no replies waiting, no failures — and, if
+             * there are people never messaged, points at them.
+             */
+            timestamp={
+              contacts.untouched > 0
+                ? `${contacts.untouched.toLocaleString('en-IN')} contacts not yet messaged`
+                : 'Nothing outstanding'
+            }
+            headline="No replies waiting, nothing failed —"
             emphasis="all clear."
-            href="/company/marketing/campaigns"
-            label="Open campaigns"
+            href={contacts.untouched > 0 ? '/company/marketing/campaigns/create' : '/company/marketing/campaigns'}
+            label={contacts.untouched > 0 ? 'Start a campaign' : 'Open campaigns'}
           />
         )}
       </div>

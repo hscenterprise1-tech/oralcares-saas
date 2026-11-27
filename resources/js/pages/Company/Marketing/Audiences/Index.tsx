@@ -11,6 +11,8 @@ import {
   CrmInput,
   CrmSelect,
   CrmPagination,
+  CrmTable,
+  type CrmColumn,
   useCrmConfirm,
 } from '@/pages/Company/design';
 import { Copy, Layers, Plus, Search, Target, Trash2 } from 'lucide-react';
@@ -110,6 +112,93 @@ export default function AudiencesIndex({
     });
   };
 
+  /*
+   * Labelled columns: a segment is judged by how many people it reaches, so that
+   * is a column — matching, and "can be messaged" once opted-out contacts are
+   * taken out — next to what it targets and whether a campaign ever used it.
+   */
+  const segmentColumns: CrmColumn<SegmentListItem>[] = [
+    {
+      key: 'name',
+      header: 'Segment',
+      primary: true,
+      cell: (segment) => (
+        <div className="min-w-0">
+          <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{segment.name}</p>
+          {segment.description && <p className="truncate text-[11.5px] text-ovs-crm-text-muted">{segment.description}</p>}
+        </div>
+      ),
+    },
+    {
+      key: 'rules',
+      header: 'Targets',
+      hideOnMobile: true,
+      cell: (segment) => {
+        const chips = describeRules(segment.rules);
+
+        return chips.length === 0 ? (
+          <span className="text-[12px] text-ovs-crm-text-muted">Everyone</span>
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {chips.slice(0, 3).map((chip) => (
+              <span key={chip.key} className="rounded-full bg-ovs-crm-surface-inset px-2 py-0.5 text-[11px] font-medium text-ovs-crm-text-secondary">
+                {chip.label}
+              </span>
+            ))}
+            {chips.length > 3 && <span className="px-1 text-[11px] text-ovs-crm-text-muted">+{chips.length - 3}</span>}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      width: '92px',
+      cell: (segment) => (
+        <CrmStatusPill tone={segment.status === 'active' ? 'good' : 'neutral'}>{segment.status === 'active' ? 'On' : 'Paused'}</CrmStatusPill>
+      ),
+    },
+    {
+      key: 'match',
+      header: 'Matching',
+      align: 'right',
+      width: '92px',
+      cell: (segment) => <span className="text-[13px] tabular-nums text-ovs-crm-text-primary">{segment.match_count.toLocaleString('en-IN')}</span>,
+    },
+    {
+      key: 'eligible',
+      header: 'Can be messaged',
+      align: 'right',
+      width: '120px',
+      hideOnMobile: true,
+      cell: (segment) => (
+        <div className="text-right">
+          <p className="text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">{segment.eligible_count.toLocaleString('en-IN')}</p>
+          {segment.match_count > segment.eligible_count && (
+            <p className="text-[11px] tabular-nums text-ovs-crm-text-muted">{(segment.match_count - segment.eligible_count).toLocaleString('en-IN')} left out</p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'used',
+      header: 'Used',
+      width: '150px',
+      hideOnMobile: true,
+      cell: (segment) =>
+        segment.campaigns_count > 0 ? (
+          <div>
+            <p className="text-[12.5px] text-ovs-crm-text-primary">
+              {segment.campaigns_count} campaign{segment.campaigns_count === 1 ? '' : 's'}
+            </p>
+            {segment.last_used_at && <p className="text-[11px] text-ovs-crm-text-muted">Last {relativeDay(segment.last_used_at)}</p>}
+          </div>
+        ) : (
+          <span className="text-[12px] text-ovs-crm-text-muted">Not used yet</span>
+        ),
+    },
+  ];
+
   return (
     <MarketingShell title="Segments">
       <CrmPageHead
@@ -178,101 +267,51 @@ export default function AudiencesIndex({
           </div>
         }
       >
-        {audiences.data.length === 0 ? (
-          <div className="py-16 text-center">
-            <p className="text-[13px] text-ovs-crm-text-muted">
-              {search || status !== 'all'
-                ? 'Nothing matches these filters.'
-                : 'No Segments yet. A Segment is a saved set of targeting rules a campaign can point at.'}
-            </p>
-            <CrmButton tone="primary" icon={Plus} className="mt-4" href="/company/marketing/audiences/create">
-              Create the first one
-            </CrmButton>
-          </div>
-        ) : (
-          <div className="-mx-2.5">
-            {audiences.data.map((segment) => {
-              const chips = describeRules(segment.rules);
-
-              return (
-                <div
-                  key={segment.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openSegment(segment.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      openSegment(segment.id);
-                    }
-                  }}
-                  className="group flex cursor-pointer items-start gap-3 rounded-[14px] px-2.5 py-3.5 transition-colors hover:bg-ovs-crm-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20"
-                >
-                  <CrmCardIcon icon={Target} hue="#2F6BE4" />
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                        {segment.name}
-                      </p>
-                      <CrmStatusPill tone={segment.status === 'active' ? 'good' : 'neutral'}>
-                        {segment.status === 'active' ? 'On' : 'Paused'}
-                      </CrmStatusPill>
-                    </div>
-
-                    <p className="mt-0.5 text-[12.5px] tabular-nums text-ovs-crm-text-secondary">
-                      {segment.match_count.toLocaleString('en-IN')} contact
-                      {segment.match_count === 1 ? '' : 's'} currently match
-                    </p>
-
-                    {chips.length > 0 && (
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {chips.map((chip) => (
-                          <span
-                            key={chip.key}
-                            className="rounded-full bg-ovs-crm-surface-inset px-2 py-0.5 text-[11px] font-medium text-ovs-crm-text-secondary"
-                          >
-                            {chip.label}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <p className="mt-2 text-[11.5px] text-ovs-crm-text-muted">
-                      {segment.campaigns_count > 0
-                        ? `Used in ${segment.campaigns_count} campaign${segment.campaigns_count === 1 ? '' : 's'}`
-                        : 'Not used in a campaign yet'}
-                      {segment.last_used_at ? ` · Last used ${relativeDay(segment.last_used_at)}` : ''}
-                    </p>
-                  </div>
-
-                  <span className="flex shrink-0 items-center gap-1">
-                    <CrmButton
-                      size="sm"
-                      icon={Copy}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDuplicate(segment.id, segment.name);
-                      }}
-                    >
-                      Duplicate
-                    </CrmButton>
-                    <CrmButton
-                      size="sm"
-                      icon={Trash2}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(segment.id, segment.name);
-                      }}
-                    >
-                      Delete
-                    </CrmButton>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <CrmTable
+          variant="ruled"
+          columns={segmentColumns}
+          rows={audiences.data}
+          rowKey={(s) => s.id}
+          onRowClick={(s) => openSegment(s.id)}
+          isFiltered={Boolean(search) || status !== 'all'}
+          empty={{
+            icon: Target,
+            title: 'No Segments yet',
+            description: 'A Segment is a saved set of targeting rules a campaign can point at.',
+            action: (
+              <CrmButton tone="primary" icon={Plus} href="/company/marketing/audiences/create">
+                Create the first one
+              </CrmButton>
+            ),
+          }}
+          emptyFiltered={{ title: 'Nothing matches these filters', description: 'Clear the status or the search.' }}
+          rowActions={(segment) => (
+            <div className="flex items-center gap-1">
+              <CrmButton
+                size="sm"
+                icon={Copy}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDuplicate(segment.id, segment.name);
+                }}
+              >
+                Duplicate
+              </CrmButton>
+              <button
+                type="button"
+                aria-label={`Delete ${segment.name}`}
+                title="Delete Segment"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDelete(segment.id, segment.name);
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-ovs-crm-text-muted transition-colors hover:bg-white hover:text-ovs-crm-danger-text"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        />
 
         <CrmPagination
           links={audiences.links}

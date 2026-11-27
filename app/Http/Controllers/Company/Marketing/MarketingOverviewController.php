@@ -12,6 +12,7 @@ use App\Models\MarketingInstagramPost;
 use App\Models\MarketingWhatsAppAccount;
 use App\Models\MarketingWhatsAppConversation;
 use App\Models\MarketingWhatsAppMessage;
+use App\Services\Marketing\Analytics\CampaignAnalyticsService;
 use App\Services\Marketing\MarketingSettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -121,7 +122,7 @@ class MarketingOverviewController extends Controller
             });
 
         // B. Active & completed campaigns today
-        MarketingCampaign::when($orgId, fn ($q) => $q->where('organization_id', $orgId))
+        $recentCampaigns = MarketingCampaign::when($orgId, fn ($q) => $q->where('organization_id', $orgId))
             ->where(function ($q) {
                 $q->whereDate('started_at', today())
                     ->orWhereDate('completed_at', today())
@@ -129,8 +130,18 @@ class MarketingOverviewController extends Controller
             })
             ->latest('updated_at')
             ->take(4)
-            ->get()
-            ->each(function ($camp) use (&$activityEvents) {
+            ->get();
+
+        /*
+         * `sent_count` and the rest were read off the campaign row, which has no such
+         * columns, so every campaign here said "0 of 0 messages dispatched". The
+         * numbers are counted from its recipients.
+         */
+        $activityMetrics = app(CampaignAnalyticsService::class)->listMetrics($recentCampaigns->pluck('id')->all());
+
+        $recentCampaigns
+            ->each(function ($camp) use (&$activityEvents, $activityMetrics) {
+                $m = $activityMetrics[$camp->id];
                 $statusLabel = match ($camp->status) {
                     'completed' => 'Campaign completed',
                     'sending' => 'Campaign is currently sending',
@@ -140,7 +151,7 @@ class MarketingOverviewController extends Controller
                     'id' => 'campaign-'.$camp->id,
                     'type' => 'campaign',
                     'title' => "{$statusLabel}: {$camp->name}",
-                    'detail' => "{$camp->sent_count} of {$camp->recipients_count} messages dispatched ({$camp->delivered_count} delivered)",
+                    'detail' => "{$m['sent']} of {$m['recipients']} messages dispatched ({$m['delivered']} delivered)",
                     'timestamp' => ($camp->completed_at ?? $camp->started_at ?? $camp->updated_at)?->toIso8601String(),
                     'status' => $camp->status,
                     'action_url' => "/company/marketing/campaigns/{$camp->id}",
@@ -217,13 +228,19 @@ class MarketingOverviewController extends Controller
         // ═════════════════════════════════════════════════════════════════════
         $activeCampaigns = MarketingCampaign::when($orgId, fn ($q) => $q->where('organization_id', $orgId))
             ->with(['audience:id,name', 'whatsappAccount:id,verified_name,display_phone_number'])
-            ->whereIn('status', ['sending', 'scheduled', 'preparing', 'draft', 'paused'])
+            // A draft is neither sending nor scheduled; listing it here made "active" mean "exists".
+            ->whereIn('status', ['sending', 'scheduled', 'preparing', 'paused'])
             ->latest('updated_at')
             ->take(5)
-            ->get()
-            ->map(function ($c) {
-                $recCount = (int) $c->recipients_count;
-                $sentCount = (int) $c->sent_count;
+            ->get();
+
+        $activeMetrics = app(CampaignAnalyticsService::class)->listMetrics($activeCampaigns->pluck('id')->all());
+
+        $activeCampaigns = $activeCampaigns
+            ->map(function ($c) use ($activeMetrics) {
+                $m = $activeMetrics[$c->id];
+                $recCount = $m['recipients'];
+                $sentCount = $m['sent'];
                 $progressPercent = $recCount > 0 ? (int) round(($sentCount / $recCount) * 100) : 0;
 
                 return [
@@ -234,9 +251,9 @@ class MarketingOverviewController extends Controller
                     'status' => $c->status,
                     'recipients_count' => $recCount,
                     'sent_count' => $sentCount,
-                    'delivered_count' => (int) $c->delivered_count,
-                    'failed_count' => (int) $c->failed_count,
-                    'replied_count' => (int) $c->replied_count,
+                    'delivered_count' => $m['delivered'],
+                    'failed_count' => $m['failed'],
+                    'replied_count' => $m['replied'],
                     'progress_percent' => $progressPercent,
                     'scheduled_at' => $c->scheduled_at?->toIso8601String(),
                     'updated_at' => $c->updated_at?->toIso8601String(),

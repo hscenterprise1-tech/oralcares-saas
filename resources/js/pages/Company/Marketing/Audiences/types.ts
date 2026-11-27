@@ -34,6 +34,8 @@ export interface SegmentListItem {
   updated_at: string;
   /** How many contacts these rules match right now — never cached. */
   match_count: number;
+  /** Matching, less opted-out and suppressed contacts — who a campaign would reach. */
+  eligible_count: number;
   campaigns_count: number;
   last_used_at: string | null;
 }

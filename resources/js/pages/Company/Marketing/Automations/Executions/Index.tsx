@@ -101,6 +101,18 @@ const EXECUTION_TONE: Record<string, CrmStatusTone> = {
  * Date and time, because "did this run before or after I changed the rule" is
  * the question people actually bring to a log. A date alone cannot answer it.
  */
+/** How long a finished run took, so a completed row says something rather than "—". */
+const finishedIn = (row: { status: string; started_at: string | null; completed_at: string | null }): string | null => {
+  if (row.status !== 'completed' || !row.started_at || !row.completed_at) return null;
+
+  const seconds = Math.max(0, Math.round((new Date(row.completed_at).getTime() - new Date(row.started_at).getTime()) / 1000));
+
+  if (seconds < 60) return `Finished in ${seconds}s`;
+  if (seconds < 3600) return `Finished in ${Math.round(seconds / 60)} min`;
+
+  return `Finished in ${Math.round(seconds / 3600)} h`;
+};
+
 const stamp = (iso: string | null) => {
   if (! iso) return '—';
   const d = new Date(iso);
@@ -192,7 +204,7 @@ export default function ExecutionsIndex({ executions, automation, filters, stats
               ? humanize(row.stop_reason)
               : row.lead
                 ? 'Created a lead'
-                : '—'}
+                : finishedIn(row) ?? '—'}
         </p>
       ),
     },

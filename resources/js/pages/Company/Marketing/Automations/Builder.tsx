@@ -10,7 +10,7 @@ import {
   CrmSelect,
   CrmFormField,
 } from '@/pages/Company/design';
-import { TRIGGER_GROUPS, TRIGGER_LABEL, TRIGGER_ICON, triggerDescription, STEP_ICON, stepLabel } from './labels';
+import { TRIGGER_GROUPS, TRIGGER_LABEL, TRIGGER_ICON, triggerDescription, STEP_ICON, STEP_HUE, stepLabel } from './labels';
 import {
   Plus,
   Trash2,
@@ -91,18 +91,6 @@ const CONDITION_OPERATORS = [
   { value: 'greater_than', label: 'greater than' },
   { value: 'less_than', label: 'less than' },
 ];
-
-/** The colour each kind of step wears. */
-const STEP_HUE: Record<string, string> = {
-  condition: '#7C6FE0',
-  delay: '#E0B21E',
-  send_template: '#2FA96B',
-  create_task: '#2F6BE4',
-  create_lead: '#F59245',
-  handover_to_human: '#2AA79B',
-  add_tag: '#C25A8A',
-  suppress_contact: '#EF5B39',
-};
 
 const STEP_ADD_OPTIONS: { type: string; label: string }[] = [
   { type: 'delay', label: 'Delay' },

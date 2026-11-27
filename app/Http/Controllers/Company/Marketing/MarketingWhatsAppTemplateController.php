@@ -10,6 +10,7 @@ use App\Services\Marketing\TemplateDefinition;
 use App\Services\Marketing\WhatsAppTemplateService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -32,15 +33,45 @@ class MarketingWhatsAppTemplateController extends Controller
         $selectedAccountId = $request->input('account_id') ?? $accounts->first()?->id;
         $selected = $accounts->firstWhere('id', (int) $selectedAccountId);
 
-        $templates = MarketingWhatsAppTemplate::query()
+        $base = MarketingWhatsAppTemplate::query()
             ->when($request->user()?->organization_id, fn ($q, $orgId) => $q->where('organization_id', $orgId))
-            ->when($selectedAccountId, fn ($q) => $q->where('whatsapp_account_id', $selectedAccountId))
+            ->when($selectedAccountId, fn ($q) => $q->where('whatsapp_account_id', $selectedAccountId));
+
+        /* Counts for the status tabs come from the whole library, not from the page being shown. */
+        $statusCounts = (clone $base)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        $status = $request->input('status');
+        $search = trim((string) $request->input('q', ''));
+
+        $templates = (clone $base)
+            ->when($status && $status !== 'all', fn ($q) => $q->where('status', $status))
+            ->when($search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
             ->with('whatsappAccount')
             ->orderBy('name')
             ->paginate(15)
             ->withQueryString();
 
+        /* How many campaigns each one is in, so nobody removes a template a live campaign depends on without knowing. */
+        $usage = DB::table('marketing_campaigns')
+            ->whereIn('template_id', $templates->getCollection()->pluck('id'))
+            ->whereNull('deleted_at')
+            ->selectRaw('template_id, COUNT(*) as total')
+            ->groupBy('template_id')
+            ->pluck('total', 'template_id');
+
+        $templates->through(fn (MarketingWhatsAppTemplate $template) => [
+            ...$template->toArray(),
+            'campaigns_count' => (int) ($usage[$template->id] ?? 0),
+            'button_labels' => collect($template->buttons ?? [])
+                ->map(fn ($button) => is_array($button) ? ($button['text'] ?? null) : $button)
+                ->filter()
+                ->values()
+                ->all(),
+        ]);
+
         return Inertia::render('Company/Marketing/Templates/Index', [
+            'statusCounts' => $statusCounts,
+            'filters' => ['status' => $status ?: 'all', 'q' => $search],
             'templates' => $templates,
             'accounts' => $accounts,
             'selectedAccountId' => $selectedAccountId,

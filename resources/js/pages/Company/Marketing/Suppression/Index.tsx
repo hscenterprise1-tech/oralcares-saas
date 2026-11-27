@@ -19,6 +19,8 @@ import {
   CrmAvatar,
   CrmPagination,
   CrmModal,
+  CrmTable,
+  type CrmColumn,
 } from '@/pages/Company/design';
 import {
   Ban,
@@ -168,6 +170,104 @@ export default function SuppressionIndex({ contacts, summary, filters, workspace
     },
   ];
 
+  /*
+   * Labelled columns, so "why" and "when" are headed as such. Reachable people
+   * have no reason to show, so that cell says so in words instead of two dashes.
+   */
+  const registerColumns: CrmColumn<ContactRow>[] = [
+    {
+      key: 'contact',
+      header: 'Contact',
+      cell: (contact) => (
+        <div className="flex min-w-0 items-center gap-2.5">
+          <CrmAvatar name={contact.name} size="sm" />
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">{contact.name}</p>
+            <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
+              {[contact.phone, contact.organization].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'why',
+      header: 'Why',
+      cell: (contact) => {
+        const reachable = contact.marketing_status === 'active';
+
+        return (
+          <span className="text-[12.5px] text-ovs-crm-text-secondary">
+            {contact.suppression_reason
+              ? humanize(contact.suppression_reason)
+              : reachable
+                ? 'On the list as normal'
+                : 'No reason recorded'}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'when',
+      header: 'Decided',
+      width: '170px',
+      cell: (contact) => {
+        const parts = [
+          contact.suppression_source ? humanize(contact.suppression_source) : null,
+          shortDate(contact.status_changed_at),
+        ].filter((v) => v && v !== '—');
+
+        return (
+          <span className="text-[12.5px] tabular-nums text-ovs-crm-text-muted">
+            {parts.length > 0 ? parts.join(' · ') : '—'}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      width: '120px',
+      cell: (contact) => {
+        const reachable = contact.marketing_status === 'active';
+
+        return (
+          <CrmStatusPill tone={reachable ? 'good' : contact.marketing_status === 'opted_out' ? 'bad' : 'warn'}>
+            {reachable ? 'Reachable' : contact.marketing_status === 'opted_out' ? 'Opted out' : 'Suppressed'}
+          </CrmStatusPill>
+        );
+      },
+    },
+    {
+      key: 'actions',
+      header: '',
+      width: '250px',
+      align: 'right',
+      cell: (contact) => {
+        const reachable = contact.marketing_status === 'active';
+
+        return (
+          <span className="flex items-center justify-end gap-1">
+            <CrmButton size="sm" icon={FileText} href={`/company/marketing/suppression/${contact.id}`} className="w-[104px] justify-center">
+              History
+            </CrmButton>
+            <CrmButton
+              size="sm"
+              icon={reachable ? Ban : RotateCcw}
+              className="w-[124px] justify-center"
+              onClick={() => {
+                form.setData({ reason: 'manual_suppression', notes: '' });
+                setActiveModal({ type: reachable ? 'suppress' : 'unsuppress', contact });
+              }}
+            >
+              {reachable ? 'Suppress' : 'Let back in'}
+            </CrmButton>
+          </span>
+        );
+      },
+    },
+  ];
+
   return (
     <MarketingShell title="Contacts">
       <ContactsWorkspaceHead
@@ -267,102 +367,12 @@ export default function SuppressionIndex({ contacts, summary, filters, workspace
               : 'Nobody is suppressed. Every contact can be messaged.'}
           </p>
         ) : (
-          <div className="-mx-2.5">
-            {contacts.data.map((contact) => {
-              const reachable = contact.marketing_status === 'active';
-
-              return (
-                <div
-                  key={contact.id}
-                  className="group flex items-center gap-4 rounded-[14px] px-2.5 py-3 transition-colors hover:bg-ovs-crm-surface-inset"
-                >
-                  <CrmAvatar name={contact.name} size="sm" />
-
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                      {contact.name}
-                    </p>
-                    <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
-                      {[contact.phone, contact.organization].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-
-                  {/*
-                    * Why, and when. A compliance register that records the fact
-                    * but not the reason cannot answer the only question anyone
-                    * ever asks of it.
-                    */}
-                  <div className="hidden min-w-0 flex-1 sm:block">
-                    <p className="truncate text-[11.5px] text-ovs-crm-text-secondary">
-                      {contact.suppression_reason
-                        ? humanize(contact.suppression_reason)
-                        : reachable
-                          ? '—'
-                          : 'No reason recorded'}
-                    </p>
-                    <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
-                      {[
-                        contact.suppression_source ? humanize(contact.suppression_source) : null,
-                        shortDate(contact.status_changed_at),
-                      ]
-                        .filter((v) => v && v !== '—')
-                        .join(' · ') || '—'}
-                    </p>
-                  </div>
-
-                  <span className="hidden w-28 shrink-0 justify-end md:flex">
-                    <CrmStatusPill tone={reachable ? 'good' : contact.marketing_status === 'opted_out' ? 'bad' : 'warn'}>
-                      {reachable ? 'Reachable' : contact.marketing_status === 'opted_out' ? 'Opted out' : 'Suppressed'}
-                    </CrmStatusPill>
-                  </span>
-
-                  {/*
-                    * Both actions are given a fixed width rather than sized to
-                    * their own label. "Suppress" and "Let back in" are
-                    * different lengths, so a register mixing the two had every
-                    * row's buttons starting at a slightly different place and
-                    * the whole column read as ragged. Fixing the widths keeps
-                    * History and the action beside it in line down the list.
-                    */}
-                  <span className="flex shrink-0 items-center justify-end gap-1">
-                    <CrmButton
-                      size="sm"
-                      icon={FileText}
-                      href={`/company/marketing/suppression/${contact.id}`}
-                      className="w-[104px] justify-center"
-                    >
-                      History
-                    </CrmButton>
-                    {reachable ? (
-                      <CrmButton
-                        size="sm"
-                        icon={Ban}
-                        className="w-[124px] justify-center"
-                        onClick={() => {
-                          form.setData({ reason: 'manual_suppression', notes: '' });
-                          setActiveModal({ type: 'suppress', contact });
-                        }}
-                      >
-                        Suppress
-                      </CrmButton>
-                    ) : (
-                      <CrmButton
-                        size="sm"
-                        icon={RotateCcw}
-                        className="w-[124px] justify-center"
-                        onClick={() => {
-                          form.setData({ reason: 'manual_suppression', notes: '' });
-                          setActiveModal({ type: 'unsuppress', contact });
-                        }}
-                      >
-                        Let back in
-                      </CrmButton>
-                    )}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+          <CrmTable<ContactRow>
+            variant="ruled"
+            columns={registerColumns}
+            rows={contacts.data}
+            rowKey={(c) => c.id}
+          />
         )}
 
         <CrmPagination

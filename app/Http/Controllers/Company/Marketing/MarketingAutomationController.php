@@ -9,6 +9,8 @@ use App\Models\MarketingWhatsAppTemplate;
 use App\Services\Marketing\MarketingAutomationDefinitionValidator;
 use App\Services\Marketing\MarketingAutomationRecipes;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
@@ -34,11 +36,45 @@ class MarketingAutomationController extends Controller
         $query = MarketingAutomation::query()
             ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
             ->when($search, fn ($q) => $q->where('name', 'like', "%{$search}%"))
-            ->when($status && $status !== 'all', fn ($q) => $q->where('status', $status))
+            /* "Not live" is a group — drafts and paused rules — so the tab's count and its list agree. */
+            ->when($status && $status !== 'all', fn ($q) => $q->whereIn('status', $status === 'not_live' ? ['draft', 'paused'] : [$status]))
             ->withCount(['executions'])
             ->latest();
 
         $automations = $query->paginate(15)->withQueryString();
+
+        /*
+         * How each rule has actually been doing, in one grouped query: runs, how many
+         * finished and how many failed, and when it last ran. The list used to say
+         * only "12 runs", which cannot tell a healthy rule from one failing every time.
+         */
+        $runStats = DB::table('marketing_automation_executions')
+            ->whereIn('automation_id', $automations->getCollection()->pluck('id'))
+            ->selectRaw(
+                "automation_id, COUNT(*) as total,
+                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed,
+                SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed,
+                MAX(created_at) as last_run_at"
+            )
+            ->groupBy('automation_id')
+            ->get()
+            ->keyBy('automation_id');
+
+        $automations->through(function (MarketingAutomation $automation) use ($runStats) {
+            $stat = $runStats->get($automation->id);
+
+            return [
+                ...$automation->toArray(),
+                'steps_count' => count($automation->definition['steps'] ?? []),
+                'run_stats' => [
+                    'total' => (int) ($stat->total ?? 0),
+                    'completed' => (int) ($stat->completed ?? 0),
+                    'failed' => (int) ($stat->failed ?? 0),
+                    /* A rule that has never run has no stats row at all, so every read is null-safe. */
+                    'last_run_at' => $stat?->last_run_at ? Carbon::parse($stat->last_run_at)->toIso8601String() : null,
+                ],
+            ];
+        });
 
         // Calculate KPI Metrics
         $totalAutomations = MarketingAutomation::query()

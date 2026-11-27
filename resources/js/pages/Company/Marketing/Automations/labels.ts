@@ -160,6 +160,82 @@ export const STEP_ICON: Record<string, LucideIcon> = {
   stop_automation: Flag,
 };
 
+/** The colour each kind of step wears — in the builder and on the detail page, so a rule looks the same in both. */
+export const STEP_HUE: Record<string, string> = {
+  condition: '#7C6FE0',
+  delay: '#E0B21E',
+  wait: '#E0B21E',
+  send_template: '#2FA96B',
+  create_task: '#2F6BE4',
+  create_lead: '#F59245',
+  handover_to_human: '#2AA79B',
+  add_lead_activity: '#3E93A3',
+  add_tag: '#C25A8A',
+  remove_tag: '#C25A8A',
+  suppress_contact: '#EF5B39',
+  stop_automation: '#565F73',
+};
+
+const FIELD_LABEL: Record<string, string> = {
+  'event.button_title': 'The button tapped',
+  'event.button_id': 'The button id',
+  'contact.marketing_status': 'Marketing status',
+  'contact.organization': 'Organisation',
+  'contact.city': 'City',
+  'contact.tag': 'Has tag',
+  'lead.status': 'Lead status',
+  'lead.source': 'Lead source',
+  'conversation.status': 'Conversation status',
+  'conversation.unread_count': 'Unread count',
+};
+
+const OPERATOR_LABEL: Record<string, string> = {
+  is: 'is',
+  is_not: 'is not',
+  contains: 'contains',
+  does_not_contain: 'does not contain',
+  starts_with: 'starts with',
+  exists: 'exists',
+  does_not_exist: 'does not exist',
+  greater_than: 'is more than',
+  less_than: 'is less than',
+};
+
+/**
+ * One line saying what a step actually does — the thing someone opens an automation
+ * to check. "Check a condition" tells you nothing; "The button tapped is Interested"
+ * does.
+ */
+export function stepDetail(step: Record<string, unknown>): string | null {
+  switch (step.type) {
+    case 'condition': {
+      const rules = ((step.conditions as { rules?: { field: string; operator: string; value?: string }[] } | undefined)?.rules ?? []);
+
+      return rules.length === 0
+        ? null
+        : rules
+            .map((rule) => [FIELD_LABEL[rule.field] ?? rule.field, OPERATOR_LABEL[rule.operator] ?? rule.operator, rule.value ? `“${rule.value}”` : ''].filter(Boolean).join(' '))
+            .join(' and ');
+    }
+    case 'delay':
+    case 'wait':
+      return step.duration ? `Wait ${step.duration} ${step.unit ?? 'hours'}` : null;
+    case 'create_task':
+      return step.title ? `Task: “${step.title}”` : null;
+    case 'add_tag':
+    case 'remove_tag':
+      return step.tag_name ? `Tag: “${step.tag_name}”` : null;
+    case 'send_template':
+      return step.template_id ? `Template #${step.template_id}` : null;
+    case 'create_lead':
+      return 'Assigned to whoever owns the chat, or by the CRM’s rules';
+    case 'suppress_contact':
+      return 'No campaign will message them again';
+    default:
+      return null;
+  }
+}
+
 /** Falls back to this only for a value with no label above — keeps "foo.bar_baz" readable rather than a raw enum string. */
 export const humanize = (value: string): string =>
   value

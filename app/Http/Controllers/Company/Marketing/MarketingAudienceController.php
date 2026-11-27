@@ -73,6 +73,8 @@ class MarketingAudienceController extends Controller
                  * never stale, never cached."
                  */
                 'match_count' => $this->audienceService->matchCount($audience->rules ?? [], $orgId, $timezone),
+                /* Matching minus the opted-out and suppressed: who a campaign would actually reach. */
+                'eligible_count' => $this->audienceService->resolveEligibleContactsQuery($audience)->count(),
                 'campaigns_count' => $audience->campaigns_count,
                 'last_used_at' => $lastUsedAt[$audience->id] ?? null,
             ];
