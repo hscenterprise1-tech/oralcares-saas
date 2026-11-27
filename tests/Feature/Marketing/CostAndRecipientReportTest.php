@@ -125,7 +125,23 @@ it('prices a campaign by the messages that were delivered', function () {
         ->get(route('company.marketing.campaigns.show', $this->campaign->id))
         ->assertInertia(fn (Assert $page) => $page
             ->where('cost.delivered', 2)
-            ->where('cost.estimated', 1.57));
+            ->where('cost.estimated', 1.57)
+            ->where('cost.outside_india', 0));
+});
+
+it('says how many delivered messages went to numbers outside India', function () {
+    $delivered = ['status' => 'delivered', 'delivered_at' => now()];
+    reportRecipient($this->campaign->id, '+919000000001', $delivered);
+    reportRecipient($this->campaign->id, '919000000002', $delivered);
+    reportRecipient($this->campaign->id, '9000000003', $delivered);
+    reportRecipient($this->campaign->id, '+971501234567', $delivered);
+    reportRecipient($this->campaign->id, '+6591234567', $delivered);
+    reportRecipient($this->campaign->id, '447911123456', $delivered);
+    reportRecipient($this->campaign->id, '+15551234567', ['status' => 'failed', 'failed_at' => now()]);
+
+    $this->actingAs($this->user)
+        ->get(route('company.marketing.campaigns.show', $this->campaign->id))
+        ->assertInertia(fn (Assert $page) => $page->where('cost.outside_india', 3));
 });
 
 it('names the best hour only once there is enough to say', function () {

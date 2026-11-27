@@ -397,7 +397,13 @@ class MarketingCampaignController extends Controller
                 $delivered = (int) $campaign->recipients()->whereNotNull('delivered_at')->count();
                 $rate = $estimator->rateFor($campaign->template?->category, $campaign->organization_id);
 
-                return ['rate' => $rate, 'delivered' => $delivered, 'estimated' => round($delivered * $rate, 2), 'category' => $campaign->template?->category];
+                return [
+                    'rate' => $rate,
+                    'delivered' => $delivered,
+                    'estimated' => round($delivered * $rate, 2),
+                    'category' => $campaign->template?->category,
+                    'outside_india' => $estimator->countOutsideIndia($campaign->recipients()->whereNotNull('delivered_at')),
+                ];
             })(),
             'filters' => [
                 'search' => $search ?? '',

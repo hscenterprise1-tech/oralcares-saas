@@ -97,10 +97,25 @@ export function QuickReplies({
     };
   }, [open]);
 
+  /*
+   * A name works as a shortcut: titles that start with what was typed come first,
+   * then titles containing it, then replies that only mention it in their text.
+   * Within each group the most used stay on top, as the server sent them.
+   */
   const shown = useMemo(() => {
     const term = query.trim().toLowerCase();
 
-    return (replies ?? []).filter((r) => !term || r.title.toLowerCase().includes(term) || r.body.toLowerCase().includes(term));
+    if (!term) return replies ?? [];
+
+    const rank = (r: QuickReply) => {
+      const title = r.title.toLowerCase();
+      if (title.startsWith(term)) return 0;
+      if (title.includes(term)) return 1;
+
+      return r.body.toLowerCase().includes(term) ? 2 : 3;
+    };
+
+    return (replies ?? []).filter((r) => rank(r) < 3).sort((a, b) => rank(a) - rank(b));
   }, [replies, query]);
 
   const pick = (reply: QuickReply) => {
@@ -113,6 +128,26 @@ export function QuickReplies({
       headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() },
     }).then(() => setReplies(null));
   };
+
+  /*
+   * Enter in the message box while a "/shortcut" is being typed picks the top
+   * reply. Without this it sent the shortcut itself — "/demo" — to the customer.
+   * Escape closes the list, after which Enter sends the text as typed.
+   */
+  useEffect(() => {
+    if (!open || !slash) return;
+
+    const enter = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (shown[0]) pick(shown[0]);
+    };
+
+    document.addEventListener('keydown', enter, true);
+
+    return () => document.removeEventListener('keydown', enter, true);
+  });
 
   const startAdd = () => {
     setEditing(null);
@@ -193,7 +228,11 @@ export function QuickReplies({
 
             {replies !== null && shown.length === 0 && (
               <li className="px-3 py-6 text-center text-[12.5px] leading-relaxed text-ovs-crm-text-muted">
-                {replies.length === 0 ? 'No quick replies yet. Save the answers you give most often.' : 'Nothing matches.'}
+                {replies.length === 0
+                  ? 'No quick replies yet. Save the answers you give most often.'
+                  : slash
+                    ? 'Nothing matches. Press Esc to send the text as typed.'
+                    : 'Nothing matches.'}
               </li>
             )}
 
@@ -219,7 +258,9 @@ export function QuickReplies({
           </ul>
 
           <div className="mt-2 flex items-center justify-between border-t border-ovs-crm-border-soft pt-2">
-            <span className="px-1 text-[11px] text-ovs-crm-text-muted">Use {'{{name}}'} and {'{{rep}}'} to personalise</span>
+            <span className="px-1 text-[11px] text-ovs-crm-text-muted">
+              {slash && shown[0] ? `Enter picks “${shown[0].title}”` : <>Use {'{{name}}'} and {'{{rep}}'} to personalise</>}
+            </span>
             <CrmButton
               type="button"
               size="sm"

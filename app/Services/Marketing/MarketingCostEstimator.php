@@ -2,7 +2,11 @@
 
 namespace App\Services\Marketing;
 
+use App\Models\MarketingCampaign;
+use App\Models\MarketingCampaignRecipient;
 use App\Models\MarketingSettings;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * What a campaign is likely to cost in WhatsApp charges.
@@ -63,6 +67,28 @@ class MarketingCostEstimator
     public function costWith(array $rates, int $deliveredMessages, ?string $category): float
     {
         return round($deliveredMessages * ($rates[strtoupper((string) $category)] ?? $rates['MARKETING']), 2);
+    }
+
+    /**
+     * How many of these recipients have a number outside India.
+     *
+     * Meta charges those at their own country's rate, which is not held here, so
+     * the estimate has to say how many messages it is likely to be wrong about.
+     * A number written with "+" says its country; one without is Indian unless it
+     * is longer than a ten-digit mobile and does not start with 91.
+     *
+     * @param  Builder<MarketingCampaignRecipient>|HasMany<MarketingCampaignRecipient, MarketingCampaign>  $recipients
+     */
+    public function countOutsideIndia(Builder|HasMany $recipients): int
+    {
+        return (int) $recipients
+            ->where(fn ($query) => $query
+                ->where(fn ($plus) => $plus->where('phone', 'like', '+%')->where('phone', 'not like', '+91%'))
+                ->orWhere(fn ($bare) => $bare
+                    ->where('phone', 'not like', '+%')
+                    ->where('normalized_phone', 'like', '___________%')
+                    ->where('normalized_phone', 'not like', '91%')))
+            ->count();
     }
 
     /** What this many delivered messages of a category cost, to the paisa. */

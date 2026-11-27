@@ -119,7 +119,7 @@ interface ShowProps {
   metrics: Metrics;
   analytics: AnalyticsDetail;
   failureReasons?: { reason: string; raw: string | null; total: number }[];
-  cost?: { rate: number; delivered: number; estimated: number; category: string | null };
+  cost?: { rate: number; delivered: number; estimated: number; category: string | null; outside_india: number };
   filters: {
     search: string;
     status: string;
@@ -397,7 +397,12 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
               <CrmPageStat
                 icon={Wallet}
                 value={`₹${cost.estimated.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`}
-                caption={`Estimated cost · ₹${cost.rate.toFixed(4)} per delivered`}
+                caption={
+                  /* Only the India rate is held, so say how many messages it does not fit. */
+                  cost.outside_india > 0
+                    ? `Estimate at India's rate · ${cost.outside_india} of ${cost.delivered} went abroad and cost differently`
+                    : `Estimated cost · ₹${cost.rate.toFixed(4)} per delivered`
+                }
               />
             )}
           </>
