@@ -49,7 +49,7 @@ export function OtpDigitInput({
   };
 
   return (
-    <div className="flex items-center justify-between gap-2 my-4">
+    <div role="group" aria-label={`${length}-digit code`} className="flex items-center justify-center gap-1.5 sm:gap-2">
       {Array.from({ length }).map((_, idx) => (
         <input
           key={idx}
@@ -58,13 +58,16 @@ export function OtpDigitInput({
           }}
           type="text"
           inputMode="numeric"
+          autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+          aria-label={`Digit ${idx + 1} of ${length}`}
+          autoFocus={idx === 0}
           maxLength={1}
           disabled={disabled}
           value={value[idx] || ''}
           onChange={e => handleChange(e, idx)}
           onKeyDown={e => handleKeyDown(e, idx)}
           onPaste={handlePaste}
-          className="w-12 h-14 bg-[#F8F9FB] border border-[#E4E7EE] focus:border-[#6366F1] focus:ring-2 focus:ring-[#6366F1]/20 rounded-xl text-center font-mono font-black text-xl text-[#0F172A] focus:outline-none transition-all shadow-2xs"
+          className="h-14 w-full min-w-0 max-w-[52px] rounded-[14px] border border-ovs-crm-border bg-white text-center text-xl font-bold text-ovs-crm-text-primary transition-[box-shadow,border-color] hover:border-ovs-crm-border-strong focus:border-ovs-crm-ink/30 focus:outline-none focus:ring-2 focus:ring-ovs-crm-ink/15 disabled:bg-ovs-crm-surface-inset"
         />
       ))}
     </div>
@@ -88,66 +91,35 @@ export function PinPadInput({
     }
   };
 
-  const handleDelete = () => {
-    onChange(value.slice(0, -1));
-  };
-
-  const handleClear = () => {
-    onChange('');
-  };
+  const keyClasses =
+    'flex h-14 w-full cursor-pointer select-none items-center justify-center rounded-[16px] border border-ovs-crm-border bg-white text-[18px] font-bold text-ovs-crm-text-primary transition-colors hover:bg-ovs-crm-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/25';
 
   return (
-    <div className="space-y-6 my-4">
-      {/* Masked Dots Indicator */}
+    <div className="space-y-5">
+      {/* Masked dots */}
       <div className="flex items-center justify-center gap-4">
         {Array.from({ length }).map((_, idx) => (
           <div
             key={idx}
-            className={`w-4 h-4 rounded-full border-2 transition-all duration-200 ${
-              value[idx]
-                ? 'bg-[#0A2540] border-[#0A2540] scale-110 shadow-sm'
-                : 'border-[#CBD5E1] bg-white'
-            }`}
+            className={`h-4 w-4 rounded-full border-2 ${value[idx] ? 'border-ovs-crm-ink bg-ovs-crm-ink' : 'border-ovs-crm-border-strong bg-white'}`}
           />
         ))}
       </div>
 
-      {/* Keypad Grid */}
-      <div className="grid grid-cols-3 gap-3 max-w-[280px] mx-auto">
+      <div className="mx-auto grid max-w-[280px] grid-cols-3 gap-3">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(num => (
-          <button
-            key={num}
-            type="button"
-            disabled={disabled}
-            onClick={() => handleDigit(num)}
-            className="w-full h-14 bg-white border border-[#E4E7EE] hover:bg-[#F8F9FB] active:bg-[#EEF2FF] rounded-2xl text-[18px] font-black text-[#0F172A] shadow-2xs transition-all flex items-center justify-center cursor-pointer select-none"
-          >
+          <button key={num} type="button" disabled={disabled} onClick={() => handleDigit(num)} className={keyClasses}>
             {num}
           </button>
         ))}
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={handleClear}
-          className="w-full h-14 bg-[#F8F9FB] border border-[#E4E7EE] hover:bg-slate-100 rounded-2xl text-[11px] font-bold text-[#64748B] transition-all flex items-center justify-center cursor-pointer uppercase"
-        >
+        <button type="button" disabled={disabled} onClick={() => onChange('')} className={`${keyClasses} !text-[12px] text-ovs-crm-text-secondary`}>
           Clear
         </button>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => handleDigit('0')}
-          className="w-full h-14 bg-white border border-[#E4E7EE] hover:bg-[#F8F9FB] active:bg-[#EEF2FF] rounded-2xl text-[18px] font-black text-[#0F172A] shadow-2xs transition-all flex items-center justify-center cursor-pointer select-none"
-        >
+        <button type="button" disabled={disabled} onClick={() => handleDigit('0')} className={keyClasses}>
           0
         </button>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={handleDelete}
-          className="w-full h-14 bg-[#F8F9FB] border border-[#E4E7EE] hover:bg-slate-100 rounded-2xl text-[13px] font-bold text-[#64748B] transition-all flex items-center justify-center cursor-pointer"
-        >
-          <Delete className="w-5 h-5 text-[#475569]" />
+        <button type="button" disabled={disabled} onClick={() => onChange(value.slice(0, -1))} aria-label="Delete last digit" className={keyClasses}>
+          <Delete className="h-5 w-5" />
         </button>
       </div>
     </div>

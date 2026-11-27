@@ -2,7 +2,6 @@ import React from 'react';
 import { useForm } from '@inertiajs/react';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { AuthInput, AuthButton, AuthAlert } from '@/components/auth/AuthInput';
-import { UserPlus } from 'lucide-react';
 
 export default function InviteUser() {
   const { data, setData, post, processing, errors } = useForm({
@@ -24,7 +23,7 @@ export default function InviteUser() {
     >
       <AuthAlert message={errors.email || ''} />
 
-      <form onSubmit={handleSubmit} className="space-y-6 bg-white border border-[#E4E7EE] rounded-2xl p-8 sm:p-10 shadow-sm">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <AuthInput
           id="email"
           label="Corporate Email Address"
@@ -39,7 +38,7 @@ export default function InviteUser() {
         />
 
         <div className="space-y-2">
-          <label htmlFor="role" className="block text-[12.5px] font-bold text-[#0F172A]">
+          <label htmlFor="role" className="block text-[12.5px] font-bold text-ovs-crm-text-primary">
             Assign System Role <span className="text-red-500">*</span>
           </label>
           <select
@@ -60,7 +59,6 @@ export default function InviteUser() {
         <AuthButton
           type="submit"
           loading={processing}
-          icon={<UserPlus className="w-4 h-4 text-emerald-300" />}
         >
           Send Official Invitation
         </AuthButton>

@@ -1,8 +1,8 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
+import { ArrowLeft, KeyRound } from 'lucide-react';
 import { AuthShell } from '@/components/auth/AuthShell';
-import { AuthInput, AuthButton, AuthAlert } from '@/components/auth/AuthInput';
-import { ArrowLeft, Send } from 'lucide-react';
+import { AuthInput, AuthButton, AuthAlert, AuthLink } from '@/components/auth/AuthInput';
 
 export default function ForgotPassword({ status }: { status?: string }) {
   const { data, setData, post, processing, errors } = useForm({
@@ -16,44 +16,36 @@ export default function ForgotPassword({ status }: { status?: string }) {
 
   return (
     <AuthShell
-      pageTitle="Forgot Password"
-      formTitle="Reset Password"
-      formSubtitle="Enter your corporate email to receive password recovery instructions."
+      pageTitle="Forgot password"
+      formTitle="Reset your password"
+      formSubtitle="Enter your work email and we will send you a reset link."
+      icon={KeyRound}
     >
-      {status && <AuthAlert type="success" message={status} />}
-      <AuthAlert message={errors.email || ''} />
+      <AuthAlert type="success" message={status || ''} />
 
-      <form onSubmit={handleSubmit} className="space-y-6 bg-white border border-[#E4E7EE] rounded-2xl p-8 sm:p-10 shadow-sm">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <AuthInput
           id="email"
-          label="Corporate Email Address"
+          label="Work email"
           type="email"
           name="email"
           value={data.email}
           onChange={e => setData('email', e.target.value)}
           disabled={processing}
           autoFocus
+          autoComplete="username"
           required
           placeholder="you@oralcares.in"
           error={errors.email}
         />
 
-        <AuthButton
-          type="submit"
-          loading={processing}
-          icon={<Send className="w-4 h-4 text-emerald-300" />}
-        >
-          Send Recovery Link
+        <AuthButton type="submit" loading={processing}>
+          Send reset link
         </AuthButton>
 
-        <div className="text-center pt-2 border-t border-[#F1F5F9]">
-          <a
-            href="/company/login"
-            className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#64748B] hover:text-[#0F172A] hover:underline py-1"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to Company Sign In
-          </a>
-        </div>
+        <AuthLink href="/company/login" icon={ArrowLeft}>
+          Back to sign in
+        </AuthLink>
       </form>
     </AuthShell>
   );

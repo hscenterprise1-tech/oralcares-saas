@@ -27,9 +27,9 @@ export default function LockScreen({ user = { name: 'Executive Administrator', e
     >
       <AuthAlert message={errors.password || ''} />
 
-      <form onSubmit={handleSubmit} className="space-y-6 bg-white border border-[#E4E7EE] rounded-2xl p-8 sm:p-10 shadow-sm text-center">
+      <form onSubmit={handleSubmit} className="space-y-4 text-center">
         <div className="w-16 h-16 bg-[#EEF2FF] text-[#0A2540] rounded-full flex items-center justify-center mx-auto shadow-2xs">
-          <Lock className="w-8 h-8 text-[#6366F1]" />
+          <Lock className="w-8 h-8 text-ovs-crm-text-primary" />
         </div>
 
         <AuthInput
@@ -48,16 +48,15 @@ export default function LockScreen({ user = { name: 'Executive Administrator', e
         <AuthButton
           type="submit"
           loading={processing}
-          icon={<Lock className="w-4 h-4 text-emerald-300" />}
         >
           Unlock Workspace
         </AuthButton>
 
-        <div className="pt-2 border-t border-[#F1F5F9] text-center">
+        <div className="pt-2 border-t border-ovs-crm-border-soft text-center">
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#64748B] hover:text-[#0F172A] hover:underline"
+            className="inline-flex items-center gap-1.5 text-[12px] font-bold text-ovs-crm-text-secondary hover:text-[#0F172A] hover:underline"
           >
             <LogOut className="w-3.5 h-3.5" /> Sign in as different user
           </button>

@@ -1,8 +1,8 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
+import { LogIn } from 'lucide-react';
 import { AuthShell } from '@/components/auth/AuthShell';
-import { AuthInput, AuthButton, AuthAlert } from '@/components/auth/AuthInput';
-import { ArrowRight } from 'lucide-react';
+import { AuthInput, AuthButton, AuthLink } from '@/components/auth/AuthInput';
 
 export default function CompanyLogin() {
   const { data, setData, post, processing, errors } = useForm({
@@ -17,20 +17,11 @@ export default function CompanyLogin() {
   };
 
   return (
-    <AuthShell
-      pageTitle="Company Login"
-      formTitle="Welcome Back"
-      formSubtitle="Sign in to continue to OralCares internal operating system."
-    >
-      {/* Validation Errors */}
-      <AuthAlert message={errors.email || errors.password || ''} />
-
-      {/* Form Card */}
-      <form onSubmit={handleSubmit} className="space-y-6 bg-white border border-[#E4E7EE] rounded-2xl p-8 sm:p-10 shadow-sm">
-        {/* Email Field */}
+    <AuthShell pageTitle="Sign in" formTitle="Welcome back" formSubtitle="Sign in with your work email and password." icon={LogIn}>
+      <form onSubmit={handleSubmit} className="space-y-4">
         <AuthInput
           id="email"
-          label="Company Email"
+          label="Work email"
           type="email"
           name="email"
           value={data.email}
@@ -43,7 +34,6 @@ export default function CompanyLogin() {
           error={errors.email}
         />
 
-        {/* Password Field */}
         <AuthInput
           id="password"
           label="Password"
@@ -58,38 +48,24 @@ export default function CompanyLogin() {
           error={errors.password}
         />
 
-        {/* Remember Me Checkbox */}
-        <div className="flex items-center justify-between">
-          <label className="flex items-center gap-2.5 text-[12.5px] text-[#475569] font-medium cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={data.remember}
-              onChange={e => setData('remember', e.target.checked)}
-              disabled={processing}
-              className="w-4 h-4 rounded border-[#CBD5E1] text-[#6366F1] focus:ring-[#6366F1]"
-            />
-            Remember this device for 30 days
-          </label>
-        </div>
+        <label className="flex cursor-pointer select-none items-center gap-2.5 py-1 text-[13px] text-ovs-crm-text-secondary">
+          <input
+            type="checkbox"
+            checked={data.remember}
+            onChange={e => setData('remember', e.target.checked)}
+            disabled={processing}
+            className="h-4 w-4 rounded border-ovs-crm-border-strong accent-[#111827]"
+          />
+          Keep me signed in on this device
+        </label>
 
-        {/* Submit Button */}
-        <AuthButton
-          type="submit"
-          loading={processing}
-          icon={<ArrowRight className="w-4 h-4 text-emerald-300" />}
-        >
-          Sign In to Workspace
+        <AuthButton type="submit" loading={processing}>
+          Sign in
         </AuthButton>
 
-        {/* Forgot Password Link */}
-        <div className="text-center pt-2 border-t border-[#F1F5F9]">
-          <a
-            href="/forgot-password"
-            className="text-[12px] font-bold text-[#6366F1] hover:underline inline-block py-1"
-          >
-            Forgot password?
-          </a>
-        </div>
+        <AuthLink href="/forgot-password">Forgot password?</AuthLink>
+
+        <p className="text-center text-[12.5px] text-ovs-crm-text-secondary">Cannot sign in? Ask your admin.</p>
       </form>
     </AuthShell>
   );

@@ -1,5 +1,5 @@
 @extends('errors::minimal')
 
-@section('title', __('Too Many Requests'))
+@section('title', __('Too many tries'))
 @section('code', '429')
-@section('message', __('Too Many Requests'))
+@section('message', __('Too many tries'))

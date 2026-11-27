@@ -2,7 +2,6 @@ import React from 'react';
 import { useForm } from '@inertiajs/react';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { AuthInput, AuthButton, AuthAlert } from '@/components/auth/AuthInput';
-import { CheckCircle2 } from 'lucide-react';
 
 export default function AcceptInvitation({ email = 'employee@oralcares.in', token = '' }: { email?: string; token?: string }) {
   const { data, setData, post, processing, errors } = useForm({
@@ -26,7 +25,7 @@ export default function AcceptInvitation({ email = 'employee@oralcares.in', toke
     >
       <AuthAlert message={errors.password || errors.name || ''} />
 
-      <form onSubmit={handleSubmit} className="space-y-6 bg-white border border-[#E4E7EE] rounded-2xl p-8 sm:p-10 shadow-sm">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <AuthInput
           id="name"
           label="Full Legal Name"
@@ -65,7 +64,6 @@ export default function AcceptInvitation({ email = 'employee@oralcares.in', toke
         <AuthButton
           type="submit"
           loading={processing}
-          icon={<CheckCircle2 className="w-4 h-4 text-emerald-300" />}
         >
           Activate Corporate Account
         </AuthButton>
