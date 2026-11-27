@@ -11,6 +11,7 @@ import {
   inr,
 } from '@/pages/Company/design';
 import type { PickableAddon, PickableLead, PickablePackage, PlanSizing } from '../commercial';
+import { DealPicker } from './DealPicker';
 
 /**
  * Raise a quotation against a deal.
@@ -64,13 +65,26 @@ export function QuotationCreateModal({
   /** The deal to start on, when the form is opened from that deal's own page. */
   initialLeadId?: number | null;
 }) {
-  const [leadId, setLeadId] = useState('');
+  const [deal, setDeal] = useState<PickableLead | null>(null);
+  const leadId = deal ? String(deal.id) : '';
 
   useEffect(() => {
-    if (isOpen && initialLeadId && !leadId && leads.some((lead) => lead.id === initialLeadId)) {
-      setLeadId(String(initialLeadId));
+    if (isOpen && initialLeadId && !deal) {
+      const requested = leads.find((lead) => lead.id === initialLeadId);
+      if (requested) setDeal(requested);
     }
   }, [isOpen, initialLeadId]);
+
+  /* A different deal is a different clinic: its size and package must not carry over. */
+  const chooseDeal = (next: PickableLead | null) => {
+    setDeal(next);
+    setPackageId('');
+    setDoctors('');
+    setBranches('');
+    setSizing(null);
+    setAdditionalUsers(0);
+    setErrors({});
+  };
 
   const [packageId, setPackageId] = useState('');
   /* How big this clinic is, which decides what each package costs for them. */
@@ -151,7 +165,7 @@ export function QuotationCreateModal({
   const subtotal = packageBaseTotal + additionalUsersTotal + addonsTotal + customLinesTotal;
 
   const close = () => {
-    setLeadId('');
+    setDeal(null);
     setPackageId('');
     setDoctors('');
     setBranches('');
@@ -215,12 +229,7 @@ export function QuotationCreateModal({
     >
       <form onSubmit={submit} className="space-y-5">
         <CrmFormField label="Deal" error={errors.lead_id} required>
-          <CrmSelect value={leadId} onChange={(e) => setLeadId(e.target.value)} required>
-            <option value="">Choose a deal…</option>
-            {leads.map((lead) => (
-              <option key={lead.id} value={lead.id}>{lead.company}</option>
-            ))}
-          </CrmSelect>
+          <DealPicker deals={leads} value={deal} onChange={chooseDeal} />
         </CrmFormField>
 
         {leadId && sizing && (

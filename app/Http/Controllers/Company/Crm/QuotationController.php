@@ -192,6 +192,20 @@ class QuotationController extends Controller
     }
 
     /**
+     * Open deals matching what was typed into the new quotation's deal picker.
+     */
+    public function dealOptions(Request $request): JsonResponse
+    {
+        Gate::authorize('create', CompanyQuotation::class);
+
+        $validated = $request->validate(['q' => 'nullable|string|max:100']);
+
+        return response()->json([
+            'deals' => $this->page->searchPickableLeads($request->user(), (string) ($validated['q'] ?? '')),
+        ]);
+    }
+
+    /**
      * Every active package priced for one deal's clinic, so the quotation is
      * built from what that clinic needs rather than from the catalogue price.
      */

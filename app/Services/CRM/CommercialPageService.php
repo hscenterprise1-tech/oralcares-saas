@@ -14,6 +14,7 @@ use App\QuotationStatus;
 use App\Services\CommercialLedgerService;
 use App\Services\Payments\OnlinePaymentService;
 use App\Support\CrmScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
@@ -41,6 +42,11 @@ use Illuminate\Support\Facades\Gate;
  */
 class CommercialPageService
 {
+    /** How many deals the quotation picker shows at a time. */
+    private const PICKER_SIZE = 20;
+
+    private const PICKER_COLUMNS = ['id', 'company_name', 'contact_name', 'city'];
+
     public function __construct(protected CommercialLedgerService $ledger) {}
 
     /**
@@ -150,41 +156,87 @@ class CommercialPageService
      * Deals a new quotation could be raised against.
      *
      * Scoped the same way the list is, so the picker cannot offer a deal the
-     * user is not allowed to see.
+     * user is not allowed to see. This is only what the picker opens with; the
+     * rest of the book is reached through `searchPickableLeads()`.
      *
-     * @return list<array<string, mixed>>
+     * @return list<array{id: int, company: string, detail: string|null}>
      */
     protected function pickableLeads(?User $user, int $mustInclude = 0): array
     {
-        $open = fn () => CrmScope::leads($user)
-            ->whereNotIn('status', [LeadStatus::Won->value, LeadStatus::Lost->value]);
-
-        $leads = $open()
-            ->orderBy('company_name')
-            ->limit(200)
-            ->get(['id', 'company_name', 'contact_name']);
+        $leads = $this->openLeads($user)
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->limit(self::PICKER_SIZE)
+            ->get(self::PICKER_COLUMNS);
 
         /*
-         * The list is the first 200 deals by name, which on a real book leaves
-         * most deals out of the picker altogether. A deal the rep arrived with —
-         * the Closing card's "Raise a quotation" — is always offered, through the
-         * same scope and status rules as everything else in the list.
+         * A deal the rep arrived with — the Closing card's "Raise a quotation" —
+         * is always offered, through the same scope and status rules as
+         * everything else in the list.
          */
         if ($mustInclude > 0 && ! $leads->contains('id', $mustInclude)) {
-            $requested = $open()->whereKey($mustInclude)->first(['id', 'company_name', 'contact_name']);
+            $requested = $this->openLeads($user)->whereKey($mustInclude)->first(self::PICKER_COLUMNS);
 
             if ($requested) {
                 $leads->prepend($requested);
             }
         }
 
-        return $leads
-            ->map(fn (Lead $l) => [
-                'id' => $l->id,
-                'company' => $l->company_name ?: $l->contact_name ?: 'Unnamed',
-            ])
+        return $leads->map(fn (Lead $lead) => $this->pickerRow($lead))->values()->all();
+    }
+
+    /**
+     * Open deals whose clinic or contact name contains what was typed.
+     *
+     * Names that start with the term come first.
+     *
+     * @return list<array{id: int, company: string, detail: string|null}>
+     */
+    public function searchPickableLeads(?User $user, string $term): array
+    {
+        $term = trim($term);
+
+        if ($term === '') {
+            return $this->pickableLeads($user);
+        }
+
+        $escaped = addcslashes($term, '%_\\');
+
+        return $this->openLeads($user)
+            ->where(fn (Builder $query) => $query
+                ->where('company_name', 'like', "%{$escaped}%")
+                ->orWhere('contact_name', 'like', "%{$escaped}%"))
+            ->orderByRaw('case when company_name like ? then 0 else 1 end', ["{$escaped}%"])
+            ->orderBy('company_name')
+            ->limit(self::PICKER_SIZE)
+            ->get(self::PICKER_COLUMNS)
+            ->map(fn (Lead $lead) => $this->pickerRow($lead))
             ->values()
             ->all();
+    }
+
+    /**
+     * @return Builder<Lead>
+     */
+    private function openLeads(?User $user): Builder
+    {
+        return CrmScope::leads($user)
+            ->whereNotIn('status', [LeadStatus::Won->value, LeadStatus::Lost->value]);
+    }
+
+    /**
+     * @return array{id: int, company: string, detail: string|null}
+     */
+    private function pickerRow(Lead $lead): array
+    {
+        $company = $lead->company_name ?: $lead->contact_name ?: 'Unnamed';
+        /* Two clinics can share a name, so say who and where. */
+        $detail = implode(' · ', array_filter([
+            $lead->contact_name !== $company ? $lead->contact_name : null,
+            $lead->city,
+        ]));
+
+        return ['id' => $lead->id, 'company' => $company, 'detail' => $detail ?: null];
     }
 
     /**

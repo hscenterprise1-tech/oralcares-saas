@@ -306,6 +306,8 @@ export interface CommercialDetailPayload {
 export interface PickableLead {
   id: number;
   company: string;
+  /** Contact and city, to tell two clinics of the same name apart. */
+  detail?: string | null;
 }
 
 export interface StatusOption {
