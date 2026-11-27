@@ -148,7 +148,6 @@ export default function IntegrationsWorkspace({
   connections,
   inbound,
   outbound,
-  unavailable,
   filters,
   can,
 }: Props) {
@@ -358,28 +357,21 @@ export default function IntegrationsWorkspace({
                 {
                   key: 'api_tokens',
                   title: 'API tokens',
-                  detail:
-                    'The token table is keyed on a clinic employee, so there is no row shape a company user could hold one as. Issuing company API access is an architecture decision, not a missing screen.',
+                  detail: 'Only clinic staff can hold one today. Giving the company its own API access has not been decided.',
                 },
                 {
                   key: 'outbound_webhooks',
-                  title: 'Outbound webhooks to your own systems',
-                  detail:
-                    'Subscriptions are clinic-scoped and nothing dispatches to them, so subscribing here would deliver nothing.',
+                  title: 'Sending events to your own systems',
+                  detail: 'Clinics can set this up. Nothing sends company events yet.',
                 },
                 {
                   key: 'api_audit',
                   title: 'API request log',
-                  detail: 'Also clinic-scoped, and no company request path writes to it.',
+                  detail: 'Kept for clinics only. Company requests are not recorded in it.',
                 },
               ].map((row) => (
                 <li key={row.key} className="rounded-[14px] border border-ovs-crm-border px-3.5 py-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[12.5px] font-medium text-ovs-crm-text-primary">{row.title}</span>
-                    <CrmStatusPill tone="neutral">
-                      {unavailable[row.key]?.rows ?? 0} rows · {unavailable[row.key]?.scope}
-                    </CrmStatusPill>
-                  </div>
+                  <span className="text-[12.5px] font-medium text-ovs-crm-text-primary">{row.title}</span>
                   <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-secondary">{row.detail}</p>
                 </li>
               ))}

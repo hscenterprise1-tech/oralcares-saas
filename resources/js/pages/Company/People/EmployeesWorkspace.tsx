@@ -264,7 +264,7 @@ export default function EmployeesWorkspace({
                 {/* Status */}
                 <span className="hidden w-24 shrink-0 justify-end md:flex">
                   <CrmStatusPill tone={emp.employment_status === 'active' ? 'green' : 'neutral'}>
-                    {emp.employment_status}
+                    <span className="capitalize">{emp.employment_status?.replace(/_/g, ' ')}</span>
                   </CrmStatusPill>
                 </span>
               </div>

@@ -65,9 +65,12 @@ export default function RolesWorkspace({ roles, permissionCount }: Props) {
                     <span className="text-[13.5px] font-medium text-ovs-crm-text-primary">{role.name}</span>
                     {role.is_template && <CrmStatusPill tone="neutral">Template</CrmStatusPill>}
                   </span>
-                  <span className="mt-0.5 block text-[11.5px] text-ovs-crm-text-muted">
-                    guard {role.guard_name}
-                  </span>
+                  {/* Only the case an owner has to act on; the auth guard name told nobody anything. */}
+                  {role.permissions_count === 0 && (
+                    <span className="mt-0.5 block text-[11.5px] text-ovs-crm-text-muted">
+                      Grants nothing yet — whoever holds it can open no extra page
+                    </span>
+                  )}
                 </span>
 
                 <span className="text-[12.5px] tabular-nums text-ovs-crm-text-secondary">
