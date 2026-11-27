@@ -123,7 +123,7 @@ class OpenAiContentService
         $storagePath = 'instagram/'.date('Y/m').'/'.Str::uuid().'.png';
 
         if (! $settings || ! $settings->isConfigured()) {
-            $bytes = $this->applyLogo($this->sandboxPlaceholderImage(), $logoPath);
+            $bytes = $this->applyLogo($this->sandboxPlaceholderImage($topic), $logoPath);
             Storage::disk('public')->put($storagePath, $bytes);
 
             return [
@@ -232,13 +232,53 @@ class OpenAiContentService
     }
 
     /**
-     * A minimal 1x1 transparent-free PNG so sandbox mode has a real, valid image file to store
-     * (kept tiny and inline rather than shipping a binary asset).
+     * A real, valid PNG for sandbox mode: a soft colour gradient with a pale highlight,
+     * its colours picked from the topic so different drafts look different.
+     *
+     * It used to be a single black pixel, which made every draft in the review queue a
+     * black square and the page impossible to judge. It is built by hand — a PNG is a
+     * signature and three chunks, and the pixel rows compress with zlib — so it needs
+     * neither the GD extension (not installed everywhere) nor a binary file in the repo.
+     * It is only ever a stand-in until an OpenAI key produces the real image.
      */
-    protected function sandboxPlaceholderImage(): string
+    protected function sandboxPlaceholderImage(string $topic = ''): string
     {
-        return base64_decode(
-            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
-        );
+        $size = 540;
+
+        $palettes = [
+            [[47, 107, 228], [124, 111, 224]],
+            [[42, 167, 155], [47, 169, 107]],
+            [[224, 137, 74], [239, 91, 57]],
+            [[194, 90, 138], [124, 111, 224]],
+            [[62, 147, 163], [47, 107, 228]],
+        ];
+
+        [$from, $to] = $palettes[crc32($topic) % count($palettes)];
+
+        $raw = '';
+
+        for ($y = 0; $y < $size; $y++) {
+            $raw .= "\x00"; // filter type "none" for this row
+
+            for ($x = 0; $x < $size; $x++) {
+                $t = ($x + $y) / (2 * ($size - 1));
+
+                /* A pale disc toward the top right, so the image has a focal point rather than a flat ramp. */
+                $d = sqrt((($x / $size) - 0.72) ** 2 + (($y / $size) - 0.3) ** 2);
+                $glow = max(0.0, 1 - $d / 0.38) * 0.22;
+
+                for ($c = 0; $c < 3; $c++) {
+                    $value = $from[$c] + ($to[$c] - $from[$c]) * $t;
+                    $raw .= chr((int) min(255, $value + (255 - $value) * $glow));
+                }
+            }
+        }
+
+        $chunk = fn (string $type, string $data): string => pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
+
+        return "\x89PNG\r\n\x1a\n"
+            .$chunk('IHDR', pack('NNCCCCC', $size, $size, 8, 2, 0, 0, 0))
+            .$chunk('IDAT', gzcompress($raw, 6))
+            .$chunk('IEND', '');
     }
 }
