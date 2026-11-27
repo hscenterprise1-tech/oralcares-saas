@@ -20,9 +20,8 @@ class MarketingLeadSourceFactory extends Factory
             'organization_id' => Organization::factory(),
             'name' => fake()->words(2, true),
             'channel' => 'instagram',
-            'code' => Str::upper(Str::random(6)),
             'whatsapp_account_id' => null,
-            'prefilled_message' => 'Hi, I would like to know more',
+            'prefilled_message' => 'Hi, I saw the '.Str::random(8).' stall and would like to know more.',
             'is_active' => true,
         ];
     }

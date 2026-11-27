@@ -13,14 +13,12 @@ use App\Models\MarketingWhatsAppConversation;
  *
  *  - A Meta "click to WhatsApp" ad hands over a `referral` (the ad, its headline, a
  *    click id). It is kept on the conversation as it arrived.
- *  - A tracking code in the text ("… #IG24") matches one of the organisation's lead
- *    sources, whose link put the code there.
+ *  - The message contains the sentence one of the organisation's lead sources puts
+ *    ready in WhatsApp. Words may be added around it; changing the sentence itself
+ *    means the source is not known.
  */
 class LeadSourceTracker
 {
-    /** A code is a hash followed by letters and digits, found anywhere in the message. */
-    private const CODE_PATTERN = '/#([A-Za-z0-9]{3,16})\b/';
-
     /**
      * @param  array<string, mixed>|null  $referral  The `referral` object from Meta's webhook, if the message carried one.
      */
@@ -36,19 +34,35 @@ class LeadSourceTracker
             return;
         }
 
-        if ($body === null || ! preg_match_all(self::CODE_PATTERN, $body, $matches)) {
-            return;
-        }
-
-        $source = MarketingLeadSource::query()
-            ->where('organization_id', $conversation->organization_id)
-            ->where('is_active', true)
-            ->whereIn('code', array_map('strtoupper', $matches[1]))
-            ->first();
+        $source = $this->sourceSaidIn((string) $body, $conversation->organization_id);
 
         if ($source) {
             $conversation->forceFill(['lead_source_id' => $source->id])->save();
         }
+    }
+
+    /**
+     * The active source whose sentence the message contains, whole words only.
+     *
+     * Where one source's sentence sits inside another's, the longer one is meant.
+     */
+    protected function sourceSaidIn(string $body, ?int $organizationId): ?MarketingLeadSource
+    {
+        $said = MarketingLeadSource::messageKey($body);
+
+        /* A chat on a number tied to no organisation has no sources to match, and must still arrive. */
+        if ($said === '' || $organizationId === null) {
+            return null;
+        }
+
+        return MarketingLeadSource::query()
+            ->where('organization_id', $organizationId)
+            ->where('is_active', true)
+            ->get(['id', 'message_key'])
+            ->filter(fn (MarketingLeadSource $source) => (string) $source->message_key !== ''
+                && str_contains(" {$said} ", " {$source->message_key} "))
+            ->sortByDesc(fn (MarketingLeadSource $source) => mb_strlen((string) $source->message_key))
+            ->first();
     }
 
     /**
@@ -68,12 +82,11 @@ class LeadSourceTracker
         ], fn ($value) => $value !== '');
     }
 
-    /** The wa.me link that opens a chat with the source's code already in the message. */
+    /** The wa.me link that opens a chat with the source's sentence ready to send. */
     public static function link(MarketingLeadSource $source, string $phone): string
     {
         $digits = preg_replace('/\D+/', '', $phone);
-        $text = trim(($source->prefilled_message ?: 'Hi').' #'.$source->code);
 
-        return "https://wa.me/{$digits}?text=".rawurlencode($text);
+        return "https://wa.me/{$digits}?text=".rawurlencode((string) $source->prefilled_message);
     }
 }

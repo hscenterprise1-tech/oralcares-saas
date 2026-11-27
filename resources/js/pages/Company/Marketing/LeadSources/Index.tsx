@@ -4,32 +4,20 @@ import { MarketingShell } from '../components/MarketingShell';
 import { SettingsTabs } from '../Settings/SettingsTabs';
 import {
   CrmPageHead,
-  CrmSection,
+  CrmPageStat,
+  CrmCard,
+  CrmCardIcon,
   CrmButton,
   CrmInput,
+  CrmTextarea,
   CrmSelect,
   CrmFormField,
   CrmModal,
-  CrmTable,
-  CrmStatusPill,
   useCrmConfirm,
-  type CrmColumn,
 } from '@/pages/Company/design';
-import { Check, Copy, Link2, Megaphone, Pencil, Plus, RefreshCw, Trash2, Webhook } from 'lucide-react';
-
-interface LeadSource {
-  id: number;
-  name: string;
-  channel: string;
-  code: string;
-  whatsapp_account_id: number | null;
-  prefilled_message: string | null;
-  is_active: boolean;
-  link: string | null;
-  conversations: number;
-  leads: number;
-  won: number;
-}
+import { Check, Copy, Link2, Megaphone, MessageSquare, Plus, RefreshCw, Trophy, UserPlus, Webhook } from 'lucide-react';
+import { QrModal } from './QrModal';
+import { SourceCard, type LeadSource } from './SourceCard';
 
 interface IndexProps {
   sources: LeadSource[];
@@ -46,8 +34,7 @@ function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) 
     <CrmButton
       size="sm"
       icon={done ? Check : Copy}
-      onClick={(e) => {
-        e.stopPropagation();
+      onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => {
           setDone(true);
           window.setTimeout(() => setDone(false), 1600);
@@ -59,13 +46,25 @@ function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) 
   );
 }
 
-const EMPTY = { name: '', channel: 'instagram', whatsapp_account_id: '', prefilled_message: '' };
+/** A starting sentence for each channel, to be made more exact: which expo, which brochure. */
+const SUGGESTED: Record<string, string> = {
+  instagram: 'Hi, I found OralCares on Instagram and would like to know more.',
+  facebook: 'Hi, I found OralCares on Facebook and would like to know more.',
+  google_ads: 'Hi, I saw your ad on Google and would like to know more.',
+  poster: 'Hi, I saw OralCares at the dental expo and would like to know more.',
+  website: 'Hi, I was on your website and would like to know more.',
+  referral: 'Hi, a colleague told me about OralCares and I would like to know more.',
+  other: '',
+};
+
+const EMPTY = { name: '', channel: 'instagram', whatsapp_account_id: '', prefilled_message: SUGGESTED.instagram };
 
 export default function LeadSourcesIndex({ sources, accounts, channels, capture }: IndexProps) {
   const [editing, setEditing] = useState<LeadSource | null>(null);
   const [open, setOpen] = useState(false);
   const form = useForm(EMPTY);
   const { confirm, dialog } = useCrmConfirm();
+  const [qrFor, setQrFor] = useState<LeadSource | null>(null);
 
   const startAdd = () => {
     setEditing(null);
@@ -84,6 +83,17 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
     });
     form.clearErrors();
     setOpen(true);
+  };
+
+  /* The suggestion follows the channel, until somebody writes a message of their own. */
+  const chooseChannel = (channel: string) => {
+    const untouched = form.data.prefilled_message === '' || Object.values(SUGGESTED).includes(form.data.prefilled_message);
+
+    form.setData((data) => ({
+      ...data,
+      channel,
+      prefilled_message: untouched ? SUGGESTED[channel] ?? '' : data.prefilled_message,
+    }));
   };
 
   const save = () => {
@@ -116,65 +126,22 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
       onConfirm: () => router.post('/company/marketing/lead-sources/capture-token', {}, { preserveScroll: true }),
     });
 
-  const columns: CrmColumn<LeadSource>[] = [
-    {
-      key: 'name',
-      header: 'Source',
-      primary: true,
-      cell: (s) => (
-        <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{s.name}</p>
-          <p className="text-[11.5px] text-ovs-crm-text-muted">{channels[s.channel] ?? s.channel}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'code',
-      header: 'Code',
-      width: '96px',
-      hideOnMobile: true,
-      cell: (s) => <code className="rounded-md bg-ovs-crm-surface-inset px-2 py-1 text-[12px] font-semibold tracking-wider text-ovs-crm-text-primary">#{s.code}</code>,
-    },
-    {
-      key: 'chats',
-      header: 'Chats',
-      align: 'right',
-      width: '80px',
-      cell: (s) => <span className="text-[13px] tabular-nums text-ovs-crm-text-primary">{s.conversations}</span>,
-    },
-    {
-      key: 'leads',
-      header: 'Leads',
-      align: 'right',
-      width: '92px',
-      cell: (s) => (
-        <div className="text-right">
-          <p className="text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">{s.leads}</p>
-          {s.won > 0 && <p className="text-[11px] font-medium text-ovs-crm-success">{s.won} won</p>}
-        </div>
-      ),
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      width: '92px',
-      hideOnMobile: true,
-      cell: (s) => <CrmStatusPill tone={s.is_active ? 'good' : 'neutral'}>{s.is_active ? 'Tracking' : 'Off'}</CrmStatusPill>,
-    },
-    {
-      key: 'link',
-      header: 'Link',
-      width: '110px',
-      cell: (s) => (s.link ? <CopyButton text={s.link} label="Copy link" /> : <span className="text-[12px] text-ovs-crm-text-muted">No number</span>),
-    },
-  ];
+  const total = (key: 'conversations' | 'leads' | 'won') => sources.reduce((sum, source) => sum + source[key], 0);
 
   return (
     <MarketingShell title="Lead sources">
       <CrmPageHead
         eyebrow="Marketing · Settings"
         title="Lead sources"
-        description="Know which poster, bio link or ad each lead came from."
+        description="Know which expo, brochure, bio link or ad each lead came from."
+        stats={
+          <>
+            <CrmPageStat icon={Link2} hue="#7C6FE0" value={sources.filter((s) => s.is_active).length} caption="Sources tracking" />
+            <CrmPageStat icon={MessageSquare} hue="#2F6BE4" value={total('conversations')} caption="Chats they brought" />
+            <CrmPageStat icon={UserPlus} hue="#E0932E" value={total('leads')} caption="Leads" />
+            <CrmPageStat icon={Trophy} hue="#2FA96B" value={total('won')} caption="Won" />
+          </>
+        }
         actions={
           <CrmButton tone="primary" icon={Plus} onClick={startAdd}>
             Add a source
@@ -184,91 +151,69 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
 
       <SettingsTabs active="leadsources" />
 
-      <CrmSection
-        step={0}
-        title="Tracked WhatsApp links"
-        description="Each source gets a link that opens WhatsApp with a short code already in the message. When someone writes in, the code says where they came from — and the lead keeps it."
-        className="mb-4"
-      >
-        <CrmTable
-          variant="ruled"
-          columns={columns}
-          rows={sources}
-          rowKey={(s) => s.id}
-          onRowClick={startEdit}
-          empty={{
-            icon: Link2,
-            title: 'No sources yet',
-            description: 'Add one for each place you advertise — your Instagram bio, the clinic poster, a Google ad — and put its link there.',
-            action: (
-              <CrmButton tone="primary" icon={Plus} onClick={startAdd}>
-                Add the first source
-              </CrmButton>
-            ),
-          }}
-          rowActions={(s) => (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                aria-label={`Edit ${s.name}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  startEdit(s);
-                }}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-ovs-crm-text-muted transition-colors hover:bg-white hover:text-ovs-crm-text-primary"
-              >
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-label={`Remove ${s.name}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  remove(s);
-                }}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-ovs-crm-text-muted transition-colors hover:bg-white hover:text-ovs-crm-danger-text"
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          )}
-        />
-      </CrmSection>
+      {sources.length === 0 ? (
+        <CrmCard frostHue="#7C6FE0" className="mb-4 flex flex-col items-center px-6 py-12 text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-[20px] bg-gradient-to-br from-[#7C6FE0] to-[#2F6BE4] text-white">
+            <Link2 className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <h2 className="mt-4 text-[16px] font-semibold text-ovs-crm-text-primary">No sources yet</h2>
+          <p className="mt-1 max-w-[46ch] text-[13px] leading-relaxed text-ovs-crm-text-secondary">
+            Add one for each place you advertise — your Instagram bio, an expo stall, a doctor brochure — and put its link or QR code there.
+          </p>
+          <CrmButton tone="primary" icon={Plus} onClick={startAdd} className="mt-5">
+            Add the first source
+          </CrmButton>
+        </CrmCard>
+      ) : (
+        <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {sources.map((source, index) => (
+            <SourceCard
+              key={source.id}
+              source={source}
+              channelLabel={channels[source.channel] ?? source.channel}
+              step={index}
+              copy={source.link ? <CopyButton text={source.link} label="Copy link" /> : null}
+              onQr={() => setQrFor(source)}
+              onEdit={() => startEdit(source)}
+              onRemove={() => remove(source)}
+            />
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <CrmSection
-          step={1}
-          title="Ads that open WhatsApp"
-          description="Nothing to set up."
-          className="lg:col-span-4"
-        >
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFF1E5] text-[#E0894A]">
-              <Megaphone className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">
-              When someone taps a Meta <span className="font-semibold text-ovs-crm-text-primary">click-to-WhatsApp</span> ad, Meta tells us which ad it was.
-              We keep its headline on the chat, and a lead made from it is marked <span className="font-semibold text-ovs-crm-text-primary">WhatsApp ad</span> with
-              the headline in its notes.
-            </p>
+        <CrmCard step={1} frostHue="#E0932E" className="lg:col-span-4">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">Ads that open WhatsApp</h2>
+              <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">Nothing to set up.</p>
+            </div>
+            <CrmCardIcon icon={Megaphone} hue="#E0932E" />
           </div>
-        </CrmSection>
+          <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">
+            When someone taps a Meta <span className="font-semibold text-ovs-crm-text-primary">click-to-WhatsApp</span> ad, Meta tells us which ad it was.
+            We keep its headline on the chat, and a lead made from it is marked <span className="font-semibold text-ovs-crm-text-primary">WhatsApp ad</span> with
+            the headline in its notes.
+          </p>
+        </CrmCard>
 
-        <CrmSection
-          step={2}
-          title="Send leads from a form or lead ad"
-          description="A web address that takes a lead from anything that can send a request — your website form, a Facebook or Instagram lead ad through Zapier or Make."
-          className="lg:col-span-8"
-          actions={
+        <CrmCard step={2} frostHue="#2A9DB0" className="lg:col-span-8">
+          <div className="mb-4 flex flex-wrap items-start gap-3">
+            <CrmCardIcon icon={Webhook} hue="#2A9DB0" />
+            <div className="min-w-0 flex-1 basis-[240px]">
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">Send leads from a form or lead ad</h2>
+              <p className="mt-0.5 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
+                A web address that takes a lead from anything that can send a request — your website form, a Facebook or Instagram lead ad through Zapier or Make.
+              </p>
+            </div>
             <CrmButton size="sm" icon={RefreshCw} onClick={regenerate}>
               {capture.url ? 'New address' : 'Create address'}
             </CrmButton>
-          }
-        >
+          </div>
+
           {capture.url ? (
             <>
-              <div className="flex flex-wrap items-center gap-2 rounded-[16px] bg-ovs-crm-surface-inset p-3">
-                <Webhook className="h-4 w-4 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
+              <div className="flex flex-wrap items-center gap-2 rounded-[16px] bg-white/80 p-3">
                 <code className="min-w-0 flex-1 break-all text-[12px] text-ovs-crm-text-primary">{capture.url}</code>
                 <CopyButton text={capture.url} />
               </div>
@@ -294,11 +239,11 @@ Content-Type: application/json
               </p>
             </>
           ) : (
-            <p className="py-6 text-center text-[13px] text-ovs-crm-text-muted">
+            <p className="rounded-[16px] bg-white/70 px-4 py-5 text-center text-[13px] text-ovs-crm-text-secondary">
               No address yet. Create one and paste it into your form or Zapier step.
             </p>
           )}
-        </CrmSection>
+        </CrmCard>
       </div>
 
       <CrmModal
@@ -310,19 +255,19 @@ Content-Type: application/json
         footer={
           <>
             <CrmButton onClick={() => setOpen(false)}>Cancel</CrmButton>
-            <CrmButton tone="primary" loading={form.processing} disabled={!form.data.name.trim()} onClick={save}>
+            <CrmButton tone="primary" loading={form.processing} disabled={!form.data.name.trim() || !form.data.prefilled_message.trim()} onClick={save}>
               {editing ? 'Save changes' : 'Add source'}
             </CrmButton>
           </>
         }
       >
         <div className="space-y-4">
-          <CrmFormField label="Name" hint="For you: “Instagram bio”, “Clinic poster”, “Google ad — braces”." error={form.errors.name}>
+          <CrmFormField label="Name" hint="For you: “Dental Expo stall”, “Doctor brochure”, “Google ad — clinic software”." error={form.errors.name}>
             <CrmInput value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} maxLength={80} />
           </CrmFormField>
 
           <CrmFormField label="Channel" hint="Leads from this source are filed under it." error={form.errors.channel}>
-            <CrmSelect value={form.data.channel} onChange={(e) => form.setData('channel', e.target.value)}>
+            <CrmSelect value={form.data.channel} onChange={(e) => chooseChannel(e.target.value)}>
               {Object.entries(channels).map(([key, label]) => (
                 <option key={key} value={key}>
                   {label}
@@ -342,16 +287,26 @@ Content-Type: application/json
             </CrmSelect>
           </CrmFormField>
 
-          <CrmFormField label="First message" hint="What the visitor sees ready to send. The code is added after it." error={form.errors.prefilled_message}>
-            <CrmInput
+          <CrmFormField
+            label="Message they send"
+            hint="Ready in their WhatsApp when they tap or scan. Say where they saw you — each source needs its own sentence. If they rewrite it, the chat arrives without a source."
+            error={form.errors.prefilled_message}
+            required
+          >
+            <CrmTextarea
+              rows={2}
               value={form.data.prefilled_message}
               onChange={(e) => form.setData('prefilled_message', e.target.value)}
-              placeholder="Hi, I would like to know more"
+              placeholder="Hi, I saw your brochure and would like to know more."
               maxLength={200}
             />
           </CrmFormField>
         </div>
       </CrmModal>
+      <QrModal
+        source={qrFor?.link ? { ...qrFor, link: qrFor.link, message: qrFor.prefilled_message ?? '' } : null}
+        onClose={() => setQrFor(null)}
+      />
       {dialog}
     </MarketingShell>
   );

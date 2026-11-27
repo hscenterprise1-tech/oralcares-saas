@@ -43,34 +43,79 @@ function conversationFor(string $phone = '919811100001'): MarketingWhatsAppConve
     ]);
 }
 
-it('tags a chat with the source whose code is in the first message', function () {
-    $source = MarketingLeadSource::factory()->create(['organization_id' => $this->org->id, 'code' => 'IG24AB', 'channel' => 'instagram']);
+/** A source of this organisation's whose link sends the given sentence. */
+function sourceSaying(string $message, array $overrides = []): MarketingLeadSource
+{
+    return MarketingLeadSource::factory()->create(array_merge(
+        ['organization_id' => test()->org->id, 'prefilled_message' => $message],
+        $overrides,
+    ));
+}
+
+it('tags a chat with the source whose sentence it opens with, however it is punctuated', function (string $sent) {
+    $source = sourceSaying('Hi, I saw OralCares at the dental expo.');
+    sourceSaying('Hi, I read your doctor brochure.');
     $conversation = conversationFor();
 
-    app(LeadSourceTracker::class)->attribute($conversation, 'Hi, I would like a demo #ig24ab');
+    app(LeadSourceTracker::class)->attribute($conversation, $sent);
+
+    expect($conversation->fresh()->lead_source_id)->toBe($source->id);
+})->with([
+    'as sent' => 'Hi, I saw OralCares at the dental expo.',
+    'no punctuation, other capitals' => 'hi i saw oralcares at the DENTAL expo',
+    'with words added after' => "Hi, I saw OralCares at the dental expo. 👋 I'm Dr. Rao from Surat.",
+]);
+
+it('reads a sentence written in Devanagari', function () {
+    $source = sourceSaying('नमस्ते, मैंने आपका ब्रोशर देखा।');
+    $conversation = conversationFor();
+
+    app(LeadSourceTracker::class)->attribute($conversation, 'नमस्ते मैंने आपका ब्रोशर देखा');
 
     expect($conversation->fresh()->lead_source_id)->toBe($source->id);
 });
 
-it('never rewrites how a chat began when a later message carries another code', function () {
-    $first = MarketingLeadSource::factory()->create(['organization_id' => $this->org->id, 'code' => 'FIRST1']);
-    MarketingLeadSource::factory()->create(['organization_id' => $this->org->id, 'code' => 'SECND2']);
+it('leaves a chat untagged when the sentence was changed, cut short or only resembled', function (string $sent) {
+    sourceSaying('Hi, I saw your brochure');
+    $conversation = conversationFor();
+
+    app(LeadSourceTracker::class)->attribute($conversation, $sent);
+
+    expect($conversation->fresh()->lead_source_id)->toBeNull();
+})->with([
+    'rewritten' => 'Hello, someone gave me your leaflet',
+    'cut short' => 'Hi, I saw',
+    'part of a longer word' => 'Hi, I saw your brochures',
+]);
+
+it('means the longer sentence when one source\'s sits inside another\'s', function () {
+    sourceSaying('I saw you at the expo');
+    $surat = sourceSaying('I saw you at the expo in Surat');
+    $conversation = conversationFor();
+
+    app(LeadSourceTracker::class)->attribute($conversation, 'Hi, I saw you at the expo in Surat');
+
+    expect($conversation->fresh()->lead_source_id)->toBe($surat->id);
+});
+
+it('never rewrites how a chat began when a later message matches another source', function () {
+    $first = sourceSaying('I saw your doctor brochure');
+    sourceSaying('I found you on Instagram');
     $conversation = conversationFor();
 
     $tracker = app(LeadSourceTracker::class);
-    $tracker->attribute($conversation, 'Hello #FIRST1');
-    $tracker->attribute($conversation->fresh(), 'Actually #SECND2');
+    $tracker->attribute($conversation, 'I saw your doctor brochure');
+    $tracker->attribute($conversation->fresh(), 'Also, I found you on Instagram');
 
     expect($conversation->fresh()->lead_source_id)->toBe($first->id);
 });
 
-it('ignores an inactive source and another organisation\'s code', function () {
-    MarketingLeadSource::factory()->create(['organization_id' => $this->org->id, 'code' => 'OFF123', 'is_active' => false]);
-    $other = Organization::factory()->create();
-    MarketingLeadSource::factory()->create(['organization_id' => $other->id, 'code' => 'THEIRS']);
+it('ignores an inactive source and another organisation\'s sentence', function () {
+    sourceSaying('I saw the old banner', ['is_active' => false]);
+    sourceSaying('I saw their stall today', ['organization_id' => Organization::factory()->create()->id]);
     $conversation = conversationFor();
 
-    app(LeadSourceTracker::class)->attribute($conversation, 'Hi #OFF123 and #THEIRS');
+    app(LeadSourceTracker::class)->attribute($conversation, 'I saw the old banner. I saw their stall today.');
 
     expect($conversation->fresh()->lead_source_id)->toBeNull();
 });
@@ -95,7 +140,7 @@ it('keeps what Meta says about a click-to-WhatsApp ad, and nothing else', functi
 });
 
 it('attributes an inbound webhook message to its source', function () {
-    $source = MarketingLeadSource::factory()->create(['organization_id' => $this->org->id, 'code' => 'POSTR9']);
+    $source = sourceSaying('Hi, I saw your expo poster');
 
     $this->postJson(route('webhooks.whatsapp.handle'), [
         'entry' => [[
@@ -107,7 +152,7 @@ it('attributes an inbound webhook message to its source', function () {
                         'id' => 'wamid.Src1',
                         'timestamp' => time(),
                         'type' => 'text',
-                        'text' => ['body' => 'Hi, can I book? #POSTR9'],
+                        'text' => ['body' => 'Hi, I saw your expo poster. Can I book a demo?'],
                     ]],
                 ],
             ]],
@@ -115,6 +160,27 @@ it('attributes an inbound webhook message to its source', function () {
     ])->assertOk();
 
     expect(MarketingWhatsAppConversation::where('normalized_phone', 'like', '%9822200002')->first()->lead_source_id)->toBe($source->id);
+});
+
+it('still takes in a message on a number tied to no organisation', function () {
+    $this->account->forceFill(['organization_id' => null])->save();
+
+    $this->postJson(route('webhooks.whatsapp.handle'), [
+        'entry' => [[
+            'changes' => [[
+                'value' => [
+                    'metadata' => ['phone_number_id' => '4440001'],
+                    'messages' => [[
+                        'from' => '919822200004',
+                        'id' => 'wamid.NoOrg',
+                        'timestamp' => time(),
+                        'type' => 'text',
+                        'text' => ['body' => 'Hello there'],
+                    ]],
+                ],
+            ]],
+        ]],
+    ])->assertOk()->assertJson(['processed' => 1]);
 });
 
 it('stores the ad referral from an inbound webhook message', function () {
@@ -140,7 +206,7 @@ it('stores the ad referral from an inbound webhook message', function () {
 });
 
 it('gives a lead made from a tagged chat that source', function () {
-    $source = MarketingLeadSource::factory()->create(['organization_id' => $this->org->id, 'code' => 'LEAD11', 'channel' => 'poster']);
+    $source = MarketingLeadSource::factory()->create(['organization_id' => $this->org->id, 'channel' => 'poster']);
     $conversation = conversationFor('919833300001');
     $conversation->forceFill(['lead_source_id' => $source->id])->save();
 
@@ -158,19 +224,44 @@ it('marks a lead from a Meta ad as a WhatsApp ad lead and notes the headline', f
     expect($lead->source)->toBe('whatsapp_ad')->and($lead->followup_notes)->toContain('Free checkup');
 });
 
-it('adds a source with a short code and a link that carries it', function () {
+it('adds a source whose link sends exactly its sentence, with no code', function () {
     $this->actingAs($this->user)
         ->post(route('company.marketing.lead-sources.store'), ['name' => 'Instagram bio', 'channel' => 'instagram', 'prefilled_message' => 'Hi, I saw your page'])
         ->assertSessionHasNoErrors();
 
-    $source = MarketingLeadSource::firstOrFail();
-
-    expect($source->code)->toMatch('/^[A-HJ-NP-Z2-9]{6}$/');
-
     $this->actingAs($this->user)
         ->get(route('company.marketing.lead-sources.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('sources.0.link', 'https://wa.me/919876543210?text='.rawurlencode("Hi, I saw your page #{$source->code}")));
+            ->where('sources.0.link', 'https://wa.me/919876543210?text='.rawurlencode('Hi, I saw your page')));
+});
+
+it('refuses a message that could not say which source a chat came from', function (?string $message) {
+    sourceSaying('Hi, I saw your doctor brochure', ['name' => 'Brochure']);
+
+    $this->actingAs($this->user)
+        ->post(route('company.marketing.lead-sources.store'), ['name' => 'Stall', 'channel' => 'poster', 'prefilled_message' => $message])
+        ->assertSessionHasErrors('prefilled_message');
+
+    expect(MarketingLeadSource::count())->toBe(1);
+})->with([
+    'blank' => '',
+    'a greeting anyone might type' => 'Hi there!',
+    'another source\'s sentence, repunctuated' => 'hi i saw your doctor brochure',
+]);
+
+it('lets a source be saved again with its own sentence, and another organisation use it too', function () {
+    $source = sourceSaying('Hi, I saw your doctor brochure');
+    sourceSaying('Hi, I met your team yesterday', ['organization_id' => Organization::factory()->create()->id]);
+
+    $this->actingAs($this->user)
+        ->put(route('company.marketing.lead-sources.update', $source->id), ['name' => 'Brochure', 'channel' => 'poster', 'prefilled_message' => 'Hi, I saw your doctor brochure'])
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($this->user)
+        ->put(route('company.marketing.lead-sources.update', $source->id), ['name' => 'Brochure', 'channel' => 'poster', 'prefilled_message' => 'Hi, I met your team yesterday'])
+        ->assertSessionHasNoErrors();
+
+    expect($source->fresh()->message_key)->toBe('hi i met your team yesterday');
 });
 
 it('needs the settings permission to change sources, and refuses another organisation\'s number', function () {

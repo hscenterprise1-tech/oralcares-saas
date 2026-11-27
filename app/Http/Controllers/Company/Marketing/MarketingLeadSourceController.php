@@ -9,6 +9,7 @@ use App\Models\MarketingSettings;
 use App\Models\MarketingWhatsAppAccount;
 use App\Services\Marketing\LeadSourceTracker;
 use App\Services\Marketing\MarketingSettingsService;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -64,7 +65,6 @@ class MarketingLeadSourceController extends Controller
                     'id' => $source->id,
                     'name' => $source->name,
                     'channel' => $source->channel,
-                    'code' => $source->code,
                     'whatsapp_account_id' => $source->whatsapp_account_id,
                     'prefilled_message' => $source->prefilled_message,
                     'is_active' => $source->is_active,
@@ -86,13 +86,8 @@ class MarketingLeadSourceController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $orgId = $request->user()->resolveOrganizationId();
-        $validated = $this->validated($request, $orgId);
 
-        MarketingLeadSource::create([
-            ...$validated,
-            'organization_id' => $orgId,
-            'code' => $this->freshCode($orgId),
-        ]);
+        MarketingLeadSource::create([...$this->validated($request, $orgId), 'organization_id' => $orgId]);
 
         return back()->with('success', 'Source added. Share its link and the leads it brings will be tagged.');
     }
@@ -102,7 +97,7 @@ class MarketingLeadSourceController extends Controller
         $orgId = $request->user()->resolveOrganizationId();
 
         $source = MarketingLeadSource::query()->where('organization_id', $orgId)->findOrFail($id);
-        $source->update($this->validated($request, $orgId));
+        $source->update($this->validated($request, $orgId, $source->id));
 
         return back()->with('success', 'Source updated.');
     }
@@ -131,39 +126,53 @@ class MarketingLeadSourceController extends Controller
     }
 
     /**
-     * @return array{name: string, channel: string, whatsapp_account_id: ?int, prefilled_message: ?string, is_active: bool}
+     * @return array{name: string, channel: string, whatsapp_account_id: ?int, prefilled_message: string, is_active: bool}
      */
-    protected function validated(Request $request, int $orgId): array
+    protected function validated(Request $request, int $orgId, ?int $sourceId = null): array
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'channel' => ['required', Rule::in(array_keys(MarketingLeadSource::CHANNELS))],
             'whatsapp_account_id' => ['nullable', Rule::exists('marketing_whatsapp_accounts', 'id')->where('organization_id', $orgId)],
-            'prefilled_message' => ['nullable', 'string', 'max:200'],
+            'prefilled_message' => ['required', 'string', 'max:200', $this->tellsSourcesApart($orgId, $sourceId)],
             'is_active' => ['sometimes', 'boolean'],
+        ], [
+            'prefilled_message.required' => 'Write the message the customer will send. It is how their chat is matched to this source.',
         ]);
 
         return [
             'name' => trim($data['name']),
             'channel' => $data['channel'],
             'whatsapp_account_id' => $data['whatsapp_account_id'] ?? null,
-            'prefilled_message' => filled($data['prefilled_message'] ?? null) ? trim($data['prefilled_message']) : null,
+            'prefilled_message' => trim($data['prefilled_message']),
             'is_active' => $data['is_active'] ?? true,
         ];
     }
 
-    /** A short code people will not misread aloud: no 0/O or 1/I. */
-    protected function freshCode(int $orgId): string
+    /**
+     * The sentence is the only thing that says which source a chat came from, so it
+     * must be long enough not to be typed by chance and belong to one source.
+     */
+    protected function tellsSourcesApart(int $orgId, ?int $sourceId): Closure
     {
-        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        return function (string $attribute, mixed $value, Closure $fail) use ($orgId, $sourceId) {
+            $key = MarketingLeadSource::messageKey((string) $value);
 
-        do {
-            $code = '';
-            for ($i = 0; $i < 6; $i++) {
-                $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+            if (count(array_filter(explode(' ', $key))) < 4) {
+                $fail('Write a full sentence of at least four words that says where they saw you. A short greeting would match anyone who types it.');
+
+                return;
             }
-        } while (MarketingLeadSource::query()->where('organization_id', $orgId)->where('code', $code)->exists());
 
-        return $code;
+            $other = MarketingLeadSource::query()
+                ->where('organization_id', $orgId)
+                ->where('message_key', $key)
+                ->when($sourceId, fn ($query) => $query->whereKeyNot($sourceId))
+                ->first(['id', 'name']);
+
+            if ($other) {
+                $fail("\"{$other->name}\" already uses this message. Change it so the two can be told apart.");
+            }
+        };
     }
 }
