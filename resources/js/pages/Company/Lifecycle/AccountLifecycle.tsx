@@ -1,7 +1,8 @@
 import React from 'react';
 import { Head } from '@inertiajs/react';
-import { ArrowLeft, CheckCircle2, FlaskConical, History, Rocket, Workflow } from 'lucide-react';
+import { CheckCircle2, FlaskConical, History, Rocket, Workflow } from 'lucide-react';
 import {
+  CrmPageHead,
   CrmCard,
   CrmCardIcon,
   CrmPageStat,
@@ -87,51 +88,47 @@ export default function AccountLifecycle({ lifecycle, can }: Props) {
     <LifecycleShell title={organization.name}>
       <Head title={`${organization.name} — OralCares`} />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-0">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Account lifecycle
-          </p>
-          <h1 className="text-[32px] font-bold leading-[1.06] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[38px]">
-            {organization.name}
-          </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+      <CrmPageHead
+        eyebrow="Account lifecycle"
+        title={organization.name}
+        back={{ href: '/company/customer-success/lifecycle', label: 'All accounts' }}
+        meta={
+          <>
             <CrmStatusPill tone={STAGE_TONE[stage] ?? 'neutral'}>{STAGE_LABEL[stage] ?? stage}</CrmStatusPill>
             {accessWindow && <CrmStatusPill tone="neutral">window: {accessWindow.state}</CrmStatusPill>}
             {trial?.provisioning_error && <CrmStatusPill tone="bad">Provisioning failed</CrmStatusPill>}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat
-            icon={Rocket}
-            value={onboarding?.status === 'completed' || ! onboarding ? 'Complete' : (onboarding.current_step ?? '—')}
-            caption="Onboarding"
-          />
-          <CrmPageStat icon={FlaskConical} value={trial?.status ?? 'None'} caption="Trial" />
-          <CrmPageStat
-            icon={Workflow}
-            value={accessWindow?.days_remaining === null || accessWindow === null ? '—' : `${accessWindow.days_remaining}d`}
-            caption="Window remaining"
-          />
-        </div>
-      </div>
-
-      <div className="mb-4 flex flex-wrap gap-2">
-        <CrmButton size="sm" icon={ArrowLeft} href="/company/customer-success/lifecycle">
-          All accounts
-        </CrmButton>
-        {can.viewAccounts && (
-          <CrmButton size="sm" href={`/company/customer-success/accounts/${organization.id}`}>
-            Account 360
-          </CrmButton>
-        )}
-        {can.viewSubscriptions && subscription && (
-          <CrmButton size="sm" href={`/company/customer-success/subscriptions/${subscription.id}`}>
-            Subscription
-          </CrmButton>
-        )}
-      </div>
+          </>
+        }
+        stats={
+          <>
+            <CrmPageStat
+              icon={Rocket}
+              value={onboarding?.status === 'completed' || ! onboarding ? 'Complete' : (onboarding.current_step ?? '—')}
+              caption="Onboarding"
+            />
+            <CrmPageStat icon={FlaskConical} value={trial?.status ?? 'None'} caption="Trial" />
+            <CrmPageStat
+              icon={Workflow}
+              value={accessWindow?.days_remaining === null || accessWindow === null ? '—' : `${accessWindow.days_remaining}d`}
+              caption="Window remaining"
+            />
+          </>
+        }
+        actions={
+          <>
+            {can.viewAccounts && (
+              <CrmButton size="sm" href={`/company/customer-success/accounts/${organization.id}`}>
+                Account 360
+              </CrmButton>
+            )}
+            {can.viewSubscriptions && subscription && (
+              <CrmButton size="sm" href={`/company/customer-success/subscriptions/${subscription.id}`}>
+                Subscription
+              </CrmButton>
+            )}
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <CrmCard className="p-6">

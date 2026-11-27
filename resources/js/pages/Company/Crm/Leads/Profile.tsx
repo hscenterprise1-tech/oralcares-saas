@@ -1,7 +1,6 @@
 import React from 'react';
 import { router, useForm } from '@inertiajs/react';
 import {
-  ArrowLeft,
   Building2,
   IndianRupee,
   MapPin,
@@ -15,7 +14,7 @@ import {
   CrmButton,
   CrmCard,
   CrmFormField,
-  CrmIconButton,
+  CrmBackButton,
   CrmInput,
   CrmSection,
   CrmSelect,
@@ -221,12 +220,7 @@ function ProfileEditor({
           */}
         <header className="sticky top-[64px] z-30 -mx-4 mb-4 border-b sm:top-[68px] border-ovs-crm-border bg-ovs-crm-surface/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
           <div className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-x-4 gap-y-2">
-            <CrmIconButton
-              icon={ArrowLeft}
-              label="Back to the deal"
-              tone="ghost"
-              href={route('company.crm.leads.show', deal.id)}
-            />
+            <CrmBackButton href={route('company.crm.leads.show', deal.id)} label="the deal" />
 
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-[17px] font-semibold text-ovs-crm-text-primary">

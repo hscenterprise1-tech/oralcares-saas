@@ -9,7 +9,7 @@ import {
   CrmStatusPill,
   CrmBadge,
   CrmButton,
-  CrmIconButton,
+  CrmBackButton,
   CrmInput,
   CrmSelect,
   CrmTextarea,
@@ -35,7 +35,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowRight,
   Building2,
   CalendarClock,
@@ -525,23 +524,18 @@ function Masthead({
 
   return (
     <CrmCard as="header" aria-label="Deal summary" className="space-y-3.5 p-5 sm:p-6">
-      <CrmIconButton
-        icon={ArrowLeft}
-        label="Back to deals"
-        tone="ghost"
-        href={route('company.crm.deals.index')}
-        className="mb-2"
-      />
-
       {/* 1 — who, and what it is worth. */}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <div className="min-w-0 flex-1">
-          <h1 className="line-clamp-2 break-words text-[22px] font-semibold leading-tight text-ovs-crm-text-primary sm:text-[26px]">
-            {deal.contact_name || deal.company_name}
-          </h1>
-          {deal.contact_name && (
-            <p className="line-clamp-2 break-words text-[14px] text-ovs-crm-text-secondary">{deal.company_name}</p>
-          )}
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
+          <CrmBackButton href={route('company.crm.deals.index')} label="deals" />
+          <div className="min-w-0 flex-1">
+            <h1 className="line-clamp-2 break-words text-[22px] font-semibold leading-tight text-ovs-crm-text-primary sm:text-[26px]">
+              {deal.contact_name || deal.company_name}
+            </h1>
+            {deal.contact_name && (
+              <p className="line-clamp-2 break-words text-[14px] text-ovs-crm-text-secondary">{deal.company_name}</p>
+            )}
+          </div>
         </div>
 
         <div className="shrink-0 text-right">

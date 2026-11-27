@@ -1,7 +1,8 @@
 import React from 'react';
 import { Head, router } from '@inertiajs/react';
-import { ArrowLeft, CalendarDays, Clock, History, Pencil } from 'lucide-react';
+import { CalendarDays, Clock, History, Pencil } from 'lucide-react';
 import {
+  CrmPageHead,
   CrmCard,
   CrmCardIcon,
   CrmValue,
@@ -134,33 +135,23 @@ export default function AttendanceDetail({ employee, summary, can }: Props) {
     <PeopleShell title={`Attendance · ${employee.name}`}>
       <Head title={`${employee.name} · Attendance`} />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-0">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Attendance · {employee.employee_code}
-          </p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            {employee.name}
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            {employee.designation}
-            {employee.department && <> · {employee.department}</>}
-            {employee.manager && <> · reports to {employee.manager}</>}
-          </p>
-        </div>
+      <CrmPageHead
+        eyebrow={`Attendance · ${employee.employee_code}`}
+        title={employee.name}
+        back={{ href: '/company/people/attendance', label: 'All attendance' }}
+        description={[employee.designation, employee.department, employee.manager && `reports to ${employee.manager}`]
+          .filter(Boolean)
+          .join(' · ')}
+        stats={
+          <>
+            <CrmPageStat icon={Clock} value={summary.counts.present ?? 0} caption="Present" />
+            <CrmPageStat icon={CalendarDays} value={summary.counts.on_leave ?? 0} caption="On leave" />
+            <CrmPageStat icon={History} value={hours(summary.worked_minutes)} caption="Time logged" />
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat icon={Clock} value={summary.counts.present ?? 0} caption="Present" />
-          <CrmPageStat icon={CalendarDays} value={summary.counts.on_leave ?? 0} caption="On leave" />
-          <CrmPageStat icon={History} value={hours(summary.worked_minutes)} caption="Time logged" />
-        </div>
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <CrmButton size="sm" icon={ArrowLeft} href="/company/people/attendance">
-          All attendance
-        </CrmButton>
-
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[12px] text-ovs-crm-text-muted">
             Measured in {summary.timezone}

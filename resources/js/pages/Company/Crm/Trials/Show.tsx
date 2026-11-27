@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowUpRight,
   CalendarPlus,
   CheckCircle2,
@@ -18,7 +17,7 @@ import {
 import {
   CrmShell,
   CrmCard,
-  CrmIconButton,
+  CrmBackButton,
   CrmStatusPill,
   CrmButton,
   CrmDataState,
@@ -184,12 +183,7 @@ function HeaderZone({
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           {/* Beside the title, matching the deal pages. */}
-          <CrmIconButton
-            icon={ArrowLeft}
-            label="Back to trials"
-            tone="ghost"
-            href={route('company.crm.trials.index')}
-          />
+          <CrmBackButton href={route('company.crm.trials.index')} label="trials" />
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

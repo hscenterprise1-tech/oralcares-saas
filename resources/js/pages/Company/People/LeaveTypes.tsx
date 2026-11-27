@@ -1,7 +1,8 @@
 import React from 'react';
 import { Head, router } from '@inertiajs/react';
-import { ArrowLeft, Plus, Tags } from 'lucide-react';
+import { Plus, Tags } from 'lucide-react';
 import {
+  CrmPageHead,
   CrmCard,
   CrmPageStat,
   CrmStatusPill,
@@ -109,35 +110,25 @@ export default function LeaveTypes({ types, can }: Props) {
     <PeopleShell title="Leave types">
       <Head title="Leave types — OralCares" />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            People · Leave
-          </p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Leave types
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            What this company offers. Nothing is assumed on your behalf.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat icon={Tags} value={types.length} caption="Types defined" />
-          <CrmPageStat icon={Tags} value={types.filter((type) => type.is_active).length} caption="Active" />
-        </div>
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <CrmButton size="sm" icon={ArrowLeft} href="/company/people/leave">
-          Leave
-        </CrmButton>
-        {can.manage && (
-          <CrmButton tone="primary" icon={Plus} onClick={openCreate}>
-            Add leave type
-          </CrmButton>
-        )}
-      </div>
+      <CrmPageHead
+        eyebrow="People · Leave"
+        title="Leave types"
+        back={{ href: '/company/people/leave', label: 'Leave' }}
+        description="What this company offers. Nothing is assumed on your behalf."
+        stats={
+          <>
+            <CrmPageStat icon={Tags} value={types.length} caption="Types defined" />
+            <CrmPageStat icon={Tags} value={types.filter((type) => type.is_active).length} caption="Active" />
+          </>
+        }
+        actions={
+          can.manage ? (
+            <CrmButton tone="primary" icon={Plus} onClick={openCreate}>
+              Add leave type
+            </CrmButton>
+          ) : undefined
+        }
+      />
 
       {types.length === 0 ? (
         <CrmDataState

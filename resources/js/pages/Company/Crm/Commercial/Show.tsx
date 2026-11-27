@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowUpRight,
   Check,
   Download,
@@ -20,7 +19,7 @@ import {
   CrmCard,
   CrmStatusPill,
   CrmButton,
-  CrmIconButton,
+  CrmBackButton,
   CrmValue,
   inr,
 } from '@/pages/Company/design';
@@ -109,15 +108,9 @@ export default function CommercialShow({
         <div className="space-y-5">
           {/* ── Header ─────────────────────────────────────────────────── */}
           <CrmCard as="header" aria-label="Quotation summary" step={0} className="p-5 sm:p-6">
-            <CrmIconButton
-              icon={ArrowLeft}
-              label="Back to commercials"
-              tone="ghost"
-              href={route('company.crm.quotations.index')}
-              className="mb-2"
-            />
-
             <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+              <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+              <CrmBackButton href={route('company.crm.quotations.index')} label="commercials" />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <h1 className="truncate text-xl font-semibold text-ovs-crm-text-primary sm:text-2xl">
@@ -158,6 +151,7 @@ export default function CommercialShow({
                 <div className="mt-3">
                   <CrmValue value={inr(quotation.grandTotal)} size="minor" />
                 </div>
+              </div>
               </div>
 
               <div className="flex shrink-0 flex-col gap-2 lg:items-end">

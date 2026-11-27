@@ -28,6 +28,8 @@ export interface CrmSectionProps {
   icon?: LucideIcon;
   /** Subject hue: tints the icon disc, and should match the data below. */
   hue?: string;
+  /** Washes the card in that hue as well, for sections that are otherwise plain white. */
+  frost?: boolean;
   /** Right-aligned controls in the section header. */
   actions?: React.ReactNode;
   /** Renders the black circular arrow at the far right. */
@@ -47,6 +49,7 @@ export function CrmSection({
   description,
   icon,
   hue,
+  frost = false,
   actions,
   href,
   openLabel,
@@ -59,7 +62,7 @@ export function CrmSection({
   const hasHeader = Boolean(title || actions || href);
 
   return (
-    <CrmCard step={step} className={cn('overflow-hidden', flush && '!p-0', className)}>
+    <CrmCard step={step} frostHue={frost ? hue : undefined} className={cn('overflow-hidden', flush && '!p-0', className)}>
       {hasHeader && (
         <div className={cn('flex flex-wrap items-start gap-3', flush ? 'px-5 pb-4 pt-5' : 'mb-5')}>
           <div className="min-w-0 flex-1">
@@ -111,11 +114,35 @@ export function CrmSection({
  */
 const STAT_HUES = ['#2F6BE4', '#2FA96B', '#7C6FE0', '#E0A02E', '#EF5B39', '#2AA79B'];
 
+/**
+ * The one "go back" control: a round arrow that stands beside a title.
+ *
+ * `CrmPageHead` draws it from its `back` prop. Record pages that build their own
+ * header card use it directly, so every drill-down page leaves the same way.
+ */
+export function CrmBackButton({ href, label, className }: { href: string; label: string; className?: string }) {
+  return (
+    <Link
+      href={href}
+      aria-label={`Back to ${label}`}
+      title={`Back to ${label}`}
+      className={cn(
+        'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ovs-crm-border bg-white text-ovs-crm-text-primary shadow-ovs-crmPanel',
+        'transition-colors hover:bg-ovs-crm-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30 sm:h-11 sm:w-11',
+        className
+      )}
+    >
+      <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+    </Link>
+  );
+}
+
 export function CrmPageHead({
   eyebrow,
   title,
   back,
   description,
+  meta,
   stats,
   actions,
   className,
@@ -140,6 +167,8 @@ export function CrmPageHead({
    * 42px title ends up pushing the page sideways on a tablet.
    */
   description?: string;
+  /** Status pills and the like, under the title of a record page. */
+  meta?: React.ReactNode;
   /** Inline figures beside the title, right-aligned. */
   stats?: React.ReactNode;
   /** Controls at the far right — usually the page's one primary action. */
@@ -183,18 +212,11 @@ export function CrmPageHead({
           * the title's first line (the eyebrow, when there is one, sits above).
           */}
         {back && (
-          <Link
+          <CrmBackButton
             href={back.href}
-            aria-label={`Back to ${back.label}`}
-            title={`Back to ${back.label}`}
-            className={cn(
-              'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ovs-crm-border bg-white text-ovs-crm-text-primary shadow-ovs-crmPanel',
-              'transition-colors hover:bg-ovs-crm-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30 sm:h-11 sm:w-11',
-              eyebrow ? 'mt-[14px] sm:mt-[17px] lg:mt-[22px]' : 'mt-0 lg:mt-0.5'
-            )}
-          >
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-          </Link>
+            label={back.label}
+            className={eyebrow ? 'mt-[14px] sm:mt-[17px] lg:mt-[22px]' : 'mt-0 lg:mt-0.5'}
+          />
         )}
 
         <div className="min-w-0 flex-1">
@@ -214,6 +236,7 @@ export function CrmPageHead({
         {description && (
           <p className="mt-1.5 max-w-[62ch] text-[13px] text-ovs-crm-text-secondary">{description}</p>
         )}
+        {meta && <div className="mt-2 flex flex-wrap items-center gap-2">{meta}</div>}
         </div>
       </div>
 

@@ -1,6 +1,5 @@
 import React from 'react';
-import { Link } from '@inertiajs/react';
-import { ArrowLeft, BellRing, CheckCircle2, Mail, MessageCircle, MoonStar } from 'lucide-react';
+import { BellRing, CheckCircle2, Mail, MessageCircle, MoonStar } from 'lucide-react';
 import {
   CompanyShell,
   CrmButton,
@@ -136,15 +135,7 @@ export default function NotificationPreferences() {
         eyebrow="Account"
         title="Notification preferences"
         description="Choose how you are told, what you are told about, and when to stay quiet."
-        actions={
-          <Link
-            href={route('notifications.index')}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-ovs-crm-border bg-white px-4 text-[13px] font-semibold text-ovs-crm-text-primary hover:bg-ovs-crm-surface-inset"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            Notifications
-          </Link>
-        }
+        back={{ href: route('notifications.index'), label: 'Notifications' }}
       />
 
       <div className={cn('grid gap-5 pb-4 lg:grid-cols-2', loading && 'opacity-60')} aria-busy={loading}>

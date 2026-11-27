@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { ArrowLeft, History, Plus, Wallet } from 'lucide-react';
+import { History, Plus, Wallet } from 'lucide-react';
 import {
   CrmPageHead,
   CrmPageStat,
@@ -104,6 +104,7 @@ export default function CompensationHistory({ employee, history, components, can
       <CrmPageHead
         eyebrow={`Compensation · ${employee.employee_code}`}
         title={employee.name}
+        back={{ href: `/company/people/employees/${employee.id}`, label: 'Employee' }}
         stats={
           <>
             <CrmPageStat icon={Wallet} value={current ? money(current.base_salary) : '—'} caption="Base salary" />
@@ -111,16 +112,11 @@ export default function CompensationHistory({ employee, history, components, can
           </>
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <CrmButton size="sm" icon={ArrowLeft} href={`/company/people/employees/${employee.id}`}>
-              Employee
+          can.manage ? (
+            <CrmButton tone="primary" icon={Plus} onClick={() => setForm({ ...form, open: true })}>
+              Record change
             </CrmButton>
-            {can.manage && (
-              <CrmButton tone="primary" icon={Plus} onClick={() => setForm({ ...form, open: true })}>
-                Record change
-              </CrmButton>
-            )}
-          </div>
+          ) : undefined
         }
       />
 

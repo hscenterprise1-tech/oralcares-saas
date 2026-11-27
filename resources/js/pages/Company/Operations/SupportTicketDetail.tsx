@@ -1,7 +1,8 @@
 import React from 'react';
 import { Head, router } from '@inertiajs/react';
-import { ArrowLeft, Building2, Clock, MessageSquare, Timer, User } from 'lucide-react';
+import { Building2, Clock, MessageSquare, Timer, User } from 'lucide-react';
 import {
+  CrmPageHead,
   CrmCard,
   CrmPageStat,
   CrmStatusPill,
@@ -110,37 +111,29 @@ export default function SupportTicketDetail({ ticket, events, allowedNext, agent
     <CustomerSuccessShell title={ticket.reference}>
       <Head title={`${ticket.reference} — OralCares`} />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-0">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Support · {ticket.reference}
-          </p>
-          <h1 className="text-[30px] font-bold leading-[1.08] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[36px]">
-            {ticket.subject}
-          </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+      <CrmPageHead
+        eyebrow={`Support · ${ticket.reference}`}
+        title={ticket.subject}
+        back={{ href: '/company/support', label: 'All tickets' }}
+        meta={
+          <>
             <CrmStatusPill tone={STATUS_TONE[ticket.status] ?? 'neutral'}>{ticket.status_label}</CrmStatusPill>
             <CrmStatusPill tone={PRIORITY_TONE[ticket.priority] ?? 'neutral'}>{ticket.priority_label}</CrmStatusPill>
             {ticket.breached_resolution === true && <CrmStatusPill tone="bad">Past due</CrmStatusPill>}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat icon={Building2} value={ticket.organization ?? '—'} caption="Account" />
-          <CrmPageStat icon={User} value={ticket.assignee ?? 'Unassigned'} caption="Owner" />
-          <CrmPageStat
-            icon={Timer}
-            value={ticket.resolution_due_at ?? 'No target'}
-            caption="Resolution due"
-          />
-        </div>
-      </div>
-
-      <div className="mb-4">
-        <CrmButton size="sm" icon={ArrowLeft} href="/company/support">
-          All tickets
-        </CrmButton>
-      </div>
+          </>
+        }
+        stats={
+          <>
+            <CrmPageStat icon={Building2} value={ticket.organization ?? '—'} caption="Account" />
+            <CrmPageStat icon={User} value={ticket.assignee ?? 'Unassigned'} caption="Owner" />
+            <CrmPageStat
+              icon={Timer}
+              value={ticket.resolution_due_at ?? 'No target'}
+              caption="Resolution due"
+            />
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-4">
