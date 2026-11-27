@@ -18,6 +18,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -259,6 +260,9 @@ class MarketingWhatsAppConversationController extends Controller
             'messages' => $messages,
             'activeLead' => $activeLead,
             'currentUserId' => $user?->id,
+            'currentUserName' => $user?->name,
+            /* Replies shared with the whole team change what every rep sends, so they need the settings permission. */
+            'canShareQuickReplies' => Gate::allows('manage-marketing-settings'),
             'isMasterAdmin' => $user?->isMasterAdmin() ?? false,
             'assignableUsers' => $user?->isMasterAdmin()
                 ? User::where('organization_id', $orgId)->orderBy('name')->get(['id', 'name'])

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Head, Link, useForm, router } from '@inertiajs/react';
 import { cn } from '@/lib/utils';
 import { MarketingShell } from '../components/MarketingShell';
+import { QuickReplies } from './QuickReplies';
 import {
   CrmPageHead,
   CrmPageStat,
@@ -181,6 +182,8 @@ interface IndexProps {
   messages: PaginatedMessages | null;
   activeLead: CrmLead | null;
   currentUserId: number | null;
+  currentUserName?: string | null;
+  canShareQuickReplies?: boolean;
   isMasterAdmin: boolean;
   assignableUsers: AssignedUser[];
   stats: ConversationStats;
@@ -209,6 +212,8 @@ export default function ConversationsWorkspace({
   messages,
   activeLead,
   currentUserId,
+  currentUserName,
+  canShareQuickReplies = false,
   isMasterAdmin,
   assignableUsers,
   stats,
@@ -473,7 +478,7 @@ export default function ConversationsWorkspace({
           flush
           title="Threads"
           description={`${conversations.total} conversation${conversations.total === 1 ? '' : 's'}`}
-          className="lg:col-span-4"
+          className="lg:col-span-4 xl:col-span-4"
         >
           <CrmFilterBar
             className="mb-3"
@@ -628,7 +633,7 @@ export default function ConversationsWorkspace({
         </CrmSection>
 
         {/* ═══ The conversation ═════════════════════════════════════════ */}
-        <div className="lg:col-span-8">
+        <div className="lg:col-span-8 xl:col-span-5">
           {activeConversation ? (
             <CrmCard step={1} className="flex h-[calc(100vh-240px)] flex-col !p-0">
               {/* Who, and who owns them */}
@@ -870,6 +875,14 @@ export default function ConversationsWorkspace({
                   disabled={complianceBlocked}
                   onClick={() => attachInput.current?.click()}
                 />
+                <QuickReplies
+                  contactName={activeConversation.contact?.name}
+                  repName={currentUserName}
+                  message={replyForm.data.message}
+                  canShare={canShareQuickReplies}
+                  disabled={complianceBlocked}
+                  onPick={(text) => replyForm.setData('message', text)}
+                />
                 <div className="min-w-0 flex-1">
                   {replyForm.data.attachment && (
                     <p className="mb-1 flex items-center gap-2 truncate text-[11.5px] text-ovs-crm-text-muted">
@@ -924,6 +937,112 @@ export default function ConversationsWorkspace({
             </CrmCard>
           )}
         </div>
+
+        {/*
+          * Who this is, beside the thread. Every competitor's inbox puts the
+          * contact next to the chat — the reply is written knowing whether they
+          * are a lead, which campaign reached them and who owns the thread — and
+          * here that meant leaving for three other pages. Everything shown is
+          * already on the conversation; it only wanted a place to be read.
+          * Hidden below xl, where the thread needs the width.
+          */}
+        {activeConversation && (
+          <aside className="hidden xl:col-span-3 xl:block" aria-label="About this contact">
+            <CrmCard step={2} className="flex h-[calc(100vh-240px)] flex-col gap-5 overflow-y-auto">
+              <div className="flex flex-col items-center text-center">
+                <CrmAvatar name={activeConversation.contact?.name || activeConversation.phone} size="lg" />
+                <h3 className="mt-3 text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
+                  {activeConversation.contact?.name || 'Unknown contact'}
+                </h3>
+                <p className="text-[12px] tabular-nums text-ovs-crm-text-muted">{activeConversation.phone}</p>
+                {activeConversation.contact && (
+                  <span
+                    className={cn(
+                      'mt-2 rounded-full px-2.5 py-1 text-[11px] font-semibold',
+                      activeConversation.contact.marketing_status === 'active'
+                        ? 'bg-[#E3F5EA] text-[#1F7A4C]'
+                        : 'bg-[#FDE8E4] text-[#B23A25]'
+                    )}
+                  >
+                    {activeConversation.contact.marketing_status === 'active'
+                      ? 'Can be messaged'
+                      : activeConversation.contact.marketing_status === 'opted_out'
+                        ? 'Opted out'
+                        : 'Suppressed'}
+                  </span>
+                )}
+              </div>
+
+              <dl className="space-y-3 text-[12.5px]">
+                {[
+                  { label: 'Organisation', value: activeConversation.contact?.organization },
+                  { label: 'City', value: activeConversation.contact?.city },
+                  { label: 'Owner', value: activeConversation.assigned_user?.name ?? 'Unclaimed' },
+                  { label: 'Line', value: activeConversation.whatsapp_account?.display_name },
+                ].map((row) => (
+                  <div key={row.label} className="flex items-baseline justify-between gap-3 border-b border-ovs-crm-border-soft pb-2.5 last:border-0">
+                    <dt className="shrink-0 text-ovs-crm-text-muted">{row.label}</dt>
+                    <dd className="min-w-0 truncate text-right font-medium text-ovs-crm-text-primary">{row.value || '—'}</dd>
+                  </div>
+                ))}
+              </dl>
+
+              {activeConversation.contact && activeConversation.contact.tags.length > 0 && (
+                <div>
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Tags</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeConversation.contact.tags.map((tag) => (
+                      <span key={tag.id} className="rounded-full bg-ovs-crm-surface-inset px-2.5 py-1 text-[11.5px] text-ovs-crm-text-secondary">
+                        {tag.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-[18px] bg-ovs-crm-surface-inset p-3.5">
+                <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">In the CRM</p>
+                {activeLead ? (
+                  <>
+                    <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{activeLead.company_name}</p>
+                    <p className="text-[11.5px] capitalize text-ovs-crm-text-secondary">
+                      {String(activeLead.status).replace(/_/g, ' ')} · {activeLead.priority} priority
+                    </p>
+                    <Link
+                      href={`/company/crm/leads/${activeLead.id}`}
+                      className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-ovs-crm-text-primary hover:underline"
+                    >
+                      Open the deal <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </Link>
+                  </>
+                ) : (
+                  <p className="text-[12px] leading-relaxed text-ovs-crm-text-muted">
+                    Not a lead yet. Use "Create lead" above when they show interest.
+                  </p>
+                )}
+              </div>
+
+              {activeConversation.campaign_context && (
+                <div className="rounded-[18px] bg-ovs-crm-surface-inset p-3.5">
+                  <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Came from</p>
+                  <Link
+                    href={`/company/marketing/campaigns/${activeConversation.campaign_context.id}`}
+                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ovs-crm-text-primary hover:underline"
+                  >
+                    <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
+                    {activeConversation.campaign_context.name}
+                  </Link>
+                </div>
+              )}
+
+              {activeConversation.contact && (
+                <CrmButton className="mt-auto" href={`/company/marketing/contacts/${activeConversation.contact.id}`}>
+                  Open the contact
+                </CrmButton>
+              )}
+            </CrmCard>
+          </aside>
+        )}
       </div>
 
       {/* ═══ Create a lead ══════════════════════════════════════════════ */}
