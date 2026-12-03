@@ -6,17 +6,25 @@ import {
   Edit3,
   ExternalLink,
   GitMerge,
+  Globe,
+  Mail,
   MapPin,
   MessageSquare,
   Phone,
   Route,
   ShieldAlert,
+  UserRound,
 } from 'lucide-react';
+import { INTEREST_STAGES } from './ContactFilters';
 import { MarketingShell } from '../components/MarketingShell';
 import {
   CrmPageHead,
   CrmCard,
-  CrmCardIcon,
+  CrmChip,
+  CrmEmpty,
+  CrmFacts,
+  CrmItem,
+  CrmNotice,
   CrmSection,
   CrmStatusPill,
   CrmButton,
@@ -67,6 +75,8 @@ interface ShowProps {
   stats: ContactStats;
   /** For the edit modal's tag picker — the organisation's full tag list. */
   tags: MarketingTag[];
+  /** This contact's own chat, when they have one. */
+  conversationId?: number | null;
 }
 
 const formatDate = (iso: string) => {
@@ -98,6 +108,7 @@ export default function ContactShow({
   activities = [],
   stats = { campaigns: 0, replies: 0, last_contacted_at: null },
   tags = [],
+  conversationId = null,
 }: ShowProps) {
   const reachable = contact.marketing_status === 'active' || contact.marketing_status === 'subscribed';
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -139,6 +150,15 @@ export default function ContactShow({
         : 'Not recorded',
     },
     { icon: MessageSquare, label: 'Last messaged', value: stats.last_contacted_at ? formatDate(stats.last_contacted_at) : 'Never' },
+    /* The rest only appear once known; the six above are always there so the grid keeps its shape. */
+    ...[
+      { icon: Mail, label: 'Email', value: contact.email },
+      { icon: UserRound, label: 'Role', value: contact.designation },
+      { icon: Building2, label: 'Type', value: contact.contact_type },
+      { icon: Globe, label: 'Website', value: contact.website },
+      { icon: MapPin, label: 'Address', value: [contact.address, contact.area, contact.city, contact.state, contact.pincode].filter(Boolean).join(', ') },
+      { icon: Route, label: 'Source', value: contact.source },
+    ].filter((fact) => fact.value),
   ];
 
   return (
@@ -203,10 +223,11 @@ export default function ContactShow({
         />
         <ul className="mt-3 space-y-2">
           {mergeCandidates.map((candidate) => (
-            <li key={candidate.id} className="flex items-center justify-between gap-3 rounded-[14px] bg-ovs-crm-surface-inset px-3 py-2">
-              <span className="min-w-0 text-[13px] text-ovs-crm-text-primary">
-                <span className="block truncate font-medium">{candidate.name}</span>
-                <span className="block truncate text-[11.5px] text-ovs-crm-text-muted">
+            <li key={candidate.id} className="crm-row flex items-center gap-3 rounded-[18px] p-2.5">
+              <CrmAvatar name={candidate.name} size="md" />
+              <span className="min-w-0 flex-1 text-[13px] text-ovs-crm-text-primary">
+                <span className="block truncate font-semibold">{candidate.name}</span>
+                <span className="block truncate text-[12px] text-ovs-crm-text-secondary">
                   {[candidate.phone, candidate.organization].filter(Boolean).join(' · ')}
                 </span>
               </span>
@@ -232,26 +253,43 @@ export default function ContactShow({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <CrmCard step={0} className="lg:col-span-7">
-          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+          <div className="crm-row mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[20px] p-3.5">
             <div className="flex min-w-0 items-center gap-3">
-              <CrmAvatar name={contact.name} size="md" />
+              <CrmAvatar name={contact.name} size="lg" />
               <div className="min-w-0">
-                <h2 className="truncate text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
+                <h2 className="truncate text-[17px] font-semibold tracking-[-0.015em] text-ovs-crm-text-primary">
                   {contact.name}
                 </h2>
-                <p className="truncate text-[11.5px] tabular-nums text-ovs-crm-text-muted">
-                  {contact.phone}
-                </p>
+                {contact.organization && contact.organization !== contact.name && (
+                  <p className="truncate text-[11.5px] text-ovs-crm-text-muted">{contact.organization}</p>
+                )}
               </div>
             </div>
-            <CrmStatusPill tone={reachable ? 'good' : 'bad'}>
-              {reachable
-                ? 'Reachable'
-                : contact.marketing_status === 'opted_out'
-                  ? 'Opted out'
-                  : 'Suppressed'}
-            </CrmStatusPill>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {contact.interest_status && contact.interest_status !== 'new' && (
+                <CrmStatusPill
+                  tone={contact.interest_status === 'not_interested' ? 'bad' : contact.interest_status === 'contacted' ? 'neutral' : 'good'}
+                  className="!bg-white"
+                >
+                  {INTEREST_STAGES.find((s) => s.key === contact.interest_status)?.label}
+                </CrmStatusPill>
+              )}
+              <CrmStatusPill tone={reachable ? 'good' : 'bad'} className="!bg-white">
+                {reachable
+                  ? 'Reachable'
+                  : contact.marketing_status === 'opted_out'
+                    ? 'Opted out'
+                    : 'Suppressed'}
+              </CrmStatusPill>
+            </div>
           </div>
+
+          {contact.notes && (
+            <div className="mb-3 rounded-[16px] border border-ovs-crm-border bg-white/60 px-3.5 py-3 text-[12.5px] leading-[19px] text-ovs-crm-text-secondary">
+              <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">Notes</span>
+              {contact.notes}
+            </div>
+          )}
 
           {/*
             * Why they cannot be messaged, when that is the case. A status pill
@@ -259,69 +297,49 @@ export default function ContactShow({
             * for the why in another screen.
             */}
           {!reachable && (
-            <div className="mb-5 flex items-start gap-3 rounded-[18px] bg-ovs-crm-danger-soft p-3.5">
-              <ShieldAlert
-                className="mt-0.5 h-4 w-4 shrink-0 text-ovs-crm-danger-text"
-                aria-hidden="true"
-              />
-              <div className="min-w-0">
-                <p className="text-[12px] font-medium text-ovs-crm-danger-text">
-                  No campaign or automation will reach this contact
-                </p>
-                <p className="mt-0.5 text-[11.5px] leading-relaxed text-ovs-crm-danger-text/80">
-                  {contact.suppression_reason
-                    ? contact.suppression_reason
-                    : contact.marketing_status === 'opted_out'
-                      ? 'They asked not to be contacted.'
-                      : 'No reason was recorded.'}
-                </p>
-              </div>
-            </div>
+            <CrmNotice tone="bad" icon={ShieldAlert} className="mb-3" title="No campaign or automation will reach this contact">
+              {contact.suppression_reason
+                ? contact.suppression_reason
+                : contact.marketing_status === 'opted_out'
+                  ? 'They asked not to be contacted.'
+                  : 'No reason was recorded.'}
+            </CrmNotice>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {facts.map((fact) => (
-              <div key={fact.label} className="rounded-[18px] bg-ovs-crm-surface-inset p-3">
-                <p className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                  <fact.icon className="h-3 w-3" aria-hidden="true" />
-                  {fact.label}
-                </p>
-                <p className={`truncate text-[13px] ${fact.value ? 'text-ovs-crm-text-primary' : 'text-ovs-crm-text-muted'}`}>
-                  {fact.value || '—'}
-                </p>
-              </div>
-            ))}
-          </div>
+          <CrmFacts
+            className="!grid-cols-1 sm:!grid-cols-2"
+            items={facts.map((fact) => ({
+              label: fact.label,
+              value: fact.value ? <span className="break-words">{fact.value}</span> : <span className="font-normal text-ovs-crm-text-muted">—</span>,
+              icon: fact.icon,
+            }))}
+          />
 
           {/* Three headline numbers, each in its own colour, so the page opens on what happened rather than on form fields. */}
-          <div className="mt-3 grid grid-cols-3 gap-3">
-            {[
+          <CrmFacts
+            className="mt-2.5 !grid-cols-3"
+            items={[
               { label: 'Campaigns received', value: stats.campaigns, hue: '#2F6BE4' },
               { label: 'Replied', value: stats.replies, hue: '#2FA96B' },
-              { label: 'Reply rate', value: stats.campaigns > 0 ? `${Math.round((stats.replies / stats.campaigns) * 100)}%` : '—', hue: '#E0B21E' },
-            ].map((tile) => (
-              <div key={tile.label} className="rounded-[18px] p-3" style={{ backgroundColor: `${tile.hue}14` }}>
-                <p className="text-[22px] font-semibold leading-none tracking-[-0.02em] tabular-nums" style={{ color: tile.hue }}>
-                  {tile.value}
-                </p>
-                <p className="mt-1.5 text-[11.5px] leading-tight text-ovs-crm-text-secondary">{tile.label}</p>
-              </div>
-            ))}
-          </div>
+              {
+                label: 'Reply rate',
+                value: stats.campaigns > 0 ? Math.round((stats.replies / stats.campaigns) * 100) : '—',
+                hint: stats.campaigns > 0 ? 'per cent' : undefined,
+                hue: '#E0932E',
+              },
+            ]}
+          />
 
           {contact.tags.length > 0 && (
-            <div className="mt-4 border-t border-ovs-crm-border pt-4">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+            <div className="mt-4">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">
                 Tags
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {contact.tags.map((tag) => (
-                  <span
-                    key={tag.id}
-                    className="rounded-full bg-ovs-crm-surface-inset px-2.5 py-1 text-[11.5px] text-ovs-crm-text-secondary"
-                  >
+                  <CrmChip key={tag.id} dot>
                     {tag.name}
-                  </span>
+                  </CrmChip>
                 ))}
               </div>
             </div>
@@ -329,61 +347,55 @@ export default function ContactShow({
         </CrmCard>
 
         <div className="grid grid-cols-1 gap-4 lg:col-span-5">
-          <CrmCard step={1} tone={contact.crm_lead_id ? 'ink' : 'white'}>
-            <div className="mb-4 flex items-start justify-between gap-4">
-              <div>
-                <p
-                  className={
-                    contact.crm_lead_id
-                      ? 'mb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-white/45'
-                      : 'mb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted'
-                  }
-                >
-                  In the CRM
-                </p>
-                <h2
-                  className={
-                    contact.crm_lead_id
-                      ? 'text-[15px] font-semibold tracking-[-0.01em] text-white'
-                      : 'text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary'
-                  }
-                >
-                  {contact.crm_lead_id ? 'Already a lead' : 'Not yet a lead'}
-                </h2>
-              </div>
-              <CrmCardIcon
+          {contact.crm_lead_id ? (
+            <section className="crm-hero crm-rise rounded-[26px] p-5">
+              <span className="inline-block rounded-full bg-black/20 px-3 py-1.5 text-[11.5px] font-semibold backdrop-blur">In the CRM</span>
+              <h2 className="mt-4 text-[30px] font-light leading-[1.1] tracking-[-0.04em] [text-shadow:0_1px_10px_rgba(25,12,60,.35)]">Already a lead</h2>
+              <p className="mt-2 text-[13px] leading-[19px] [text-shadow:0_1px_8px_rgba(25,12,60,.35)]">
+                Marketing has handed this person over — a rep owns them now.
+              </p>
+            </section>
+          ) : (
+            <CrmCard step={1} plain className="!p-3">
+              <CrmEmpty
+                compact
                 icon={ExternalLink}
-                hue={contact.crm_lead_id ? '#2FA96B' : '#C9CDD6'}
-                onDark={!!contact.crm_lead_id}
+                title="Not yet a lead"
+                description="A lead is created automatically when this contact replies with interest, or by hand from their conversation."
+                action={
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                  <CrmButton
+                    tone="primary"
+                    icon={MessageSquare}
+                    href={conversationId ? `/company/marketing/conversations?conversation_id=${conversationId}` : '/company/marketing/conversations'}
+                  >
+                    {conversationId ? 'Open their chat' : 'Open conversations'}
+                  </CrmButton>
+                  {conversationId && (
+                    <CrmButton
+                      icon={ExternalLink}
+                      onClick={() =>
+                        router.post(`/company/marketing/conversations/${conversationId}/create-lead`, {
+                          company_name: contact.organization || contact.name,
+                          contact_name: contact.name,
+                          email: contact.email || '',
+                        })
+                      }
+                    >
+                      Make a lead now
+                    </CrmButton>
+                  )}
+                  </div>
+                }
               />
-            </div>
-
-            <p
-              className={
-                contact.crm_lead_id
-                  ? 'text-[13px] leading-relaxed text-white/60'
-                  : 'text-[13px] leading-relaxed text-ovs-crm-text-muted'
-              }
-            >
-              {contact.crm_lead_id
-                ? 'Marketing has handed this person over — a rep owns them now.'
-                : 'A lead is created automatically when this contact replies with interest, or by hand from their conversation.'}
-            </p>
-
-            {!contact.crm_lead_id && (
-              <CrmButton
-                icon={MessageSquare}
-                className="mt-4"
-                href="/company/marketing/conversations"
-              >
-                Open conversations
-              </CrmButton>
-            )}
-          </CrmCard>
+            </CrmCard>
+          )}
 
           <CrmSection
             step={2}
             title="History"
+            icon={Route}
+            hue="#2F6BE4"
             description="Campaigns sent, replies and opt-out changes"
             actions={
               <Link
@@ -395,28 +407,20 @@ export default function ContactShow({
             }
           >
             {activities.length === 0 ? (
-              <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">
-                Nothing logged yet.
-              </p>
+              <CrmEmpty compact icon={MessageSquare} title="Nothing logged yet" description="Campaigns, replies and opt-out changes appear here." />
             ) : (
-              <ol className="relative ml-1.5 space-y-4 border-l border-ovs-crm-border pl-5">
+              <ol className="space-y-2">
                 {activities.map((activity) => (
-                  <li key={activity.id} className="relative">
-                    <span
-                      className="absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-white"
-                      style={{ backgroundColor: EVENT_HUE[activity.type] ?? '#8C9BB5' }}
-                      aria-hidden="true"
-                    />
-                    <p className="text-[13px] font-medium text-ovs-crm-text-primary">{activity.title}</p>
-                    {activity.description && (
-                      <p className="mt-0.5 text-[11.5px] leading-relaxed text-ovs-crm-text-secondary">
-                        {activity.description}
-                      </p>
-                    )}
-                    <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
-                      {[activity.user, formatDateTime(activity.timestamp)].filter(Boolean).join(' · ')}
-                    </p>
-                  </li>
+                  <CrmItem
+                    key={activity.id}
+                    as="li"
+                    compact
+                    icon={MessageSquare}
+                    hue={EVENT_HUE[activity.type] ?? '#8C9BB5'}
+                    kicker={[activity.user, formatDateTime(activity.timestamp)].filter(Boolean).join(' · ')}
+                    title={activity.title}
+                    meta={activity.description || undefined}
+                  />
                 ))}
               </ol>
             )}

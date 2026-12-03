@@ -1,18 +1,19 @@
 import React from 'react';
-import { Link, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   CrmPageHead,
-  CrmCard,
-  CrmCardIcon,
   CrmSection,
-  CrmValue,
+  CrmEmpty,
+  CrmItem,
+  CrmTile,
   CrmStatusPill,
   CrmButton,
   CrmAvatar,
   useCrmConfirm,
 } from '@/pages/Company/design';
-import { ArrowRight, BarChart3, Copy, Edit3, Target, Trash2 } from 'lucide-react';
+import { ArrowRight, BarChart3, Copy, Edit3, Target, Trash2, Users } from 'lucide-react';
 import { describeRules, segmentContactsUrl } from './rules';
 import type { CampaignUsage, SegmentDetail, SegmentPreviewContact } from './types';
 
@@ -47,6 +48,7 @@ const humanizeStatus = (status: string) => status.charAt(0).toUpperCase() + stat
 
 export default function AudienceShow({ audience, campaigns, preview }: ShowProps) {
   const { confirm, dialog: confirmDialog } = useCrmConfirm();
+  const mayManage = usePermissions().hasPermission('manage-marketing-contacts');
 
   const handleDuplicate = () => {
     confirm({
@@ -91,107 +93,99 @@ export default function AudienceShow({ audience, campaigns, preview }: ShowProps
             >
               Performance
             </CrmButton>
-            <CrmButton icon={Copy} onClick={handleDuplicate}>
-              Duplicate
-            </CrmButton>
-            <CrmButton icon={Trash2} onClick={handleDelete}>
-              Delete
-            </CrmButton>
-            <CrmButton tone="primary" icon={Edit3} href={`/company/marketing/audiences/${audience.id}/edit`}>
-              Edit rules
-            </CrmButton>
+            {mayManage && (
+              <>
+                <CrmButton icon={Copy} onClick={handleDuplicate}>
+                  Duplicate
+                </CrmButton>
+                <CrmButton icon={Trash2} onClick={handleDelete}>
+                  Delete
+                </CrmButton>
+                <CrmButton tone="primary" icon={Edit3} href={`/company/marketing/audiences/${audience.id}/edit`}>
+                  Edit rules
+                </CrmButton>
+              </>
+            )}
           </>
         }
       />
 
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* ═══ What this is ═══════════════════════════════════════════ */}
-        <CrmCard step={0} className="lg:col-span-5">
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <CrmCardIcon icon={Target} hue="#2F6BE4" />
-              <div>
-                <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
-                  {audience.name}
-                </h2>
-                <CrmStatusPill tone={audience.status === 'active' ? 'good' : 'neutral'}>
-                  {audience.status === 'active' ? 'Switched on' : 'Paused'}
-                </CrmStatusPill>
-              </div>
-            </div>
+        {/* Who this includes, read as a plain AND-chain. */}
+        <CrmSection
+          step={0}
+          className="lg:col-span-5"
+          icon={Target}
+          hue="#2F6BE4"
+          title="Who this includes"
+          description={audience.description || 'Every rule has to be true'}
+        >
+          <div className="mb-3">
+            <CrmStatusPill tone={audience.status === 'active' ? 'good' : 'neutral'}>
+              {audience.status === 'active' ? 'Switched on' : 'Paused'}
+            </CrmStatusPill>
           </div>
 
-          {audience.description && (
-            <p className="mb-4 text-[12.5px] leading-relaxed text-ovs-crm-text-secondary">
-              {audience.description}
-            </p>
-          )}
-
-          {/* Who this includes, read as a plain AND-chain. */}
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Who this includes
-          </p>
-
           {chips.length === 0 ? (
-            <p className="text-[13px] text-ovs-crm-text-muted">
-              No rules — this Segment currently matches everybody.
-            </p>
+            <CrmEmpty compact icon={Target} title="Everybody" description="No rules — this Segment currently matches everybody." />
           ) : (
-            <div className="space-y-1.5">
+            <ol className="space-y-2">
               {chips.map((chip, index) => (
-                <div key={chip.key} className="flex items-center gap-2 text-[13px]">
-                  {index > 0 && (
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-ovs-crm-text-muted">
-                      and
-                    </span>
-                  )}
-                  <span className="rounded-full bg-ovs-crm-surface-inset px-3 py-1 font-medium text-ovs-crm-text-primary">
-                    {chip.label}
-                  </span>
-                </div>
+                <CrmItem
+                  key={chip.key}
+                  as="li"
+                  compact
+                  hue="#2F6BE4"
+                  leading={<CrmTile hue="#2F6BE4" size="sm"><span className="text-[13px] font-semibold">{index + 1}</span></CrmTile>}
+                  kicker={index > 0 ? 'and' : 'where'}
+                  title={chip.label}
+                />
               ))}
-            </div>
+            </ol>
           )}
-        </CrmCard>
+        </CrmSection>
 
         {/* ═══ How many match right now ═══════════════════════════════ */}
-        <CrmCard step={1} className="lg:col-span-7">
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Matching contacts
-          </p>
-          <CrmValue value={audience.match_count.toLocaleString('en-IN')} size="hero" />
-          <p className="mt-2 text-[11.5px] text-ovs-crm-text-muted">
-            Updated based on current contact data — this is never a saved copy.
+        <CrmSection
+          step={1}
+          className="lg:col-span-7"
+          icon={Users}
+          hue="#7C6FE0"
+          title="Matching contacts"
+          description="Updated based on current contact data — this is never a saved copy."
+        >
+          <p className="mb-4 text-[52px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary sm:text-[64px]">
+            {audience.match_count.toLocaleString('en-IN')}
+            <span className="ml-2 text-[17px] tracking-[-0.01em] text-ovs-crm-text-muted">people right now</span>
           </p>
 
           {preview.length > 0 && (
-            <div className="mt-5 space-y-2 border-t border-ovs-crm-border pt-4">
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {preview.map((contact) => (
-                <div key={contact.id} className="flex items-center gap-3">
-                  <CrmAvatar name={contact.name} size="sm" />
-                  <p className="min-w-0 truncate text-[12.5px] text-ovs-crm-text-secondary">
-                    <span className="font-medium text-ovs-crm-text-primary">{contact.name}</span>
-                    {[contact.organization, contact.city].filter(Boolean).length > 0 &&
-                      ` — ${[contact.organization, contact.city].filter(Boolean).join(', ')}`}
-                  </p>
-                </div>
+                <CrmItem
+                  key={contact.id}
+                  as="li"
+                  compact
+                  leading={<CrmAvatar name={contact.name} size="md" />}
+                  title={contact.name}
+                  meta={[contact.organization, contact.city].filter(Boolean).join(', ') || undefined}
+                />
               ))}
-            </div>
+            </ul>
           )}
 
-          <Link
-            href={contactsUrl}
-            className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ovs-crm-ink hover:underline"
-          >
+          <CrmButton tone="primary" icon={ArrowRight} href={contactsUrl} className="mt-4">
             View matching contacts
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </CrmCard>
+          </CrmButton>
+        </CrmSection>
       </div>
 
       {/* ═══ Where this has been used ══════════════════════════════════ */}
       <CrmSection
         step={2}
+        icon={BarChart3}
+        hue="#1F9D66"
         title="Used in"
         description={
           campaigns.length > 0
@@ -200,26 +194,26 @@ export default function AudienceShow({ audience, campaigns, preview }: ShowProps
         }
       >
         {campaigns.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">
-            When a campaign is created against this Segment, it will show up here.
-          </p>
+          <CrmEmpty icon={BarChart3} title="No campaign yet" description="When a campaign is created against this Segment, it will show up here." />
         ) : (
-          <div className="-mx-2.5">
+          <ul className="space-y-2">
             {campaigns.map((campaign) => (
-              <Link
+              <CrmItem
                 key={campaign.id}
+                as="li"
+                compact
+                icon={BarChart3}
+                hue="#1F9D66"
+                title={campaign.name}
                 href={`/company/marketing/campaigns/${campaign.id}`}
-                className="flex items-center justify-between gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors hover:bg-ovs-crm-surface-inset"
-              >
-                <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                  {campaign.name}
-                </p>
-                <CrmStatusPill tone={CAMPAIGN_STATUS_TONE[campaign.status] ?? 'neutral'}>
-                  {humanizeStatus(campaign.status)}
-                </CrmStatusPill>
-              </Link>
+                badges={
+                  <CrmStatusPill tone={CAMPAIGN_STATUS_TONE[campaign.status] ?? 'neutral'} className="!bg-white">
+                    {humanizeStatus(campaign.status)}
+                  </CrmStatusPill>
+                }
+              />
             ))}
-          </div>
+          </ul>
         )}
       </CrmSection>
 

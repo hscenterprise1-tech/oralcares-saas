@@ -17,7 +17,8 @@ class RefreshCustomerSuccessSnapshotsCommand extends Command
      */
     protected $signature = 'cs:snapshots:refresh
                             {--chunk=100 : Number of customer organizations per chunk}
-                            {--organization= : Specific customer organization ID to refresh}';
+                            {--organization= : Specific customer organization ID to refresh}
+                            {--open-setups : Only accounts whose setup is not finished}';
 
     /**
      * The console command description.
@@ -54,6 +55,14 @@ class RefreshCustomerSuccessSnapshotsCommand extends Command
         }
 
         $chunkSize = max(1, (int) $this->option('chunk'));
+
+        if ($this->option('open-setups')) {
+            $count = $snapshotService->refreshOpenSetups($chunkSize);
+            $this->info("Checked {$count} accounts still in setup.");
+
+            return self::SUCCESS;
+        }
+
         $this->info("Starting chunked snapshot refresh with chunk size: {$chunkSize}...");
 
         $count = $snapshotService->refreshAllChunks($chunkSize, function (int $processed) {

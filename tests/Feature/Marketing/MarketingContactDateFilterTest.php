@@ -149,7 +149,7 @@ it('counts All without the status filter the list is under', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('contacts.total', 1)
-            ->loadDeferredProps(fn ($reload) => $reload
+            ->tap(fn ($reload) => $reload
                 ->where('lifecycle.opted_out', 1)
                 ->where('lifecycle.never_contacted', 2)
                 /* Everyone in Vadodara, regardless of the status filter. */
@@ -167,14 +167,14 @@ it('applies the same dates to the list and to the lifecycle counts', function ()
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('contacts.total', 1)
-            /* The counts are deferred, so they are not in the first response. */
-            ->missing('lifecycle')
-            ->loadDeferredProps(fn ($reload) => $reload
+            /* The counts arrive with the list. */
+            ->has('lifecycle')
+            ->tap(fn ($reload) => $reload
                 /*
                  * The headline count and the list have to be the same
                  * population. A strip reading "2 never contacted" over a single
                  * row is the defect the shared expression exists to prevent —
-                 * and the follow-up request must apply the same date bounds.
+                 * and the counts must apply the same date bounds.
                  */
                 ->where('lifecycle.never_contacted', 1)
             )

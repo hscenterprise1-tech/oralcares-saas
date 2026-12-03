@@ -3,13 +3,15 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Search, Plus, Bell, Menu, X, Settings, ChevronDown, UserRound, LogOut } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { mayPrefetch } from './mayPrefetch';
 import { CrmCanvas } from './CrmCanvas';
 import { CrmCommandPalette } from './CrmCommandPalette';
+import { CrmFlash } from './CrmFlash';
 import { CrmNotificationBell } from './CrmNotificationBell';
 import { CrmMessagesPopup } from './CrmMessagesPopup';
 import { CrmModuleNav, moduleLabel, useCompanyModules } from './CrmModuleNav';
 import { useNavAuthorization } from '@/hooks/useNavAuthorization';
-import { CRM_DESTINATIONS, allCreate } from '@/ovs/layouts/sidebar-configs';
+import { CRM_DESTINATIONS, allCreate, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
 import { navMatchLength } from '@/ovs/layouts/sidebar-configs';
 import type { ModuleNavItem } from '@/ovs/layouts/sidebar-configs';
 
@@ -134,7 +136,7 @@ export function CrmIconButton({
   );
 
   return href ? (
-    <Link href={href} className={classes} aria-label={label}>{inner}</Link>
+    <Link href={href} prefetch={mayPrefetch(href)} className={classes} aria-label={label}>{inner}</Link>
   ) : (
     <button type="button" onClick={onClick} className={classes} aria-label={label}>{inner}</button>
   );
@@ -190,11 +192,11 @@ export function CompanyShell({
   children,
   rail = CRM_RAIL,
   create = CRM_CREATE,
-  settingsHref = '/profile',
+  settingsHref = moduleSettingsHref('crm'),
 }: {
   title: string;
   children: React.ReactNode;
-  /** The six destinations on the floating rail. Module-specific. */
+  /** The six destinations on the floating rail. Module-specific; empty draws no rail. */
   rail?: ShellRailTool[];
   /** What the create button offers, filtered by permission. */
   create?: ShellCreateItem[];
@@ -295,7 +297,7 @@ export function CompanyShell({
            * sets it, so the two portals read as one product. Home is the first
            * destination, whatever that is.
            */}
-          <Link href="/company/dashboard" aria-label="OralCares home" className="flex shrink-0 items-center">
+          <Link href="/company/dashboard" prefetch aria-label="OralCares home" className="flex shrink-0 items-center">
             <span className="whitespace-nowrap text-[22px] font-bold leading-none tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[26px] lg:text-[22px] 2xl:text-[26px]">
               OralCares
             </span>
@@ -463,12 +465,15 @@ export function CompanyShell({
       </header>
 
       <div className="flex">
-        <CrmToolRail currentPath={currentPath} onSearch={() => setCommandOpen(true)} rail={rail} settingsHref={settingsHref} />
+        {rail.length > 0 && (
+          <CrmToolRail currentPath={currentPath} onSearch={() => setCommandOpen(true)} rail={rail} settingsHref={settingsHref} />
+        )}
 
-        <main className="min-w-0 flex-1 px-4 pb-12 pt-7 sm:px-6 xl:pr-10">{children}</main>
+        <main className={cn('min-w-0 flex-1 px-4 pb-12 pt-7 sm:px-6', rail.length > 0 ? 'xl:pr-10' : 'xl:px-10')}>{children}</main>
       </div>
 
       <CrmCommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
+      <CrmFlash />
     </CrmCanvas>
   );
 }
@@ -530,6 +535,7 @@ function MobileNav({
             <Link
               key={section.id}
               href={single.href}
+              prefetch={mayPrefetch(single.href)}
               onClick={onNavigate}
               aria-current={here ? 'page' : undefined}
               className={cn(
@@ -573,6 +579,7 @@ function MobileNav({
                     <li key={item.id}>
                       <Link
                         href={item.href}
+                        prefetch={mayPrefetch(item.href)}
                         onClick={onNavigate}
                         aria-current={current ? 'page' : undefined}
                         className={cn(
@@ -735,7 +742,7 @@ export function RailItem({
   const style = { animationDelay: delay !== undefined ? `${delay}ms` : undefined };
 
   return href ? (
-    <Link href={href} aria-label={label} aria-current={active ? 'page' : undefined} className={classes} style={style}>
+    <Link href={href} prefetch={mayPrefetch(href)} aria-label={label} aria-current={active ? 'page' : undefined} className={classes} style={style}>
       {inner}
     </Link>
   ) : (

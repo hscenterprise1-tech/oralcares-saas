@@ -1,8 +1,9 @@
 import React from 'react';
-import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import {
   CrmShell,
   CrmPageHead,
+  CrmPageStat,
   CrmCard,
   CrmTable,
   CrmFilterBar,
@@ -422,15 +423,18 @@ function CadenceCell({ row }: { row: DealRow }) {
 
     return (
       <div className="min-w-0 space-y-1">
-        <p className="flex items-center gap-1 truncate text-[12px] font-medium text-ovs-crm-text-primary">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-1 text-[12px] font-medium text-ovs-crm-text-primary">
           {trial.is_ending_soon ? (
             <AlertTriangle className="h-3 w-3 shrink-0 text-ovs-crm-accent-coral-text" aria-hidden="true" />
           ) : (
             <Target className="h-3 w-3 shrink-0 text-[#E0A02E]" aria-hidden="true" />
           )}
-          <span className="truncate">
+          <span className="whitespace-nowrap">
             {trial.day_number && trial.total_days
-              ? `Day ${trial.day_number} of ${trial.total_days}`
+              ? trial.day_number > trial.total_days
+                /* "Day 74 of 14" reads as a fault; what happened is that it ran over. */
+                ? `Past its ${trial.total_days} days`
+                : `Day ${trial.day_number} of ${trial.total_days}`
               : trial.days_remaining !== null
                 ? `${trial.days_remaining}d left`
                 : 'Trial running'}
@@ -680,7 +684,7 @@ function RowActions({
             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent align="end" className="w-52 rounded-[20px] border-0 p-1.5 shadow-ovs-crmLift [&_[role=menuitem]]:rounded-[13px] [&_[role=menuitem]]:py-2.5 [&_[role=menuitem]]:font-medium">
           <DropdownMenuItem onSelect={() => router.visit(row.url)}>
             <ExternalLink className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
             Open the deal
@@ -751,29 +755,7 @@ export default function DealsIndex({
 
   const [quickCreateOpen, setQuickCreateOpen] = React.useState(false);
   const [importOpen, setImportOpen] = React.useState(false);
-  const [toast, setToast] = React.useState<string | null>(null);
   const { confirm, dialog } = useCrmConfirm();
-
-  /*
-   * Read from the flash session key every controller already writes to on a
-   * successful save, rather than a callback threaded up from the modal.
-   * `leads.store` redirects through the retired `leads.index` alias before
-   * landing back here, and each hop is a fresh Inertia visit — a callback
-   * closed over the component instance that made the request has no
-   * guarantee that instance is still the one mounted when the response
-   * lands. Reading the prop on whatever instance ends up mounted has no such
-   * gap.
-   */
-  const flashSuccess = (usePage().props as { flash?: { success?: string | null } }).flash?.success;
-
-  React.useEffect(() => {
-    if (!flashSuccess) return;
-
-    setToast(flashSuccess);
-    const id = setTimeout(() => setToast(null), 4000);
-
-    return () => clearTimeout(id);
-  }, [flashSuccess]);
 
   const go = (next: Record<string, unknown>) =>
     router.get(
@@ -1141,24 +1123,10 @@ export default function DealsIndex({
           title="Deals"
           stats={
             openTotals.count > 0 ? (
-              <span className="flex items-baseline gap-4">
-                <span>
-                  <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                    Open pipeline
-                  </span>
-                  <span className="text-[17px] font-medium tabular-nums text-ovs-crm-text-primary">
-                    {money(openTotals.value)}
-                  </span>
-                </span>
-                <span>
-                  <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                    Weighted
-                  </span>
-                  <span className="text-[17px] font-medium tabular-nums text-ovs-crm-text-primary">
-                    {money(openTotals.weighted)}
-                  </span>
-                </span>
-              </span>
+              <>
+                <CrmPageStat icon={Target} value={money(openTotals.value)} caption="Open pipeline" />
+                <CrmPageStat icon={Check} value={money(openTotals.weighted)} caption="Weighted by chance of winning" hue="#2FA96B" />
+              </>
             ) : undefined
           }
           actions={
@@ -1196,7 +1164,7 @@ export default function DealsIndex({
             }
             searchValue={search}
             onSearchChange={setSearch}
-            searchPlaceholder="Doctor, practice, phone or email"
+            searchPlaceholder="Search deals…"
             inlineSegments
             filters={filterDefs}
             onFilterChange={onFilterChange}
@@ -1402,20 +1370,12 @@ export default function DealsIndex({
           open={quickCreateOpen}
           onClose={() => setQuickCreateOpen(false)}
           specialties={intakeSpecialties}
+          sources={leadSources}
         />
 
         <LeadImportModal open={importOpen} onClose={() => setImportOpen(false)} />
 
         {dialog}
-
-        {toast && (
-          <div className="fixed bottom-6 right-6 z-[60]" role="status">
-            <div className="flex items-center gap-2.5 rounded-full bg-ovs-crm-ink px-4 py-2.5 text-[12.5px] font-medium text-white shadow-ovs-crmLift">
-              <Check className="h-3.5 w-3.5 shrink-0 text-ovs-crm-stage-emerald" aria-hidden="true" />
-              {toast}
-            </div>
-          </div>
-        )}
       </div>
     </CrmShell>
   );

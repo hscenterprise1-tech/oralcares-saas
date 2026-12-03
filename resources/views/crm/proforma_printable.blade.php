@@ -1,75 +1,78 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Proforma Invoice {{ $quotation->proforma_number }} - OralCares</title>
-    @include('crm.partials.document_styles')
-</head>
-<body>
-    <div class="doc-print-bar doc-no-print">
-        <button class="doc-print-button" onclick="window.print()">Print Proforma</button>
-    </div>
+@use('App\Support\DocumentFormat', 'Fmt')
+@extends('crm.partials.document_layout', [
+    'docKind' => 'proforma',
+    'docType' => 'PROFORMA INVOICE',
+    'docNumber' => $quotation->proforma_number,
+    'docDate' => ['Issued', $quotation->proforma_issued_at],
+    'pageTitle' => 'Proforma Invoice '.$quotation->proforma_number,
+    'footerNote' => 'Proforma Invoice - not a Tax Invoice.',
+    'pdfUrl' => ($forPdf ?? false) ? null : route('company.crm.quotations.proforma.pdf', $quotation),
+])
 
-    <div class="doc-page">
-        @include('crm.partials.document_header', [
-            'seller' => $seller,
-            'docType' => 'PROFORMA INVOICE',
-            'metaLines' => array_filter([
-                '<strong>#</strong> '.$quotation->proforma_number,
-                'Issued: '.($quotation->proforma_issued_at?->format('d M Y') ?? '-'),
-                'Quotation Ref: '.$quotation->quotation_number.' (v'.$quotation->version.')',
-            ]),
-        ])
+@section('document')
+    @include('crm.partials.document_summary', [
+        'eyebrow' => 'Billed to',
+        'partyName' => $quotation->lead->company_name ?? 'Client Organization',
+        'partyLines' => $partyLines,
+        'amountLabel' => 'Amount payable',
+        'amount' => $balance,
+        'chip' => 'Not a tax invoice',
+    ])
 
-        <div class="doc-body">
-            <div class="doc-banner doc-banner-warn">
-                {{ config('commercial.proforma_note') }}
-            </div>
+    @include('crm.partials.document_facts', ['facts' => [
+        ['Against quotation', $quotation->quotation_number.' (v'.$quotation->version.')'],
+        ['Package', $quotation->companyPlan?->name],
+        ['Billing', $quotation->billing_cycle?->label()],
+        ['Prepared by', $quotation->preparedBy?->user?->name ?? 'OralCares Sales Team'],
+    ]])
 
-            @include('crm.partials.document_parties', [
-                'leftEyebrow' => 'Billed To',
-                'leftTitle' => $quotation->lead->company_name ?? 'Client Organization',
-                'leftLines' => array_filter([
-                    $quotation->lead?->contact_name ? 'Contact: '.$quotation->lead->contact_name : null,
-                    $quotation->lead?->phone ? 'Phone: '.$quotation->lead->phone : null,
-                    $quotation->lead?->email ? 'Email: '.$quotation->lead->email : null,
-                    ($quotation->lead->gstin ?? null) ? 'GSTIN: '.$quotation->lead->gstin : null,
-                ]),
-                'rightEyebrow' => 'Prepared By',
-                'rightTitle' => $quotation->preparedBy?->user?->name ?? 'OralCares Sales Team',
-                'rightLines' => array_filter([
-                    $quotation->preparedBy?->user?->email ? 'Email: '.$quotation->preparedBy->user->email : null,
-                ]),
-            ])
+    {{-- A proforma is a request to pay, so it says what to do and what follows. --}}
+    <table class="position">
+        <tr>
+            <td class="hi">
+                <div class="k">Step 1</div>
+                <div class="pv">{!! $balance > 0 ? 'Pay '.Fmt::inr($balance) : 'Payment received' !!}</div>
+            </td>
+            <td>
+                <div class="k">Step 2</div>
+                <div class="pv">We activate your account</div>
+            </td>
+            <td>
+                <div class="k">Step 3</div>
+                <div class="pv">Tax invoice and receipt follow</div>
+            </td>
+        </tr>
+    </table>
 
-            @include('crm.partials.document_items', ['items' => $quotation->items])
+    <div class="note">{{ config('commercial.proforma_note') }}</div>
 
-            @include('crm.partials.document_totals', [
-                'subtotal' => (float) $quotation->subtotal,
-                'discount' => (float) $quotation->discount,
-                'discountLabel' => 'Discount',
-                'hasGst' => $quotation->hasGstBreakdown(),
-                'gstType' => $quotation->tax_type,
-                'gstRate' => (float) $quotation->gst_rate,
-                'cgst' => (float) $quotation->cgst_amount,
-                'sgst' => (float) $quotation->sgst_amount,
-                'igst' => (float) $quotation->igst_amount,
-                'taxableAmount' => (float) $quotation->taxable_amount,
-                'flatTax' => (float) $quotation->tax,
-                'grandTotal' => (float) $quotation->grand_total,
-                'grandTotalLabel' => 'Amount Payable',
-            ])
+    @include('crm.partials.document_items', ['items' => $quotation->items])
 
-            @include('crm.partials.document_terms', ['quotation' => $quotation])
+    <table class="split">
+        <tr>
+            <td class="left">
+                @include('crm.partials.document_words', ['words' => $balance, 'wordsLabel' => 'Amount payable in words'])
+                @include('crm.partials.document_payment', ['seller' => $seller])
+            </td>
+            <td class="right">
+                @include('crm.partials.document_totals', [
+                    'subtotal' => (float) $quotation->subtotal,
+                    'discount' => (float) $quotation->discount,
+                    'hasGst' => $quotation->hasGstBreakdown(),
+                    'gstType' => $quotation->tax_type,
+                    'gstRate' => (float) $quotation->gst_rate,
+                    'cgst' => (float) $quotation->cgst_amount,
+                    'sgst' => (float) $quotation->sgst_amount,
+                    'igst' => (float) $quotation->igst_amount,
+                    'taxableAmount' => (float) $quotation->taxable_amount,
+                    'flatTax' => (float) $quotation->tax,
+                    'grandTotal' => (float) $quotation->grand_total,
+                    'grandTotalLabel' => $received > 0 ? 'Proforma total' : 'Amount payable',
+                    'after' => $received > 0 ? [['Received so far', $received, null], ['Balance due', $balance, 'due']] : [],
+                ])
+            </td>
+        </tr>
+    </table>
 
-            @include('crm.partials.document_payment', ['seller' => $seller])
-        </div>
-
-        @include('crm.partials.document_footer', [
-            'seller' => $seller,
-            'tagline' => 'Proforma Invoice — not a Tax Invoice.',
-        ])
-    </div>
-</body>
-</html>
+    @include('crm.partials.document_terms', ['quotation' => $quotation])
+@endsection

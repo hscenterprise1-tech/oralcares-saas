@@ -3,6 +3,7 @@
 namespace App\Services\Onboarding;
 
 use App\ClinicStatus;
+use App\Events\ClinicSetupChanged;
 use App\Events\OnboardingSessionCompleted;
 use App\Events\OnboardingSessionStarted;
 use App\Models\Branch;
@@ -250,6 +251,7 @@ class OnboardingEngine
                 ]);
 
                 $this->audit->record('onboarding.step_completed', $session, ['step' => $stepKey, 'kind' => $session->kind], $this->auditScope($session, $actor));
+                $this->announceSetupChange($session);
 
                 $completed = false;
                 if ($stepKey === $this->finalStepKey($session)) {
@@ -291,6 +293,7 @@ class OnboardingEngine
             if (! $step->status->isDone()) {
                 $step->update(['status' => OnboardingStepStatus::Skipped, 'skipped_at' => now(), 'draft' => null]);
                 $this->audit->record('onboarding.step_skipped', $session, ['step' => $stepKey], $this->auditScope($session, $actor));
+                $this->announceSetupChange($session);
             }
 
             $this->markActive($session, $actor);
@@ -510,6 +513,18 @@ class OnboardingEngine
         $this->audit->record('onboarding.completed', $session, ['kind' => $session->kind], $this->auditScope($session, $actor));
 
         DB::afterCommit(fn () => event(new OnboardingSessionCompleted($session->fresh(), $actor)));
+    }
+
+    /**
+     * Only the clinic's own setup moves the company's checklist.
+     */
+    private function announceSetupChange(OnboardingSession $session): void
+    {
+        if ($session->kind !== OnboardingSession::KIND_CLINIC) {
+            return;
+        }
+
+        DB::afterCommit(fn () => event(new ClinicSetupChanged($session->clinic_id)));
     }
 
     /**

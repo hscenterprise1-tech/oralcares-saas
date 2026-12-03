@@ -46,6 +46,9 @@ class CompanyPortalRolesSeeder extends Seeder
             'send-marketing-campaigns',
             'manage-marketing-contacts',
             'manage-marketing-compliance',
+            /* Connecting WhatsApp and Instagram, changing sending rules, and stopping every broadcast. */
+            'manage-marketing-settings',
+            'emergency-marketing-killswitch',
             'view-campaigns',
             'view-templates',
             'view-contacts',

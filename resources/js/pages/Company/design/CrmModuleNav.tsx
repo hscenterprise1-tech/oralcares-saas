@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { ChevronDown } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { mayPrefetch } from './mayPrefetch';
 import { EXECUTIVE_NAV_GROUPS, navMatchLength } from '@/ovs/layouts/sidebar-configs';
 import { useNavAuthorization } from '@/hooks/useNavAuthorization';
 import type { ModuleNavItem, SidebarNavSection } from '@/ovs/layouts/sidebar-configs';
@@ -134,6 +135,7 @@ export function CrmModuleNav({ currentPath }: { currentPath: string }) {
             <Link
               key={section.id}
               href={only.href}
+              prefetch={mayPrefetch(only.href)}
               aria-current={active ? 'page' : undefined}
               className={cn(
                 'inline-flex items-center rounded-full px-2 py-2 text-[13px] font-semibold transition-colors 2xl:px-3',
@@ -218,6 +220,7 @@ export function CrmModuleNav({ currentPath }: { currentPath: string }) {
                         )}
                         <Link
                           href={item.href}
+                          prefetch={mayPrefetch(item.href)}
                           role="menuitem"
                           onClick={() => setOpenId(null)}
                           aria-current={itemActive ? 'page' : undefined}

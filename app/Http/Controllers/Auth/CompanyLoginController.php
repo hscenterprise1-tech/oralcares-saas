@@ -13,7 +13,9 @@ class CompanyLoginController extends Controller
 {
     public function create()
     {
-        return Inertia::render('Auth/CompanyLogin');
+        return Inertia::render('Auth/CompanyLogin', [
+            'status' => session('status'),
+        ]);
     }
 
     public function store(Request $request, CompanySignIn $signIn, CompanyTwoFactor $twoFactor)

@@ -4,6 +4,7 @@ namespace App\Services\Onboarding;
 
 use App\ClinicMembershipStatus;
 use App\ClinicStatus;
+use App\Events\ClinicSetupChanged;
 use App\Mail\OwnerInvitationMail;
 use App\Models\Clinic;
 use App\Models\ClinicMembership;
@@ -217,6 +218,7 @@ class OwnerInvitationService
 
             $this->advance($invitation, OwnerInvitationStatus::Accepted);
             $this->audit->record('owner_invitation.accepted', $invitation, [], ['clinic_id' => $invitation->clinic_id, 'actor_user_id' => $owner->id]);
+            DB::afterCommit(fn () => event(new ClinicSetupChanged($invitation->clinic_id)));
 
             return $membership;
         });

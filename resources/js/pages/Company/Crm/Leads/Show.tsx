@@ -18,6 +18,13 @@ import {
   CrmConfirm,
   CrmDataState,
   CrmHairlineBar,
+  CrmAvatar,
+  CrmEmpty,
+  CrmItem,
+  CrmNotice,
+  CrmTile,
+  washStyle,
+  inkOf,
   inr,
   toneHex,
   channelTone,
@@ -76,6 +83,8 @@ import { LeadMergeModal } from './components/LeadMergeModal';
 import { QuotationReviseModal } from './components/QuotationReviseModal';
 import { LeadCallModal } from './components/LeadCallModal';
 import { RecordAdvancePaymentModal } from './components/RecordAdvancePaymentModal';
+import { DealAddressModal } from './components/DealAddressModal';
+import { DealAboutPanel,DealOutcomePanel, DealPathPanel, DealTasksPanel } from './components/DealPanels';
 import type {
   Deal,
   DealCan,
@@ -152,7 +161,7 @@ const STEPS: { key: string; label: string; entry: string; members: string[] }[] 
    * `assigned` is retired and cannot be entered, but rows that still carry it
    * read as intake — so the rail shows them on Inflow rather than nowhere.
    */
-  { key: 'inflow', label: 'Inflow', entry: 'new', members: ['new', 'assigned'] },
+  { key: 'inflow', label: 'New', entry: 'new', members: ['new', 'assigned'] },
   { key: 'contacted', label: 'Contacted', entry: 'contacted', members: ['contacted'] },
   { key: 'demo', label: 'Demo', entry: 'demo_scheduled', members: ['demo_scheduled', 'demo_completed'] },
   { key: 'trial', label: 'Trial', entry: 'trial_active', members: ['trial_active'] },
@@ -194,6 +203,11 @@ type Workflow =
   | 'delete'
   | 'discovery'
   | 'payment'
+  | 'address'
+  /* Not forms — where the deal has to go next. Resolved by the page, see `openWorkflow`. */
+  | 'quotation'
+  | 'approve'
+  | 'commercials'
   | null;
 
 /**
@@ -209,7 +223,35 @@ const ACTION_MODAL: Record<string, Exclude<Workflow, null>> = {
   schedule_demo: 'demo',
   start_trial: 'trial',
   provide_lost_reason: 'lost',
-  complete_commercials: 'payment',
+  complete_commercials: 'commercials',
+  create_quotation: 'quotation',
+  approve_quotation: 'approve',
+  record_payment: 'payment',
+};
+
+/** What the "next step" button says when something has to be done first. */
+const REMEDY_LABEL: Partial<Record<Exclude<Workflow, null>, string>> = {
+  payment: 'Record Advance Payment',
+  quotation: 'Raise a quotation',
+  approve: 'Get the quotation approved',
+  commercials: 'Finish quotation & payment',
+};
+
+/**
+ * What moves a deal on from each status — said plainly, with the one action that does it.
+ * The stage itself changes on its own the moment the thing happens.
+ */
+const AUTOPILOT: Record<string, { hint: string; label?: string; action?: Workflow }> = {
+  new: { hint: 'Log a call, WhatsApp, email or note and the deal becomes Contacted.', label: 'Log a call', action: 'call' },
+  assigned: { hint: 'Log a call, WhatsApp, email or note and the deal becomes Contacted.', label: 'Log a call', action: 'call' },
+  contacted: { hint: 'Book a demo and the deal moves to Demo.', label: 'Book a demo', action: 'demo' },
+  demo_scheduled: { hint: 'After the demo, record how it went. A trial or a quotation moves the deal on.' },
+  demo_completed: { hint: 'Start a trial, or raise a quotation, and the deal moves on.', label: 'Start a trial', action: 'trial' },
+  trial_active: { hint: 'When they are happy, raise a quotation and the deal moves to Closing.', label: 'Raise a quotation', action: 'quotation' },
+  negotiation: { hint: 'Send the quotation. It moves again when the clinic approves it.', label: 'Open the quotation', action: 'approve' },
+  quotation_sent: { hint: 'Waiting for the clinic to approve the quotation.', label: 'Open the quotation', action: 'approve' },
+  quotation_approved: { hint: 'Record the payment. Paid in full, the deal becomes Won and the clinic is set up.', label: 'Record payment', action: 'payment' },
+  payment_received: { hint: 'Paid in full and the deal becomes Won and the clinic is set up.', label: 'Open the quotation', action: 'approve' },
 };
 
 function StageRail({
@@ -227,27 +269,7 @@ function StageRail({
   canUpdate: boolean;
   onNeedsAction: (workflow: Exclude<Workflow, null>) => void;
 }) {
-  const [moving, setMoving] = React.useState<string | null>(null);
-
-  const byValue = React.useMemo(
-    () => Object.fromEntries(transitions.map((t) => [t.value, t])),
-    [transitions]
-  );
-
   const currentStep = STEPS.findIndex((step) => step.members.includes(status));
-
-  const move = (value: string) => {
-    setMoving(value);
-    router.post(
-      route('company.crm.leads.transition', dealId),
-      /*
-       * `stage`, which is what `LeadController::transitionStage()` validates.
-       * An earlier rail posted `status` and failed validation on every click.
-       */
-      { stage: value },
-      { preserveScroll: true, onFinish: () => setMoving(null) }
-    );
-  };
 
   /*
    * A won deal is a live customer, not a position on a rail.
@@ -271,141 +293,71 @@ function StageRail({
   }
 
   /*
-   * The next step, for the phone.
+   * The pipeline runs itself.
    *
-   * Six steps and five connectors do not fit on a 375px screen: the rail wrapped
-   * to three lines with "Won" dangling alone on the last, which reads as a
-   * layout accident rather than a pipeline. A phone does not need the whole road
-   * anyway — it needs to know where the deal is and what the next move is.
+   * Logging a conversation, booking a demo, starting a trial, raising and
+   * approving a quotation, and being paid in full each move the deal on the
+   * moment they happen, so the rail is a readout, not a set of buttons to press.
+   * What it says instead is what will move the deal next, and offers the one
+   * action that does it.
    */
-  const nextStep = currentStep >= 0 ? STEPS[currentStep + 1] : undefined;
-  const nextTarget = nextStep ? byValue[nextStep.entry] : undefined;
-  const nextReady = nextTarget?.allowed ?? false;
-  const nextRemedy = !nextReady && nextTarget?.action ? ACTION_MODAL[nextTarget.action] : undefined;
-  const canAdvance = Boolean(
-    canUpdate && nextStep && !(nextTarget?.blocked ?? false) && (nextReady || nextRemedy) && moving === null
-  );
+  const next = AUTOPILOT[status];
+  const quiet = !canUpdate;
 
   return (
-    <>
-      {/*
-        * Under 640px: one line. A position and a next move.
-        *
-        * Rendered as a sibling of the rail rather than swapped in by a
-        * matchMedia hook — the breakpoint is a CSS concern, and `display: none`
-        * takes the hidden one out of the accessibility tree as well, so there
-        * is never a duplicate set of steps for a screen reader to walk.
-        */}
-      <div className="flex flex-wrap items-center gap-2 sm:hidden">
-        <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-ovs-crm-ink px-3 py-1.5 text-[11.5px] font-medium text-white">
-          {currentStep >= 0 ? (
-            <>
-              <span className="tabular-nums opacity-70">
-                Step {currentStep + 1}/{STEPS.length}
-              </span>
-              <span className="truncate">
-                {STEPS[currentStep].label}
-                {/* The precise status, where the step covers more than one. */}
-                {STEPS[currentStep].members.length > 1 && (
-                  <span className="opacity-75"> · {statusLabel}</span>
-                )}
-              </span>
-            </>
-          ) : (
-            <span className="truncate">{statusLabel}</span>
-          )}
-        </span>
+    <div className="space-y-3">
+      <ol className="grid grid-cols-6 gap-1" aria-label="Where this deal is on its way to Won">
+        {STEPS.map((step, index) => {
+          const current = index === currentStep;
+          const done = currentStep >= 0 && index < currentStep;
 
-        {canAdvance && nextStep && (
-          <CrmButton
-            size="sm"
-            tone="primary"
-            icon={ArrowRight}
-            onClick={() => (nextReady ? move(nextStep.entry) : nextRemedy && onNeedsAction(nextRemedy))}
-          >
-            {/*
-              * "Advance to X" whether or not the evidence is there yet: pressing
-              * it starts that move either way, by opening the form that unblocks
-              * it. Labelling the two cases differently would make the same
-              * button read as two different actions — except for Won, where
-              * the remedy is specifically a payment the deal is waiting on,
-              * and naming that is clearer than a generic "Advance".
-              */}
-            {nextRemedy === 'payment' ? 'Record Advance Payment' : `Advance to ${nextStep.label}`}
-          </CrmButton>
-        )}
-      </div>
-
-      {/* 640px and up: the whole road. */}
-      <ol className="hidden flex-wrap items-center gap-x-1 gap-y-1.5 sm:flex">
-      {STEPS.map((step, index) => {
-        const target = byValue[step.entry];
-        const current = index === currentStep;
-        const done = currentStep >= 0 && index < currentStep;
-
-        /*
-         * A step is pressable when its entry status can be moved to, or when it
-         * cannot *yet* and there is a form that would change that. Blocked
-         * steps are locked: no form unblocks them.
-         */
-        const blocked = target?.blocked ?? false;
-        const ready = (target?.allowed ?? false) || done;
-        const remedy = !ready && target?.action ? ACTION_MODAL[target.action] : undefined;
-        const locked = blocked || !canUpdate || current || moving !== null;
-
-        return (
-          <li key={step.key} className="flex items-center">
-            <button
-              type="button"
-              disabled={locked || (!ready && !remedy)}
-              onClick={() => {
-                if (locked) return;
-                if (ready) return move(step.entry);
-                if (remedy) onNeedsAction(remedy);
-              }}
-              title={target?.requirement ?? undefined}
-              aria-current={current ? 'step' : undefined}
-              className={cn(
-                'inline-flex flex-col items-start rounded-[14px] px-3 py-1.5 text-[12px] font-medium transition',
-                current && 'bg-ovs-crm-ink text-white',
-                done && !current && 'text-ovs-crm-text-secondary hover:bg-ovs-crm-surface-inset',
-                !current && !done && ready && !locked && 'text-ovs-crm-text-muted hover:bg-ovs-crm-surface-inset hover:text-ovs-crm-text-primary',
-                /* Reachable, but it will ask for something first. */
-                !current && !done && !ready && remedy && !locked && 'text-ovs-crm-text-muted ring-1 ring-inset ring-ovs-crm-border hover:bg-ovs-crm-surface-inset hover:text-ovs-crm-text-primary',
-                !current && !done && !ready && !remedy && 'cursor-not-allowed text-ovs-crm-text-muted opacity-55',
-                blocked && 'cursor-not-allowed text-ovs-crm-text-muted opacity-40',
-                moving === step.entry && 'opacity-60'
-              )}
-            >
-              <span className="inline-flex items-center gap-1">
-                {done && !current && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
-                {blocked && <Lock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />}
-                {step.label}
-              </span>
-
-              {/*
-                * The precise status, under the step that contains it.
-                * Collapsing four commercial statuses into "Closing" is only
-                * honest if the deal can still say which of the four it is on.
-                */}
-              {current && step.members.length > 1 && (
-                <span className="text-[9.5px] font-normal uppercase tracking-[0.08em] opacity-75">
-                  {statusLabel}
+          return (
+            <li key={step.key} className="min-w-0" aria-current={current ? 'step' : undefined}>
+              <div className="flex items-center">
+                <span
+                  className={cn(
+                    'grid h-6 w-6 shrink-0 place-items-center rounded-full text-[10.5px] font-bold',
+                    done && 'bg-ovs-crm-accent-green text-white',
+                    current && 'bg-ovs-crm-ink text-white shadow-[0_0_0_4px_rgba(15,23,42,0.08)]',
+                    !done && !current && 'bg-ovs-crm-surface-inset text-ovs-crm-text-muted'
+                  )}
+                >
+                  {done ? <Check className="h-3 w-3" aria-hidden="true" /> : index + 1}
                 </span>
+                {index < STEPS.length - 1 && (
+                  <span className={cn('h-0.5 flex-1 rounded-full', done ? 'bg-ovs-crm-accent-green' : 'bg-ovs-crm-border')} aria-hidden="true" />
+                )}
+              </div>
+              <p
+                className={cn(
+                  'mt-1.5 truncate text-[11px] leading-tight',
+                  current ? 'font-semibold text-ovs-crm-text-primary' : 'text-ovs-crm-text-muted'
+                )}
+              >
+                {step.label}
+              </p>
+              {current && step.members.length > 1 && statusLabel !== step.label && (
+                <p className="truncate text-[9.5px] uppercase tracking-[0.06em] text-ovs-crm-text-muted">{statusLabel}</p>
               )}
-            </button>
-
-            {index < STEPS.length - 1 && (
-              <span
-                className={cn('h-px w-4 shrink-0', done ? 'bg-ovs-crm-text-secondary/40' : 'bg-ovs-crm-border')}
-                aria-hidden="true"
-              />
-            )}
-          </li>
-        );
-      })}
+            </li>
+          );
+        })}
       </ol>
-    </>
+
+      {next && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[16px] bg-ovs-crm-surface-inset px-3.5 py-2.5">
+          <Zap className="h-3.5 w-3.5 shrink-0 text-ovs-crm-text-secondary" aria-hidden="true" />
+          <p className="min-w-0 flex-1 basis-[220px] text-[12.5px] leading-[18px] text-ovs-crm-text-secondary">
+            <span className="font-semibold text-ovs-crm-text-primary">Moves by itself.</span> {next.hint}
+          </p>
+          {next.action && canUpdate && (
+            <CrmButton size="sm" tone="primary" icon={ArrowRight} disabled={quiet} onClick={() => onNeedsAction(next.action as Exclude<Workflow, null>)}>
+              {next.label}
+            </CrmButton>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -461,7 +413,7 @@ function ActionsMenu({
         </button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" className="w-52">
+      <DropdownMenuContent align="end" className="w-56 rounded-[20px] border-0 p-1.5 shadow-ovs-crmLift [&_[role=menuitem]]:rounded-[13px] [&_[role=menuitem]]:py-2.5 [&_[role=menuitem]]:font-medium">
         <DropdownMenuItem onSelect={onReassign} disabled={!can.update}>
           <UserCog className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
           Reassign owner
@@ -523,30 +475,32 @@ function Masthead({
   const capacity = footprint(deal);
 
   return (
-    <CrmCard as="header" aria-label="Deal summary" className="space-y-3.5 p-5 sm:p-6">
+    <CrmCard as="header" aria-label="Deal summary" className="crm-record-head space-y-3.5 p-5 sm:p-6">
       {/* 1 — who, and what it is worth. */}
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-        <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
-          <CrmBackButton href={route('company.crm.deals.index')} label="deals" />
-          <div className="min-w-0 flex-1">
-            <h1 className="line-clamp-2 break-words text-[22px] font-semibold leading-tight text-ovs-crm-text-primary sm:text-[26px]">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-[260px] flex-col items-start gap-3">
+          <CrmBackButton href={route('company.crm.deals.index')} label="Deals" />
+          <div className="w-full min-w-0">
+            <h1 className="line-clamp-2 break-words text-[28px] font-light leading-[1.15] tracking-[-0.04em] text-ovs-crm-text-primary sm:text-[38px]">
               {deal.contact_name || deal.company_name}
             </h1>
-            {deal.contact_name && (
+            {deal.contact_name && deal.contact_name !== deal.company_name && (
               <p className="line-clamp-2 break-words text-[14px] text-ovs-crm-text-secondary">{deal.company_name}</p>
             )}
           </div>
         </div>
 
-        <div className="shrink-0 text-right">
+        <div className="w-full shrink-0 sm:w-auto sm:text-right">
           <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
             Annual value
           </p>
-          <p className="text-[24px] font-medium tabular-nums leading-tight text-ovs-crm-text-primary">
+          <p className="text-[34px] font-light tabular-nums leading-tight tracking-[-0.04em] text-ovs-crm-text-primary sm:text-[40px]">
             {deal.expected_arr > 0 ? money(deal.expected_arr) : '—'}
           </p>
           <p className="text-[11px] text-ovs-crm-text-muted">
-            {deal.probability_to_close}% · {money(deal.weighted_value)} weighted
+            {deal.expected_arr > 0
+              ? `${deal.probability_to_close}% · ${money(deal.weighted_value)} weighted`
+              : 'Choose a package to value this deal'}
           </p>
         </div>
       </div>
@@ -606,7 +560,7 @@ function Masthead({
           </CrmButton>
         )}
 
-        {can.update && (
+        {can.update && deal.status !== 'won' && deal.status !== 'lost' && (
           <CrmButton size="sm" icon={FileText} onClick={() => onWorkflow('call')}>
             Log a call
           </CrmButton>
@@ -619,7 +573,7 @@ function Masthead({
           * `lead_branches` capacity columns had no writer anywhere in the
           * product — every footprint badge in the CRM was seed data.
           */}
-        {can.update && (
+        {can.update && deal.status !== 'won' && deal.status !== 'lost' && (
           <CrmButton size="sm" icon={Stethoscope} onClick={() => onWorkflow('discovery')}>
             Clinical discovery
           </CrmButton>
@@ -649,6 +603,67 @@ function Masthead({
         />
       </div>
     </CrmCard>
+  );
+}
+
+/* ── Pieces the cards are drawn with ────────────────────────────────── */
+
+/** Steps joined left to right: filled with a tick once done. Scrolls rather than squeezes on a narrow card. */
+function Journey({ steps }: { steps: Array<{ key: string; label: string; done: boolean }> }) {
+  return (
+    <ol className="rail-scroll flex items-start overflow-x-auto rounded-[20px] bg-[#F5F6FB] px-2 py-3">
+      {steps.map((step, index) => (
+        <li key={step.key} className="relative flex min-w-[72px] flex-1 flex-col items-center px-1 text-center">
+          {index > 0 && (
+            <span
+              aria-hidden="true"
+              className={cn('absolute right-1/2 top-[13px] h-[3px] w-full rounded-full', step.done ? 'bg-[#7C6CF0]' : 'bg-[#DFE1EE]')}
+            />
+          )}
+          <span
+            aria-hidden="true"
+            className={cn(
+              'relative grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold',
+              step.done ? 'text-white shadow-[0_8px_16px_-8px_#5B4BD6]' : 'border-2 border-[#CFD2E4] bg-white text-ovs-crm-text-muted'
+            )}
+            style={step.done ? { background: 'linear-gradient(145deg, #8B7CF0, #4F3FC4)' } : undefined}
+          >
+            {step.done ? <Check className="h-3.5 w-3.5" /> : index + 1}
+          </span>
+          <span className={cn('mt-1.5 text-[11px] leading-[14px]', step.done ? 'font-semibold text-ovs-crm-text-primary' : 'text-ovs-crm-text-secondary')}>
+            {step.label}
+            <span className="sr-only">{step.done ? ' done' : ' not yet'}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** A coloured block carrying the one figure or date a card is about. */
+function HeroBlock({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn('crm-hero flex min-w-0 flex-col justify-center rounded-[24px] p-4 [text-shadow:0_1px_10px_rgba(25,12,60,.3)] sm:p-5', className)}>
+      {children}
+    </div>
+  );
+}
+
+const MONEY_HUES = ['#2F6BE4', '#1F9D66', '#E8912D', '#7C6FE0'];
+
+/** Labelled sums as washed tiles, two across on a phone and four on a wide card. */
+function MoneyTiles({ items }: { items: Array<[string, React.ReactNode]> }) {
+  return (
+    <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      {items.map(([label, value], index) => (
+        <div key={label} className="min-w-0 rounded-[18px] px-3.5 py-3" style={washStyle(MONEY_HUES[index % MONEY_HUES.length], 14)}>
+          <dt className="text-[10.5px] font-bold uppercase tracking-[0.07em]" style={{ color: inkOf(MONEY_HUES[index % MONEY_HUES.length]) }}>
+            {label}
+          </dt>
+          <dd className="mt-1 break-words text-[21px] font-light leading-[26px] tracking-[-0.035em] tabular-nums text-ovs-crm-text-primary">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -695,7 +710,13 @@ function countdownLabel(iso: string | null, now: number): { label: string; tone:
   const target = new Date(iso).getTime();
   if (Number.isNaN(target)) return null;
 
-  const diffMinutes = Math.round((target - now) / 60000);
+  /*
+   * The booking is stored as wall-clock time and labelled UTC, so "now" has to be
+   * the viewer's wall clock on the same footing — comparing it to the real instant
+   * made a 11:00 demo read as 5½ hours away for someone in India.
+   */
+  const wallNow = now - new Date(now).getTimezoneOffset() * 60000;
+  const diffMinutes = Math.round((target - wallNow) / 60000);
 
   if (diffMinutes <= 0 && diffMinutes > -60) {
     return { label: 'starting now', tone: 'warn' };
@@ -752,20 +773,23 @@ function DemoHero({
 
   if (!demo) {
     return (
-      <>
-        <p className="text-[13.5px] text-ovs-crm-text-secondary">
-          This deal is at the demo stage with nothing booked.
-        </p>
-        {can.update && (
-          <div className="mt-3">
-            <CrmButton size="sm" tone="primary" icon={CalendarPlus} onClick={onSchedule}>
+      <CrmEmpty
+        icon={CalendarPlus}
+        title="Nothing booked yet"
+        description="This deal is at the demo stage with nothing booked."
+        action={
+          can.update ? (
+            <CrmButton tone="primary" icon={CalendarPlus} onClick={onSchedule}>
               Schedule a demo
             </CrmButton>
-          </div>
-        )}
-      </>
+          ) : undefined
+        }
+      />
     );
   }
+
+  const when = demo.scheduled_at_iso ? new Date(demo.scheduled_at_iso) : null;
+  const dated = when !== null && ! Number.isNaN(when.getTime());
 
   const isScheduled = demo.status === 'scheduled';
   const countdown = isScheduled ? countdownLabel(demo.scheduled_at_iso, now) : null;
@@ -777,70 +801,105 @@ function DemoHero({
   ];
 
   return (
-    <>
-      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        <p className="text-[18px] font-medium text-ovs-crm-text-primary">
-          {demo.scheduled_at ?? 'Not scheduled'}
-        </p>
-        {countdown && (
-          <CrmBadge tone={countdown.tone === 'good' ? 'emerald' : countdown.tone === 'warn' ? 'amber' : 'slate'} size="sm">
-            {countdown.label}
-          </CrmBadge>
-        )}
-        <p className="text-[12.5px] text-ovs-crm-text-muted">
-          {demo.presenter_name ? `Presented by ${demo.presenter_name}` : 'No presenter named'}
-          {demo.meeting_platform_label ? ` · ${demo.meeting_platform_label}` : ''}
-        </p>
-      </div>
+    <div className="space-y-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
+        {/* The booking as a ticket: the day on colour, everything about the call beside it. */}
+        <HeroBlock className="items-center text-center sm:w-[170px] sm:shrink-0">
+          {dated ? (
+            <>
+              <span className="text-[12px] font-semibold">{when.toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'UTC' })}</span>
+              <span className="mt-1 text-[58px] font-light leading-none tracking-[-0.05em] tabular-nums">{when.getUTCDate()}</span>
+              <span className="text-[13px]">{when.toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</span>
+              <span className="mt-2.5 rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-[#3B2A8C] [text-shadow:none]">
+                {when.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })}
+              </span>
+            </>
+          ) : (
+            <span className="text-[20px] font-light">{demo.scheduled_at ?? 'Not scheduled'}</span>
+          )}
+        </HeroBlock>
 
-      {demo.location && (
-        <p className="mt-1 text-[12.5px] text-ovs-crm-text-secondary">{demo.location}</p>
-      )}
+        <div className="min-w-0 flex-1 rounded-[24px] p-4" style={washStyle('#7C6FE0', 13)}>
+          <div className="flex flex-wrap items-center gap-2">
+            {countdown && (
+              <CrmBadge tone={countdown.tone === 'good' ? 'emerald' : countdown.tone === 'warn' ? 'amber' : 'slate'} size="sm">
+                {countdown.label}
+              </CrmBadge>
+            )}
+            {isScheduled && ! demo.meeting_link && <CrmStatusPill tone="warn" className="!bg-white">No join link on this booking</CrmStatusPill>}
+            {! isScheduled && (
+              <CrmBadge tone={demo.status === 'completed' ? 'emerald' : demo.status === 'no_show' ? 'coral' : 'slate'} size="sm">
+                {{ completed: 'Completed', no_show: 'Did not attend', cancelled: 'Cancelled', rescheduled: 'Moved to another time' }[demo.status as string] ?? demo.status}
+              </CrmBadge>
+            )}
+          </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {demo.meeting_link ? (
-          <CrmButton size="sm" tone="primary" icon={Video} href={demo.meeting_link} external target="_blank">
-            Join {demo.meeting_platform_label ?? 'the meeting'}
-          </CrmButton>
-        ) : (
-          <CrmStatusPill tone="warn">No join link on this booking</CrmStatusPill>
-        )}
+          <div className="mt-3 flex items-center gap-3">
+            <CrmAvatar name={demo.presenter_name ?? '?'} size="lg" />
+            <div className="min-w-0">
+              <p className="break-words text-[15px] font-semibold text-ovs-crm-text-primary">
+                {demo.presenter_name ?? 'No presenter named'}
+              </p>
+              <p className="break-words text-[12.5px] text-ovs-crm-text-secondary">
+                {[demo.presenter_name ? 'Presenting' : null, demo.meeting_platform_label, demo.scheduled_at].filter(Boolean).join(' · ')}
+              </p>
+            </div>
+          </div>
 
-        {demo.meeting_id && (
-          <span className="text-[11.5px] tabular-nums text-ovs-crm-text-muted">
-            ID {demo.meeting_id}
-            {demo.passcode ? ` · ${demo.passcode}` : ''}
-          </span>
-        )}
+          {demo.location && (
+            <p className="mt-3 flex items-start gap-2 rounded-[14px] bg-white px-3 py-2 text-[12.5px] text-ovs-crm-text-primary">
+              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
+              <span className="min-w-0 break-words">{demo.location}</span>
+            </p>
+          )}
+
+          {isScheduled && (demo.meeting_link || demo.meeting_id) && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {demo.meeting_link && (
+                <CrmButton size="sm" tone="primary" icon={Video} href={demo.meeting_link} external target="_blank">
+                  Join {demo.meeting_platform_label ?? 'the meeting'}
+                </CrmButton>
+              )}
+              {demo.meeting_id && (
+                <span className="text-[11.5px] tabular-nums text-ovs-crm-text-secondary">
+                  ID {demo.meeting_id}
+                  {demo.passcode ? ` · ${demo.passcode}` : ''}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* What the customer has actually been told, and when. */}
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-ovs-crm-border pt-3">
-        {reminders.map((r) => (
-          <CrmStatusPill key={r.label} tone={r.done ? 'good' : 'neutral'}>
-            {r.done ? r.label : `${r.label} pending`}
-          </CrmStatusPill>
-        ))}
-      </div>
+      {isScheduled && <Journey steps={reminders.map((r) => ({ key: r.label, label: r.done ? r.label : `${r.label} pending`, done: r.done }))} />}
 
       {can.update && isScheduled && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ovs-crm-border pt-3">
-          <CrmButton size="sm" tone="primary" icon={CheckCircle2} onClick={() => onComplete(demo.id)}>
+        <div className="flex flex-wrap items-center gap-2">
+          <CrmButton tone="primary" icon={CheckCircle2} className="w-full sm:w-auto" onClick={() => onComplete(demo.id)}>
             Demo Completed → Start Trial
           </CrmButton>
-          <CrmButton size="sm" icon={CalendarClock} onClick={() => onReschedule(demo.id)}>
+          <CrmButton icon={CalendarClock} className="flex-1 sm:flex-none" onClick={() => onReschedule(demo.id)}>
             Reschedule
           </CrmButton>
           <CrmButton
-            size="sm"
             icon={XCircle}
+            className="flex-1 sm:flex-none"
             onClick={() => router.post(route('company.crm.demos.no-show', demo.id), {}, { preserveScroll: true })}
           >
             No-show
           </CrmButton>
         </div>
       )}
-    </>
+
+      {can.update && (demo.status === 'no_show' || demo.status === 'cancelled') && (
+        <div className="flex flex-wrap items-center gap-2">
+          <CrmButton tone="primary" icon={CalendarPlus} className="w-full sm:w-auto" onClick={onSchedule}>
+            Book another demo
+          </CrmButton>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -858,15 +917,12 @@ function Telemetry({ trial }: { trial: DealTrial }) {
 
   if (!t) {
     return (
-      <div className="rounded-[16px] bg-ovs-crm-surface-inset px-4 py-3">
-        <p className="text-[12.5px] text-ovs-crm-text-secondary">
-          Nobody has measured this trial yet.
-        </p>
-        <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
-          Usage syncs from the clinic's own tenant — an unmeasured trial and an unused one are
-          different things, so no counts are shown.
-        </p>
-      </div>
+      <CrmEmpty
+        compact
+        icon={Target}
+        title="Nobody has measured this trial yet"
+        description="Usage syncs from the clinic's own tenant — an unmeasured trial and an unused one are different things, so no counts are shown."
+      />
     );
   }
 
@@ -879,19 +935,15 @@ function Telemetry({ trial }: { trial: DealTrial }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
 
   return (
-    <div className="space-y-2.5">
+    <dl className="grid grid-cols-3 gap-2.5">
       {rows.map((r) => (
-        <div key={r.label} className="min-w-0">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-[11.5px] text-ovs-crm-text-secondary">{r.label}</span>
-            <span className="text-[15px] font-medium tabular-nums text-ovs-crm-text-primary">
-              {r.value}
-            </span>
-          </div>
-          <CrmHairlineBar value={r.value} max={max} color={r.hue} className="mt-1" />
+        <div key={r.label} className="flex min-w-0 flex-col rounded-[18px] p-3" style={washStyle(r.hue, 14)}>
+          <dd className="order-1 text-[34px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">{r.value}</dd>
+          <dt className="order-2 mt-1 truncate text-[11.5px] text-ovs-crm-text-secondary">{r.label}</dt>
+          <CrmHairlineBar value={r.value} max={max} color={r.hue} className="order-3 mt-2 !bg-white" />
         </div>
       ))}
-    </div>
+    </dl>
   );
 }
 
@@ -921,16 +973,18 @@ function TrialHero({
 
   if (!trial) {
     return (
-      <>
-        <p className="text-[13.5px] text-ovs-crm-text-secondary">No trial has been provisioned yet.</p>
-        {can.update && (
-          <div className="mt-3">
-            <CrmButton size="sm" tone="primary" icon={Target} onClick={onStart}>
+      <CrmEmpty
+        icon={Target}
+        title="No trial yet"
+        description="No trial has been provisioned yet."
+        action={
+          can.update ? (
+            <CrmButton tone="primary" icon={Target} onClick={onStart}>
               Start a trial
             </CrmButton>
-          </div>
-        )}
-      </>
+          ) : undefined
+        }
+      />
     );
   }
 
@@ -946,38 +1000,43 @@ function TrialHero({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        {trial.package && <CrmStatusPill tone="info">{trial.package.name}</CrmStatusPill>}
-        <CrmStatusPill tone={health.tone}>{health.label}</CrmStatusPill>
-      </div>
-
-      <div className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        <p className="text-[18px] font-medium text-ovs-crm-text-primary">
+      <HeroBlock>
+        <div className="flex flex-wrap items-center gap-2 [text-shadow:none]">
+          {trial.package && <span className="rounded-full bg-black/20 px-3 py-1.5 text-[11.5px] font-semibold backdrop-blur">{trial.package.name}</span>}
+          <CrmStatusPill tone={health.tone} className="!bg-white">{health.label}</CrmStatusPill>
+        </div>
+        <p className="mt-5 text-[40px] font-light leading-none tracking-[-0.05em] sm:text-[52px]">
           {trial.days_remaining === null
             ? 'No end date'
             : trial.days_remaining <= 0
               ? 'Ends today'
               : `${trial.days_remaining} days left`}
         </p>
-        <p className="text-[12.5px] text-ovs-crm-text-muted">
+        <p className="mt-2 text-[13px]">
           {[trial.start_date, trial.end_date].filter(Boolean).join(' → ')}
           {trial.extension_count > 0 ? ` · extended ${trial.extension_count}×` : ''}
         </p>
-      </div>
+      </HeroBlock>
 
       {trial.setup_error && (
-        <div role="alert" className="mt-3 space-y-2 rounded-[14px] border border-ovs-crm-accent-yellow-border bg-ovs-crm-accent-yellow-soft px-3.5 py-3">
-          <p className="text-[12.5px] font-medium text-ovs-crm-accent-yellow-text">Trial environment not set up</p>
-          <p className="text-[11.5px] text-ovs-crm-text-secondary">{trial.setup_error}</p>
-          {can.update && (
-            <CrmButton
-              size="sm"
-              tone="primary"
-              onClick={() => router.post(route('company.crm.trials.retry', trial.id), {}, { preserveScroll: true })}
-            >
-              Retry setup
-            </CrmButton>
-          )}
+        <div role="alert" className="mt-3">
+          <CrmNotice
+            tone="warn"
+            title="Trial environment not set up"
+            actions={
+              can.update ? (
+                <CrmButton
+                  size="sm"
+                  tone="primary"
+                  onClick={() => router.post(route('company.crm.trials.retry', trial.id), {}, { preserveScroll: true })}
+                >
+                  Retry setup
+                </CrmButton>
+              ) : undefined
+            }
+          >
+            <span className="break-words">{trial.setup_error}</span>
+          </CrmNotice>
         </div>
       )}
 
@@ -985,7 +1044,7 @@ function TrialHero({
         const provisioning = trial.provisioning;
 
         return (
-          <div className="mt-3 space-y-1 rounded-[14px] bg-ovs-crm-surface-inset px-3.5 py-3">
+          <div className="mt-3 space-y-1.5 rounded-[20px] px-3.5 py-3" style={washStyle('#2A9DB0', 12)}>
             <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-ovs-crm-text-primary">
               <Globe className="h-3.5 w-3.5 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
               <span className="truncate">{provisioning.tenant_url}</span>
@@ -1015,13 +1074,13 @@ function TrialHero({
         );
       })()}
 
-      <div className="mt-3.5 border-t border-ovs-crm-border pt-3.5">
+      <div className="mt-3">
         <Telemetry trial={trial} />
       </div>
 
       {trial.pending_extension_request && (
-        <div className="mt-3.5 space-y-2 rounded-[14px] border border-ovs-crm-accent-yellow-border bg-ovs-crm-accent-yellow-soft px-3.5 py-3">
-          <p className="text-[12.5px] font-medium text-ovs-crm-accent-yellow-text">
+        <div className="mt-3 space-y-2 rounded-[20px] px-3.5 py-3" style={washStyle('#E8912D', 18)}>
+          <p className="text-[13px] font-semibold text-ovs-crm-text-primary">
             Extension request pending (+{trial.pending_extension_request.additional_days} days)
           </p>
           <p className="text-[11.5px] text-ovs-crm-text-secondary">
@@ -1057,7 +1116,7 @@ function TrialHero({
       )}
 
       {can.update && (
-        <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-ovs-crm-border pt-3.5">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {!trial.pending_extension_request && (
             <CrmButton size="sm" icon={CalendarClock} onClick={() => onExtend(trial.id)}>
               {can.approve_trial_extension ? 'Extend trial' : 'Request extension'}
@@ -1121,81 +1180,67 @@ function ClosingHero({
 
   if (!live) {
     return (
-      <>
-        <p className="text-[13.5px] text-ovs-crm-text-secondary">
-          This deal is at a closing stage with no quotation raised against it.
-        </p>
-        {/*
-          * The only way forward from here is a quotation, and the card used to
-          * stop at the sentence. Commercials opens its New quotation form with
-          * this deal already chosen.
-          */}
-        {can.update && (
-          <div className="mt-3">
-            <CrmButton size="sm" tone="primary" icon={FileText} href={route('company.crm.quotations.index', { new: dealId })}>
+      /*
+        * The only way forward from here is a quotation. Commercials opens its
+        * New quotation form with this deal already chosen.
+        */
+      <CrmEmpty
+        icon={FileText}
+        title="No quotation yet"
+        description="This deal is at a closing stage with no quotation raised against it."
+        action={
+          can.update ? (
+            <CrmButton tone="primary" icon={FileText} href={route('company.crm.quotations.index', { new: dealId })}>
               Raise a quotation
             </CrmButton>
-          </div>
-        )}
-      </>
+          ) : undefined
+        }
+      />
     );
   }
 
+  const share = live.grand_total > 0 ? Math.min(100, Math.round((paid / live.grand_total) * 100)) : 0;
+
   return (
     <>
-      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        <p className="text-[18px] font-medium tabular-nums text-ovs-crm-text-primary">
-          {inr(live.grand_total)}
-        </p>
-        <CrmBadge tone="violet" size="sm">
-          {live.billing_cycle_label}
-        </CrmBadge>
-        <p className="text-[12.5px] text-ovs-crm-text-muted">
+      <HeroBlock>
+        <div className="flex flex-wrap items-center gap-2 [text-shadow:none]">
+          <span className="rounded-full bg-black/20 px-3 py-1.5 text-[11.5px] font-semibold backdrop-blur">
+            {live.quotation_number} · v{live.version} · {live.status.replace(/_/g, ' ')}
+          </span>
+          <span className="rounded-full bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#3B2A8C]">{live.billing_cycle_label}</span>
+        </div>
+        <p className="mt-5 break-words text-[38px] font-light leading-none tracking-[-0.05em] tabular-nums sm:text-[52px]">{inr(live.grand_total)}</p>
+        <p className="mt-2 text-[12.5px] leading-[17px]">
           {live.plan_name ? `${live.plan_name} · ` : ''}
-          {live.quotation_number} · v{live.version} · {live.status.replace(/_/g, ' ')}
+          {inr(live.subtotal)} gross
+          {live.discount > 0 ? ` − ${inr(live.discount)} discount` : ''} · {inr(live.normalized_arr)} ARR
           {live.valid_until ? ` · valid to ${live.valid_until}` : ''}
         </p>
-      </div>
-
-      <p className="mt-1 text-[11.5px] text-ovs-crm-text-muted">
-        {inr(live.subtotal)} gross
-        {live.discount > 0 ? ` − ${inr(live.discount)} discount` : ''} = {inr(live.grand_total)} net ·{' '}
-        {inr(live.normalized_arr)} ARR
-      </p>
+        <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-black/20">
+          <div className="h-full rounded-full bg-white" style={{ width: `${share}%` }} />
+        </div>
+        <p className="mt-1.5 text-[12px] font-semibold">{share}% collected</p>
+      </HeroBlock>
 
       {live.rejection_reason && (
-        <p className="mt-1.5 text-[12.5px] text-ovs-crm-accent-coral-text">{live.rejection_reason}</p>
+        <CrmNotice tone="bad" className="mt-3" title={live.rejection_reason} />
       )}
 
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-ovs-crm-border pt-3 sm:grid-cols-4">
-        {[
-          ['Quoted', inr(live.grand_total)],
-          ['Received', inr(paid)],
-          ['Outstanding', inr(Math.max(0, live.grand_total - paid))],
-          ['Invoice', live.invoice_number ?? '—'],
-        ].map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-[11px] font-bold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
-              {label}
-            </dt>
-            <dd className="truncate text-[14px] font-medium tabular-nums text-ovs-crm-text-primary">
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-ovs-crm-border pt-3">
-        {commercial.lifecycle.steps.map((step) => (
-          <CrmStatusPill key={step.key} tone={step.done ? 'good' : 'neutral'}>
-            {step.label}
-          </CrmStatusPill>
-        ))}
-
+      <div className="mt-3 space-y-3">
+        <MoneyTiles
+          items={[
+            ['Quoted', inr(live.grand_total)],
+            ['Received', inr(paid)],
+            ['Outstanding', inr(Math.max(0, live.grand_total - paid))],
+            ['Invoice', live.invoice_number ?? '—'],
+          ]}
+        />
+        <Journey steps={commercial.lifecycle.steps} />
       </div>
 
       {isWon && priorVersions.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ovs-crm-border pt-3">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <CrmButton size="sm" icon={History} onClick={() => setShowHistory(true)}>
             Version history ({priorVersions.length})
           </CrmButton>
@@ -1203,7 +1248,7 @@ function ClosingHero({
       )}
 
       {can.update && !isWon && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ovs-crm-border pt-3">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {live.is_settled ? (
             <CrmButton
               size="sm"
@@ -1250,6 +1295,7 @@ function ClosingHero({
         onClose={() => setRevising(false)}
         quotationId={live.id}
         quotationNumber={live.quotation_number}
+        leadId={dealId}
       />
     </>
   );
@@ -1325,58 +1371,30 @@ function InflowHero({
   onAddTask: () => void;
 }) {
   const action = now.next_action;
-  const open = now.tasks.filter((t) => !t.is_completed);
 
   return (
     <>
-      <p className="text-[18px] font-medium text-ovs-crm-text-primary">
-        {action.has_action ? action.title : (action.recommendation ?? 'Nothing scheduled')}
-      </p>
-      <p className="mt-1 text-[12.5px] text-ovs-crm-text-muted">
-        {action.has_action
-          ? [action.due_label, action.owner].filter(Boolean).join(' · ')
-          : 'The stage suggests it. Nothing is on the calendar yet.'}
-      </p>
-      {action.has_action && action.is_overdue && (
-        <span className="mt-2 inline-block">
-          <CrmStatusPill tone="bad">Overdue</CrmStatusPill>
-        </span>
-      )}
-
-      {open.length > 0 && (
-        <ul className="mt-3 space-y-1.5 border-t border-ovs-crm-border pt-3">
-          {open.slice(0, 4).map((task) => (
-            <li key={task.id} className="flex min-w-0 items-center gap-3">
-              <span className="min-w-0 flex-1 truncate text-[12.5px] text-ovs-crm-text-primary">
-                {task.title}
-              </span>
-              <span className="shrink-0 text-[11.5px] text-ovs-crm-text-muted">{task.due_at ?? '—'}</span>
-              {can.update && (
-                <CrmButton
-                  size="sm"
-                  icon={CheckCircle2}
-                  aria-label={`Complete ${task.title}`}
-                  className="w-8 px-0"
-                  onClick={() =>
-                    router.post(
-                      route('company.crm.leads.tasks.complete', [dealId, task.id]),
-                      {},
-                      { preserveScroll: true }
-                    )
-                  }
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <HeroBlock>
+        <div className="flex flex-wrap items-center gap-2 [text-shadow:none]">
+          <span className="rounded-full bg-black/20 px-3 py-1.5 text-[11.5px] font-semibold backdrop-blur">Next step</span>
+          {action.has_action && action.is_overdue && <CrmStatusPill tone="bad" className="!bg-white">Overdue</CrmStatusPill>}
+        </div>
+        <p className="mt-5 break-words text-[26px] font-light leading-[1.15] tracking-[-0.035em] sm:text-[34px]">
+          {action.has_action ? action.title : (action.recommendation ?? 'Nothing scheduled')}
+        </p>
+        <p className="mt-1.5 text-[13px]">
+          {action.has_action
+            ? [action.due_label, action.owner].filter(Boolean).join(' · ')
+            : 'The stage suggests it. Nothing is on the calendar yet.'}
+        </p>
+      </HeroBlock>
 
       {can.update && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ovs-crm-border pt-3">
-          <CrmButton size="sm" tone="primary" icon={CalendarPlus} onClick={onSchedule}>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <CrmButton tone="primary" icon={CalendarPlus} onClick={onSchedule} className="flex-1 sm:flex-none">
             Book a demo
           </CrmButton>
-          <CrmButton size="sm" icon={Zap} onClick={onAddTask}>
+          <CrmButton icon={Zap} onClick={onAddTask} className="flex-1 sm:flex-none">
             Add a task
           </CrmButton>
         </div>
@@ -1398,53 +1416,37 @@ function BranchTable({ branches }: { branches: DealBranchSummary[] }) {
     { key: 'treatment_station_count', label: 'Bays' },
   ].filter((c) => branches.some((b) => b[c.key as CapacityKey] !== null)) as { key: CapacityKey; label: string }[];
 
-  const columns: CrmColumn<DealBranchSummary>[] = [
-    {
-      key: 'name',
-      header: 'Branch',
-      primary: true,
-      cell: (branch) => (
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-            {branch.name}
-          </span>
-          {branch.is_main && <CrmStatusPill tone="info">Main</CrmStatusPill>}
-        </span>
-      ),
-    },
-    {
-      key: 'area',
-      header: 'Area',
-      mobileLabel: 'Area',
-      cell: (branch) => (
-        <span className="block truncate text-[12.5px] text-ovs-crm-text-muted">
-          {branch.location || branch.city || '—'}
-        </span>
-      ),
-    },
-    ...capacity.map((c) => ({
-      key: c.key,
-      header: c.label,
-      mobileLabel: c.label,
-      align: 'right' as const,
-      width: '86px',
-      cell: (branch: DealBranchSummary) =>
-        branch[c.key] === null ? (
-          <span className="text-ovs-crm-text-muted">—</span>
-        ) : (
-          <span className="tabular-nums text-ovs-crm-text-primary">{branch[c.key]}</span>
-        ),
-    })),
-  ];
-
   return (
-    <CrmTable<DealBranchSummary>
-      variant="ruled"
-      columns={columns}
-      rows={branches}
-      rowKey={(branch) => branch.id}
-      empty={{ icon: Building2, title: 'No sites recorded' }}
-    />
+    <ul className={cn('grid grid-cols-1 gap-2.5', branches.length > 1 && 'sm:grid-cols-2')}>
+      {branches.map((branch, index) => {
+        const hue = ['#2A9DB0', '#2F6BE4', '#7C6FE0', '#1F9D66'][index % 4];
+
+        return (
+          <li key={branch.id} className="flex min-w-0 flex-col rounded-[22px] p-4" style={washStyle(hue, 14)}>
+            <div className="flex items-start gap-3">
+              <CrmTile icon={Building2} hue={hue} />
+              <div className="min-w-0 flex-1">
+                <p className="break-words text-[14px] font-semibold leading-[19px] text-ovs-crm-text-primary">{branch.name}</p>
+                <p className="break-words text-[12px] leading-[17px] text-ovs-crm-text-secondary">{branch.location || branch.city || 'No area recorded'}</p>
+              </div>
+              {branch.is_main && <CrmStatusPill tone="info" className="!bg-white">Main</CrmStatusPill>}
+            </div>
+            {capacity.length > 0 && (
+              <dl className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${capacity.length}, minmax(0, 1fr))` }}>
+                {capacity.map((c) => (
+                  <div key={c.key} className="flex min-w-0 flex-col rounded-[14px] bg-white px-2 py-2 text-center">
+                    <dd className="order-1 text-[24px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">
+                      {branch[c.key] ?? '—'}
+                    </dd>
+                    <dt className="order-2 mt-1 truncate text-[11px] text-ovs-crm-text-secondary">{c.label}</dt>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -1454,6 +1456,14 @@ type Composer = 'note' | 'call';
 
 /** Which view the right column shows — the live thread, the email history, or everything else. */
 type RightPanel = 'whatsapp' | 'email' | 'activity';
+type DealTab = 'overview' | 'evaluation' | 'money' | 'messages' | 'activity' | 'files';
+
+/* The dotted wash a conversation is read on. */
+const CHAT_GROUND: React.CSSProperties = {
+  backgroundColor: '#F2F8F5',
+  backgroundImage: 'radial-gradient(rgba(31,157,102,0.16) 1px, transparent 1.3px)',
+  backgroundSize: '18px 18px',
+};
 
 /** Sent → one grey tick. Delivered → two. Read → two, coloured. Failed → a warning, never silent. */
 function DeliveryTick({ status }: { status: string }) {
@@ -1516,10 +1526,8 @@ function WhatsAppChatPanel({
   return (
     <CrmCard className="flex flex-col overflow-hidden !p-0">
       {/* Header — who this is, and whether the channel is live. */}
-      <div className="flex items-center gap-2.5 border-b border-ovs-crm-border px-4 py-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ovs-crm-stage-emerald-soft text-ovs-crm-stage-emerald-text">
-          <MessageCircle className="h-4 w-4" aria-hidden="true" />
-        </span>
+      <div className="flex items-center gap-3 px-4 py-3" style={washStyle('#1F9D66', 16)}>
+        <CrmTile icon={MessageCircle} hue="#1F9D66" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">
             {conversation.phone ?? 'No number on file'}
@@ -1534,22 +1542,16 @@ function WhatsAppChatPanel({
       </div>
 
       {/* The thread. */}
-      <div ref={scrollRef} className="min-h-[260px] max-h-[380px] flex-1 space-y-2 overflow-y-auto bg-ovs-crm-surface-inset px-3.5 py-3">
+      <div ref={scrollRef} className="min-h-[260px] max-h-[380px] flex-1 space-y-2 overflow-y-auto px-3.5 py-3" style={CHAT_GROUND}>
         {conversation.messages.length === 0 ? (
-          <div className="flex h-full min-h-[230px] items-center justify-center">
-            <p className="max-w-[220px] text-center text-[12px] text-ovs-crm-text-muted">
-              No messages yet on this thread. Send the first one below.
-            </p>
-          </div>
+          <CrmEmpty compact icon={MessageCircle} hue="#1F9D66" title="No messages yet" description="No messages yet on this thread. Send the first one below." />
         ) : (
           conversation.messages.map((m) => (
             <div key={m.id} className={cn('flex', m.direction === 'outbound' ? 'justify-end' : 'justify-start')}>
               <div
                 className={cn(
-                  'max-w-[80%] rounded-2xl px-3 py-2 text-[12.5px] leading-relaxed shadow-sm',
-                  m.direction === 'outbound'
-                    ? 'rounded-br-sm border border-emerald-200 bg-emerald-50 text-slate-900'
-                    : 'rounded-bl-sm border border-ovs-crm-border bg-white text-ovs-crm-text-primary'
+                  'max-w-[82%] rounded-[18px] px-3.5 py-2 text-[12.5px] leading-relaxed text-ovs-crm-text-primary shadow-ovs-crmCard',
+                  m.direction === 'outbound' ? 'rounded-br-[6px] bg-[#D6F5DF]' : 'rounded-bl-[6px] bg-white'
                 )}
               >
                 <p className="whitespace-pre-wrap break-words">{m.body}</p>
@@ -1565,7 +1567,7 @@ function WhatsAppChatPanel({
 
       {/* Sticky composer. */}
       {canSend ? (
-        <form onSubmit={submit} className="flex items-end gap-2 border-t border-ovs-crm-border px-3 py-2.5">
+        <form onSubmit={submit} className="flex items-end gap-2 px-3 py-3">
           <CrmTextarea
             rows={1}
             value={form.data.message}
@@ -1586,7 +1588,7 @@ function WhatsAppChatPanel({
           </CrmButton>
         </form>
       ) : (
-        <p className="border-t border-ovs-crm-border px-4 py-2.5 text-[11.5px] text-ovs-crm-text-muted">
+        <p className="px-4 py-3 text-[11.5px] text-ovs-crm-text-secondary">
           Read-only — you don't have permission to message from this deal.
         </p>
       )}
@@ -1662,10 +1664,8 @@ function EmailPanel({
 
   return (
     <CrmCard className="flex flex-col overflow-hidden !p-0">
-      <div className="flex items-center gap-2.5 border-b border-ovs-crm-border px-4 py-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ovs-crm-stage-blue-soft text-ovs-crm-stage-blue-text">
-          <Mail className="h-4 w-4" aria-hidden="true" />
-        </span>
+      <div className="flex items-center gap-3 px-4 py-3" style={washStyle('#2F6BE4', 15)}>
+        <CrmTile icon={Mail} hue="#2F6BE4" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">
             {email.default_to ?? 'No email on file'}
@@ -1674,16 +1674,12 @@ function EmailPanel({
         </div>
       </div>
 
-      <div className="min-h-[220px] max-h-[360px] flex-1 space-y-2 overflow-y-auto bg-ovs-crm-surface-inset px-3.5 py-3">
+      <div className="min-h-[220px] max-h-[360px] flex-1 space-y-2 overflow-y-auto px-3.5 py-3">
         {email.threads.length === 0 ? (
-          <div className="flex h-full min-h-[190px] items-center justify-center">
-            <p className="max-w-[220px] text-center text-[12px] text-ovs-crm-text-muted">
-              No emails sent yet on this deal. Send the first one below.
-            </p>
-          </div>
+          <CrmEmpty compact icon={Mail} hue="#2F6BE4" title="No emails yet" description="No emails sent yet on this deal. Send the first one below." />
         ) : (
           email.threads.map((thread) => (
-            <div key={thread.id} className="rounded-2xl border border-ovs-crm-border bg-white crm-surface px-3.5 py-3 shadow-sm">
+            <div key={thread.id} className="rounded-[18px] px-3.5 py-3" style={washStyle(thread.status === 'failed' ? '#E5484D' : '#2F6BE4', 11)}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate text-[12.5px] font-semibold text-ovs-crm-text-primary">{thread.subject}</p>
@@ -1723,7 +1719,7 @@ function EmailPanel({
       </div>
 
       {canSend && email.can_send ? (
-        <form onSubmit={submit} className="space-y-2 border-t border-ovs-crm-border px-3.5 py-3">
+        <form onSubmit={submit} className="space-y-2 px-3.5 py-3">
           <CrmInput
             value={form.data.to}
             onChange={(e) => form.setData('to', e.target.value)}
@@ -1959,29 +1955,31 @@ function ActivityStream({ history, onPage }: { history: HistoryData; onPage: (pa
           description="Calls, notes, demos and stage changes appear here."
         />
       ) : (
-        <ol className="space-y-0">
+        <ol>
           {events.map((event, index) => {
-            const tone = toneClasses(channelTone(event.type));
+            const hue = toneHex(channelTone(event.type));
 
             return (
-              <li key={event.id} className="flex min-w-0 gap-3">
-                {/* The rail: a dot per event, a line between them. */}
+              <li key={event.id} className="flex min-w-0 gap-2.5">
+                {/* The rail: a ringed dot per event, a line between them. */}
                 <span className="flex flex-col items-center" aria-hidden="true">
-                  <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', tone.solid)} />
-                  {index < events.length - 1 && <span className="w-px flex-1 bg-ovs-crm-line" />}
+                  <span className="mt-3 grid h-4 w-4 shrink-0 place-items-center rounded-full" style={{ backgroundColor: `color-mix(in srgb, ${hue} 22%, #FFFFFF)` }}>
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: hue }} />
+                  </span>
+                  {index < events.length - 1 && <span className="w-[2px] flex-1 rounded-full bg-[#E7E9F2]" />}
                 </span>
 
-                <div className="min-w-0 flex-1 pb-3.5">
+                <div className="mb-2 min-w-0 flex-1 rounded-[16px] px-3 py-2.5" style={washStyle(hue, 10)}>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                    <span className="text-[12.5px] font-medium text-ovs-crm-text-primary">
+                    <span className="text-[12.5px] font-semibold text-ovs-crm-text-primary">
                       {event.type_label}
                     </span>
-                    <span className="shrink-0 text-[11px] text-ovs-crm-text-muted">{event.at_label}</span>
+                    <span className="shrink-0 text-[11px] text-ovs-crm-text-secondary">{event.at_label}</span>
                   </div>
-                  <p className="mt-0.5 break-words text-[12.5px] leading-relaxed text-ovs-crm-text-secondary">
+                  <p className="mt-0.5 break-words text-[12.5px] leading-relaxed text-ovs-crm-text-primary">
                     {event.description}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-ovs-crm-text-muted">{event.actor}</p>
+                  <p className="mt-0.5 text-[11px] text-ovs-crm-text-secondary">{event.actor}</p>
                 </div>
               </li>
             );
@@ -1990,7 +1988,7 @@ function ActivityStream({ history, onPage }: { history: HistoryData; onPage: (pa
       )}
 
       {history.has_more && (
-        <div className="border-t border-ovs-crm-border pt-3">
+        <div className="pt-1">
           <CrmButton size="sm" onClick={() => onPage(history.page + 1)}>
             Older activity
           </CrmButton>
@@ -2027,16 +2025,18 @@ function Attachments({ dealId, files, can }: { dealId: number; files: DealFile[]
       </h2>
 
       {files.length === 0 ? (
-        <p className="text-[12px] text-ovs-crm-text-muted">Nothing attached to this deal.</p>
+        <CrmEmpty compact icon={Paperclip} hue="#7C6FE0" title="No files" description="Nothing attached to this deal." />
       ) : (
-        <ul className="space-y-1.5">
+        <ul className="space-y-2">
           {files.map((file) => (
-            <li key={file.id} className="flex min-w-0 items-center gap-2">
-              <FileText className="h-3.5 w-3.5 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate text-[12.5px] text-ovs-crm-text-primary">
-                {file.name}
+            <li key={file.id} className="flex min-w-0 items-center gap-2 rounded-[16px] p-2.5" style={washStyle('#7C6FE0', 11)}>
+              <CrmTile icon={FileText} hue="#7C6FE0" size="sm" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[12.5px] font-semibold text-ovs-crm-text-primary" title={file.name}>
+                  {file.name}
+                </span>
+                <span className="block truncate text-[11px] text-ovs-crm-text-secondary">{file.uploaded_at}</span>
               </span>
-              <span className="shrink-0 text-[11px] text-ovs-crm-text-muted">{file.uploaded_at}</span>
               {file.download_url && (
                 <CrmButton
                   size="sm"
@@ -2075,7 +2075,7 @@ function Attachments({ dealId, files, can }: { dealId: number; files: DealFile[]
               },
             });
           }}
-          className="mt-3 flex flex-wrap items-center gap-2 border-t border-ovs-crm-border pt-3"
+          className="mt-3 flex flex-wrap items-center gap-2"
         >
           <input
             type="file"
@@ -2107,29 +2107,21 @@ function Attachments({ dealId, files, can }: { dealId: number; files: DealFile[]
 
 function LostBanner({ deal, canUpdate, onReopen }: { deal: Deal; canUpdate: boolean; onReopen: () => void }) {
   return (
-    <CrmCard className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3.5">
-      <CrmStatusPill tone="bad">Lost</CrmStatusPill>
-
-      <span className="text-[13px] text-ovs-crm-text-primary">
-        {deal.lost_reason ? deal.lost_reason.replace(/_/g, ' ') : 'No reason recorded'}
-      </span>
-
-      {deal.lost_competitor && (
-        <span className="text-[12.5px] text-ovs-crm-text-muted">to {deal.lost_competitor}</span>
-      )}
-
-      {deal.lost_at && <span className="text-[12.5px] text-ovs-crm-text-muted">on {deal.lost_at}</span>}
-
-      {deal.winback_scheduled_at && (
-        <CrmStatusPill tone="info">Win-back {deal.winback_scheduled_at}</CrmStatusPill>
-      )}
-
-      {canUpdate && (
-        <CrmButton size="sm" icon={RotateCcw} onClick={onReopen} className="ml-auto">
-          Reopen
-        </CrmButton>
-      )}
-    </CrmCard>
+    <CrmNotice
+      tone="bad"
+      icon={XCircle}
+      title={`Lost · ${deal.lost_reason ? deal.lost_reason.replace(/_/g, ' ') : 'No reason recorded'}`}
+      badges={deal.winback_scheduled_at ? <CrmStatusPill tone="info" className="!bg-white">Win-back {deal.winback_scheduled_at}</CrmStatusPill> : undefined}
+      actions={
+        canUpdate ? (
+          <CrmButton size="sm" tone="primary" icon={RotateCcw} onClick={onReopen}>
+            Reopen
+          </CrmButton>
+        ) : undefined
+      }
+    >
+      {[deal.lost_competitor ? `to ${deal.lost_competitor}` : null, deal.lost_at ? `on ${deal.lost_at}` : null].filter(Boolean).join(' · ') || undefined}
+    </CrmNotice>
   );
 }
 
@@ -2137,6 +2129,8 @@ function LostBanner({ deal, canUpdate, onReopen }: { deal: Deal; canUpdate: bool
 
 export default function DealDetail({
   deal,
+  people,
+  journey,
   can,
   now,
   evaluation,
@@ -2153,14 +2147,33 @@ export default function DealDetail({
    * read once, on mount, so a later re-render (a save, a reload) does not
    * reopen a form the rep already closed.
    */
-  const [workflow, setWorkflow] = React.useState<Workflow>(() => {
+  const [workflow, setWorkflowRaw] = React.useState<Workflow>(() => {
     if (typeof window === 'undefined') return null;
 
     const requested = new URLSearchParams(window.location.search).get('open');
 
     return requested === 'discovery' ? 'discovery' : null;
   });
-  const close = () => setWorkflow(null);
+  /*
+   * A demo or a trial needs the clinic's address on file. A lead that came in from
+   * WhatsApp or a form rarely has one, so the address is asked for here first and the
+   * step the rep wanted opens straight after, rather than refusing them at the end.
+   */
+  const [afterAddress, setAfterAddress] = React.useState<Workflow>(null);
+  const setWorkflow = (next: Workflow) => {
+    if ((next === 'demo' || next === 'trial') && !deal.has_complete_address) {
+      setAfterAddress(next);
+      setWorkflowRaw('address');
+
+      return;
+    }
+
+    setWorkflowRaw(next);
+  };
+  const close = () => {
+    setAfterAddress(null);
+    setWorkflowRaw(null);
+  };
 
   /* The three forms the stage hero can open. */
   const [completing, setCompleting] = React.useState<number | null>(null);
@@ -2185,6 +2198,37 @@ export default function DealDetail({
 
   /* Which of the two views the right column shows — chat is the default when there's someone to message. */
   const [rightPanel, setRightPanel] = React.useState<RightPanel>('whatsapp');
+
+  const [tab, setTab] = React.useState<DealTab>('overview');
+
+  /*
+   * Some "next steps" are places, not forms: raising a quotation happens on the
+   * quotations page, approving one on the Money tab. Everything else opens its form.
+   */
+  const openWorkflow = (next: Workflow) => {
+    let target = next;
+
+    if (target === 'commercials') {
+      const live = commercial.quotations.find((q) => q.is_active) ?? commercial.quotations[0];
+      target = !live ? 'quotation' : live.status === 'approved' || live.is_settled ? 'payment' : 'approve';
+    }
+
+    if (target === 'quotation') {
+      router.visit(route('company.crm.quotations.index', { new: deal.id }));
+
+      return;
+    }
+
+    if (target === 'approve') {
+      setTab('money');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      return;
+    }
+
+    setWorkflow(target);
+  };
+  const isClosed = deal.status === 'won' || deal.status === 'lost';
 
   const focus = focusFor(deal.status);
   const Icon = FOCUS_ICON[focus];
@@ -2215,186 +2259,354 @@ export default function DealDetail({
           can={can}
           outreach={outreach}
           transitions={now.stage_control.transitions}
-          onWorkflow={setWorkflow}
+          onWorkflow={openWorkflow}
         />
 
-        {deal.status === 'lost' && (
-          <LostBanner deal={deal} canUpdate={can.update} onReopen={() => setWorkflow('reopen')} />
-        )}
-
         <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* ── Left: the operational hub ─────────────────────────── */}
+          {/* ── Left: one tab at a time ───────────────────────────── */}
           <div className="min-w-0 space-y-4 lg:col-span-8">
-            <CrmSection title={FOCUS_TITLE[focus]} icon={Icon} hue={toneHex('violet')}>
-              {focus === 'demo' && (
-                <DemoHero
-                  demo={demo}
-                  can={can}
-                  onComplete={setCompleting}
-                  onReschedule={setRescheduling}
-                  onSchedule={() => setWorkflow('demo')}
-                />
-              )}
-
-              {focus === 'trial' && (
-                <TrialHero
-                  trial={trial}
-                  conversion={commercial.conversion}
-                  can={can}
-                  dealId={deal.id}
-                  onExtend={setExtending}
-                  onStart={() => setWorkflow('trial')}
-                  onMarkLost={() => setWorkflow('lost')}
-                  onApproveExtension={(trialId, requestId) =>
-                    router.post(
-                      route('company.crm.trials.extension-requests.approve', [trialId, requestId]),
-                      {},
-                      { preserveScroll: true }
-                    )
-                  }
-                  onRejectExtension={(trialId, requestId) => setRejectingExtension({ trialId, requestId })}
-                />
-              )}
-
-              {focus === 'closing' && (
-                <ClosingHero
-                  commercial={commercial}
-                  can={can}
-                  dealId={deal.id}
-                  isWon={deal.status === 'won'}
-                  onRecordPayment={() => setWorkflow('payment')}
-                />
-              )}
-
-              {focus === 'inflow' && (
-                <InflowHero
-                  now={now}
-                  can={can}
-                  dealId={deal.id}
-                  onSchedule={() => setWorkflow('demo')}
-                  onAddTask={() => setWorkflow('task')}
-                />
-              )}
-            </CrmSection>
-
-            {deal.branches.length > 0 && (
-              <CrmSection
-                title="Sites & infrastructure"
-                icon={Building2}
-                hue={toneHex('teal')}
-                description={`${deal.branches.length} ${deal.branches.length === 1 ? 'site' : 'sites'} on file`}
-                flush
-              >
-                <BranchTable branches={deal.branches} />
-              </CrmSection>
-            )}
-
-            {/*
-              * The closing hero already renders this deal's live quotation in
-              * full, so the standing summary would repeat it. Shown everywhere
-              * else, where the money is context rather than the focus.
-              */}
-            {focus !== 'closing' && (
-              <CrmSection title="Commercials" icon={IndianRupee} hue={toneHex('lime')}>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-                  {[
-                    ['Monthly', inr(deal.expected_mrr)],
-                    ['Annual', inr(deal.expected_arr)],
-                    ['Quoted', commercial.quotations.length > 0 ? inr(commercial.quotations.reduce((s, q) => s + q.grand_total, 0)) : '—'],
-                    ['Received', received > 0 ? inr(received) : '—'],
-                  ].map(([label, value]) => (
-                    <div key={label} className="min-w-0">
-                      <dt className="text-[11px] font-bold uppercase tracking-[0.1em] text-ovs-crm-text-muted">
-                        {label}
-                      </dt>
-                      <dd className="truncate text-[14px] font-medium tabular-nums text-ovs-crm-text-primary">
-                        {value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-
-                {deal.selected_plan && (
-                  <p className="mt-3 text-[12.5px] text-ovs-crm-text-muted">
-                    {deal.selected_plan.name} · billed {deal.selected_plan.billing_period}
-                  </p>
-                )}
-
-                {commercial.quotations.length > 0 && (
-                  <ul className="mt-3 space-y-1.5 border-t border-ovs-crm-border pt-3">
-                    {commercial.quotations.slice(0, 4).map((q) => (
-                      <li key={q.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="min-w-0 flex-1 truncate text-[12.5px] text-ovs-crm-text-primary">
-                          {q.quotation_number}
-                          <span className="text-ovs-crm-text-muted"> · v{q.version}</span>
-                        </span>
-                        <span className="shrink-0 text-[12.5px] tabular-nums text-ovs-crm-text-secondary">
-                          {inr(q.grand_total)}
-                        </span>
-                        <CrmStatusPill tone={q.is_settled ? 'good' : q.status === 'approved' ? 'warn' : 'neutral'}>
-                          {q.is_settled ? 'Settled' : q.status.replace(/_/g, ' ')}
-                        </CrmStatusPill>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-ovs-crm-border pt-3">
-                  {commercial.lifecycle.steps.map((step) => (
-                    <CrmStatusPill key={step.key} tone={step.done ? 'good' : 'neutral'}>
-                      {step.label}
-                    </CrmStatusPill>
-                  ))}
-                </div>
-              </CrmSection>
-            )}
-          </div>
-
-          {/* ── Right: everything said and done ───────────────────── */}
-          <div className="min-w-0 space-y-4 lg:col-span-4">
-            <CrmTabs<RightPanel>
-              value={rightPanel}
-              onChange={setRightPanel}
+            <CrmTabs<DealTab>
+              value={tab}
+              onChange={setTab}
               tabs={[
-                { key: 'whatsapp', label: '💬 WhatsApp' },
-                { key: 'email', label: '✉️ Email' },
-                { key: 'activity', label: '📋 Activity' },
+                { key: 'overview', label: 'Overview' },
+                { key: 'evaluation', label: 'Demo & trial', count: journey.counts.evaluation || undefined },
+                { key: 'money', label: 'Money', count: journey.counts.money || undefined },
+                { key: 'messages', label: 'Messages' },
+                { key: 'activity', label: 'Activity' },
+                { key: 'files', label: 'Files', count: journey.counts.files || undefined },
               ]}
             />
 
-            {rightPanel === 'whatsapp' && (
-              outreach.phone ? (
-                <WhatsAppChatPanel
-                  dealId={deal.id}
-                  conversation={conversation.whatsapp}
-                  canSend={can.update}
-                  onSent={() => router.reload({ only: ['conversation', 'history'] })}
-                />
-              ) : (
-                <CrmCard className="px-4 py-3">
-                  <p className="text-[12px] text-ovs-crm-text-muted">
-                    No phone number on file — WhatsApp isn't reachable for this deal.
-                  </p>
-                </CrmCard>
-              )
-            )}
-
-            {rightPanel === 'email' && (
-              <EmailPanel
-                dealId={deal.id}
-                email={conversation.email}
-                canSend={can.update}
-                onSent={() => router.reload({ only: ['conversation', 'history'] })}
-              />
-            )}
-
-            {rightPanel === 'activity' && (
+            {tab === 'overview' && (
               <>
-                {can.update && (
-                  <QuickComposer
-                    dealId={deal.id}
-                    onLogged={() => router.reload({ only: ['history'] })}
+                {journey.outcome && (
+                  <DealOutcomePanel
+                    outcome={journey.outcome}
+                    canUpdate={can.update}
+                    onReopen={() => setWorkflow('reopen')}
                   />
+                )}
+
+                <DealPathPanel path={journey.path} />
+
+                {!isClosed && (
+                  <CrmSection title={FOCUS_TITLE[focus]} icon={Icon} hue={toneHex('violet')}>
+                    {focus === 'demo' && (
+                      <DemoHero
+                        demo={demo}
+                        can={can}
+                        onComplete={setCompleting}
+                        onReschedule={setRescheduling}
+                        onSchedule={() => setWorkflow('demo')}
+                      />
+                    )}
+
+                    {focus === 'trial' && (
+                      <TrialHero
+                        trial={trial}
+                        conversion={commercial.conversion}
+                        can={can}
+                        dealId={deal.id}
+                        onExtend={setExtending}
+                        onStart={() => setWorkflow('trial')}
+                        onMarkLost={() => setWorkflow('lost')}
+                        onApproveExtension={(trialId, requestId) =>
+                          router.post(
+                            route('company.crm.trials.extension-requests.approve', [trialId, requestId]),
+                            {},
+                            { preserveScroll: true }
+                          )
+                        }
+                        onRejectExtension={(trialId, requestId) => setRejectingExtension({ trialId, requestId })}
+                      />
+                    )}
+
+                    {focus === 'closing' && (
+                      <ClosingHero
+                        commercial={commercial}
+                        can={can}
+                        dealId={deal.id}
+                        isWon={false}
+                        onRecordPayment={() => setWorkflow('payment')}
+                      />
+                    )}
+
+                    {focus === 'inflow' && (
+                      <InflowHero
+                        now={now}
+                        can={can}
+                        dealId={deal.id}
+                        onSchedule={() => setWorkflow('demo')}
+                        onAddTask={() => setWorkflow('task')}
+                      />
+                    )}
+                  </CrmSection>
+                )}
+
+                {deal.branches.length > 0 && (
+                  <CrmSection
+                    title="Sites & infrastructure"
+                    icon={Building2}
+                    hue={toneHex('teal')}
+                    description={`${deal.branches.length} ${deal.branches.length === 1 ? 'site' : 'sites'} on file`}
+                  >
+                    <BranchTable branches={deal.branches} />
+                  </CrmSection>
+                )}
+              </>
+            )}
+
+            {tab === 'evaluation' && (
+              <>
+                <CrmSection
+                  title="Demos"
+                  icon={Video}
+                  hue={toneHex('violet')}
+                  description={evaluation.demos.length === 0 ? undefined : `${evaluation.demos.length} on this deal`}
+                >
+                  {evaluation.demos.length === 0 ? (
+                    <CrmEmpty
+                      title="No demo yet"
+                      description="A demo is where the clinic sees the product."
+                      action={
+                        can.update && !isClosed ? (
+                          <CrmButton size="sm" tone="primary" onClick={() => setWorkflow('demo')}>
+                            Schedule a demo
+                          </CrmButton>
+                        ) : undefined
+                      }
+                    />
+                  ) : (
+                    <div className="space-y-3">
+                      <DemoHero
+                        demo={demo}
+                        can={isClosed ? { ...can, update: false } : can}
+                        onComplete={setCompleting}
+                        onReschedule={setRescheduling}
+                        onSchedule={() => setWorkflow('demo')}
+                      />
+                      {evaluation.demos.length > 1 && (
+                        <ul className="space-y-2">
+                          {evaluation.demos.slice(1).map((d) => (
+                            <CrmItem
+                              key={d.id}
+                              as="li"
+                              compact
+                              icon={Video}
+                              hue="#7C6FE0"
+                              title={d.scheduled_at ?? 'Unscheduled'}
+                              value={d.presenter_name ?? undefined}
+                              badges={
+                                <CrmStatusPill tone={d.status === 'completed' ? 'good' : 'neutral'} className="!bg-white">
+                                  {d.outcome ? d.outcome.replace(/_/g, ' ') : d.status.replace(/_/g, ' ')}
+                                </CrmStatusPill>
+                              }
+                            />
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </CrmSection>
+
+                <CrmSection
+                  title="Trials"
+                  icon={Zap}
+                  hue={toneHex('teal')}
+                  description={evaluation.trials.length === 0 ? undefined : `${evaluation.trials.length} on this deal`}
+                >
+                  {evaluation.trials.length === 0 ? (
+                    <CrmEmpty
+                      title="No trial yet"
+                      description="A trial lets the clinic use the real product before paying."
+                      action={
+                        can.update && !isClosed ? (
+                          <CrmButton size="sm" tone="primary" onClick={() => setWorkflow('trial')}>
+                            Start a trial
+                          </CrmButton>
+                        ) : undefined
+                      }
+                    />
+                  ) : (
+                    <div className="space-y-3">
+                      {trial && (
+                        <TrialHero
+                          trial={trial}
+                          conversion={commercial.conversion}
+                          can={isClosed ? { ...can, update: false } : can}
+                          dealId={deal.id}
+                          onExtend={setExtending}
+                          onStart={() => setWorkflow('trial')}
+                          onMarkLost={() => setWorkflow('lost')}
+                          onApproveExtension={(trialId, requestId) =>
+                            router.post(
+                              route('company.crm.trials.extension-requests.approve', [trialId, requestId]),
+                              {},
+                              { preserveScroll: true }
+                            )
+                          }
+                          onRejectExtension={(trialId, requestId) => setRejectingExtension({ trialId, requestId })}
+                        />
+                      )}
+                      {evaluation.trials.filter((t) => t.id !== trial?.id).length > 0 && (
+                        <ul className="space-y-2">
+                          {evaluation.trials
+                            .filter((t) => t.id !== trial?.id)
+                            .map((t) => (
+                              <CrmItem
+                                key={t.id}
+                                as="li"
+                                compact
+                                icon={Zap}
+                                hue="#2BA3A3"
+                                title={`${t.package?.name ?? t.plan ?? 'Trial'}`}
+                                value={t.start_date ?? undefined}
+                                badges={
+                                  <CrmStatusPill tone="neutral" className="!bg-white">
+                                    {t.status.replace(/_/g, ' ')}
+                                  </CrmStatusPill>
+                                }
+                              />
+                            ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </CrmSection>
+              </>
+            )}
+
+            {tab === 'money' && (
+              <>
+                <CrmSection
+                  title="Commercials"
+                  icon={IndianRupee}
+                  hue={toneHex('lime')}
+                  description={deal.selected_plan ? `${deal.selected_plan.name} · billed ${deal.selected_plan.billing_period}` : 'Choose a package to value this deal'}
+                  actions={
+                    can.update && !isClosed ? (
+                      <CrmButton size="sm" tone="primary" icon={FileText} href={route('company.crm.quotations.index', { new: deal.id })}>
+                        Create quotation
+                      </CrmButton>
+                    ) : undefined
+                  }
+                >
+                  <MoneyTiles
+                    items={[
+                      ['Monthly', inr(deal.expected_mrr)],
+                      ['Annual', inr(deal.expected_arr)],
+                      ['Quoted', commercial.quotations.length > 0 ? inr(commercial.quotations.reduce((s, q) => s + q.grand_total, 0)) : '—'],
+                      ['Received', received > 0 ? inr(received) : '—'],
+                    ]}
+                  />
+                  <div className="mt-3">
+                    <Journey steps={commercial.lifecycle.steps} />
+                  </div>
+                </CrmSection>
+
+                <CrmSection title="Quotations" icon={FileText} hue={toneHex('violet')}>
+                  {commercial.quotations.length === 0 ? (
+                    <CrmEmpty title="No quotation yet" description="Quotations are priced from the package chosen for this deal." />
+                  ) : (
+                    <ul className="space-y-2">
+                      {commercial.quotations.map((q) => (
+                        <CrmItem
+                          key={q.id}
+                          as="li"
+                          compact
+                          href={route('company.crm.quotations.show', q.id)}
+                          meta={`${q.plan_name ?? 'Package'} · ${q.billing_cycle_label}${q.valid_until ? ` · valid to ${q.valid_until}` : ''}`}
+                          icon={FileText}
+                          hue={q.is_settled ? '#1F9D66' : q.status === 'approved' ? '#E8912D' : '#7C6FE0'}
+                          title={`${q.quotation_number} · v${q.version}`}
+                          value={inr(q.grand_total)}
+                          badges={
+                            <CrmStatusPill tone={q.is_settled ? 'good' : q.status === 'approved' ? 'warn' : 'neutral'} className="!bg-white">
+                              {q.is_settled ? 'Settled' : q.status.replace(/_/g, ' ')}
+                            </CrmStatusPill>
+                          }
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </CrmSection>
+
+                {(commercial.payments.length > 0 || commercial.invoices.length > 0) && (
+                  <CrmSection title="Payments & invoices" icon={IndianRupee} hue={toneHex('emerald')}>
+                    <ul className="space-y-2">
+                      {commercial.invoices.map((i) => (
+                        <CrmItem
+                          key={`i${i.id}`}
+                          as="li"
+                          compact
+                          icon={FileText}
+                          hue="#2F6BE4"
+                          title={`Invoice ${i.invoice_number}`}
+                          value={inr(i.final_amount)}
+                          badges={<CrmStatusPill tone={i.paid_at ? 'good' : 'neutral'} className="!bg-white">{i.paid_at ? 'Paid' : i.status.replace(/_/g, ' ')}</CrmStatusPill>}
+                        />
+                      ))}
+                      {commercial.payments.map((p) => (
+                        <CrmItem
+                          key={`p${p.id}`}
+                          as="li"
+                          compact
+                          icon={IndianRupee}
+                          hue="#1F9D66"
+                          title={`Payment${p.gateway ? ` · ${p.gateway}` : ''}`}
+                          value={inr(p.amount)}
+                          badges={<CrmStatusPill tone={p.status === 'successful' ? 'good' : 'neutral'} className="!bg-white">{p.status}</CrmStatusPill>}
+                        />
+                      ))}
+                    </ul>
+                  </CrmSection>
+                )}
+              </>
+            )}
+
+            {tab === 'messages' && (
+              <>
+                <CrmTabs<RightPanel>
+                  value={rightPanel === 'activity' ? 'whatsapp' : rightPanel}
+                  onChange={setRightPanel}
+                  tabs={[
+                    { key: 'whatsapp', label: 'WhatsApp' },
+                    { key: 'email', label: 'Email' },
+                  ]}
+                />
+
+                {rightPanel !== 'email' &&
+                  (outreach.phone ? (
+                    <WhatsAppChatPanel
+                      dealId={deal.id}
+                      conversation={conversation.whatsapp}
+                      canSend={can.update}
+                      onSent={() => router.reload({ only: ['conversation', 'history'] })}
+                    />
+                  ) : (
+                    <CrmCard className="px-4 py-3">
+                      <p className="text-[12px] text-ovs-crm-text-muted">
+                        No phone number on file — WhatsApp isn't reachable for this deal.
+                      </p>
+                    </CrmCard>
+                  ))}
+
+                {rightPanel === 'email' && (
+                  <EmailPanel
+                    dealId={deal.id}
+                    email={conversation.email}
+                    canSend={can.update}
+                    onSent={() => router.reload({ only: ['conversation', 'history'] })}
+                  />
+                )}
+              </>
+            )}
+
+            {tab === 'activity' && (
+              <>
+                {can.update && !isClosed && (
+                  <QuickComposer dealId={deal.id} onLogged={() => router.reload({ only: ['history'] })} />
                 )}
 
                 <Deferred
@@ -2418,9 +2630,25 @@ export default function DealDetail({
               </>
             )}
 
-            <Deferred data="files" fallback={<div />}>
-              <Attachments dealId={deal.id} files={files ?? []} can={can} />
-            </Deferred>
+            {tab === 'files' && (
+              <Deferred data="files" fallback={<div />}>
+                <Attachments dealId={deal.id} files={files ?? []} can={can} />
+              </Deferred>
+            )}
+          </div>
+
+          {/* ── Right: always in view ─────────────────────────────── */}
+          <div className="min-w-0 space-y-4 lg:col-span-4">
+            <DealTasksPanel tasks={now.tasks} dealId={deal.id} can={can} onAdd={() => setWorkflow('task')} />
+
+            <DealAboutPanel
+              deal={deal}
+              people={people}
+              can={can}
+              packages={commercial.packages}
+              onReassign={() => setWorkflow('reassign')}
+              onAddress={() => setWorkflow('address')}
+            />
           </div>
         </div>
       </div>
@@ -2474,6 +2702,16 @@ export default function DealDetail({
         onClose={close}
         leadId={deal.id}
         companyName={deal.company_name}
+      />
+
+      <DealAddressModal
+        open={workflow === 'address'}
+        onClose={close}
+        deal={deal}
+        onSaved={() => {
+          if (afterAddress) setWorkflowRaw(afterAddress);
+          setAfterAddress(null);
+        }}
       />
 
       <TaskModal open={workflow === 'task'} onClose={close} dealId={deal.id} />

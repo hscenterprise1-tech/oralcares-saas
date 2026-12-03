@@ -1,71 +1,72 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
+import { KeyRound, MailWarning } from 'lucide-react';
 import { AuthShell } from '@/components/auth/AuthShell';
-import { AuthInput, AuthButton, AuthAlert } from '@/components/auth/AuthInput';
+import { AuthInput, AuthButton, AuthAlert, AuthLink } from '@/components/auth/AuthInput';
 
-export default function AcceptInvitation({ email = 'employee@oralcares.in', token = '' }: { email?: string; token?: string }) {
+/**
+ * An invited employee chooses their password here. A link that is used, expired
+ * or withdrawn says so instead of showing a form that cannot succeed.
+ */
+export default function AcceptInvitation({ token = '', name, email, problem }: { token?: string; name?: string; email?: string; problem?: string }) {
   const { data, setData, post, processing, errors } = useForm({
-    token: token || '',
-    email: email || '',
-    name: '',
     password: '',
     password_confirmation: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    post('/company/accept-invitation');
+  if (problem) {
+    return (
+      <AuthShell pageTitle="Invitation" formTitle="This link cannot be used" formSubtitle="Ask the person who invited you to send a new one." icon={MailWarning}>
+        <AuthAlert message={problem} />
+        <div className="mt-4 text-center">
+          <AuthLink href="/company/login">Go to sign in</AuthLink>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    post(`/employee/accept-invitation/${token}`);
   };
 
   return (
     <AuthShell
-      pageTitle="Accept Invitation"
-      formTitle="Complete Account Setup"
-      formSubtitle={`Set up your employee credentials for ${email}.`}
+      pageTitle="Set your password"
+      formTitle={name ? `Welcome, ${name.split(' ')[0]}` : 'Welcome'}
+      formSubtitle={`Choose a password for ${email ?? 'your account'}.`}
+      icon={KeyRound}
     >
-      <AuthAlert message={errors.password || errors.name || ''} />
+      <AuthAlert message={errors.password || ''} />
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <AuthInput
-          id="name"
-          label="Full Legal Name"
-          value={data.name}
-          onChange={e => setData('name', e.target.value)}
-          disabled={processing}
-          autoFocus
-          required
-          placeholder="e.g. Rahul Sharma"
-          error={errors.name}
-        />
-
+      <form onSubmit={submit} className="space-y-4">
         <AuthInput
           id="password"
-          label="Create Account Password"
+          label="New password"
           isPassword
           value={data.password}
-          onChange={e => setData('password', e.target.value)}
+          onChange={(e) => setData('password', e.target.value)}
           disabled={processing}
+          autoComplete="new-password"
+          autoFocus
           required
-          placeholder="Min 12 characters"
-          error={errors.password}
+          placeholder="12 or more, letters and numbers"
         />
 
         <AuthInput
           id="password_confirmation"
-          label="Confirm Password"
+          label="Type it again"
           isPassword
           value={data.password_confirmation}
-          onChange={e => setData('password_confirmation', e.target.value)}
+          onChange={(e) => setData('password_confirmation', e.target.value)}
           disabled={processing}
+          autoComplete="new-password"
           required
-          placeholder="Re-enter password"
+          placeholder="The same password"
         />
 
-        <AuthButton
-          type="submit"
-          loading={processing}
-        >
-          Activate Corporate Account
+        <AuthButton type="submit" loading={processing}>
+          Set password
         </AuthButton>
       </form>
     </AuthShell>

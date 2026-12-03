@@ -67,17 +67,15 @@ it('carries the whole workspace in the document', function () {
         );
 });
 
-it('defers the audit tail and nothing else', function () {
+it('sends the whole deal page at once, the audit tail included', function () {
     $lead = cockpitLead(LeadStatus::Contacted);
 
     $response = $this->actingAs($this->admin)->get(route('company.crm.leads.show', $lead));
 
-    $deferred = $response->getOriginalContent()->getData()['page']['deferredProps'] ?? [];
+    $page = $response->getOriginalContent()->getData()['page'];
 
-    expect($deferred)->toHaveKeys(['history'])
-        /* One group, so one follow-up request and one settling moment. */
-        ->and($deferred)->toHaveCount(1)
-        ->and($deferred['history'])->toContain('history')->toContain('files');
+    expect($page['deferredProps'] ?? [])->toBe([])
+        ->and($page['props'])->toHaveKeys(['history', 'files']);
 });
 
 /*

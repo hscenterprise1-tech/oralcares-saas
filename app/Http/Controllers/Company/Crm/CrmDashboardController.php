@@ -111,34 +111,27 @@ class CrmDashboardController extends Controller
             'personal' => $this->workspace->payload($user),
 
             /*
-             * Everything below arrives after the first paint.
-             *
-             * These are the expensive aggregates — stage ladders, forecasts,
-             * per-rep grouping — and none of them is what the reader is looking
-             * at in the first second. Deferring them is also the first use of
-             * a loading state anywhere in this module; the page must show one
-             * rather than a blank panel.
+             * Everything below travels with the page, so it opens complete: no
+             * placeholder, and no figure that reads zero while it loads. Each is
+             * a closure, so a partial reload computes only what it asks for.
              */
-            'pipeline' => Inertia::defer(fn () => $this->metrics->pipelineHealth($user), 'pipeline'),
-            'velocity' => Inertia::defer(fn () => $this->metrics->stageVelocity($user), 'pipeline'),
-            'top_deals' => Inertia::defer(fn () => $this->metrics->topDeals($user, 4), 'pipeline'),
-            'trials' => Inertia::defer(fn () => $this->metrics->trialHealth($user, $periodStart), 'stages'),
+            'pipeline' => fn () => $this->metrics->pipelineHealth($user),
+            'velocity' => fn () => $this->metrics->stageVelocity($user),
+            'top_deals' => fn () => $this->metrics->topDeals($user, 4),
+            'trials' => fn () => $this->metrics->trialHealth($user, $periodStart),
             /*
-             * Where the open pipeline sits by discipline.
-             *
-             * Deferred with the other analysis: it answers "which part of
-             * healthcare is buying", which is a planning question rather than
-             * something anyone acts on in the first second.
+             * Where the open pipeline sits by discipline: it answers "which part
+             * of healthcare is buying", a planning question.
              */
-            'specialty_revenue' => Inertia::defer(fn () => $this->metrics->specialtyRevenue($user), 'stages'),
-            'commercials' => Inertia::defer(fn () => $this->metrics->commercialHealth($user, $periodStart), 'stages'),
+            'specialty_revenue' => fn () => $this->metrics->specialtyRevenue($user),
+            'commercials' => fn () => $this->metrics->commercialHealth($user, $periodStart),
 
             /*
              * The forecast has existed and been tested since the reporting
              * work, and has never had a surface. It is the one number a
              * founder checks weekly, so it belongs here rather than nowhere.
              */
-            'forecast' => Inertia::defer(fn () => $this->metrics->forecast($user), 'pipeline'),
+            'forecast' => fn () => $this->metrics->forecast($user),
 
             /*
              * Per-rep numbers are the only thing here that shows one person's
@@ -152,7 +145,7 @@ class CrmDashboardController extends Controller
              * which is where comparing people belongs.
              */
             'rep_triage' => $canViewTeam
-                ? Inertia::defer(fn () => $this->metrics->repTriage($user), 'people')
+                ? fn () => $this->metrics->repTriage($user)
                 : null,
 
             /*
@@ -161,7 +154,7 @@ class CrmDashboardController extends Controller
              * stage changes that nobody could act on from this page. Its proper
              * home is the deal's own timeline, which already carries it.
              */
-            'stalled' => Inertia::defer(fn () => $this->metrics->staleLeads($user), 'people'),
+            'stalled' => fn () => $this->metrics->staleLeads($user),
         ]);
     }
 }

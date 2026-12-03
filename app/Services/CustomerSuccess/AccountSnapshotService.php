@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\CustomerSuccess;
 
+use App\ActivityType;
 use App\CustomerChurnRisk;
 use App\Models\Branch;
 use App\Models\CompanySubscription;
@@ -39,6 +40,7 @@ class AccountSnapshotService
         protected CommercialEntitlementService $entitlementService,
         protected AccountLifecycleService $lifecycleService,
         protected ChurnRiskService $churnRisk,
+        protected SetupProgressService $setupProgress,
     ) {}
 
     /**
@@ -85,7 +87,8 @@ class AccountSnapshotService
         $stage = $this->lifecycleService->stageOnly($activeSub, $onboarding);
 
         /* One read, used by both the churn signal and the stored column. */
-        $lastActivityAt = $organization->activities()->latest()->first()?->created_at;
+        /* Only entries a person made: the system noting its own change is not contact. */
+        $lastActivityAt = $organization->activities()->whereIn('type', ActivityType::personal())->latest()->first()?->created_at;
 
         /*
          * Churn risk, derived — unless a person has pinned it.
@@ -107,10 +110,6 @@ class AccountSnapshotService
         } else {
             $derived = $this->churnRisk->derive([
                 'window_state' => $activeSub ? $this->lifecycleService->windowStateFor($activeSub) : null,
-                'seat_utilization_pct' => $entitlements['seat_utilization_pct'] ?? null,
-                'has_subscription' => (bool) ($entitlements['has_subscription'] ?? false),
-                'onboarding_status' => $onboarding?->status,
-                'last_activity_at' => $lastActivityAt,
             ]);
 
             $churnRisk = $derived['risk'];
@@ -206,6 +205,9 @@ class AccountSnapshotService
             return null;
         }
 
+        /* Setup first, so the snapshot reports the checklist as it now stands. */
+        $this->setupProgress->sync($organization);
+
         $payload = $this->computeForOrganization($organization);
 
         return CustomerSuccessSnapshot::updateOrCreate(
@@ -273,6 +275,27 @@ class AccountSnapshotService
         }
 
         return $this->refreshIfCustomer($onboarding->organization);
+    }
+
+    /**
+     * Refresh only the accounts still being set up, which is where progress
+     * moves during the day without anybody on the company side saving anything.
+     */
+    public function refreshOpenSetups(int $chunkSize = 100): int
+    {
+        $total = 0;
+
+        Organization::query()
+            ->customerAccounts()
+            ->whereIn('id', OnboardingProgress::query()->where('status', '!=', 'completed')->select('organization_id'))
+            ->chunkById($chunkSize, function ($organizations) use (&$total) {
+                foreach ($organizations as $organization) {
+                    $this->refresh($organization);
+                    $total++;
+                }
+            });
+
+        return $total;
     }
 
     /**

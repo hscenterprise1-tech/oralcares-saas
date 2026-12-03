@@ -213,6 +213,16 @@ class TrialLifecycleService
 
         $additionalDays = max(1, min(60, $additionalDays));
 
+        // The "longest a trial can run" setting counts extensions too.
+        $longest = app(CrmSettingsService::class)->trialMaxDays($trial->lead?->organization_id);
+        $room = $longest - (int) $trial->duration_days;
+
+        if ($additionalDays > $room) {
+            throw new InvalidArgumentException($room < 1
+                ? "This trial has already run the longest it is allowed to ({$longest} days)."
+                : "A trial can run {$longest} days in total, so this one can be extended by {$room} more at most.");
+        }
+
         return DB::transaction(function () use ($trial, $additionalDays, $reason, $user) {
             $oldEnd = $trial->end_date->copy();
             $newEnd = $oldEnd->copy()->addDays($additionalDays)->endOfDay();

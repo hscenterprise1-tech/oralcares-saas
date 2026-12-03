@@ -148,7 +148,7 @@ it('issues and renders a proforma invoice clearly labelled as not a tax invoice'
         ->and($html)->toContain('Apex Dental Care')
         ->and($html)->toContain('not a demand for payment')
         ->and($html)->toContain('IGST @ 18%')
-        ->and($html)->toContain('118,000.00');
+        ->and($html)->toContain('1,18,000.00');
 });
 
 it('denies proforma issuance and viewing to a user without CRM access', function () {
@@ -252,7 +252,7 @@ it('renders the tax invoice with the correct GST breakdown once settled', functi
         ->and($html)->toContain('27AAAAA0000A1Z5')
         ->and($html)->toContain('29BBBBB1111B2Z6')
         ->and($html)->toContain('IGST @ 18%')
-        ->and($html)->toContain('118,000.00');
+        ->and($html)->toContain('1,18,000.00');
 });
 
 /* ─────────────────────────────────────────── Receipt ───────────────────── */
@@ -328,7 +328,7 @@ it('renders the receipt for a successful payment with amount, method and referen
 
     $html = $response->getContent();
     expect($html)->toContain('PAYMENT RECEIPT')
-        ->and($html)->toContain('118,000.00')
+        ->and($html)->toContain('1,18,000.00')
         ->and($html)->toContain('Bank Transfer')
         ->and($html)->toContain('UTR-900002')
         ->and($html)->toContain($payment->ledgerEntry()->first()->receipt_number);

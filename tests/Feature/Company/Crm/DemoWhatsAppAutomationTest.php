@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\SendDemoDayRemindersJob;
+use App\Jobs\SendLeadWelcomeJob;
 use App\Models\Demo;
 use App\Models\Lead;
 use App\Models\MarketingWhatsAppAccount;
@@ -8,11 +9,15 @@ use App\Models\MarketingWhatsAppTemplate;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\LeadWorkspaceService;
+use Illuminate\Support\Facades\Queue;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\post;
 
 beforeEach(function () {
+    // These tests are about other messages; the welcome a new lead gets is covered in LeadAutomationTest.
+    Queue::fake([SendLeadWelcomeJob::class]);
+
     $this->organization = Organization::factory()->create();
     $this->admin = User::factory()->masterAdmin()->create([
         'organization_id' => $this->organization->id,

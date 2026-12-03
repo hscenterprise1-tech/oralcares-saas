@@ -91,10 +91,13 @@ export interface Deal {
   priority: string | null;
   source: string | null;
   source_label: string | null;
+  address: string | null;
   city: string | null;
   state: string | null;
   postal_code: string | null;
   area: string | null;
+  country: string | null;
+  has_complete_address: boolean;
   /** Every specialty this practice runs, catalogued and category-coloured. */
   specialties: DealSpecialty[];
   /** Solo practice, polyclinic, hospital — and how big. Null if unrecorded. */
@@ -117,6 +120,25 @@ export interface Deal {
   lost_at: string | null;
   winback_scheduled_at: string | null;
   customer_organization_id: number | null;
+  next_followup_at: string | null;
+  needs: {
+    expected_users: number | null;
+    current_software: string | null;
+    deployment_preference: string | null;
+    required_modules: string[];
+  };
+}
+
+/** A contact person at the clinic, as the deal page lists them. */
+export interface DealPerson {
+  id: number;
+  name: string;
+  job_title: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  decision_role: string | null;
+  is_primary: boolean;
 }
 
 /**
@@ -534,6 +556,8 @@ export interface DealPageProps {
    * quietly render a fallback for data that is always present.
    */
   deal: Deal;
+  people: DealPerson[];
+  journey: DealJourney;
   can: DealCan;
   now: DealNow;
   evaluation: DealEvaluation;
@@ -556,4 +580,41 @@ export interface DealProfileProps extends ProfileOptions {
   deal: Deal;
   can: DealCan;
   profile: DealProfileData;
+}
+
+/** One step of the road a deal travels, with where it stands and when it happened. */
+export interface DealPathStep {
+  key: 'inflow' | 'contacted' | 'demo' | 'trial' | 'closing' | 'won';
+  label: string;
+  /** `stopped` is the step a lost deal got no further than. */
+  state: 'done' | 'current' | 'upcoming' | 'stopped';
+  date: string | null;
+  detail: string | null;
+}
+
+export type DealOutcome =
+  | {
+      kind: 'won';
+      won_at: string | null;
+      days_to_win: number | null;
+      customer: { id: number; name: string; url: string } | null;
+      subscription: { plan: string | null; status: string; mrr: number | null; starts_at: string | null; ends_at: string | null } | null;
+      onboarding: { status: string; steps_done: number } | null;
+    }
+  | {
+      kind: 'lost';
+      reason: string | null;
+      reason_label: string | null;
+      competitor: string | null;
+      lost_at: string | null;
+      winback_at: string | null;
+      days_open: number | null;
+      reached: string;
+    };
+
+/** The deal's story: the road so far, how it ended, and what each tab holds. */
+export interface DealJourney {
+  path: DealPathStep[];
+  outcome: DealOutcome | null;
+  counts: { evaluation: number; money: number; files: number };
 }

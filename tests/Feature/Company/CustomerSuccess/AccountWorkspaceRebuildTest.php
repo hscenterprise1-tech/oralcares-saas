@@ -107,18 +107,18 @@ it('handles 1,000+ customer accounts with server-side pagination, bounded query 
         DB::table('customer_success_snapshots')->insert($chunk);
     }
 
-    // 1. Request Page 1: only loads 1 page (25 items), total is 1025
+    // 1. Request Page 1: only loads 1 page (24 items), total is 1025
     $response = $this->actingAs($this->manager)
         ->get(route('company.customer-success.accounts.index'));
 
     $response->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Company/CustomerSuccess/Accounts/Index')
-            ->has('accounts', 25)
-            ->where('paginator.per_page', 25)
+            ->has('accounts', 24)
+            ->where('paginator.per_page', 24)
             ->where('paginator.current_page', 1)
             ->where('paginator.from', 1)
-            ->where('paginator.to', 25)
+            ->where('paginator.to', 24)
             /*
              * No total and no last page. Both need a COUNT over the whole
              * filtered set — 440 ms of this page's 453 at 120,000 accounts —
@@ -134,20 +134,20 @@ it('handles 1,000+ customer accounts with server-side pagination, bounded query 
         ->get(route('company.customer-success.accounts.index', ['page' => 2]))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->has('accounts', 25)
+            ->has('accounts', 24)
             ->where('paginator.current_page', 2)
-            ->where('paginator.from', 26)
-            ->where('paginator.to', 50)
+            ->where('paginator.from', 25)
+            ->where('paginator.to', 48)
         );
 
     // 3. Request Last Page: verifies final slice
     $this->actingAs($this->manager)
-        ->get(route('company.customer-success.accounts.index', ['page' => 41]))
+        ->get(route('company.customer-success.accounts.index', ['page' => 43]))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->has('accounts', 25)
-            ->where('paginator.current_page', 41)
-            ->where('paginator.from', 1001)
+            ->has('accounts', 17)
+            ->where('paginator.current_page', 43)
+            ->where('paginator.from', 1009)
             ->where('paginator.to', 1025)
         );
 });
@@ -475,7 +475,7 @@ it('executes every saved Customer Success view with snapshot-backed SQL filterin
          * every page, so it no longer holds the table behind it.
          */
         ->assertInertia(fn ($page) => $page
-            ->loadDeferredProps(['metrics'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->where('metrics.total_accounts', 7)
                 ->where('metrics.at_risk_count', 2)
                 ->where('metrics.renewing_30_count', 1)

@@ -16,6 +16,7 @@ import {
   CrmFormField,
   CrmBackButton,
   CrmInput,
+  CrmNotice,
   CrmSection,
   CrmSelect,
   CrmShell,
@@ -205,7 +206,11 @@ function ProfileEditor({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    form.put(route('company.crm.leads.update', deal.id), { preserveScroll: true });
+    /* What was just saved is the new baseline, so the page stops calling it "unsaved" and stops warning on leave. */
+    form.put(route('company.crm.leads.update', deal.id), {
+      preserveScroll: true,
+      onSuccess: () => form.setDefaults(),
+    });
   };
 
   const readOnly = ! can.update;
@@ -220,10 +225,11 @@ function ProfileEditor({
           */}
         <header className="sticky top-[64px] z-30 -mx-4 mb-4 border-b sm:top-[68px] border-ovs-crm-border bg-ovs-crm-surface/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
           <div className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-x-4 gap-y-2">
-            <CrmBackButton href={route('company.crm.leads.show', deal.id)} label="the deal" />
+            <CrmBackButton href={route('company.crm.leads.show', deal.id)} label="the deal" iconOnly />
 
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate text-[17px] font-semibold text-ovs-crm-text-primary">
+            {/* A floor, so on a phone the buttons drop below the title instead of cutting it to three letters. */}
+            <div className="min-w-0 flex-1 basis-[200px]">
+              <h1 className="text-[20px] font-light leading-[26px] tracking-[-0.03em] text-ovs-crm-text-primary sm:truncate sm:text-[26px] sm:leading-[32px]">
                 {readOnly ? 'Organisation profile' : 'Edit organisation profile'}
               </h1>
               <p className="truncate text-[12px] text-ovs-crm-text-muted">{deal.company_name}</p>
@@ -232,7 +238,7 @@ function ProfileEditor({
             {isDirty && <CrmStatusPill tone="warn">Unsaved changes</CrmStatusPill>}
 
             {! readOnly && (
-              <div className="flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-2">
                 <CrmButton
                   onClick={() => router.get(route('company.crm.leads.show', deal.id))}
                   disabled={processing}
@@ -248,6 +254,17 @@ function ProfileEditor({
         </header>
 
         <div className="mx-auto max-w-[1100px] space-y-3 pb-24">
+          {/* Some refusals belong to no single field (a specialty list, a branch row); they are said here so a save never fails silently. */}
+          {Object.keys(errors).length > 0 && (
+            <CrmNotice tone="bad" title="This could not be saved">
+              <ul className="list-disc space-y-0.5 pl-4">
+                {Object.values(errors).slice(0, 6).map((message, index) => (
+                  <li key={index}>{message}</li>
+                ))}
+              </ul>
+            </CrmNotice>
+          )}
+
           <CrmSection
             title="Organisation"
             description="Who they are, and what they practise."
@@ -437,7 +454,7 @@ function ProfileEditor({
                 {data.branches.map((branch, index) => (
                   <div
                     key={branch.id ?? `new-${index}`}
-                    className="rounded-[16px] border border-ovs-crm-border bg-ovs-crm-surface-inset p-4"
+                    className="rounded-[16px] crm-row p-4"
                   >
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
@@ -786,28 +803,15 @@ function ProfileEditor({
                 </CrmSelect>
               </CrmFormField>
 
-              <CrmFormField label="Expected monthly value" error={errors.expected_mrr}>
-                <CrmInput
-                  type="number"
-                  min={0}
-                  value={data.expected_mrr}
-                  onChange={(e) => setData('expected_mrr', e.target.value)}
-                  disabled={readOnly}
-                />
-              </CrmFormField>
-
               <CrmFormField
-                label="Expected annual value"
-                hint="Left blank, twelve months of the monthly figure is used"
-                error={errors.expected_arr}
+                label="Deal value"
+                hint={data.selected_plan_id ? "Comes from the package, and updates when it is quoted. It is not typed in." : "Choose a package and the value follows."}
               >
-                <CrmInput
-                  type="number"
-                  min={0}
-                  value={data.expected_arr}
-                  onChange={(e) => setData('expected_arr', e.target.value)}
-                  disabled={readOnly}
-                />
+                <p className="flex h-10 items-center rounded-[16px] bg-ovs-crm-surface-inset px-3.5 text-[14px] font-semibold tabular-nums text-ovs-crm-text-primary">
+                  {Number(data.expected_arr) > 0
+                    ? `₹${Number(data.expected_arr).toLocaleString("en-IN", { maximumFractionDigits: 0 })} a year`
+                    : "No package yet"}
+                </p>
               </CrmFormField>
 
               <CrmFormField label="Chance of closing" error={errors.probability_to_close}>

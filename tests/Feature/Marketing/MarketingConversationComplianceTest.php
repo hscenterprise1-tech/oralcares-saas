@@ -1,6 +1,9 @@
 <?php
 
 use App\Jobs\SendCampaignMessageJob;
+use App\Jobs\SendLeadWelcomeJob;
+use App\LeadStatus;
+use App\Models\Lead;
 use App\Models\MarketingAudience;
 use App\Models\MarketingCampaign;
 use App\Models\MarketingCampaignRecipient;
@@ -17,10 +20,14 @@ use App\Services\Marketing\WhatsAppMessageService;
 use App\UserType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    // These tests are about other messages; the welcome a new lead gets is covered in LeadAutomationTest.
+    Queue::fake([SendLeadWelcomeJob::class]);
+
     $this->org = Organization::factory()->provider()->create();
     $this->user = User::factory()->create(['user_type' => UserType::CompanyUser, 'organization_id' => $this->org->id]);
     grantMarketingPermissions($this->user);
@@ -492,4 +499,22 @@ test('switching filters does not lose the current search term', function () {
         ->where('filters.filter', 'all')
         ->where('conversations.data', fn ($data) => count($data) === 1)
     );
+});
+
+test('a reply sent from the inbox lands on the deal and moves a new deal to Contacted', function () {
+    $lead = Lead::factory()->create([
+        'organization_id' => $this->org->id,
+        'status' => LeadStatus::New,
+        'phone' => $this->contact->phone,
+    ]);
+    $this->conversation->update(['crm_lead_id' => $lead->id, 'assigned_user_id' => $this->user->id]);
+
+    $response = $this->actingAs($this->user)->post(
+        route('company.marketing.conversations.reply', $this->conversation->id),
+        ['message' => 'Namaste, shall we book a demo?']
+    );
+    $response->assertSessionHas('success');
+
+    expect($lead->fresh()->status)->toBe(LeadStatus::Contacted)
+        ->and($lead->activities()->where('type', 'whatsapp')->where('description', 'like', 'WhatsApp sent%')->count())->toBe(1);
 });

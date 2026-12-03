@@ -57,7 +57,7 @@ function useOverlayBehaviour(open: boolean, onClose: () => void) {
 function Scrim({ onClose }: { onClose: () => void }) {
   return (
     <div
-      className="crm-fade fixed inset-0 bg-ovs-crm-ink/25 backdrop-blur-[2px]"
+      className="crm-fade fixed inset-0 bg-[#141233]/35 backdrop-blur-[5px]"
       onClick={onClose}
       aria-hidden="true"
     />
@@ -74,17 +74,17 @@ function OverlayHead({
   onClose: () => void;
 }) {
   return (
-    <div className="flex items-start gap-3 px-5 pb-4 pt-5">
+    <div className="crm-pop-head flex items-start gap-3 px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
       <div className="min-w-0 flex-1">
-        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">{title}</h2>
-        {description && <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">{description}</p>}
+        <h2 className="break-words text-[22px] font-light leading-[1.2] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[26px]">{title}</h2>
+        {description && <p className="mt-1.5 text-[12.5px] leading-[18px] text-ovs-crm-text-secondary">{description}</p>}
       </div>
 
       <button
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="crm-lift flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ovs-crm-surface-inset text-ovs-crm-text-secondary hover:bg-white hover:text-ovs-crm-text-primary"
+        className="crm-lift flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ovs-crm-ink text-white shadow-[0_8px_18px_-8px_rgba(14,17,22,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30 focus-visible:ring-offset-2"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -128,17 +128,17 @@ export function CrmModal({
         aria-label={title}
         tabIndex={-1}
         className={cn(
-          'crm-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden bg-white shadow-ovs-crmLift focus:outline-none',
-          'rounded-t-[28px] sm:rounded-[28px]',
+          'crm-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden bg-white shadow-[0_40px_80px_-30px_rgba(20,18,51,0.55)] focus:outline-none',
+          'rounded-t-[30px] sm:rounded-[30px]',
           width
         )}
       >
         <OverlayHead title={title} description={description} onClose={onClose} />
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-1 sm:px-6">{children}</div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-ovs-crm-border/60 px-5 py-4">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ovs-crm-border/60 bg-[#FAFBFE] px-5 py-4 sm:px-6">
             {footer}
           </div>
         )}

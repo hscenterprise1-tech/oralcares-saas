@@ -273,9 +273,9 @@ test('the lifecycle counts describe the list they sit above', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('contacts.total', 3)
-            // The counts are deferred so the list can render first.
-            ->missing('lifecycle')
-            ->loadDeferredProps(function ($reload) {
+            // The counts arrive with the list.
+            ->has('lifecycle')
+            ->tap(function ($reload) {
                 $lifecycle = $reload->toArray()['props']['lifecycle'];
 
                 // `all` is the same population counted once more, not a bucket.

@@ -5,37 +5,32 @@ import {
   CrmShell,
   CrmPageHead,
   CrmCard,
-  CrmCardIcon,
-  CrmOpenButton,
-  CrmValue,
+  CrmFigureCard,
   CrmSection,
-  CrmStatusPill,
-  CrmStageBadge,
   CrmButton,
   CrmDataState,
-  CrmSparkline,
-  CrmHairlineBar,
+  CrmEmpty,
+  CrmLine,
+  CrmNotice,
+  CrmOpenButton,
   CrmGradientCard,
   inr,
   stageTone,
   toneHex,
-  type CrmStatusTone,
 } from '@/pages/Company/design';
 import {
-  AlertTriangle,
   ArrowRight,
   Briefcase,
   CheckCircle2,
-  FileSpreadsheet,
   IndianRupee,
   Rocket,
   Stethoscope,
   Target,
   TrendingUp,
-  Users,
   Video,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Blocks, DayRing, Gauge, Podium, Poster, POSTER_TONES, posterColumns, SectionTitle, Skyline, type PosterTone } from '@/pages/Company/design';
 
 /*
  * The CRM Overview — the company's command centre, not a personal dashboard.
@@ -48,9 +43,9 @@ import { cn } from '@/lib/utils';
  * Two rules from the audit are enforced structurally here rather than by
  * discipline:
  *
- *   1. A figure appears once per screen. Where a section header and the page
- *      header would both state it, the page header wins and the section says
- *      nothing.
+ *   1. A figure appears once per screen. The worst alarm is on the gradient
+ *      card and the others are on the posters; your own day is one band that
+ *      leads to My work, not a copy of it.
  *   2. A metric renders only when it is non-zero, or when zero is itself the
  *      alarming answer. An empty CRM gets one sentence, not a wall of noughts.
  *
@@ -328,7 +323,6 @@ const AREA = {
   people: '#6B7488', // slate   — reporting on people
 } as const;
 
-const SEVERITY_TONE: Record<string, CrmStatusTone> = { high: 'bad', medium: 'warn', low: 'neutral' };
 
 const money = (n: number) => inr(n, { compact: true });
 
@@ -364,96 +358,74 @@ function StatCard({
   step?: number;
 }) {
   return (
-    <CrmCard className="flex min-h-[112px] flex-col sm:min-h-[132px] lg:min-h-[168px]" step={step} frostHue={hue}>
-      <div className="mb-2 flex items-start justify-between gap-2 sm:mb-4">
-        <CrmCardIcon icon={Icon as never} hue={hue} />
-        {/*
-          * The open affordance is hidden on a phone — the whole card is inside
-          * a tap target already, and at two-up the button crowds the icon.
-          */}
-        {href && (
-          <span className="hidden sm:inline">
-            <CrmOpenButton href={href} label={`Open ${label}`} />
-          </span>
-        )}
-      </div>
-
-      <p className="text-[12px] leading-snug text-ovs-crm-text-secondary sm:text-[13px]">{label}</p>
-
-      <div className="mt-auto flex items-end justify-between gap-3 pt-2 sm:pt-3">
-        <div className="min-w-0">
-          <CrmValue value={value} size="major" />
-          {hint && (
-            <p className="mt-1 text-[11px] leading-snug text-ovs-crm-text-muted sm:text-[11.5px]">{hint}</p>
-          )}
-        </div>
-        {/*
-          * The sparkline is a silhouette, not a reading. At two-up on 375px it
-          * takes width the value needs, so it waits for a wider screen.
-          */}
-        {spark && spark.length > 1 && (
-          <CrmSparkline points={spark} color={hue} variant={sparkVariant} className="hidden shrink-0 sm:block" />
-        )}
-      </div>
-    </CrmCard>
+    <CrmFigureCard icon={Icon as never} label={label} value={value} hint={hint} href={href} hue={hue} spark={spark} sparkVariant={sparkVariant} step={step} />
   );
 }
 
+/** Each alarm keeps its own colour, so it is found again by colour tomorrow. */
+const ALARM_TONE: Record<string, PosterTone> = {
+  overdue_followups: 'coral',
+  unassigned_leads: 'violet',
+  stale_leads: 'amber',
+  deals_missing_value: 'teal',
+  demos_missing_link: 'blue',
+  trials_expiring_48h: 'green',
+};
+
+const focusHref = (item: FocusItem) => (item.lead_id ? `/company/crm/leads/${item.lead_id}` : '/company/crm/my-workspace');
+
 /**
- * A figure inside a section body.
- *
- * Deliberately smaller and quieter than StatCard: reusing the headline
- * treatment inside a section is how every number on a dashboard ends up
- * looking equally important.
+ * Your own queue has a page: My work. Here it is one band, with the first thing
+ * to do and how much follows it, so the company's figures are not pushed down
+ * by a second copy of that page.
  */
-function Figure({
-  label,
-  value,
-  caption,
-  hue,
-}: {
-  label: string;
-  value: React.ReactNode;
-  caption?: string;
-  hue?: string;
-}) {
+function YourDay({ items, total, tasks }: { items: FocusItem[]; total: number; tasks: TaskItem[] }) {
+  const first = items[0];
+  const late = tasks.filter((task) => task.is_overdue).length;
+  const rest = [
+    total > 1 ? `${total - 1} more waiting on you` : null,
+    tasks.length > 0 ? `${tasks.length} open ${tasks.length === 1 ? 'task' : 'tasks'}${late > 0 ? `, ${late} overdue` : ''}` : null,
+  ].filter(Boolean).join(' · ');
+
   return (
-    <div className="min-w-0">
-      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">{label}</p>
-      <p
-        className="mt-1.5 text-[26px] font-medium leading-none tracking-[-0.025em] tabular-nums"
-        style={hue ? { color: hue } : undefined}
-      >
-        {value}
-      </p>
-      {caption && <p className="mt-1.5 text-[11.5px] leading-snug text-ovs-crm-text-muted">{caption}</p>}
-    </div>
+    <section aria-label="Your day" className="flex min-w-0 flex-col gap-4 rounded-[28px] bg-white p-3 shadow-ovs-crmPanel sm:flex-row sm:items-center">
+      <span className="crm-hero grid shrink-0 place-items-center rounded-[22px] px-6 py-4 text-center">
+        <span className="text-[38px] font-light leading-none tracking-[-0.05em] tabular-nums">{total}</span>
+        <span className="mt-1 text-[12px] font-semibold">in your day</span>
+      </span>
+      <div className="min-w-0 flex-1 px-2 sm:px-0">
+        {first ? (
+          <>
+            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">Do this first</p>
+            <p className="mt-0.5 break-words text-[19px] font-light leading-[1.25] tracking-[-0.025em] text-ovs-crm-text-primary">{first.title}</p>
+            <p className="mt-0.5 text-[12.5px] text-ovs-crm-text-secondary">{[first.reason, first.detail].filter(Boolean).join(' · ')}</p>
+          </>
+        ) : (
+          <p className="text-[19px] font-light tracking-[-0.025em] text-ovs-crm-text-primary">Your queue is clear</p>
+        )}
+        {rest && <p className="mt-1 text-[12px] font-semibold text-ovs-crm-text-secondary">{rest}</p>}
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-2 px-1 pb-1 sm:p-0 sm:pr-2">
+        {first && (
+          <CrmButton tone="primary" icon={ArrowRight} href={focusHref(first)}>
+            Open it
+          </CrmButton>
+        )}
+        <CrmButton href="/company/crm/my-workspace">My work</CrmButton>
+      </div>
+    </section>
   );
 }
 
-/**
- * The pipeline as one bar, segmented by stage.
- *
- * The per-stage rows below it answer "how many and how much"; this answers
- * "what shape is it in" before any number is read — a pipeline bunched at one
- * end looks wrong here even to someone who has not read the labels.
- */
-function StageBar({ stages }: { stages: PipelineStage[] }) {
-  const total = stages.reduce((sum, s) => sum + s.count, 0);
-  if (total === 0) return null;
-
+/** A card's own heading, with its way in at the right. */
+function CardHeading({ title, hint, href, label }: { title: string; hint?: string; href?: string; label?: string }) {
   return (
-    <div className="mb-5 flex h-2.5 w-full overflow-hidden rounded-full bg-ovs-crm-line">
-      {stages.map((stage) => (
-        <span
-          key={stage.key}
-          title={`${stage.label} — ${stage.count}`}
-          style={{
-            width: `${(stage.count / total) * 100}%`,
-            background: toneHex(stageTone(stage.key)),
-          }}
-        />
-      ))}
+    <div className="mb-4 flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h3 className="text-[19px] font-light tracking-[-0.025em] text-ovs-crm-text-primary">{title}</h3>
+        {hint && <p className="mt-0.5 text-[12px] leading-[17px] text-ovs-crm-text-secondary">{hint}</p>}
+      </div>
+      {href && <CrmOpenButton href={href} label={label ?? `Open ${title}`} className="!h-8 !w-8" />}
     </div>
   );
 }
@@ -478,20 +450,12 @@ export default function CrmOverview({
 }: OverviewProps) {
   const focus = personal?.todays_focus;
   const myTasks = personal?.tasks ?? [];
-  const unclaimed = personal?.unclaimed;
 
   const attentionItems = (attention?.items ?? []).filter((item) => item.count > 0);
 
-  /*
-   * The three the chip row names, in the order they cost you money: a deal
-   * nobody owns, a demo nobody can join, a trial about to lapse. Picked by key
-   * from the same `attention.items` the section below renders, so a chip and
-   * the card under it can never disagree about a count.
-   */
-  const bottlenecks = ['unassigned_leads', 'demos_missing_link', 'trials_expiring_48h']
-    .map((key) => attentionItems.find((item) => item.key === key))
-    .filter((item): item is AttentionItem => Boolean(item));
+  /* The gradient card carries the worst one; the posters below carry the others, so no count is said twice. */
   const worst = attentionItems.find((item) => item.severity === 'high') ?? attentionItems[0];
+  const otherAttention = attentionItems.filter((item) => item.key !== worst?.key);
   const closed = kpis.won_this_period + kpis.lost_this_period;
   const winRate = closed > 0 ? Math.round((kpis.won_this_period / closed) * 100) : null;
   const coverage =
@@ -546,61 +510,6 @@ export default function CrmOverview({
       />
 
       <div className="space-y-4 pb-16">
-
-        {/*
-          * The three bottlenecks, as chips.
-          *
-          * Above the metric strip because they are the only things on this page
-          * that are wrong right now — everything below describes the business,
-          * these describe a job. Rendered with the same CrmStatusPill the rest
-          * of the module uses, wrapped in a Link so every chip opens the exact
-          * rows it counted. A chip at zero is dropped rather than greyed: an
-          * empty queue is not information, and three green zeroes teach people
-          * to stop reading the row.
-          */}
-        {bottlenecks.length > 0 && (
-          /*
-           * A uniform grid on a phone, an inline strip from `sm`.
-           *
-           * Wrapping a flex row put two chips on the first line and one on the
-           * second at three different widths — the ragged edge that reads as a
-           * layout fault rather than a list. Two equal columns make the break
-           * deliberate: the third chip is half-width because the grid says so,
-           * not because it ran out of room.
-           *
-           * Deliberately not the horizontal scroller. These are the only things
-           * on the page that are wrong right now, and a scroller would put the
-           * third one off the right edge of a phone where nobody looks. There
-           * is also no `scrollbar-none` in this project's Tailwind build, so it
-           * would have meant new CSS for a worse outcome.
-           */
-          <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            {/*
-              * The eyebrow is hidden on a phone. At 375px it consumes a whole
-              * line to label three chips that already say what they are, and
-              * the strip is the first thing under the title — the context is
-              * not in doubt.
-              */}
-            <span className="hidden text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted sm:inline">
-              Needs a person
-            </span>
-            {bottlenecks.map((item) => (
-              <Link key={item.key} href={item.link} className="crm-lift min-w-0 rounded-full">
-                {/*
-                  * `w-full` fills the grid cell so every chip is the same
-                  * width; `sm:w-auto` hands the sizing back to the content once
-                  * the strip is inline again.
-                  */}
-                <CrmStatusPill
-                  tone={item.severity === 'high' ? 'bad' : 'warn'}
-                  className="w-full justify-center sm:w-auto sm:justify-start"
-                >
-                  <span className="truncate">{item.title} · {item.count}</span>
-                </CrmStatusPill>
-              </Link>
-            ))}
-          </div>
-        )}
 
         {/*
           * The headline band: the state of the business in one row, and beside
@@ -696,7 +605,7 @@ export default function CrmOverview({
                   ? 'No evaluations running'
                   : kpis.trials_at_risk > 0
                     ? `${kpis.trials_healthy} healthy · ${kpis.trials_at_risk} at risk`
-                    : `${kpis.trials_healthy} printing prescriptions`
+                    : `${kpis.trials_healthy} using it daily`
               }
               href="/company/crm/trials"
             />
@@ -715,846 +624,340 @@ export default function CrmOverview({
                 className="h-full"
               />
             ) : (
-              <CrmCard className="flex h-full min-h-[168px] flex-col justify-between" frostHue={AREA.commercial}>
-                <CrmCardIcon icon={CheckCircle2 as never} hue={AREA.commercial} />
-                <div>
-                  <p className="text-[15px] font-semibold text-ovs-crm-text-primary">Nothing needs chasing</p>
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-ovs-crm-text-muted">
-                    No overdue follow-ups, unowned deals or stalled work.
-                  </p>
-                </div>
+              <CrmCard plain className="flex h-full flex-col justify-center !p-3">
+                <CrmEmpty icon={CheckCircle2} hue={AREA.commercial} title="Nothing needs chasing" description="No overdue follow-ups, unowned deals or stalled work." />
               </CrmCard>
             )}
           </div>
         </div>
 
         {/*
-          * The full attention list. Every card opens the exact rows it counted,
-          * so no figure on this page is a dead end. Severity drives the accent,
-          * and cards at zero are dropped rather than greyed — an empty queue is
-          * not information.
+          * What is wrong right now, one poster each. A card at zero is left out:
+          * an empty queue is not information.
           */}
-        {attentionItems.length > 1 && (
-          <CrmSection
-            title="Needs a person"
-            description="Each figure opens the deals behind it."
-            icon={AlertTriangle}
-            hue={AREA.attention}
-            step={4}
-          >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {attentionItems.map((item) => {
-                const hue = item.severity === 'high' ? AREA.attention : item.severity === 'medium' ? AREA.trials : AREA.people;
-
-                return (
-                  <Link
-                    key={item.key}
+        {otherAttention.length > 0 && (
+          <>
+            <SectionTitle
+              strong="Also"
+              trail="needs a person"
+              hint="Each card opens the deals behind it."
+            />
+            <ul className={posterColumns(otherAttention.length)}>
+              {otherAttention.map((item, index) => (
+                <li key={item.key} className="flex min-w-0 [&>a]:w-full">
+                  <Poster
+                    tone={ALARM_TONE[item.key] ?? POSTER_TONES[index % POSTER_TONES.length]}
+                    label={item.title}
+                    value={item.count}
+                    title={item.value > 0 ? `${money(item.value)} affected` : item.description}
+                    note={item.value > 0 ? item.description : undefined}
                     href={item.link}
-                    className="crm-lift group relative flex items-start justify-between gap-3 overflow-hidden rounded-[16px] border border-ovs-crm-line/70 bg-white px-4 py-3.5 transition hover:border-transparent hover:shadow-ovs-crmLift"
-                  >
-                    <span
-                      className="absolute inset-y-0 left-0 w-[3px]"
-                      style={{ background: hue }}
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 pl-1.5">
-                      <span className="block text-[13.5px] font-medium text-ovs-crm-text-primary">{item.title}</span>
-                      <span className="mt-0.5 block text-[11.5px] leading-snug text-ovs-crm-text-muted">
-                        {item.description}
-                      </span>
-                      {item.value > 0 && (
-                        <span className="mt-1.5 block text-[11.5px] font-medium tabular-nums" style={{ color: hue }}>
-                          {money(item.value)} affected
-                        </span>
-                      )}
-                    </span>
-                    <span
-                      className="shrink-0 text-[22px] font-medium leading-none tabular-nums"
-                      style={{ color: hue }}
-                    >
-                      {item.count}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          </CrmSection>
-        )}
-
-        {/*
-          * Your own day. It sits under the company-wide alarms because a
-          * company problem outranks a personal queue — and above every
-          * analytical block, because analysis is not work.
-          */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <CrmSection
-            title="Your day"
-            description={focus?.is_clear ? undefined : 'Most urgent first.'}
-            icon={Target}
-            hue={AREA.personal}
-            step={5}
-            className="lg:col-span-8"
-          >
-            {focus && ! focus.is_clear ? (
-              <div className="space-y-2">
-                {focus.items.map((item, index) => (
-                  <Link
-                    key={`${item.kind}-${item.lead_id}-${index}`}
-                    href={item.lead_id ? `/company/crm/leads/${item.lead_id}` : '#'}
-                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[16px] bg-ovs-crm-surface-inset px-4 py-3 transition hover:bg-white hover:shadow-ovs-crmCard"
-                  >
-                    <span className="min-w-[190px] flex-1 basis-[190px]">
-                      <span className="block truncate text-[13.5px] font-medium text-ovs-crm-text-primary">
-                        {item.title}
-                      </span>
-                      <span className="block truncate text-[11.5px] text-ovs-crm-text-muted">{item.reason}</span>
-                    </span>
-                    <span className="shrink-0 text-[11.5px] font-medium text-ovs-crm-text-secondary">
-                      {item.detail}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <CrmDataState
-                kind="empty"
-                compact
-                icon={CheckCircle2}
-                title="Your queue is clear"
-                description="Nothing is overdue or due today."
-              />
-            )}
-          </CrmSection>
-
-          <CrmSection
-            title="Your tasks"
-            icon={CheckCircle2}
-            hue={AREA.forecast}
-            step={6}
-            className="lg:col-span-4"
-          >
-            {myTasks.length === 0 ? (
-              <p className="text-[13px] text-ovs-crm-text-muted">Nothing on your list.</p>
-            ) : (
-              <div className="space-y-2">
-                {myTasks.slice(0, 6).map((task) => (
-                  <div
-                    key={task.id}
-                    className="flex items-center justify-between gap-3 rounded-[16px] bg-ovs-crm-surface-inset px-3.5 py-2.5"
-                  >
-                    <span className="min-w-0 truncate text-[13px] text-ovs-crm-text-primary">{task.title}</span>
-                    <CrmStatusPill tone={task.is_overdue ? 'bad' : task.is_due_today ? 'warn' : 'neutral'}>
-                      {task.is_overdue ? 'Overdue' : task.due_label}
-                    </CrmStatusPill>
-                  </div>
-                ))}
-                {myTasks.length > 6 && (
-                  <p className="pt-1 text-[11.5px] text-ovs-crm-text-muted">
-                    {myTasks.length - 6} more on your list.
-                  </p>
-                )}
-              </div>
-            )}
-          </CrmSection>
-        </div>
-
-        {/* Unclaimed deals — shown only when some exist. */}
-        {unclaimed && unclaimed.total > 0 && (
-          <CrmSection
-            title="Nobody is on these"
-            description="Unclaimed deals going cold while everyone works their own book."
-            icon={Users}
-            hue={AREA.trials}
-            step={7}
-            actions={
-              <CrmButton size="sm" icon={ArrowRight} href="/company/crm/deals?unassigned_only=1">
-                Open them
-              </CrmButton>
-            }
-          >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {unclaimed.leads.slice(0, 6).map((lead) => (
-                <Link
-                  key={lead.id}
-                  href={`/company/crm/leads/${lead.id}`}
-                  className="crm-lift rounded-[16px] bg-ovs-crm-surface-inset px-4 py-3 transition hover:bg-white hover:shadow-ovs-crmCard"
-                >
-                  <span className="block truncate text-[13.5px] font-medium text-ovs-crm-text-primary">
-                    {lead.company_name}
-                  </span>
-                  <span className="block truncate text-[11.5px] text-ovs-crm-text-muted">
-                    {[lead.contact_name, lead.assigned_ago].filter(Boolean).join(' · ')}
-                  </span>
-                </Link>
+                  />
+                </li>
               ))}
-            </div>
-          </CrmSection>
+            </ul>
+          </>
         )}
+
+        {/* Under the company's alarms and above the analysis, because analysis is not work. */}
+        <YourDay items={focus && ! focus.is_clear ? focus.items : []} total={focus && ! focus.is_clear ? focus.total : 0} tasks={myTasks} />
 
         {/*
           * Everything below arrives after the first paint, in three parallel
-          * groups. Each declares a loading state — the module had none before
-          * this page, so a slow query used to render as nothing at all.
+          * groups, each with a loading state of its own.
           */}
         <Deferred
           data={['pipeline', 'velocity', 'forecast', 'specialty_revenue']}
           fallback={
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <CrmSection title="Pipeline" icon={Briefcase} hue={AREA.pipeline} className="lg:col-span-8">
-                <CrmDataState kind="loading" shape="list" rows={5} />
+            <div className="space-y-3 pt-4">
+              <CrmSection title="Pipeline" icon={Briefcase} hue={AREA.pipeline}>
+                <CrmDataState kind="loading" shape="cards" rows={4} />
               </CrmSection>
-              <div className="space-y-4 lg:col-span-4">
-                <CrmSection title="Forecast" icon={TrendingUp} hue={AREA.forecast}>
-                  <CrmDataState kind="loading" shape="cards" rows={2} />
-                </CrmSection>
-                <CrmSection title="Pipeline by discipline" icon={Stethoscope} hue={AREA.trials}>
-                  <CrmDataState kind="loading" shape="list" rows={4} />
-                </CrmSection>
-              </div>
+              <CrmSection title="Forecast" icon={TrendingUp} hue={AREA.forecast}>
+                <CrmDataState kind="loading" shape="list" rows={4} />
+              </CrmSection>
             </div>
           }
         >
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <CrmSection
-              title="Pipeline"
-              description="Where every open deal is sitting, and what it is worth."
-              icon={Briefcase}
-              hue={AREA.pipeline}
-              step={8}
-              href="/company/crm/deals"
-              openLabel="Open deals"
-              className="lg:col-span-8"
-            >
-              {openStages.filter((s) => s.count > 0).length === 0 ? (
-                <CrmDataState
-                  kind="empty"
-                  icon={Briefcase}
-                  title="No open deals"
-                  description="Stages appear here as deals move into them."
-                />
+          <div className="space-y-3">
+            <SectionTitle
+              lead="The"
+              strong="pipeline"
+              hint="Bar size is value, the circle is how many deals."
+              action={<CrmOpenButton href="/company/crm/deals" label="Open deals" className="!h-8 !w-8" />}
+            />
+            <CrmCard plain>
+              {openStages.filter((stage) => stage.count > 0).length === 0 ? (
+                <CrmEmpty icon={Briefcase} title="No open deals" description="Stages appear here as deals move into them." />
               ) : (
                 <>
-                  <StageBar stages={openStages.filter((s) => s.count > 0)} />
-
-                  <div className="-mx-2 space-y-0.5">
-                    {openStages
+                  <Skyline
+                    points={openStages
                       .filter((stage) => stage.count > 0)
-                      .map((stage) => {
-                        const max = Math.max(...openStages.map((s) => s.count), 1);
-                        const hue = toneHex(stageTone(stage.key));
+                      .map((stage) => ({
+                        key: stage.key,
+                        label: stage.label,
+                        count: stage.count,
+                        value: stage.value,
+                        display: stage.value > 0 ? money(stage.value) : '—',
+                        href: `/company/crm/deals?stage=${stage.key}`,
+                      }))}
+                  />
 
-                        return (
-                          <Link
-                            key={stage.key}
-                            href={`/company/crm/deals?stage=${stage.key}`}
-                            /*
-                              * Narrower label and gutter below `sm`.
-                              *
-                              * 168 + 110 + 74 plus two 16px gaps is 384px of
-                              * fixed width in a card roughly 311px wide at
-                              * 375 — the row wrapped and left the money alone
-                              * on a second line for every stage. At 120 + 64 +
-                              * 74 with 8px gutters it holds one line, and the
-                              * desktop measurements are untouched.
-                              */
-                            className="flex flex-wrap items-center gap-x-2 gap-y-2 rounded-[12px] px-2 py-2 transition hover:bg-ovs-crm-surface-inset sm:gap-x-4"
-                          >
-                            <span className="flex w-[120px] shrink-0 items-center gap-2 sm:w-[168px] sm:gap-2.5">
-                              <span
-                                className="h-2 w-2 shrink-0 rounded-full"
-                                style={{ background: hue }}
-                                aria-hidden="true"
-                              />
-                              <span className="truncate text-[13px] text-ovs-crm-text-primary">{stage.label}</span>
-                            </span>
-                            <span className="flex min-w-[64px] flex-1 items-center gap-2 sm:min-w-[110px] sm:gap-3">
-                              <CrmHairlineBar value={stage.count} max={max} color={hue} className="flex-1" />
-                              <span className="w-6 shrink-0 text-right text-[13px] tabular-nums text-ovs-crm-text-primary">
-                                {stage.count}
-                              </span>
-                            </span>
-                            <span className="w-[74px] shrink-0 text-right text-[12.5px] font-medium tabular-nums text-ovs-crm-text-secondary">
-                              {stage.value > 0 ? money(stage.value) : '—'}
-                            </span>
-                          </Link>
-                        );
-                      })}
-                  </div>
-
-                  {/*
-                    * Two diagnoses under the ladder, as sentences. A percentage
-                    * with no subject tells a reader nothing they can act on.
-                    */}
-                  <div className="mt-5 grid grid-cols-1 gap-4 border-t border-ovs-crm-line pt-4 sm:grid-cols-2">
+                  {/* Two diagnoses, as sentences: a percentage with no subject tells nobody what to do. */}
+                  <div className="mt-4 flex flex-wrap gap-2.5">
                     {pipeline?.biggest_drop && (
-                      <div>
-                        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                          Biggest drop
-                        </p>
-                        <p className="mt-1 text-[13px] text-ovs-crm-text-secondary">
-                          <span className="font-medium text-ovs-crm-text-primary">
-                            {pipeline.biggest_drop.from} to {pipeline.biggest_drop.to}
-                          </span>
-                          {' — '}
-                          {pipeline.biggest_drop.reached} of {pipeline.biggest_drop.of} got through
-                        </p>
+                      <div className="min-w-0 flex-1 basis-[240px] rounded-[20px] px-4 py-3 text-white" style={{ background: 'linear-gradient(110deg, #BC2C44, #7E3292)' }}>
+                        <p className="text-[12px]">Biggest drop · {pipeline.biggest_drop.reached} of {pipeline.biggest_drop.of} got through</p>
+                        <p className="mt-0.5 text-[19px] font-light tracking-[-0.025em]">{pipeline.biggest_drop.from} → {pipeline.biggest_drop.to}</p>
                       </div>
                     )}
                     {velocity?.bottleneck_stage?.average_days != null && (
-                      <div>
-                        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                          Slowest stage
-                        </p>
-                        <p className="mt-1 text-[13px] text-ovs-crm-text-secondary">
-                          <span className="font-medium text-ovs-crm-text-primary">
-                            {velocity.bottleneck_stage.label}
-                          </span>
-                          {' — '}
-                          {velocity.bottleneck_stage.average_days}d across {velocity.bottleneck_stage.sample_size} deals
+                      <div className="min-w-0 flex-1 basis-[240px] rounded-[20px] px-4 py-3 text-white" style={{ background: 'linear-gradient(110deg, #2858C4, #5436B0)' }}>
+                        <p className="text-[12px]">Slowest stage · {velocity.bottleneck_stage.sample_size} deals</p>
+                        <p className="mt-0.5 text-[19px] font-light tracking-[-0.025em]">
+                          {velocity.bottleneck_stage.label} · {velocity.bottleneck_stage.average_days} days
                         </p>
                       </div>
                     )}
                   </div>
                 </>
               )}
-            </CrmSection>
+            </CrmCard>
 
-            {/*
-              * The forecast, finally surfaced.
-              *
-              * It has been computed and tested since the reporting work and has
-              * never had a UI. The ring is coverage — how much of the raw
-              * pipeline survives once each deal is weighted by its probability
-              * — which is the honest headline for a forecast.
-              */}
-            {/*
-              * The right-hand column holds both planning sections, stacked.
-              *
-              * The grid stays 8/4 exactly as it was — giving each its own
-              * `col-span-4` would have left the second one alone on a new row
-              * with two thirds of the width empty.
-              */}
-            <div className="space-y-4 lg:col-span-4">
-            <CrmSection
-              title="Forecast"
-              description="Weighted by the probability on each deal."
-              icon={TrendingUp}
-              hue={AREA.forecast}
-              step={9}
-            >
-              {forecast && forecast.open_deal_count > 0 ? (
-                <>
-                  {/*
-                    * The headline figure as a figure, not a ring.
-                    *
-                    * The ring that stood here plotted one number against a
-                    * fixed hundred, could not be clicked, and took a hundred
-                    * and forty-eight pixels of the densest column on the page
-                    * to say what "63%" says. Figure is the section-level
-                    * treatment the rest of the module already uses, so this
-                    * reads as native rather than as a chart bolted on.
-                    */}
-                  <div className="flex items-end justify-between gap-4">
-                    <Figure
-                      label="Weighted"
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[360px_minmax(0,1fr)]">
+              <CrmCard plain>
+                <CardHeading title="Forecast" hint="Weighted by the probability on each deal" />
+                {forecast && forecast.open_deal_count > 0 ? (
+                  <>
+                    <Gauge
+                      share={coverage ?? 0}
                       value={money(kpis.weighted_pipeline_value)}
-                      caption={coverage != null ? `${coverage}% of open pipeline` : undefined}
-                      hue={AREA.forecast}
+                      caption={coverage != null ? `${coverage}% of ${money(kpis.active_pipeline_value)} open` : undefined}
                     />
-                    <CrmHairlineBar
-                      value={coverage ?? 0}
-                      max={100}
-                      color={AREA.forecast}
-                      className="mb-1 w-24 shrink-0"
-                    />
-                  </div>
+                    <ul className="mt-4 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:justify-center">
+                      {forecast.by_stage
+                        .filter((row) => row.weighted_value > 0)
+                        .sort((a, b) => b.weighted_value - a.weighted_value)
+                        .slice(0, 4)
+                        .map((row) => (
+                          <li key={row.stage} className="flex items-center gap-2 rounded-full bg-[#F3F4FA] px-3 py-2 text-[12px] text-ovs-crm-text-primary">
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: toneHex(stageTone(row.stage)) }} aria-hidden="true" />
+                            <span className="min-w-0 flex-1 truncate">{row.label}</span>
+                            <b className="shrink-0 font-semibold tabular-nums">{money(row.weighted_value)}</b>
+                          </li>
+                        ))}
+                    </ul>
+                    {/* by_period groups on expected go-live date; naming the empty field says what to start filling in. */}
+                    {forecast.by_period.length === 0 && (
+                      <p className="mt-3 text-center text-[11.5px] leading-[16px] text-ovs-crm-text-secondary">
+                        No deal has an expected go-live date, so this cannot yet be broken down by month.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <CrmEmpty compact icon={TrendingUp} title="Nothing to forecast" description="Open deals with a value appear here." />
+                )}
+              </CrmCard>
 
-                  <div className="mt-4 space-y-2 border-t border-ovs-crm-line pt-4">
-                    {forecast.by_stage
-                      .filter((row) => row.weighted_value > 0)
-                      .slice(0, 4)
-                      .map((row) => (
-                        <div key={row.stage} className="flex items-baseline justify-between gap-3">
-                          <span className="truncate text-[12.5px] text-ovs-crm-text-secondary">{row.label}</span>
-                          <span className="shrink-0 text-[12.5px] font-medium tabular-nums text-ovs-crm-text-primary">
-                            {money(row.weighted_value)}
-                          </span>
-                        </div>
-                      ))}
-                  </div>
-
-                  {/*
-                    * by_period groups on expected_go_live_date, which no deal
-                    * in this database has ever carried. Saying so is more use
-                    * than rendering an empty block, because it names the field
-                    * somebody has to start filling in.
-                    */}
-                  {forecast.by_period.length === 0 && (
-                    <p className="mt-4 border-t border-ovs-crm-line pt-3 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
-                      No deal has an expected go-live date, so this cannot yet be broken down by month.
-                    </p>
-                  )}
-                </>
-              ) : (
-                <CrmDataState
-                  kind="empty"
-                  compact
-                  icon={TrendingUp}
-                  title="Nothing to forecast"
-                  description="Open deals with a value appear here."
-                />
-              )}
-            </CrmSection>
-
-            {/*
-              * Which part of healthcare is actually buying.
-              *
-              * A compact list rather than a chart: six rows of "label, bar,
-              * money, share" is denser than any pie of the same data, it sorts,
-              * and every row can be read exactly. Sits in the right column
-              * beneath the forecast because both answer planning questions,
-              * while the funnel on the left answers an operational one.
-              *
-              * Each deal counts once, under its primary specialty — see
-              * CrmMetricsService::specialtyRevenue(). A multi-specialty
-              * hospital contributing its ARR to four categories would make the
-              * split sum to several times the pipeline it splits.
-              */}
-            <CrmSection
-              title="Pipeline by discipline"
-              description="Open value, by each practice's primary specialty."
-              icon={Stethoscope}
-              hue={AREA.trials}
-              step={10}
-            >
-              {(specialty_revenue ?? []).length === 0 ? (
-                <CrmDataState
-                  kind="empty"
-                  compact
-                  icon={Stethoscope}
-                  title="Nothing to split yet"
-                  description="Open deals with a value appear here, grouped by specialty."
-                />
-              ) : (
-                <div className="space-y-2.5">
-                  {(specialty_revenue ?? []).map((row) => (
-                    /*
-                      * Reflows rather than truncates.
-                      *
-                      * A fixed 104px label column clipped "Super-specialty" and
-                      * "Maternal & child" at 375px — the two longest names in
-                      * the catalogue, and the ones a reader is least able to
-                      * guess from three letters. On a phone the pill and the
-                      * money take the first line and the bar spans the second;
-                      * from `sm` up it collapses back to the single row it has
-                      * always been. `order-*` does the rearranging, so the DOM
-                      * order stays label → bar → value for a screen reader.
-                      */
-                    <div key={row.key} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <span className="order-1 min-w-0 flex-1 sm:w-[112px] sm:flex-none">
-                        <CrmStatusPill tone={row.tone}>{row.label}</CrmStatusPill>
-                      </span>
-                      {/*
-                        * The bar takes the section's hue, not the category's.
-                        *
-                        * The pill beside it already encodes which discipline
-                        * this is; colouring the bar the same way says it twice
-                        * and makes six rows read as six unrelated charts. One
-                        * colour is also what makes the lengths comparable,
-                        * which is the only thing a bar is for here.
-                        */}
-                      <CrmHairlineBar
-                        value={row.share}
-                        max={100}
-                        color={AREA.trials}
-                        className="order-3 w-full min-w-0 sm:order-2 sm:w-auto sm:flex-1"
-                      />
-                      <span className="order-2 shrink-0 text-right sm:order-3">
-                        <span className="block text-[12.5px] font-medium tabular-nums text-ovs-crm-text-primary">
-                          {money(row.value)}
-                        </span>
-                        <span className="block text-[11px] tabular-nums text-ovs-crm-text-muted">
-                          {row.count} {row.count === 1 ? 'deal' : 'deals'} · {row.share}%
-                        </span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CrmSection>
+              {/* Each deal counts once, under its primary specialty, so the blocks add up to the pipeline. */}
+              <CrmCard plain>
+                <CardHeading title="Who is buying" hint="Open value by speciality — the bigger the block, the bigger the value" />
+                {(specialty_revenue ?? []).length === 0 ? (
+                  <CrmEmpty compact icon={Stethoscope} title="Nothing to split yet" description="Open deals with a value appear here, grouped by specialty." />
+                ) : (
+                  <Blocks
+                    items={(specialty_revenue ?? []).map((row) => ({
+                      key: row.key,
+                      label: row.label,
+                      value: row.value,
+                      display: money(row.value),
+                      hint: `${row.count} ${row.count === 1 ? 'deal' : 'deals'} · ${row.share}%`,
+                    }))}
+                  />
+                )}
+              </CrmCard>
             </div>
           </div>
         </Deferred>
 
-        {/* Trials and Commercials — the two stages with machinery of their own. */}
+        {/* Trials and quotations — the two stages with machinery of their own. */}
         <Deferred
           data={['trials', 'commercials']}
           fallback={
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <CrmSection title="Trials" icon={Rocket} hue={AREA.trials}>
-                <CrmDataState kind="loading" shape="cards" rows={2} />
-              </CrmSection>
-              <CrmSection title="Commercials" icon={FileSpreadsheet} hue={AREA.commercial}>
-                <CrmDataState kind="loading" shape="cards" rows={2} />
-              </CrmSection>
-            </div>
+            <CrmSection title="Trials and quotes" icon={Rocket} hue={AREA.trials}>
+              <CrmDataState kind="loading" shape="cards" rows={4} />
+            </CrmSection>
           }
         >
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <CrmSection
-              title="Trials"
-              description="Evaluations running, and whether they reach a decision."
-              icon={Rocket}
-              hue={AREA.trials}
-              step={10}
-              href="/company/crm/trials"
-              openLabel="Open trials"
-            >
-              {trials && (trials.running > 0 || trials.undecided > 0 || trials.decided_sample_size > 0) ? (
-                <div className="flex flex-wrap items-start gap-x-10 gap-y-6">
-                  {trials.running > 0 && (
-                    <Figure
-                      label="Running"
-                      value={trials.running}
-                      hue={AREA.trials}
-                      caption={trials.ending_soon > 0 ? `${trials.ending_soon} end within a week` : 'All with time left'}
-                    />
-                  )}
-                  {trials.undecided > 0 && (
-                    <Figure
-                      label="Past their end date"
-                      value={trials.undecided}
-                      hue={AREA.attention}
-                      caption="Nobody recorded a decision"
-                    />
-                  )}
-                  {trials.decided_sample_size > 0 && (
-                    <Figure
-                      label="Converted"
-                      value={`${trials.conversion_rate ?? 0}%`}
-                      hue={AREA.commercial}
-                      caption={`${trials.converted_this_period} of ${trials.decided_sample_size} decided`}
-                    />
-                  )}
-                </div>
-              ) : (
-                <CrmDataState
-                  kind="empty"
-                  compact
-                  icon={Rocket}
-                  title="No trials running"
-                  description="A trial starts from a deal once the demo has gone well."
-                />
-              )}
-            </CrmSection>
+          <div className="space-y-3">
+            <SectionTitle strong="Trials" trail="and quotes" hint="What is running, quoted, blocked and signed" />
+            {(() => {
+              const posters: Array<{ key: string; tone: PosterTone; label: string; value: React.ReactNode; title: string; note?: string; href: string }> = [];
 
-            <CrmSection
-              title="Commercials"
-              description="What has been quoted, what is blocked, what is signed."
-              icon={FileSpreadsheet}
-              hue={AREA.commercial}
-              step={11}
-              href="/company/crm/quotations"
-              openLabel="Open commercials"
-            >
-              {commercials && commercials.open_count > 0 ? (
-                <>
-                  <div className="flex flex-wrap items-start gap-x-10 gap-y-6">
-                    <Figure
-                      label="On the table"
-                      value={money(commercials.open_value)}
-                      hue={AREA.commercial}
-                      caption={`${commercials.open_count} open · ${commercials.drafts} never sent`}
-                    />
-                    {commercials.awaiting_approval > 0 && (
-                      <Figure
-                        label="Awaiting approval"
-                        value={commercials.awaiting_approval}
-                        hue={AREA.attention}
-                        caption={
-                          commercials.approval_threshold_percent != null
-                            ? `Discounted past ${commercials.approval_threshold_percent}%`
-                            : 'Discounted past the limit'
-                        }
-                      />
-                    )}
-                    {commercials.expiring_soon > 0 && (
-                      <Figure
-                        label="Lapsing"
-                        value={commercials.expiring_soon}
-                        hue={AREA.trials}
-                        caption="Within a week"
-                      />
-                    )}
-                  </div>
+              if (trials && trials.running > 0) {
+                posters.push({ key: 'running', tone: 'teal', label: 'Trials running', value: trials.running, title: trials.ending_soon > 0 ? `${trials.ending_soon} end within a week` : 'All with time left', href: '/company/crm/trials' });
+              }
+              if (trials && trials.undecided > 0) {
+                posters.push({ key: 'undecided', tone: 'coral', label: 'Past their end date', value: trials.undecided, title: 'Nobody recorded a decision', href: '/company/crm/trials' });
+              }
+              if (trials && trials.decided_sample_size > 0) {
+                posters.push({ key: 'converted', tone: 'green', label: 'Converted', value: `${trials.conversion_rate ?? 0}%`, title: `${trials.converted_this_period} of ${trials.decided_sample_size} decided`, href: '/company/crm/trials' });
+              }
+              if (commercials && commercials.open_count > 0) {
+                posters.push({ key: 'open', tone: 'blue', label: 'On the table', value: money(commercials.open_value), title: `${commercials.open_count} open quotation${commercials.open_count === 1 ? '' : 's'}`, note: `${commercials.drafts} never sent`, href: '/company/crm/quotations' });
+              }
+              if (commercials && commercials.awaiting_approval > 0) {
+                posters.push({ key: 'approval', tone: 'violet', label: 'Awaiting approval', value: commercials.awaiting_approval, title: commercials.approval_threshold_percent != null ? `Discounted past ${commercials.approval_threshold_percent}%` : 'Discounted past the limit', href: '/company/crm/quotations' });
+              }
+              if (commercials && commercials.expiring_soon > 0) {
+                posters.push({ key: 'lapsing', tone: 'amber', label: 'Lapsing', value: commercials.expiring_soon, title: 'Within a week', href: '/company/crm/quotations' });
+              }
+              if (commercials && commercials.settled_count_this_period > 0) {
+                posters.push({ key: 'settled', tone: 'green', label: 'Settled', value: money(commercials.settled_value_this_period), title: `${commercials.settled_count_this_period} invoiced this period`, href: '/company/crm/quotations' });
+              }
 
-                  {/*
-                    * Settlement is the end of the chain: a quotation approved
-                    * and paid in full raises its invoice and lets the deal
-                    * close. Reported apart from what is merely quoted, because
-                    * quoted money is not money.
-                    */}
-                  {commercials.settled_count_this_period > 0 && (
-                    <div className="mt-5">
-                      <Figure
-                        label="Settled"
-                        value={money(commercials.settled_value_this_period)}
-                        hue={AREA.commercial}
-                        caption={`${commercials.settled_count_this_period} invoiced this period`}
-                      />
-                    </div>
-                  )}
+              if (posters.length === 0) {
+                return (
+                  <CrmCard plain className="!p-3">
+                    <CrmEmpty icon={Rocket} hue={AREA.trials} title="No trials or quotations open" description="A trial starts from a deal after the demo; a proposal is written once the plan is agreed." />
+                  </CrmCard>
+                );
+              }
 
-                  {commercials.approved_count_this_period > 0 && commercials.settled_count_this_period === 0 && (
-                    <div
-                      className="mt-5 rounded-[16px] px-4 py-3"
-                      style={{ background: `${AREA.attention}12` }}
-                    >
-                      <p className="text-[11.5px] font-bold uppercase tracking-[0.12em]" style={{ color: AREA.attention }}>
-                        Approved, not collected
-                      </p>
-                      <p className="mt-1 text-[12.5px] leading-relaxed text-ovs-crm-text-secondary">
-                        {commercials.approved_count_this_period} quotation
-                        {commercials.approved_count_this_period === 1 ? ' has' : 's have'} been approved this period
-                        and none has settled. A deal closes on payment, not on approval.
-                      </p>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <CrmDataState
-                  kind="empty"
-                  compact
-                  icon={FileSpreadsheet}
-                  title="Nothing quoted"
-                  description="A proposal is written against a deal once the plan is agreed."
-                />
-              )}
-            </CrmSection>
+              return (
+                <ul className={posterColumns(posters.length)}>
+                  {posters.map(({ key, ...poster }) => (
+                    <li key={key} className="flex min-w-0 [&>a]:w-full">
+                      <Poster compact {...poster} />
+                    </li>
+                  ))}
+                </ul>
+              );
+            })()}
+
+            {/* Settlement is the end of the chain: quoted money is not money. */}
+            {commercials && commercials.approved_count_this_period > 0 && commercials.settled_count_this_period === 0 && (
+              <CrmNotice tone="warn" title="Approved, not collected">
+                {commercials.approved_count_this_period} quotation
+                {commercials.approved_count_this_period === 1 ? ' has' : 's have'} been approved this period
+                and none has settled. A deal closes on payment, not on approval.
+              </CrmNotice>
+            )}
           </div>
         </Deferred>
 
-        {/* The last wave: biggest deals, what moved, and — gated — each rep. */}
+        {/* The last wave: biggest deals, what went quiet, and — gated — each rep. */}
         <Deferred
           data={['top_deals', 'stalled', 'rep_triage']}
           fallback={
-            <CrmSection title="Biggest open deals" icon={Target} hue={AREA.forecast}>
+            <CrmSection title="Deals to watch" icon={Target} hue={AREA.forecast}>
               <CrmDataState kind="loading" shape="list" rows={4} />
             </CrmSection>
           }
         >
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {(top_deals ?? []).length > 0 && (
-              <CrmSection
-                title="Biggest open deals"
-                description="Largest by expected annual value."
-                icon={Target}
-                hue={AREA.forecast}
-                step={12}
-                className={cn((stalled?.oldest ?? []).length > 0 ? 'lg:col-span-7' : 'lg:col-span-12')}
-              >
-                <div className="-mx-2 space-y-0.5">
-                  {(top_deals ?? []).map((deal) => (
-                    <Link
-                      key={deal.id}
-                      href={`/company/crm/leads/${deal.id}`}
-                      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[12px] px-2 py-2.5 transition hover:bg-ovs-crm-surface-inset"
-                    >
-                      <span className="min-w-[170px] flex-1 basis-[170px]">
-                        <span className="block truncate text-[13.5px] font-medium text-ovs-crm-text-primary">
-                          {deal.company_name}
-                        </span>
-                        <span className="block truncate text-[11.5px] text-ovs-crm-text-muted">
-                          {deal.next_action ?? deal.owner ?? 'No next action set'}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block text-[13.5px] font-medium tabular-nums text-ovs-crm-text-primary">
-                          {money(deal.value)}
-                        </span>
-                        <span className="block text-[11px] tabular-nums text-ovs-crm-text-muted">
-                          {deal.probability}% likely
-                        </span>
-                      </span>
-                      <CrmStageBadge stage={deal.stage} label={deal.stage_label} />
-                    </Link>
-                  ))}
+          <div className="space-y-3">
+            {((top_deals ?? []).length > 0 || (stalled?.oldest ?? []).length > 0) && (
+              <>
+                <SectionTitle strong="Deals" trail="to watch" />
+                <div className={cn('grid grid-cols-1 gap-3', (top_deals ?? []).length > 0 && (stalled?.oldest ?? []).length > 0 && 'lg:grid-cols-2')}>
+                  {(top_deals ?? []).length > 0 && (
+                    <CrmCard plain>
+                      <CardHeading title="Biggest open deals" hint="Largest by expected annual value" href="/company/crm/deals" label="Open deals" />
+                      <Podium
+                        items={(top_deals ?? []).map((deal) => ({
+                          key: deal.id,
+                          name: deal.company_name,
+                          display: money(deal.value),
+                          hint: `${deal.probability}% likely`,
+                          href: `/company/crm/leads/${deal.id}`,
+                        }))}
+                      />
+                      {(top_deals ?? []).length > 3 && (
+                        <ul className="mt-3 space-y-1.5">
+                          {(top_deals ?? []).slice(3).map((deal) => (
+                            <li key={deal.id}>
+                              <CrmLine
+                                hue={toneHex(stageTone(deal.stage))}
+                                leading={<CrmAvatar name={deal.company_name} size="sm" />}
+                                title={deal.company_name}
+                                sub={`${deal.stage_label} · ${deal.next_action ?? deal.owner ?? 'No next action set'}`}
+                                end={money(deal.value)}
+                                endSub={`${deal.probability}% likely`}
+                                href={`/company/crm/leads/${deal.id}`}
+                              />
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </CrmCard>
+                  )}
+
+                  {(stalled?.oldest ?? []).length > 0 && (
+                    <CrmCard plain>
+                      <CardHeading title="Going quiet" hint={`Days without a stage change, ${stalled?.threshold_days ?? 14} or more`} href="/company/crm/deals?stalled_only=1" label="Open all quiet deals" />
+                      <ul className="grid grid-cols-3 gap-2 sm:gap-2.5">
+                        {(stalled?.oldest ?? []).slice(0, 6).map((row) => (
+                          <li key={row.id} className="min-w-0">
+                            <DayRing
+                              days={row.stage_age_days}
+                              longest={Math.max(...(stalled?.oldest ?? []).map((item) => item.stage_age_days), 1)}
+                              title={row.contact_name ?? row.company_name}
+                              sub={row.stage_label}
+                              href={`/company/crm/leads/${row.id}`}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </CrmCard>
+                  )}
                 </div>
-              </CrmSection>
+              </>
             )}
 
             {/*
-              * Stalled deals, with the badges that decide who gets called.
-              *
-              * This replaced "recent movement" — a feed of every stage change
-              * in the period. That is an audit trail: something you consult
-              * when you already have a question, not something anyone acts on
-              * from a dashboard, and the deal's own timeline already carries it
-              * in full.
-              *
-              * Neglect is the opposite. It is invisible by nature, nobody goes
-              * looking for it, and the row is only useful once it says what
-              * kind of practice is going quiet — "stuck at Negotiation" is not
-              * a priority, "a 62-bed cardiology hospital stuck at Negotiation"
-              * is.
+              * Cross-rep numbers are the only thing here that shows one person's
+              * work to another, so this stays the only gated section. Every
+              * figure links to the rows behind it, filtered to that rep.
               */}
-            {(stalled?.oldest ?? []).length > 0 && (
-              <CrmSection
-                title="Going quiet"
-                description={`No stage movement in ${stalled?.threshold_days ?? 14}+ days.`}
-                icon={AlertTriangle}
-                hue={AREA.attention}
-                step={13}
-                href="/company/crm/deals?stalled_only=1"
-                openLabel="Open all"
-                className={cn((top_deals ?? []).length > 0 ? 'lg:col-span-5' : 'lg:col-span-12')}
-              >
-                <div className="-mx-2 space-y-0.5">
-                  {(stalled?.oldest ?? []).slice(0, 6).map((row) => (
-                    <Link
-                      key={row.id}
-                      href={`/company/crm/leads/${row.id}`}
-                      className="block rounded-[12px] px-2 py-2 transition hover:bg-ovs-crm-surface-inset"
-                    >
-                      <span className="flex items-center justify-between gap-3">
-                        <span className="min-w-0 truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                          {row.contact_name ?? row.company_name}
-                        </span>
-                        <span
-                          className="shrink-0 text-[12px] font-medium tabular-nums"
-                          style={{ color: AREA.attention }}
-                        >
-                          {row.stage_age_days}d
-                        </span>
-                      </span>
+            {scope.can_view_team_performance && (rep_triage ?? []).length > 0 && (
+              <>
+                <SectionTitle lead="The" strong="team" hint="Who is behind, and on what. Most behind first." />
+                <ul className="grid auto-rows-fr grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
+                  {(rep_triage ?? []).map((rep) => {
+                    const topValue = Math.max(...(rep_triage ?? []).map((row) => row.pipeline_value), 1);
 
-                      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                        {/*
-                          * Two badges at most. This column is five twelfths
-                          * wide and a hospital running four departments would
-                          * wrap every row to three lines.
-                          */}
-                        {row.specialties.slice(0, 2).map((specialty) => (
-                          <CrmStatusPill key={specialty.key} tone={specialty.tone}>
-                            {specialty.name}
-                          </CrmStatusPill>
-                        ))}
-                        {row.facility && (
-                          <span className="text-[11px] text-ovs-crm-text-muted">
-                            {row.facility.archetype}
+                    return (
+                      <li key={rep.user_id} className="flex min-w-0 flex-col items-center rounded-[24px] bg-white px-3 py-4 text-center shadow-ovs-crmPanel">
+                        <CrmAvatar name={rep.name} size="lg" />
+                        <p className="mt-2 w-full truncate text-[13px] font-semibold text-ovs-crm-text-primary">{rep.name}</p>
+
+                        <Link href={`/company/crm/deals?assigned_user_id=${rep.user_id}&overdue_only=1`} className="mt-2 rounded-[14px] px-3 py-1 transition hover:bg-[#F6F7FC]">
+                          <span className={cn('block text-[42px] font-light leading-none tracking-[-0.05em] tabular-nums', rep.overdue_followups > 0 ? 'text-[#C62F36]' : 'text-[#12805A]')}>
+                            {rep.overdue_followups}
                           </span>
-                        )}
-                        <CrmStageBadge stage={row.stage} label={row.stage_label} />
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </CrmSection>
+                          <span className="text-[11.5px] text-ovs-crm-text-secondary">overdue</span>
+                        </Link>
+
+                        <Link href={`/company/crm/deals?assigned_user_id=${rep.user_id}&stage=demo_scheduled`} className="mt-2 rounded-full bg-[#F3F4FA] px-3 py-1 text-[11.5px] text-ovs-crm-text-primary">
+                          Demos today <b className="font-semibold tabular-nums">{rep.demos_today === 0 ? '—' : `${rep.demos_conducted}/${rep.demos_today}`}</b>
+                        </Link>
+
+                        <Link href={`/company/crm/deals?assigned_user_id=${rep.user_id}`} className="mt-3 block w-full">
+                          <span className="block h-2 overflow-hidden rounded-full bg-[#EEF0F6]">
+                            <span className="block h-full rounded-full bg-gradient-to-r from-[#9D8FF5] to-[#4F3FC4]" style={{ width: `${(rep.pipeline_value / topValue) * 100}%` }} />
+                          </span>
+                          <span className="mt-1.5 block text-[11.5px] text-ovs-crm-text-secondary">
+                            <b className="font-semibold tabular-nums text-ovs-crm-text-primary">{rep.pipeline_value > 0 ? money(rep.pipeline_value) : '—'}</b> pipeline
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
             )}
           </div>
-
-          {/*
-            * Cross-rep numbers are the only thing here that shows one person's
-            * work to another, so this stays the only gated section.
-            *
-            * It is no longer collapsed. The disclosure made sense when this was
-            * a leaderboard — analysis you open when you want it — but triage is
-            * the opposite: it exists to tell a manager who is behind before
-            * they think to ask. Behind a toggle it told them nothing, and on a
-            * phone the toggle read as the section having failed to load. It is
-            * a CrmSection now, open on arrival, matching Stalled Deals
-            * immediately above it.
-            */}
-          {scope.can_view_team_performance && (rep_triage ?? []).length > 0 && (
-            <CrmSection
-              title="Team triage"
-              description="Who is behind, and on what. Most behind first."
-              icon={Users}
-              hue={AREA.people}
-              step={14}
-              className="mt-4"
-            >
-              {/*
-                * Cards, not a table.
-                *
-                * The seven-column leaderboard that stood here needed a 640px
-                * minimum and a horizontal scroller, which on a phone meant the
-                * only way to read a rep's win rate was to drag the page
-                * sideways. It also answered "who is ahead" — a question nobody
-                * acts on at nine in the morning. That table is unchanged and
-                * still on Sales Teams, where comparing people belongs.
-                *
-                * One column on a phone, two on a tablet, three on a desktop.
-                * Every figure is a link to the rows behind it, filtered to that
-                * rep, so "5 overdue" is one tap from the five.
-                */}
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-                {(rep_triage ?? []).map((rep) => {
-                  const demosLeft = rep.demos_today - rep.demos_conducted;
-
-                  return (
-                    <div
-                      key={rep.user_id}
-                      className="rounded-[16px] border border-ovs-crm-line/70 bg-white px-3.5 py-3"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <CrmAvatar name={rep.name} size="sm" />
-                        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                          {rep.name}
-                        </span>
-                        {/*
-                          * The one number that means somebody is behind, given
-                          * the loudest treatment on the card and nothing else
-                          * competing with it. Absent entirely at zero.
-                          */}
-                        {rep.overdue_followups > 0 && (
-                          <Link
-                            href={`/company/crm/deals?assigned_user_id=${rep.user_id}&overdue_only=1`}
-                            className="crm-lift shrink-0 rounded-full"
-                          >
-                            <CrmStatusPill tone="bad">
-                              {rep.overdue_followups} overdue
-                            </CrmStatusPill>
-                          </Link>
-                        )}
-                      </div>
-
-                      <div className="mt-2.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-                        <Link
-                          href={`/company/crm/deals?assigned_user_id=${rep.user_id}&stage=demo_scheduled`}
-                          className="min-w-0 rounded-[8px] transition hover:opacity-70"
-                        >
-                          <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                            Demos today
-                          </span>
-                          <span className="mt-0.5 block text-[15px] font-medium tabular-nums text-ovs-crm-text-primary">
-                            {rep.demos_today === 0 ? '—' : `${rep.demos_conducted}/${rep.demos_today}`}
-                          </span>
-                          {demosLeft > 0 && (
-                            <span className="block text-[11px] text-ovs-crm-text-muted">
-                              {demosLeft} still to run
-                            </span>
-                          )}
-                        </Link>
-
-                        <Link
-                          href={`/company/crm/deals?assigned_user_id=${rep.user_id}`}
-                          className="min-w-0 rounded-[8px] text-right transition hover:opacity-70"
-                        >
-                          <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                            Pipeline
-                          </span>
-                          <span className="mt-0.5 block text-[15px] font-medium tabular-nums text-ovs-crm-text-primary">
-                            {rep.pipeline_value > 0 ? money(rep.pipeline_value) : '—'}
-                          </span>
-                        </Link>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </CrmSection>
-          )}
         </Deferred>
 
         {/*
@@ -1563,14 +966,17 @@ export default function CrmOverview({
           */}
         {kpis.active_pipeline_count === 0 && attentionItems.length === 0 && (
           <CrmSection title="Nothing in the pipeline yet" icon={Briefcase} hue={AREA.pipeline}>
-            <p className="text-[13px] text-ovs-crm-text-muted">
-              Deals appear here as leads arrive and get worked. Everything on this page is derived from them.
-            </p>
-            <div className="mt-4">
-              <CrmButton tone="primary" icon={ArrowRight} href="/company/crm/deals">
-                Go to deals
-              </CrmButton>
-            </div>
+            <CrmEmpty
+              icon={Briefcase}
+              hue={AREA.pipeline}
+              title="Waiting for the first deal"
+              description="Deals appear here as leads arrive and get worked. Everything on this page is derived from them."
+              action={
+                <CrmButton tone="primary" icon={ArrowRight} href="/company/crm/deals">
+                  Go to deals
+                </CrmButton>
+              }
+            />
           </CrmSection>
         )}
 

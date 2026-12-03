@@ -10,12 +10,18 @@ import {
 import { MarketingShell } from '../components/MarketingShell';
 import {
   CrmPageHead,
-  CrmCard,
+  CrmSection,
+  CrmEmpty,
+  CrmNotice,
+  CrmFacts,
+  CrmPanel,
+  CrmSuggestion,
+  CrmTile,
+  washStyle,
   CrmButton,
   CrmInput,
   CrmTextarea,
   CrmFormField,
-  CrmValue,
   CrmAvatar,
   CrmStatusPill,
   type CrmStatusTone,
@@ -34,6 +40,10 @@ import {
   Send,
   Wifi,
   WifiOff,
+  Clock,
+  IndianRupee,
+  Megaphone,
+  Eye,
 } from 'lucide-react';
 
 /**
@@ -63,6 +73,7 @@ interface SegmentRules {
   imported_from?: string;
   imported_to?: string;
   status?: string;
+  interest?: string;
 }
 
 interface Segment {
@@ -232,11 +243,16 @@ function senderHealth(connectionStatus: string | null): { label: string; tone: C
   return { label: 'Connected', tone: 'good', flagged: false };
 }
 
+/*
+ * Three questions, in the order a person asks them: who is it for, what does it
+ * say, and when does it go. The name is no longer a step of its own — it was a
+ * whole screen for one box — and the sender is chosen for you when there is
+ * only one.
+ */
 const STEPS = [
-  { key: 1, label: 'Details' },
-  { key: 2, label: 'Segment & Sender' },
-  { key: 3, label: 'Content' },
-  { key: 4, label: 'Review & Launch' },
+  { key: 1, label: 'Who gets it' },
+  { key: 2, label: 'What it says' },
+  { key: 3, label: 'Send it' },
 ] as const;
 
 const DRAFT_KEY = 'campaign-builder-draft';
@@ -281,13 +297,15 @@ function loadDraft(segments: Segment[], accounts: WhatsAppSender[], templates: T
 export default function CampaignBuilder({ audiences: segments, accounts, templates, messageRates = {}, quiet_hours_active }: BuilderProps) {
   const restored = useRef(loadDraft(segments, accounts, templates)).current;
 
-  const [currentStep, setCurrentStep] = useState(restored?.step ?? 1);
+  /* A saved draft keeps its choices but always reopens on the first step — the steps were renumbered. */
+  const [currentStep, setCurrentStep] = useState(1);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
 
   const form = useForm({
-    name: restored?.name ?? '',
+    name: restored?.name || `Campaign ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`,
     description: restored?.description ?? '',
-    whatsapp_account_id: restored?.whatsapp_account_id ?? '',
+    /* One connected number is the only choice there is, so it is simply chosen. */
+    whatsapp_account_id: restored?.whatsapp_account_id || (accounts.length === 1 ? String(accounts[0].id) : ''),
     audience_id: restored?.audience_id ?? '',
     template_id: restored?.template_id ?? '',
     variable_mapping: restored?.variable_mapping ?? ({} as Record<string, string>),
@@ -331,11 +349,20 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
 
   const handleTemplateSelect = (tmpl: Template) => {
     const mapping: Record<string, string> = {};
-    (tmpl.variables ?? []).forEach((v) => {
-      mapping[v] = 'name';
+    // First gap is almost always "Hello {name}"; the next ones are usually the clinic.
+    (tmpl.variables ?? []).forEach((v, index) => {
+      mapping[v] = index === 0 ? 'name' : 'organization';
     });
     form.setData({ ...form.data, template_id: tmpl.id.toString(), variable_mapping: mapping });
   };
+
+  // One approved message for this number: nothing to choose, so choose it.
+  useEffect(() => {
+    if (!form.data.template_id && availableTemplates.length === 1) {
+      handleTemplateSelect(availableTemplates[0]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availableTemplates.length, form.data.whatsapp_account_id]);
 
   const handleFinalSubmit = (actionType: 'save_draft' | 'launch' | 'schedule') => {
     form.setData('action', actionType);
@@ -396,79 +423,66 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
           </div>
         </div>
 
-        {/* ── Step 1: Details ─────────────────────────────────────────── */}
+        {/* ── Step 1: who gets it ─────────────────────────────────────── */}
         {currentStep === 1 && (
-          <CrmCard step={0}>
-            <h3 className="mb-4 text-[13px] font-semibold text-ovs-crm-text-primary">Campaign details</h3>
-
-            <CrmFormField label="Campaign name" required error={form.errors.name} className="mb-4">
-              <CrmInput
-                value={form.data.name}
-                onChange={(e) => form.setData('name', e.target.value)}
-                placeholder="e.g. Q3 Dental Outreach — Gujarat"
-                autoFocus
-              />
-            </CrmFormField>
-
-            <CrmFormField label="Internal description" hint="Optional — only you and your team see this">
-              <CrmTextarea
-                value={form.data.description}
-                onChange={(e) => form.setData('description', e.target.value)}
-                placeholder="What this campaign is for"
-                rows={2}
-              />
-            </CrmFormField>
-
-            <div className="mt-5 flex justify-end border-t border-ovs-crm-border pt-4">
-              <CrmButton tone="primary" icon={ChevronRight} disabled={!form.data.name.trim()} onClick={() => goTo(2)}>
-                Next
-              </CrmButton>
-            </div>
-          </CrmCard>
-        )}
-
-        {/* ── Step 2: Segment & Sender ────────────────────────────────── */}
-        {currentStep === 2 && (
           <div className="space-y-4">
-            <CrmCard step={0}>
-              <h3 className="mb-4 flex items-center gap-2 text-[13px] font-semibold text-ovs-crm-text-primary">
-                <Target className="h-4 w-4 text-ovs-crm-text-muted" aria-hidden="true" />
-                Segment
-              </h3>
+            <CrmSection step={0} title="Name this campaign" description="Only your team sees this — pick something you will recognise later" icon={Megaphone} hue="#8B5CF6">
+              <CrmFormField label="Campaign name" required error={form.errors.name}>
+                <CrmInput
+                  value={form.data.name}
+                  onChange={(e) => form.setData('name', e.target.value)}
+                  placeholder="e.g. January demo offer — Gujarat dentists"
+                />
+              </CrmFormField>
+            </CrmSection>
+
+            <CrmSection
+              step={1}
+              title="Who should get it?"
+              description="Choose a saved list of contacts. A saved list is called a Segment — you make one from your contacts, for example “all dentists in Gujarat”."
+              icon={Target}
+              hue="#2F6BE4"
+            >
 
               {segments.length === 0 && (
                 <p className="mb-3 text-[12.5px] text-ovs-crm-text-muted">
-                  No Segment yet —{' '}
+                  You have no saved list yet.{' '}
                   <Link href="/company/marketing/audiences/create" className="font-semibold text-ovs-crm-text-primary underline underline-offset-2">
-                    create one
+                    Make one first
                   </Link>{' '}
-                  to choose who this campaign reaches.
+                  — it takes a minute — then come back here.
                 </p>
               )}
 
               <Select value={form.data.audience_id} onValueChange={(v) => form.setData('audience_id', v)}>
-                <SelectTrigger aria-label="Segment" className="h-11 bg-ovs-crm-surface-inset">
-                  <SelectValue placeholder="Choose a Segment" />
+                <SelectTrigger aria-label="Who should get it" className="h-11 bg-white">
+                  <SelectValue placeholder="Choose a list of contacts" />
                 </SelectTrigger>
                 <SelectContent>
                   {segments.map((seg) => (
                     <SelectItem key={seg.id} value={seg.id.toString()}>
-                      {seg.name} ({seg.eligible_contacts_count.toLocaleString('en-IN')} eligible)
+                      {seg.name} — {seg.eligible_contacts_count.toLocaleString('en-IN')} people
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
 
               {selectedSegment && (
-                <div className="mt-4 rounded-[16px] bg-ovs-crm-surface-inset p-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">{selectedSegment.name}</p>
-                      {selectedSegment.description && (
-                        <p className="mt-0.5 truncate text-[11.5px] text-ovs-crm-text-muted">{selectedSegment.description}</p>
-                      )}
+                <div className="mt-4 rounded-[22px] p-4" style={washStyle('#2F6BE4', 12)}>
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div className="flex min-w-0 flex-1 basis-[200px] items-start gap-3">
+                      <CrmTile icon={Target} hue="#2F6BE4" />
+                      <div className="min-w-0">
+                        <p className="break-words text-[14.5px] font-semibold text-ovs-crm-text-primary">{selectedSegment.name}</p>
+                        {selectedSegment.description && (
+                          <p className="mt-0.5 break-words text-[12.5px] text-ovs-crm-text-secondary">{selectedSegment.description}</p>
+                        )}
+                      </div>
                     </div>
-                    <CrmValue value={selectedSegment.eligible_contacts_count.toLocaleString('en-IN')} size="major" />
+                    <p className="text-[44px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">
+                      {selectedSegment.eligible_contacts_count.toLocaleString('en-IN')}
+                      <span className="ml-2 text-[15px] tracking-[-0.01em] text-ovs-crm-text-muted">will get it</span>
+                    </p>
                   </div>
 
                   {segmentRuleSummary(selectedSegment.rules).length > 0 && (
@@ -476,7 +490,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                       {segmentRuleSummary(selectedSegment.rules).map((chip) => (
                         <span
                           key={chip}
-                          className="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-ovs-crm-text-secondary"
+                          className="rounded-full bg-white px-2.5 py-1 text-[11.5px] font-semibold text-ovs-crm-text-primary shadow-ovs-crmCard"
                         >
                           {chip}
                         </span>
@@ -485,10 +499,10 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                   )}
 
                   {selectedSegment.preview_contact && (
-                    <div className="mt-3 flex items-center gap-2 border-t border-ovs-crm-border pt-3">
+                    <div className="mt-3 flex items-center gap-2 rounded-[16px] bg-white p-2.5">
                       <CrmAvatar name={selectedSegment.preview_contact.name} size="sm" />
-                      <p className="min-w-0 truncate text-[11.5px] text-ovs-crm-text-muted">
-                        e.g. <span className="font-medium text-ovs-crm-text-secondary">{selectedSegment.preview_contact.name}</span>
+                      <p className="min-w-0 truncate text-[12px] text-ovs-crm-text-secondary">
+                        e.g. <span className="font-semibold text-ovs-crm-text-primary">{selectedSegment.preview_contact.name}</span>
                       </p>
                     </div>
                   )}
@@ -496,27 +510,29 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                   {selectedSegment.eligible_contacts_count === 0 && (
                     <p className="mt-3 flex items-center gap-1.5 text-[11.5px] font-medium text-ovs-semantic-danger">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      Nobody currently matches this Segment.
+                      Nobody can be messaged from this list right now — people who opted out are left out.
                     </p>
                   )}
                 </div>
               )}
-            </CrmCard>
+            </CrmSection>
 
-            <CrmCard step={1}>
-              <h3 className="mb-4 flex items-center gap-2 text-[13px] font-semibold text-ovs-crm-text-primary">
-                <Smartphone className="h-4 w-4 text-ovs-crm-text-muted" aria-hidden="true" />
-                WhatsApp sender
-              </h3>
-
+            <CrmSection step={2} title="Which WhatsApp number sends it?" description={accounts.length === 1 ? 'Your only connected number — chosen for you' : 'The number the messages come from'} icon={Smartphone} hue="#1F9D66">
               {accounts.length === 0 ? (
-                <p className="py-6 text-center text-[12.5px] text-ovs-crm-text-muted">
-                  No connected WhatsApp number yet —{' '}
-                  <Link href="/company/marketing/whatsapp" className="font-semibold text-ovs-crm-text-primary underline underline-offset-2">
-                    connect one in WhatsApp settings
-                  </Link>{' '}
-                  first.
-                </p>
+                <CrmEmpty
+                  compact
+                  icon={Smartphone}
+                  hue="#1F9D66"
+                  title="No connected WhatsApp number yet"
+                  description={
+                    <>
+                      <Link href="/company/marketing/whatsapp" className="font-semibold text-ovs-crm-text-primary underline underline-offset-2">
+                        Connect one in WhatsApp settings
+                      </Link>{' '}
+                      first.
+                    </>
+                  }
+                />
               ) : (
                 <div className="space-y-2">
                   {accounts.map((account) => {
@@ -532,18 +548,13 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                         type="button"
                         aria-pressed={on}
                         onClick={() => form.setData('whatsapp_account_id', account.id.toString())}
-                        className={cn(
-                          'flex w-full items-center gap-3 rounded-[16px] border p-3.5 text-left transition-colors',
-                          on ? 'border-ovs-crm-ink bg-ovs-crm-surface-inset' : 'border-transparent bg-ovs-crm-surface-inset hover:border-ovs-crm-border'
-                        )}
+                        className={cn('crm-lift flex w-full items-center gap-3 rounded-[20px] p-3.5 text-left hover:shadow-ovs-crmCard', on && 'ring-2 ring-ovs-crm-ink')}
+                        style={washStyle(senderHealth(account.connection_status).tone === 'bad' ? '#E5484D' : '#1F9D66', on ? 20 : 11)}
                       >
-                        <span className="shrink-0">
-                          {senderHealth(account.connection_status).tone === 'bad' ? (
-                            <WifiOff className="h-4 w-4 text-ovs-semantic-danger" aria-hidden="true" />
-                          ) : (
-                            <Wifi className="h-4 w-4 text-ovs-semantic-success" aria-hidden="true" />
-                          )}
-                        </span>
+                        <CrmTile
+                          icon={senderHealth(account.connection_status).tone === 'bad' ? WifiOff : Wifi}
+                          hue={senderHealth(account.connection_status).tone === 'bad' ? '#E5484D' : '#1F9D66'}
+                        />
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
@@ -564,9 +575,9 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                                   {account.sent_today.toLocaleString('en-IN')} / {(account.max_daily_messages as number).toLocaleString('en-IN')}
                                 </span>
                               </div>
-                              <div className="h-1 overflow-hidden rounded-full bg-ovs-crm-border">
+                              <div className="h-2 overflow-hidden rounded-full bg-white">
                                 <div
-                                  className="h-full rounded-full bg-ovs-crm-accent-teal"
+                                  className="h-full rounded-full bg-gradient-to-r from-[#7BD3AE] to-[#1F9D66]"
                                   style={{ width: `${capacityPct}%` }}
                                 />
                               </div>
@@ -578,41 +589,40 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                   })}
                 </div>
               )}
-            </CrmCard>
+            </CrmSection>
 
-            <div className="flex justify-between">
-              <CrmButton icon={ChevronLeft} onClick={() => goTo(1)}>
-                Back
-              </CrmButton>
+            <div className="flex justify-end">
               <CrmButton
                 tone="primary"
                 icon={ChevronRight}
-                disabled={!form.data.audience_id || !form.data.whatsapp_account_id}
-                onClick={() => goTo(3)}
+                disabled={!form.data.name.trim() || !form.data.audience_id || !form.data.whatsapp_account_id}
+                onClick={() => goTo(2)}
               >
-                Next
+                Next: write the message
               </CrmButton>
             </div>
           </div>
         )}
 
-        {/* ── Step 3: Content ─────────────────────────────────────────── */}
-        {currentStep === 3 && (
+        {/* ── Step 2: what it says ────────────────────────────────────── */}
+        {currentStep === 2 && (
           <div className="space-y-4">
-            <CrmCard step={0}>
-              <h3 className="mb-4 flex items-center gap-2 text-[13px] font-semibold text-ovs-crm-text-primary">
-                <FileText className="h-4 w-4 text-ovs-crm-text-muted" aria-hidden="true" />
-                Template
-              </h3>
-
+            <CrmSection step={0} title="Pick the message" description="WhatsApp only lets a business start a chat with a message it has already approved" icon={FileText} hue="#7C6FE0">
               {availableTemplates.length === 0 ? (
-                <p className="py-6 text-center text-[12.5px] text-ovs-crm-text-muted">
-                  No approved template on this number yet —{' '}
-                  <Link href="/company/marketing/templates" className="font-semibold text-ovs-crm-text-primary underline underline-offset-2">
-                    create or sync one in Templates
-                  </Link>{' '}
-                  first.
-                </p>
+                <CrmEmpty
+                  compact
+                  icon={FileText}
+                  hue="#7C6FE0"
+                  title="No approved message for this number yet"
+                  description={
+                    <>
+                      <Link href="/company/marketing/templates" className="font-semibold text-ovs-crm-text-primary underline underline-offset-2">
+                        Write one or sync from WhatsApp in Message Templates
+                      </Link>{' '}
+                      — WhatsApp usually approves it within a day.
+                    </>
+                  }
+                />
               ) : (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {availableTemplates.map((tmpl) => {
@@ -623,16 +633,14 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                         type="button"
                         aria-pressed={on}
                         onClick={() => handleTemplateSelect(tmpl)}
-                        className={cn(
-                          'rounded-[16px] border p-3.5 text-left transition-colors',
-                          on ? 'border-ovs-crm-ink bg-ovs-crm-surface-inset' : 'border-transparent bg-ovs-crm-surface-inset hover:border-ovs-crm-border'
-                        )}
+                        className={cn('crm-lift rounded-[20px] p-3.5 text-left hover:shadow-ovs-crmCard', on && 'ring-2 ring-ovs-crm-ink')}
+                        style={washStyle('#7C6FE0', on ? 20 : 11)}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate font-mono text-[12px] font-semibold text-ovs-crm-text-primary">{tmpl.name}</span>
                           <CrmStatusPill tone="good">Approved</CrmStatusPill>
                         </div>
-                        <p className="mt-1.5 line-clamp-2 text-[11.5px] text-ovs-crm-text-muted">{tmpl.body}</p>
+                        <p className="mt-2 line-clamp-3 rounded-[14px] bg-white px-3 py-2 text-[12px] leading-[17px] text-ovs-crm-text-secondary">{tmpl.body}</p>
                       </button>
                     );
                   })}
@@ -640,13 +648,10 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
               )}
 
               {selectedTemplate && selectedTemplate.variables && selectedTemplate.variables.length > 0 && (
-                <div className="mt-4 border-t border-ovs-crm-border pt-4">
-                  <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-ovs-crm-text-secondary">
-                    Personalization
-                  </p>
+                <CrmPanel hue="#7C6FE0" className="mt-4" title="Fill in the blanks" description="The message has gaps that change for each person. Choose what goes in each gap — for example their name.">
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {selectedTemplate.variables.map((v) => (
-                      <CrmFormField key={v} label={`{{${v}}}`}>
+                      <CrmFormField key={v} label={`Gap ${v} is filled with`}>
                         <Select
                           value={form.data.variable_mapping[v] || 'name'}
                           onValueChange={(val) => form.setData('variable_mapping', { ...form.data.variable_mapping, [v]: val })}
@@ -665,48 +670,48 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                       </CrmFormField>
                     ))}
                   </div>
-                </div>
+                </CrmPanel>
               )}
-            </CrmCard>
+            </CrmSection>
 
-            <CrmCard step={1}>
-              <h3 className="mb-4 text-[13px] font-semibold text-ovs-crm-text-primary">Preview</h3>
+            <CrmSection step={1} title="How it will look on their phone" description="This is the real message, with a sample person's details filled in" icon={Eye} hue="#1F9D66">
               <MessagePreview
                 template={selectedTemplate}
                 mapping={form.data.variable_mapping}
                 contact={selectedSegment?.preview_contact ?? null}
               />
-            </CrmCard>
+            </CrmSection>
 
             <div className="flex justify-between">
-              <CrmButton icon={ChevronLeft} onClick={() => goTo(2)}>
+              <CrmButton icon={ChevronLeft} onClick={() => goTo(1)}>
                 Back
               </CrmButton>
-              <CrmButton tone="primary" icon={ChevronRight} disabled={!form.data.template_id} onClick={() => goTo(4)}>
-                Review
+              <CrmButton tone="primary" icon={ChevronRight} disabled={!form.data.template_id} onClick={() => goTo(3)}>
+                Next: choose when
               </CrmButton>
             </div>
           </div>
         )}
 
-        {/* ── Step 4: Review & Launch ─────────────────────────────────── */}
-        {currentStep === 4 && (
+        {/* ── Step 3: when, and send ──────────────────────────────────── */}
+        {currentStep === 3 && (
           <div className="space-y-4">
-            <CrmCard step={0}>
-              <h3 className="mb-4 text-[13px] font-semibold text-ovs-crm-text-primary">Ready to review</h3>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <SummaryTile label="Campaign" value={form.data.name} />
-                <SummaryTile
-                  label="Segment"
-                  value={selectedSegment ? `${selectedSegment.name} · ${selectedSegment.eligible_contacts_count.toLocaleString('en-IN')} eligible` : '—'}
-                />
-                <SummaryTile
-                  label="Sender"
-                  value={selectedSender ? `${selectedSender.verified_name} · ${selectedSender.display_phone_number}` : '—'}
-                />
-                <SummaryTile label="Template" value={selectedTemplate?.name ?? '—'} mono />
-              </div>
+            <CrmSection step={0} title="Check before it goes" description="Read this once — messages cannot be taken back after WhatsApp has them" icon={CheckCircle2} hue="#1F9D66">
+              <p className="rounded-[18px] bg-ovs-crm-surface-inset px-4 py-3.5 text-[14px] leading-[22px] text-ovs-crm-text-primary">
+                Send{' '}
+                <strong className="font-semibold">{selectedTemplate ? `“${selectedTemplate.name}”` : 'the message'}</strong> to{' '}
+                <strong className="font-semibold">
+                  {selectedSegment ? selectedSegment.eligible_contacts_count.toLocaleString('en-IN') : 0} people
+                </strong>{' '}
+                in <strong className="font-semibold">{selectedSegment?.name ?? 'the list'}</strong>, from{' '}
+                <strong className="font-semibold">{selectedSender?.display_phone_number ?? 'your WhatsApp number'}</strong>.
+              </p>
+              <CrmFacts
+                className="mt-3 !grid-cols-1 sm:!grid-cols-2"
+                items={[
+                  { label: 'Campaign name', value: form.data.name || '—' },
+                ]}
+              />
 
               {/*
                 * What this will cost before it is sent. Meta bills each delivered
@@ -720,72 +725,57 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                 const upTo = selectedSegment.eligible_contacts_count * rate;
 
                 return (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[#E7F0FF] px-4 py-3">
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#2F6BE4]">Estimated WhatsApp charge</p>
-                      <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-secondary">
-                        Up to {selectedSegment.eligible_contacts_count.toLocaleString('en-IN')} × ₹{rate.toFixed(4)} per delivered{' '}
-                        {selectedTemplate.category?.toLowerCase()} message. Billed by Meta, not by us.
+                  <CrmNotice
+                    className="mt-3"
+                    hue="#2F6BE4"
+                    icon={IndianRupee}
+                    title="Estimated WhatsApp charge"
+                    actions={
+                      <p className="text-[30px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">
+                        ₹{upTo.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                       </p>
-                    </div>
-                    <p className="text-[22px] font-semibold tabular-nums tracking-[-0.02em] text-[#1B4FB8]">
-                      ₹{upTo.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                    </p>
-                  </div>
+                    }
+                  >
+                    Up to {selectedSegment.eligible_contacts_count.toLocaleString('en-IN')} × ₹{rate.toFixed(4)} per delivered{' '}
+                    {selectedTemplate.category?.toLowerCase()} message. Billed by Meta, not by us.
+                  </CrmNotice>
                 );
               })()}
 
               {warnings.length > 0 && (
                 <div className="mt-4 space-y-2">
                   {warnings.map((w) => (
-                    <div
-                      key={w}
-                      className="flex items-start gap-2.5 rounded-[14px] bg-ovs-semantic-warning-bg p-3 text-[12px] leading-relaxed text-ovs-semantic-warning-text"
-                    >
-                      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      {w}
-                    </div>
+                    <CrmNotice key={w} tone="warn" title={w} className="!p-3.5" />
                   ))}
                 </div>
               )}
-            </CrmCard>
+            </CrmSection>
 
-            <CrmCard step={1}>
-              <h3 className="mb-4 text-[13px] font-semibold text-ovs-crm-text-primary">What recipients will see</h3>
-              <MessagePreview
-                template={selectedTemplate}
-                mapping={form.data.variable_mapping}
-                contact={selectedSegment?.preview_contact ?? null}
-              />
-            </CrmCard>
-
-            <CrmCard step={2}>
-              <h3 className="mb-3 text-[13px] font-semibold text-ovs-crm-text-primary">When should it go out?</h3>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="When to send">
-                {[{ later: false, label: 'Send now' }, { later: true, label: 'Schedule for later' }].map((option) => (
-                  <button
+            <CrmSection step={1} title="When should it go out?" description="Now, or on a day you choose — for example the start of next month" icon={Clock} hue="#E8912D">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="group" aria-label="When to send">
+                {[
+                  { later: false, label: 'Send now', hint: 'Starts the moment you confirm', icon: Send, hue: '#1F9D66' },
+                  { later: true, label: 'Schedule for later', hint: 'Pick a day and a time', icon: Clock, hue: '#E8912D' },
+                ].map((option) => (
+                  <CrmSuggestion
                     key={option.label}
-                    type="button"
-                    role="radio"
-                    aria-checked={sendLater === option.later}
+                    icon={option.icon}
+                    hue={option.hue}
+                    label={option.label}
+                    hint={option.hint}
+                    selected={sendLater === option.later}
                     onClick={() => {
                       setSendLater(option.later);
                       if (! option.later) form.setData('scheduled_at', '');
                     }}
-                    className={cn(
-                      'rounded-full border px-4 py-2 text-[13px] font-medium',
-                      sendLater === option.later ? 'border-ovs-crm-ink bg-ovs-crm-ink text-white' : 'border-ovs-crm-border text-ovs-crm-text-secondary hover:bg-ovs-crm-surface-inset',
-                    )}
-                  >
-                    {option.label}
-                  </button>
+                  />
                 ))}
               </div>
               {sendLater && (
                 <div className="mt-4 max-w-sm">
                   <CrmFormField
                     label="Send at"
-                    hint="At least 10 minutes from now. Contacts who opt out before then are skipped, and quiet hours still apply."
+                    hint="Pick the date and time (at least 10 minutes from now). People who opt out before then are skipped, and quiet hours still apply."
                     error={form.errors.scheduled_at}
                   >
                     <CrmInput
@@ -797,14 +787,14 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                   </CrmFormField>
                 </div>
               )}
-            </CrmCard>
+            </CrmSection>
 
-            <div className="flex items-center justify-between">
-              <CrmButton icon={ChevronLeft} onClick={() => goTo(3)}>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between [&>button]:justify-center">
+              <CrmButton icon={ChevronLeft} onClick={() => goTo(2)}>
                 Back
               </CrmButton>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 [&>button]:flex-1 [&>button]:justify-center sm:[&>button]:flex-none">
                 <CrmButton icon={Save} disabled={form.processing} onClick={() => handleFinalSubmit('save_draft')}>
                   Save draft
                 </CrmButton>
@@ -814,7 +804,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                   disabled={form.processing || (sendLater && ! form.data.scheduled_at)}
                   onClick={() => setIsConfirmModalOpen(true)}
                 >
-                  {sendLater ? 'Schedule' : 'Launch'}
+                  {sendLater ? 'Schedule it' : 'Send now'}
                 </CrmButton>
               </div>
             </div>
@@ -845,15 +835,6 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
   );
 }
 
-function SummaryTile({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="rounded-[14px] bg-ovs-crm-surface-inset p-3.5">
-      <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-ovs-crm-text-muted">{label}</p>
-      <p className={cn('mt-1 truncate text-[13px] font-medium text-ovs-crm-text-primary', mono && 'font-mono')}>{value || '—'}</p>
-    </div>
-  );
-}
-
 /** A short plain-language read of a Segment's rules — the same vocabulary Segments' own detail page uses, kept minimal here since this is a summary, not the full picture. */
 function segmentRuleSummary(rules: SegmentRules): string[] {
   const chips: string[] = [];
@@ -862,6 +843,7 @@ function segmentRuleSummary(rules: SegmentRules): string[] {
   if (rules.area) chips.push(`Area: ${rules.area}`);
   if (rules.organization) chips.push(`Org: ${rules.organization}`);
   if (rules.status) chips.push(`Status: ${rules.status}`);
+  if (rules.interest) chips.push(`Interest: ${rules.interest.replace('_', ' ')}`);
   if (rules.import_batch) chips.push('From an import batch');
   if (rules.imported_from || rules.imported_to) chips.push('Added in a date range');
   for (const tag of rules.tags ?? []) {

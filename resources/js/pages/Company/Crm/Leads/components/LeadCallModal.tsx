@@ -58,25 +58,25 @@ export function LeadCallModal({
     <CrmModal
       open={isOpen}
       onClose={onClose}
-      title={`Log Phone Call — ${companyName}`}
-      description="Record call outcome, duration, discussion points, and follow-up commitments."
+      title={`Log a call — ${companyName}`}
+      description="What happened on the call, and when you will call back."
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <CrmFormField label="Call Disposition Outcome" required error={errors.disposition}>
+          <CrmFormField label="How did it go?" required error={errors.disposition}>
             <CrmSelect
               value={data.disposition}
               onValueChange={(val) => setData('disposition', val)}
               options={[
-                { value: 'follow_up_required', label: 'Connected — Follow-up Requested' },
-                { value: 'demo_requested', label: 'Connected — Demo Agreed' },
-                { value: 'busy', label: 'Busy / No Answer' },
-                { value: 'not_interested', label: 'Not Interested' },
+                { value: 'follow_up_required', label: 'Spoke — wants a follow-up' },
+                { value: 'demo_requested', label: 'Spoke — agreed to a demo' },
+                { value: 'busy', label: 'Busy or no answer' },
+                { value: 'not_interested', label: 'Not interested' },
               ]}
             />
           </CrmFormField>
 
-          <CrmFormField label="Call Duration (Seconds)">
+          <CrmFormField label="Call length (seconds)">
             <CrmInput
               type="number"
               min={0}
@@ -86,7 +86,7 @@ export function LeadCallModal({
           </CrmFormField>
         </div>
 
-        <CrmFormField label="Discussion Summary &amp; Notes">
+        <CrmFormField label="What was discussed">
           <CrmTextarea
             rows={3}
             value={data.notes}
@@ -97,10 +97,10 @@ export function LeadCallModal({
 
         <div className="pt-2 border-t border-ovs-crm-border space-y-2">
           <CrmFormField
-            label="Schedule Next Follow-Up (Creates Pending Task)"
+            label="Call back on"
             required={followupRequired}
             error={errors.next_followup_at}
-            hint={followupRequired ? 'Mandatory for this outcome — the call is not logged without a promised date.' : undefined}
+            hint={followupRequired ? 'Needed for this outcome. It becomes a task, so the deal is never left without a next step.' : undefined}
           >
             <CrmInput
               type="datetime-local"
@@ -115,7 +115,7 @@ export function LeadCallModal({
             Cancel
           </CrmButton>
           <CrmButton tone="primary" size="sm" type="submit" loading={processing} disabled={!canSubmit}>
-            Log Call &amp; Save
+            Save call
           </CrmButton>
         </div>
       </form>

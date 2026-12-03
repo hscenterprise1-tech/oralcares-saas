@@ -2,9 +2,9 @@ import React from 'react';
 import { useForm } from '@inertiajs/react';
 import { LogIn } from 'lucide-react';
 import { AuthShell } from '@/components/auth/AuthShell';
-import { AuthInput, AuthButton, AuthLink } from '@/components/auth/AuthInput';
+import { AuthAlert, AuthInput, AuthButton, AuthLink } from '@/components/auth/AuthInput';
 
-export default function CompanyLogin() {
+export default function CompanyLogin({ status }: { status?: string }) {
   const { data, setData, post, processing, errors } = useForm({
     email: '',
     password: '',
@@ -18,6 +18,8 @@ export default function CompanyLogin() {
 
   return (
     <AuthShell pageTitle="Sign in" formTitle="Welcome back" formSubtitle="Sign in with your work email and password." icon={LogIn}>
+      <AuthAlert type="success" message={status ?? ''} />
+
       <form onSubmit={handleSubmit} className="space-y-4">
         <AuthInput
           id="email"

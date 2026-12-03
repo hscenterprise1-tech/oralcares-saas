@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CompanyQuotation;
 use App\Models\User;
 use App\QuotationStatus;
+use App\Services\CRM\CrmSettingsService;
 use App\Services\CRM\LeadAssignmentService;
 use App\Services\CRM\TrialExtensionApprovalService;
 use App\UserType;
@@ -71,9 +72,7 @@ class QuotationApprovalService
      */
     public function threshold(): ?float
     {
-        $configured = config('crm.quotation_approval_discount_percent');
-
-        return $configured === null || $configured === '' ? null : (float) $configured;
+        return app(CrmSettingsService::class)->discountApprovalPercent();
     }
 
     /** The percentage an admin-tier user may discount directly, with no approval. */

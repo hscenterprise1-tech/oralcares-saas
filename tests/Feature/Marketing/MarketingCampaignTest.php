@@ -177,7 +177,8 @@ test('send campaign message job executes dispatch and handles late contact opt-o
         'direction' => 'outbound',
         'contact_id' => $this->contact->id,
         'message_type' => 'template',
-        'body' => 'Dr. Rahul Patel',
+        'template_name' => 'oralcares_intro_demo',
+        'body' => 'Hello Dr. Rahul Patel, welcome to OralCares software!',
     ]);
 
     $message = MarketingWhatsAppMessage::where('contact_id', $this->contact->id)->first();

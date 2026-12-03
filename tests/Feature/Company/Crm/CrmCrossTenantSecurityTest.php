@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\CompanyEmployee;
+use App\Models\CompanyPlan;
 use App\Models\CompanyQuotation;
 use App\Models\Lead;
 use App\Models\Organization;
@@ -40,11 +41,7 @@ it('refuses to raise a quotation against another organisation\'s lead', function
     $this->actingAs($this->repA)
         ->post(route('company.crm.quotations.store'), [
             'lead_id' => $this->leadB->id,
-            'items' => [[
-                'title' => 'Attempted cross-tenant line',
-                'quantity' => 1,
-                'unit_price' => 1000,
-            ]],
+            'company_plan_id' => CompanyPlan::factory()->create(['price' => 10000, 'billing_period' => 'monthly'])->id,
         ])
         ->assertForbidden();
 
@@ -111,11 +108,7 @@ it('still allows raising a quotation against the acting organisation\'s own lead
     $this->actingAs($this->repA)
         ->post(route('company.crm.quotations.store'), [
             'lead_id' => $lead->id,
-            'items' => [[
-                'title' => 'Legitimate same-tenant line',
-                'quantity' => 1,
-                'unit_price' => 1000,
-            ]],
+            'company_plan_id' => CompanyPlan::factory()->create(['price' => 10000, 'billing_period' => 'monthly'])->id,
         ])
         ->assertSessionHasNoErrors();
 

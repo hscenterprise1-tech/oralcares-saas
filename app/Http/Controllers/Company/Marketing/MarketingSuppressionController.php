@@ -26,16 +26,21 @@ class MarketingSuppressionController extends Controller
         $user = $request->user();
         $orgId = $user->resolveOrganizationId();
 
-        $statusFilter = $request->input('status');
+        // The register opens on the people no message will reach — listing every reachable contact as "on the list as normal" is noise.
         $reasonFilter = $request->input('reason');
         $sourceFilter = $request->input('source');
         $searchTerm = $request->input('search');
+        $statusFilter = $request->input('status', $searchTerm ? 'all' : 'blocked');
 
         $query = MarketingContact::query()
             ->where('organization_id', $orgId)
             ->with(['crmLeads', 'tags'])
             ->search($searchTerm)
-            ->filterStatus($statusFilter)
+            ->when(
+                $statusFilter === 'blocked',
+                fn ($q) => $q->where('marketing_status', '!=', 'active'),
+                fn ($q) => $q->filterStatus($statusFilter),
+            )
             ->when($reasonFilter && $reasonFilter !== 'all', fn ($q) => $q->where('suppression_reason', $reasonFilter))
             ->when($sourceFilter && $sourceFilter !== 'all', fn ($q) => $q->where('suppression_source', $sourceFilter));
 
@@ -51,7 +56,7 @@ class MarketingSuppressionController extends Controller
             'summary' => $summary,
             'workspaceCounts' => ContactWorkspaceCounts::for($orgId),
             'filters' => [
-                'status' => $statusFilter ?? 'all',
+                'status' => $statusFilter ?: 'all',
                 'reason' => $reasonFilter ?? 'all',
                 'source' => $sourceFilter ?? 'all',
                 'search' => $searchTerm ?? '',

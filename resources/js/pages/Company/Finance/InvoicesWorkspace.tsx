@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { FileText, CheckCircle2, AlertCircle, Clock, Search } from 'lucide-react';
+import { FileText, CheckCircle2, AlertCircle, Clock, Download, Search } from 'lucide-react';
 import { FinanceShell } from './components/FinanceShell';
 import {
+  CrmEmpty,
   CrmPageHead,
   CrmPageStat,
   CrmAvatar,
@@ -27,6 +28,10 @@ import {
  * component, so it matches the rest of the product.
  */
 
+/** A document the finance desk can open to send: the invoice or one of its credit notes. */
+const DOCUMENT_LINK =
+  'inline-flex items-center gap-1 rounded-full bg-ovs-crm-surface-inset px-2.5 py-1 text-[11px] font-medium tabular-nums text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary';
+
 interface InvoiceItem {
   id: number;
   invoice_number: string;
@@ -43,7 +48,10 @@ interface InvoiceItem {
   credited: number;
   /** What is left of the invoice's value that a credit note could still cover. */
   creditable: number;
-  credit_notes: string[];
+  /** Each credit note issued against it, with the PDF to send. */
+  credit_notes: { number: string; url: string }[];
+  /** The tax invoice PDF, when the invoice was raised from a sale. */
+  document_url: string | null;
 }
 
 interface InvoicesWorkspaceProps {
@@ -319,24 +327,20 @@ export default function InvoicesWorkspace({ invoices, filters = {}, kpi, can, re
         />
 
         {invoices.data.length === 0 ? (
-          <div className="py-16 text-center">
-            <p className="text-[13px] text-ovs-crm-text-muted">
-              {search || filters.status
+          <CrmEmpty title="Nothing to show" description={<>{search || filters.status
                 ? 'Nothing matches these filters.'
-                : 'No invoices yet. Invoices will appear here once customers are billed.'}
-            </p>
-          </div>
+                : 'No invoices yet. Invoices will appear here once customers are billed.'}</>} />
         ) : (
           <div className="-mx-2.5">
             {invoices.data.map((inv) => (
               <div
                 key={inv.id}
-                className="group flex cursor-pointer items-center gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors hover:bg-ovs-crm-surface-inset"
+                className="group flex cursor-pointer flex-wrap items-center gap-3 crm-row mt-1.5 rounded-[18px] px-3 py-3 transition-shadow first:mt-0 hover:shadow-ovs-crmCard sm:flex-nowrap"
               >
                 <CrmAvatar name={inv.payer ?? '?'} size="sm" />
 
-                {/* Invoice number */}
-                <div className="min-w-0 flex-[1.5]">
+                {/* Invoice number: it keeps its width, and what does not fit moves below it. */}
+                <div className="min-w-0 flex-[999_1_9.5rem] sm:flex-[1.5]">
                   <p className="truncate text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">
                     {inv.invoice_number}
                   </p>
@@ -346,7 +350,7 @@ export default function InvoicesWorkspace({ invoices, filters = {}, kpi, can, re
                 </div>
 
                 {/* Amount */}
-                <div className="hidden min-w-0 flex-1 text-right sm:block">
+                <div className="ml-auto shrink-0 text-right sm:ml-0 sm:min-w-0 sm:flex-1 sm:shrink">
                   <p className="text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">
                     {formatCurrency(inv.final_amount)}
                   </p>
@@ -368,15 +372,24 @@ export default function InvoicesWorkspace({ invoices, filters = {}, kpi, can, re
                 </span>
 
                 {/* Reversals: what has gone back, and the two ways to put more right. */}
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:w-52">
+                <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-1.5 empty:hidden sm:w-52">
                   {inv.refunded > 0 && (
                     <span className="text-[11px] tabular-nums text-ovs-crm-text-muted">
                       {formatCurrency(inv.refunded)} refunded
                     </span>
                   )}
-                  {inv.credit_notes.length > 0 && (
-                    <span className="text-[11px] tabular-nums text-ovs-crm-text-muted">{inv.credit_notes.join(', ')}</span>
+                  {inv.document_url && (
+                    <a href={inv.document_url} className={DOCUMENT_LINK}>
+                      <Download className="h-3 w-3" aria-hidden="true" />
+                      Invoice PDF
+                    </a>
                   )}
+                  {inv.credit_notes.map((note) => (
+                    <a key={note.number} href={note.url} className={DOCUMENT_LINK}>
+                      <Download className="h-3 w-3" aria-hidden="true" />
+                      {note.number}
+                    </a>
+                  ))}
                   {can?.reverse && inv.net_paid > 0 && (
                     <CrmButton size="sm" tone="secondary" onClick={() => setReversal({ mode: 'refund', invoice: inv })}>
                       Refund

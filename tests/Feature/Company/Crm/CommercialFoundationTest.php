@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\CommercialDocument;
+use App\Models\CompanyPlan;
 use App\Models\CommercialInvoice;
 use App\Models\CommercialPayment;
 use App\Models\CompanyQuotation;
@@ -532,7 +533,7 @@ it('shows the payments behind one quotation on its detail payload', function () 
 
 /* ──────────────────────────────────── the header discount ─────────────── */
 
-it('defaults the header discount from the line items', function () {
+it('starts a package quotation with no discount', function () {
     /*
      * The line total remains the default — it is only the default. Nothing
      * about making the header editable changes what an untouched quotation
@@ -542,17 +543,15 @@ it('defaults the header discount from the line items', function () {
 
     $this->actingAs($this->rep)->post(route('company.crm.quotations.store'), [
         'lead_id' => $lead->id,
-        'items' => [
-            ['title' => 'Starter', 'quantity' => 2, 'unit_price' => 5000, 'discount' => 500],
-        ],
+        'company_plan_id' => CompanyPlan::factory()->create(['price' => 10000, 'billing_period' => 'monthly'])->id,
     ])->assertSessionHasNoErrors();
 
     $quotation = CompanyQuotation::where('lead_id', $lead->id)->firstOrFail();
 
-    // Taxable 10000 - 500 = 9500; 18% GST = 1710; grand total = 11210.
-    expect((float) $quotation->discount)->toBe(500.0)
+    // A package is sold at its price: no discount until one is asked for. 10000 + 18% GST = 11800.
+    expect((float) $quotation->discount)->toBe(0.0)
         ->and($quotation->discount_is_manual)->toBeFalse()
-        ->and((float) $quotation->grand_total)->toBe(11210.0);
+        ->and((float) $quotation->grand_total)->toBe(11800.0);
 });
 
 it('lets an authorised user set the headline discount', function () {

@@ -9,11 +9,11 @@ use App\Models\CommercialInvoice;
 use App\Models\CompanyPlan;
 use App\Models\CompanyQuotation;
 use App\Models\Lead;
-use App\Models\Organization;
 use App\Models\Payment;
 use App\PaymentMethod;
 use App\QuotationStatus;
 use App\Services\CommercialLedgerService;
+use App\Services\CompanyDocumentService;
 use App\Services\CRM\CommercialPageService;
 use App\Services\CRM\PlanPricingService;
 use App\Services\LeadWorkspaceService;
@@ -21,7 +21,6 @@ use App\Services\Payments\Gateways\GatewayException;
 use App\Services\Payments\OnlinePaymentService;
 use App\Services\QuotationApprovalService;
 use App\Support\Specialty\PlanSpecialty;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -36,6 +35,7 @@ class QuotationController extends Controller
         protected LeadWorkspaceService $workspaceService,
         protected QuotationApprovalService $approvals,
         protected CommercialPageService $page,
+        protected CompanyDocumentService $documents,
     ) {}
 
     /**
@@ -78,7 +78,8 @@ class QuotationController extends Controller
 
         $validated = $request->validate([
             'lead_id' => 'required|exists:leads,id',
-            'company_plan_id' => 'nullable|exists:company_plans,id',
+            /* What is sold is a package: its price is the quotation's price. */
+            'company_plan_id' => 'required|exists:company_plans,id',
             'billing_cycle' => ['nullable', Rule::enum(BillingCycle::class)],
             'valid_until' => 'nullable|date',
             'notes' => 'nullable|string|max:2000',
@@ -91,7 +92,6 @@ class QuotationController extends Controller
              * form sends it today.
              */
             'gst_rate' => 'nullable|numeric|min:0|max:100',
-            'amount' => 'nullable|numeric|min:0',
             /*
              * The package builder: additional seats beyond the plan's own
              * `max_users`, and any catalogue add-ons riding on it. Nothing
@@ -110,12 +110,8 @@ class QuotationController extends Controller
             'implementation_terms' => 'nullable|string|max:2000',
             'support_terms' => 'nullable|string|max:2000',
             'cancellation_terms' => 'nullable|string|max:2000',
-            'items' => 'nullable|array',
-            'items.*.title' => 'required_with:items|string|max:255',
-            'items.*.description' => 'nullable|string|max:1000',
-            'items.*.quantity' => 'required_with:items|integer|min:1',
-            'items.*.unit_price' => 'required_with:items|numeric|min:0',
-            'items.*.discount' => 'nullable|numeric|min:0',
+        ], [
+            'company_plan_id.required' => 'Choose the package being sold — the price comes from it.',
         ]);
 
         $lead = Lead::findOrFail($validated['lead_id']);
@@ -124,58 +120,22 @@ class QuotationController extends Controller
             abort(403, 'Unauthorized to raise a quotation for this lead.');
         }
 
-        $companyPlan = ! empty($validated['company_plan_id']) ? CompanyPlan::find($validated['company_plan_id']) : null;
+        $companyPlan = CompanyPlan::findOrFail($validated['company_plan_id']);
 
         /* A Dental deal is not quoted the Physio package, whatever the request says. */
         $specialty = app(PlanSpecialty::class);
 
-        if ($companyPlan && ! $specialty->fitsLead($companyPlan, $lead)) {
+        if (! $specialty->fitsLead($companyPlan, $lead)) {
             throw ValidationException::withMessages(['company_plan_id' => $specialty->refusal($companyPlan, $lead)]);
         }
 
-        $hasAmountOverride = $companyPlan && isset($validated['amount']) && (float) $validated['amount'] > 0;
-
-        if (! empty($validated['items'])) {
-            $items = $validated['items'];
-        } elseif ($hasAmountOverride) {
-            /*
-             * A stated amount wins over the list price.
-             *
-             * The plan's price was used unconditionally, so a rep quoting a
-             * ₹5.4L contract on the Starter plan produced a ₹4,999 quotation
-             * and had no way to see why. The plan still names the line; what
-             * the deal is actually worth decides the number. This is a single
-             * custom-priced line rather than the package builder below —
-             * the two are different intents and do not combine.
-             */
-            $items = [
-                [
-                    'title' => "{$companyPlan->name} Plan — {$companyPlan->billing_period}",
-                    'description' => $companyPlan->description ?? "Up to {$companyPlan->max_doctors} doctors, {$companyPlan->max_branches} branch(es), {$companyPlan->max_users} users.",
-                    'quantity' => 1,
-                    'unit_price' => (float) $validated['amount'],
-                    'discount' => 0,
-                ],
-            ];
-        } elseif ($companyPlan) {
-            /*
-             * The package builder: `createQuotation()` expands the plan
-             * itself, its additional users, and its add-ons into their own
-             * line items via `buildPackageLineItems()` — nothing to build
-             * here, this just needs to not also synthesise a competing item.
-             */
-            $items = [];
-        } else {
-            $items = [
-                [
-                    'title' => 'Commercial License & Support Package',
-                    'description' => 'Standard subscription package',
-                    'quantity' => 1,
-                    'unit_price' => (float) ($validated['amount'] ?? 5000),
-                    'discount' => 0,
-                ],
-            ];
-        }
+        /*
+         * The package alone prices the quotation: a typed amount or a custom line
+         * would make two deals for the same package worth different amounts. The
+         * cycle is the package's own, so the yearly figure is never guessed.
+         */
+        $items = [];
+        $validated['billing_cycle'] = $this->cycleOf($companyPlan);
 
         try {
             $quotation = $this->workspaceService->createQuotation(
@@ -189,6 +149,19 @@ class QuotationController extends Controller
         }
 
         return back()->with('success', "Quotation {$quotation->quotation_number} generated successfully in Draft mode.");
+    }
+
+    /**
+     * A package's billing period, as the cycle a quotation for it is priced for.
+     */
+    protected function cycleOf(CompanyPlan $plan): string
+    {
+        return match (str_replace([' ', '-'], '_', strtolower((string) $plan->billing_period))) {
+            'yearly', 'annual', 'annually' => BillingCycle::Annual->value,
+            'half_yearly', 'halfyearly', 'six_monthly' => BillingCycle::HalfYearly->value,
+            'quarterly' => BillingCycle::Quarterly->value,
+            default => BillingCycle::Monthly->value,
+        };
     }
 
     /**
@@ -258,12 +231,13 @@ class QuotationController extends Controller
     {
         Gate::authorize('view', $quotation);
 
-        $number = preg_replace('/[^A-Za-z0-9\-_]/', '', (string) $quotation->quotation_number) ?: "quotation-{$quotation->id}";
-        $filename = "{$number}-v{$quotation->version}.pdf";
-
-        return Pdf::loadView('crm.quotation_printable', $this->printableViewData($quotation))
-            ->setPaper('a4')
-            ->stream($filename);
+        return $this->documents->pdf(
+            'crm.quotation_printable',
+            $this->documents->quotation($quotation),
+            $this->documents->filename($quotation->quotation_number, "quotation-{$quotation->id}", "-v{$quotation->version}"),
+            "Quotation {$quotation->quotation_number} (v{$quotation->version})",
+            (string) $quotation->quotation_number,
+        );
     }
 
     /**
@@ -299,11 +273,10 @@ class QuotationController extends Controller
                 ]);
             }
 
-            try {
-                $this->workspaceService->saveItemsAndCalculateTotals($quotation, $validated['items']);
-            } catch (InvalidArgumentException $e) {
-                return back()->withErrors(['items' => $e->getMessage()]);
-            }
+            /* Prices come from the package: a different price means a different package, which is a revision. */
+            return back()->withErrors([
+                'items' => 'Prices come from the package and cannot be typed in. Revise the quotation to change the package; ask for a discount to lower the price.',
+            ]);
         }
 
         $updateData = [];
@@ -340,29 +313,38 @@ class QuotationController extends Controller
         Gate::authorize('update', $quotation);
 
         $validated = $request->validate([
-            'company_plan_id' => 'nullable|exists:company_plans,id',
-            'billing_cycle' => ['nullable', Rule::enum(BillingCycle::class)],
+            'company_plan_id' => 'required|exists:company_plans,id',
+            'doctors' => 'nullable|integer|min:0|max:100000',
+            'branches' => 'nullable|integer|min:0|max:100000',
             'valid_until' => 'nullable|date',
             'notes' => 'nullable|string|max:2000',
             'terms' => 'nullable|string|max:2000',
             'gst_rate' => 'nullable|numeric|min:0|max:100',
-            'items' => 'required|array|min:1',
-            'items.*.title' => 'required|string|max:255',
-            'items.*.description' => 'nullable|string|max:1000',
-            'items.*.quantity' => 'required|integer|min:1',
-            'items.*.unit_price' => 'required|numeric|min:0',
-            'items.*.discount' => 'nullable|numeric|min:0',
+        ], [
+            'company_plan_id.required' => 'Choose the package being sold — the price comes from it.',
         ]);
+
+        $plan = CompanyPlan::findOrFail($validated['company_plan_id']);
+
+        if ($quotation->lead && ! app(PlanSpecialty::class)->fitsLead($plan, $quotation->lead)) {
+            throw ValidationException::withMessages(['company_plan_id' => app(PlanSpecialty::class)->refusal($plan, $quotation->lead)]);
+        }
+
+        /* The package alone prices a revision; the seats and add-ons already on the quotation carry over. */
+        $quotation->loadMissing('items');
+        $validated['billing_cycle'] = $this->cycleOf($plan);
+        $validated['additional_users'] = (int) $quotation->items->where('item_type', 'additional_users')->sum('quantity');
+        $validated['addon_ids'] = $quotation->items->where('item_type', 'addon')->pluck('company_package_addon_id')->filter()->values()->all();
 
         try {
             $revised = $this->workspaceService->reviseQuotation(
                 $quotation,
-                $validated['items'],
+                [],
                 $validated,
                 $request->user()
             );
         } catch (InvalidArgumentException $e) {
-            return back()->withErrors(['quotation' => $e->getMessage()]);
+            return back()->withErrors(['company_plan_id' => $e->getMessage()]);
         }
 
         return back()->with('success', "Quotation revised to version v{$revised->version}.");
@@ -567,26 +549,7 @@ class QuotationController extends Controller
     {
         Gate::authorize('view', $quotation);
 
-        return view('crm.quotation_printable', $this->printableViewData($quotation));
-    }
-
-    /**
-     * Data shared by the printable HTML view and the PDF renderer.
-     *
-     * Kept in exactly one place so the two can never be built from different
-     * data — the seller is the single provider organisation (`Organization::
-     * provider()`), never a hardcoded name/address/GSTIN.
-     *
-     * @return array{quotation: CompanyQuotation, seller: ?Organization}
-     */
-    protected function printableViewData(CompanyQuotation $quotation): array
-    {
-        $quotation->load(['lead', 'preparedBy.user', 'items']);
-
-        return [
-            'quotation' => $quotation,
-            'seller' => Organization::provider(),
-        ];
+        return view('crm.quotation_printable', $this->documents->quotation($quotation));
     }
 
     /**
@@ -618,7 +581,7 @@ class QuotationController extends Controller
 
         abort_if(! $quotation->proforma_number, 404, 'No proforma invoice has been issued for this quotation yet.');
 
-        return view('crm.proforma_printable', $this->printableViewData($quotation));
+        return view('crm.proforma_printable', $this->documents->proforma($quotation));
     }
 
     public function proformaPdf(CompanyQuotation $quotation)
@@ -627,11 +590,13 @@ class QuotationController extends Controller
 
         abort_if(! $quotation->proforma_number, 404, 'No proforma invoice has been issued for this quotation yet.');
 
-        $number = preg_replace('/[^A-Za-z0-9\-_]/', '', (string) $quotation->proforma_number) ?: "proforma-{$quotation->id}";
-
-        return Pdf::loadView('crm.proforma_printable', $this->printableViewData($quotation))
-            ->setPaper('a4')
-            ->stream("{$number}.pdf");
+        return $this->documents->pdf(
+            'crm.proforma_printable',
+            $this->documents->proforma($quotation),
+            $this->documents->filename($quotation->proforma_number, "proforma-{$quotation->id}"),
+            "Proforma Invoice {$quotation->proforma_number}",
+            (string) $quotation->proforma_number,
+        );
     }
 
     /**
@@ -649,7 +614,7 @@ class QuotationController extends Controller
 
         abort_if(! $invoice, 404, 'No tax invoice has been raised for this quotation yet.');
 
-        return view('crm.tax_invoice_printable', $this->taxInvoiceViewData($invoice));
+        return view('crm.tax_invoice_printable', $this->documents->taxInvoice($invoice));
     }
 
     public function taxInvoicePdf(CompanyQuotation $quotation)
@@ -660,21 +625,13 @@ class QuotationController extends Controller
 
         abort_if(! $invoice, 404, 'No tax invoice has been raised for this quotation yet.');
 
-        $number = preg_replace('/[^A-Za-z0-9\-_]/', '', (string) $invoice->invoice_number) ?: "invoice-{$invoice->id}";
-
-        return Pdf::loadView('crm.tax_invoice_printable', $this->taxInvoiceViewData($invoice))
-            ->setPaper('a4')
-            ->stream("{$number}.pdf");
-    }
-
-    protected function taxInvoiceViewData(CommercialInvoice $invoice): array
-    {
-        $invoice->load(['quotation.lead', 'quotation.items', 'quotation.preparedBy.user']);
-
-        return [
-            'invoice' => $invoice,
-            'seller' => Organization::provider(),
-        ];
+        return $this->documents->pdf(
+            'crm.tax_invoice_printable',
+            $this->documents->taxInvoice($invoice),
+            $this->documents->filename($invoice->invoice_number, "invoice-{$invoice->id}"),
+            "Tax Invoice {$invoice->invoice_number}",
+            (string) $invoice->invoice_number,
+        );
     }
 
     /**
@@ -688,7 +645,7 @@ class QuotationController extends Controller
         Gate::authorize('view', $quotation);
         abort_unless($payment->company_quotation_id === $quotation->id, 404);
 
-        $data = $this->receiptViewData($quotation, $payment);
+        $data = $this->documents->receipt($quotation, $payment);
 
         abort_if(! $data['ledgerEntry']?->receipt_number, 404, 'No receipt has been generated for this payment.');
 
@@ -700,28 +657,17 @@ class QuotationController extends Controller
         Gate::authorize('view', $quotation);
         abort_unless($payment->company_quotation_id === $quotation->id, 404);
 
-        $data = $this->receiptViewData($quotation, $payment);
+        $data = $this->documents->receipt($quotation, $payment);
 
         abort_if(! $data['ledgerEntry']?->receipt_number, 404, 'No receipt has been generated for this payment.');
 
-        $number = preg_replace('/[^A-Za-z0-9\-_]/', '', (string) $data['ledgerEntry']->receipt_number) ?: "receipt-{$payment->id}";
-
-        return Pdf::loadView('crm.receipt_printable', $data)
-            ->setPaper('a4')
-            ->stream("{$number}.pdf");
-    }
-
-    protected function receiptViewData(CompanyQuotation $quotation, Payment $payment): array
-    {
-        $payment->load('ledgerEntry');
-        $quotation->load('lead');
-
-        return [
-            'payment' => $payment,
-            'ledgerEntry' => $payment->ledgerEntry,
-            'quotation' => $quotation,
-            'seller' => Organization::provider(),
-        ];
+        return $this->documents->pdf(
+            'crm.receipt_printable',
+            $data,
+            $this->documents->filename($data['ledgerEntry']->receipt_number, "receipt-{$payment->id}"),
+            "Receipt {$data['ledgerEntry']->receipt_number}",
+            (string) $data['ledgerEntry']->receipt_number,
+        );
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Models\CompanyPackageAddon;
 use App\Models\CompanyPlan;
 use App\Models\CompanySubscription;
 use App\Models\CompanySubscriptionAddon;
+use App\Models\License;
 use App\Models\SubscriptionEvent;
 use App\Models\User;
 use App\Services\Provisioning\EntitlementResolver;
@@ -139,6 +140,24 @@ class SubscriptionActionService
     }
 
     /**
+     * Write down what a contract is worth a month.
+     *
+     * Contracts provisioned without a plan, or from before the value was kept,
+     * carry none, and every revenue figure then has to leave them out. The
+     * amount is what was agreed, typed by somebody who knows it.
+     */
+    public function recordValue(CompanySubscription $subscription, float $mrr, ?User $actor = null, ?string $reason = null): CompanySubscription
+    {
+        return $this->apply(
+            $subscription,
+            event: 'value_recorded',
+            actor: $actor,
+            reason: $reason,
+            attributes: ['mrr' => round($mrr, 2)],
+        );
+    }
+
+    /**
      * Renew a contract in place.
      *
      * The common case, and the one that had no home: same customer, same plan,
@@ -182,6 +201,9 @@ class SubscriptionActionService
                  * place would keep them out of every active count.
                  */
                 'canceled_at' => false,
+                /* A renewal is a paid term, so a contract still marked as a trial stops being one. */
+                'trial_ends_at' => $subscription->trial_ends_at ? false : null,
+                'grace_ends_at' => $subscription->grace_ends_at ? false : null,
                 'company_plan_id' => $plan?->id,
                 'mrr' => $options['mrr'] ?? null,
             ], fn ($value) => $value !== null),
@@ -412,6 +434,8 @@ class SubscriptionActionService
                 'actor_id' => $actor?->id,
                 'reason' => $reason,
             ]);
+
+            $this->mirrorOntoLicence($subscription);
         });
 
         /*
@@ -422,5 +446,35 @@ class SubscriptionActionService
         $this->snapshots->refreshForSubscription($subscription->fresh());
 
         return $subscription->refresh();
+    }
+
+    /**
+     * The account's licence is a copy of its contract, so a renewal, a new plan
+     * or an add-on shows there too instead of leaving the old dates, limits and
+     * modules behind.
+     */
+    public function mirrorOntoLicence(CompanySubscription $subscription): void
+    {
+        $license = License::query()->where('organization_id', $subscription->organization_id)->latest('id')->first();
+
+        if (! $license) {
+            return;
+        }
+
+        $license->update(array_filter([
+            'plan_name' => $subscription->plan()->value('name'),
+            'max_users' => $subscription->max_users,
+            'max_branches' => $subscription->max_branches,
+            'expires_at' => $subscription->ends_at,
+            'status' => $subscription->status === SubscriptionStatus::Active ? 'active' : null,
+        ], fn ($value) => $value !== null));
+
+        $modules = app(EntitlementResolver::class)->fromSubscription($subscription->fresh(), $subscription->organization)['modules'];
+
+        $license->enabledModules()->whereNotIn('module_name', $modules)->update(['is_enabled' => false]);
+
+        foreach ($modules as $module) {
+            $license->enabledModules()->updateOrCreate(['module_name' => $module], ['is_enabled' => true]);
+        }
     }
 }

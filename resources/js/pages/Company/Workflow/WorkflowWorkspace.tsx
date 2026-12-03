@@ -14,11 +14,14 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
+  CrmTabs,
+  CrmEmpty,
   AdministrationShell,
   CrmCard,
   CrmCardIcon,
   CrmFormField,
   CrmInput,
+  CrmPageHead,
   CrmPageStat,
   CrmStatusPill,
   CrmValue,
@@ -165,24 +168,19 @@ export default function WorkflowWorkspace({
     <AdministrationShell title="Workflows">
       <Head title="Workflow administration — OralCares" />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-0">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Admin</p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Workflows
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            What the workflow engine has been configured to do, and whether it can do it
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat icon={Workflow} value={`${active}/${definitions.length}`} caption="Definitions active" />
-          <CrmPageStat icon={Play} value={runs.by_status.active ?? 0} caption="Runs in progress" />
-          <CrmPageStat icon={AlertTriangle} value={integrity.total} caption="Configuration faults" />
-          <CrmPageStat icon={History} value={history.length} caption="Recent movements" />
-        </div>
-      </div>
+      <CrmPageHead
+        eyebrow="Admin"
+        title="Workflows"
+        description="What the workflow engine has been configured to do, and whether it can do it"
+        stats={
+          <>
+            <CrmPageStat icon={Workflow} value={`${active}/${definitions.length}`} caption="Definitions active" />
+            <CrmPageStat icon={Play} value={runs.by_status.active ?? 0} caption="Runs in progress" />
+            <CrmPageStat icon={AlertTriangle} value={integrity.total} caption="Configuration faults" />
+            <CrmPageStat icon={History} value={history.length} caption="Recent movements" />
+          </>
+        }
+      />
 
       {/*
         Said once, at the top: HQ can look and cannot act. The schema is the
@@ -204,39 +202,20 @@ export default function WorkflowWorkspace({
       </CrmCard>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="Workflow view"
-          className="flex flex-wrap items-center gap-1 rounded-full bg-ovs-crm-surface-inset p-1"
-        >
-          {(
-            [
-              ['definitions', 'Definitions'],
-              ['integrity', `Configuration faults${integrity.total > 0 ? ` (${integrity.total})` : ''}`],
-              ['runs', 'Runs & history'],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => setTab(key)}
-              className={
-                tab === key
-                  ? 'rounded-full bg-ovs-crm-ink px-3.5 py-1.5 text-[12px] font-semibold text-white transition-colors'
-                  : 'rounded-full px-3.5 py-1.5 text-[12px] font-semibold text-ovs-crm-text-secondary transition-colors hover:text-ovs-crm-text-primary'
-              }
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <CrmTabs
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { key: 'definitions', label: 'Definitions' },
+            { key: 'integrity', label: `Configuration faults${integrity.total > 0 ? ` (${integrity.total})` : ''}` },
+            { key: 'runs', label: 'Runs & history' },
+          ]}
+        />
       </div>
 
       {tab === 'definitions' && (
         <>
-          <CrmCard className="mb-4 flex flex-wrap items-end gap-3 px-5 py-3.5">
+          <CrmCard className="crm-filters mb-4 flex flex-wrap items-end gap-3 px-5 py-3.5">
             <div className="min-w-[240px] flex-1">
               <CrmFormField label="Find a workflow">
                 <CrmInput
@@ -258,13 +237,11 @@ export default function WorkflowWorkspace({
           </CrmCard>
 
           {definitions.length === 0 ? (
-            <CrmCard className="p-6">
-              <div className="py-10 text-center">
-                <p className="text-[13px] text-ovs-crm-text-secondary">No workflow has been defined yet.</p>
-                <p className="mt-1 text-[12px] text-ovs-crm-text-muted">
-                  Definitions are authored per clinic, in the clinic that will run them.
-                </p>
-              </div>
+            <CrmCard plain className="!p-3">
+              <CrmEmpty
+                title="No workflow has been defined yet."
+                description="Definitions are authored per clinic, in the clinic that will run them."
+              />
             </CrmCard>
           ) : (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -486,11 +463,11 @@ export default function WorkflowWorkspace({
               </div>
 
               {runs.longest_still.length === 0 ? (
-                <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">No case is in progress.</p>
+                <CrmEmpty compact title="No case is in progress." />
               ) : (
                 <ul className="space-y-2">
                   {runs.longest_still.map((run) => (
-                    <li key={run.id} className="rounded-[14px] border border-ovs-crm-border px-3.5 py-2.5">
+                    <li key={run.id} className="rounded-[14px] crm-row px-3.5 py-2.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <CrmStatusPill tone="neutral">{run.stage ?? 'no stage'}</CrmStatusPill>
                         <span className="text-[12.5px] font-medium text-ovs-crm-text-primary">
@@ -520,14 +497,14 @@ export default function WorkflowWorkspace({
               </div>
 
               {history.length === 0 ? (
-                <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">Nothing has moved yet.</p>
+                <CrmEmpty compact title="Nothing has moved yet." />
               ) : (
                 <div className="overflow-x-auto">
                   <ul className="min-w-[360px] space-y-1.5">
                     {history.map((entry) => (
                       <li
                         key={entry.id}
-                        className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] border border-ovs-crm-border px-3.5 py-2"
+                        className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] crm-row px-3.5 py-2"
                       >
                         <CrmStatusPill
                           tone={entry.action === 'cancel' ? 'warn' : entry.action === 'complete' ? 'good' : 'neutral'}
@@ -578,11 +555,11 @@ function FaultCard({
       </div>
 
       {items.length === 0 ? (
-        <p className="py-6 text-center text-[12.5px] text-ovs-crm-text-muted">None.</p>
+        <CrmEmpty compact title="None." />
       ) : (
         <ul className="space-y-2">
           {items.map((item) => (
-            <li key={item.key} className="rounded-[14px] border border-ovs-crm-border px-3.5 py-2.5">
+            <li key={item.key} className="rounded-[14px] crm-row px-3.5 py-2.5">
               <p className="text-[12.5px] font-medium text-ovs-crm-text-primary">{item.primary}</p>
               <p className="mt-0.5 break-words text-[11.5px] text-ovs-crm-text-muted">{item.secondary}</p>
             </li>

@@ -4,6 +4,7 @@ use App\LeadStatus;
 use App\Models\Lead;
 use App\Models\Organization;
 use App\Models\SalesTarget;
+use App\Models\Team;
 use App\Models\User;
 use App\UserType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -110,4 +111,103 @@ it('lets a master admin, who belongs to no organisation, set and see targets in 
     $this->assertDatabaseHas('sales_targets', ['organization_id' => $this->org->id, 'user_id' => $this->rep->id]);
     $this->actingAs($admin)->get(route('company.crm.targets.index'))
         ->assertInertia(fn ($page) => $page->has('rows', 1)->where('canSet', true)->has('reps'));
+});
+
+it('lists a team member before their first deal so they can be given a target', function () {
+    $newRep = User::factory()->create(['user_type' => UserType::CompanyUser, 'organization_id' => $this->org->id]);
+    $team = Team::factory()->create(['organization_id' => $this->org->id]);
+    $team->users()->attach($newRep->id);
+
+    $this->actingAs($this->manager)->get(route('company.crm.targets.index'))
+        ->assertInertia(fn ($page) => $page->where('rows', fn ($rows) => collect($rows)->pluck('user_id')->contains($newRep->id)));
+});
+
+it('works out what a rep has earned from commission, the target bonus and the share above target', function () {
+    setTarget($this, $this->manager, [
+        'target_revenue' => 100000,
+        'incentive_commission_percent' => 2,
+        'incentive_bonus' => 5000,
+        'incentive_accelerator_percent' => 10,
+    ]);
+    Lead::factory()->create([
+        'organization_id' => $this->org->id, 'assigned_user_id' => $this->rep->id, 'status' => LeadStatus::Won,
+        'stage_entered_at' => $this->month->copy()->addDays(2), 'expected_arr' => 120000,
+    ]);
+
+    // 2% of 120,000 = 2,400; bonus 5,000 for reaching 100,000; 10% of the 20,000 above = 2,000.
+    $this->actingAs($this->manager)->get(route('company.crm.targets.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('rows.0.incentive.earned', 9400)
+            ->where('rows.0.incentive.target_reached', true)
+            ->where('rows.0.incentive.at_target', 7000));
+});
+
+it('pays no bonus until the target is reached', function () {
+    setTarget($this, $this->manager, ['target_revenue' => 100000, 'incentive_bonus' => 5000]);
+    Lead::factory()->create([
+        'organization_id' => $this->org->id, 'assigned_user_id' => $this->rep->id, 'status' => LeadStatus::Won,
+        'stage_entered_at' => $this->month->copy()->addDays(2), 'expected_arr' => 99000,
+    ]);
+
+    $this->actingAs($this->manager)->get(route('company.crm.targets.index'))
+        ->assertInertia(fn ($page) => $page->where('rows.0.incentive.earned', 0)->where('rows.0.incentive.target_reached', false));
+});
+
+it('gives several reps the same target in one save', function () {
+    $other = grantCrmPermissions(User::factory()->create([
+        'user_type' => UserType::CompanyUser, 'organization_id' => $this->org->id,
+    ]), ['view-crm', 'view-leads']);
+
+    $this->actingAs($this->manager)->post(route('company.crm.targets.store'), [
+        'user_ids' => [$this->rep->id, $other->id],
+        'month' => $this->month->format('Y-m'),
+        'target_revenue' => 250000,
+    ])->assertSessionHasNoErrors()->assertSessionHas('success');
+
+    expect(SalesTarget::where('target_revenue', 250000)->count())->toBe(2);
+    $this->actingAs($this->manager)->post(route('company.crm.targets.store'), ['month' => $this->month->format('Y-m')])
+        ->assertSessionHasErrors();
+});
+
+it('lets a target be raised or lowered at any time and reopens a paid incentive when it changes', function () {
+    setTarget($this, $this->manager, ['target_revenue' => 100000, 'incentive_bonus' => 5000]);
+    $this->actingAs($this->manager)->post(route('company.crm.targets.paid', $this->rep->id), ['month' => $this->month->format('Y-m'), 'paid' => true])
+        ->assertSessionHas('success');
+    expect(SalesTarget::first()->incentive_paid_at)->not->toBeNull();
+
+    setTarget($this, $this->manager, ['target_revenue' => 80000, 'incentive_bonus' => 5000]);
+
+    expect(SalesTarget::count())->toBe(1)
+        ->and((float) SalesTarget::first()->target_revenue)->toBe(80000.0)
+        ->and(SalesTarget::first()->incentive_paid_at)->toBeNull();
+});
+
+it('keeps a rep from marking incentives paid or copying targets', function () {
+    setTarget($this, $this->manager, ['incentive_bonus' => 1000]);
+
+    $this->actingAs($this->rep)->post(route('company.crm.targets.paid', $this->rep->id), ['month' => $this->month->format('Y-m'), 'paid' => true])->assertForbidden();
+    $this->actingAs($this->rep)->post(route('company.crm.targets.copy'), ['month' => $this->month->format('Y-m')])->assertForbidden();
+});
+
+it('copies last month’s targets and incentives only for reps who have none yet', function () {
+    SalesTarget::factory()->create([
+        'organization_id' => $this->org->id, 'user_id' => $this->rep->id,
+        'period_month' => $this->month->copy()->subMonth()->toDateString(), 'target_revenue' => 300000, 'incentive_bonus' => 2500,
+    ]);
+    SalesTarget::factory()->create([
+        'organization_id' => $this->org->id, 'user_id' => $this->manager->id,
+        'period_month' => $this->month->copy()->subMonth()->toDateString(), 'target_revenue' => 111,
+    ]);
+    SalesTarget::factory()->create([
+        'organization_id' => $this->org->id, 'user_id' => $this->manager->id,
+        'period_month' => $this->month->toDateString(), 'target_revenue' => 999000,
+    ]);
+
+    $this->actingAs($this->manager)->post(route('company.crm.targets.copy'), ['month' => $this->month->format('Y-m')])
+        ->assertSessionHas('success');
+
+    $copied = SalesTarget::where('user_id', $this->rep->id)->whereDate('period_month', $this->month->toDateString())->firstOrFail();
+    expect((float) $copied->target_revenue)->toBe(300000.0)
+        ->and((float) $copied->incentive_bonus)->toBe(2500.0)
+        ->and((float) SalesTarget::where('user_id', $this->manager->id)->whereDate('period_month', $this->month->toDateString())->value('target_revenue'))->toBe(999000.0);
 });

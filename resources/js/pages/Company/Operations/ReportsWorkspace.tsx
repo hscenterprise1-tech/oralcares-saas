@@ -13,11 +13,13 @@ import {
 import {
   CrmCard,
   CrmCardIcon,
-  CrmValue,
+  CrmPageHead,
   CrmPageStat,
   CrmButton,
   CrmFormField,
   CrmInput,
+  CrmTile,
+  washStyle,
 } from '@/pages/Company/design';
 import { AdministrationShell } from '@/pages/Company/design';
 
@@ -92,31 +94,36 @@ function Panel({
   hue: string;
   rows: Array<{ label: string; value: string; muted?: boolean }>;
 }) {
+  const [lead, ...rest] = rows;
+
   return (
-    <CrmCard className="p-6">
-      <div className="mb-4 flex items-start gap-3">
-        <h2 className="min-w-0 flex-1 text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
-          {title}
-        </h2>
-        <CrmCardIcon icon={icon as never} hue={hue} />
+    <CrmCard plain>
+      <div className="mb-3 flex items-center gap-3">
+        <CrmTile icon={icon} hue={hue} />
+        <h2 className="min-w-0 flex-1 text-[17px] font-medium tracking-[-0.02em] text-ovs-crm-text-primary">{title}</h2>
       </div>
 
-      <dl className="space-y-2.5">
-        {rows.map((row) => (
-          <div key={row.label} className="flex items-baseline justify-between gap-3">
-            <dt className="text-[12.5px] text-ovs-crm-text-secondary">{row.label}</dt>
-            <dd
-              className={
-                row.muted
-                  ? 'text-[12.5px] tabular-nums text-ovs-crm-text-muted'
-                  : 'text-[13px] font-medium tabular-nums text-ovs-crm-text-primary'
-              }
-            >
-              {row.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {/* The first figure is the one the card is about; the rest sit under it. */}
+      {lead && (
+        <dl
+          className="rounded-[20px] px-4 py-3.5 text-white"
+          style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${hue} 80%, #17123F), color-mix(in srgb, ${hue} 48%, #17123F))` }}
+        >
+          <dt className="text-[11.5px] font-semibold">{lead.label}</dt>
+          <dd className="mt-1.5 break-words text-[32px] font-light leading-none tracking-[-0.04em] tabular-nums">{lead.value}</dd>
+        </dl>
+      )}
+
+      {rest.length > 0 && (
+        <dl className="mt-2 grid grid-cols-2 gap-2">
+          {rest.map((row) => (
+            <div key={row.label} className="flex min-w-0 flex-col justify-between gap-1 rounded-[16px] px-3 py-2.5" style={washStyle(hue, row.muted ? 7 : 14)}>
+              <dt className="break-words text-[11.5px] leading-[15px] text-ovs-crm-text-secondary">{row.label}</dt>
+              <dd className="break-words text-[16px] font-semibold leading-[20px] tabular-nums text-ovs-crm-text-primary">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </CrmCard>
   );
 }
@@ -135,28 +142,20 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
     <AdministrationShell title="Reports">
       <Head title="Reports — OralCares" />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-0 max-w-full sm:shrink-0">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Admin
-          </p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Reports
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            {period.label} · {period.days} day{period.days === 1 ? '' : 's'} · every figure read from the module that
-            owns it
-          </p>
-        </div>
+      <CrmPageHead
+        eyebrow="Admin"
+        title="Reports"
+        description={`${period.label} · ${period.days} day${period.days === 1 ? '' : 's'} · every figure read from the module that owns it`}
+        stats={
+          <>
+            <CrmPageStat icon={TrendingUp} value={compact(revenue.collected ?? 0)} caption="Collected" />
+            <CrmPageStat icon={Receipt} value={compact((spend.expenses_paid as number) ?? 0)} caption="Spent" />
+            <CrmPageStat icon={Briefcase} value={pipeline.deals_won ?? 0} caption="Deals won" />
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat icon={TrendingUp} value={compact(revenue.collected ?? 0)} caption="Collected" />
-          <CrmPageStat icon={Receipt} value={compact((spend.expenses_paid as number) ?? 0)} caption="Spent" />
-          <CrmPageStat icon={Briefcase} value={pipeline.deals_won ?? 0} caption="Deals won" />
-        </div>
-      </div>
-
-      <CrmCard className="mb-4 flex flex-wrap items-end gap-3 px-5 py-3.5">
+      <CrmCard className="crm-filters mb-4 flex flex-wrap items-end gap-3 px-5 py-3.5">
         <div className="flex flex-wrap gap-2">
           {presets.map((preset) => (
             <CrmButton

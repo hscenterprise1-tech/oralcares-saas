@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Observers\CRM\LeadObserver;
 use App\OrganizationType;
 use App\QuotationStatus;
+use App\Services\CRM\CrmSettingsService;
 use App\Services\CRM\DealActivityRecorder;
 use App\Services\CRM\DealConversationService;
 use App\Services\CRM\DealStageService;
@@ -2952,6 +2953,11 @@ class LeadWorkspaceService
             return false;
         }
 
+        // Switched off in CRM settings.
+        if (! app(CrmSettingsService::class)->remindsClientsOfDemos($lead->organization_id)) {
+            return false;
+        }
+
         // Halts automation if Lead is Won or Lost
         $statusVal = is_object($lead->status) && isset($lead->status->value) ? $lead->status->value : (string) $lead->status;
         if ($statusVal === LeadStatus::Won->value || $statusVal === LeadStatus::Lost->value) {
@@ -3019,6 +3025,10 @@ class LeadWorkspaceService
      */
     public function sendRepDemoDigest(User $presenter, Collection $demos): array
     {
+        if (! app(CrmSettingsService::class)->sendsRepDailyAgenda($presenter->organization_id)) {
+            return ['success' => false, 'error' => 'switched_off'];
+        }
+
         $count = $demos->count();
         $firstTime = $demos->first()->scheduled_at->format('h:i A');
         $summary = $count === 1
@@ -3129,6 +3139,10 @@ class LeadWorkspaceService
     {
         $lead = $demo->lead;
         if (! $lead || ! $lead->phone) {
+            return false;
+        }
+
+        if (! app(CrmSettingsService::class)->asksDemoFeedback($lead->organization_id)) {
             return false;
         }
 
@@ -3703,8 +3717,9 @@ class LeadWorkspaceService
             throw ValidationException::withMessages(['company_plan_id' => $specialty->refusal($plan, $lead)]);
         }
 
-        $duration = (int) ($data['duration_days'] ?? $plan->trial_duration_days ?? config('crm.trial_default_days', 14));
-        $duration = max(1, min((int) config('crm.trial_max_days', 90), $duration));
+        $crmSettings = app(CrmSettingsService::class);
+        $duration = (int) ($data['duration_days'] ?? $plan->trial_duration_days ?? $crmSettings->trialDefaultDays($lead->organization_id));
+        $duration = max(1, min($crmSettings->trialMaxDays($lead->organization_id), $duration));
         $endDate = Carbon::parse($trial->start_date ?? Carbon::today())->addDays($duration);
 
         $trial->update([
@@ -3757,8 +3772,9 @@ class LeadWorkspaceService
          * an explicit duration ran a day longer than the longest option on the
          * form. Config now names the lengths and the default in one place.
          */
-        $duration = (int) ($data['duration_days'] ?? $companyPlan?->trial_duration_days ?? config('crm.trial_default_days', 14));
-        $duration = max(1, min((int) config('crm.trial_max_days', 90), $duration));
+        $crmSettings = app(CrmSettingsService::class);
+        $duration = (int) ($data['duration_days'] ?? $companyPlan?->trial_duration_days ?? $crmSettings->trialDefaultDays($lead->organization_id));
+        $duration = max(1, min($crmSettings->trialMaxDays($lead->organization_id), $duration));
 
         $startDate = isset($data['start_date']) ? Carbon::parse($data['start_date']) : Carbon::today();
         $endDate = isset($data['end_date']) ? Carbon::parse($data['end_date']) : $startDate->copy()->addDays($duration);
@@ -4391,11 +4407,18 @@ class LeadWorkspaceService
              * financially locked quotation is left alone, the same escape
              * hatch `reviseQuotation()` respects: it is a settled record, not
              * a draft this new one replaces.
+             *
+             * A `standalone` bill — a customer's renewal, upgrade or add-on —
+             * sits beside whatever else is open and replaces nothing.
              */
-            $lead->quotations()
-                ->get()
-                ->filter(fn (CompanyQuotation $q) => $q->isActive() && ! $q->isFinanciallyLocked())
-                ->each(fn (CompanyQuotation $q) => $q->forceFill(['status' => QuotationStatus::Superseded])->save());
+            $standalone = (bool) ($data['standalone'] ?? false);
+
+            if (! $standalone) {
+                $lead->quotations()
+                    ->get()
+                    ->filter(fn (CompanyQuotation $q) => $q->isActive() && ! $q->isFinanciallyLocked())
+                    ->each(fn (CompanyQuotation $q) => $q->forceFill(['status' => QuotationStatus::Superseded])->save());
+            }
 
             /*
              * Quotations are prepared by an employee, and `prepared_by_id` is
@@ -4461,10 +4484,23 @@ class LeadWorkspaceService
 
             $this->saveItemsAndCalculateTotals($quotation, [...$packageItems, ...$items]);
 
-            $this->fillBlankDealValue($lead, $quotation);
+            /*
+             * Whoever priced the lines with a discount is the one asking for it,
+             * the same as when the discount is set afterwards. Without this the
+             * quotation fell back to the flat rule for everyone, so even a
+             * director's own discount sat waiting on an approval nobody could give.
+             */
+            if ($user !== null && (float) $quotation->fresh()->discount > 0) {
+                $quotation->forceFill(['discount_requested_by_id' => $user->id])->save();
+            }
 
-            // Auto advance Lead stage to Negotiation
-            $this->transitionStage($lead, LeadStatus::Negotiation->value, $user, "Commercial quotation {$quotationNumber} generated in Draft mode.");
+            /* A won deal stays won: a later quotation on it bills a customer, and moves nothing in the pipeline. */
+            if (! $standalone && $lead->status !== LeadStatus::Won) {
+                $this->fillBlankDealValue($lead, $quotation);
+
+                // Auto advance Lead stage to Negotiation
+                $this->transitionStage($lead, LeadStatus::Negotiation->value, $user, "Commercial quotation {$quotationNumber} generated in Draft mode.");
+            }
 
             // Log canonical Activity
             $lead->activities()->create([
@@ -4483,24 +4519,34 @@ class LeadWorkspaceService
     }
 
     /**
-     * Give a deal that has no expected value the value of the quotation raised
-     * against it.
+     * Value the deal at the quotation raised against it.
      *
-     * A deal at Closing with a quotation in hand counted as ₹0 in the pipeline,
-     * the deal page header read "Annual value —", and the forecast left out the
-     * deals nearest to closing. Only a blank value is filled: a figure the rep
-     * entered is their forecast and a quotation never overwrites it.
+     * A deal's value is never typed in: it follows its package, and a quotation
+     * (the package plus the add-ons and clinic size it was priced for) is the most
+     * exact form of that. So the latest quotation sets it — the deal page header,
+     * the pipeline and the forecast all agree with what the customer was quoted.
      */
     protected function fillBlankDealValue(Lead $lead, CompanyQuotation $quotation): void
     {
-        if ((float) ($lead->expected_arr ?? 0) > 0 || (float) ($lead->expected_mrr ?? 0) > 0) {
-            return;
-        }
+        $fresh = $quotation->fresh();
 
-        $annual = (float) $quotation->fresh()->normalizedArr();
+        /*
+         * The deal is worth what the customer pays us, not what they pay with GST
+         * on top — tax is passed on, it is not revenue — so the value is annualised
+         * from the taxable amount, the same basis as the package price it started from.
+         */
+        $taxable = (float) $fresh->taxable_amount;
+        $annual = $taxable > 0
+            ? round($taxable * ($fresh->normalizedArr() / max((float) $fresh->grand_total, 0.01)), 2)
+            : (float) $fresh->normalizedArr();
 
         if ($annual <= 0) {
             return;
+        }
+
+        /* The package on the quotation is the deal's package, if none was chosen yet. */
+        if ($lead->selected_plan_id === null && $fresh->company_plan_id !== null) {
+            $lead->forceFill(['selected_plan_id' => $fresh->company_plan_id])->save();
         }
 
         $lead->forceFill([
@@ -4588,7 +4634,18 @@ class LeadWorkspaceService
 
             $revised->save();
 
-            $this->saveItemsAndCalculateTotals($revised, $items);
+            /* A revision is the package again — re-sized, re-cycled or changed — never a hand-priced line. */
+            $packageItems = ! empty($data['company_plan_id'])
+                ? $this->buildPackageLineItems(
+                    (int) $data['company_plan_id'],
+                    max(0, (int) ($data['additional_users'] ?? 0)),
+                    $data['addon_ids'] ?? [],
+                    isset($data['doctors']) ? (int) $data['doctors'] : null,
+                    isset($data['branches']) ? (int) $data['branches'] : null,
+                )
+                : [];
+
+            $this->saveItemsAndCalculateTotals($revised, [...$packageItems, ...$items]);
 
             /*
              * The version being replaced is retired, not left to sit beside

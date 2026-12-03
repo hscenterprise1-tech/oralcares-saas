@@ -27,6 +27,7 @@ import {
   FileSpreadsheet,
   Tag as TagIcon,
   Building2,
+  Target,
   SlidersHorizontal,
   ChevronUp,
 } from 'lucide-react';
@@ -60,6 +61,7 @@ export interface ContactFilterState {
   city: string;
   area: string;
   status: string;
+  interest?: string;
   import_batch: string;
   organization: string;
   imported_from: string;
@@ -67,6 +69,15 @@ export interface ContactFilterState {
   sort_by: string;
   sort_dir: string;
 }
+
+/** How far a prospect has come, in the order a sale moves. */
+export const INTEREST_STAGES = [
+  { key: 'new', label: 'Not contacted', hue: '#8C9BB5' },
+  { key: 'contacted', label: 'Messaged', hue: '#2F6BE4' },
+  { key: 'interested', label: 'Interested', hue: '#1F9D66' },
+  { key: 'not_interested', label: 'Not interested', hue: '#E5484D' },
+  { key: 'converted', label: 'Became a deal', hue: '#7C6FE0' },
+] as const;
 
 export interface ContactFilterOptions {
   states: string[];
@@ -147,6 +158,15 @@ export function activeChips(
     });
   }
 
+  if (filters.interest && filters.interest !== 'all') {
+    chips.push({
+      key: 'interest',
+      group: 'Interest',
+      label: INTEREST_STAGES.find((s) => s.key === filters.interest)?.label ?? filters.interest,
+      onRemove: () => apply({ interest: 'all' }),
+    });
+  }
+
   if (filters.organization) {
     chips.push({
       key: 'organization',
@@ -212,7 +232,7 @@ function GroupSelect({
 }) {
   return (
     <Select value={value || 'all'} onValueChange={onChange}>
-      <SelectTrigger aria-label={ariaLabel} className="h-10 bg-ovs-crm-surface-inset">
+      <SelectTrigger aria-label={ariaLabel} className="h-10 bg-white">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -272,7 +292,7 @@ export function FiltersPanel({
   const detailActive = isSet(filters.status) && !TOOLBAR_STATES.includes(filters.status);
 
   return (
-    <div className="crm-pop mb-4 rounded-[20px] bg-ovs-crm-surface-inset p-4">
+    <div className="crm-pop crm-soft mb-4 rounded-[22px] p-4">
       <div className="gap-x-6 sm:columns-2 lg:columns-3">
         <Group icon={MapPin} label="Location" active={locationCount}>
           {/*
@@ -361,6 +381,24 @@ export function FiltersPanel({
           </div>
           <p className="mt-2 text-[11px] leading-relaxed text-ovs-crm-text-muted">
             Everyday states sit on the toolbar.
+          </p>
+        </Group>
+
+        <Group icon={Target} label="Interest" active={filters.interest && filters.interest !== 'all' ? 1 : 0}>
+          <div className="flex flex-wrap gap-1.5">
+            {INTEREST_STAGES.map((stage) => (
+              <Pill
+                key={stage.key}
+                on={filters.interest === stage.key}
+                hue={stage.hue}
+                onClick={() => onApply({ interest: filters.interest === stage.key ? 'all' : stage.key })}
+              >
+                {stage.label}
+              </Pill>
+            ))}
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-ovs-crm-text-muted">
+            Moves on its own when they tap or type a yes or no.
           </p>
         </Group>
 

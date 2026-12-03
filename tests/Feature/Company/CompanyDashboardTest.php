@@ -64,7 +64,7 @@ it('counts money collected net of refunds, against the period before', function 
     $now = now();
 
     $clinic = Clinic::factory()->create();
-    foreach ([['charge', 100000, $now], ['refund', 20000, $now], ['charge', 50000, $now->copy()->startOfMonth()->subDays(3)]] as [$type, $amount, $paidAt]) {
+    foreach ([['charge', 100000, $now], ['refund', 20000, $now], ['charge', 50000, $now->copy()->startOfMonth()->subSecond()]] as [$type, $amount, $paidAt]) {
         CommercialPayment::create(['clinic_id' => $clinic->id, 'payment_type' => $type, 'amount' => $amount, 'paid_at' => $paidAt, 'payment_method' => 'bank_transfer']);
     }
 
@@ -107,4 +107,21 @@ it('tells the person who can sign expenses and answer leave that they are waitin
 
     dashboardFor($admin)->assertInertia(fn ($page) => $page
         ->where('dashboard.queue', fn ($queue) => collect($queue)->contains(fn ($item) => $item['key'] === 'expenses_waiting' && $item['count'] === 1)));
+});
+
+it('sums the whole company up in one verdict, with a standing for each department the reader may open', function () {
+    $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+
+    dashboardFor($admin)->assertInertia(fn ($page) => $page
+        ->has('dashboard.pulse.verdict')
+        ->whereType('dashboard.pulse.tone', 'string')
+        ->where('dashboard.pulse.departments', fn ($departments) => collect($departments)->pluck('key')->contains('sales')
+            && collect($departments)->every(fn ($d) => in_array($d['tone'], ['good', 'watch', 'bad'], true))));
+
+    $rep = grantCrmPermissions(User::factory()->create([
+        'user_type' => UserType::CompanyUser, 'organization_id' => $this->org->id,
+    ]), ['view executive dashboard', 'view-crm', 'view-leads', 'edit own leads']);
+
+    dashboardFor($rep)->assertInertia(fn ($page) => $page
+        ->where('dashboard.pulse.departments', fn ($departments) => collect($departments)->pluck('key')->all() === ['sales']));
 });

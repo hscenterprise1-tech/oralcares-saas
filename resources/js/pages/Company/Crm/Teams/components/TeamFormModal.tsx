@@ -196,7 +196,7 @@ export const TeamFormModal: React.FC<TeamFormModalProps> = ({ isOpen, onClose, t
               </div>
 
               {territoryRows.length === 0 && (
-                <p className="text-2xs text-ovs-crm-text-muted italic">No states mapped yet — add one below.</p>
+                <p className="text-2xs text-ovs-crm-text-muted italic">No states mapped yet — use Add to map one.</p>
               )}
 
               {territoryRows.map((row, idx) => (

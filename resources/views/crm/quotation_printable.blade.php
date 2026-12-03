@@ -1,83 +1,64 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quotation {{ $quotation->quotation_number }} (v{{ $quotation->version }}) - OralCares</title>
-    @include('crm.partials.document_styles')
-</head>
-<body>
-    <div class="doc-print-bar doc-no-print">
-        <button class="doc-print-button" onclick="window.print()">Print Quotation</button>
-    </div>
+@use('App\Support\DocumentFormat', 'Fmt')
+@extends('crm.partials.document_layout', [
+    'docKind' => 'quotation',
+    'docType' => 'QUOTATION',
+    'docNumber' => $quotation->quotation_number,
+    'docDate' => ['Date', $quotation->created_at],
+    'pageTitle' => 'Quotation '.$quotation->quotation_number.' (v'.$quotation->version.')',
+    'footerNote' => 'This quotation is confidential and intended solely for the named recipient.',
+    'pdfUrl' => ($forPdf ?? false) ? null : route('company.crm.quotations.pdf', $quotation),
+])
 
-    <div class="doc-page">
-        @include('crm.partials.document_header', [
-            'seller' => $seller,
-            'docType' => 'QUOTATION',
-            'metaLines' => array_filter([
-                '<strong>#</strong> '.$quotation->quotation_number.' (v'.$quotation->version.')',
-                'Date: '.$quotation->created_at->format('d M Y'),
-                'Valid until: '.($quotation->valid_until ? $quotation->valid_until->format('d M Y') : 'Not specified'),
-                $quotation->sent_at ? 'Sent: '.$quotation->sent_at->format('d M Y') : null,
-                $quotation->companyPlan?->name ? 'Package: '.$quotation->companyPlan->name : null,
-            ]),
-        ])
+{{--
+    Notes on a quotation are the rep's own ("Internal. Not shown to the
+    customer", says the form that writes them), so they are never printed here.
+--}}
+@section('document')
+    @include('crm.partials.document_summary', [
+        'eyebrow' => 'Prepared for',
+        'partyName' => $quotation->lead->company_name ?? 'Prospective Client',
+        'partyLines' => $partyLines,
+        'amountLabel' => 'Quoted total',
+        'amount' => $quotation->grand_total,
+        'chip' => $chip,
+    ])
 
-        <div class="doc-body">
-            @include('crm.partials.document_parties', [
-                'leftEyebrow' => 'Prepared For',
-                'leftTitle' => $quotation->lead->company_name ?? 'Prospective Client',
-                'leftLines' => array_filter([
-                    $quotation->lead?->contact_name,
-                    $quotation->lead?->email,
-                    $quotation->lead?->phone,
-                    collect([$quotation->lead?->address, $quotation->lead?->city, $quotation->lead?->state, $quotation->lead?->postal_code])->filter()->implode(', ') ?: null,
-                    ($quotation->lead->gstin ?? null) ? 'GSTIN: '.$quotation->lead->gstin : null,
-                ]),
-                'rightEyebrow' => 'Document Details',
-                'rightTitle' => 'Status: '.strtoupper($quotation->status->label()),
-                'rightLines' => array_filter([
-                    'Prepared by: '.($quotation->preparedBy?->user?->name ?? 'OralCares Sales Team'),
-                    $quotation->approved_at ? 'Approved: '.$quotation->approved_at->format('d M Y') : null,
-                    $quotation->rejected_at ? 'Rejected: '.$quotation->rejected_at->format('d M Y') : null,
-                ]),
-            ])
+    @include('crm.partials.document_facts', ['facts' => [
+        ['Valid until', $quotation->valid_until ? Fmt::date($quotation->valid_until) : 'Not specified'],
+        ['Version', 'v'.$quotation->version],
+        ['Package', $quotation->companyPlan?->name],
+        ['Billing', $quotation->billing_cycle?->label()],
+        ['Sent', $quotation->sent_at ? Fmt::date($quotation->sent_at) : null],
+        ['Prepared by', $quotation->preparedBy?->user?->name ?? 'OralCares Sales Team'],
+    ]])
 
-            @include('crm.partials.document_items', ['items' => $quotation->items])
+    @include('crm.partials.document_cards', ['items' => $quotation->items])
 
-            @include('crm.partials.document_totals', [
-                'subtotal' => (float) $quotation->subtotal,
-                'discount' => (float) $quotation->discount,
-                'discountLabel' => 'Discount'.($quotation->discount_type === 'percentage' && $quotation->discount_value ? ' · '.rtrim(rtrim(number_format((float) $quotation->discount_value, 2), '0'), '.').'%' : ''),
-                'hasGst' => $quotation->hasGstBreakdown(),
-                'gstType' => $quotation->tax_type,
-                'gstRate' => (float) $quotation->gst_rate,
-                'cgst' => (float) $quotation->cgst_amount,
-                'sgst' => (float) $quotation->sgst_amount,
-                'igst' => (float) $quotation->igst_amount,
-                'taxableAmount' => (float) $quotation->taxable_amount,
-                'flatTax' => (float) $quotation->tax,
-                'grandTotal' => (float) $quotation->grand_total,
-                'grandTotalLabel' => 'Grand Total',
-            ])
+    <table class="split">
+        <tr>
+            <td class="left">
+                @include('crm.partials.document_words', ['words' => $quotation->grand_total])
+                @include('crm.partials.document_payment', ['seller' => $seller])
+            </td>
+            <td class="right">
+                @include('crm.partials.document_totals', [
+                    'subtotal' => (float) $quotation->subtotal,
+                    'discount' => (float) $quotation->discount,
+                    'discountLabel' => 'Discount'.($quotation->discount_type === 'percentage' && $quotation->discount_value ? ' ('.Fmt::plain($quotation->discount_value).'%)' : ''),
+                    'hasGst' => $quotation->hasGstBreakdown(),
+                    'gstType' => $quotation->tax_type,
+                    'gstRate' => (float) $quotation->gst_rate,
+                    'cgst' => (float) $quotation->cgst_amount,
+                    'sgst' => (float) $quotation->sgst_amount,
+                    'igst' => (float) $quotation->igst_amount,
+                    'taxableAmount' => (float) $quotation->taxable_amount,
+                    'flatTax' => (float) $quotation->tax,
+                    'grandTotal' => (float) $quotation->grand_total,
+                    'grandTotalLabel' => 'Grand total',
+                ])
+            </td>
+        </tr>
+    </table>
 
-            @include('crm.partials.document_terms', ['quotation' => $quotation])
-
-            @if($quotation->notes)
-                <div class="doc-section">
-                    <p class="doc-section-title">Internal Notes</p>
-                    <div class="doc-notes-card">{!! nl2br(e($quotation->notes)) !!}</div>
-                </div>
-            @endif
-
-            @include('crm.partials.document_payment', ['seller' => $seller])
-        </div>
-
-        @include('crm.partials.document_footer', [
-            'seller' => $seller,
-            'tagline' => 'This quotation is confidential and intended solely for the named recipient.',
-        ])
-    </div>
-</body>
-</html>
+    @include('crm.partials.document_terms', ['quotation' => $quotation])
+@endsection

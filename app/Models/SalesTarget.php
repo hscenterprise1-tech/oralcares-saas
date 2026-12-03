@@ -19,6 +19,10 @@ class SalesTarget extends Model
         'period_month',
         'target_deals',
         'target_revenue',
+        'incentive_bonus',
+        'incentive_commission_percent',
+        'incentive_accelerator_percent',
+        'incentive_paid_at',
         'set_by_user_id',
     ];
 
@@ -31,6 +35,10 @@ class SalesTarget extends Model
             'period_month' => 'date:Y-m-d',
             'target_deals' => 'integer',
             'target_revenue' => 'decimal:2',
+            'incentive_bonus' => 'decimal:2',
+            'incentive_commission_percent' => 'decimal:2',
+            'incentive_accelerator_percent' => 'decimal:2',
+            'incentive_paid_at' => 'datetime',
         ];
     }
 

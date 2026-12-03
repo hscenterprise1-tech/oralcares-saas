@@ -298,7 +298,7 @@ it('sends the shape of the book, banded', function () {
         ->get(route('company.customer-success.overview'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->loadDeferredProps(['detail'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->where('distribution.health.0.count', 1)
                 ->where('distribution.health.1.count', 1)
                 ->where('distribution.health.2.count', 1)
@@ -373,7 +373,7 @@ it('groups the renewal horizon by month', function () {
         ->get(route('company.customer-success.overview'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->loadDeferredProps(['detail'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->where('renewalHorizon.0.month', $expected)
                 /* Two in the same month arrive as one row carrying both. */
                 ->where('renewalHorizon.0.accounts', now()->addDays(20)->format('Y-m') === $expected ? 2 : 1)
@@ -419,7 +419,7 @@ it('names the accounts to act on and where the action happens', function () {
         ->get(route('company.customer-success.overview'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->loadDeferredProps(['queue'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 /*
                  * Past the date outranks a larger contract that is merely due:
                  * value breaks ties inside a band, it does not cross one.

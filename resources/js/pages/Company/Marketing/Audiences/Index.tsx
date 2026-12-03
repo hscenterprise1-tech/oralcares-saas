@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   CrmPageHead,
   CrmPageStat,
@@ -74,6 +75,7 @@ export default function AudiencesIndex({
   const [search, setSearch] = useState(filters.search || '');
   const [status, setStatus] = useState(filters.status || 'all');
   const { confirm, dialog: confirmDialog } = useCrmConfirm();
+  const mayManage = usePermissions().hasPermission('manage-marketing-contacts');
 
   const applyFilters = (next: { search?: string; status?: string }) => {
     router.get(
@@ -225,14 +227,18 @@ export default function AudiencesIndex({
           </>
         }
         actions={
-          <CrmButton tone="primary" icon={Plus} href="/company/marketing/audiences/create">
-            Create Segment
-          </CrmButton>
+          mayManage ? (
+            <CrmButton tone="primary" icon={Plus} href="/company/marketing/audiences/create">
+              Create Segment
+            </CrmButton>
+          ) : undefined
         }
       />
 
       <CrmSection
         step={0}
+        icon={Target}
+        hue="#8B5CF6"
         title="Segments"
         description={`${audiences.total} segment${audiences.total === 1 ? '' : 's'}`}
         actions={
@@ -282,14 +288,14 @@ export default function AudiencesIndex({
             icon: Target,
             title: 'No Segments yet',
             description: 'A Segment is a saved set of targeting rules a campaign can point at.',
-            action: (
+            action: mayManage ? (
               <CrmButton tone="primary" icon={Plus} href="/company/marketing/audiences/create">
                 Create the first one
               </CrmButton>
-            ),
+            ) : undefined,
           }}
           emptyFiltered={{ title: 'Nothing matches these filters', description: 'Clear the status or the search.' }}
-          rowActions={(segment) => (
+          rowActions={! mayManage ? undefined : (segment) => (
             <div className="flex items-center gap-1">
               <CrmButton
                 size="sm"

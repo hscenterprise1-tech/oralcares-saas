@@ -15,6 +15,7 @@ use App\Models\Task;
 use App\Models\Trial;
 use App\Models\User;
 use App\QuotationStatus;
+use App\Services\CRM\CrmSettingsService;
 use App\Services\CRM\TrialHealthService;
 use App\Services\CRM\TrialLifecycleService;
 use App\Services\Provisioning\EntitlementResolver;
@@ -580,7 +581,7 @@ class CrmMetricsService
      */
     public function attention(?User $user): array
     {
-        $staleDays = (int) config('crm.stale_lead_days', 14);
+        $staleDays = app(CrmSettingsService::class)->staleLeadDays();
         $openStageValues = $this->openStageValues();
 
         $overdueFollowups = (clone $this->tasks($user))
@@ -679,8 +680,8 @@ class CrmMetricsService
             'quotations_expiring_soon' => $quotationsExpiringSoon,
             'items' => [
                 $this->attentionItem('overdue_followups', 'Overdue Follow-ups', $overdueFollowups, 'high', route('company.crm.tasks.index'), 'Follow-up tasks past their due date.'),
-                $this->attentionItem('unassigned_leads', 'Unassigned Leads', $unassigned, 'high', route('company.crm.deals.index', ['unassigned_only' => 1]), 'Open leads with no owner.', $unassignedValue),
-                $this->attentionItem('stale_leads', 'Stale Leads', $staleLeads, 'medium', route('company.crm.deals.index', ['stalled_only' => 1]), "No stage movement in {$staleDays}+ days.", $staleValue),
+                $this->attentionItem('unassigned_leads', 'Unassigned deals', $unassigned, 'high', route('company.crm.deals.index', ['unassigned_only' => 1]), 'Open deals with no owner.', $unassignedValue),
+                $this->attentionItem('stale_leads', 'Quiet deals', $staleLeads, 'medium', route('company.crm.deals.index', ['stalled_only' => 1]), "No stage movement in {$staleDays}+ days.", $staleValue),
                 $this->attentionItem('deals_missing_value', 'Deals Without a Value', $missingValue, 'medium', route('company.crm.deals.index', ['missing_value' => 1]), 'Open deals carrying no figure, so absent from every total on this page.'),
                 $this->attentionItem('demos_today', "Today's Demos", $demosToday, 'medium', route('company.crm.demos.index'), 'Demos scheduled for today.'),
                 $this->attentionItem('trials_ending_soon', 'Trials Ending Soon', $trialsEndingSoon, 'medium', route('company.crm.trials.index'), 'Active trials ending within 7 days.'),
@@ -988,7 +989,7 @@ class CrmMetricsService
      */
     public function staleLeads(?User $user): array
     {
-        $staleDays = (int) config('crm.stale_lead_days', 14);
+        $staleDays = app(CrmSettingsService::class)->staleLeadDays();
         $base = fn () => (clone $this->leads($user))->staleFor($staleDays);
 
         $byOwnerRows = $base()

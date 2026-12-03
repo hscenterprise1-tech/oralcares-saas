@@ -45,7 +45,7 @@ class DealConversationService
      * and report success — is worse than an error, because the rep believes
      * the customer has been contacted.
      */
-    public function sendWhatsApp(Lead $lead, string $body, ?User $user = null): ?MarketingWhatsAppConversation
+    public function sendWhatsApp(Lead $lead, string $body, ?User $user = null, ?string $automation = null): ?MarketingWhatsAppConversation
     {
         $phone = trim((string) $lead->phone);
 
@@ -86,7 +86,7 @@ class DealConversationService
             $lead,
             ActivityType::WhatsApp,
             'WhatsApp sent — '.Str::limit($body, 120),
-            ['conversation_id' => $conversation?->id],
+            ['conversation_id' => $conversation?->id] + ($automation ? ['automation' => $automation, 'automated' => true] : []),
             $user,
         );
 
@@ -107,10 +107,10 @@ class DealConversationService
      * a table nothing rendered and reported success, so nobody ever learned
      * that a reminder had not reached anybody.
      */
-    public function sendAutomated(Lead $lead, string $body, ?string $templateName = null): bool
+    public function sendAutomated(Lead $lead, string $body, ?string $templateName = null, ?string $automation = null): bool
     {
         try {
-            $this->sendWhatsApp($lead, $body, null);
+            $this->sendWhatsApp($lead, $body, null, $automation ?? 'system');
 
             return true;
         } catch (\Throwable $e) {
@@ -124,7 +124,7 @@ class DealConversationService
                 $lead,
                 ActivityType::WhatsApp,
                 'WhatsApp not sent — '.$e->getMessage(),
-                ['template' => $templateName, 'undelivered' => true],
+                ['template' => $templateName, 'undelivered' => true, 'automated' => true] + ($automation ? ['automation' => $automation] : []),
             );
 
             return false;
@@ -162,6 +162,12 @@ class DealConversationService
                 ->orWhere('normalized_phone', 'like', '%'.substr((string) $normalised, -10)))
             ->latest('id')
             ->first();
+    }
+
+    /** Whether there is a connected WhatsApp account this deal's messages would go through. */
+    public function canSendWhatsApp(Lead $lead): bool
+    {
+        return $this->connectedAccount($lead) !== null;
     }
 
     protected function connectedAccount(Lead $lead): ?MarketingWhatsAppAccount

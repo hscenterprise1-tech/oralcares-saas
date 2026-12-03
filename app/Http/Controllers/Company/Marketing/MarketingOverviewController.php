@@ -60,8 +60,17 @@ class MarketingOverviewController extends Controller
         $campaignSentToday = MarketingCampaignRecipient::whereHas('campaign', fn ($q) => $q->when($orgId, fn ($sq) => $sq->where('organization_id', $orgId)))
             ->whereDate('sent_at', today())
             ->count();
+        /*
+         * A campaign send is both a recipient row and an outbound message, so the
+         * direct counts below leave campaign messages out — counting both made
+         * every figure here exactly double what had really been sent.
+         */
+        $notFromCampaign = fn ($q) => $q->where(fn ($k) => $k->whereNull('payload->idempotency_key')
+            ->orWhere('payload->idempotency_key', 'not like', 'campaign:%'));
+
         $directSentToday = MarketingWhatsAppMessage::when($orgId, fn ($q) => $q->where('organization_id', $orgId))
             ->where('direction', 'outbound')
+            ->tap($notFromCampaign)
             ->whereDate('created_at', today())
             ->count();
         $totalMessagesSentToday = $campaignSentToday + $directSentToday;
@@ -71,6 +80,7 @@ class MarketingOverviewController extends Controller
             ->count();
         $directDeliveredToday = MarketingWhatsAppMessage::when($orgId, fn ($q) => $q->where('organization_id', $orgId))
             ->where('direction', 'outbound')
+            ->tap($notFromCampaign)
             ->where('status', 'delivered')
             ->whereDate('updated_at', today())
             ->count();
@@ -81,6 +91,7 @@ class MarketingOverviewController extends Controller
             ->count();
         $directFailedToday = MarketingWhatsAppMessage::when($orgId, fn ($q) => $q->where('organization_id', $orgId))
             ->where('direction', 'outbound')
+            ->tap($notFromCampaign)
             ->where('status', 'failed')
             ->whereDate('updated_at', today())
             ->count();

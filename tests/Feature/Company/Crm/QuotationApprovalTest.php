@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\CompanyEmployee;
+use App\Models\CompanyPlan;
 use App\Models\CompanyQuotation;
 use App\Models\Lead;
 use App\Models\Organization;
@@ -169,18 +170,19 @@ it('requires fresh approval for a revision that crosses the threshold', function
 
     $this->actingAs($this->rep)
         ->post(route('company.crm.quotations.revise', $original->fresh()), [
-            'items' => [[
-                'title' => 'Discounted Suite',
-                'quantity' => 1,
-                'unit_price' => 100000,
-                'discount' => 40000,
-            ]],
+            'company_plan_id' => CompanyPlan::factory()->create(['price' => 100000, 'billing_period' => 'monthly'])->id,
         ])
         ->assertRedirect();
 
     $revision = CompanyQuotation::where('quotation_number', $original->quotation_number)
         ->where('version', 2)
         ->firstOrFail();
+
+    // The new version is the package at its price; the discount is asked for on it.
+    $this->actingAs($this->rep)
+        ->put(route('company.crm.quotations.discount', $revision), ['discount_type' => 'percentage', 'discount_value' => 40])
+        ->assertSessionHasNoErrors();
+    $revision = $revision->fresh();
 
     // The earlier approval belonged to v1 and must not carry forward.
     expect($revision->approved_at)->toBeNull()

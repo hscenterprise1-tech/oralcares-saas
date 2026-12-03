@@ -43,7 +43,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       <div
         ref={ref}
         className={cn(
-          'relative overflow-hidden rounded-[24px]',
+          'relative overflow-hidden rounded-[26px]',
           elevations[elevation],
           glow &&
             'before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-ovs-crm-brand/60 before:to-transparent',
@@ -97,7 +97,7 @@ export const Surface = React.forwardRef<HTMLDivElement, SurfaceProps>(
     <div
       ref={ref}
       className={cn(
-        'overflow-hidden rounded-[24px] bg-white',
+        'overflow-hidden rounded-[26px] bg-white',
         elevated ? 'shadow-ovs-crmCard' : 'shadow-ovs-crmPanel',
         className
       )}

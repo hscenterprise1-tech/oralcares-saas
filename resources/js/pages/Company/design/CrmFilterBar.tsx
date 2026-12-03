@@ -138,7 +138,8 @@ function FilterSelect({
       <SelectTrigger
         aria-label={filter.label}
         className={cn(
-          'h-9 w-auto gap-1.5 rounded-full border px-3.5 py-0 text-[13px] font-medium transition-colors',
+          /* On a phone the filters share the row evenly under the search field. */
+          'h-10 w-auto min-w-[128px] flex-1 justify-between gap-1.5 rounded-full border px-3.5 py-0 text-[13px] font-medium transition-colors sm:h-9 sm:min-w-0 sm:flex-none sm:justify-center',
           active
             /*
              * `focus:bg-ovs-crm-ink` is belt and braces now.
@@ -229,10 +230,11 @@ export function CrmFilterBar({
           * ran out of room on a 1120px content column and pushed the last
           * control onto a second line — a stacked toolbar over a table, which
           * is the thing these bars exist to avoid. A search field narrower than
-          * its placeholder is a smaller cost than a toolbar that wraps.
+          * its placeholder is a smaller cost than a toolbar that wraps. So keep
+          * placeholders short — about 18 characters fit at the narrowest.
           */}
         {onSearchChange && (
-          <div className="relative min-w-[180px] flex-1 sm:max-w-sm">
+          <div className="relative min-w-[180px] flex-1 basis-full sm:max-w-sm sm:basis-0">
             {loading ? (
               <Loader2
                 className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-ovs-crm-text-muted"
@@ -290,7 +292,7 @@ export function CrmFilterBar({
       </div>
 
       {showAdvanced && advancedFilters.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-[18px] bg-ovs-crm-surface-inset p-3">
+        <div className="flex flex-wrap items-center gap-2 rounded-[26px] bg-white p-4 shadow-ovs-crmPanel">
           {advancedFilters.map((filter) => (
             <FilterSelect key={filter.key} filter={filter} onChange={onFilterChange} />
           ))}

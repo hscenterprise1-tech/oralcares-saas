@@ -437,8 +437,9 @@ class MarketingAutomationExecutionService
         $lead = $this->leadService->createLeadFromConversation($conversation, [
             'source' => 'whatsapp_automation',
             'priority' => $step['priority'] ?? 'high',
-            // The rep already on the chat keeps it; otherwise the CRM's routing picks the owner.
-            'assigned_user_id' => $conversation->assigned_user_id,
+            // The rep already on the chat keeps it; otherwise the person chosen in Marketing settings; until then, the CEO.
+            'assigned_user_id' => $conversation->assigned_user_id
+                ?: app(MarketingSettingsService::class)->leadOwnerId($execution->organization_id),
         ], $actingUser);
 
         return ['action' => 'continue', 'output' => ['lead_id' => $lead->id]];

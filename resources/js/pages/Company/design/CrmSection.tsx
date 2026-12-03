@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { CrmCard, CrmCardIcon, CrmOpenButton, CrmValue } from './CrmSurface';
+import { CrmCard, CrmCardIcon, CrmOpenButton, CrmValue, tileStyle } from './CrmSurface';
 import type { LucideIcon } from 'lucide-react';
 
 /**
@@ -25,7 +25,7 @@ export interface CrmSectionProps {
    * putting it before the title pushed every heading clear of the content it
    * introduced, which is the one thing this container exists to prevent.
    */
-  icon?: LucideIcon;
+  icon?: React.ElementType;
   /** Subject hue: tints the icon disc, and should match the data below. */
   hue?: string;
   /** Right-aligned controls in the section header. */
@@ -62,15 +62,23 @@ export function CrmSection({
     <CrmCard step={step} className={cn('overflow-hidden', flush && '!p-0', className)}>
       {hasHeader && (
         <div className={cn('flex flex-wrap items-start gap-3', flush ? 'px-5 pb-4 pt-5' : 'mb-5')}>
-          <div className="min-w-0 flex-1">
+          {/* A floor, so on a phone the controls drop below the title instead of squeezing it. */}
+          <div className="min-w-[min(100%,190px)] flex-1">
             {title && (
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">{title}</h2>
+              <h2 className="text-[17px] font-semibold leading-[22px] tracking-[-0.02em] text-ovs-crm-text-primary">{title}</h2>
             )}
             {description && (
-              <p className="mt-0.5 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">{description}</p>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-ovs-crm-text-secondary">{description}</p>
             )}
           </div>
 
+          {/*
+            * Before the actions in the page, after them on a wide screen: on a
+            * phone the controls take their own line, and an icon left after
+            * them dropped below it on its own, reading as a stray button.
+            */}
+          {icon && hue && <CrmCardIcon icon={icon} hue={hue} className="sm:order-1" />}
+          {href && <CrmOpenButton href={href} label={openLabel ?? `Open ${title ?? 'section'}`} className="sm:order-1" />}
           {/*
             * `shrink-0` here meant a section whose actions carry a search field
             * and two controls laid them out at their natural width and pushed
@@ -80,12 +88,10 @@ export function CrmSection({
             * overflowing.
             */}
           {actions && (
-            <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
+            <div className="crm-actions flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-sm:basis-full max-sm:justify-start">
               {actions}
             </div>
           )}
-          {icon && hue && <CrmCardIcon icon={icon} hue={hue} />}
-          {href && <CrmOpenButton href={href} label={openLabel ?? `Open ${title ?? 'section'}`} />}
         </div>
       )}
 
@@ -97,12 +103,10 @@ export function CrmSection({
 /* ────────────────────────────────────────────────────────────── page head */
 
 /**
- * The masthead every CRM page opens with.
- *
- * An eyebrow naming the module, the page's own name set bold and large, and the
- * page's headline figures inline to the right — the reference's masthead, and
- * the same shape the Overview uses, so moving between screens never changes
- * where the eye starts.
+ * The opening of every page: its name set large and light, its actions beside it,
+ * and its headline figures as cards underneath — the first of them on the
+ * module's gradient, the rest on white. This is the shape the Company calendar
+ * set, so every screen opens the way that one does.
  *
  * `CrmShell` deliberately renders no title of its own. Pages that composed
  * their own heading each picked a different size and weight, which is what made
@@ -112,24 +116,31 @@ export function CrmSection({
 const STAT_HUES = ['#2F6BE4', '#2FA96B', '#7C6FE0', '#E0A02E', '#EF5B39', '#2AA79B'];
 
 /**
- * The one "go back" control: a round arrow that stands beside a title.
+ * The one "go back" control: a small pill naming where it goes, on its own line
+ * above the title.
+ *
+ * It sits above rather than beside the title so a page's name starts on the same
+ * left edge as the cards under it. `iconOnly` is for a toolbar, where the pill
+ * shares one line with the heading and the buttons.
  *
  * `CrmPageHead` draws it from its `back` prop. Record pages that build their own
  * header card use it directly, so every drill-down page leaves the same way.
  */
-export function CrmBackButton({ href, label, className }: { href: string; label: string; className?: string }) {
+export function CrmBackButton({ href, label, iconOnly = false, className }: { href: string; label: string; iconOnly?: boolean; className?: string }) {
   return (
     <Link
       href={href}
       aria-label={`Back to ${label}`}
       title={`Back to ${label}`}
       className={cn(
-        'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ovs-crm-border bg-white text-ovs-crm-text-primary shadow-ovs-crmPanel',
-        'transition-colors hover:bg-ovs-crm-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30 sm:h-11 sm:w-11',
+        'group inline-flex max-w-full shrink-0 items-center justify-center rounded-full bg-white text-ovs-crm-text-primary shadow-ovs-crmCard',
+        'transition-colors hover:bg-ovs-crm-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30',
+        iconOnly ? 'h-10 w-10' : 'h-9 gap-1.5 pl-3 pr-3.5 text-[12.5px] font-semibold',
         className
       )}
     >
-      <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+      <ArrowLeft className={cn('shrink-0 transition-transform group-hover:-translate-x-0.5', iconOnly ? 'h-5 w-5' : 'h-4 w-4')} aria-hidden="true" />
+      {! iconOnly && <span className="truncate first-letter:uppercase">{label}</span>}
     </Link>
   );
 }
@@ -148,7 +159,7 @@ export function CrmPageHead({
   title: string;
   /**
    * Where "back" goes, for any page you arrive at by drilling into something
-   * (a record, a builder, a settings screen). Drawn as an arrow above the title.
+   * (a record, a builder, a settings screen). Drawn as an arrow beside the title.
    *
    * Those pages used to offer only a text button among the actions ("All
    * contacts") — easy to read as one more action rather than as the way out,
@@ -161,119 +172,125 @@ export function CrmPageHead({
    * Added because three Customer Success pages were hand-rolling this whole
    * masthead purely to get a description line, and each hand-rolled copy picked
    * its own type size and set the heading `whitespace-nowrap` — which is how a
-   * 42px title ends up pushing the page sideways on a tablet.
+   * large title ends up pushing the page sideways on a tablet.
    */
   description?: string;
   /** Status pills and the like, under the title of a record page. */
   meta?: React.ReactNode;
-  /** Inline figures beside the title, right-aligned. */
+  /** The page's headline figures, drawn as cards under the title. */
   stats?: React.ReactNode;
   /** Controls at the far right — usually the page's one primary action. */
   actions?: React.ReactNode;
   className?: string;
 }) {
-  /*
-   * A masthead figure that names no hue gets one from the palette, in order.
-   * Without this every page whose stats were not coloured by hand opened with a
-   * row of grey circles, which is most of the product; a page that does pick
-   * its own hues keeps them.
-   */
-  const statList = React.isValidElement(stats) && stats.type === React.Fragment
-    ? (stats.props as { children?: React.ReactNode }).children
-    : stats;
-  const tintedStats = React.Children.map(statList, (child, index) =>
-    React.isValidElement(child) && child.type === CrmPageStat && ! (child.props as { hue?: string }).hue
-      ? React.cloneElement(child as React.ReactElement<{ hue?: string }>, { hue: STAT_HUES[index % STAT_HUES.length] })
-      : child
-  );
+  /* A customer's name can be long; it is set smaller rather than over three lines. */
+  const long = title.length > 24;
 
   return (
-    <div className={cn('mb-5 flex flex-wrap items-center justify-between gap-x-12 gap-y-4 sm:mb-7 sm:gap-y-6', className)}>
-      {/*
-        * A floor and a basis, not a bare `flex-1`.
-        *
-        * `shrink-0` here used to stop the masthead giving at all; `flex-1`
-        * alone let it collapse to its narrowest content the moment the stats
-        * and actions wanted room, which set a long account name one letter per
-        * line. It starts wide, yields to a point, then wraps.
-        */}
-      <div className="flex min-w-[min(100%,240px)] flex-1 basis-[340px] items-start gap-3 sm:gap-4">
+    <div className={cn('mb-4 sm:mb-5', className)}>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3.5">
         {/*
-          * Back is a round arrow standing beside the title, not a link above it.
-          *
-          * It has to be seen and it must not cost height. A pill above the title
-          * pushed every drill-down page down a row; a small uppercase text link
-          * on the eyebrow line cost nothing but read as a caption, and nobody
-          * found it. Beside the title it is as large as a button should be, and
-          * the page is exactly as tall as it was. Its top margin centres it on
-          * the title's first line (the eyebrow, when there is one, sits above).
+          * A floor and a basis, not a bare `flex-1`: `flex-1` alone let the title
+          * collapse to its narrowest content the moment the actions wanted room,
+          * which set a long account name one letter per line.
           */}
-        {back && (
-          <CrmBackButton
-            href={back.href}
-            label={back.label}
-            className={eyebrow ? 'mt-[14px] sm:mt-[17px] lg:mt-[22px]' : 'mt-0 lg:mt-0.5'}
-          />
-        )}
-
-        <div className="min-w-0 flex-1">
-        {eyebrow && (
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            {eyebrow}
-          </p>
-        )}
-        {/*
-          * `break-words` because a title is a customer's name, not a label we
-          * choose. "Hegmann-Konopelski" at 42px is wider than a phone, and
-          * without this it was clipped at the viewport edge rather than wrapped.
-          */}
-        <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-          {title}
-        </h1>
-        {description && (
-          <p className="mt-1.5 max-w-[62ch] text-[13px] text-ovs-crm-text-secondary">{description}</p>
-        )}
-        {meta && <div className="mt-2 flex flex-wrap items-center gap-2">{meta}</div>}
+        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
+          <div className="min-w-0">
+            {(back || eyebrow) && (
+              <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1.5', back ? 'mb-2.5' : 'mb-1')}>
+                {back && <CrmBackButton href={back.href} label={back.label} />}
+                {eyebrow && (
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ovs-crm-text-muted">{eyebrow}</p>
+                )}
+              </div>
+            )}
+            <h1
+              className={cn(
+                'break-words font-light tracking-[-0.045em] text-ovs-crm-text-primary',
+                long ? 'text-[28px] leading-[1.15] sm:text-[40px]' : 'text-[36px] leading-[1.1] sm:text-[48px] lg:text-[56px]'
+              )}
+            >
+              {title}
+            </h1>
+            {description && (
+              <p className="mt-2 max-w-[68ch] text-[13px] leading-[19px] text-ovs-crm-text-secondary sm:text-[13.5px]">{description}</p>
+            )}
+            {meta && <div className="mt-2.5 flex flex-wrap items-center gap-2">{meta}</div>}
+          </div>
         </div>
+
+        {/*
+          * The actions wrap: a page passing three controls — a back link, a select
+          * and a primary button — laid them out in a single 475px line inside a
+          * 375px screen, and the primary action ended up past the right edge.
+          */}
+        {actions && <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end">{actions}</div>}
       </div>
 
-      {(stats || actions) && (
-        <div className="flex w-full flex-wrap items-center gap-x-9 gap-y-5 sm:w-auto">
-          {/*
-           * Stats wrap among themselves, and the actions move as one block.
-           *
-           * They used to be siblings in this row, so when the header ran out of
-           * width a single stat would drop onto the next line *beside* the
-           * buttons — a figure and its caption sitting in a row of controls,
-           * which reads as a layout accident rather than a masthead. Grouping
-           * each side means the row still gives, but it gives in whole units.
-           */}
-          {stats && <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-9">{tintedStats}</div>}
-          {/*
-           * The actions wrap too: a page passing three controls — a back link,
-           * a select and a primary button — laid them out in a single 475px
-           * line inside a 375px screen, and the primary action ended up past
-           * the right edge where the canvas clips.
-           */}
-          {actions && <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end">{actions}</div>}
-        </div>
-      )}
+      {stats && <CrmStatDeck>{stats}</CrmStatDeck>}
     </div>
   );
 }
 
+/** Fragments and conditions are flattened, so a page may write its figures any way it likes. */
+function statChildren(node: React.ReactNode): React.ReactElement[] {
+  return React.Children.toArray(node).flatMap((child) => {
+    if (! React.isValidElement(child)) return [];
+
+    return child.type === React.Fragment ? statChildren((child.props as { children?: React.ReactNode }).children) : [child];
+  });
+}
+
 /**
- * One inline figure for the page head: an outline circle icon, the value, an
- * optional tinted chip, and a caption underneath.
+ * Figures as equal cards, the first of them coloured: a slim line each on a
+ * phone, a row of cards from tablet up.
  */
-export function CrmPageStat({
-  icon: Icon,
-  value,
-  chip,
-  chipHue,
-  caption,
-  hue,
-}: {
+export function CrmStatDeck({ children, className }: { children: React.ReactNode; className?: string }) {
+  const items = statChildren(children);
+  const count = items.length;
+
+  if (count === 0) return null;
+
+  const grid =
+    (
+      {
+        1: '',
+        2: 'sm:grid-cols-2',
+        3: 'sm:grid-cols-3',
+        4: 'sm:grid-cols-2 lg:grid-cols-4',
+        5: 'md:grid-cols-5',
+        6: 'sm:grid-cols-3 xl:grid-cols-6',
+      } as Record<number, string>
+    )[count] ?? 'sm:grid-cols-2 md:grid-cols-4';
+
+  return (
+    <div className={cn('mt-4 grid auto-rows-fr grid-cols-1 gap-2 sm:gap-3.5', grid, className)}>
+      {items.map((child, index) => {
+        const hero = index === 0;
+        const cell = 'min-w-0';
+
+        if (child.type === CrmPageStat) {
+          const props = child.props as { hue?: string };
+
+          return React.cloneElement(child as React.ReactElement<CrmPageStatProps>, {
+            variant: count === 1 ? 'banner' : hero ? 'hero' : 'card',
+            hue: props.hue ?? STAT_HUES[index % STAT_HUES.length],
+            className: cell,
+          });
+        }
+
+        /* Anything else a page puts among its figures sits on a card of its own. */
+        return (
+          <div key={child.key ?? index} className={cn(cell, 'flex items-center rounded-[26px] bg-white p-4 shadow-ovs-crmPanel sm:p-5')}>
+            {child}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export interface CrmPageStatProps {
   icon: LucideIcon;
   value: React.ReactNode;
   chip?: string;
@@ -281,21 +298,85 @@ export function CrmPageStat({
   caption: string;
   /** Accent colour for the icon. Unset takes one from the palette, keyed by the caption so it is stable. */
   hue?: string;
-}) {
+  /** Set by the deck that holds it; a figure standing on its own stays inline. */
+  variant?: 'inline' | 'card' | 'hero' | 'banner';
+  className?: string;
+}
+
+/* A rupee total or a person's name needs a smaller cut than a count does. */
+const figureSize = (value: React.ReactNode) => {
+  const length = typeof value === 'string' || typeof value === 'number' ? String(value).length : 0;
+
+  if (length > 14) return 'text-[17px] leading-[22px] sm:text-[22px] sm:leading-[28px]';
+  if (length > 7) return 'text-[24px] leading-[28px] sm:text-[28px] sm:leading-[34px] xl:text-[34px] xl:leading-[40px]';
+
+  return 'text-[30px] leading-[1] sm:text-[40px] xl:text-[48px]';
+};
+
+/** One headline figure: an icon, the value, an optional chip and what it counts. */
+export function CrmPageStat({ icon: Icon, value, chip, chipHue, caption, hue, variant = 'inline', className }: CrmPageStatProps) {
   /*
    * A figure with no hue used to render as a grey circle, and most pages name
    * none. The caption picks the colour, so the same figure is the same colour
-   * on every visit, and the masthead is never a row of grey.
+   * on every visit, and the row is never grey.
    */
   const tint =
     hue ?? STAT_HUES[[...caption].reduce((sum, char) => sum + char.charCodeAt(0), 0) % STAT_HUES.length];
 
+  if (variant === 'banner') {
+    return (
+      <div className={cn('crm-hero crm-rise flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[26px] p-4 sm:p-5', className)}>
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] bg-white/20">
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <span className={cn('min-w-0 break-words font-light tracking-[-0.045em] tabular-nums [text-shadow:0_1px_10px_rgba(25,12,60,.35)]', figureSize(value))}>{value}</span>
+        <p className="min-w-0 flex-1 basis-[160px] text-[14px] font-semibold leading-[19px] [text-shadow:0_1px_8px_rgba(25,12,60,.35)]">{caption}</p>
+        {chip && <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#3B2A8C]">{chip}</span>}
+      </div>
+    );
+  }
+
+  if (variant === 'hero') {
+    return (
+      <div className={cn('crm-hero crm-rise flex min-h-[68px] items-center gap-3 rounded-[22px] p-3.5 sm:min-h-[146px] sm:flex-col sm:items-stretch sm:justify-between sm:rounded-[26px] sm:p-5', className)}>
+        <div className="contents sm:flex sm:items-start sm:justify-between sm:gap-3">
+          <p className="order-2 min-w-0 flex-1 text-[13px] font-semibold leading-[17px] sm:order-none sm:flex-initial sm:rounded-[18px] sm:bg-black/20 sm:px-3 sm:py-1.5 sm:text-[11.5px] sm:leading-[16px] sm:backdrop-blur">{caption}</p>
+          <span className="order-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 sm:order-none sm:h-10 sm:w-10">
+            <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+          </span>
+        </div>
+        <div className="order-3 flex max-w-[58%] shrink-0 flex-col items-end gap-1 text-right [text-shadow:0_1px_10px_rgba(25,12,60,.35)] sm:order-none sm:max-w-none sm:flex-row sm:flex-wrap sm:items-end sm:gap-x-3 sm:text-left">
+          <span className={cn('min-w-0 break-words font-light tracking-[-0.045em] tabular-nums', figureSize(value))}>{value}</span>
+          {chip && <span className="mb-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#3B2A8C] [text-shadow:none]">{chip}</span>}
+        </div>
+      </div>
+    );
+  }
+
+  if (variant === 'card') {
+    return (
+      <div className={cn('crm-rise flex min-h-[68px] items-center gap-3 rounded-[22px] bg-white p-3.5 shadow-ovs-crmPanel sm:min-h-[146px] sm:flex-col sm:items-stretch sm:justify-between sm:gap-2.5 sm:rounded-[26px] sm:p-5', className)}>
+        <div className="contents sm:flex sm:items-start sm:justify-between sm:gap-2.5">
+          <p className="order-2 min-w-0 flex-1 text-[13px] font-medium leading-[17px] text-ovs-crm-text-secondary sm:order-none sm:flex-initial sm:text-[12.5px]">{caption}</p>
+          <span className="order-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px] text-white sm:order-none" style={tileStyle(tint)}>
+            <Icon className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </div>
+        <div className="order-3 flex max-w-[58%] shrink-0 flex-col items-end gap-1 text-right sm:order-none sm:max-w-none sm:flex-row sm:flex-wrap sm:items-end sm:gap-x-2.5 sm:text-left">
+          <span className={cn('min-w-0 break-words font-light tracking-[-0.045em] tabular-nums text-ovs-crm-text-primary', figureSize(value))}>{value}</span>
+          {chip && (
+            <span className="mb-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-ovs-crm-text-primary" style={{ backgroundColor: `${chipHue ?? '#6B7488'}2E` }}>
+              {chip}
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex items-start gap-3">
-      <span
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ovs-crm-border bg-white text-ovs-crm-text-secondary"
-        style={{ backgroundColor: `${tint}1A`, borderColor: `${tint}40`, color: tint }}
-      >
+    <div className={cn('flex items-start gap-3', className)}>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] text-white" style={tileStyle(tint)}>
         <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
       </span>
 
@@ -304,14 +385,14 @@ export function CrmPageStat({
           <CrmValue value={value} size="minor" />
           {chip && (
             <span
-              className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-              style={{ backgroundColor: `${chipHue ?? '#6B7488'}1F`, color: chipHue ?? '#6B7488' }}
+              className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold text-ovs-crm-text-primary"
+              style={{ backgroundColor: `${chipHue ?? '#6B7488'}2E` }}
             >
               {chip}
             </span>
           )}
         </div>
-        <p className="mt-1 text-[11.5px] text-ovs-crm-text-muted">{caption}</p>
+        <p className="mt-1 text-[11.5px] text-ovs-crm-text-secondary">{caption}</p>
       </div>
     </div>
   );

@@ -20,18 +20,25 @@ use App\Models\Lead;
 use App\Models\OnboardingProgress;
 use App\Models\OnboardingTemplate;
 use App\Models\Organization;
+use App\Models\SubscriptionOrder;
+use App\Models\Task;
 use App\Models\User;
 use App\Services\CommercialAccountHealthService;
 use App\Services\CommercialEntitlementService;
 use App\Services\CommercialExpansionService;
 use App\Services\CommercialSubscriptionService;
 use App\Services\CustomerSuccess\AccountSnapshotService;
+use App\Services\CustomerSuccess\CustomerJourneyService;
+use App\Services\CustomerSuccess\CustomerStateService;
+use App\Services\CustomerSuccess\SubscriptionOrderService;
+use App\Services\Finance\MrrService;
 use App\Services\LeadWorkspaceService;
 use App\Services\Lifecycle\AccountLifecycleService;
 use App\Services\Onboarding\OwnerInvitationService;
 use App\SubscriptionStatus;
 use App\Support\CrmScope;
 use App\Support\Specialty\PlanSpecialty;
+use App\TaskStatus;
 use App\UserType;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -125,13 +132,24 @@ class AccountController extends Controller
                 ->selectRaw(<<<'SQL'
                     COUNT(*) AS total_accounts,
                     SUM(CASE WHEN css.health_score >= 80 THEN 1 ELSE 0 END) AS healthy_count,
-                    SUM(CASE WHEN LOWER(COALESCE(css.churn_risk, '')) IN ('high', 'critical')
-                               OR css.health_score < 50 THEN 1 ELSE 0 END) AS at_risk_count,
-                    SUM(CASE WHEN css.days_to_expiry BETWEEN 0 AND 30 THEN 1 ELSE 0 END) AS renewing_30_count,
+                    SUM(CASE WHEN LOWER(COALESCE(css.churn_risk, '')) IN ('high', 'critical') THEN 1 ELSE 0 END) AS at_risk_count,
                     SUM(CASE WHEN css.stage = 'onboarding'
                                OR (css.onboarding_status IS NOT NULL AND css.onboarding_status <> 'completed') THEN 1 ELSE 0 END) AS onboarding_count,
                     SUM(CASE WHEN css.expansion_opportunity = 1 THEN 1 ELSE 0 END) AS expansion_count
                 SQL)
+                ->selectRaw(sprintf(<<<'SQL'
+                    SUM(CASE WHEN %1$s THEN 1 ELSE 0 END) AS customers_count,
+                    SUM(CASE WHEN %1$s AND css.days_to_expiry BETWEEN 0 AND 30 THEN 1 ELSE 0 END) AS renewing_30_count,
+                    SUM(CASE WHEN %4$s THEN 1 ELSE 0 END) AS trials_count,
+                    SUM(CASE WHEN %3$s THEN 0 ELSE 1 END) AS no_contract_count,
+                    SUM(CASE WHEN %1$s AND css.days_to_expiry < 0 THEN 1 ELSE 0 END) AS overdue_count,
+                    SUM(CASE WHEN (css.purchased_seats > 0 AND css.used_seats > css.purchased_seats)
+                               OR (css.purchased_branches > 0 AND css.active_branches > css.purchased_branches) THEN 1 ELSE 0 END) AS over_capacity_count,
+                    SUM(CASE WHEN %1$s AND organizations.assigned_user_id IS NULL THEN 1 ELSE 0 END) AS unowned_count,
+                    SUM(CASE WHEN %1$s AND COALESCE(css.days_to_expiry, 0) >= 0 AND css.mrr IS NULL THEN 1 ELSE 0 END) AS no_value_count,
+                    SUM(CASE WHEN %1$s AND COALESCE(css.days_to_expiry, 100000) > %2$d
+                              AND LOWER(COALESCE(css.churn_risk, '')) IN ('high', 'critical') THEN 1 ELSE 0 END) AS may_leave_count
+                SQL, CustomerStateService::CUSTOMER_SQL, CustomerStateService::RENEWAL_WINDOW_DAYS, CustomerStateService::SUBSCRIBED_SQL, CustomerStateService::TRIAL_SQL))
                 ->first();
 
             return [
@@ -141,6 +159,14 @@ class AccountController extends Controller
                 'renewing_30_count' => (int) ($aggregate->renewing_30_count ?? 0),
                 'onboarding_count' => (int) ($aggregate->onboarding_count ?? 0),
                 'expansion_count' => (int) ($aggregate->expansion_count ?? 0),
+                'customers_count' => (int) ($aggregate->customers_count ?? 0),
+                'no_contract_count' => (int) ($aggregate->no_contract_count ?? 0),
+                'overdue_count' => (int) ($aggregate->overdue_count ?? 0),
+                'over_capacity_count' => (int) ($aggregate->over_capacity_count ?? 0),
+                'unowned_count' => (int) ($aggregate->unowned_count ?? 0),
+                'no_value_count' => (int) ($aggregate->no_value_count ?? 0),
+                'may_leave_count' => (int) ($aggregate->may_leave_count ?? 0),
+                'trials_count' => (int) ($aggregate->trials_count ?? 0),
             ];
         };
 
@@ -153,26 +179,20 @@ class AccountController extends Controller
         ]);
 
         // Bounded per_page
-        $perPage = max(10, min(100, (int) $request->input('per_page', 25)));
+        /* 24 fills rows of two, three or four cards evenly. */
+        $perPage = max(10, min(100, (int) $request->input('per_page', 24)));
 
         /*
-         * Paged forwards, not counted.
-         *
-         * `paginate()` runs a COUNT over the whole filtered set to work out how
-         * many pages there are. At 120,000 accounts that was 440 ms of the
-         * page's 453 — ninety-seven per cent of the cost, spent so a reader
-         * could see a page number out of four thousand eight hundred that they
-         * were never going to click. Nothing else on the request came close:
-         * the list query itself is 1.5 ms.
-         *
          * `simplePaginate` fetches one row more than a page and reports whether
-         * it found it. The whole-book total still appears, from the deferred
-         * metrics band, which was already counting it.
+         * it found it. The whole-book total still appears, from the metrics
+         * band, which was already counting it.
          */
         $paginator = $query->simplePaginate($perPage)->withQueryString();
 
         // Transform collection using snapshot data with zero per-row service calculations
-        $transformedAccounts = $paginator->getCollection()->map(function (Organization $org) {
+        $states = app(CustomerStateService::class);
+
+        $transformedAccounts = $paginator->getCollection()->map(function (Organization $org) use ($states) {
             $snapshot = $org->snapshot;
 
             $mrrRaw = $snapshot?->mrr !== null ? (float) $snapshot->mrr : null;
@@ -181,6 +201,7 @@ class AccountController extends Controller
             return [
                 'id' => $org->id,
                 'name' => $org->name,
+                'standing' => $states->forAccount($org),
                 'legal_name' => $org->legal_name,
                 'contact_person' => $org->contact_person ?? $org->owner_name ?? '—',
                 'email' => $org->email,
@@ -200,7 +221,7 @@ class AccountController extends Controller
                 'stage' => $snapshot?->stage ?? 'not_provisioned',
                 'has_subscription' => (bool) ($snapshot?->has_subscription ?? false),
                 'active_subscription_id' => $snapshot?->active_subscription_id,
-                'plan_name' => $snapshot?->plan?->name ?? 'Standard Plan',
+                'plan_name' => $snapshot?->plan?->name ?? 'No plan named',
                 'mrr' => $mrrRaw !== null ? '₹'.number_format($mrrRaw).' / mo' : '—',
                 'mrr_raw' => $mrrRaw,
                 'arr' => $mrrRaw !== null ? '₹'.number_format($arrRaw) : '—',
@@ -237,18 +258,17 @@ class AccountController extends Controller
                 'per_page' => $paginator->perPage(),
             ],
             /*
-             * The six headline counts, after the first paint.
+             * The six headline counts, sent with the list.
              *
-             * They are one scan of the whole book — 770 ms at 120,000 accounts,
-             * measured — and they say the same thing on page 1 as on page 400.
-             * Nobody opens this page to read them, and holding the table behind
-             * them made every navigation wait for a figure that had not moved.
+             * They are one scan of the whole book (770 ms at 120,000 accounts,
+             * measured), so a very large book would be worth caching them.
              */
-            'metrics' => Inertia::defer(fn () => $metrics(), 'metrics'),
+            'metrics' => fn () => $metrics(),
             'filters' => [
                 'search' => $request->input('search', ''),
                 'view' => $view,
                 'stage' => $request->input('stage', ''),
+                'owner_id' => $request->input('owner_id', ''),
                 'sort' => $sort,
                 'direction' => $direction,
                 'per_page' => $perPage,
@@ -493,7 +513,7 @@ class AccountController extends Controller
     protected function viewState(Request $request): array
     {
         return [
-            'view' => (string) $request->input('view', $request->input('filter', 'all')),
+            'view' => (string) $request->input('view', $request->input('filter', $request->routeIs('company.customer-success.customers.index') ? 'customers' : 'all')),
             'sort' => (string) $request->input('sort', 'name'),
             'direction' => strtolower((string) $request->input('direction', 'asc')) === 'desc' ? 'desc' : 'asc',
         ];
@@ -554,14 +574,18 @@ class AccountController extends Controller
             $query->where('css.stage', (string) $request->input('stage'));
         }
 
+        if ($request->filled('owner_id')) {
+            $query->where('organizations.assigned_user_id', (int) $request->input('owner_id'));
+        }
+
         // Customer Success work view filtering
         ['view' => $view, 'sort' => $sort, 'direction' => $direction] = $this->viewState($request);
         match ($view) {
-            'at_risk' => $query->where(function ($q) {
-                $q->whereIn('css.churn_risk', ['High', 'Critical', 'high', 'critical'])
-                    ->orWhere('css.health_score', '<', 50);
-            }),
-            'renewing_30' => $query->whereNotNull('css.days_to_expiry')
+            'at_risk' => $query->whereIn('css.churn_risk', ['High', 'Critical', 'high', 'critical']),
+            'overdue' => $query->whereRaw(CustomerStateService::CUSTOMER_SQL)->where('css.days_to_expiry', '<', 0),
+            'trials' => $query->whereRaw(CustomerStateService::TRIAL_SQL),
+            'renewing_30' => $query->whereRaw(CustomerStateService::CUSTOMER_SQL)
+                ->whereNotNull('css.days_to_expiry')
                 ->where('css.days_to_expiry', '>=', 0)
                 ->where('css.days_to_expiry', '<=', 30),
             'renewing_60' => $query->whereNotNull('css.days_to_expiry')
@@ -591,6 +615,14 @@ class AccountController extends Controller
                             ->where('css.days_to_expiry', '<', 0);
                     });
             }),
+            'customers' => $query->whereRaw(CustomerStateService::CUSTOMER_SQL),
+            'no_contract' => $query->whereRaw('NOT '.CustomerStateService::SUBSCRIBED_SQL),
+            'unowned' => $query->whereRaw(CustomerStateService::CUSTOMER_SQL)->whereNull('organizations.assigned_user_id'),
+            'no_value' => $query->whereRaw(CustomerStateService::CUSTOMER_SQL)
+                ->whereRaw('COALESCE(css.days_to_expiry, 0) >= 0')
+                ->whereNull('css.mrr'),
+            /* One lane of the Today page, so its "see all" opens the same accounts it counted. */
+            'lane_renew', 'lane_rescue', 'lane_grow', 'lane_setup' => app(CustomerStateService::class)->whereLane($query, substr($view, 5)),
             default => null,
         };
 
@@ -619,6 +651,7 @@ class AccountController extends Controller
             'churn_risk' => 'css.churn_risk',
             'renewal_probability' => 'css.renewal_probability',
             'days_to_expiry' => 'css.days_to_expiry',
+            'mrr' => 'css.mrr',
             'seat_utilization_pct' => 'css.seat_utilization_pct',
             'stage' => 'css.stage',
             'created_at' => 'organizations.created_at',
@@ -650,8 +683,8 @@ class AccountController extends Controller
     /**
      * Unified Account 360 Detail Surface.
      *
-     * URL-driven tab workspace with lightweight eager payload and Inertia deferred
-     * props for scale-safety at 120,000+ accounts.
+     * URL-driven tab workspace. Every section arrives with the page, each
+     * one bounded and wrapped in a closure for partial reloads.
      */
     public function show(Request $request, Organization $organization): Response
     {
@@ -733,7 +766,8 @@ class AccountController extends Controller
 
             $activeSubscription = [
                 'id' => $activeSubModel->id,
-                'planName' => $activeSubModel->plan?->name ?? $activeSubModel->plan_name ?? 'Standard Plan',
+                'planName' => $activeSubModel->plan?->name ?? $activeSubModel->plan_name ?? 'No plan named',
+                'planId' => $activeSubModel->company_plan_id,
                 'status' => ucwords(str_replace('_', ' ', $statusVal)),
                 'mrr' => $mrrRaw !== null ? '₹'.number_format($mrrRaw).' / mo' : '—',
                 'mrr_raw' => $mrrRaw,
@@ -794,15 +828,58 @@ class AccountController extends Controller
         ];
 
         return Inertia::render('Company/CustomerSuccess/Accounts/Show', [
+            /* Where this account stands and the one thing to do, worded as the lists word it. */
+            'standing' => fn () => app(CustomerStateService::class)->forAccount($organization->load('snapshot')),
+
+            /* From the won deal to a working clinic, and how far this one is. */
+            'journey' => fn () => app(CustomerJourneyService::class)->for($organization),
+
+            /* Days since a person last spoke to them; null when nobody ever has. */
+            'daysSinceContact' => function () use ($organization) {
+                $last = $organization->activities()->whereIn('type', ActivityType::personal())->latest()->first()?->created_at;
+
+                return $last ? (int) $last->diffInDays(now()) : null;
+            },
+
+            /* Renewals, plan changes and add-ons not yet done. */
+            'orders' => fn () => app(SubscriptionOrderService::class)->summaries(
+                SubscriptionOrder::query()->where('organization_id', $organization->id)->open()->latest('id')->limit(20)->get(),
+                $request->user(),
+            ),
+
+            'followUps' => fn () => $organization->tasks()
+                ->with('assignedUser:id,name')
+                ->where('status', TaskStatus::Pending->value)
+                ->orderByRaw('due_at IS NULL')
+                ->orderBy('due_at')
+                ->limit(20)
+                ->get()
+                ->map(fn (Task $task) => [
+                    'id' => $task->id,
+                    'title' => $task->title,
+                    'due_on' => $task->due_at?->format('d M Y'),
+                    'is_overdue' => $task->due_at !== null && $task->due_at->isPast(),
+                    'assignee' => $task->assignedUser?->name,
+                ])
+                ->values(),
+
+            /* Who an account or a follow-up can be given to: the company's own staff. */
+            'staff' => fn () => User::query()
+                ->whereIn('user_type', [UserType::CompanyUser->value, UserType::MasterAdmin->value])
+                ->orderBy('name')
+                ->limit(200)
+                ->get(['id', 'name']),
+
+            'can' => [
+                'manage' => Gate::allows('cs.accounts.manage'),
+                'update' => Gate::allows('update', $organization),
+            ],
+
             'account' => $account,
             'activeSubscription' => $activeSubscription,
             'activeTab' => $activeTab,
             'validTabs' => $validTabs,
-            'can' => [
-                'update' => $request->user() !== null && Gate::forUser($request->user())->allows('update', $organization),
-            ],
-
-            // Deferred sections (loaded independently and bounded)
+            // Detail sections, each bounded
             /*
              * The score, and why the risk beside it reads the way it does.
              *
@@ -825,7 +902,7 @@ class AccountController extends Controller
              * nightly projection counted, said as sentences with somewhere to
              * click.
              */
-            'attention' => Inertia::defer(function () use ($organization) {
+            'attention' => function () use ($organization) {
                 $snapshot = $organization->snapshot;
                 $items = [];
 
@@ -887,6 +964,11 @@ class AccountController extends Controller
                  * actually counted.
                  */
                 foreach ($snapshot?->churn_reasons ?? [] as $reason) {
+                    /* Already the first line, with the number of days and the way to renew. */
+                    if ($reason === 'Subscription has lapsed' && ($snapshot->days_to_expiry ?? 0) < 0) {
+                        continue;
+                    }
+
                     $items[] = [
                         'tone' => 'warn',
                         'title' => $reason,
@@ -907,9 +989,9 @@ class AccountController extends Controller
                 }
 
                 return $items;
-            }, 'overview'),
+            },
 
-            'healthData' => Inertia::defer(function () use ($organization) {
+            'healthData' => function () use ($organization) {
                 $snapshot = $organization->snapshot;
 
                 return $this->healthService->calculateHealthScore($organization) + [
@@ -918,7 +1000,7 @@ class AccountController extends Controller
                     'health_overridden' => $organization->health_score_overridden_at !== null,
                     'overridden_by' => $organization->metricsOverriddenBy?->name,
                 ];
-            }, 'overview'),
+            },
 
             /*
              * The onboarding record *and* the sequence it is being measured
@@ -930,7 +1012,7 @@ class AccountController extends Controller
              * alike — was handed the same five. They now come from the template
              * this account resolved to when its onboarding started.
              */
-            'onboarding' => Inertia::defer(function () use ($organization) {
+            'onboarding' => function () use ($organization) {
                 $progress = $organization->onboardingProgress;
 
                 $template = $progress?->template
@@ -961,9 +1043,9 @@ class AccountController extends Controller
                         : ($progress?->completed_steps ?? []),
                     'required_steps_complete' => $progress?->hasCompletedRequiredSteps() ?? false,
                 ];
-            }, 'setup'),
+            },
 
-            'primaryAdmin' => Inertia::defer(function () use ($organization) {
+            'primaryAdmin' => function () use ($organization) {
                 $primaryAdmin = $this->primaryAdminFor($organization);
 
                 return $primaryAdmin ? [
@@ -973,9 +1055,9 @@ class AccountController extends Controller
                     'user_type' => $primaryAdmin->user_type?->value ?? (string) $primaryAdmin->user_type,
                     'email_verified_at' => $primaryAdmin->email_verified_at?->toISOString(),
                 ] : null;
-            }, 'people'),
+            },
 
-            'subscriptions' => Inertia::defer(function () use ($organization) {
+            'subscriptions' => function () use ($organization) {
                 return $organization->subscriptions()->with(['plan', 'organization.assignedUser'])->get()->map(function ($sub) {
                     $dto = $this->subscriptionService->transform($sub);
                     if ($sub->mrr !== null) {
@@ -989,9 +1071,9 @@ class AccountController extends Controller
 
                     return $dto;
                 })->values();
-            }, 'contract'),
+            },
 
-            'entitlements' => Inertia::defer(fn () => $this->entitlementService->forOrganization($organization), 'contract'),
+            'entitlements' => fn () => $this->entitlementService->forOrganization($organization),
 
             /*
              * The plan catalogue, so the contract can be changed here.
@@ -1001,7 +1083,7 @@ class AccountController extends Controller
              * They are contract verbs, and they belong on the tab that shows
              * the contract.
              */
-            'plans' => Inertia::defer(function () use ($organization) {
+            'plans' => function () use ($organization) {
                 $specialty = app(PlanSpecialty::class);
                 $current = CompanySubscription::query()->where('organization_id', $organization->id)->latest('id')->first()?->plan;
 
@@ -1009,17 +1091,20 @@ class AccountController extends Controller
                 return CompanyPlan::query()
                     ->with('features:id,key')
                     ->orderBy('name')
-                    ->get(['id', 'name'])
+                    ->get(['id', 'name', 'price', 'billing_period', 'is_active', 'max_users', 'max_doctors', 'max_branches'])
                     ->filter(fn (CompanyPlan $plan) => $specialty->fitsPlan($plan, $current))
                     ->map(fn (CompanyPlan $plan) => [
                         'id' => $plan->id,
                         'name' => $plan->name.($specialty->label($plan) ? ' · '.$specialty->label($plan) : ''),
+                        'monthly' => app(MrrService::class)->monthlyValueOf($plan),
+                        'for_sale' => (bool) $plan->is_active,
+                        'limits' => "{$plan->max_users} users · {$plan->max_doctors} doctors · {$plan->max_branches} branches",
                     ])
                     ->values();
-            }, 'contract'),
+            },
 
             /* What may be attached to a contract: the add-ons currently for sale. */
-            'addonCatalogue' => Inertia::defer(fn () => CompanyPackageAddon::query()
+            'addonCatalogue' => fn () => CompanyPackageAddon::query()
                 ->where('is_active', true)
                 ->orderBy('sort_order')
                 ->orderBy('name')
@@ -1033,11 +1118,11 @@ class AccountController extends Controller
                         : null,
                     'single' => ! $addon->entitlement || str_starts_with($addon->entitlement, 'module:'),
                 ])
-                ->values(), 'contract'),
+                ->values(),
 
-            'expansionData' => Inertia::defer(fn () => $this->expansionService->calculateExpansionRadar($organization), 'contract'),
+            'expansionData' => fn () => $this->expansionService->calculateExpansionRadar($organization),
 
-            'contacts' => Inertia::defer(fn () => $organization->contacts()->get()->map(fn ($c) => [
+            'contacts' => fn () => $organization->contacts()->get()->map(fn ($c) => [
                 'id' => $c->id,
                 'name' => $c->name,
                 'email' => $c->email,
@@ -1046,9 +1131,9 @@ class AccountController extends Controller
                 'role' => $c->role?->value ?? (string) $c->role,
                 'is_primary' => (bool) $c->is_primary,
                 'decision_power' => $c->decision_power?->value ?? (string) $c->decision_power,
-            ])->values(), 'people'),
+            ])->values(),
 
-            'clinics' => Inertia::defer(fn () => $organization->clinics()->with('branches')->get()->map(fn ($clinic) => [
+            'clinics' => fn () => $organization->clinics()->with('branches')->get()->map(fn ($clinic) => [
                 'id' => $clinic->id,
                 'name' => $clinic->name,
                 'slug' => $clinic->slug,
@@ -1065,9 +1150,9 @@ class AccountController extends Controller
                     'email' => $b->email,
                     'chairs' => $b->chairs ?? 1,
                 ])->values(),
-            ])->values(), 'setup'),
+            ])->values(),
 
-            'branches' => Inertia::defer(fn () => $organization->branches()->with('clinic')->get()->map(fn ($b) => [
+            'branches' => fn () => $organization->branches()->with('clinic')->get()->map(fn ($b) => [
                 'id' => $b->id,
                 'name' => $b->name,
                 'clinic_name' => $b->clinic?->name ?? 'Main Clinic',
@@ -1077,17 +1162,17 @@ class AccountController extends Controller
                 'state' => $b->state,
                 'phone' => $b->phone,
                 'email' => $b->email,
-            ])->values(), 'setup'),
+            ])->values(),
 
-            'eligibleOwners' => Inertia::defer(fn () => User::query()
+            'eligibleOwners' => fn () => User::query()
                 ->where('organization_id', $organization->id)
                 ->where('user_type', UserType::ClinicUser)
                 ->orderBy('name')
                 ->get(['id', 'name', 'email'])
                 ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email])
-                ->values(), 'setup'),
+                ->values(),
 
-            'commercialDocuments' => Inertia::defer(fn () => CommercialDocument::query()
+            'commercialDocuments' => fn () => CommercialDocument::query()
                 ->whereHas('lead', fn ($q) => $q->where('customer_organization_id', $organization->id))
                 ->latest('id')
                 ->limit(50)
@@ -1100,9 +1185,9 @@ class AccountController extends Controller
                     'total_amount' => (float) $d->grand_total,
                     'created_at' => $d->created_at?->format('d M Y'),
                 ])
-                ->values(), 'records'),
+                ->values(),
 
-            'quotations' => Inertia::defer(fn () => CompanyQuotation::query()
+            'quotations' => fn () => CompanyQuotation::query()
                 ->whereHas('lead', fn ($q) => $q->where('customer_organization_id', $organization->id))
                 ->latest('id')
                 ->limit(50)
@@ -1114,9 +1199,9 @@ class AccountController extends Controller
                     'total_amount' => (float) $q->grand_total,
                     'created_at' => $q->created_at?->format('d M Y'),
                 ])
-                ->values(), 'records'),
+                ->values(),
 
-            'invoices' => Inertia::defer(fn () => CommercialInvoice::query()
+            'invoices' => fn () => CommercialInvoice::query()
                 ->whereIn('company_quotation_id', CompanyQuotation::query()
                     ->whereHas('lead', fn ($q) => $q->where('customer_organization_id', $organization->id))
                     ->select('id'))
@@ -1131,9 +1216,9 @@ class AccountController extends Controller
                     'issued_at' => $i->issued_at?->format('d M Y'),
                     'paid_at' => $i->paid_at?->format('d M Y'),
                 ])
-                ->values(), 'records'),
+                ->values(),
 
-            'attachedFiles' => Inertia::defer(function () use ($organization) {
+            'attachedFiles' => function () use ($organization) {
                 $leadIds = $organization->wonFromLeads()->pluck('id')->all();
 
                 return CrmDocument::with('uploader')
@@ -1148,9 +1233,9 @@ class AccountController extends Controller
                     ->latest()
                     ->limit(50)
                     ->get();
-            }, 'records'),
+            },
 
-            'activities' => Inertia::defer(fn () => $organization->activities()->with('user')->latest('id')->limit(50)->get()->map(fn ($a) => [
+            'activities' => fn () => $organization->activities()->with('user')->latest('id')->limit(50)->get()->map(fn ($a) => [
                 'id' => $a->id,
                 'type' => $a->type?->value ?? (string) $a->type,
                 'description' => $a->description,
@@ -1159,16 +1244,16 @@ class AccountController extends Controller
                     'id' => $a->user->id,
                     'name' => $a->user->name,
                 ] : null,
-            ])->values(), 'overview'),
+            ])->values(),
 
-            'tasks' => Inertia::defer(fn () => $organization->tasks()->with('assignedUser')->latest('id')->limit(50)->get()->map(fn ($t) => [
+            'tasks' => fn () => $organization->tasks()->with('assignedUser')->latest('id')->limit(50)->get()->map(fn ($t) => [
                 'id' => $t->id,
                 'title' => $t->title,
                 'description' => $t->description,
                 'status' => $t->status?->value ?? (string) $t->status,
                 'priority' => $t->priority?->value ?? (string) $t->priority,
                 'due_at' => $t->due_at?->toISOString(),
-            ])->values(), 'overview'),
+            ])->values(),
 
             /*
              * This customer's support tickets.
@@ -1182,7 +1267,7 @@ class AccountController extends Controller
              * Read-only. Raising and working a ticket stays in Support; this is
              * the account's view of it.
              */
-            'supportTickets' => Inertia::defer(fn () => CompanySupportTicket::query()
+            'supportTickets' => fn () => CompanySupportTicket::query()
                 ->where('organization_id', $organization->id)
                 ->with('assignee:id,employee_code')
                 ->latest('id')
@@ -1201,23 +1286,24 @@ class AccountController extends Controller
                     /* The model already knows; this page does not re-derive it. */
                     'breaching_sla' => $ticket->breachedResolution() === true,
                 ])
-                ->values(), 'records'),
+                ->values(),
 
-            'license' => Inertia::defer(function () use ($organization) {
+            'license' => function () use ($organization) {
                 $license = $organization->license()->with('enabledModules')->first();
 
+                /* The licence as the table holds it: a plan, caps, a status and an end date. */
                 return $license ? [
                     'id' => $license->id,
-                    'license_key' => $license->license_key,
-                    'license_type' => $license->license_type,
+                    'plan_name' => $license->plan_name,
+                    'status' => (string) $license->status,
                     'max_users' => $license->max_users,
-                    'max_doctors' => $license->max_doctors,
                     'max_branches' => $license->max_branches,
-                    'is_active' => (bool) $license->is_active,
-                    'expires_at' => $license->expires_at?->toISOString(),
-                    'enabled_modules' => $license->enabledModules->pluck('module_name'),
+                    'storage_gb' => $license->storage_limit_mb ? (int) round($license->storage_limit_mb / 1024) : null,
+                    'is_active' => $license->status === 'active' && ($license->expires_at === null || $license->expires_at->isFuture()),
+                    'expires_at' => $license->expires_at?->format('d M Y'),
+                    'enabled_modules' => $license->enabledModules->where('is_enabled', true)->pluck('module_name')->values(),
                 ] : null;
-            }, 'contract'),
+            },
         ]);
     }
 
@@ -1307,7 +1393,8 @@ class AccountController extends Controller
         if ($notes !== [] || $request->hasAny(['renewal_probability', 'expansion_opportunity'])) {
             $organization->activities()->create([
                 'user_id' => $actor?->id,
-                'type' => ActivityType::Note,
+                /* What somebody wrote about the customer is a note; changing figures alone is not contact. */
+                'type' => $request->filled('notes') ? ActivityType::Note : ActivityType::RecordUpdated,
                 'description' => 'Account health metrics updated'
                     .($notes !== [] ? ': '.implode(', ', $notes) : '.')
                     .($request->notes ? "\nNotes: ".$request->notes : ''),

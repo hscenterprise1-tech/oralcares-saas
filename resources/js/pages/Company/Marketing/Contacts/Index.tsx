@@ -39,7 +39,7 @@ import type {
 import { lifecycleOf, batchLabel } from './lifecycle';
 import { ContactsWorkspaceHead } from './ContactsWorkspace';
 import type { ContactWorkspaceCounts } from './ContactsTabs';
-import { FiltersToggle, FiltersPanel, activeChips } from './ContactFilters';
+import { FiltersToggle, FiltersPanel, activeChips, INTEREST_STAGES } from './ContactFilters';
 import { ContactFormModal } from './Partials/ContactFormModal';
 import { ContactImportModal } from './Partials/ContactImportModal';
 import { SaveAsSegmentButton } from './Partials/SaveAsSegmentModal';
@@ -80,6 +80,7 @@ interface IndexProps {
     city: string;
     area: string;
     status: string;
+    interest?: string;
     import_batch: string;
     organization: string;
     imported_from: string;
@@ -256,7 +257,7 @@ export default function ContactsIndex({
   /** Drop every filter but keep the search term — they are different intents. */
   const clearAll = () =>
     apply({
-      state: 'all', city: 'all', area: 'all', status: 'all',
+      state: 'all', city: 'all', area: 'all', status: 'all', interest: 'all',
       import_batch: 'all', tags: 'all', organization: '',
       imported_from: '', imported_to: '',
     });
@@ -312,7 +313,16 @@ export default function ContactsIndex({
           <CrmAvatar name={contact.name} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{contact.name}</p>
-            <p className="truncate text-[11.5px] text-ovs-crm-text-muted">{contact.organization || 'No organisation'}</p>
+            {/*
+              * The organisation, unless it is the name already — a clinic saved under its own
+              * name would otherwise read the same twice. What else is known fills the line.
+              */}
+            <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
+              {contact.organization && contact.organization.trim().toLowerCase() !== contact.name.trim().toLowerCase()
+                ? contact.organization
+                : [contact.contact_type, contact.designation, contact.city].filter(Boolean).join(' · ') ||
+                  (contact.organization ? 'Details not added yet' : 'No organisation')}
+            </p>
           </div>
         </div>
       ),
@@ -390,6 +400,20 @@ export default function ContactsIndex({
           {contact.last_campaign_at ? shortDate(contact.last_campaign_at, timezone) : 'Never'}
         </span>
       ),
+    },
+    {
+      key: 'interest',
+      header: 'Interest',
+      width: '132px',
+      cell: (contact) => {
+        const stage = INTEREST_STAGES.find((s) => s.key === contact.interest_status);
+
+        return !stage || stage.key === 'new' ? (
+          <span className="text-[12px] text-ovs-crm-text-muted">—</span>
+        ) : (
+          <CrmStatusPill tone={stage.key === 'not_interested' ? 'bad' : stage.key === 'contacted' ? 'neutral' : 'good'}>{stage.label}</CrmStatusPill>
+        );
+      },
     },
     {
       key: 'status',
@@ -491,7 +515,7 @@ export default function ContactsIndex({
                 type="search"
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Name, organisation, phone, city or area"
+                placeholder="Name, phone or city"
                 aria-label="Search contacts"
                 className="w-full pl-9 sm:w-72"
               />

@@ -278,7 +278,7 @@ it('sends the command centre exactly what it renders and nothing it does not', f
              * and weighted forecast, and the computation had been sitting
              * tested and unsurfaced since the reporting work.
              */
-            ->loadDeferredProps(['pipeline'], fn ($reload) => $reload
+            ->tap(fn ($reload) => $reload
                 ->has('pipeline.biggest_drop')
                 ->has('top_deals')
                 ->has('forecast')
@@ -289,7 +289,7 @@ it('sends the command centre exactly what it renders and nothing it does not', f
              * which already carries it. What the people group defers now is the
              * pair of things a manager acts on: who is behind, and on what.
              */
-            ->loadDeferredProps(['people'], fn ($reload) => $reload
+            ->tap(fn ($reload) => $reload
                 ->has('rep_triage')
                 ->has('stalled')
                 ->missing('movement')
@@ -317,6 +317,6 @@ it('caps the top opportunities at four', function () {
     $this->actingAs($this->manager)
         ->get('/company/crm/overview')
         ->assertInertia(fn ($page) => $page
-            ->loadDeferredProps(['pipeline'], fn ($reload) => $reload->has('top_deals', 4))
+            ->tap(fn ($reload) => $reload->has('top_deals', 4))
         );
 });

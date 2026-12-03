@@ -2,6 +2,7 @@
 
 use App\BillingCycle;
 use App\LeadStatus;
+use App\Models\CompanyPlan;
 use App\Models\CompanyQuotation;
 use App\Models\Lead;
 use App\Models\Organization;
@@ -51,8 +52,7 @@ it('creates a quotation at the chosen billing tenure and defaults to monthly', f
 
     $this->actingAs($this->admin)
         ->post(route('company.crm.leads.create-quotation', $lead), [
-            'billing_cycle' => 'quarterly',
-            'amount' => 12000,
+            'company_plan_id' => CompanyPlan::factory()->create(['price' => 12000, 'billing_period' => 'quarterly'])->id,
         ])
         ->assertSessionHasNoErrors();
 
@@ -66,7 +66,7 @@ it('creates a quotation at the chosen billing tenure and defaults to monthly', f
     $default = Lead::factory()->create(['organization_id' => $this->org->id]);
 
     $this->actingAs($this->admin)->post(route('company.crm.leads.create-quotation', $default), [
-        'amount' => 5000,
+        'company_plan_id' => CompanyPlan::factory()->create(['price' => 5000, 'billing_period' => 'monthly'])->id,
     ]);
 
     expect(CompanyQuotation::where('lead_id', $default->id)->firstOrFail()->billing_cycle)
@@ -81,8 +81,7 @@ it('revising a quotation supersedes the predecessor and creates v2', function ()
     $lead = Lead::factory()->create(['organization_id' => $this->org->id]);
 
     $this->actingAs($this->admin)->post(route('company.crm.leads.create-quotation', $lead), [
-        'billing_cycle' => 'monthly',
-        'amount' => 4000,
+        'company_plan_id' => CompanyPlan::factory()->create(['price' => 4000, 'billing_period' => 'monthly'])->id,
     ]);
 
     $v1 = CompanyQuotation::where('lead_id', $lead->id)->firstOrFail();
@@ -92,13 +91,7 @@ it('revising a quotation supersedes the predecessor and creates v2', function ()
 
     $this->actingAs($this->admin)
         ->post(route('company.crm.quotations.revise', $v1), [
-            'billing_cycle' => 'annual',
-            'items' => [[
-                'title' => 'Enterprise Plan — Annual',
-                'quantity' => 1,
-                'unit_price' => 45000,
-                'discount' => 0,
-            ]],
+            'company_plan_id' => CompanyPlan::factory()->create(['price' => 45000, 'billing_period' => 'yearly'])->id,
         ])
         ->assertSessionHasNoErrors();
 

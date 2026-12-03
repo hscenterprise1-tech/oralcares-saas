@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\DepartmentStatus;
 use App\Models\CompanyDepartment;
 use App\Models\CompanyTeam;
+use App\Models\Organization;
+use App\OrganizationRole;
 use App\TeamStatus;
 use Illuminate\Database\Seeder;
 
@@ -15,6 +17,16 @@ class CompanyOrganizationSeeder extends Seeder
      */
     public function run(): void
     {
+        /*
+         * The company's own organization. It is the seller on every quotation and
+         * invoice, and the row the Settings profile is saved onto, so a fresh
+         * install without it cannot save a profile at all. Only created when
+         * missing, and left empty: the owner fills in the details.
+         */
+        if (Organization::provider() === null) {
+            Organization::query()->forceCreate(['name' => 'OralCares', 'role' => OrganizationRole::Provider, 'type' => 'other']);
+        }
+
         $departments = [
             [
                 'name' => 'Sales',

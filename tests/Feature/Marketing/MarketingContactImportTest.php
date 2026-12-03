@@ -23,7 +23,84 @@ test('user can download CSV import template', function () {
     $response->assertOk()
         ->assertHeader('content-type', 'text/csv; charset=UTF-8');
 
-    expect($response->streamedContent())->toContain('name,phone,organization,state,city,area,tags');
+    expect($response->streamedContent())->toContain('name,phone,organization,email,designation,type,website,address,area,city,state,pincode,source,notes,tags');
+});
+
+/** A one-sheet xlsx where blank cells are simply absent, exactly as Excel writes them. */
+function marketingXlsx(array $rows): UploadedFile
+{
+    $letters = range('A', 'Z');
+    $strings = [];
+    $sheet = '';
+
+    foreach ($rows as $r => $cells) {
+        $sheet .= '<row r="'.($r + 1).'">';
+        foreach ($cells as $c => $value) {
+            if ($value === null) {
+                continue;
+            }
+            $strings[] = $value;
+            $sheet .= '<c r="'.$letters[$c].($r + 1).'" t="s"><v>'.(count($strings) - 1).'</v></c>';
+        }
+        $sheet .= '</row>';
+    }
+
+    $shared = '<?xml version="1.0"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        .implode('', array_map(fn ($s) => '<si><r><t>'.htmlspecialchars($s).'</t></r></si>', $strings)).'</sst>';
+    $worksheet = '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'.$sheet.'</sheetData></worksheet>';
+
+    $path = tempnam(sys_get_temp_dir(), 'xlsx');
+    $zip = new ZipArchive;
+    $zip->open($path, ZipArchive::OVERWRITE);
+    $zip->addFromString('xl/sharedStrings.xml', $shared);
+    $zip->addFromString('xl/worksheets/sheet1.xml', $worksheet);
+    $zip->close();
+
+    return new UploadedFile($path, 'clinics.xlsx', null, null, true);
+}
+
+test('an xlsx with blank cells keeps every value in its own column', function () {
+    $file = marketingXlsx([
+        ['name', 'phone', 'organization', 'email', 'city'],
+        ['Rahul', '919876543210', 'Patel Dental', null, 'Vadodara'],
+    ]);
+
+    $response = $this->actingAs($this->user)->postJson(route('company.marketing.contacts.import.preview'), ['file' => $file]);
+
+    $response->assertOk()->assertJsonPath('rows.0.city', 'Vadodara')->assertJsonPath('rows.0.email', '');
+});
+
+test('a clinic list with only an organization and a number imports under the organization name', function () {
+    $csv = "clinic name,mobile no,email,pincode,remarks\n"
+        ."Shah Physio Care,919825012345,shah@care.in,380009,Wants a demo\n";
+
+    $preview = $this->actingAs($this->user)->postJson(route('company.marketing.contacts.import.preview'), [
+        'file' => UploadedFile::fake()->createWithContent('list.csv', $csv),
+    ]);
+
+    $preview->assertOk()->assertJsonPath('valid_rows', 1)->assertJsonPath('rows.0.name', 'Shah Physio Care');
+
+    $this->actingAs($this->user)->postJson(route('company.marketing.contacts.import.process'), [
+        'rows' => $preview->json('rows'),
+        'batch_name' => 'Gujarat clinics',
+        'consent_confirmed' => true,
+    ])->assertOk();
+
+    $contact = MarketingContact::where('normalized_phone', '919825012345')->first() ?? MarketingContact::first();
+
+    expect($contact->name)->toBe('Shah Physio Care')
+        ->and($contact->email)->toBe('shah@care.in')
+        ->and($contact->pincode)->toBe('380009')
+        ->and($contact->notes)->toBe('Wants a demo')
+        ->and($contact->source)->toBe('Import: Gujarat clinics');
+});
+
+test('a file with no phone column is refused instead of reading the name column as a phone', function () {
+    $csv = "name,organization\nRahul,Patel Dental\n";
+
+    $this->actingAs($this->user)->postJson(route('company.marketing.contacts.import.preview'), [
+        'file' => UploadedFile::fake()->createWithContent('nophone.csv', $csv),
+    ])->assertOk()->assertJsonPath('valid_rows', 0)->assertJsonPath('invalid_rows', 1);
 });
 
 test('user can upload and preview CSV import file with validation and duplicate breakdown', function () {

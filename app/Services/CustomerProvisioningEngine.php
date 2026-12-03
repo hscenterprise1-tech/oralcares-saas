@@ -29,6 +29,7 @@ use App\OrganizationRole;
 use App\OrganizationType;
 use App\QuotationStatus;
 use App\Services\CustomerSuccess\AccountSnapshotService;
+use App\Services\CustomerSuccess\CustomerRecordCompleter;
 use App\Services\Finance\MrrService;
 use App\Services\Provisioning\AdminHandoverService;
 use App\Services\Provisioning\ClinicOperationsProvisioner;
@@ -121,6 +122,7 @@ class CustomerProvisioningEngine
                      */
                     $this->closeSalesTasks($existingOrg);
 
+                    app(CustomerRecordCompleter::class)->complete($existingOrg);
                     app(AccountSnapshotService::class)->refreshIfCustomer($existingOrg);
                 }
 
@@ -258,7 +260,7 @@ class CustomerProvisioningEngine
                 // The staff sub-cap: null on the plan means none, so it stays null here; 0 is kept.
                 'max_staff' => $purchasedPlan?->max_staff,
                 'storage_limit_gb' => $purchasedPlan?->storage_limit_gb,
-                'mrr' => app(MrrService::class)->snapshotValueFor($purchasedPlan),
+                'mrr' => app(MrrService::class)->snapshotValueFor($purchasedPlan, $intent->isTrial() ? null : $approvedQuotation),
             ], fn ($value) => $value !== null);
 
             $subscription = CompanySubscription::create(array_merge([
@@ -442,6 +444,8 @@ class CustomerProvisioningEngine
             return $org;
         });
 
+        /* An owner and a price from the first moment, so no customer arrives with a gap. */
+        app(CustomerRecordCompleter::class)->complete($org);
         app(AccountSnapshotService::class)->refreshIfCustomer($org);
 
         return $org;
@@ -640,12 +644,19 @@ class CustomerProvisioningEngine
         if ($subscription->trial_ends_at || $subscription->grace_ends_at) {
             $newEnd = now()->addYear();
 
-            $subscription->update([
+            /* The trial ran at the plan's list price; the paid term runs at what was sold. */
+            $sold = CompanyQuotation::where('lead_id', $lead->id)
+                ->where('status', QuotationStatus::Approved)
+                ->latest()
+                ->first();
+            $soldMrr = $sold ? app(MrrService::class)->snapshotValueFor(null, $sold) : null;
+
+            $subscription->update(array_merge([
                 'status' => SubscriptionStatus::Active,
                 'trial_ends_at' => null,
                 'grace_ends_at' => null,
                 'ends_at' => $newEnd,
-            ]);
+            ], $soldMrr !== null && $soldMrr > 0 ? ['mrr' => $soldMrr] : []));
 
             if ($license) {
                 $license->update([

@@ -20,4 +20,15 @@ enum ActivityType: string
     case RecordCreated = 'record_created';
     case RecordUpdated = 'record_updated';
     case RecordDeleted = 'record_deleted';
+
+    /**
+     * The kinds of entry that mean a person was in touch with the customer, or
+     * wrote something down about them. The system's own entries are not.
+     *
+     * @return list<self>
+     */
+    public static function personal(): array
+    {
+        return [self::Call, self::WhatsApp, self::Email, self::Meeting, self::Demo, self::FollowUp, self::Note];
+    }
 }

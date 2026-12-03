@@ -23,7 +23,7 @@ import { BookmarkPlus } from 'lucide-react';
 
 const SEGMENT_RULE_KEYS = [
   'state', 'city', 'area', 'organization', 'tags',
-  'import_batch', 'imported_from', 'imported_to', 'status',
+  'import_batch', 'imported_from', 'imported_to', 'status', 'interest',
 ] as const;
 
 export function SaveAsSegmentButton({

@@ -2,9 +2,12 @@
 
 namespace App\Services\Finance;
 
+use App\BillingCycle;
 use App\Models\CompanyPlan;
+use App\Models\CompanyQuotation;
 use App\Models\CompanySubscription;
 use App\Models\MrrSnapshot;
+use App\QuotationStatus;
 use App\SubscriptionStatus;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -55,8 +58,21 @@ class MrrService
      *
      * Called at creation time only. Nothing recalculates it afterwards.
      */
-    public function snapshotValueFor(?CompanyPlan $plan): ?float
+    public function snapshotValueFor(?CompanyPlan $plan, ?CompanyQuotation $soldOn = null): ?float
     {
+        /*
+         * What the customer actually agreed to pay, before tax, spread over the
+         * months it covers — not the plan's list price. A discounted, add-on or
+         * fully custom sale otherwise reported the wrong revenue from day one.
+         */
+        if ($soldOn !== null && $soldOn->status === QuotationStatus::Approved && (float) $soldOn->taxable_amount > 0) {
+            $cycle = $soldOn->billing_cycle instanceof BillingCycle
+                ? $soldOn->billing_cycle
+                : BillingCycle::tryFrom((string) $soldOn->billing_cycle) ?? BillingCycle::Monthly;
+
+            return round((float) $soldOn->taxable_amount / $cycle->months(), 2);
+        }
+
         return $this->monthlyValueOf($plan);
     }
 

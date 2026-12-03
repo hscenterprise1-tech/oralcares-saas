@@ -5,6 +5,7 @@ namespace App\Services\Marketing;
 use App\Jobs\StoreWhatsAppMediaJob;
 use App\Models\MarketingWhatsAppAccount;
 use App\Models\MarketingWhatsAppMessage;
+use App\Models\MarketingWhatsAppTemplate;
 use Illuminate\Http\UploadedFile;
 
 class WhatsAppMessageService
@@ -134,7 +135,23 @@ class WhatsAppMessageService
 
         $renderedBody = collect($components)
             ->firstWhere('type', 'body')['parameters'] ?? [];
-        $bodyPreview = collect($renderedBody)->pluck('text')->implode(' · ') ?: "Template: {$templateName}";
+        $parameters = collect($renderedBody)->pluck('text')->values()->all();
+
+        /*
+         * What the customer actually read, not the list of values that filled it.
+         * The log is only useful if "what did we send them" is answered in the
+         * words they received, so the approved template's text is put together
+         * with this contact's values.
+         */
+        $template = MarketingWhatsAppTemplate::query()
+            ->where('whatsapp_account_id', $account->id)
+            ->where('name', $templateName)
+            ->where('language', $language)
+            ->first();
+
+        $bodyPreview = $template?->body
+            ? preg_replace_callback('/\{\{\s*(\d+)\s*\}\}/', fn ($m) => $parameters[(int) $m[1] - 1] ?? $m[0], $template->body)
+            : (implode(' · ', $parameters) ?: "Template: {$templateName}");
 
         $message = MarketingWhatsAppMessage::create([
             'organization_id' => $account->organization_id,
@@ -144,6 +161,7 @@ class WhatsAppMessageService
             'provider_message_id' => $result['provider_message_id'],
             'direction' => 'outbound',
             'message_type' => 'template',
+            'template_name' => $templateName,
             'body' => $bodyPreview,
             'status' => 'sent',
             'sent_at' => now(),
@@ -157,6 +175,8 @@ class WhatsAppMessageService
             'last_message_at' => now(),
             'last_outbound_at' => now(),
         ]);
+
+        app(MarketingInterestService::class)->markContacted($conversation->contact);
 
         return [
             'success' => true,

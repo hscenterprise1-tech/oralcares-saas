@@ -49,7 +49,7 @@ const Table = React.forwardRef<HTMLTableElement, TableProps>(
       <div
         className={cn(
           'relative w-full overflow-x-auto',
-          seamless ? 'border-0 bg-transparent shadow-none' : 'rounded-[18px] bg-white shadow-ovs-crmPanel',
+          seamless ? 'border-0 bg-transparent shadow-none' : 'rounded-[26px] bg-white shadow-ovs-crmPanel',
           containerClassName
         )}
         style={{
@@ -97,7 +97,7 @@ const TableHeader = React.forwardRef<HTMLTableSectionElement, TableHeaderProps>(
       <thead
         ref={ref}
         className={cn(
-          'select-none border-b border-ovs-crm-border bg-ovs-crm-surface-inset',
+          'crm-table-head select-none border-b border-ovs-crm-border [&_th]:font-semibold [&_th]:text-inherit',
           isSticky && 'sticky top-0 z-10 backdrop-blur-sm',
           className
         )}
@@ -151,7 +151,8 @@ const TableRow = React.forwardRef<HTMLTableRowElement, TableRowProps>(
         className={cn(
           'transition-colors duration-150',
           rowHeights[density],
-          isClickable && 'group cursor-pointer select-none hover:bg-ovs-crm-surface-inset',
+          '[&>td:first-child]:bg-[linear-gradient(90deg,color-mix(in_srgb,var(--crm-accent,#4F7DF3)_8%,transparent),transparent)]',
+          isClickable && 'group crm-row-hover cursor-pointer select-none',
           isSelected && 'bg-ovs-crm-surface-inset font-medium',
           className
         )}

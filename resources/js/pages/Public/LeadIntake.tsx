@@ -36,7 +36,10 @@ export default function LeadIntake() {
     contact_name: '',
     phone: '',
     email: '',
+    address: '',
     city: '',
+    state: '',
+    postal_code: '',
     healthcare_specialty: '',
     message: '',
     /** The campaign link that brought the visitor, if any; the server checks it. */
@@ -172,6 +175,43 @@ export default function LeadIntake() {
                 className={inputClass}
               />
             </Field>
+
+            <Field label="State" error={form.errors.state} hint="Optional">
+              <input
+                type="text"
+                value={form.data.state}
+                onChange={(e) => form.setData('state', e.target.value)}
+                placeholder="Gujarat"
+                autoComplete="address-level1"
+                className={inputClass}
+              />
+            </Field>
+
+            <Field label="Pincode" error={form.errors.postal_code} hint="Optional">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={form.data.postal_code}
+                onChange={(e) => form.setData('postal_code', e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="380015"
+                autoComplete="postal-code"
+                className={inputClass}
+              />
+            </Field>
+
+            <div className="sm:col-span-2">
+              <Field label="Clinic address" error={form.errors.address} hint="Optional — it lets us plan a demo at your clinic">
+                <input
+                  type="text"
+                  value={form.data.address}
+                  onChange={(e) => form.setData('address', e.target.value)}
+                  placeholder="Street, building, locality"
+                  autoComplete="street-address"
+                  className={inputClass}
+                />
+              </Field>
+            </div>
           </div>
 
           <Field

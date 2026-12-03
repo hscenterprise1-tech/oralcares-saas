@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use App\Events\ClinicSetupChanged;
 use App\Events\OnboardingSessionCompleted;
 use App\Events\OnboardingSessionStarted;
 use App\Models\Clinic;
@@ -21,6 +22,20 @@ use App\Services\Security\SecurityAudit;
 class TrackOwnerOnboarding
 {
     public function __construct(protected OwnerInvitationService $invitations, protected SecurityAudit $audit) {}
+
+    /**
+     * Brings Customer Success up to date as soon as the clinic moves. The
+     * clinic's own save has already committed, so a problem here is reported
+     * and never shown to them.
+     */
+    public function handleSetupChanged(ClinicSetupChanged $event): void
+    {
+        rescue(function () use ($event) {
+            $organization = Clinic::withoutGlobalScopes()->find($event->clinicId)?->organization;
+
+            app(AccountSnapshotService::class)->refreshIfCustomer($organization);
+        });
+    }
 
     public function handleStarted(OnboardingSessionStarted $event): void
     {

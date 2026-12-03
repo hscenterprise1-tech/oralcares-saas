@@ -32,9 +32,10 @@ class SalesTargetService
      * One row per rep in the organisation who has a target or any deal activity.
      *
      * @param  list<int>|null  $onlyUserIds  Limit to these reps (a rep sees only themselves), null for everyone.
+     * @param  list<int>  $alsoUserIds  Reps to list even with no target and no deals yet, so a new rep can be given a target.
      * @return Collection<int, array<string, mixed>>
      */
-    public function progress(int $organizationId, CarbonImmutable $month, ?array $onlyUserIds = null): Collection
+    public function progress(int $organizationId, CarbonImmutable $month, ?array $onlyUserIds = null, array $alsoUserIds = []): Collection
     {
         $end = $month->endOfMonth();
 
@@ -66,7 +67,7 @@ class SalesTargetService
             ->get()
             ->keyBy('assigned_user_id');
 
-        $userIds = $targets->keys()->merge($won->keys())->merge($open->keys())->unique()->values();
+        $userIds = $targets->keys()->merge($won->keys())->merge($open->keys())->merge($alsoUserIds)->unique()->values();
         $people = User::whereIn('id', $userIds)->get(['id', 'name', 'email'])->keyBy('id');
 
         return $userIds->map(function ($userId) use ($targets, $won, $open, $people) {
@@ -76,6 +77,8 @@ class SalesTargetService
             $weighted = (float) ($open->get($userId)->weighted ?? 0);
             $targetRevenue = $target?->target_revenue !== null ? (float) $target->target_revenue : null;
             $targetDeals = $target?->target_deals;
+
+            $incentive = $this->incentive($target, $revenue, $targetRevenue);
 
             return [
                 'user_id' => (int) $userId,
@@ -92,15 +95,101 @@ class SalesTargetService
                 /* Won so far plus what the open pipeline is expected to add. */
                 'forecast_revenue' => round($revenue + $weighted, 2),
                 'on_track' => $targetRevenue ? ($revenue + $weighted) >= $targetRevenue : null,
+                'incentive' => $incentive,
             ];
         })->sortBy('name')->values();
     }
 
-    public function set(int $organizationId, int $userId, CarbonImmutable $month, ?int $deals, ?float $revenue, ?User $actor): SalesTarget
+    /**
+     * What a rep has earned so far, and what they would earn at the target.
+     *
+     * Commission is a share of everything closed; the bonus is paid once the
+     * revenue target is reached; the accelerator is an extra share of whatever
+     * was closed above the target.
+     *
+     * @return array<string, mixed>|null Null when no incentive is set for the rep this month.
+     */
+    public function incentive(?SalesTarget $target, float $revenue, ?float $targetRevenue): ?array
     {
-        return SalesTarget::query()->updateOrCreate(
-            ['organization_id' => $organizationId, 'user_id' => $userId, 'period_month' => $month->toDateString()],
-            ['target_deals' => $deals, 'target_revenue' => $revenue, 'set_by_user_id' => $actor?->id],
+        $bonus = $target?->incentive_bonus !== null ? (float) $target->incentive_bonus : null;
+        $commission = $target?->incentive_commission_percent !== null ? (float) $target->incentive_commission_percent : null;
+        $accelerator = $target?->incentive_accelerator_percent !== null ? (float) $target->incentive_accelerator_percent : null;
+
+        if (! $bonus && ! $commission && ! $accelerator) {
+            return null;
+        }
+
+        $reached = $targetRevenue !== null && $targetRevenue > 0 && $revenue >= $targetRevenue;
+        $earn = fn (float $closed): float => round(
+            $closed * ($commission ?? 0) / 100
+            + (($targetRevenue !== null && $closed >= $targetRevenue) ? ($bonus ?? 0) : 0)
+            + ($targetRevenue !== null ? max(0, $closed - $targetRevenue) * ($accelerator ?? 0) / 100 : 0),
+            2,
         );
+
+        return [
+            'bonus' => $bonus,
+            'commission_percent' => $commission,
+            'accelerator_percent' => $accelerator,
+            'earned' => $earn($revenue),
+            'at_target' => $targetRevenue !== null ? $earn($targetRevenue) : null,
+            'target_reached' => $reached,
+            'paid_at' => $target?->incentive_paid_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @param  array{target_deals?: int|null, target_revenue?: float|null, incentive_bonus?: float|null, incentive_commission_percent?: float|null, incentive_accelerator_percent?: float|null}  $values
+     */
+    public function set(int $organizationId, int $userId, CarbonImmutable $month, array $values, ?User $actor): SalesTarget
+    {
+        $target = SalesTarget::query()->firstOrNew(
+            ['organization_id' => $organizationId, 'user_id' => $userId, 'period_month' => $month->toDateString()],
+        );
+
+        $target->fill($values + ['target_deals' => null, 'target_revenue' => null, 'incentive_bonus' => null, 'incentive_commission_percent' => null, 'incentive_accelerator_percent' => null]);
+        $target->set_by_user_id = $actor?->id;
+        /* Changing the incentive reopens it: what was paid no longer matches. */
+        if ($target->isDirty(['incentive_bonus', 'incentive_commission_percent', 'incentive_accelerator_percent', 'target_revenue'])) {
+            $target->incentive_paid_at = null;
+        }
+        $target->save();
+
+        return $target;
+    }
+
+    /**
+     * Carry last month's targets and incentives forward for reps who have none yet this month.
+     *
+     * @param  list<int>|null  $onlyUserIds
+     * @return int How many reps were given a target.
+     */
+    public function copyFromPrevious(int $organizationId, CarbonImmutable $month, ?array $onlyUserIds, ?User $actor): int
+    {
+        $previous = SalesTarget::query()
+            ->where('organization_id', $organizationId)
+            ->whereDate('period_month', $month->subMonth()->toDateString())
+            ->when($onlyUserIds !== null, fn ($q) => $q->whereIn('user_id', $onlyUserIds))
+            ->get();
+
+        $already = SalesTarget::query()
+            ->where('organization_id', $organizationId)
+            ->whereDate('period_month', $month->toDateString())
+            ->pluck('user_id')
+            ->all();
+
+        $copied = 0;
+        foreach ($previous->reject(fn ($t) => in_array($t->user_id, $already, true)) as $old) {
+            $this->set($organizationId, $old->user_id, $month, [
+                'target_deals' => $old->target_deals,
+                'target_revenue' => $old->target_revenue !== null ? (float) $old->target_revenue : null,
+                'incentive_bonus' => $old->incentive_bonus !== null ? (float) $old->incentive_bonus : null,
+                'incentive_commission_percent' => $old->incentive_commission_percent !== null ? (float) $old->incentive_commission_percent : null,
+                'incentive_accelerator_percent' => $old->incentive_accelerator_percent !== null ? (float) $old->incentive_accelerator_percent : null,
+            ], $actor);
+            $copied++;
+        }
+
+        return $copied;
     }
 }

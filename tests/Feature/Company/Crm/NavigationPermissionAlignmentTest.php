@@ -287,7 +287,7 @@ it('declares exactly the seven agreed modules, in order', function () {
         ->toBe(['home', 'crm', 'marketing', 'customers', 'finance', 'people', 'admin']);
 });
 
-it('keeps the Dashboard a single destination whose rail is every module\'s overview', function () {
+it('keeps the Dashboard a single destination, with a home rail of every module\'s overview', function () {
     $modules = companyModules();
 
     /* Notifications, Reports and Calendar are not the dashboard's. */
@@ -298,8 +298,9 @@ it('keeps the Dashboard a single destination whose rail is every module\'s overv
 });
 
 it('puts everything about a customer in the Customers module', function () {
+    /* Subscriptions and usage are columns of the customer list; provisioning is part of Setup. */
     expect(array_column(companyModules()['customers'], 'id'))
-        ->toBe(['cs-overview', 'cs-accounts', 'cs-subscriptions', 'cs-renewals', 'cs-usage', 'cs-lifecycle', 'ops-support']);
+        ->toBe(['cs-overview', 'cs-accounts', 'cs-renewals', 'cs-setup', 'ops-support']);
 });
 
 it('files Calendar under CRM and Notifications and Reports under Admin', function () {

@@ -7,10 +7,9 @@ import {
   CrmPageHead,
   CrmPageStat,
   CrmCard,
-  CrmCardIcon,
+  CrmEmpty,
   CrmSection,
-  CrmValue,
-  CrmHairlineBar,
+  CrmProgress,
   CrmRing,
   CrmButton,
   CrmSelect,
@@ -23,6 +22,7 @@ import {
   type CrmStatusTone,
 } from '@/pages/Company/design';
 import {
+  Clock,
   Download,
   Filter,
   Megaphone,
@@ -435,6 +435,8 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
       {/* ═══ Messages over time ═════════════════════════════════════════ */}
       <CrmSection
         step={0}
+        icon={Send}
+        hue="#2F6BE4"
         title="Messages over time"
         description="Sent, delivered, read and replied, by the day they were sent"
         className="mb-4"
@@ -442,20 +444,20 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
         {daily.length > 1 ? (
           <ActivityChart data={daily} />
         ) : (
-          <div className="flex flex-col items-center py-12 text-center">
-            <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-ovs-crm-surface-inset">
-              <Send className="h-5 w-5 text-ovs-crm-text-muted" aria-hidden="true" />
-            </span>
-            <p className="max-w-[44ch] text-[13px] leading-relaxed text-ovs-crm-text-muted">
-              Nothing was sent in this period. Pick a longer period above, or send a campaign — the days will fill in here.
-            </p>
-          </div>
+          <CrmEmpty
+            icon={Send}
+            hue="#2F6BE4"
+            title="Nothing sent in this period"
+            description="Pick a longer period above, or send a campaign — the days will fill in here."
+          />
         )}
       </CrmSection>
 
       {analytics.best_times && (
         <CrmSection
           step={0}
+          icon={Clock}
+          hue="#E8912D"
           title="When people read your messages"
           description="Share of delivered messages that were read, by the hour they were sent (your clock)"
           className="mb-4"
@@ -466,53 +468,37 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
 
       {/* ═══ Where people fall out ══════════════════════════════════════ */}
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <CrmCard step={0} className="lg:col-span-8">
-          <div className="mb-6 flex items-start justify-between gap-4">
-            <div>
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                The funnel · leads produced
-              </p>
-              <CrmValue value={kpis.crm_leads.value} size="hero" />
-              <p className="mt-2 text-[11.5px] text-ovs-crm-text-muted">
-                {worstDrop && worstDrop.drop_off_rate > 0
-                  ? `Most people leave at ${worstDrop.label.toLowerCase()} — ${Math.round(worstDrop.drop_off_rate)}% drop off there`
-                  : 'Not enough traffic yet to say where people leave'}
-              </p>
-            </div>
-            <CrmCardIcon icon={Filter} hue="#2F6BE4" />
-          </div>
+        <CrmSection
+          step={0}
+          className="lg:col-span-8"
+          icon={Filter}
+          hue="#7C6FE0"
+          title="The funnel"
+          description={
+            worstDrop && worstDrop.drop_off_rate > 0
+              ? `Most people leave at ${worstDrop.label.toLowerCase()} — ${Math.round(worstDrop.drop_off_rate)}% drop off there`
+              : 'Not enough traffic yet to say where people leave'
+          }
+        >
+          <p className="mb-4 text-[52px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary sm:text-[64px]">
+            {kpis.crm_leads.value}
+            <span className="ml-2 text-[17px] tracking-[-0.01em] text-ovs-crm-text-muted">leads produced</span>
+          </p>
 
-          <div className="space-y-4">
+          <div className="space-y-2">
             {funnel.stages.map((stage, index) => (
-              <div key={stage.key}>
-                <div className="mb-1.5 flex items-baseline justify-between gap-4">
-                  <span className="flex items-center gap-2 text-[12px] font-medium text-ovs-crm-text-secondary">
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: STAGE_HUES[index % STAGE_HUES.length] }}
-                      aria-hidden="true"
-                    />
-                    {stage.label}
-                    {stage.drop_off_rate > 0 && cameFromSomeone(index) && (
-                      <span className="text-[11.5px] text-ovs-crm-text-muted">
-                        {Math.round(stage.drop_off_rate)}% leave here
-                      </span>
-                    )}
-                  </span>
-                  <span className="text-[13px] tabular-nums text-ovs-crm-text-primary">
-                    {stage.count.toLocaleString('en-IN')}
-                  </span>
-                </div>
-                <CrmHairlineBar
-                  value={stage.count}
-                  max={funnelMax}
-                  color={STAGE_HUES[index % STAGE_HUES.length]}
-                  tooltip={`${stage.count} · ${Math.round(stage.overall_rate)}% of everyone who entered`}
-                />
-              </div>
+              <CrmProgress
+                key={stage.key}
+                label={stage.label}
+                hint={stage.drop_off_rate > 0 && cameFromSomeone(index) ? `${Math.round(stage.drop_off_rate)}% leave here` : undefined}
+                value={stage.count}
+                display={stage.count.toLocaleString('en-IN')}
+                max={funnelMax}
+                hue={STAGE_HUES[index % STAGE_HUES.length]}
+              />
             ))}
           </div>
-        </CrmCard>
+        </CrmSection>
 
         <CrmCard step={1} className="flex flex-col items-center lg:col-span-4">
           <div className="mb-4 w-full">
@@ -526,17 +512,25 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
           <CrmRing
             value={safety_metrics.active}
             max={Math.max(safety_metrics.total, 1)}
-            color="#2FA96B"
-            label={`${Math.round(reachRate)}%`}
-            caption={`${safety_metrics.opted_out + safety_metrics.suppressed} off limits`}
-            size={150}
+            color="#1F9D66"
+            size={176}
+            thickness={13}
+            caption={
+              <>
+                <span className="text-[44px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">{Math.round(reachRate)}%</span>
+                <span className="mt-1 text-[12px] text-ovs-crm-text-secondary">reachable</span>
+              </>
+            }
           />
+          <p className="mt-3 text-[12.5px] text-ovs-crm-text-secondary">{safety_metrics.opted_out + safety_metrics.suppressed} off limits</p>
         </CrmCard>
       </div>
 
       {/* ═══ Which campaigns actually produced something ════════════════ */}
       <CrmSection
         step={2}
+        icon={Megaphone}
+        hue="#8B5CF6"
         title="Campaign performance"
         description="Delivery is not the point — leads are"
         className="mb-4"
@@ -561,32 +555,25 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
 
       <CrmSection
         step={3}
+        icon={Filter}
+        hue="#1F9D66"
         title="Where leads came from"
         description="And which sources actually close"
       >
         {lead_attribution.length === 0 ? (
-          <p className="py-12 text-center text-[13px] text-ovs-crm-text-muted">
-            No leads attributed in this period.
-          </p>
+          <CrmEmpty icon={Filter} hue="#1F9D66" title="No leads yet" description="No leads attributed in this period." />
         ) : (
-          <div className="grid grid-cols-1 gap-x-8 gap-y-3.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {lead_attribution.map((source) => (
-              <div key={source.source_key}>
-                <div className="mb-1.5 flex items-baseline justify-between gap-3">
-                  <span className="truncate text-[12px] font-medium text-ovs-crm-text-secondary">
-                    {source.source_label}
-                  </span>
-                  <span className="shrink-0 text-[11.5px] tabular-nums text-ovs-crm-text-muted">
-                    {source.leads} lead{source.leads === 1 ? '' : 's'} · {Math.round(source.win_rate)}% won
-                  </span>
-                </div>
-                <CrmHairlineBar
-                  value={source.won}
-                  max={Math.max(source.leads, 1)}
-                  color="#2FA96B"
-                  tooltip={`${source.won} won, ${source.lost} lost`}
-                />
-              </div>
+              <CrmProgress
+                key={source.source_key}
+                label={source.source_label}
+                hint={`${source.leads} lead${source.leads === 1 ? '' : 's'} · ${Math.round(source.win_rate)}% won`}
+                value={source.won}
+                display={source.won}
+                max={Math.max(source.leads, 1)}
+                hue="#1F9D66"
+              />
             ))}
           </div>
         )}

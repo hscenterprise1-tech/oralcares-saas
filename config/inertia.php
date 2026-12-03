@@ -21,7 +21,12 @@ return [
 
     'ssr' => [
 
-        'enabled' => (bool) env('INERTIA_SSR_ENABLED', true),
+        /*
+         * Off unless asked for: the app renders in the browser and ships no
+         * server bundle, so asking for one only made every full page load wait
+         * on a service that is not there.
+         */
+        'enabled' => (bool) env('INERTIA_SSR_ENABLED', false),
 
         'runtime' => env('INERTIA_SSR_RUNTIME', 'node'),
 

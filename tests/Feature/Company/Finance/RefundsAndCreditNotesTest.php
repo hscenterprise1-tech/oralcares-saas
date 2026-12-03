@@ -273,6 +273,38 @@ it('renders the credit note document with the tax split at the invoice rate, and
         ->assertHeader('content-type', 'application/pdf');
 });
 
+it('lets the finance desk open the invoice and each credit note as a PDF from the list', function () {
+    $invoice = reversalInvoice();
+    postCreditNote($invoice, ['amount' => 500]);
+    $note = CommercialPayment::where('payment_type', 'credit_note')->sole();
+
+    $this->actingAs($this->finance)
+        ->get(route('company.finance.invoices.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('invoices.data.0.document_url', route('company.finance.invoices.pdf', $invoice))
+            ->where('invoices.data.0.credit_notes.0.number', $note->document_number)
+            ->where('invoices.data.0.credit_notes.0.url', route('company.finance.invoices.credit-note.pdf', [$invoice, $note])));
+
+    $this->actingAs($this->finance)
+        ->get(route('company.finance.invoices.pdf', $invoice))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+});
+
+it('has no invoice document for an invoice not raised from a sale, and none for someone who may not read invoices', function () {
+    $invoice = reversalInvoice();
+    $invoice->update(['company_quotation_id' => null]);
+
+    $this->actingAs($this->finance)
+        ->get(route('company.finance.invoices.index'))
+        ->assertInertia(fn ($page) => $page->where('invoices.data.0.document_url', null));
+
+    $this->actingAs($this->finance)->get(route('company.finance.invoices.pdf', $invoice))->assertNotFound();
+
+    $outsider = User::factory()->create(['user_type' => UserType::CompanyUser, 'organization_id' => $this->provider->id]);
+    $this->actingAs($outsider)->get(route('company.finance.invoices.pdf', reversalInvoice()))->assertForbidden();
+});
+
 it('will not show a credit note through another invoice, or a refund as a credit note', function () {
     $invoice = reversalInvoice();
     $other = reversalInvoice();

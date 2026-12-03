@@ -12,9 +12,12 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import {
+  CrmTabs,
+  CrmEmpty,
   AdministrationShell,
   CrmCard,
   CrmCardIcon,
+  CrmPageHead,
   CrmPageStat,
   CrmSparkline,
   CrmStatusPill,
@@ -164,28 +167,19 @@ export default function IntegrationsWorkspace({
     <AdministrationShell title="Integrations">
       <Head title="Integrations — OralCares" />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        {/*
-          Not `shrink-0`: at 375 that holds the block at the subtitle's full
-          width and the sentence is clipped mid-word by the shell's overflow.
-        */}
-        <div className="min-w-0">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Admin</p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Integrations
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            What this company is connected to, and whether it is still working
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat icon={Cable} value={`${live}/${connections.length}`} caption="Connections live" />
-          <CrmPageStat icon={Inbox} value={inbound.total} caption={`Events · ${inbound.days}d`} />
-          <CrmPageStat icon={AlertTriangle} value={failed} caption="Events failed" />
-          <CrmPageStat icon={Send} value={outboundFailed} caption="Sends failed" />
-        </div>
-      </div>
+      <CrmPageHead
+        eyebrow="Admin"
+        title="Integrations"
+        description="What this company is connected to, and whether it is still working"
+        stats={
+          <>
+            <CrmPageStat icon={Cable} value={`${live}/${connections.length}`} caption="Connections live" />
+            <CrmPageStat icon={Inbox} value={inbound.total} caption={`Events · ${inbound.days}d`} />
+            <CrmPageStat icon={AlertTriangle} value={failed} caption="Events failed" />
+            <CrmPageStat icon={Send} value={outboundFailed} caption="Sends failed" />
+          </>
+        }
+      />
 
       {/*
         The one thing on this page an operator can act on today. Signature
@@ -212,34 +206,15 @@ export default function IntegrationsWorkspace({
       )}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="Integrations view"
-          className="flex flex-wrap items-center gap-1 rounded-full bg-ovs-crm-surface-inset p-1"
-        >
-          {(
-            [
-              ['connections', 'Connections'],
-              ['inbound', 'Inbound events'],
-              ['outbound', 'Outbound sends'],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => setTab(key)}
-              className={
-                tab === key
-                  ? 'rounded-full bg-ovs-crm-ink px-3.5 py-1.5 text-[12px] font-semibold text-white transition-colors'
-                  : 'rounded-full px-3.5 py-1.5 text-[12px] font-semibold text-ovs-crm-text-secondary transition-colors hover:text-ovs-crm-text-primary'
-              }
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <CrmTabs
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { key: 'connections', label: 'Connections' },
+            { key: 'inbound', label: 'Inbound events' },
+            { key: 'outbound', label: 'Outbound sends' },
+          ]}
+        />
 
         <div className="flex items-center gap-1 rounded-full bg-ovs-crm-surface-inset p-1">
           {[7, 30, 90].map((days) => (
@@ -263,18 +238,16 @@ export default function IntegrationsWorkspace({
       {tab === 'connections' && (
         <>
           {connections.length === 0 ? (
-            <CrmCard className="p-6">
-              <div className="py-10 text-center">
-                <p className="text-[13px] text-ovs-crm-text-secondary">Nothing is connected yet.</p>
-                <p className="mt-1 text-[12px] text-ovs-crm-text-muted">
-                  WhatsApp numbers are connected in Marketing settings.
-                </p>
-                {can.manageMarketingSettings && (
-                  <CrmButton href="/company/marketing/settings" className="mt-4">
+            <CrmCard plain className="!p-3">
+              <CrmEmpty
+                title="Nothing is connected yet."
+                description="WhatsApp numbers are connected in Marketing settings."
+                action={can.manageMarketingSettings ? (
+                  <CrmButton href="/company/marketing/settings">
                     Open Marketing settings
                   </CrmButton>
-                )}
-              </div>
+                ) : undefined}
+              />
             </CrmCard>
           ) : (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -370,7 +343,7 @@ export default function IntegrationsWorkspace({
                   detail: 'Kept for clinics only. Company requests are not recorded in it.',
                 },
               ].map((row) => (
-                <li key={row.key} className="rounded-[14px] border border-ovs-crm-border px-3.5 py-2.5">
+                <li key={row.key} className="rounded-[14px] crm-row px-3.5 py-2.5">
                   <span className="text-[12.5px] font-medium text-ovs-crm-text-primary">{row.title}</span>
                   <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-secondary">{row.detail}</p>
                 </li>
@@ -406,9 +379,7 @@ export default function IntegrationsWorkspace({
                 <CrmCardIcon icon={Inbox} hue={HUE.blue} />
               </div>
               {inbound.total === 0 ? (
-                <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">
-                  No events in the last {inbound.days} days.
-                </p>
+                <CrmEmpty compact title={<>No events in the last {inbound.days} days.</>} />
               ) : (
                 <>
                   <CrmSparkline
@@ -434,15 +405,13 @@ export default function IntegrationsWorkspace({
                 <CrmCardIcon icon={ShieldCheck} hue={inbound.signature_enforced ? HUE.green : HUE.orange} />
               </div>
               {Object.keys(inbound.by_signature).length === 0 ? (
-                <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">
-                  No events in the last {inbound.days} days.
-                </p>
+                <CrmEmpty compact title={<>No events in the last {inbound.days} days.</>} />
               ) : (
                 <ul className="space-y-2">
                   {Object.entries(inbound.by_signature).map(([result, count]) => (
                     <li
                       key={result}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] border border-ovs-crm-border px-3.5 py-2"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] crm-row px-3.5 py-2"
                     >
                       <CrmStatusPill tone={signatureTone(result === 'unrecorded' ? null : result)}>
                         {SIGNATURE_LABEL[result] ?? result}
@@ -471,11 +440,11 @@ export default function IntegrationsWorkspace({
                 <CrmCardIcon icon={AlertTriangle} hue={HUE.coral} />
               </div>
               {inbound.failures.length === 0 ? (
-                <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">Nothing has failed.</p>
+                <CrmEmpty compact title="Nothing has failed." />
               ) : (
                 <ul className="space-y-2">
                   {inbound.failures.map((failure) => (
-                    <li key={failure.id} className="rounded-[14px] border border-ovs-crm-border px-3.5 py-2.5">
+                    <li key={failure.id} className="rounded-[14px] crm-row px-3.5 py-2.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <CrmStatusPill tone="bad">{failure.event_type}</CrmStatusPill>
                         <span className="text-[11.5px] tabular-nums text-ovs-crm-text-muted">{failure.at}</span>
@@ -497,14 +466,14 @@ export default function IntegrationsWorkspace({
                 <CrmCardIcon icon={ArrowUpRight} hue={HUE.violet} />
               </div>
               {inbound.recent.length === 0 ? (
-                <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">No events yet.</p>
+                <CrmEmpty compact title="No events yet." />
               ) : (
                 <div className="overflow-x-auto">
                   <ul className="min-w-[380px] space-y-1.5">
                     {inbound.recent.map((event) => (
                       <li
                         key={event.id}
-                        className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] border border-ovs-crm-border px-3.5 py-2"
+                        className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] crm-row px-3.5 py-2"
                       >
                         <CrmStatusPill
                           tone={event.status === 'failed' ? 'bad' : event.status === 'processed' ? 'good' : 'neutral'}
@@ -556,13 +525,11 @@ export default function IntegrationsWorkspace({
               <CrmCardIcon icon={Send} hue={HUE.coral} />
             </div>
             {outbound.failures.length === 0 ? (
-              <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">
-                Nothing has failed in the last {outbound.days} days.
-              </p>
+              <CrmEmpty compact title={<>Nothing has failed in the last {outbound.days} days.</>} />
             ) : (
               <ul className="space-y-2">
                 {outbound.failures.map((failure) => (
-                  <li key={failure.id} className="rounded-[14px] border border-ovs-crm-border px-3.5 py-2.5">
+                  <li key={failure.id} className="rounded-[14px] crm-row px-3.5 py-2.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <CrmStatusPill tone="bad">{failure.type ?? 'message'}</CrmStatusPill>
                       {failure.template && (

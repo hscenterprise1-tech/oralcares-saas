@@ -5,7 +5,6 @@ import {
   Building2,
   TrendingUp,
   RefreshCw,
-  CreditCard,
   Megaphone,
   FileText,
   BarChart3,
@@ -33,7 +32,6 @@ import {
   CalendarDays,
   LifeBuoy,
   ScrollText,
-  GaugeCircle,
   Lock,
   UserPlus,
   LucideIcon,
@@ -233,8 +231,8 @@ export const COMPANY_MODULES: CompanyPillar[] = [
      * and a pillar whose entries all filter out is dropped by the consumer.
      *
      * The rail (see the `crm` workspace) is the settled six. Calendar and Sales
-     * Teams sit in the dropdown only — a calendar of demos, tasks, trials and
-     * renewals is the sales team's, and team assignment is CRM configuration.
+     * Teams sit in the dropdown only. Calendar carries no permission: every
+     * employee has one, narrowed on the server to what they may already read.
      */
     items: [
       { id: 'crm-overview',       label: 'CRM Overview',   href: '/company/crm/overview',            icon: LayoutDashboard, permission: 'view-crm',        hue: '#2F6BE4', hint: 'Sales performance',                     keywords: 'dashboard home crm' },
@@ -243,7 +241,7 @@ export const COMPANY_MODULES: CompanyPillar[] = [
       { id: 'commercials',        label: 'Commercials',    href: '/company/crm/quotations',          icon: FileSpreadsheet, permission: 'view-quotations', hue: '#7C6FE0', hint: 'Quotations, payments and invoices',     keywords: 'quotes pricing proposal invoice payment settlement' },
       { id: 'my-work',            label: 'My Work',        href: '/company/crm/my-workspace',        icon: CheckSquare,     permission: 'view-leads',      hue: '#2AA79B', hint: 'Your day, tasks, demos and follow-ups', keywords: 'my day focus queue tasks todo followup demos' },
       { id: 'crm-targets',        label: 'Team & Targets', href: '/company/crm/targets',             icon: Target,          permission: 'view-crm',        hue: '#565F73', hint: 'Targets against what is closed',        keywords: 'sales targets quota team rep performance' },
-      { id: 'ops-calendar',       label: 'Calendar',       href: '/company/calendar',                icon: CalendarDays,    permission: 'view-tasks',      hue: '#7C6FE0', hint: 'Demos, tasks, trials and renewals by date', keywords: 'schedule agenda demo followup renewal task week month' },
+      { id: 'ops-calendar',       label: 'Calendar',       href: '/company/calendar',                icon: CalendarDays,                                   hue: '#7C6FE0', hint: 'Everything with a date: work, money, holidays and leave', keywords: 'schedule agenda demo followup renewal task week month holiday leave invoice reminder' },
       { id: 'admin-sales-teams',  label: 'Sales Teams',    href: '/company/crm/teams',               icon: Users,           permission: 'manage-sales-teams', hue: '#565F73', hint: 'Assignment and territories',         keywords: 'team rep round robin territory' },
     ],
   },
@@ -269,7 +267,8 @@ export const COMPANY_MODULES: CompanyPillar[] = [
       { id: 'mktg-overview',      label: 'Marketing Overview', href: '/company/marketing/overview',  icon: Megaphone,     permission: 'view-marketing', hue: '#565F73', hint: 'Reach, sends and replies at a glance', keywords: 'dashboard home marketing' },
       { id: 'mktg-contacts',      label: 'Contacts',       href: '/company/marketing/contacts',      icon: Users,         permission: 'view-marketing', hue: '#2F6BE4', hint: 'The marketing contact database',       keywords: 'people database import compliance suppression', also: ['/company/marketing/suppression'] },
       { id: 'mktg-conversations', label: 'Conversations',  href: '/company/marketing/conversations', icon: MessageSquare, permission: 'view-marketing', hue: '#2FA96B', hint: 'The WhatsApp inbox',                   keywords: 'whatsapp inbox reply chat' },
-      { id: 'mktg-audiences',     label: 'Segments',       href: '/company/marketing/audiences',     icon: Target,        permission: 'view-marketing', hue: '#E0B21E', hint: 'Who a campaign will reach',            keywords: 'audience targeting filter' },
+      { id: 'mktg-messages',      label: 'Message Log',    href: '/company/marketing/messages',      icon: ScrollText,    permission: 'view-marketing', hue: '#4F8FE0', hint: 'Every message sent and received',     keywords: 'sent history who what delivered read replied log', rail: false },
+      { id: 'mktg-audiences',     label: 'Segments',      href: '/company/marketing/audiences',     icon: Target,        permission: 'view-marketing', hue: '#E0B21E', hint: 'Who a campaign will reach',            keywords: 'audience targeting filter' },
       { id: 'mktg-campaigns',     label: 'Campaigns',      href: '/company/marketing/campaigns',     icon: Send,          permission: 'view-marketing', hue: '#F59245', hint: 'What gets sent',                       keywords: 'blast broadcast send' },
       { id: 'mktg-posts',         label: 'Instagram',      href: '/company/marketing/instagram',     icon: Share2,        permission: 'view-marketing', hue: '#EF5B39', hint: 'Scheduled and published posts',        keywords: 'social post reel instagram' },
       { id: 'mktg-automations',   label: 'Automations',    href: '/company/marketing/automations',   icon: Workflow,      permission: 'view-marketing', hue: '#7C6FE0', hint: 'Rules that run on their own',          keywords: 'journey drip trigger' },
@@ -299,12 +298,10 @@ export const COMPANY_MODULES: CompanyPillar[] = [
      * probability.
      */
     items: [
-      { id: 'cs-overview',       label: 'Customer Health',         href: '/company/customer-success',           icon: Building2,    permission: 'view-organizations', hue: '#2FA96B', hint: 'Health, churn risk and what the book needs',     keywords: 'dashboard summary at risk churn health score' },
-      { id: 'cs-accounts',       label: 'Tenant Accounts',         href: '/company/customer-success/accounts',  icon: Building2,    permission: 'view-organizations', hue: '#2F6BE4', hint: 'Every customer organisation',                    keywords: 'organisation organization clinic customer account 360 tenant', also: ['/company/lifecycle', '/company/crm/organizations'] },
-      { id: 'cs-subscriptions',  label: 'Subscriptions',           href: '/company/customer-success/subscriptions', icon: CreditCard, permission: 'view-subscriptions', hue: '#7C6FE0', hint: 'Plans, seats and billing state',                 keywords: 'plan seats mrr billing entitlement' },
-      { id: 'cs-renewals',       label: 'Renewals',                href: '/company/customer-success/renewals',  icon: RefreshCw,    permission: 'view-renewals',      hue: '#2AA79B', hint: 'What is coming up for renewal',                  keywords: 'renew expiry churn' },
-      { id: 'cs-usage',          label: 'Usage & Entitlements',    href: '/company/customer-success/usage',     icon: GaugeCircle,  permission: 'view-usage',         hue: '#3E93A3', hint: 'What customers actually consume',                keywords: 'consumption limits entitlement adoption overage' },
-      { id: 'cs-lifecycle',      label: 'Lifecycle & Provisioning', href: '/company/customer-success/lifecycle', icon: Workflow,    permission: 'view-provisioning',  hue: '#F59245', hint: 'Provisioning and go-live',                       keywords: 'provisioning onboarding go-live handover' },
+      { id: 'cs-overview',       label: 'Today',                   href: '/company/customer-success',           icon: CalendarCheck, permission: 'view-organizations', hue: '#2FA96B', hint: 'Who needs somebody, what the book earns',        keywords: 'dashboard summary at risk churn health score overview' },
+      { id: 'cs-accounts',       label: 'Customers',               href: '/company/customer-success/customers', icon: Users,         permission: 'view-organizations', hue: '#2F6BE4', hint: 'Plan, value, renewal, usage and health',         keywords: 'organisation organization clinic account subscription plan seats usage entitlement mrr billing', also: ['/company/customer-success/accounts', '/company/customer-success/subscriptions', '/company/customer-success/usage', '/company/crm/organizations'] },
+      { id: 'cs-renewals',       label: 'Renewals',                href: '/company/customer-success/renewals',  icon: RefreshCw,     permission: 'view-renewals',      hue: '#2AA79B', hint: 'Contracts by how soon they end',                 keywords: 'renew expiry churn' },
+      { id: 'cs-setup',          label: 'Setup',                   href: '/company/customer-success/setup',     icon: Workflow,      permission: 'view-organizations', hue: '#F59245', hint: 'Sold and not working yet',                       keywords: 'onboarding provisioning go-live handover lifecycle', also: ['/company/customer-success/lifecycle', '/company/lifecycle'] },
       { id: 'ops-support',       label: 'Support',                 href: '/company/support',                    icon: LifeBuoy,     permission: 'view-support',       hue: '#EF5B39', hint: 'Customer tickets',                               keywords: 'ticket helpdesk issue sla' },
     ],
   },
@@ -333,7 +330,7 @@ export const COMPANY_MODULES: CompanyPillar[] = [
       { id: 'fin-overview',     label: 'Revenue Overview',    href: '/company/finance',                        icon: Banknote, permission: 'view-finance',       hue: '#2F6BE4', hint: 'The money, summarised',            keywords: 'dashboard home finance' },
       { id: 'fin-revenue',      label: 'Revenue',             href: '/company/finance/revenue',                icon: TrendingUp,      permission: 'view-revenue',       hue: '#2FA96B', hint: 'MRR, ARR and growth',              keywords: 'mrr arr growth' },
       { id: 'fin-invoices',     label: 'Invoices',            href: '/company/finance/invoices',               icon: FileText,        permission: 'view-invoices',      hue: '#7C6FE0', hint: 'What has been billed',             keywords: 'bill billing' },
-      { id: 'fin-payments',     label: 'Payments',            href: '/company/finance/payments',               icon: DollarSign,      permission: 'view-payments',      hue: '#C25A8A', hint: 'What has come in',                 keywords: 'collection settlement received' },
+      { id: 'fin-payments',     label: 'Payments',            href: '/company/finance/payments',               icon: DollarSign,      permission: 'view-payments',      hue: '#C25A8A', hint: 'To collect, and what came in',     keywords: 'collection settlement received due pending record' },
       { id: 'fin-expenses',     label: 'Expenses',            href: '/company/finance/expenses',               icon: Receipt,         permission: 'view-expenses',      hue: '#F59245', hint: 'What has gone out',                keywords: 'cost spend' },
     ],
   },
@@ -407,7 +404,7 @@ export const COMPANY_MODULES: CompanyPillar[] = [
        * `permission` — each link inside enforces its target route's. Dropdown
        * only: every rail already ends in a Settings icon via `settingsHref`.
        */
-      { id: 'admin-settings',    label: 'Settings',               href: '/company/administration/settings',    icon: Settings,    hint: 'One place to configure every module',  keywords: 'settings configuration preferences administration', rail: false },
+      { id: 'admin-settings',    label: 'Settings',               href: '/company/administration/settings',    icon: Settings,    hint: 'Company profile, access and company-wide settings',  keywords: 'settings configuration preferences administration', rail: false },
     ],
   },
 ];
@@ -444,7 +441,7 @@ export const COMPANY_WORKSPACES: CompanyWorkspace[] = [
     create: [
       { id: 'new-lead', label: 'Lead', href: '/company/crm/leads/create', icon: Briefcase, permission: 'create leads' },
     ],
-    settingsHref: '/company/administration/settings?tab=crm',
+    settingsHref: '/company/crm/settings',
     permission: 'view-crm',
   },
   {
@@ -458,7 +455,7 @@ export const COMPANY_WORKSPACES: CompanyWorkspace[] = [
       { id: 'mktg-new-segment',    label: 'Segment',    href: '/company/marketing/audiences/create',   icon: Target,   permission: 'view-marketing' },
       { id: 'mktg-new-automation', label: 'Automation', href: '/company/marketing/automations/create', icon: Zap,      permission: 'view-marketing' },
     ],
-    settingsHref: '/company/administration/settings?tab=marketing',
+    settingsHref: '/company/marketing/settings',
     permission: 'view-marketing',
   },
   {
@@ -473,13 +470,13 @@ export const COMPANY_WORKSPACES: CompanyWorkspace[] = [
     id: 'people',
     rail: ['people-employees', 'people-structure', 'people-attendance', 'people-leave', 'people-payroll', 'people-incentives'],
     create: [
-      { id: 'people-new-employee', label: 'Employee', href: '/company/people/employees?create=1', icon: UserPlus, permission: 'manage-employees' },
+      { id: 'people-new-employee', label: 'Employee', href: '/company/people/employees/create', icon: UserPlus, permission: 'manage-employees' },
     ],
     settingsHref: '/company/administration/settings?tab=people',
   },
   {
     id: 'customer-success',
-    rail: ['cs-overview', 'cs-accounts', 'cs-subscriptions', 'cs-usage', 'cs-renewals', 'cs-lifecycle', 'ops-support'],
+    rail: ['cs-overview', 'cs-accounts', 'cs-renewals', 'cs-setup', 'ops-support'],
     settingsHref: '/company/administration/settings',
   },
   {

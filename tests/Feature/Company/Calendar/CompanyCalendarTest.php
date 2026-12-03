@@ -1,6 +1,14 @@
 <?php
 
+use App\LeaveDayPortion;
+use App\LeaveRequestStatus;
+use App\Models\CompanyEmployee;
+use App\Models\CompanyExpense;
+use App\Models\CompanyHoliday;
+use App\Models\CompanyLeaveRequest;
+use App\Models\CompanyLeaveType;
 use App\Models\CompanySubscription;
+use App\Models\CompanyWorkingDay;
 use App\Models\Demo;
 use App\Models\Lead;
 use App\Models\Organization;
@@ -54,8 +62,171 @@ beforeEach(function () {
     $this->travelTo($this->now);
 });
 
-it('refuses the calendar to someone without the tasks permission', function () {
-    $this->actingAs(calendarUser(['view-crm']))->get(route('company.calendar'))->assertForbidden();
+/** An employee record with approved leave on one day. */
+function calendarLeave(User $user, string $date, LeaveRequestStatus $status = LeaveRequestStatus::Approved, ?string $reason = null): void
+{
+    $employee = CompanyEmployee::query()->where('user_id', $user->id)->first()
+        ?? CompanyEmployee::factory()->create(['user_id' => $user->id, 'joining_date' => null]);
+
+    $type = CompanyLeaveType::firstOrCreate(['code' => 'ANN'], ['name' => 'Annual leave']);
+
+    CompanyLeaveRequest::create([
+        'employee_id' => $employee->id,
+        'leave_type_id' => $type->id,
+        'start_date' => $date,
+        'end_date' => $date,
+        'total_days' => 1,
+        'reason' => $reason,
+        'status' => $status,
+    ])->days()->create(['leave_date' => $date, 'portion' => LeaveDayPortion::Full, 'day_value' => 1]);
+}
+
+it('opens to any company employee and shows only what their permissions allow', function () {
+    $employee = calendarUser([]);
+    Task::factory()->create(['assigned_user_id' => $employee->id, 'title' => 'My errand', 'due_at' => $this->now->copy()->addDay()]);
+    Task::factory()->create(['assigned_user_id' => calendarUser()->id, 'title' => 'Not mine', 'due_at' => $this->now->copy()->addDay()]);
+    CompanyExpense::create([
+        'expense_number' => 'EXP-1', 'description' => 'Server bill', 'category' => 'software',
+        'amount' => 900, 'expense_date' => $this->now->toDateString(), 'status' => 'submitted', 'submitted_by' => calendarUser([])->id,
+    ]);
+
+    $this->actingAs($employee)->get(route('company.calendar'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('kinds', ['holiday', 'demo', 'task', 'follow_up'])
+            ->where('can.addTask', false)
+            ->where('can.addHoliday', false));
+
+    expect(collect(calendarEvents($employee))->pluck('title')->all())->toBe(['My errand']);
+});
+
+it('shows the owner every kind of entry', function () {
+    $owner = User::factory()->masterAdmin()->create();
+    Task::factory()->create(['assigned_user_id' => calendarUser()->id, 'title' => 'Somebody else', 'due_at' => $this->now->copy()->addDay()]);
+    CompanyExpense::create([
+        'expense_number' => 'EXP-1', 'description' => 'Server bill', 'category' => 'software',
+        'amount' => 900, 'expense_date' => $this->now->toDateString(), 'status' => 'submitted', 'submitted_by' => calendarUser([])->id,
+    ]);
+
+    $this->actingAs($owner)->get(route('company.calendar'))
+        ->assertInertia(fn ($page) => $page->has('kinds', 16));
+
+    expect(collect(calendarEvents($owner))->pluck('title')->all())->toContain('Somebody else', 'Expense — Server bill');
+});
+
+it('refuses the calendar to a clinic user', function () {
+    $clinicUser = User::factory()->create(['user_type' => UserType::ClinicUser]);
+
+    $this->actingAs($clinicUser)->get(route('company.calendar'))->assertForbidden();
+});
+
+it('shows holidays to everyone and counts only the days actually marked off', function () {
+    $employee = calendarUser([]);
+    CompanyHoliday::create(['holiday_date' => $this->now->toDateString(), 'name' => 'Founders Day']);
+
+    $this->actingAs($employee)->get(route('company.calendar'))
+        ->assertInertia(fn ($page) => $page->where('weeklyOff', []));
+
+    expect(calendarEvents($employee)[0])->toMatchArray(['kind' => 'holiday', 'title' => 'Founders Day', 'href' => null]);
+
+    CompanyWorkingDay::create(['day_of_week' => 0, 'is_working' => false]);
+
+    $this->actingAs($employee)->get(route('company.calendar'))
+        ->assertInertia(fn ($page) => $page->where('weeklyOff', [0]));
+});
+
+it('shows an employee their own leave but nobody elses, and never the reason', function () {
+    $employee = calendarUser([]);
+    $colleague = calendarUser([]);
+    calendarLeave($employee, $this->now->toDateString(), reason: 'A private matter');
+    calendarLeave($colleague, $this->now->toDateString());
+
+    $events = calendarEvents($employee);
+
+    expect(collect($events)->pluck('title')->all())->toBe(["{$employee->name} on leave"])
+        ->and(json_encode($events))->not->toContain('A private matter');
+});
+
+it('warns when work falls on a holiday or on somebody who is away', function () {
+    $rep = calendarUser();
+    $holiday = $this->now->copy()->addDay();
+    $leave = $this->now->copy()->addDays(2);
+    CompanyHoliday::create(['holiday_date' => $holiday->toDateString(), 'name' => 'Founders Day']);
+    calendarLeave($rep, $leave->toDateString());
+    Task::factory()->create(['assigned_user_id' => $rep->id, 'title' => 'On the holiday', 'due_at' => $holiday]);
+    Task::factory()->create(['assigned_user_id' => $rep->id, 'title' => 'While away', 'due_at' => $leave]);
+
+    $events = collect(calendarEvents($rep))->keyBy('title');
+
+    expect($events['On the holiday']['warnings'])->toBe(['Company holiday: Founders Day'])
+        ->and($events['While away']['warnings'])->toBe(["{$rep->name} is on leave"]);
+});
+
+it('does not warn for an optional holiday or for leave still waiting', function () {
+    $rep = calendarUser();
+    $day = $this->now->copy()->addDay();
+    CompanyHoliday::create(['holiday_date' => $day->toDateString(), 'name' => 'Optional day', 'is_optional' => true]);
+    calendarLeave($rep, $day->toDateString(), LeaveRequestStatus::Pending);
+    Task::factory()->create(['assigned_user_id' => $rep->id, 'title' => 'Still on', 'due_at' => $day]);
+
+    expect(collect(calendarEvents($rep))->firstWhere('title', 'Still on')['warnings'])->toBe([]);
+});
+
+it('warns when one presenter has two demos at the same time', function () {
+    $rep = calendarUser();
+    $lead = Lead::factory()->create(['assigned_user_id' => $rep->id]);
+    $at = $this->now->copy()->addDay()->setTime(15, 0);
+
+    foreach ([$at, $at->copy()->addMinutes(30), $at->copy()->addHours(4)] as $time) {
+        Demo::factory()->create(['lead_id' => $lead->id, 'presenter_id' => $rep->id, 'status' => 'scheduled', 'duration_minutes' => 60, 'scheduled_at' => $time]);
+    }
+
+    $clashing = collect(calendarEvents($rep))->where('kind', 'demo')->map(fn (array $demo) => $demo['warnings'] !== [])->values()->all();
+
+    expect($clashing)->toBe([true, true, false]);
+});
+
+it('shows a task and a holiday as soon as they are added', function () {
+    $manager = calendarUser(['view-tasks', 'view-attendance', 'manage-attendance']);
+
+    $this->actingAs($manager)->post(route('company.crm.tasks.store'), [
+        'title' => 'Ring the clinic', 'type' => 'call', 'priority' => 'high', 'status' => 'pending',
+        'due_at' => $this->now->toDateString().' 00:00', 'assigned_user_id' => $manager->id,
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs($manager)->post(route('company.people.working-calendar.holidays.store'), [
+        'holiday_date' => $this->now->toDateString(), 'name' => 'Founders Day',
+    ])->assertSessionHasNoErrors();
+
+    $events = collect(calendarEvents($manager))->keyBy('title');
+
+    expect($events['Ring the clinic'])->toMatchArray(['all_day' => true, 'flag' => null])
+        ->and($events)->toHaveKey('Founders Day');
+});
+
+it('lets the owner of a task finish it from the calendar, and nobody unrelated', function () {
+    $rep = calendarUser();
+    $rep->update(['organization_id' => Organization::factory()->create()->id]);
+    $task = Task::factory()->create(['assigned_user_id' => $rep->id, 'due_at' => $this->now->copy()]);
+
+    expect(calendarEvents($rep)[0]['complete_url'])->toBe(route('company.crm.tasks.complete', $task));
+
+    $this->actingAs(calendarUser())->post(route('company.crm.tasks.complete', $task))->assertForbidden();
+    $this->actingAs($rep)->post(route('company.crm.tasks.complete', $task))->assertRedirect();
+
+    expect($task->refresh()->status)->toBe(TaskStatus::Completed)
+        ->and(calendarEvents($rep)[0])->toMatchArray(['done' => true, 'complete_url' => null]);
+});
+
+it('lists what is overdue even when it is outside the month on screen', function () {
+    $rep = calendarUser();
+    Task::factory()->create(['assigned_user_id' => $rep->id, 'title' => 'Long forgotten', 'status' => TaskStatus::Pending, 'due_at' => $this->now->copy()->subDays(40)]);
+
+    $this->actingAs($rep)->get(route('company.calendar', ['date' => $this->now->copy()->addMonths(2)->toDateString()]))
+        ->assertInertia(fn ($page) => $page
+            ->tap(fn ($loaded) => $loaded
+                ->where('outlook.overdue_count', 1)
+                ->where('outlook.overdue.0.title', 'Long forgotten')));
 });
 
 it('shows a rep their own demos and tasks and nobody else', function () {
@@ -151,7 +322,39 @@ it('opens the month around the date it is given, and survives a bad one', functi
 
     $this->actingAs($rep)->get(route('company.calendar', ['view' => 'bogus', 'date' => 'not a date']))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->where('view', 'month')->where('date', now()->toDateString()));
+        ->assertInertia(fn ($page) => $page->where('view', 'day')->where('date', now()->toDateString()));
+});
+
+it('opens on the day, loading its week for the days above it', function () {
+    $this->actingAs(calendarUser())->get(route('company.calendar', ['date' => '2026-02-12']))
+        ->assertInertia(fn ($page) => $page->where('view', 'day')->where('from', '2026-02-09')->where('to', '2026-02-15'));
+});
+
+it('offers a join link only for a web address on a demo still to happen', function () {
+    $rep = calendarUser();
+    $lead = Lead::factory()->create(['assigned_user_id' => $rep->id]);
+    $links = ['https://meet.example.test/room', 'javascript:alert(1)'];
+
+    foreach ($links as $hour => $link) {
+        Demo::factory()->create([
+            'lead_id' => $lead->id, 'presenter_id' => $rep->id, 'status' => 'scheduled', 'meeting_platform' => 'google_meet',
+            'meeting_link' => $link, 'duration_minutes' => 30, 'scheduled_at' => $this->now->copy()->addDay()->setTime(10 + $hour * 3, 0),
+        ]);
+    }
+
+    $demos = collect(calendarEvents($rep))->where('kind', 'demo')->values();
+
+    expect($demos->pluck('join_url')->all())->toBe(['https://meet.example.test/room', null])
+        ->and($demos->first()['minutes'])->toBe(30);
+});
+
+it('traces how the overdue pile built up', function () {
+    $rep = calendarUser();
+    Task::factory()->create(['assigned_user_id' => $rep->id, 'status' => TaskStatus::Pending, 'due_at' => $this->now->copy()->subDays(3)]);
+
+    $this->actingAs($rep)->get(route('company.calendar'))
+        ->assertInertia(fn ($page) => $page->tap(fn ($loaded) => $loaded
+            ->where('outlook.overdue_trend', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1])));
 });
 
 it('keeps the same time the server recorded, with its own offset', function () {

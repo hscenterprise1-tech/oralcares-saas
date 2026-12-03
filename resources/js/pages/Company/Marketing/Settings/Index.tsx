@@ -1,26 +1,30 @@
 import React, { useState } from 'react';
 import { useForm, router } from '@inertiajs/react';
+import { usePermissions } from '@/hooks/usePermissions';
 import { MarketingShell } from '../components/MarketingShell';
 import { SettingsWorkspaceHead } from './SettingsWorkspace';
 import type { SettingsTabKey } from './SettingsTabs';
 import {
   CrmSection,
-  CrmCard,
   CrmButton,
+  CrmNotice,
+  CrmFacts,
+  washStyle,
   CrmInput,
   CrmSelect,
   CrmTextarea,
   CrmFormField,
   CrmStatusPill,
   CrmConfirm,
-  CrmValue,
 } from '@/pages/Company/design';
-import { Ban, CheckCircle2, Gauge, IndianRupee, Moon, PhoneOff, PlayCircle, Send, Snowflake } from 'lucide-react';
+import { MessageCircle, UserCheck, Ban, CheckCircle2, Gauge, IndianRupee, Moon, PhoneOff, PlayCircle, Send, Snowflake } from 'lucide-react';
 
 interface SettingsPayload {
   id: number;
   organization_id: number;
   default_whatsapp_account_id: number | null;
+  lead_owner_user_id: number | null;
+  new_chat_owner_user_id: number | null;
   max_daily_messages: number;
   hourly_dispatch_rate: number;
   quiet_hours_enabled: boolean;
@@ -30,7 +34,26 @@ interface SettingsPayload {
   opt_out_keywords: string[];
   auto_suppress_on_failures: boolean;
   max_consecutive_failures: number;
+  away_reply_enabled: boolean;
+  away_reply_message: string | null;
+  business_hours_start: string;
+  business_hours_end: string;
+  business_days: number[] | null;
+  interested_keywords: string[] | null;
+  not_interested_keywords: string[] | null;
+  opt_out_reply_enabled: boolean;
+  opt_out_reply_message: string | null;
 }
+
+const WEEKDAYS: { value: number; label: string }[] = [
+  { value: 1, label: 'Mon' },
+  { value: 2, label: 'Tue' },
+  { value: 3, label: 'Wed' },
+  { value: 4, label: 'Thu' },
+  { value: 5, label: 'Fri' },
+  { value: 6, label: 'Sat' },
+  { value: 0, label: 'Sun' },
+];
 
 interface AccountItem {
   id: number;
@@ -50,6 +73,7 @@ interface IndexProps {
   messageRates: Record<string, number>;
   defaultMessageRates: Record<string, number>;
   accounts: AccountItem[];
+  staff: { id: number; name: string }[];
   connectionsSummary: ConnectionsSummary;
   /** Business timezone quiet hours are evaluated in — shown, never guessed at. */
   timezone?: string;
@@ -57,13 +81,14 @@ interface IndexProps {
 }
 
 /** Only the tabs this page owns; WhatsApp and Templates are their own routes. */
-const LOCAL_TABS: SettingsTabKey[] = ['general', 'sending', 'compliance', 'safety'];
+const LOCAL_TABS: SettingsTabKey[] = ['general', 'leads', 'sending', 'compliance', 'safety'];
 
 export default function MarketingSettingsIndex({
   settings,
   messageRates,
   defaultMessageRates,
   accounts,
+  staff = [],
   connectionsSummary,
   timezone,
   tab,
@@ -72,11 +97,16 @@ export default function MarketingSettingsIndex({
     tab && LOCAL_TABS.includes(tab) ? tab : 'general'
   );
   const [showFreezeModal, setShowFreezeModal] = useState(false);
+  const { hasPermission } = usePermissions();
+  const mayManage = hasPermission('manage-marketing-settings');
+  const mayFreeze = hasPermission('emergency-marketing-killswitch');
 
   const { data, setData, put, processing, errors } = useForm({
     default_whatsapp_account_id: settings.default_whatsapp_account_id
       ? String(settings.default_whatsapp_account_id)
       : '',
+    lead_owner_user_id: settings.lead_owner_user_id ? String(settings.lead_owner_user_id) : '',
+    new_chat_owner_user_id: settings.new_chat_owner_user_id ? String(settings.new_chat_owner_user_id) : '',
     max_daily_messages: settings.max_daily_messages || 5000,
     hourly_dispatch_rate: settings.hourly_dispatch_rate || 500,
     quiet_hours_enabled: settings.quiet_hours_enabled || false,
@@ -85,6 +115,15 @@ export default function MarketingSettingsIndex({
     opt_out_keywords: (settings.opt_out_keywords || ['STOP', 'UNSUBSCRIBE', 'REMOVE', 'CANCEL']).join(', '),
     auto_suppress_on_failures: settings.auto_suppress_on_failures !== false,
     max_consecutive_failures: settings.max_consecutive_failures || 3,
+    away_reply_enabled: settings.away_reply_enabled || false,
+    away_reply_message: settings.away_reply_message ?? '',
+    business_hours_start: settings.business_hours_start || '10:00',
+    business_hours_end: settings.business_hours_end || '19:00',
+    business_days: settings.business_days ?? [1, 2, 3, 4, 5, 6],
+    interested_keywords: (settings.interested_keywords ?? []).join(', '),
+    not_interested_keywords: (settings.not_interested_keywords ?? []).join(', '),
+    opt_out_reply_enabled: settings.opt_out_reply_enabled || false,
+    opt_out_reply_message: settings.opt_out_reply_message ?? '',
     /* What the organisation has typed, as text; a blank field means "use Meta's default". */
     message_rates: {
       MARKETING: String((settings as { message_rates?: Record<string, number> }).message_rates?.MARKETING ?? ''),
@@ -108,7 +147,7 @@ export default function MarketingSettingsIndex({
 
   const frozen = settings.emergency_freeze_enabled;
   // Safety is a state to act on, not a form to save — it saves on its own.
-  const showSaveButton = activeTab !== 'safety';
+  const showSaveButton = mayManage && activeTab !== 'safety';
 
   return (
     <MarketingShell title="Settings">
@@ -118,21 +157,22 @@ export default function MarketingSettingsIndex({
         * switch among eleven.
         */}
       {frozen && (
-        <div className="crm-rise mb-5 flex flex-wrap items-center gap-4 rounded-[24px] bg-ovs-crm-danger-soft p-5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ovs-crm-danger-text text-white">
-            <Snowflake className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold text-ovs-crm-danger-text">Sending is frozen</p>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-ovs-crm-danger-text/80">
-              Every campaign and automation is held. Nothing is lost — sends resume from where they
-              stopped the moment you lift it.
-            </p>
-          </div>
-          <CrmButton tone="primary" icon={PlayCircle} onClick={() => setShowFreezeModal(true)}>
-            Lift the freeze
-          </CrmButton>
-        </div>
+        <CrmNotice
+          tone="bad"
+          icon={Snowflake}
+          className="crm-rise mb-3.5"
+          title="Sending is frozen"
+          actions={
+            mayFreeze ? (
+              <CrmButton tone="primary" icon={PlayCircle} onClick={() => setShowFreezeModal(true)}>
+                Lift the freeze
+              </CrmButton>
+            ) : undefined
+          }
+        >
+          Every campaign and automation is held. Nothing is lost — sends resume from where they
+          stopped the moment you lift it.
+        </CrmNotice>
       )}
 
       <SettingsWorkspaceHead
@@ -154,7 +194,14 @@ export default function MarketingSettingsIndex({
         }
       />
 
+      {! mayManage && activeTab !== 'safety' && (
+        <CrmNotice tone="info" className="mb-3.5" title="You can read these settings">
+          Changing them needs the Marketing settings permission.
+        </CrmNotice>
+      )}
+
       <form id="marketing-settings" onSubmit={handleFormSubmit}>
+        <fieldset disabled={! mayManage} className="contents">
         {/* ═══ General ═══════════════════════════════════════════════════ */}
         {activeTab === 'general' && (
           <CrmSection
@@ -182,19 +229,198 @@ export default function MarketingSettingsIndex({
               </CrmSelect>
             </CrmFormField>
 
-            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {[
-                { label: 'Numbers connected', hue: '#2F6BE4', value: `${connectionsSummary.whatsapp_connected} of ${connectionsSummary.whatsapp_total}` },
-                { label: 'Approved templates', hue: '#2FA96B', value: connectionsSummary.templates_approved },
-                { label: 'On the suppression register', hue: '#EF5B39', value: connectionsSummary.suppressed_total },
-              ].map((stat) => (
-                <div key={stat.label} className="rounded-[18px] p-4" style={{ backgroundColor: `${stat.hue}17` }}>
-                  <CrmValue value={stat.value} size="minor" />
-                  <p className="mt-1 text-[11.5px] font-semibold" style={{ color: stat.hue }}>{stat.label}</p>
-                </div>
-              ))}
-            </div>
+            <CrmFacts
+              className="mt-5 !grid-cols-1 sm:!grid-cols-3"
+              items={[
+                { label: 'Numbers connected', hue: '#2F6BE4', icon: Send, value: <span className="text-[30px] font-light tracking-[-0.04em]">{connectionsSummary.whatsapp_connected} of {connectionsSummary.whatsapp_total}</span> },
+                { label: 'Approved templates', hue: '#1F9D66', icon: CheckCircle2, value: connectionsSummary.templates_approved },
+                { label: 'On the suppression register', hue: '#EF5B39', icon: Ban, value: connectionsSummary.suppressed_total },
+              ]}
+            />
           </CrmSection>
+        )}
+
+        {/* ═══ Leads & replies ═══════════════════════════════════════════ */}
+        {activeTab === 'leads' && (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <CrmSection
+              step={0}
+              title="Who gets a new lead"
+              description="When someone taps Interested and no team member has that chat yet."
+              className="lg:col-span-6"
+              icon={UserCheck}
+              hue="#1F9D66"
+            >
+              <CrmFormField
+                label="Marketing leads go to"
+                hint="Pick your sales person and every lead from marketing lands with them. Until someone is chosen, all of them go straight to the CEO. If a team member already has that chat, the lead stays with them."
+                error={errors.lead_owner_user_id}
+              >
+                <CrmSelect value={data.lead_owner_user_id} onChange={(e) => setData('lead_owner_user_id', e.target.value)}>
+                  <option value="">The CEO — until you choose someone</option>
+                  {staff.map((person) => (
+                    <option key={person.id} value={String(person.id)}>{person.name}</option>
+                  ))}
+                </CrmSelect>
+              </CrmFormField>
+            </CrmSection>
+
+            <CrmSection
+              step={1}
+              title="Who answers new chats"
+              description="When someone writes to your number for the first time."
+              className="lg:col-span-6"
+              icon={MessageCircle}
+              hue="#2F6BE4"
+            >
+              <CrmFormField
+                label="Give the chat to"
+                hint="Only the person chosen (and head office) will see it in Conversations. Leave empty and it waits, unclaimed, until someone picks it up."
+                error={errors.new_chat_owner_user_id}
+              >
+                <CrmSelect value={data.new_chat_owner_user_id} onChange={(e) => setData('new_chat_owner_user_id', e.target.value)}>
+                  <option value="">Nobody — wait for someone to pick it up</option>
+                  {staff.map((person) => (
+                    <option key={person.id} value={String(person.id)}>{person.name}</option>
+                  ))}
+                </CrmSelect>
+              </CrmFormField>
+            </CrmSection>
+
+            <CrmSection
+              step={2}
+              title="Reading a reply as Interested"
+              description="Plain yes and no replies move a contact on their own. Add your own words to what is already understood."
+              className="lg:col-span-12"
+              icon={UserCheck}
+              hue="#7C6FE0"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <CrmFormField
+                  label="Extra words that mean interested"
+                  hint="Comma separated, e.g. chalega, bhejo, rate batao. Already understood: yes, haan, ok, demo, interested, details."
+                  error={errors.interested_keywords}
+                >
+                  <CrmTextarea
+                    rows={2}
+                    value={data.interested_keywords}
+                    onChange={(e) => setData('interested_keywords', e.target.value)}
+                    placeholder="chalega, bhejo, rate batao"
+                  />
+                </CrmFormField>
+                <CrmFormField
+                  label="Extra words that mean not interested"
+                  hint="Comma separated, e.g. mat bhejo, band karo. Already understood: no, nahi, not interested, not now."
+                  error={errors.not_interested_keywords}
+                >
+                  <CrmTextarea
+                    rows={2}
+                    value={data.not_interested_keywords}
+                    onChange={(e) => setData('not_interested_keywords', e.target.value)}
+                    placeholder="mat bhejo, band karo"
+                  />
+                </CrmFormField>
+              </div>
+              <p className="mt-3 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
+                Only short replies are read this way. A long message is left for a person, so a
+                prospect is never marked as not interested by a guess.
+              </p>
+            </CrmSection>
+
+            <CrmSection
+              step={3}
+              title="When your team is away"
+              description="An automatic note for chats that arrive outside business hours."
+              className="lg:col-span-12"
+              icon={Moon}
+              hue="#E0932E"
+            >
+              <div className="rounded-[22px] p-4" style={washStyle('#E0932E', 10)}>
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={data.away_reply_enabled}
+                    onChange={(e) => setData('away_reply_enabled', e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded-[4px] accent-ovs-crm-ink"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-[12px] font-medium text-ovs-crm-text-primary">
+                      Reply automatically when we are away
+                    </span>
+                    <span className="mt-0.5 block text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
+                      Sent once per chat every 12 hours, so a customer who keeps writing is not
+                      answered again and again.
+                    </span>
+                  </span>
+                </label>
+
+                {data.away_reply_enabled && (
+                  <div className="mt-4 space-y-3">
+                    <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+                      <CrmFormField label="We are open from" error={errors.business_hours_start}>
+                        <CrmInput
+                          type="time"
+                          value={data.business_hours_start}
+                          onChange={(e) => setData('business_hours_start', e.target.value)}
+                        />
+                      </CrmFormField>
+                      <CrmFormField label="Until" error={errors.business_hours_end}>
+                        <CrmInput
+                          type="time"
+                          value={data.business_hours_end}
+                          onChange={(e) => setData('business_hours_end', e.target.value)}
+                        />
+                      </CrmFormField>
+                    </div>
+
+                    <CrmFormField label="Open on">
+                      <div className="flex flex-wrap gap-2">
+                        {WEEKDAYS.map((day) => {
+                          const on = data.business_days.includes(day.value);
+
+                          return (
+                            <button
+                              key={day.value}
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() =>
+                                setData(
+                                  'business_days',
+                                  on
+                                    ? data.business_days.filter((d) => d !== day.value)
+                                    : [...data.business_days, day.value]
+                                )
+                              }
+                              className={`min-h-[40px] rounded-full px-4 text-[12.5px] font-medium transition ${
+                                on
+                                  ? 'bg-ovs-crm-ink text-white'
+                                  : 'bg-white text-ovs-crm-text-secondary ring-1 ring-black/10'
+                              }`}
+                            >
+                              {day.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </CrmFormField>
+
+                    <CrmFormField
+                      label="What we say"
+                      hint={`Read in ${timezone ?? 'your organisation’s timezone'}. Leave empty to use the standard note.`}
+                      error={errors.away_reply_message}
+                    >
+                      <CrmTextarea
+                        rows={3}
+                        value={data.away_reply_message}
+                        onChange={(e) => setData('away_reply_message', e.target.value)}
+                        placeholder="Thank you for your message. Our team is away right now and will reply when we are back."
+                      />
+                    </CrmFormField>
+                  </div>
+                )}
+              </div>
+            </CrmSection>
+          </div>
         )}
 
         {/* ═══ Sending & Delivery ════════════════════════════════════════ */}
@@ -250,7 +476,7 @@ export default function MarketingSettingsIndex({
               icon={Moon}
               hue="#7C6FE0"
             >
-              <div className="rounded-[18px] bg-white/75 p-4">
+              <div className="rounded-[22px] p-4" style={washStyle('#7C6FE0', 10)}>
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
@@ -360,6 +586,40 @@ export default function MarketingSettingsIndex({
                   placeholder="STOP, UNSUBSCRIBE, REMOVE"
                 />
               </CrmFormField>
+
+              <label className="mt-4 flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={data.opt_out_reply_enabled}
+                  onChange={(e) => setData('opt_out_reply_enabled', e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded-[4px] accent-ovs-crm-ink"
+                />
+                <span className="min-w-0">
+                  <span className="block text-[12px] font-medium text-ovs-crm-text-primary">
+                    Confirm to them that they are unsubscribed
+                  </span>
+                  <span className="mt-0.5 block text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
+                    One short message right after they opt out, so they know it worked.
+                  </span>
+                </span>
+              </label>
+
+              {data.opt_out_reply_enabled && (
+                <div className="mt-3">
+                  <CrmFormField
+                    label="What we say"
+                    hint="Leave empty to use the standard note."
+                    error={errors.opt_out_reply_message}
+                  >
+                    <CrmTextarea
+                      rows={2}
+                      value={data.opt_out_reply_message}
+                      onChange={(e) => setData('opt_out_reply_message', e.target.value)}
+                      placeholder="You have been unsubscribed and will not receive more marketing messages from us."
+                    />
+                  </CrmFormField>
+                </div>
+              )}
             </CrmSection>
 
             <CrmSection
@@ -370,7 +630,7 @@ export default function MarketingSettingsIndex({
               icon={PhoneOff}
               hue="#E0932E"
             >
-              <div className="rounded-[18px] bg-white/75 p-4">
+              <div className="rounded-[22px] p-4" style={washStyle('#E0932E', 10)}>
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
@@ -406,6 +666,7 @@ export default function MarketingSettingsIndex({
             </CrmSection>
           </div>
         )}
+        </fieldset>
       </form>
 
       {/* ═══ Safety ══════════════════════════════════════════════════════
@@ -413,22 +674,20 @@ export default function MarketingSettingsIndex({
         * that waits for a Save, it is a switch that takes effect at once.
         */}
       {activeTab === 'safety' && (
-        <CrmCard step={0} frostHue={frozen ? '#EF5B39' : '#2FA96B'}>
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
-                Emergency freeze
-              </h2>
-              <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
-                The one control that stops everything at once.
-              </p>
-            </div>
+        <CrmSection
+          step={0}
+          icon={Snowflake}
+          hue={frozen ? '#EF5B39' : '#1F9D66'}
+          title="Emergency freeze"
+          description="The one control that stops everything at once."
+        >
+          <div className="mb-3">
             <CrmStatusPill tone={frozen ? 'bad' : 'good'}>
               {frozen ? 'Sending frozen' : 'Sending normally'}
             </CrmStatusPill>
           </div>
 
-          <div className="rounded-[18px] bg-white/75 p-4">
+          <div className="rounded-[22px] p-4" style={washStyle(frozen ? '#EF5B39' : '#1F9D66', 12)}>
             <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">
               While frozen, campaign messages are held and automations stop starting new runs.
               Nothing is cancelled and nothing is lost — every held message goes out when you lift
@@ -441,7 +700,9 @@ export default function MarketingSettingsIndex({
           </div>
 
           <div className="mt-4">
-            {frozen ? (
+            {! mayFreeze ? (
+              <p className="text-[12.5px] text-ovs-crm-text-secondary">Freezing or lifting the freeze needs the kill switch permission.</p>
+            ) : frozen ? (
               <CrmButton tone="primary" icon={PlayCircle} onClick={() => setShowFreezeModal(true)}>
                 Lift the freeze
               </CrmButton>
@@ -451,7 +712,7 @@ export default function MarketingSettingsIndex({
               </CrmButton>
             )}
           </div>
-        </CrmCard>
+        </CrmSection>
       )}
 
       <CrmConfirm

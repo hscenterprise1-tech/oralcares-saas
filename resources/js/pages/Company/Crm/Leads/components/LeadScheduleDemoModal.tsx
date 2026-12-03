@@ -1,5 +1,5 @@
 import React from 'react';
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import {
   CrmModal,
   CrmButton,
@@ -81,18 +81,21 @@ export function LeadScheduleDemoModal({
     <CrmModal
       open={isOpen}
       onClose={onClose}
-      title={`Schedule Demonstration — ${lead.company_name}`}
-      description="Book a product walkthrough session for this healthcare prospect."
+      title={`Book a demo — ${lead.company_name}`}
+      description="A product walkthrough with the clinic. They are reminded on WhatsApp before it starts."
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
         {/* The address has to be on file first; it is added on the deal's profile, not here. */}
         {(errors as Record<string, string>).address && (
           <p role="alert" className="rounded-xl border border-ovs-crm-border bg-ovs-crm-surface-inset px-3.5 py-2.5 text-[12.5px] text-ovs-crm-danger">
-            {(errors as Record<string, string>).address}
+            {(errors as Record<string, string>).address}{' '}
+            <Link href={route('company.crm.leads.profile', lead.id)} className="font-semibold underline underline-offset-2">
+              Add the address
+            </Link>
           </p>
         )}
 
-        <CrmFormField label="Date &amp; Time" required error={errors.scheduled_at}>
+        <CrmFormField label="Date and time" required error={errors.scheduled_at}>
           <CrmInput
             type="datetime-local"
             required
@@ -110,12 +113,12 @@ export function LeadScheduleDemoModal({
             />
           </CrmFormField>
 
-          <CrmFormField label="Presenter / Rep">
+          <CrmFormField label="Presenter">
             <CrmSelect
               value={data.presenter_id}
               onValueChange={(val) => setData('presenter_id', val)}
               options={[
-                { value: '', label: 'Unassigned Presenter' },
+                { value: '', label: 'Not decided yet' },
                 ...assignableUsers.map((u) => ({ value: String(u.id), label: u.name })),
               ]}
             />
@@ -165,7 +168,7 @@ export function LeadScheduleDemoModal({
           </CrmFormField>
         )}
 
-        <CrmFormField label="Preparation Notes">
+        <CrmFormField label="Notes for the presenter">
           <CrmTextarea
             rows={2}
             value={data.notes}
@@ -185,7 +188,7 @@ export function LeadScheduleDemoModal({
             Cancel
           </CrmButton>
           <CrmButton tone="primary" size="sm" type="submit" loading={processing}>
-            Schedule Demo
+            Book demo
           </CrmButton>
         </div>
       </form>

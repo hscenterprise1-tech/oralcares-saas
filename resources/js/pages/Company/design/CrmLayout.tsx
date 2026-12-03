@@ -51,10 +51,10 @@ export function CrmField({
   className?: string;
 }) {
   return (
-    <div className={cn('flex items-center gap-3 py-2', className)}>
+    <div className={cn('crm-row flex items-center gap-3 rounded-[16px] px-3 py-2.5', className)}>
       {Icon && (
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ovs-crm-surface-inset text-ovs-crm-text-muted">
-          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="crm-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px]">
+          <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
       )}
       <div className="min-w-0 flex-1">

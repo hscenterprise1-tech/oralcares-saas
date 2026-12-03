@@ -74,9 +74,9 @@ export default function RoleDetail({ role, matrix, holders, assignableUsers }: P
         back={{ href: '/company/people/roles', label: 'Roles' }}
         eyebrow="Admin · Role"
         title={role.name}
-        stats={
+        meta={
           <>
-            <span className="text-[12.5px] text-ovs-crm-text-secondary">
+            <span className="text-[13px] text-ovs-crm-text-secondary">
               {role.permissions_count} {role.permissions_count === 1 ? 'permission' : 'permissions'}
             </span>
             {role.is_template && <CrmStatusPill tone="neutral">Template</CrmStatusPill>}
@@ -101,7 +101,7 @@ export default function RoleDetail({ role, matrix, holders, assignableUsers }: P
             {holders.map((holder) => (
               <li
                 key={holder.id}
-                className="flex flex-wrap items-center gap-3 rounded-[16px] border border-ovs-crm-border px-4 py-2.5"
+                className="flex flex-wrap items-center gap-3 rounded-[16px] crm-row px-4 py-2.5"
               >
                 <CrmAvatar name={holder.name} size="sm" />
                 <span className="min-w-0 flex-1">

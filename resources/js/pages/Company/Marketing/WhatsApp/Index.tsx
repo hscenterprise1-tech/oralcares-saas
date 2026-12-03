@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useForm, router } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
 import { SettingsWorkspaceHead } from '../Settings/SettingsWorkspace';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   CrmCard,
   CrmSection,
@@ -10,9 +11,15 @@ import {
   CrmInput,
   CrmSelect,
   CrmFormField,
+  CrmEmpty,
+  CrmFacts,
+  CrmItem,
+  CrmNotice,
+  CrmTile,
+  washStyle,
   useCrmConfirm,
 } from '@/pages/Company/design';
-import { CheckCircle2, Info, Pencil, Plus, Star, Unplug, Zap } from 'lucide-react';
+import { CheckCircle2, Info, Link2, Pencil, Plus, Smartphone, Star, Unplug, Webhook, Zap } from 'lucide-react';
 
 interface SafeWhatsAppAccount {
   id: number;
@@ -92,6 +99,7 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
   // null = not editing. '' = adding a new number. Otherwise the account's id.
   const [editingId, setEditingId] = useState<string | null>(null);
   const { confirm, dialog: confirmDialog } = useCrmConfirm();
+  const mayManage = usePermissions().hasPermission('manage-marketing-settings');
 
   const form = useForm({ ...BLANK });
 
@@ -152,13 +160,11 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
   return (
     <MarketingShell title="Settings">
       <SettingsWorkspaceHead
-        title="WhatsApp Accounts"
+        title="Settings"
         active="whatsapp"
         actions={
           <>
-            {/* The way back to the rest of Settings, as on every other sub-page. */}
-            <CrmButton href="/company/marketing/settings">Marketing settings</CrmButton>
-            {!isEditing && (
+            {mayManage && !isEditing && (
               <CrmButton tone="primary" icon={Plus} onClick={startAdd}>
                 Add a number
               </CrmButton>
@@ -296,10 +302,8 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
               </form>
             </CrmSection>
           ) : accounts.length === 0 ? (
-            <CrmSection step={0} title="No number connected" description="Campaigns need a connected WhatsApp number before they can send.">
-              <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">
-                Connect the first number to start sending.
-              </p>
+            <CrmSection step={0} title="No number connected" description="Campaigns need a connected WhatsApp number before they can send." icon={Smartphone} hue="#1F9D66">
+              <CrmEmpty icon={Smartphone} hue="#1F9D66" title="Connect the first number" description="Connect the first number to start sending." />
             </CrmSection>
           ) : (
             accounts.map((account, index) => {
@@ -308,30 +312,32 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
 
               return (
                 <CrmCard key={account.id} step={index}>
-                  <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
+                  <div className="mb-3 flex flex-wrap items-center gap-3 rounded-[20px] p-3.5" style={washStyle(connected ? '#1F9D66' : '#E5484D', 14)}>
+                    <CrmTile icon={Smartphone} hue={connected ? '#1F9D66' : '#E5484D'} size="lg" />
+                    <div className="min-w-0 flex-1 basis-[180px]">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="truncate text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
+                        <h2 className="truncate text-[17px] font-semibold tracking-[-0.015em] text-ovs-crm-text-primary">
                           {account.verified_name || account.display_phone_number}
                         </h2>
                         {isDefault && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-ovs-crm-surface-inset px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ovs-crm-text-secondary">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ovs-crm-text-secondary">
                             <Star className="h-3 w-3" aria-hidden="true" />
                             Default
                           </span>
                         )}
                       </div>
-                      <p className="truncate text-[11.5px] tabular-nums text-ovs-crm-text-muted">
+                      <p className="truncate text-[12.5px] tabular-nums text-ovs-crm-text-secondary">
                         {account.display_phone_number}
                       </p>
                     </div>
-                    <CrmStatusPill tone={connected ? 'good' : 'bad'}>
+                    <CrmStatusPill tone={connected ? 'good' : 'bad'} className="!bg-white">
                       {connected ? 'Connected' : 'Not connected'}
                     </CrmStatusPill>
                   </div>
 
-                  <div className="space-y-2 text-[11.5px]">
-                    {[
+                  <CrmFacts
+                    className="!grid-cols-2 sm:!grid-cols-3"
+                    items={[
                       { label: 'Business account', value: account.business_account_id },
                       { label: 'Phone number ID', value: account.phone_number_id },
                       { label: 'Access token', value: account.masked_token || 'Not set' },
@@ -349,27 +355,22 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
                       },
                       { label: 'Last connected', value: shortDate(account.last_connected_at) },
                       { label: 'Last webhook', value: shortDate(account.last_webhook_at) },
-                    ].map((row) => (
-                      <div key={row.label} className="flex items-center justify-between gap-4">
-                        <span className="shrink-0 text-ovs-crm-text-muted">{row.label}</span>
-                        <span className="min-w-0 truncate tabular-nums text-ovs-crm-text-primary">
-                          {row.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                    ].map((row) => ({ label: row.label, value: <span className="break-all tabular-nums">{row.value}</span> }))}
+                  />
 
-                  <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-ovs-crm-border pt-4">
-                    <CrmButton size="sm" icon={Zap} onClick={() => handleTest(account)}>
-                      Test
-                    </CrmButton>
-                    <CrmButton size="sm" icon={Pencil} onClick={() => startEdit(account)}>
-                      Edit
-                    </CrmButton>
-                    <CrmButton size="sm" icon={Unplug} onClick={() => handleDisconnect(account)}>
-                      Disconnect
-                    </CrmButton>
-                  </div>
+                  {mayManage && (
+                    <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                      <CrmButton size="sm" icon={Zap} onClick={() => handleTest(account)}>
+                        Test
+                      </CrmButton>
+                      <CrmButton size="sm" icon={Pencil} onClick={() => startEdit(account)}>
+                        Edit
+                      </CrmButton>
+                      <CrmButton size="sm" icon={Unplug} onClick={() => handleDisconnect(account)}>
+                        Disconnect
+                      </CrmButton>
+                    </div>
+                  )}
                 </CrmCard>
               );
             })
@@ -377,31 +378,26 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:col-span-5">
-          <CrmSection step={1} title="Your webhook" description="Paste this into Meta so replies reach the inbox.">
-            <div className="rounded-[18px] bg-ovs-crm-surface-inset p-3">
-              <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                Callback URL
-              </p>
-              <p className="break-all text-[13px] tabular-nums text-ovs-crm-text-primary">{webhookUrl}</p>
-            </div>
+          <CrmSection step={1} title="Your webhook" description="Paste this into Meta so replies reach the inbox." icon={Webhook} hue="#7C6FE0">
+            <CrmItem
+              icon={Link2}
+              hue="#7C6FE0"
+              kicker="Callback URL"
+              title={<span className="break-all font-mono text-[12.5px]">{webhookUrl}</span>}
+            />
 
-            <p className="mt-3 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
+            <p className="mt-3 text-[12px] leading-[18px] text-ovs-crm-text-secondary">
               Subscribe to the <strong className="text-ovs-crm-text-secondary">messages</strong> field.
               Without the webhook, outbound messages still send but nothing anyone replies will ever
               arrive — no conversations, no automations, no leads.
             </p>
           </CrmSection>
 
-          <CrmCard step={2}>
-            <div className="flex items-start gap-3">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
-              <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-ovs-crm-text-secondary">
-                Meta only lets you start a conversation with a template it has approved. Free text is
-                allowed for 24 hours after someone messages you first — that is why the inbox reply
-                box works but a campaign needs a template.
-              </p>
-            </div>
-          </CrmCard>
+          <CrmNotice icon={Info} title="Templates and free text" className="crm-rise">
+            Meta only lets you start a conversation with a template it has approved. Free text is
+            allowed for 24 hours after someone messages you first — that is why the inbox reply
+            box works but a campaign needs a template.
+          </CrmNotice>
         </div>
       </div>
 

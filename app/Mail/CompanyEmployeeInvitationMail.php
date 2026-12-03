@@ -36,7 +36,7 @@ class CompanyEmployeeInvitationMail extends Mailable
         return new Content(
             view: 'emails.employee-invitation',
             with: [
-                'invitationUrl' => url('/employee/accept-invitation/'.$this->invitation->token),
+                'invitationUrl' => route('employee.invitation.show', $this->invitation->token),
             ]
         );
     }

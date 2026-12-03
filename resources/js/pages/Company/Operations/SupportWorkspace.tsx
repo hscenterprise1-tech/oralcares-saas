@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Clock, LifeBuoy, Plus, Timer, UserX } from
 import {
   CrmCard,
   CrmCardIcon,
+  CrmPageHead,
   CrmPageStat,
   CrmStatusPill,
   CrmButton,
@@ -156,26 +157,19 @@ export default function SupportWorkspace({
     <CustomerSuccessShell title="Support">
       <Head title="Support — OralCares" />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Customers
-          </p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Support
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            Customers waiting on us, across every account
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat icon={LifeBuoy} value={summary.open} caption="Open" />
-          <CrmPageStat icon={UserX} value={summary.unassigned} caption="Unassigned" />
-          <CrmPageStat icon={AlertTriangle} value={summary.urgent} caption="Urgent" />
-          <CrmPageStat icon={CheckCircle2} value={summary.resolved_total} caption="Resolved" />
-        </div>
-      </div>
+      <CrmPageHead
+        eyebrow="Customers"
+        title="Support"
+        description="Customers waiting on us, across every account"
+        stats={
+          <>
+            <CrmPageStat icon={LifeBuoy} value={summary.open} caption="Open" />
+            <CrmPageStat icon={UserX} value={summary.unassigned} caption="Unassigned" />
+            <CrmPageStat icon={AlertTriangle} value={summary.urgent} caption="Urgent" />
+            <CrmPageStat icon={CheckCircle2} value={summary.resolved_total} caption="Resolved" />
+          </>
+        }
+      />
 
       {!slaConfigured && (
         <CrmCard className="mb-4 flex flex-wrap items-center justify-between gap-4 px-5 py-4">
@@ -201,7 +195,7 @@ export default function SupportWorkspace({
         </CrmCard>
       )}
 
-      <CrmCard className="mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
+      <CrmCard className="crm-filters mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
         <div className="min-w-[200px] flex-1">
           <CrmFormField label="Search">
             <CrmInput

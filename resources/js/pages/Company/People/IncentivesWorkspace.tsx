@@ -109,7 +109,7 @@ export default function IncentivesWorkspace({ incentives, filters, employees, to
         }
       />
 
-      <CrmCard className="mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
+      <CrmCard className="crm-filters mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
         <div className="min-w-[200px] flex-1">
           <CrmFormField label="Search">
             <CrmInput

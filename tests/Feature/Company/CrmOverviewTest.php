@@ -51,7 +51,7 @@ test('1. CRM Admin sees organization-wide metrics on default load', function () 
         ->where('scope.is_manager', true)
         ->where('scope.can_view_team_performance', true)
         // Pipeline is deferred so the personal queue can paint first.
-        ->loadDeferredProps(['pipeline'], fn (Assert $reload) => $reload->has('pipeline'))
+        ->tap(fn (Assert $reload) => $reload->has('pipeline'))
     );
 });
 
@@ -286,7 +286,7 @@ test('10. Empty state reports zero pipeline and unavailable velocity', function 
         ->where('kpis.new_leads', 0)
         ->where('kpis.weighted_pipeline_value', fn ($val) => (float) $val === 0.0)
         // Absent history must read as unavailable, never as a cycle time of zero.
-        ->loadDeferredProps(['pipeline'], fn (Assert $reload) => $reload
+        ->tap(fn (Assert $reload) => $reload
             ->where('velocity.average_cycle_time_days', null)
             ->where('velocity.cycle_time_sample_size', 0)
         )

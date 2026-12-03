@@ -50,21 +50,26 @@ class CompanyEmployeeInvitationService
         $invitation = CompanyEmployeeInvitation::where('token', $token)->first();
 
         if (! $invitation) {
-            throw new InvalidArgumentException('Invalid invitation token.');
+            throw new InvalidArgumentException('This invitation link is not valid. Check that you opened the whole link from the email.');
         }
 
         if ($invitation->accepted_at !== null) {
-            throw new LogicException('This invitation has already been accepted.');
+            throw new LogicException('This invitation has already been used. Sign in with the password you set.');
         }
 
         if ($invitation->revoked_at !== null) {
             $this->logActivity($invitation->employee, 'Invitation Expired', 'Attempted to use a revoked invitation.');
-            throw new LogicException('This invitation has been revoked.');
+            throw new LogicException('This invitation was withdrawn.');
         }
 
         if ($invitation->isExpired()) {
             $this->logActivity($invitation->employee, 'Invitation Expired', 'Invitation token expired.');
             throw new LogicException('This invitation has expired.');
+        }
+
+        /* Somebody suspended or gone since the email was sent does not get in. */
+        if (in_array($invitation->employee->employment_status->value, EmploymentStatus::accessEnding(), true)) {
+            throw new LogicException('This account is no longer active. Ask your administrator.');
         }
 
         return $invitation;

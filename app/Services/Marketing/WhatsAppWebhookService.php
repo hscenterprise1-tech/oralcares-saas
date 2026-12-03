@@ -6,6 +6,7 @@ use App\Models\MarketingCampaignRecipient;
 use App\Models\MarketingWhatsAppAccount;
 use App\Models\MarketingWhatsAppWebhookEvent;
 use App\Services\CRM\DemoFeedbackService;
+use App\Services\CRM\LeadAddressReader;
 use Illuminate\Support\Facades\Log;
 
 class WhatsAppWebhookService
@@ -121,6 +122,7 @@ class WhatsAppWebhookService
                         $messageRecord = $this->messageService->storeInboundMessage($account, $evt);
 
                         // Check for tenant opt-out keyword auto-suppression
+                        $optedOut = false;
                         if ($messageRecord && $account && $account->organization_id && $messageRecord->contact_id) {
                             $settingsService = app(MarketingSettingsService::class);
                             if ($settingsService->isOptOutKeyword($account->organization_id, $messageRecord->body ?? '')) {
@@ -133,8 +135,23 @@ class WhatsAppWebhookService
                                         changedBy: null,
                                         source: 'whatsapp_provider'
                                     );
+                                    $optedOut = true;
                                 }
                             }
+                        }
+
+                        // The opt-out confirmation, or the "we are away" note, when the organisation has switched them on.
+                        if ($messageRecord && $account->organization_id) {
+                            app(MarketingAutoReplyService::class)->handleInbound($account, $messageRecord, $optedOut);
+                        }
+
+                        // A plain "yes" or "not interested" moves the contact's interest, so the list can be filtered by it.
+                        if ($messageRecord && $messageRecord->contact_id) {
+                            app(MarketingInterestService::class)->recordReply(
+                                $messageRecord->conversation?->contact ?: MarketingContact::find($messageRecord->contact_id),
+                                $evt['button_title'] ?? null,
+                                $messageRecord->body
+                            );
                         }
 
                         // Check if conversation originated from a campaign recipient and mark
@@ -149,6 +166,11 @@ class WhatsAppWebhookService
                                 ->latest()
                                 ->first()
                                 ?->markReplied();
+                        }
+
+                        // A reply carrying the clinic address fills it into the deal. Never allowed to fail the message itself.
+                        if ($messageRecord && $messageRecord->conversation) {
+                            rescue(fn () => app(LeadAddressReader::class)->readReply($messageRecord->conversation, $messageRecord->body));
                         }
 
                         // A tap on the demo feedback buttons belongs to the CRM's demo, not to a campaign.

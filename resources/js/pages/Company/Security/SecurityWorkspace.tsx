@@ -11,9 +11,12 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  CrmTabs,
+  CrmEmpty,
   CrmCard,
   CrmCardIcon,
   CrmValue,
+  CrmPageHead,
   CrmPageStat,
   CrmStatusPill,
   CrmButton,
@@ -151,24 +154,19 @@ export default function SecurityWorkspace({
     <AdministrationShell title="Security">
       <Head title="Security & access — OralCares" />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-0 max-w-full sm:shrink-0">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Admin</p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Security &amp; access
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            Who can reach what, and where nothing is checking
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat icon={ShieldCheck} value={`${coverage}%`} caption="Routes enforcing" />
-          <CrmPageStat icon={ShieldAlert} value={routes.unprotected_mutating} caption="Unguarded writes" />
-          <CrmPageStat icon={Users} value={users.length} caption="Company users" />
-          <CrmPageStat icon={Monitor} value={sessions.total} caption="Live sessions" />
-        </div>
-      </div>
+      <CrmPageHead
+        eyebrow="Admin"
+        title="Security & access"
+        description="Who can reach what, and where nothing is checking"
+        stats={
+          <>
+            <CrmPageStat icon={ShieldCheck} value={`${coverage}%`} caption="Routes enforcing" />
+            <CrmPageStat icon={ShieldAlert} value={routes.unprotected_mutating} caption="Unguarded writes" />
+            <CrmPageStat icon={Users} value={users.length} caption="Company users" />
+            <CrmPageStat icon={Monitor} value={sessions.total} caption="Live sessions" />
+          </>
+        }
+      />
 
       {routes.unprotected_mutating > 0 && (
         <CrmCard className="mb-4 flex flex-wrap items-start justify-between gap-4 px-5 py-4" frostHue={HUE.coral}>
@@ -194,34 +192,16 @@ export default function SecurityWorkspace({
         </CrmCard>
       )}
 
-      <div
-        role="tablist"
-        aria-label="Security view"
-        className="mb-4 flex flex-wrap items-center gap-1 rounded-full bg-ovs-crm-surface-inset p-1"
-      >
-        {(
-          [
-            ['routes', 'Route guards'],
-            ['access', 'Users, roles & permissions'],
-            ['activity', 'Sign-ins & sessions'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={
-              tab === key
-                ? 'rounded-full bg-ovs-crm-ink px-3.5 py-1.5 text-[12px] font-semibold text-white transition-colors'
-                : 'rounded-full px-3.5 py-1.5 text-[12px] font-semibold text-ovs-crm-text-secondary transition-colors hover:text-ovs-crm-text-primary'
-            }
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <CrmTabs
+        className="mb-4"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { key: 'routes', label: 'Route guards' },
+          { key: 'access', label: 'Users, roles & permissions' },
+          { key: 'activity', label: 'Sign-ins & sessions' },
+        ]}
+      />
 
       {tab === 'routes' && (
         <>
@@ -254,15 +234,13 @@ export default function SecurityWorkspace({
             </div>
 
             {routes.unprotected.length === 0 ? (
-              <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">
-                Every Company route enforces something.
-              </p>
+              <CrmEmpty compact title="Every Company route enforces something." />
             ) : (
               <ul className="space-y-1.5">
                 {routes.unprotected.map((route) => (
                   <li
                     key={`${route.methods}-${route.uri}`}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] border border-ovs-crm-border px-3.5 py-2"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] crm-row px-3.5 py-2"
                   >
                     <CrmStatusPill tone={route.mutating ? 'bad' : 'neutral'}>{route.methods}</CrmStatusPill>
                     <span className="min-w-[180px] flex-1 text-[12.5px] tabular-nums text-ovs-crm-text-primary">
@@ -281,7 +259,7 @@ export default function SecurityWorkspace({
 
       {tab === 'access' && (
         <>
-          <CrmCard className="mb-4 flex flex-wrap items-end gap-3 px-5 py-3.5">
+          <CrmCard className="crm-filters mb-4 flex flex-wrap items-end gap-3 px-5 py-3.5">
             <div className="min-w-[240px] flex-1">
               <CrmFormField label="Find a user">
                 <CrmInput
@@ -315,7 +293,7 @@ export default function SecurityWorkspace({
 
               <ul className="space-y-2">
                 {users.map((user) => (
-                  <li key={user.id} className="rounded-[14px] border border-ovs-crm-border px-3.5 py-2.5">
+                  <li key={user.id} className="rounded-[14px] crm-row px-3.5 py-2.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[12.5px] font-medium text-ovs-crm-text-primary">{user.name}</span>
                       {/* The bypass, said out loud — an empty role list is not no access. */}
@@ -415,13 +393,13 @@ export default function SecurityWorkspace({
             </div>
 
             {logins.length === 0 ? (
-              <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">No sign-ins recorded.</p>
+              <CrmEmpty compact title="No sign-ins recorded." />
             ) : (
               <ul className="space-y-1.5">
                 {logins.map((entry) => (
                   <li
                     key={entry.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] border border-ovs-crm-border px-3.5 py-2"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] crm-row px-3.5 py-2"
                   >
                     <span className="min-w-[130px] flex-1 text-[12.5px] text-ovs-crm-text-primary">
                       {entry.user ?? 'Unknown user'}
@@ -457,13 +435,13 @@ export default function SecurityWorkspace({
             </div>
 
             {! sessions.supported || sessions.rows.length === 0 ? (
-              <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">No sessions recorded.</p>
+              <CrmEmpty compact title="No sessions recorded." />
             ) : (
               <ul className="space-y-1.5">
                 {sessions.rows.slice(0, 12).map((session) => (
                   <li
                     key={session.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] border border-ovs-crm-border px-3.5 py-2"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] crm-row px-3.5 py-2"
                   >
                     <span className="min-w-[130px] flex-1 text-[12.5px] text-ovs-crm-text-primary">
                       {session.user ?? <span className="text-ovs-crm-text-muted">not signed in</span>}

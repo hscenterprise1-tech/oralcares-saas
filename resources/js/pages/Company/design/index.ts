@@ -72,7 +72,7 @@ export type { CrmFilterBarProps, CrmFilterDef, CrmFilterOption, CrmFilterChip } 
 export { CRM_HUES, hueFor } from './crmHues';
 export { CrmIconTile, CrmChip } from './CrmChip';
 
-export { CrmSection, CrmMetric, CrmPageHead, CrmPageStat, CrmBackButton } from './CrmSection';
+export { CrmSection, CrmMetric, CrmPageHead, CrmPageStat, CrmStatDeck, CrmBackButton } from './CrmSection';
 export type { CrmSectionProps } from './CrmSection';
 
 export { CrmTable, CrmTableEmpty } from './CrmTable';
@@ -105,6 +105,7 @@ export type { CrmAvatarProps } from './CrmAvatar';
 export {
   CrmCard,
   CrmCardIcon,
+  CrmFigureCard,
   CrmOpenButton,
   CrmValue,
   CrmHairlineBar,
@@ -115,6 +116,25 @@ export {
   CrmHalftone,
 } from './CrmSurface';
 export type { CrmStatusTone, CrmGradientTone } from './CrmSurface';
+
+// ── What goes inside a card ──────────────────────────────────────────────────
+export {
+  CrmTile,
+  CrmItem,
+  CrmEmpty,
+  CrmNotice,
+  CrmFacts,
+  CrmPanel,
+  CrmProgress,
+  CrmBars,
+  CrmSuggestion,
+  CrmLine,
+  CrmMeter,
+  washStyle,
+  inkOf,
+  CRM_ACCENT,
+} from './CrmInner';
+export type { CrmItemProps, CrmFact } from './CrmInner';
 
 // ── Controls & overlays ─────────────────────────────────────────────────────
 export { CrmButton, CrmFormField, CrmInput, CrmTextarea, CrmSelect, CrmTabs } from './CrmControls';
@@ -132,3 +152,7 @@ export {
 } from './CrmFilterPanel';
 
 export { CrmDisclosure } from './CrmDisclosure';
+
+// ── Showpieces: each question on an overview drawn its own way ───────────────
+export { SectionTitle, Poster, POSTER_TONES, posterColumns, Skyline, Gauge, Blocks, Podium, DayRing } from './CrmShowpieces';
+export type { PosterTone, SkylinePoint, BlockItem, PodiumItem } from './CrmShowpieces';

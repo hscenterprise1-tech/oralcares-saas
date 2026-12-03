@@ -154,15 +154,16 @@ it('shows on the deal every field the create form captured', function () {
     ]);
 
     expect($profile['commercial'])->toMatchArray([
-        'expected_mrr' => 45000.0,
-        'expected_arr' => 540000.0,
+        /* Not typed in: the deal is worth its package. */
+        'expected_mrr' => round($this->plan->annualValue() / 12, 2),
+        'expected_arr' => $this->plan->annualValue(),
         'probability_to_close' => 40,
         'source' => 'referral',
         'selected_plan_id' => $this->plan->id,
     ]);
 
     expect($deal['company_name'])->toBe('Sunrise Multi-Specialty')
-        ->and($deal['expected_arr'])->toBe(540000.0);
+        ->and($deal['expected_arr'])->toBe($this->plan->annualValue());
 });
 
 it('refuses a deal addressed to a person and a team at once', function () {

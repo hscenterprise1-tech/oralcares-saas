@@ -188,23 +188,24 @@ it('keeps every Customer Success surface under a hard query ceiling', function (
 
 /* ─────────────────────────────── Account 360 ──────────────────────────────── */
 
-it('sends Account 360 its identity without touching the deferred zones', function () {
+it('sends the whole of Account 360 at a cost that does not grow with the book', function () {
     seedBook($this->manager, 3);
     $organization = Organization::customerAccounts()->firstOrFail();
+    $url = route('company.customer-success.accounts.show', $organization);
 
-    [$response, $queries] = queriesToRender(
-        $this->manager,
-        route('company.customer-success.accounts.show', $organization)
-    );
-
+    [$response, $small] = queriesToRender($this->manager, $url);
     $response->assertOk();
 
+    seedBook($this->manager, 30);
+    [, $large] = queriesToRender($this->manager, $url);
+
     /*
-     * The eager payload is the masthead and nothing else. Every zone — health,
-     * contacts, clinics, the commercial paper, the timeline — is deferred, so
-     * opening an account must not pay for the tabs the reader has not opened.
+     * Every tab arrives with the page, so switching tabs asks the server for
+     * nothing. That is only affordable while it stays bounded to this one
+     * account: the same number of queries however many other accounts exist.
      */
-    expect($queries)->toBeLessThanOrEqual(20, "Account 360's first paint ran {$queries} queries.");
+    expect($large)->toBeLessThanOrEqual($small, "Account 360 ran {$small} queries, then {$large} over a larger book.")
+        ->and($large)->toBeLessThanOrEqual(70, "Account 360 ran {$large} queries.");
 });
 
 /* ──────────────────────────────── the export ──────────────────────────────── */

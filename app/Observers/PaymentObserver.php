@@ -4,6 +4,8 @@ namespace App\Observers;
 
 use App\Models\Payment;
 use App\Services\CommercialLedgerService;
+use App\Services\CRM\DealAutopilot;
+use App\Services\CustomerSuccess\SubscriptionOrderService;
 
 class PaymentObserver
 {
@@ -64,5 +66,25 @@ class PaymentObserver
     protected function projectToLedger(Payment $payment): void
     {
         app(CommercialLedgerService::class)->recordPayment($payment);
+
+        /* A deal settled in full is won — nobody has to remember to press the button. */
+        if ($payment->status === 'successful' && $payment->lead) {
+            app(DealAutopilot::class)->advance($payment->lead, $payment->recorder ?? null);
+        }
+
+        /*
+         * A renewal, upgrade or add-on takes effect the moment its bill is
+         * paid. The money stays booked even if applying it fails, which is
+         * reported rather than thrown at whoever recorded it.
+         */
+        if ($payment->status === 'successful' && $payment->company_quotation_id) {
+            rescue(function () use ($payment) {
+                $quotation = $payment->quotation()->first();
+
+                if ($quotation) {
+                    app(SubscriptionOrderService::class)->settle($quotation);
+                }
+            });
+        }
     }
 }

@@ -179,3 +179,29 @@ test('an invalid lifecycle status value is rejected by validation', function () 
 
     $response->assertSessionHasErrors(['rules.status']);
 });
+
+test('a segment can target only the contacts who said they are interested', function () {
+    MarketingContact::create([
+        'name' => 'Dr. Rahul Patel', 'phone' => '9876500011', 'normalized_phone' => '9876500011',
+        'marketing_status' => 'active', 'interest_status' => 'interested',
+    ]);
+    MarketingContact::create([
+        'name' => 'Dr. Amit Shah', 'phone' => '9876500012', 'normalized_phone' => '9876500012',
+        'marketing_status' => 'active', 'interest_status' => 'not_interested',
+    ]);
+
+    $audience = MarketingAudience::create([
+        'name' => 'Warm leads',
+        'rules' => ['interest' => 'interested'],
+        'status' => 'active',
+    ]);
+
+    $this->actingAs($this->user)
+        ->get(route('company.marketing.audiences.show', $audience->id))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('audience.match_count', 1));
+
+    $this->actingAs($this->user)
+        ->post(route('company.marketing.audiences.store'), ['name' => 'Bad', 'rules' => ['interest' => 'maybe']])
+        ->assertSessionHasErrors('rules.interest');
+});

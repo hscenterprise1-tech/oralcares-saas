@@ -102,7 +102,7 @@ test('Scenario C — a mixed file reports new, existing and invalid separately',
     $result = $this->service->processImport([
         aRow('Dr. Rahul', '919876543210'),   // already on the list
         aRow('Dr. Priya', '919812345678'),   // new
-        aRow('', '919800000000'),            // no name — unreadable
+        aRow('', '919800000000', ['organization' => '']), // no name and no organization — unreadable
     ], null, $this->user->id, $mixed->id);
 
     expect($result['imported_count'])->toBe(1)

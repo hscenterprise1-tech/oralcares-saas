@@ -14,7 +14,6 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Services\CommercialAccountHealthService;
 use App\Services\CustomerSuccess\AccountSnapshotService;
-use App\Services\CustomerSuccess\ChurnRiskService;
 use App\SubscriptionStatus;
 use App\UserType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,10 +23,9 @@ uses(RefreshDatabase::class);
 /**
  * Churn risk, derived and overridable.
  *
- * The column has always existed and nothing ever wrote it but a person typing
- * into a form, so at any real number of accounts every customer kept the "Low"
- * it was created with. These pin both halves of the replacement: the signals
- * that raise a risk, and the rule that a human's judgement outranks them.
+ * Only a fact about the contract raises a risk by itself: it lapsed, or it is
+ * in its grace period. Unused seats, a quiet month or an unfinished setup are
+ * things to do, not signs of leaving. A person's judgement outranks both.
  */
 beforeEach(function () {
     setPermissionsTeamId(0);
@@ -103,7 +101,7 @@ it('raises the risk when a contract has lapsed', function () {
         ->and($snapshot->churn_reasons)->toContain('Subscription has lapsed');
 });
 
-it('notices an account that bought seats and never used them', function () {
+it('does not call unused seats a risk', function () {
     $org = healthyAccount($this->plan);
     /* Nine of ten seats used becomes one of ten. */
     User::where('organization_id', $org->id)
@@ -113,45 +111,33 @@ it('notices an account that bought seats and never used them', function () {
 
     $snapshot = $this->service->refresh($org->fresh());
 
-    expect($snapshot->churn_risk)->toBe(CustomerChurnRisk::Medium)
-        ->and($snapshot->churn_reasons)->toContain('Only 10% of purchased seats are in use');
+    expect($snapshot->churn_risk)->toBe(CustomerChurnRisk::Low)
+        ->and($snapshot->churn_reasons)->toBe([]);
 });
 
-it('notices an account nobody has spoken to', function () {
+it('does not call an account nobody has spoken to lately a risk', function () {
     $org = healthyAccount($this->plan);
-    $org->activities()->update(['created_at' => now()->subDays(ChurnRiskService::SILENCE_DAYS + 5)]);
+    $org->activities()->update(['created_at' => now()->subDays(90)]);
 
-    $snapshot = $this->service->refresh($org->fresh());
-
-    expect($snapshot->churn_risk)->toBe(CustomerChurnRisk::Medium)
-        ->and(implode(' ', $snapshot->churn_reasons))->toContain('No recorded contact');
+    expect($this->service->refresh($org->fresh())->churn_risk)->toBe(CustomerChurnRisk::Low);
 });
 
-it('notices an account that never finished onboarding', function () {
+it('does not call an unfinished setup a risk', function () {
     $org = healthyAccount($this->plan);
     OnboardingProgress::where('organization_id', $org->id)
         ->update(['status' => 'in_progress', 'current_step' => 'branch_setup']);
 
-    $snapshot = $this->service->refresh($org->fresh());
-
-    expect($snapshot->churn_reasons)->toContain('Onboarding never completed');
+    expect($this->service->refresh($org->fresh())->churn_risk)->toBe(CustomerChurnRisk::Low);
 });
 
-it('adds signals up rather than letting one decide', function () {
-    /*
-     * One bad reading is a question; three are an answer. Silence plus low
-     * adoption plus unfinished onboarding reaches High without any of them
-     * being High on its own.
-     */
+it('raises a medium risk while a contract is in its grace period', function () {
     $org = healthyAccount($this->plan);
-    $org->activities()->update(['created_at' => now()->subDays(90)]);
-    User::where('organization_id', $org->id)->where('user_type', UserType::ClinicUser)->limit(8)->delete();
-    OnboardingProgress::where('organization_id', $org->id)->update(['status' => 'in_progress']);
+    $org->subscriptions()->update(['ends_at' => now()->subDay(), 'grace_ends_at' => now()->addDays(5)]);
 
     $snapshot = $this->service->refresh($org->fresh());
 
-    expect($snapshot->churn_risk)->toBe(CustomerChurnRisk::High)
-        ->and($snapshot->churn_reasons)->toHaveCount(3);
+    expect($snapshot->churn_risk)->toBe(CustomerChurnRisk::Medium)
+        ->and($snapshot->churn_reasons)->toContain('Subscription is in its grace period');
 });
 
 /* ────────────────────────────── the override ──────────────────────────────── */

@@ -8,7 +8,10 @@ import {
   CrmPageStat,
   CrmCard,
   CrmSection,
-  CrmValue,
+  CrmEmpty,
+  CrmNotice,
+  CrmTile,
+  washStyle,
   CrmHairlineBar,
   CrmStatusPill,
   CrmButton,
@@ -85,7 +88,7 @@ const shortDate = (iso: string | null) => {
 
 export default function SuppressionIndex({ contacts, summary, filters, workspaceCounts }: IndexProps) {
   const [searchTerm, setSearchTerm] = useState(filters.search || '');
-  const [statusFilter, setStatusFilter] = useState(filters.status || 'all');
+  const [statusFilter, setStatusFilter] = useState(filters.status || 'blocked');
   const [reasonFilter, setReasonFilter] = useState(filters.reason || 'all');
 
   const [activeModal, setActiveModal] = useState<{
@@ -291,29 +294,18 @@ export default function SuppressionIndex({ contacts, summary, filters, workspace
       />
 
       {/* ═══ On whose authority ═════════════════════════════════════════ */}
-      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {authority.map((band, index) => (
-          <CrmCard key={band.label} step={index} frostHue={band.hue}>
-            <div className="mb-3 flex items-start justify-between gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                {band.label}
-              </p>
-              <span
-                className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
-                style={{ backgroundColor: band.hue }}
-                aria-hidden="true"
-              />
+          <CrmCard key={band.label} step={index} plain className="!p-0">
+            <div className="flex h-full flex-col rounded-[26px] p-4 sm:p-5" style={washStyle(band.hue, 13)}>
+              <div className="flex items-start justify-between gap-2">
+                <p className="min-w-0 text-[12.5px] font-semibold leading-[17px] text-ovs-crm-text-primary">{band.label}</p>
+                <CrmTile icon={ShieldAlert} hue={band.hue} size="sm" />
+              </div>
+              <p className="mt-2 text-[44px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">{band.count}</p>
+              <p className="mt-2 flex-1 text-[12px] leading-[17px] text-ovs-crm-text-secondary">{band.caption}</p>
+              <CrmHairlineBar className="mt-3 !bg-white" value={band.count} max={Math.max(offLimits, 1)} color={band.hue} />
             </div>
-            <CrmValue value={band.count} size="major" />
-            <p className="mt-1.5 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
-              {band.caption}
-            </p>
-            <CrmHairlineBar
-              className="mt-3"
-              value={band.count}
-              max={Math.max(offLimits, 1)}
-              color={band.hue}
-            />
           </CrmCard>
         ))}
       </div>
@@ -321,6 +313,8 @@ export default function SuppressionIndex({ contacts, summary, filters, workspace
       {/* ═══ The register ═══════════════════════════════════════════════ */}
       <CrmSection
         step={4}
+        icon={ShieldAlert}
+        hue="#E5484D"
         title="Register"
         description={`${contacts.total.toLocaleString('en-IN')} contact${contacts.total === 1 ? '' : 's'} matching`}
         actions={
@@ -334,6 +328,7 @@ export default function SuppressionIndex({ contacts, summary, filters, workspace
               }}
               className="w-auto"
             >
+              <option value="blocked">Not reachable</option>
               <option value="all">Everyone</option>
               <option value="active">Reachable</option>
               <option value="opted_out">Opted out</option>
@@ -361,11 +356,16 @@ export default function SuppressionIndex({ contacts, summary, filters, workspace
         }
       >
         {contacts.data.length === 0 ? (
-          <p className="py-16 text-center text-[13px] text-ovs-crm-text-muted">
-            {searchTerm || statusFilter !== 'all'
-              ? 'Nothing matches these filters.'
-              : 'Nobody is suppressed. Every contact can be messaged.'}
-          </p>
+          <CrmEmpty
+            icon={UserCheck}
+            hue="#1F9D66"
+            title={searchTerm || (statusFilter !== 'all' && statusFilter !== 'blocked') ? 'No match' : 'Everyone is reachable'}
+            description={
+              searchTerm || (statusFilter !== 'all' && statusFilter !== 'blocked')
+                ? 'Nothing matches these filters.'
+                : 'Nobody is blocked. Every contact can be messaged.'
+            }
+          />
         ) : (
           <CrmTable<ContactRow>
             variant="ruled"
@@ -413,15 +413,15 @@ export default function SuppressionIndex({ contacts, summary, filters, workspace
       >
         <form id="suppression-action" onSubmit={submitAction}>
           {activeModal?.type === 'unsuppress' ? (
-            <p className="mb-4 rounded-[18px] bg-ovs-crm-warning-soft p-3 text-[11.5px] leading-relaxed text-ovs-crm-warning-text">
+            <CrmNotice tone="warn" className="mb-4 !p-3.5" title="Be sure first">
               Only do this if you know they want to hear from you. If they opted out themselves,
               letting them back in without their say-so is the thing opt-out exists to prevent.
-            </p>
+            </CrmNotice>
           ) : (
-            <p className="mb-4 rounded-[18px] bg-ovs-crm-surface-inset p-3 text-[11.5px] leading-relaxed text-ovs-crm-text-secondary">
+            <CrmNotice tone="bad" className="mb-4 !p-3.5" title="What this does">
               No campaign or automation will reach them again until this is lifted. Their history and
               their record stay exactly as they are.
-            </p>
+            </CrmNotice>
           )}
 
           <CrmFormField label="Why" hint="Recorded against the contact, and readable in their history.">

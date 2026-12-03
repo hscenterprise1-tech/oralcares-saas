@@ -39,7 +39,7 @@ class SettingsController extends Controller
      * the one thing that *is* privileged here — so the editable values are sent only
      * to a reader who may change them.
      */
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         /*
          * Open to any authenticated Company user, deliberately.
@@ -51,6 +51,13 @@ class SettingsController extends Controller
          * navigation has been fixed to avoid.
          */
         abort_unless($request->user() !== null, 403);
+
+        /* CRM and Marketing keep their settings in their own module; old links land there. */
+        $moved = ['crm' => 'company.crm.settings.index', 'marketing' => 'company.marketing.settings.index'];
+
+        if (isset($moved[$request->input('tab')])) {
+            return redirect()->route($moved[$request->input('tab')]);
+        }
 
         $canEditCompany = Gate::allows('company.settings.manage');
 

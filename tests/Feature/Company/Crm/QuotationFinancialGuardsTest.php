@@ -52,15 +52,11 @@ beforeEach(function () {
 });
 
 it('refuses an item edit that would leave a manual discount exceeding the new subtotal', function () {
-    $this->actingAs($this->rep)
-        ->put(route('company.crm.quotations.update', $this->quotation), [
-            'items' => [[
-                'title' => 'Shrunk package',
-                'quantity' => 1,
-                'unit_price' => 10000,
-            ]],
-        ])
-        ->assertSessionHasErrors('items');
+    expect(fn () => app(LeadWorkspaceService::class)->saveItemsAndCalculateTotals($this->quotation, [[
+        'title' => 'Shrunk package',
+        'quantity' => 1,
+        'unit_price' => 10000,
+    ]]))->toThrow(InvalidArgumentException::class);
 
     // Nothing was written — the old, consistent subtotal/discount pair survives.
     expect((float) $this->quotation->fresh()->subtotal)->toBe(100000.0)
@@ -68,15 +64,11 @@ it('refuses an item edit that would leave a manual discount exceeding the new su
 });
 
 it('still allows an item edit that keeps the discount within the new subtotal', function () {
-    $this->actingAs($this->rep)
-        ->put(route('company.crm.quotations.update', $this->quotation), [
-            'items' => [[
-                'title' => 'Comfortably larger package',
-                'quantity' => 1,
-                'unit_price' => 200000,
-            ]],
-        ])
-        ->assertSessionHasNoErrors();
+    app(LeadWorkspaceService::class)->saveItemsAndCalculateTotals($this->quotation, [[
+        'title' => 'Comfortably larger package',
+        'quantity' => 1,
+        'unit_price' => 200000,
+    ]]);
 
     expect((float) $this->quotation->fresh()->subtotal)->toBe(200000.0)
         ->and((float) $this->quotation->fresh()->discount)->toBe(30000.0);
@@ -88,15 +80,11 @@ it('revokes an existing approval when an item edit changes the grand total', fun
         'approved_at' => now(),
     ])->save();
 
-    $this->actingAs($this->rep)
-        ->put(route('company.crm.quotations.update', $this->quotation), [
-            'items' => [[
+    app(LeadWorkspaceService::class)->saveItemsAndCalculateTotals($this->quotation, [[
                 'title' => 'Repriced package',
                 'quantity' => 1,
                 'unit_price' => 150000,
-            ]],
-        ])
-        ->assertSessionHasNoErrors();
+            ]]);
 
     $fresh = $this->quotation->fresh();
 
@@ -113,15 +101,11 @@ it('does not revoke an approval when an item edit leaves the grand total unchang
         'approved_at' => now(),
     ])->save();
 
-    $this->actingAs($this->rep)
-        ->put(route('company.crm.quotations.update', $this->quotation), [
-            'items' => [[
+    app(LeadWorkspaceService::class)->saveItemsAndCalculateTotals($this->quotation, [[
                 'title' => 'Same-priced replacement line',
                 'quantity' => 1,
                 'unit_price' => 100000,
-            ]],
-        ])
-        ->assertSessionHasNoErrors();
+            ]]);
 
     $fresh = $this->quotation->fresh();
 
@@ -140,4 +124,14 @@ it('refuses a discount exceeding the subtotal at the service level for a brand-n
     expect(fn () => app(LeadWorkspaceService::class)->saveItemsAndCalculateTotals($newQuotation, [
         ['title' => 'Line with an oversized per-line discount', 'quantity' => 1, 'unit_price' => 1000, 'discount' => 5000],
     ]))->toThrow(InvalidArgumentException::class);
+});
+
+it('does not accept typed prices over HTTP: prices come from the package', function () {
+    $this->actingAs($this->rep)
+        ->put(route('company.crm.quotations.update', $this->quotation), [
+            'items' => [['title' => 'Cheaper', 'quantity' => 1, 'unit_price' => 1]],
+        ])
+        ->assertSessionHasErrors('items');
+
+    expect((float) $this->quotation->fresh()->subtotal)->toBe(100000.0);
 });

@@ -2,6 +2,7 @@ import {
   AdministrationShell,
   CrmPageHead,
   CrmPageStat,
+  CrmCardIcon,
   inr,
 } from '@/pages/Company/design';
 import React, { useState } from 'react';
@@ -18,9 +19,9 @@ import { Addon, Package, PackagesIndexProps } from './types';
 import { useCrmConfirm } from '@/pages/Company/design';
 
 const PACKAGE_ACCENTS = [
-  { card: 'crm-surface', border: 'border-[#C9DAF8] hover:border-[#C9DAF8]', dot: 'bg-[#2F6BE4]' },
-  { card: 'bg-gradient-to-br from-ovs-crm-accent-teal-soft to-white', border: 'border-ovs-crm-accent-teal-border hover:border-ovs-crm-accent-teal-border', dot: 'bg-ovs-crm-accent-teal' },
-  { card: 'bg-gradient-to-br from-ovs-crm-accent-violet-soft to-white', border: 'border-ovs-crm-accent-violet-border hover:border-ovs-crm-accent-violet-border', dot: 'bg-ovs-crm-accent-violet' },
+  { card: 'bg-white', dot: 'bg-[#2F6BE4]' },
+  { card: 'bg-gradient-to-br from-ovs-crm-accent-teal-soft to-white', dot: 'bg-ovs-crm-accent-teal' },
+  { card: 'bg-gradient-to-br from-ovs-crm-accent-violet-soft to-white', dot: 'bg-ovs-crm-accent-violet' },
 ] as const;
 
 function formatINR(amount: number): string {
@@ -136,7 +137,7 @@ export default function PackagesIndex({ packages = [], features = [], specialtyM
 
       <div className="space-y-6 pb-12">
         {packages.length === 0 ? (
-          <Card elevation="surface" className="crm-surface border border-ovs-crm-border p-10 text-center">
+          <Card elevation="surface" className="crm-surface rounded-[26px] border-0 p-10 text-center shadow-ovs-crmPanel">
             <div className="w-12 h-12 rounded-[24px] bg-ovs-crm-border/80 border border-ovs-crm-border flex items-center justify-center mb-4 mx-auto text-ovs-crm-text-muted">
               <CreditCard className="w-6 h-6" />
             </div>
@@ -165,34 +166,36 @@ export default function PackagesIndex({ packages = [], features = [], specialtyM
                 <Card
                   key={pkg.id}
                   elevation="surface"
-                  className={cn('rounded-[24px] border p-5 space-y-4 flex flex-col', accent.card, accent.border)}
+                  className={cn('crm-lift flex flex-col space-y-4 rounded-[26px] border-0 p-5 shadow-ovs-crmPanel', accent.card)}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      <IconChip tone="indigo" size="sm" icon={<CreditCard className="w-4 h-4" />} />
+                      <CrmCardIcon icon={CreditCard} hue={group.hue} />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <h3 className="text-[13px] font-bold text-ovs-crm-text-primary truncate">{pkg.name}</h3>
+                          <h3 className="truncate text-[14px] font-semibold text-ovs-crm-text-primary">{pkg.name}</h3>
                           <span className={cn('w-1.5 h-1.5 rounded-full flex-shrink-0', accent.dot)} />
                         </div>
-                        <p className="text-[18px] font-black text-ovs-crm-text-primary mt-0.5">
+                        <p className="mt-1 text-[34px] font-light leading-[1.05] tracking-[-0.04em] text-ovs-crm-text-primary">
                           {formatINR(pkg.price)}
-                          <span className="text-2xs font-normal text-ovs-crm-text-muted">/{pkg.billing_period === 'monthly' ? 'mo' : 'yr'}</span>
+                          <span className="ml-1 text-[13px] tracking-normal text-ovs-crm-text-secondary">/{pkg.billing_period === 'monthly' ? 'mo' : 'yr'}</span>
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 flex-shrink-0">
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
                       <button
                         type="button"
                         onClick={() => openEdit(pkg)}
-                        className="w-7 h-7 rounded-full border border-ovs-crm-border bg-white hover:bg-ovs-crm-surface-inset flex items-center justify-center text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary cursor-pointer transition-colors"
+                        aria-label={`Edit ${pkg.name}`}
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-ovs-crm-ink text-white transition hover:scale-105"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDelete(pkg)}
-                        className="w-7 h-7 rounded-full border border-ovs-crm-border bg-white hover:bg-ovs-crm-danger-soft flex items-center justify-center text-ovs-crm-text-secondary hover:text-ovs-crm-danger cursor-pointer transition-colors"
+                        aria-label={`Delete ${pkg.name}`}
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-ovs-crm-text-secondary shadow-ovs-crmCard transition-colors hover:bg-ovs-crm-danger-soft hover:text-ovs-crm-danger"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -272,13 +275,13 @@ export default function PackagesIndex({ packages = [], features = [], specialtyM
         </div>
 
         {addons.length === 0 ? (
-          <Card elevation="surface" className="crm-surface border border-ovs-crm-border p-8 text-center">
+          <Card elevation="surface" className="crm-surface rounded-[26px] border-0 p-8 text-center shadow-ovs-crmPanel">
             <p className="text-[12.5px] text-ovs-crm-text-secondary">
               No add-ons yet. Create one to price extra branches or logins and attach them to a contract.
             </p>
           </Card>
         ) : (
-          <Card elevation="surface" className="crm-surface border border-ovs-crm-border divide-y divide-ovs-crm-border">
+          <Card elevation="surface" className="crm-surface divide-y divide-ovs-crm-border rounded-[26px] border-0 shadow-ovs-crmPanel">
             {addons.map((addon) => (
               <div key={addon.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
                 <div className="min-w-[180px] flex-1">

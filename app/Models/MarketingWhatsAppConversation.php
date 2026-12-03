@@ -72,6 +72,29 @@ class MarketingWhatsAppConversation extends Model
         return $query->where('status', '!=', 'closed');
     }
 
+    /**
+     * What this person may see: Master Admin everything, anyone else their own
+     * threads and the unclaimed ones whose deal (if any) is theirs. The inbox
+     * and the message log share this one rule so they cannot disagree.
+     */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isMasterAdmin()) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $q) use ($user) {
+            $q->where('assigned_user_id', $user->id)
+                ->orWhere(function (Builder $unclaimed) use ($user) {
+                    $unclaimed->whereNull('assigned_user_id')
+                        ->where(function (Builder $lead) use ($user) {
+                            $lead->whereDoesntHave('crmLead')
+                                ->orWhereHas('crmLead', fn (Builder $l) => $l->where('assigned_user_id', $user->id));
+                        });
+                });
+        });
+    }
+
     public function messages(): HasMany
     {
         return $this->hasMany(MarketingWhatsAppMessage::class, 'conversation_id');

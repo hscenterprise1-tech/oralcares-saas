@@ -124,7 +124,7 @@ it('renders the customer success accounts directory with 5D health metrics', fun
             ->has('accounts', 1)
             ->where('accounts.0.name', 'Apex Dental Care')
             ->where('accounts.0.health_score', 88)
-            ->loadDeferredProps(['metrics'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->where('metrics.total_accounts', 1)
                 ->where('metrics.healthy_count', 1)
                 ->where('metrics.expansion_count', 1)
@@ -144,7 +144,7 @@ it('renders the complete Account 360 surface with all 7 core domains', function 
             ->component('Company/CustomerSuccess/Accounts/Show')
             ->has('account')
             ->where('account.id', $org->id)
-            ->loadDeferredProps(fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->has('healthData')
                 ->where('healthData.dimensions.relationship_activity.max', 20)
                 ->where('healthData.dimensions.entitlement_usage.max', 20)

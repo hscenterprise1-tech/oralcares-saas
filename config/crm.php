@@ -93,4 +93,37 @@ return [
     */
     'public_intake_enabled' => env('CRM_PUBLIC_INTAKE_ENABLED', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Lead Automation
+    |--------------------------------------------------------------------------
+    |
+    | The clocks the CRM runs on by itself. Which of them are switched on is the
+    | organisation's choice (CRM settings); these are how long each one waits.
+    |
+    */
+    'automation' => [
+        /* Minutes with no first contact before the owner is pushed, and before managers are told. */
+        'first_contact_owner_minutes' => 30,
+        'first_contact_manager_minutes' => 120,
+
+        /* Days after the lead arrived on which an uncontacted lead gets a follow-up task. */
+        'uncontacted_cadence_days' => [1, 3, 7],
+
+        /* Days after a quotation was sent with no answer: client nudge and rep task on each. */
+        'quotation_nudge_days' => [2, 5],
+
+        /* An early-stage lead with no activity for this long is closed as Unresponsive (when switched on). */
+        'cold_lead_days' => 90,
+
+        /* Days after a deal is lost before its owner is asked to try again, by the reason it was lost. */
+        'winback_days' => [
+            'Timing' => 30,
+            'Price' => 60,
+            'Unresponsive' => 90,
+            'Competitor' => 120,
+            'Feature Missing' => 120,
+        ],
+    ],
+
 ];

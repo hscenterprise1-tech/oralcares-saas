@@ -1,11 +1,9 @@
 import {
   Banknote,
   Bell,
-  Briefcase,
   Building2,
   GaugeCircle,
   Lock,
-  Megaphone,
   Plug,
   Users,
 } from 'lucide-react';
@@ -28,9 +26,7 @@ export type SettingsTabKey =
   | 'users-access'
   | 'notifications'
   | 'integrations'
-  | 'marketing'
   | 'people'
-  | 'crm'
   | 'revenue'
   | 'operations';
 
@@ -124,21 +120,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     ],
   },
   {
-    id: 'marketing',
-    label: 'Marketing',
-    icon: Megaphone,
-    description: 'Sender, pacing, quiet hours and compliance.',
-    links: [
-      {
-        id: 'marketing-settings',
-        label: 'Marketing Settings',
-        description: 'General, sending & delivery, compliance and safety.',
-        href: '/company/marketing/settings',
-        permission: 'view-marketing',
-      },
-    ],
-  },
-  {
     id: 'people',
     label: 'People',
     icon: Users,
@@ -159,13 +140,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         permission: 'view-attendance',
       },
     ],
-  },
-  {
-    id: 'crm',
-    label: 'CRM',
-    icon: Briefcase,
-    description: 'Pipeline and sales configuration.',
-    links: [],
   },
   {
     id: 'revenue',

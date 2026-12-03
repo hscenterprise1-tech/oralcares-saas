@@ -2,17 +2,21 @@
 
 namespace App\Services\Lifecycle;
 
+use App\BillingCycle;
 use App\Models\CompanySubscription;
 use App\Models\Lead;
 use App\Models\SubscriptionEvent;
 use App\Models\User;
+use App\Services\CustomerSuccess\SubscriptionOrderService;
 use App\Services\LeadWorkspaceService;
 use App\Services\Provisioning\EntitlementResolver;
+use App\Services\ResourceLimitService;
 use App\Services\SubscriptionService;
 use App\Shared\Notification\DTO\SendNotificationDTO;
 use App\Shared\Notification\Enums\NotificationCategory;
 use App\Shared\Notification\Enums\NotificationPriority;
 use App\Shared\Notification\Services\NotificationEngineService;
+use App\SubscriptionOrderType;
 use App\SubscriptionStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -47,19 +51,26 @@ class SubscriptionLifecycleService
 
     public const EVENT_REMINDER = 'renewal_reminder';
 
+    public const EVENT_LIMIT_ALERT = 'limit_alert';
+
+    /** The share of a limit in use at which the account's owner is told. */
+    public const LIMIT_ALERT_AT = 0.8;
+
     public function __construct(
         protected EntitlementResolver $resolver,
         protected SubscriptionService $subscriptions,
         protected LeadWorkspaceService $workspace,
         protected NotificationEngineService $notifications,
+        protected SubscriptionOrderService $orders,
+        protected ResourceLimitService $limits,
     ) {}
 
     /**
-     * @return array{expired: int, quoted: int, no_deal: int, reminded: int, failed: int}
+     * @return array{expired: int, quoted: int, no_deal: int, reminded: int, limit_alerts: int, failed: int}
      */
     public function sync(bool $dryRun = false): array
     {
-        $result = ['expired' => 0, 'quoted' => 0, 'no_deal' => 0, 'reminded' => 0, 'failed' => 0];
+        $result = ['expired' => 0, 'quoted' => 0, 'no_deal' => 0, 'reminded' => 0, 'limit_alerts' => 0, 'failed' => 0];
 
         CompanySubscription::query()
             ->where('status', SubscriptionStatus::Active)
@@ -81,7 +92,87 @@ class SubscriptionLifecycleService
                 }
             });
 
+        $this->alertNearLimits($result, $dryRun);
+
         return $result;
+    }
+
+    /**
+     * Tell the account's owner when a paid clinic has nearly filled its users,
+     * doctors or branches, once a term for each, so the extra can be offered
+     * before they are refused it.
+     *
+     * @param  array<string, int>  $result
+     */
+    protected function alertNearLimits(array &$result, bool $dryRun): void
+    {
+        CompanySubscription::query()
+            ->with(['clinic', 'organization'])
+            ->where('status', SubscriptionStatus::Active)
+            ->whereNotNull('clinic_id')
+            ->whereNull('trial_ends_at')
+            ->where('ends_at', '>', now())
+            ->chunkById(200, function ($chunk) use (&$result, $dryRun) {
+                foreach ($chunk as $subscription) {
+                    try {
+                        $result['limit_alerts'] += $this->alertSubscription($subscription, $dryRun);
+                    } catch (Throwable $e) {
+                        $result['failed']++;
+
+                        Log::warning('Limit alert failed', ['subscription_id' => $subscription->id, 'error' => $e->getMessage()]);
+                    }
+                }
+            });
+    }
+
+    protected function alertSubscription(CompanySubscription $subscription, bool $dryRun): int
+    {
+        $clinic = $subscription->clinic;
+
+        if (! $clinic) {
+            return 0;
+        }
+
+        $term = $subscription->ends_at->toDateString();
+        $sent = 0;
+
+        $usage = [
+            'users' => [$this->limits->getCurrentUserCount($clinic), $this->limits->getAllowedUsers($subscription)],
+            'doctors' => [$this->limits->getCurrentDoctorCount($clinic), $this->limits->getAllowedDoctors($subscription)],
+            'branches' => [$this->limits->getCurrentBranchCount($clinic), $this->limits->getAllowedBranches($subscription)],
+        ];
+
+        foreach ($usage as $resource => [$used, $allowed]) {
+            /* A limit of one is full from the first day, so it says nothing. */
+            if ($allowed <= 1 || $used < $allowed * self::LIMIT_ALERT_AT) {
+                continue;
+            }
+
+            $told = SubscriptionEvent::query()
+                ->where('company_subscription_id', $subscription->id)
+                ->where('event', self::EVENT_LIMIT_ALERT)
+                ->where('changes->term_ends_at', $term)
+                ->where('changes->resource', $resource)
+                ->exists();
+
+            if ($told) {
+                continue;
+            }
+
+            if (! $dryRun) {
+                $this->record($subscription, self::EVENT_LIMIT_ALERT, ['term_ends_at' => $term, 'resource' => $resource, 'used' => $used, 'allowed' => $allowed]);
+                $this->notifyOwner(
+                    $subscription,
+                    'Plan nearly full',
+                    "{$this->label($subscription)} uses {$used} of {$allowed} {$resource}. Offer an add-on or a bigger plan.",
+                    NotificationPriority::HIGH,
+                );
+            }
+
+            $sent++;
+        }
+
+        return $sent;
     }
 
     /**
@@ -107,8 +198,9 @@ class SubscriptionLifecycleService
 
         $term = $subscription->ends_at->toDateString();
 
-        if (! $this->recorded($subscription, self::EVENT_QUOTATION_RAISED, $term) && $subscription->plan) {
-            $lead = $this->dealFor($subscription);
+        /* A renewal somebody has already billed by hand is not billed a second time. */
+        if (! $this->recorded($subscription, self::EVENT_QUOTATION_RAISED, $term) && $subscription->plan && ! $this->renewalWaiting($subscription)) {
+            $lead = $this->orders->dealFor($subscription);
 
             if (! $lead) {
                 /* Not recorded, so it is tried again once someone links the deal. */
@@ -150,17 +242,10 @@ class SubscriptionLifecycleService
         );
     }
 
-    /**
-     * The customer's deal: the latest one that sold to this organisation.
-     * A renewal is a quotation on that deal, so it takes the same road as the
-     * first sale and a tax invoice follows once it is paid in full.
-     */
-    protected function dealFor(CompanySubscription $subscription): ?Lead
+    /** A renewal a person billed and nobody has paid yet. */
+    protected function renewalWaiting(CompanySubscription $subscription): bool
     {
-        return Lead::query()
-            ->where('customer_organization_id', $subscription->organization_id)
-            ->latest('id')
-            ->first();
+        return $subscription->orders()->open()->where('type', SubscriptionOrderType::Renewal)->whereNotNull('requested_by_id')->exists();
     }
 
     /**
@@ -173,7 +258,13 @@ class SubscriptionLifecycleService
      */
     protected function raiseQuotation(CompanySubscription $subscription, Lead $lead, string $term): void
     {
-        $plan = $subscription->plan;
+        /* A smaller plan booked for this renewal is the one billed. */
+        $plan = $this->orders->scheduledChange($subscription)?->plan ?? $subscription->plan;
+        $cycle = BillingCycle::tryFrom((string) $plan->billing_period) ?? match ($plan->billing_period) {
+            'yearly' => BillingCycle::Annual,
+            'semi_annual' => BillingCycle::HalfYearly,
+            default => BillingCycle::Monthly,
+        };
 
         /*
          * An active plan is expanded into its own base line by the quotation
@@ -200,10 +291,11 @@ class SubscriptionLifecycleService
             ];
         }
 
-        $quotation = DB::transaction(function () use ($subscription, $lead, $plan, $term, $items) {
+        $quotation = DB::transaction(function () use ($subscription, $lead, $plan, $cycle, $term, $items) {
             $quotation = $this->workspace->createQuotation($lead, [
+                'standalone' => true,
                 'company_plan_id' => $plan->is_active ? $plan->id : null,
-                'billing_cycle' => $plan->billing_period,
+                'billing_cycle' => $cycle->value,
                 'valid_until' => $subscription->ends_at,
                 'notes' => "Renewal for the term ending {$subscription->ends_at->format('d M Y')}.",
             ], $items, $lead->assignedUser);
@@ -213,6 +305,7 @@ class SubscriptionLifecycleService
                 'quotation_id' => $quotation->id,
                 'quotation_number' => $quotation->quotation_number,
             ]);
+            $this->orders->trackRenewal($subscription, $quotation, $cycle->months());
 
             return $quotation;
         });

@@ -10,6 +10,9 @@ import {
   CrmButton,
   CrmInput,
   CrmHairlineBar,
+  CrmEmpty,
+  CrmTile,
+  washStyle,
   CrmPagination,
   CrmTabs,
   type CrmStatusTone,
@@ -128,6 +131,8 @@ export default function ImportBatchesIndex({ batches, workspaceCounts }: IndexPr
       />
 
       <CrmSection
+        icon={FileSpreadsheet}
+        hue="#7C6FE0"
         title="Upload history"
         description={`${batches.total} batch${batches.total === 1 ? '' : 'es'}, newest first`}
         actions={
@@ -140,7 +145,7 @@ export default function ImportBatchesIndex({ batches, workspaceCounts }: IndexPr
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search batch name, file or who uploaded it"
+              placeholder="Batch, file or person"
               aria-label="Search import batches"
               className="w-full pl-9 sm:w-80"
             />
@@ -148,25 +153,25 @@ export default function ImportBatchesIndex({ batches, workspaceCounts }: IndexPr
         }
       >
         {visible.length === 0 ? (
-          <div className="py-16 text-center">
-            <p className="text-[13px] text-ovs-crm-text-muted">
-              {needle
+          <CrmEmpty
+            icon={FileSpreadsheet}
+            hue="#7C6FE0"
+            title={needle ? 'No match' : 'Nothing imported yet'}
+            description={
+              needle
                 ? 'No batch matches that search.'
-                : 'Nothing has been imported yet. Every upload is kept here so you can always see what a file brought in.'}
-            </p>
-            {!needle && (
-              <CrmButton
-                tone="primary"
-                icon={Upload}
-                className="mt-4"
-                onClick={() => setIsImportModalOpen(true)}
-              >
-                Import your first file
-              </CrmButton>
-            )}
-          </div>
+                : 'Every upload is kept here so you can always see what a file brought in.'
+            }
+            action={
+              needle ? undefined : (
+                <CrmButton tone="primary" icon={Upload} onClick={() => setIsImportModalOpen(true)}>
+                  Import your first file
+                </CrmButton>
+              )
+            }
+          />
         ) : (
-          <div className="-mx-2.5">
+          <div className="space-y-2">
             {visible.map((batch) => {
               const rejected = batch.duplicate_count + batch.invalid_count;
               const open = () => router.visit(`/company/marketing/contacts/import/${batch.id}`);
@@ -183,15 +188,17 @@ export default function ImportBatchesIndex({ batches, workspaceCounts }: IndexPr
                       open();
                     }
                   }}
-                  className="group flex cursor-pointer items-center gap-4 rounded-[14px] px-2.5 py-3 transition-colors hover:bg-ovs-crm-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20"
+                  className="crm-lift group flex cursor-pointer items-center gap-3 rounded-[20px] p-3.5 hover:shadow-ovs-crmCard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20 sm:gap-4"
+                  style={washStyle(rejected > 0 ? '#E8912D' : '#1F9D66')}
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ovs-crm-surface-inset text-ovs-crm-text-muted">
-                    <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                  <CrmTile icon={FileSpreadsheet} hue={rejected > 0 ? '#E8912D' : '#1F9D66'} />
 
                   <div className="min-w-0 flex-[2]">
-                    <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
+                    <p className="truncate text-[14.5px] font-semibold text-ovs-crm-text-primary">
                       {batchLabel(batch)}
+                    </p>
+                    <p className="mt-0.5 text-[11.5px] tabular-nums text-ovs-crm-text-secondary sm:hidden">
+                      {batch.imported_count.toLocaleString('en-IN')} in{rejected > 0 ? ` · ${rejected} skipped` : ''}
                     </p>
                     <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
                       {[batch.original_filename, batch.creator?.name].filter(Boolean).join(' · ') ||

@@ -66,8 +66,6 @@ class UpdateLeadRequest extends FormRequest
             'state' => 'nullable|string|max:255',
             'country' => 'nullable|string|max:255',
             'postal_code' => 'nullable|string|max:20',
-            'expected_mrr' => 'nullable|numeric|min:0',
-            'expected_arr' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string',
             'next_followup_at' => 'nullable|date',
             'marketing_contact_id' => 'nullable|integer',
@@ -110,7 +108,23 @@ class UpdateLeadRequest extends FormRequest
             'facility_type' => ['nullable', Rule::enum(FacilityType::class)],
             'healthcare_specialty' => 'nullable|string|max:255',
             'healthcare_specialties' => 'nullable|array|max:12',
-            'healthcare_specialties.*' => [Rule::enum(HealthcareSpecialty::class)],
+            /*
+             * The intake list, plus whatever the deal already carries. A deal can
+             * hold a specialty the intake list does not offer (it came in by
+             * import or from the wider catalogue), and refusing to save an
+             * unrelated edit because of it left the profile stuck.
+             */
+            'healthcare_specialties.*' => ['string', function (string $attribute, mixed $value, \Closure $fail) {
+                $lead = $this->route('lead');
+                $allowed = array_merge(
+                    array_column(HealthcareSpecialty::cases(), 'value'),
+                    $lead instanceof Lead ? array_filter((array) $lead->healthcare_specialties) : []
+                );
+
+                if (! in_array($value, $allowed, true)) {
+                    $fail('That specialty is not one we can record.');
+                }
+            }],
 
             'current_software' => 'nullable|string|max:255',
             'deployment_preference' => 'nullable|string|max:255',

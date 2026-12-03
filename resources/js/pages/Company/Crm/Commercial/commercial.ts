@@ -334,7 +334,7 @@ export interface QuotationVersion {
 }
 
 export interface CommercialHistoryEntry {
-  id: number;
+  id: number | string;
   action: string | null;
   description: string | null;
   at: string | null;

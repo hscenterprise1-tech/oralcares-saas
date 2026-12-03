@@ -62,7 +62,7 @@ export function CrmFilterPanel({
   className?: string;
 }) {
   return (
-    <div className={cn('crm-pop mb-4 rounded-[20px] bg-ovs-crm-surface-inset p-4', className)}>
+    <div className={cn('crm-pop mb-4 rounded-[26px] bg-white p-5 shadow-ovs-crmPanel', className)}>
       <div className="gap-x-6 sm:columns-2 lg:columns-3">{children}</div>
     </div>
   );
@@ -100,7 +100,7 @@ export function CrmFilterGroup({
         ) : null}
       </div>
 
-      <div className="rounded-[16px] bg-white p-3">{children}</div>
+      <div className="crm-soft rounded-[18px] p-3">{children}</div>
     </section>
   );
 }
@@ -126,7 +126,7 @@ export function CrmFilterPill({
         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11.5px] font-medium transition-colors',
         on
           ? 'bg-ovs-crm-ink text-white'
-          : 'bg-ovs-crm-surface-inset text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary'
+          : 'bg-white text-ovs-crm-text-secondary shadow-ovs-crmCard hover:text-ovs-crm-text-primary'
       )}
     >
       {hue && (

@@ -17,10 +17,21 @@ class StoreContactRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'required|string|max:255',
+            'name' => 'required_without:organization|nullable|string|max:255',
             'phone' => 'required|string|max:50',
             'organization' => 'nullable|string|max:255',
+            'email' => 'nullable|email|max:255',
+            'designation' => 'nullable|string|max:120',
+            'contact_type' => 'nullable|string|max:40',
+            'website' => 'nullable|string|max:255',
+            'address' => 'nullable|string|max:500',
+            'area' => 'nullable|string|max:255',
             'city' => 'nullable|string|max:255',
+            'state' => 'nullable|string|max:255',
+            'pincode' => 'nullable|string|max:10',
+            'source' => 'nullable|string|max:120',
+            'notes' => 'nullable|string|max:2000',
+            'interest_status' => 'nullable|in:new,contacted,interested,not_interested,converted',
             'marketing_status' => 'nullable|string|in:active,opted_out,suppressed',
             'consent_confirmed' => 'nullable|boolean',
             'tags' => 'nullable|array',

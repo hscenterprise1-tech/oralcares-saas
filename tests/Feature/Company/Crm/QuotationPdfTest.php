@@ -136,7 +136,7 @@ it('renders the printable view with seller branding, GSTINs and the GST breakdow
         ->and($html)->toContain('Enterprise Practice Suite')
         ->and($html)->toContain('IGST @ 18%')
         ->and($html)->toContain('17,100.00')
-        ->and($html)->toContain('112,100.00')
+        ->and($html)->toContain('1,12,100.00')
         ->and($html)->toContain('oralcares@upi')
         ->and($html)->toContain('000123456789')
         ->and($html)->toContain('HDFC0000123');
@@ -214,7 +214,7 @@ it('serves a real PDF over HTTP carrying the same commercial facts as the printa
         ->and($text)->toContain('Apex Dental Care')
         ->and($text)->toContain('Enterprise Practice Suite')
         ->and($text)->toContain('17,100.00')
-        ->and($text)->toContain('112,100.00');
+        ->and($text)->toContain('1,12,100.00');
 });
 
 it('denies the PDF and the printable view to a user without CRM access', function () {

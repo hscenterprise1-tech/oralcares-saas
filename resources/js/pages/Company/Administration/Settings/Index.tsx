@@ -38,7 +38,7 @@ function SettingsLinkRow({ link }: { link: SettingsLink }) {
   return (
     <Link
       href={link.href}
-      className="group flex items-center justify-between gap-3 rounded-[18px] border border-ovs-crm-border-soft bg-white px-4 py-3 transition-colors hover:bg-ovs-crm-surface-inset"
+      className="group flex items-center justify-between gap-3 rounded-[18px] crm-row px-4 py-3 transition-colors hover:bg-ovs-crm-surface-inset"
     >
       <div className="min-w-0">
         <p className="text-[13px] font-semibold text-ovs-crm-text-primary">{link.label}</p>
@@ -65,7 +65,7 @@ export default function AdministrationSettingsIndex({ tab, canEditCompany = fals
       <CrmPageHead
         eyebrow="Admin"
         title="Settings"
-        description="The one place to configure every module — WhatsApp, roles, leave policy and more — instead of hunting through each one for its own settings page."
+        description="Company-wide settings. CRM and Marketing keep their own settings inside their module."
       />
 
       <div className="mb-4">

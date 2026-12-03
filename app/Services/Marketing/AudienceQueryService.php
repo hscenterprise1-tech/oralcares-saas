@@ -41,7 +41,7 @@ class AudienceQueryService
      */
     public const RULE_KEYS = [
         'state', 'city', 'area', 'organization', 'tags',
-        'import_batch', 'imported_from', 'imported_to', 'status',
+        'import_batch', 'imported_from', 'imported_to', 'status', 'interest',
     ];
 
     /**
@@ -66,7 +66,8 @@ class AudienceQueryService
             ->filterTags($rules['tags'] ?? null)
             ->filterImportBatch($rules['import_batch'] ?? null)
             ->filterImportedBetween($rules['imported_from'] ?? null, $rules['imported_to'] ?? null, $timezone)
-            ->filterStatus($rules['status'] ?? null);
+            ->filterStatus($rules['status'] ?? null)
+            ->filterInterest($rules['interest'] ?? null);
     }
 
     /**

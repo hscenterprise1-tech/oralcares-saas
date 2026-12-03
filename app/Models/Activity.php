@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\ActivityType;
+use App\Services\CRM\DealAutopilot;
+use App\Services\CRM\DealStageService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +22,36 @@ class Activity extends Model
         'description',
         'properties',
     ];
+
+    protected static function booted(): void
+    {
+        /*
+         * The first real conversation with a deal moves it out of New on its own.
+         * Only the kinds of entry that mean a person was reached count — the
+         * system's own rows never do — and it only matters while the deal is new.
+         */
+        static::created(function (Activity $activity): void {
+            $type = $activity->type instanceof ActivityType ? $activity->type->value : (string) $activity->type;
+
+            /*
+             * A demo entry is the product recording its own booking, and a "NOT sent"
+             * entry is an automation noting that nothing went out — neither is a person
+             * having been reached.
+             */
+            if ($type === 'demo'
+                || ! in_array($type, DealStageService::CONTACT_ACTIVITY_TYPES, true)
+                || str_contains((string) $activity->description, 'NOT sent')
+                || ($activity->properties['automated'] ?? false)) {
+                return;
+            }
+
+            $subject = $activity->subject;
+
+            if ($subject instanceof Lead && in_array((string) ($subject->status?->value ?? $subject->status), ['new', 'assigned'], true)) {
+                app(DealAutopilot::class)->advance($subject, $activity->causer);
+            }
+        });
+    }
 
     protected function casts(): array
     {

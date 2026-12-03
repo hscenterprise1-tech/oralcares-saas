@@ -89,10 +89,14 @@ class DealPageService
                 'priority' => $this->value($lead->priority),
                 'source' => $lead->source,
                 'source_label' => Lead::sources()[$lead->source] ?? Str::headline((string) $lead->source),
+                'address' => $lead->address,
                 'city' => $lead->city,
                 'state' => $lead->state,
                 'postal_code' => $lead->postal_code,
                 'area' => $lead->area,
+                'country' => $lead->country,
+                /* A demo or trial needs it on file; the page asks for it before either, not after a refusal. */
+                'has_complete_address' => $lead->has_complete_address,
                 /*
                  * What they practise and what kind of place it is, resolved
                  * through the same presenter the Deals list uses — a card that
@@ -126,7 +130,35 @@ class DealPageService
                 'winback_scheduled_at' => $lead->winback_scheduled_at?->format('d M Y'),
 
                 'customer_organization_id' => $lead->customer_organization_id,
+                'next_followup_at' => $lead->next_followup_at?->toISOString(),
+                /* What was learned about the clinic, so the page shows it without opening the profile. */
+                'needs' => [
+                    'expected_users' => $lead->expected_users,
+                    'current_software' => $lead->current_software,
+                    'deployment_preference' => $lead->deployment_preference,
+                    'required_modules' => (array) ($lead->required_modules ?? []),
+                ],
             ],
+
+            /* The people at the clinic, the main contact first, so a rep can reach the right one from the deal. */
+            'people' => Contact::query()
+                ->where('lead_id', $lead->id)
+                ->orderByDesc('is_primary')
+                ->orderBy('first_name')
+                ->limit(8)
+                ->get()
+                ->map(fn (Contact $c) => [
+                    'id' => $c->id,
+                    'name' => trim($c->first_name.' '.$c->last_name),
+                    'job_title' => $c->job_title,
+                    'phone' => $c->phone,
+                    'whatsapp' => $c->whatsapp,
+                    'email' => $c->email,
+                    'decision_role' => $this->value($c->decision_role),
+                    'is_primary' => (bool) $c->is_primary,
+                ])
+                ->values()
+                ->all(),
 
             /*
              * What this person may do, decided on the server.

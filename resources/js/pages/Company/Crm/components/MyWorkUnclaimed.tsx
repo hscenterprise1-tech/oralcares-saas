@@ -66,9 +66,10 @@ export function MyWorkUnclaimed({
         {unclaimed.items.map((lead) => (
           <div
             key={lead.id}
-            className="flex flex-wrap items-center gap-3 rounded-[16px] px-2 py-2.5 transition-colors hover:bg-ovs-crm-surface-inset"
+            className="flex flex-wrap items-center gap-3 crm-row mt-1.5 rounded-[18px] px-3 py-3 transition-shadow first:mt-0 hover:shadow-ovs-crmCard"
           >
-            <div className="min-w-0 flex-1">
+            {/* The name keeps 14rem; where that leaves no room, the rest drops together to a second line. */}
+            <div className="min-w-0 flex-[999_1_14rem]">
               <Link
                 href={`/company/crm/leads/${lead.id}`}
                 className="block truncate text-[13px] font-medium text-ovs-crm-text-primary underline-offset-2 hover:underline"
@@ -86,22 +87,25 @@ export function MyWorkUnclaimed({
               </p>
             </div>
 
-            <CrmStageBadge stage={lead.stage_key} label={lead.stage} />
+            <div className="flex grow flex-wrap items-center gap-3">
+              <CrmStageBadge stage={lead.stage_key} label={lead.stage} />
 
-            {lead.expected_mrr > 0 && (
-              <span className="shrink-0 text-[12px] tabular-nums text-ovs-crm-text-secondary">
-                {inr(lead.expected_mrr)}/mo
-              </span>
-            )}
+              {lead.expected_mrr > 0 && (
+                <span className="shrink-0 text-[12px] tabular-nums text-ovs-crm-text-secondary">
+                  {inr(lead.expected_mrr)}/mo
+                </span>
+              )}
 
-            <CrmButton
-              size="sm"
-              icon={claiming === lead.id ? undefined : Hand}
-              onClick={() => claim(lead.id)}
-              disabled={claiming === lead.id}
-            >
-              {claiming === lead.id ? 'Taking' : 'Take it'}
-            </CrmButton>
+              <CrmButton
+                size="sm"
+                className="ml-auto"
+                icon={claiming === lead.id ? undefined : Hand}
+                onClick={() => claim(lead.id)}
+                disabled={claiming === lead.id}
+              >
+                {claiming === lead.id ? 'Taking' : 'Take it'}
+              </CrmButton>
+            </div>
           </div>
         ))}
       </div>

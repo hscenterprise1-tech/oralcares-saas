@@ -15,6 +15,7 @@ export interface SegmentRules {
   imported_from?: string;
   imported_to?: string;
   status?: string;
+  interest?: string;
 }
 
 /** A campaign that has used a Segment for targeting — from `campaigns()`. */

@@ -8,6 +8,9 @@ import {
   CrmStatusPill,
   CrmButton,
   CrmAvatar,
+  CrmEmpty,
+  CrmFacts,
+  CrmNotice,
   type CrmStatusTone,
 } from '@/pages/Company/design';
 
@@ -94,86 +97,58 @@ export default function ContactSuppressionDetail({ contact, logs }: ShowProps) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <CrmCard step={0} className="lg:col-span-5">
-          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <CrmAvatar name={contact.name} size="md" />
-              <div className="min-w-0">
-                <h2 className="truncate text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
-                  {contact.name}
-                </h2>
-                <p className="truncate text-[11.5px] tabular-nums text-ovs-crm-text-muted">
-                  {[contact.phone, contact.organization, contact.city].filter(Boolean).join(' · ')}
-                </p>
-              </div>
+          <div className="crm-row mb-3 flex min-w-0 items-center gap-3 rounded-[20px] p-3.5">
+            <CrmAvatar name={contact.name} size="lg" />
+            <div className="min-w-0">
+              <h2 className="truncate text-[17px] font-semibold tracking-[-0.015em] text-ovs-crm-text-primary">
+                {contact.name}
+              </h2>
+              <p className="break-words text-[12px] tabular-nums text-ovs-crm-text-secondary">
+                {[contact.phone, contact.organization, contact.city].filter(Boolean).join(' · ')}
+              </p>
             </div>
           </div>
 
-          <div
-            className={
+          <CrmNotice
+            tone={reachable ? 'good' : 'bad'}
+            icon={reachable ? ShieldCheck : ShieldAlert}
+            className="!p-3.5"
+            title={
               reachable
-                ? 'flex items-start gap-3 rounded-[18px] bg-ovs-crm-success-soft p-3.5'
-                : 'flex items-start gap-3 rounded-[18px] bg-ovs-crm-danger-soft p-3.5'
+                ? 'Campaigns and automations may reach this contact'
+                : 'No campaign or automation will reach this contact'
             }
           >
-            {reachable ? (
-              <ShieldCheck
-                className="mt-0.5 h-4 w-4 shrink-0 text-ovs-crm-success-text"
-                aria-hidden="true"
-              />
-            ) : (
-              <ShieldAlert
-                className="mt-0.5 h-4 w-4 shrink-0 text-ovs-crm-danger-text"
-                aria-hidden="true"
-              />
-            )}
-            <div className="min-w-0">
-              <p
-                className={
-                  reachable
-                    ? 'text-[12px] font-medium text-ovs-crm-success-text'
-                    : 'text-[12px] font-medium text-ovs-crm-danger-text'
-                }
-              >
-                {reachable
-                  ? 'Campaigns and automations may reach this contact'
-                  : 'No campaign or automation will reach this contact'}
-              </p>
-              <p
-                className={
-                  reachable
-                    ? 'mt-0.5 text-[11.5px] leading-relaxed text-ovs-crm-success-text/80'
-                    : 'mt-0.5 text-[11.5px] leading-relaxed text-ovs-crm-danger-text/80'
-                }
-              >
-                {contact.suppression_reason
-                  ? `${humanize(contact.suppression_reason)}${contact.suppression_source ? ` · ${humanize(contact.suppression_source)}` : ''}`
-                  : reachable
-                    ? 'Nothing is holding messages back.'
-                    : 'No reason was recorded.'}
-              </p>
-            </div>
-          </div>
+            {contact.suppression_reason
+              ? `${humanize(contact.suppression_reason)}${contact.suppression_source ? ` · ${humanize(contact.suppression_source)}` : ''}`
+              : reachable
+                ? 'Nothing is holding messages back.'
+                : 'No reason was recorded.'}
+          </CrmNotice>
 
-          <div className="mt-4 space-y-2 border-t border-ovs-crm-border pt-4 text-[11.5px]">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-ovs-crm-text-muted">Current status</span>
-              <CrmStatusPill tone={STATUS_TONE[contact.marketing_status] ?? 'neutral'}>
-                {STATUS_LABEL[contact.marketing_status] ?? humanize(contact.marketing_status)}
-              </CrmStatusPill>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-ovs-crm-text-muted">Last changed</span>
-              <span className="text-ovs-crm-text-primary">{fullDate(contact.status_changed_at)}</span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-ovs-crm-text-muted">First added</span>
-              <span className="text-ovs-crm-text-primary">{fullDate(contact.created_at)}</span>
-            </div>
-          </div>
+          <CrmFacts
+            className="mt-3 !grid-cols-2"
+            items={[
+              {
+                label: 'Current status',
+                value: (
+                  <CrmStatusPill tone={STATUS_TONE[contact.marketing_status] ?? 'neutral'} className="!bg-white">
+                    {STATUS_LABEL[contact.marketing_status] ?? humanize(contact.marketing_status)}
+                  </CrmStatusPill>
+                ),
+                hue: '#7C6FE0',
+                wide: true,
+              },
+              { label: 'Last changed', value: fullDate(contact.status_changed_at), hue: '#2F6BE4' },
+              { label: 'First added', value: fullDate(contact.created_at), hue: '#2A9DB0' },
+            ]}
+          />
         </CrmCard>
 
         <CrmSection
           step={1}
+          icon={ShieldCheck}
+          hue="#2F6BE4"
           title="Consent history"
           description={
             logs.length === 0
@@ -183,13 +158,11 @@ export default function ContactSuppressionDetail({ contact, logs }: ShowProps) {
           className="lg:col-span-7"
         >
           {logs.length === 0 ? (
-            <p className="py-12 text-center text-[13px] text-ovs-crm-text-muted">
-              This contact&rsquo;s status has never changed.
-            </p>
+            <CrmEmpty icon={ShieldCheck} title="Never changed" description="This contact’s status has never changed." />
           ) : (
-            <div className="-mx-2.5">
+            <div className="space-y-2">
               {logs.map((log) => (
-                <div key={log.id} className="rounded-[14px] px-2.5 py-3">
+                <div key={log.id} className="crm-row rounded-[20px] p-3.5">
                   {/*
                     * Written as a move from one state to another. A table of
                     * old/new columns makes the reader assemble the sentence
@@ -212,7 +185,7 @@ export default function ContactSuppressionDetail({ contact, logs }: ShowProps) {
                     </CrmStatusPill>
                   </div>
 
-                  <p className="text-[13px] text-ovs-crm-text-primary">{humanize(log.reason)}</p>
+                  <p className="text-[14px] font-semibold text-ovs-crm-text-primary">{humanize(log.reason)}</p>
 
                   {log.notes && (
                     <p className="mt-0.5 text-[11.5px] leading-relaxed text-ovs-crm-text-secondary">

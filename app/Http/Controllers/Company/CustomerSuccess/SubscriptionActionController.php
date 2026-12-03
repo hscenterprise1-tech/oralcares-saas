@@ -92,6 +92,24 @@ class SubscriptionActionController extends Controller
         );
     }
 
+    /** What was agreed to be paid a month, for a contract that has no figure yet or the wrong one. */
+    public function recordValue(Request $request, CompanySubscription $subscription)
+    {
+        $this->assertReachable($request, $subscription);
+
+        $validated = $request->validate([
+            'mrr' => ['required', 'numeric', 'min:0', 'max:99999999'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return $this->run(
+            fn () => $this->actions->recordValue($subscription, (float) $validated['mrr'], $request->user(), $validated['reason'] ?? null),
+            $request,
+            $subscription,
+            'Contract value saved: ₹'.number_format((float) $validated['mrr']).' a month.',
+        );
+    }
+
     public function adjustEntitlements(Request $request, CompanySubscription $subscription)
     {
         $this->assertReachable($request, $subscription);

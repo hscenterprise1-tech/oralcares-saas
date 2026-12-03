@@ -7,11 +7,14 @@ use App\Http\Controllers\Controller;
 use App\Models\CommercialInvoice;
 use App\Models\CommercialPayment;
 use App\Models\CompanyExpense;
-use App\Models\Organization;
+use App\Models\CompanyQuotation;
+use App\PaymentMethod;
+use App\Services\CommercialLedgerService;
+use App\Services\CompanyDocumentService;
+use App\Services\Finance\CollectionsService;
 use App\Services\Finance\CommercialReversalService;
 use App\Services\Finance\ExpenseService;
 use App\Services\FinanceWorkspaceService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -37,6 +40,8 @@ class FinanceController extends Controller
         protected FinanceWorkspaceService $workspaceService,
         protected ExpenseService $expenses,
         protected CommercialReversalService $reversals,
+        protected CollectionsService $collections,
+        protected CompanyDocumentService $documents,
     ) {}
 
     /**
@@ -104,6 +109,24 @@ class FinanceController extends Controller
     }
 
     /**
+     * The tax invoice as a PDF, for the finance desk to send. Only an invoice
+     * raised from a sale has a document; one made for a subscription has none.
+     */
+    public function invoicePdf(CommercialInvoice $invoice)
+    {
+        Gate::authorize('view-invoices');
+        abort_unless($invoice->company_quotation_id, 404);
+
+        return $this->documents->pdf(
+            'crm.tax_invoice_printable',
+            $this->documents->taxInvoice($invoice),
+            $this->documents->filename($invoice->invoice_number, "invoice-{$invoice->id}"),
+            "Tax Invoice {$invoice->invoice_number}",
+            (string) $invoice->invoice_number,
+        );
+    }
+
+    /**
      * The printable credit note. The route binds the note to its invoice, so a
      * note can never be requested through another invoice's id.
      */
@@ -112,7 +135,7 @@ class FinanceController extends Controller
         Gate::authorize('view-invoices');
         abort_unless($payment->payment_type === CommercialPayment::TYPE_CREDIT_NOTE && $payment->document_number, 404);
 
-        return view('crm.credit_note_printable', $this->creditNoteViewData($invoice, $payment));
+        return view('crm.credit_note_printable', $this->documents->creditNote($invoice, $payment));
     }
 
     public function creditNotePdf(CommercialInvoice $invoice, CommercialPayment $payment)
@@ -120,37 +143,13 @@ class FinanceController extends Controller
         Gate::authorize('view-invoices');
         abort_unless($payment->payment_type === CommercialPayment::TYPE_CREDIT_NOTE && $payment->document_number, 404);
 
-        $number = preg_replace('/[^A-Za-z0-9\-_]/', '', (string) $payment->document_number) ?: "credit-note-{$payment->id}";
-
-        return Pdf::loadView('crm.credit_note_printable', $this->creditNoteViewData($invoice, $payment))
-            ->setPaper('a4')
-            ->stream("{$number}.pdf");
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function creditNoteViewData(CommercialInvoice $invoice, CommercialPayment $payment): array
-    {
-        $invoice->load('quotation.lead');
-
-        /* The credited amount includes tax; split it at the invoice's own rate. */
-        $gross = (float) $payment->amount;
-        $rate = (float) $invoice->gst_rate;
-        $taxable = $rate > 0 ? round($gross / (1 + $rate / 100), 2) : $gross;
-        $tax = round($gross - $taxable, 2);
-        $isIgst = $invoice->tax_type === 'igst';
-
-        return [
-            'invoice' => $invoice,
-            'note' => $payment,
-            'seller' => Organization::provider(),
-            'taxable' => $taxable,
-            'tax' => $tax,
-            'igst' => $isIgst ? $tax : 0.0,
-            'cgst' => $isIgst ? 0.0 : round($tax / 2, 2),
-            'sgst' => $isIgst ? 0.0 : round($tax - round($tax / 2, 2), 2),
-        ];
+        return $this->documents->pdf(
+            'crm.credit_note_printable',
+            $this->documents->creditNote($invoice, $payment),
+            $this->documents->filename($payment->document_number, "credit-note-{$payment->id}"),
+            "Credit Note {$payment->document_number}",
+            (string) $payment->document_number,
+        );
     }
 
     /**
@@ -175,14 +174,52 @@ class FinanceController extends Controller
     }
 
     /**
-     * Display Commercial Payments Workspace.
+     * One home for money: what is still to be collected, and what came in.
      */
     public function payments(Request $request)
     {
         $filters = $request->only(['search', 'payment_method', 'month']);
         $payload = $this->workspaceService->getPaymentsPayload($filters);
+        $due = $this->collections->due($request->user(), $filters['search'] ?? null);
 
-        return Inertia::render('Company/Finance/PaymentsWorkspace', $payload);
+        return Inertia::render('Company/Finance/PaymentsWorkspace', $payload + [
+            'due' => $due,
+            /* Opens on what needs doing; once nothing is owed, on what came in. */
+            'view' => in_array($request->input('view'), ['due', 'received'], true)
+                ? $request->input('view')
+                : ($due['totals']['count'] > 0 && ! $request->hasAny(['payment_method', 'month']) ? 'due' : 'received'),
+            'methodChoices' => collect(PaymentMethod::cases())
+                ->reject(fn (PaymentMethod $method) => $method === PaymentMethod::Insurance)
+                ->map(fn (PaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()])
+                ->values(),
+        ]);
+    }
+
+    /**
+     * Money received against a bill. A renewal, upgrade or add-on starts by
+     * itself once the bill is paid in full.
+     */
+    public function receivePayment(Request $request, CompanyQuotation $quotation)
+    {
+        Gate::authorize('recordPayment', $quotation);
+
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999'],
+            'gateway' => ['required', Rule::enum(PaymentMethod::class)],
+            'transaction_id' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        try {
+            $this->collections->receive($quotation, (float) $validated['amount'], $validated['gateway'], $validated['transaction_id'] ?? null, $request->user());
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['amount' => $e->getMessage()]);
+        }
+
+        $paid = app(CommercialLedgerService::class)->reconcile($quotation->fresh());
+
+        return back()->with('success', $paid['state'] === CommercialLedgerService::PAID
+            ? "Payment recorded. {$quotation->quotation_number} is paid in full and its invoice is raised."
+            : "Payment recorded against {$quotation->quotation_number}. ₹".number_format(max(0, $paid['balance']), 2).' still to come.');
     }
 
     /**

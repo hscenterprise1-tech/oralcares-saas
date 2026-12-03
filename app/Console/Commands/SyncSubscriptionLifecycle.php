@@ -24,8 +24,8 @@ class SyncSubscriptionLifecycle extends Command
         $result = $lifecycle->sync($dryRun);
 
         $this->table(
-            ['Expired', 'Renewal quotations', 'No deal linked', 'Reminders', 'Failed'],
-            [[$result['expired'], $result['quoted'], $result['no_deal'], $result['reminded'], $result['failed']]],
+            ['Expired', 'Renewal quotations', 'No deal linked', 'Reminders', 'Nearly full', 'Failed'],
+            [[$result['expired'], $result['quoted'], $result['no_deal'], $result['reminded'], $result['limit_alerts'], $result['failed']]],
         );
 
         if ($dryRun) {

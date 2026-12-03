@@ -136,7 +136,7 @@ export default function ProvisioningWorkspace({ rows, paginator, filters, summar
             {failing.map((row) => (
               <li
                 key={row.organization_id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[16px] border border-ovs-crm-border bg-ovs-crm-surface px-4 py-2.5"
+                className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[16px] crm-row px-4 py-2.5"
               >
                 <span className="min-w-[150px] flex-1 text-[12.5px] font-medium text-ovs-crm-text-primary">
                   {row.account}
@@ -153,7 +153,7 @@ export default function ProvisioningWorkspace({ rows, paginator, filters, summar
         </CrmCard>
       )}
 
-      <CrmCard className="mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
+      <CrmCard className="crm-filters mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
         <div className="min-w-[220px] flex-1">
           <CrmFormField label="Search">
             <CrmInput

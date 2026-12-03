@@ -2,8 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { router } from '@inertiajs/react';
 import { CrmModal } from '@/pages/Company/design/CrmOverlay';
 import { CrmButton as Button } from '@/pages/Company/design/CrmControls';
-import { CrmStatusPill, type CrmStatusTone } from '@/pages/Company/design';
-import { Upload, FileSpreadsheet, Download, CheckCircle2, AlertTriangle, ArrowRight, Loader2, Users } from 'lucide-react';
+import { CrmEmpty, CrmStatusPill, type CrmStatusTone } from '@/pages/Company/design';
+import { Upload, FileSpreadsheet, Download, CheckCircle2, AlertTriangle, ArrowRight, Loader2 } from 'lucide-react';
 
 interface ContactImportModalProps {
   open: boolean;
@@ -38,8 +38,19 @@ interface PreviewData {
   duplicate_rows: number;
   new_contacts: number;
   columns: string[];
+  detected_columns?: Record<string, string>;
+  ignored_columns?: string[];
   rows: PreviewRow[];
 }
+
+/** The preview table stays readable and fast on a big file; every row is still imported. */
+const PREVIEW_ROW_LIMIT = 200;
+
+const FIELD_LABELS: Record<string, string> = {
+  name: 'Name', phone: 'Phone', organization: 'Organization', email: 'Email', designation: 'Designation',
+  type: 'Type', website: 'Website', address: 'Address', area: 'Area', city: 'City', state: 'State',
+  pincode: 'Pincode', source: 'Source', notes: 'Notes', tags: 'Tags',
+};
 
 /**
  * What the importer decided about each row.
@@ -252,10 +263,11 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
                   .xlsx or .csv, with a header row
                 </p>
                 <p className="text-2xs text-ovs-tertiary mt-1">
-                  <span className="font-bold text-ovs-secondary">Required:</span> name, phone
-                  <span className="mx-1.5 text-ovs-border-subtle">·</span>
-                  <span className="font-bold text-ovs-secondary">Optional:</span> organization,
-                  state, city, area, tags
+                  <span className="font-bold text-ovs-secondary">Must have:</span> a phone number, and a name or organization
+                </p>
+                <p className="text-2xs text-ovs-tertiary mt-1">
+                  <span className="font-bold text-ovs-secondary">Also read if present:</span> email, designation, type (Dental / Physio),
+                  website, address, area, city, state, pincode, source, notes, tags. Any missing detail is simply left blank.
                 </p>
               </div>
 
@@ -312,8 +324,22 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
               </div>
             </div>
 
+            <div className="rounded-xl border border-ovs-border-subtle bg-ovs-background p-3 text-2xs text-ovs-secondary space-y-1">
+              <p>
+                <span className="font-bold">Columns read:</span>{' '}
+                {Object.keys(previewData.detected_columns ?? {}).map((f) => FIELD_LABELS[f] ?? f).join(', ') || '—'}
+              </p>
+              {(previewData.ignored_columns?.length ?? 0) > 0 && (
+                <p className="text-ovs-semantic-warning-text">
+                  <span className="font-bold">Not recognised, so skipped:</span> {previewData.ignored_columns!.join(', ')}. Rename the header to one of the names above to bring it in.
+                </p>
+              )}
+            </div>
+
             <div className="space-y-1.5">
-              <p className="text-2xs font-bold text-ovs-tertiary uppercase">Row-by-row review</p>
+              <p className="text-2xs font-bold text-ovs-tertiary uppercase">
+                Row-by-row review{previewData.rows.length > PREVIEW_ROW_LIMIT && ` — first ${PREVIEW_ROW_LIMIT} of ${previewData.rows.length}`}
+              </p>
               <div className="overflow-y-auto rounded-xl border border-ovs-border-subtle max-h-72">
                 <table className="w-full text-2xs text-left">
                   <thead className="bg-ovs-background text-ovs-tertiary border-b border-ovs-border-subtle sticky top-0">
@@ -326,7 +352,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-ovs-border-subtle bg-white">
-                    {previewData.rows.map((row) => {
+                    {previewData.rows.slice(0, PREVIEW_ROW_LIMIT).map((row) => {
                       const badge = ROW_STATUS[row.status];
                       return (
                         <tr key={row.row_number}>
@@ -395,31 +421,27 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
 
         {/* STEP 2b: BACKGROUND PROCESSING */}
         {step === 'processing' && (
-          <div className="space-y-3 py-8 text-center">
-            <Loader2 className="w-8 h-8 text-ovs-accent mx-auto animate-spin" />
-            <div>
-              <h3 className="text-base font-bold text-ovs-primary font-display">Importing in the background</h3>
-              <p className="text-xs text-ovs-tertiary mt-1">
-                This is a large file, so it's processing behind the scenes. You can leave this open or close it — the contact list will update when it's done.
-              </p>
-            </div>
-          </div>
+          <CrmEmpty
+            icon={({ className }: { className?: string }) => <Loader2 className={`${className ?? ''} animate-spin`} aria-hidden="true" />}
+            title="Importing in the background"
+            description="This is a large file, so it's processing behind the scenes. You can leave this open or close it — the contact list will update when it's done."
+          />
         )}
 
         {/* STEP 3: RESULT */}
         {step === 'result' && resultData && (
           <div className="space-y-4 py-4 text-center">
-            <div className="h-12 w-12 rounded-full bg-ovs-semantic-success-bg text-ovs-semantic-success mx-auto flex items-center justify-center">
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-ovs-primary font-display">Import Completed</h3>
-              <p className="text-xs text-ovs-secondary mt-1 flex items-center justify-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-ovs-tertiary" />
-                <span className="font-bold text-ovs-primary">{resultData.imported_count}</span> new contacts added
-                {resultData.duplicate_count > 0 && <> · {resultData.duplicate_count} skipped as duplicates</>}
-              </p>
-            </div>
+            <CrmEmpty
+              icon={CheckCircle2}
+              hue="#1F9D66"
+              title="Import completed"
+              description={
+                <>
+                  <span className="font-bold text-ovs-crm-text-primary">{resultData.imported_count}</span> new contacts added
+                  {resultData.duplicate_count > 0 && <> · {resultData.duplicate_count} skipped as duplicates</>}
+                </>
+              }
+            />
 
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ovs-crm-border pt-4">
               <Button

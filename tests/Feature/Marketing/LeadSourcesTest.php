@@ -340,3 +340,23 @@ it('shuts the old capture address when a new one is minted', function () {
 
     $this->postJson(route('webhooks.lead-capture', 'old-token'), ['name' => 'x', 'phone' => '9811122266'])->assertNotFound();
 });
+
+it('keeps the address a form or ad posts to the capture address', function () {
+    MarketingSettings::create(['organization_id' => $this->org->id, 'lead_capture_token' => 'tok-addr']);
+
+    $this->postJson(route('webhooks.lead-capture', 'tok-addr'), [
+        'name' => 'Dr. Mehta',
+        'company' => 'Mehta Dental',
+        'phone' => '9811122277',
+        'address' => '4 MG Road',
+        'city' => 'Pune',
+        'state' => 'Maharashtra',
+        'postal_code' => '411001',
+    ])->assertCreated();
+
+    $lead = Lead::where('company_name', 'Mehta Dental')->firstOrFail();
+
+    expect($lead->address)->toBe('4 MG Road')
+        ->and($lead->state)->toBe('Maharashtra')
+        ->and($lead->has_complete_address)->toBeTrue();
+});

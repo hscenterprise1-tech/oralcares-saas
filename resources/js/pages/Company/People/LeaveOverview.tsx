@@ -5,6 +5,7 @@ import {
   CrmCard,
   CrmCardIcon,
   CrmValue,
+  CrmPageHead,
   CrmPageStat,
   CrmStatusPill,
   CrmButton,
@@ -174,21 +175,18 @@ export default function LeaveOverview({
     <PeopleShell title="Leave">
       <Head title="Leave — OralCares" />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">People</p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Leave
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">Requests, decisions and what people have left</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat icon={Inbox} value={totals.awaiting_me} caption="Waiting on you" />
-          <CrmPageStat icon={CalendarCheck} value={totals.pending} caption="Pending in all" />
-          <CrmPageStat icon={Plane} value={requests.total ?? rows.length} caption="Requests" />
-        </div>
-      </div>
+      <CrmPageHead
+        eyebrow="People"
+        title="Leave"
+        description="Requests, decisions and what people have left"
+        stats={
+          <>
+            <CrmPageStat icon={Inbox} value={totals.awaiting_me} caption="Waiting on you" />
+            <CrmPageStat icon={CalendarCheck} value={totals.pending} caption="Pending in all" />
+            <CrmPageStat icon={Plane} value={requests.total ?? rows.length} caption="Requests" />
+          </>
+        }
+      />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -259,7 +257,7 @@ export default function LeaveOverview({
             {awaitingMe.map((row) => (
               <li
                 key={row.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[16px] border border-ovs-crm-border bg-ovs-crm-surface px-4 py-3"
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[16px] crm-row px-4 py-3"
               >
                 <span className="min-w-[160px] flex-1">
                   <span className="block text-[13px] font-medium text-ovs-crm-text-primary">{row.employee_name}</span>

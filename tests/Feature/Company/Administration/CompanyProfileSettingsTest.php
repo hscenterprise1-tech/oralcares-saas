@@ -3,6 +3,7 @@
 use App\Models\Organization;
 use App\Models\User;
 use App\UserType;
+use Database\Seeders\CompanyOrganizationSeeder;
 use Database\Seeders\CrmRolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
@@ -84,4 +85,14 @@ it('sends the editable profile only to a reader who may change it', function () 
     $this->actingAs($this->rep)
         ->get(route('company.administration.settings.index'))
         ->assertInertia(fn ($page) => $page->where('canEditCompany', false)->where('company', null));
+});
+
+it('has a company organization on a fresh install so the profile can be saved', function () {
+    Organization::query()->delete();
+
+    $this->seed(CompanyOrganizationSeeder::class);
+    $this->seed(CompanyOrganizationSeeder::class);
+
+    expect(Organization::provider())->not->toBeNull()
+        ->and(Organization::query()->providers()->count())->toBe(1);
 });

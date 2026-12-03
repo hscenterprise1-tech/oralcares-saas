@@ -9,6 +9,8 @@ import {
   CrmButton,
   CrmInput,
   CrmDataState,
+  washStyle,
+  inkOf,
   inr,
 } from '@/pages/Company/design';
 import type { CommercialListPayload, QuotationRow, QuotationStatusValue } from './commercial';
@@ -140,13 +142,14 @@ export default function CommercialIndex({
           * side on purpose — the gap between them is the number a commercial
           * team actually chases.
           */}
-        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <Tally label="Proposed" value={inr(money.proposed)} />
-          <Tally label="Approved" value={inr(money.approved)} />
-          <Tally label="Agreed" value={inr(money.agreed)} />
-          <Tally label="Settled" value={inr(money.settled)} tone="good" />
-          <Tally label="Outstanding" value={inr(money.outstanding)} tone={money.outstanding > 0 ? 'warn' : undefined} />
-        </div>
+        {/* A line each on a phone, all five across from tablet up. */}
+        <dl className="mb-4 mt-4 grid auto-rows-fr grid-cols-1 gap-2 md:grid-cols-5 md:gap-3">
+          <Tally label="Proposed" value={inr(money.proposed)} hue="#7C6FE0" />
+          <Tally label="Approved" value={inr(money.approved)} hue="#2F6BE4" />
+          <Tally label="Agreed" value={inr(money.agreed)} hue="#2A9DB0" />
+          <Tally label="Settled" value={inr(money.settled)} hue="#1F9D66" />
+          <Tally label="Outstanding" value={inr(money.outstanding)} hue={money.outstanding > 0 ? '#E8912D' : '#8A93AA'} />
+        </dl>
 
         {counts.needsAttention > 0 && (
           <p className="mb-5 flex items-start gap-2 rounded-2xl bg-ovs-crm-accent-coral-soft px-4 py-3 text-sm text-ovs-crm-accent-coral-text">
@@ -172,7 +175,8 @@ export default function CommercialIndex({
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* One line that scrolls, so nine views never stack into a block. */}
+          <div className="rail-scroll -mx-1 flex max-w-full items-center gap-2 overflow-x-auto px-1 py-1">
             <ViewChip label="All" count={counts.total} active={status === null} onClick={() => setStatus(null)} />
             {statuses.map((s) => (
               <ViewChip
@@ -195,19 +199,19 @@ export default function CommercialIndex({
               : 'Quotations appear here once one is raised against a deal.'}
           />
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-6">
             {grouped.map((group) => (
               <section key={group.key} aria-labelledby={`group-${group.key}`}>
                 <h2
                   id={`group-${group.key}`}
-                  className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ovs-crm-text-secondary"
+                  className="mb-3 flex items-center gap-2.5 text-[22px] font-light leading-[27px] tracking-[-0.035em] text-ovs-crm-text-primary sm:text-[24px]"
                 >
-                  {group.urgent && <AlertTriangle className="h-3.5 w-3.5 text-ovs-crm-accent-coral" aria-hidden="true" />}
+                  {group.urgent && <AlertTriangle className="h-5 w-5 shrink-0 text-ovs-crm-accent-coral" aria-hidden="true" />}
                   {group.label}
-                  <span className="font-normal">{group.rows.length}</span>
+                  <span className="rounded-full bg-ovs-crm-ink px-2.5 py-0.5 text-[12px] font-semibold tracking-normal text-white">{group.rows.length}</span>
                 </h2>
 
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {group.rows.map((row, index) => (
                     <CommercialRow
                       key={row.id}
@@ -245,19 +249,12 @@ export default function CommercialIndex({
   );
 }
 
-function Tally({ label, value, tone }: { label: string; value: string; tone?: 'good' | 'warn' }) {
+function Tally({ label, value, hue }: { label: string; value: string; hue: string }) {
   return (
-    <CrmCard className="p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">{label}</p>
-      <p className={`mt-1 text-lg font-semibold tabular-nums ${
-        tone === 'good' ? 'text-ovs-crm-accent-green-text'
-          : tone === 'warn' ? 'text-ovs-crm-accent-yellow-text'
-            : 'text-ovs-crm-text-primary'
-      }`}
-      >
-        {value}
-      </p>
-    </CrmCard>
+    <div className="flex min-w-0 items-center justify-between gap-3 rounded-[20px] px-4 py-3 md:flex-col md:items-start md:justify-between md:gap-2 md:px-3.5" style={washStyle(hue, 17)}>
+      <dt className="text-[11px] font-bold uppercase tracking-[0.07em]" style={{ color: inkOf(hue) }}>{label}</dt>
+      <dd className="min-w-0 truncate text-[22px] font-light leading-[26px] tracking-[-0.035em] tabular-nums text-ovs-crm-text-primary md:max-w-full md:text-[19px] lg:text-[24px] xl:text-[28px] xl:leading-[32px]">{value}</dd>
+    </div>
   );
 }
 
@@ -267,10 +264,10 @@ function ViewChip({ label, count, active, onClick }: { label: string; count: num
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[12.5px] font-medium transition ${
         active
           ? 'bg-ovs-crm-ink text-white'
-          : 'bg-ovs-crm-surface-inset text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary'
+          : 'bg-white text-ovs-crm-text-secondary shadow-ovs-crmCard hover:text-ovs-crm-text-primary'
       }`}
     >
       {label}
@@ -299,24 +296,24 @@ function CommercialRow({
   const reconciliation = row.settlement?.reconciliation;
 
   return (
-    <CrmCard step={step} className={`p-4 sm:p-5 ${attention ? 'ring-1 ring-ovs-crm-accent-coral/40' : ''}`}>
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <CrmCard step={step} className={`flex min-w-0 flex-col !p-4 ${attention ? 'ring-1 ring-ovs-crm-accent-coral/40' : ''}`}>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
         {/* Who and what */}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <Link
-              href={route('company.crm.quotations.show', row.id)}
-              className="truncate text-base font-semibold text-ovs-crm-text-primary hover:underline"
-            >
-              {row.company}
-            </Link>
+        <div className="min-w-0">
+          <Link
+            href={route('company.crm.quotations.show', row.id)}
+            className="mb-2 line-clamp-2 break-words text-[16px] font-semibold leading-[21px] text-ovs-crm-text-primary hover:underline"
+          >
+            {row.company}
+          </Link>
+          <div className="flex flex-wrap items-center gap-1.5">
             <CrmStatusPill tone={STATUS_TONE[row.status]}>{row.statusLabel}</CrmStatusPill>
             {row.expiringSoon && (
               <span className="text-xs font-medium text-ovs-crm-accent-yellow-text">Expiring soon</span>
             )}
           </div>
 
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ovs-crm-text-secondary">
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[12px] text-ovs-crm-text-secondary">
             <span className="tabular-nums text-xs">{row.number ?? '—'}</span>
             <span>· {row.lineCount} {row.lineCount === 1 ? 'line' : 'lines'}</span>
             {row.validUntil && <span>· valid to {writtenDate(row.validUntil)}</span>}
@@ -324,15 +321,12 @@ function CommercialRow({
         </div>
 
         {/* The money */}
-        <div className="lg:w-44 lg:shrink-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary lg:hidden">Value</p>
-          <p className="text-base font-semibold tabular-nums text-ovs-crm-text-primary">
-            {inr(row.grandTotal)}
-          </p>
-        </div>
+        <p className="text-[30px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">
+          {inr(row.grandTotal)}
+        </p>
 
         {/* Whether it turned into money */}
-        <div className="lg:w-52 lg:shrink-0">
+        <div className="rounded-[16px] px-3 py-2.5" style={washStyle(attention ? '#E5484D' : row.settlement ? '#1F9D66' : '#8A93AA', 11)}>
           {row.settlement && reconciliation ? (
             <>
               <div className="flex items-center gap-2">
@@ -369,17 +363,14 @@ function CommercialRow({
         </div>
 
         {/* Owner */}
-        <div className="min-w-0 lg:w-32 lg:shrink-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary lg:hidden">Owner</p>
-          <p className="truncate text-sm text-ovs-crm-text-secondary" title={row.owner ?? 'Unassigned'}>
-            {row.owner ?? 'Unassigned'}
-          </p>
-        </div>
+        <p className="truncate text-[12px] text-ovs-crm-text-secondary" title={row.owner ?? 'Unassigned'}>
+          Owner: {row.owner ?? 'Unassigned'}
+        </p>
 
         {/* What to do about it */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="mt-auto flex flex-wrap items-center gap-2">
           {row.can.update && row.status === 'draft' && (
-            <CrmButton tone="ghost" size="sm" onClick={() => onAction('send')}>
+            <CrmButton tone="secondary" size="sm" onClick={() => onAction('send')}>
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               Send
             </CrmButton>
@@ -387,11 +378,11 @@ function CommercialRow({
 
           {row.can.approve && ['sent', 'negotiation'].includes(row.status) && (
             <>
-              <CrmButton tone="ghost" size="sm" onClick={() => onAction('approve')}>
+              <CrmButton tone="secondary" size="sm" onClick={() => onAction('approve')}>
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 Approve
               </CrmButton>
-              <CrmButton tone="ghost" size="sm" onClick={() => onAction('reject')}>
+              <CrmButton tone="secondary" size="sm" onClick={() => onAction('reject')}>
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
                 Reject
               </CrmButton>
@@ -400,7 +391,7 @@ function CommercialRow({
 
           <Link
             href={route('company.crm.quotations.show', row.id)}
-            className="inline-flex items-center gap-1 rounded-full bg-ovs-crm-surface-inset px-3 py-1.5 text-xs font-medium text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary"
+            className="ml-auto inline-flex items-center gap-1 rounded-full bg-ovs-crm-ink px-3.5 py-2 text-[12px] font-semibold text-white"
           >
             Open
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />

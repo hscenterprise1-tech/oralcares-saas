@@ -1,14 +1,12 @@
 import React from 'react';
-import { Link } from '@inertiajs/react';
-import { ExternalLink, MessageSquare, Users } from 'lucide-react';
+import { Clock, ExternalLink, Megaphone, MessageSquare, Users } from 'lucide-react';
 import { MarketingShell } from '../components/MarketingShell';
 import {
   CrmPageHead,
   CrmPageStat,
-  CrmCard,
-  CrmCardIcon,
   CrmSection,
-  CrmValue,
+  CrmEmpty,
+  CrmItem,
   CrmHairlineBar,
   CrmRing,
   CrmStatusPill,
@@ -118,95 +116,91 @@ export default function AudienceAnalyticsDetail({ audience, campaigns, summary }
       />
 
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <CrmCard step={0} className="flex flex-col items-center lg:col-span-4">
-          <div className="mb-4 w-full">
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
-              Reply rate
-            </h2>
-            <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
-              The measure of whether this segment is worth writing to
-            </p>
-          </div>
+        <CrmSection
+          step={0}
+          className="lg:col-span-4"
+          icon={MessageSquare}
+          hue={replyRate >= 5 ? '#1F9D66' : '#E8912D'}
+          title="Reply rate"
+          description="The measure of whether this segment is worth writing to"
+          bodyClassName="flex flex-col items-center gap-3"
+        >
           <CrmRing
             value={summary.total_replies}
             max={Math.max(summary.total_recipients, 1)}
-            color={replyRate >= 5 ? '#2FA96B' : '#E0B21E'}
-            label={`${replyRate.toFixed(1)}%`}
-            caption={`${summary.total_replies} of ${summary.total_recipients.toLocaleString('en-IN')}`}
-            size={150}
+            color={replyRate >= 5 ? '#1F9D66' : '#E8912D'}
+            size={170}
+            thickness={13}
+            caption={
+              <>
+                <span className="text-[40px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">{replyRate.toFixed(1)}%</span>
+                <span className="mt-1 text-[12px] text-ovs-crm-text-secondary">wrote back</span>
+              </>
+            }
           />
-        </CrmCard>
-
-        <CrmCard step={1} className="lg:col-span-8">
-          <div className="mb-6 flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                Campaigns sent to this segment
-              </p>
-              <CrmValue value={summary.campaigns_count} size="hero" />
-              <p className="mt-2 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
-                {best && best.recipients > 0
-                  ? `"${best.name}" did best — ${((best.replies / best.recipients) * 100).toFixed(1)}% wrote back`
-                  : audience.description || 'No campaign has produced a reply yet'}
-              </p>
-            </div>
-            <CrmCardIcon icon={MessageSquare} hue="#2F6BE4" />
-          </div>
-
-          <p className="border-t border-ovs-crm-border pt-4 text-[11.5px] text-ovs-crm-text-muted">
-            Segment created {shortDate(audience.created_at)}
+          <p className="text-[12.5px] text-ovs-crm-text-secondary">
+            {summary.total_replies} of {summary.total_recipients.toLocaleString('en-IN')}
           </p>
-        </CrmCard>
+        </CrmSection>
+
+        <CrmSection
+          step={1}
+          className="lg:col-span-8"
+          icon={Users}
+          hue="#2F6BE4"
+          title="Campaigns sent to this segment"
+          description={
+            best && best.recipients > 0
+              ? `"${best.name}" did best — ${((best.replies / best.recipients) * 100).toFixed(1)}% wrote back`
+              : audience.description || 'No campaign has produced a reply yet'
+          }
+        >
+          <p className="mb-4 text-[64px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">
+            {summary.campaigns_count}
+            <span className="ml-2 text-[17px] tracking-[-0.01em] text-ovs-crm-text-muted">campaign{summary.campaigns_count === 1 ? '' : 's'}</span>
+          </p>
+          <CrmItem compact icon={Clock} hue="#7C6FE0" kicker="Segment created" title={shortDate(audience.created_at)} />
+        </CrmSection>
       </div>
 
       <CrmSection
         step={2}
+        icon={Megaphone}
+        hue="#8B5CF6"
         title="Campaign by campaign"
         description="Ordered as sent — the bar is how many wrote back"
       >
         {campaigns.length === 0 ? (
-          <p className="py-16 text-center text-[13px] text-ovs-crm-text-muted">
-            No campaign has been sent to this segment yet.
-          </p>
+          <CrmEmpty icon={Megaphone} title="No campaign yet" description="No campaign has been sent to this segment yet." />
         ) : (
-          <div className="-mx-2.5">
+          <ul className="space-y-2">
             {campaigns.map((campaign) => (
-              <Link
+              <CrmItem
                 key={campaign.id}
+                as="li"
+                icon={Megaphone}
+                hue="#8B5CF6"
+                title={campaign.name}
                 href={`/company/marketing/campaigns/${campaign.id}`}
-                className="flex items-center gap-4 rounded-[14px] px-2.5 py-3 transition-colors hover:bg-ovs-crm-surface-inset"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                    {campaign.name}
-                  </p>
-                  <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
-                    {campaign.recipients.toLocaleString('en-IN')} recipients · {shortDate(campaign.created_at)}
-                  </p>
-                </div>
-
-                <div className="hidden w-32 shrink-0 sm:block">
-                  <CrmHairlineBar
-                    value={campaign.replies}
-                    max={Math.max(campaign.recipients, 1)}
-                    color="#2FA96B"
-                    tooltip={`${campaign.replies} of ${campaign.recipients} wrote back`}
-                  />
-                  <p className="mt-1 text-right text-[11.5px] tabular-nums text-ovs-crm-text-muted">
-                    {campaign.recipients > 0
-                      ? `${((campaign.replies / campaign.recipients) * 100).toFixed(1)}% replied`
-                      : 'not sent'}
-                  </p>
-                </div>
-
-                <span className="shrink-0">
-                  <CrmStatusPill tone={CAMPAIGN_TONE[campaign.status] ?? 'neutral'}>
+                meta={`${campaign.recipients.toLocaleString('en-IN')} recipients · ${shortDate(campaign.created_at)}`}
+                value={campaign.recipients > 0 ? `${((campaign.replies / campaign.recipients) * 100).toFixed(1)}%` : '—'}
+                valueHint={campaign.recipients > 0 ? 'replied' : 'not sent'}
+                badges={
+                  <CrmStatusPill tone={CAMPAIGN_TONE[campaign.status] ?? 'neutral'} className="!bg-white">
                     {humanize(campaign.status)}
                   </CrmStatusPill>
-                </span>
-              </Link>
+                }
+              >
+                <CrmHairlineBar
+                  className="mt-2.5 !bg-white"
+                  value={campaign.replies}
+                  max={Math.max(campaign.recipients, 1)}
+                  color="#1F9D66"
+                  tooltip={`${campaign.replies} of ${campaign.recipients} wrote back`}
+                />
+              </CrmItem>
             ))}
-          </div>
+          </ul>
         )}
       </CrmSection>
     </MarketingShell>

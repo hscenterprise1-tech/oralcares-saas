@@ -16,12 +16,14 @@ import {
   CrmInput,
   CrmDatePicker,
   CrmTextarea,
-  CrmValue,
   CrmAvatar,
+  CrmItem,
+  CrmPanel,
 } from '@/pages/Company/design';
-import { ArrowRight, MapPin, Save, Send, FileSpreadsheet, Tag as TagIcon, Building2 } from 'lucide-react';
+import { ArrowRight, MapPin, Save, Send, FileSpreadsheet, SlidersHorizontal, Tag as TagIcon, Target, Building2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LIFECYCLE } from '../Contacts/lifecycle';
+import { INTEREST_STAGES } from '../Contacts/ContactFilters';
 import type { ImportBatchForDropdown, MarketingTag } from '../Contacts/types';
 import { segmentContactsUrl } from './rules';
 import type { SegmentPreviewContact, SegmentRules } from './types';
@@ -101,24 +103,20 @@ function Pill({
 
 /** A section of the builder: an icon, a name, its controls on a sunken ground. */
 function Group({
-  icon: Icon,
+  icon,
   label,
+  hue,
   children,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
+  hue: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="mb-5 last:mb-0">
-      <div className="mb-2 flex items-center gap-2">
-        <Icon className="h-3.5 w-3.5 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
-        <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ovs-crm-text-secondary">
-          {label}
-        </span>
-      </div>
-      <div className="rounded-[16px] bg-ovs-crm-surface-inset p-3">{children}</div>
-    </section>
+    <CrmPanel icon={icon} hue={hue} title={label} className="mb-3 last:mb-0">
+      {children}
+    </CrmPanel>
   );
 }
 
@@ -234,10 +232,7 @@ export default function AudienceBuilder({
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* ── Left: identity + targeting rules ────────────────────────── */}
           <div className="space-y-4 lg:col-span-8">
-            <CrmCard step={0}>
-              <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                Segment name
-              </p>
+            <CrmSection step={0} icon={Target} hue="#2F6BE4" title="Segment name" description="A segment is a saved list of contacts, e.g. “All dentists in Gujarat”">
               <CrmInput
                 value={form.data.name}
                 onChange={(e) => form.setData('name', e.target.value)}
@@ -253,12 +248,11 @@ export default function AudienceBuilder({
                 placeholder="Optional — what this Segment is for"
                 rows={2}
               />
-            </CrmCard>
+            </CrmSection>
 
-            <CrmCard step={1}>
-              <h3 className="mb-4 text-[13px] font-semibold text-ovs-crm-text-primary">Targeting rules</h3>
+            <CrmSection step={1} icon={SlidersHorizontal} hue="#7C6FE0" title="Targeting rules" description="Every rule you set has to be true">
 
-              <Group icon={MapPin} label="Location">
+              <Group icon={MapPin} label="Location" hue="#C2478C">
                 <div className="space-y-2">
                   <Select
                     value={rules.state || 'all'}
@@ -310,7 +304,7 @@ export default function AudienceBuilder({
                 </p>
               </Group>
 
-              <Group icon={Send} label="Marketing status">
+              <Group icon={Send} label="Messaging status" hue="#2F6BE4">
                 <div className="flex flex-wrap gap-1.5">
                   {LIFECYCLE.map((stage) => (
                     <Pill
@@ -325,8 +319,26 @@ export default function AudienceBuilder({
                 </div>
               </Group>
 
+              <Group icon={Target} label="Their interest" hue="#1F9D66">
+                <div className="flex flex-wrap gap-1.5">
+                  {INTEREST_STAGES.map((stage) => (
+                    <Pill
+                      key={stage.key}
+                      on={rules.interest === stage.key}
+                      hue={stage.hue}
+                      onClick={() => setRule({ interest: rules.interest === stage.key ? undefined : stage.key })}
+                    >
+                      {stage.label}
+                    </Pill>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-ovs-crm-text-muted">
+                  Based on how they replied to your messages — e.g. follow up only with "Interested".
+                </p>
+              </Group>
+
               {tags.length > 0 && (
-                <Group icon={TagIcon} label="Tags">
+                <Group icon={TagIcon} label="Tags" hue="#1F9D66">
                   <div className="flex flex-wrap gap-1.5">
                     {tags.map((tag) => (
                       <Pill
@@ -345,7 +357,7 @@ export default function AudienceBuilder({
                 </Group>
               )}
 
-              <Group icon={FileSpreadsheet} label="Source">
+              <Group icon={FileSpreadsheet} label="Source" hue="#7C6FE0">
                 <div className="space-y-2.5">
                   <Select
                     value={rules.import_batch || 'all'}
@@ -391,7 +403,7 @@ export default function AudienceBuilder({
                 </div>
               </Group>
 
-              <Group icon={Building2} label="Organisation">
+              <Group icon={Building2} label="Organisation" hue="#E8912D">
                 <CrmInput
                   value={rules.organization ?? ''}
                   onChange={(e) => setRule({ organization: e.target.value || undefined })}
@@ -400,35 +412,39 @@ export default function AudienceBuilder({
                   className="bg-white"
                 />
               </Group>
-            </CrmCard>
+            </CrmSection>
           </div>
 
           {/* ── Right: live count + save ─────────────────────────────────── */}
           <div className="lg:col-span-4">
             {/* top-24 clears the 75px sticky header; top-6 slid the card underneath it. */}
             <CrmCard step={2} className="sticky top-24">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                Contacts currently match
-              </p>
-              <CrmValue
-                value={preview.count.toLocaleString('en-IN')}
-                size="hero"
-                className={cn('transition-opacity', isLoadingPreview && 'opacity-50')}
-              />
-              <p className="mt-1 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
+              <div className="crm-hero rounded-[22px] p-4 sm:p-5">
+                <span className="inline-block rounded-full bg-black/20 px-3 py-1.5 text-[11.5px] font-semibold backdrop-blur">Contacts currently match</span>
+                <p
+                  className={cn(
+                    'mt-5 text-[56px] font-light leading-none tracking-[-0.05em] tabular-nums transition-opacity [text-shadow:0_1px_10px_rgba(25,12,60,.35)]',
+                    isLoadingPreview && 'opacity-50'
+                  )}
+                  aria-live="polite"
+                >
+                  {preview.count.toLocaleString('en-IN')}
+                </p>
+              </div>
+              <p className="mt-3 text-[12px] leading-[17px] text-ovs-crm-text-secondary">
                 Opted-out and suppressed contacts are counted here but skipped when a campaign sends.
               </p>
 
               {preview.contacts.length > 0 && (
-                <div className="mt-4 space-y-2 border-t border-ovs-crm-border pt-3.5">
+                <div className="mt-3 space-y-2">
                   {preview.contacts.map((contact) => (
-                    <div key={contact.id} className="flex items-center gap-2.5">
-                      <CrmAvatar name={contact.name} size="sm" />
-                      <p className="min-w-0 truncate text-[12px] text-ovs-crm-text-secondary">
-                        <span className="font-medium text-ovs-crm-text-primary">{contact.name}</span>
-                        {contact.city && ` — ${contact.city}`}
-                      </p>
-                    </div>
+                    <CrmItem
+                      key={contact.id}
+                      compact
+                      leading={<CrmAvatar name={contact.name} size="md" />}
+                      title={contact.name}
+                      meta={contact.city || undefined}
+                    />
                   ))}
 
                   <Link
@@ -441,7 +457,7 @@ export default function AudienceBuilder({
                 </div>
               )}
 
-              <div className="mt-5 border-t border-ovs-crm-border pt-4">
+              <div className="mt-4">
                 <CrmButton
                   type="submit"
                   tone="primary"

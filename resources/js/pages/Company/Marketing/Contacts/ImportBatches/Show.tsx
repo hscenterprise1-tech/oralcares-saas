@@ -4,18 +4,18 @@ import { MarketingShell } from '../../components/MarketingShell';
 import {
   CrmPageHead,
   CrmPageStat,
-  CrmCard,
-  CrmCardIcon,
   CrmSection,
-  CrmValue,
-  CrmHairlineBar,
+  CrmProgress,
+  CrmFacts,
+  CrmNotice,
+  CrmEmpty,
   CrmStatusPill,
   CrmButton,
   CrmAvatar,
   CrmPagination,
   type CrmStatusTone,
 } from '@/pages/Company/design';
-import { AlertTriangle, FileSpreadsheet, Users } from 'lucide-react';
+import { FileSpreadsheet, Users } from 'lucide-react';
 import type {
   MarketingContact,
   MarketingContactImport,
@@ -150,124 +150,87 @@ export default function ImportBatchShow({
       />
 
       {batch.status === 'failed' && batch.error_message && (
-        <div className="crm-rise mb-4 flex items-start gap-3 rounded-[24px] bg-ovs-crm-danger-soft p-5">
-          <AlertTriangle
-            className="mt-0.5 h-5 w-5 shrink-0 text-ovs-crm-danger-text"
-            aria-hidden="true"
-          />
-          <div className="min-w-0">
-            <p className="text-[15px] font-semibold text-ovs-crm-danger-text">This import failed</p>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-ovs-crm-danger-text/80">
-              {batch.error_message}
-            </p>
-          </div>
-        </div>
+        <CrmNotice tone="bad" className="crm-rise mb-4" title="This import failed">
+          {batch.error_message}
+        </CrmNotice>
       )}
 
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* ═══ What the file did ════════════════════════════════════════ */}
-        <CrmCard step={0} className="lg:col-span-5">
-          <div className="mb-6 flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                Rows in the file
-              </p>
-              <CrmValue value={batch.total_rows.toLocaleString('en-IN')} size="hero" />
-              <p className="mt-2 truncate text-[11.5px] text-ovs-crm-text-muted">
-                {batch.original_filename || 'No file name recorded'}
-              </p>
-            </div>
+        <CrmSection
+          step={0}
+          className="lg:col-span-5"
+          icon={FileSpreadsheet}
+          hue="#7C6FE0"
+          title="Rows in the file"
+          description={batch.original_filename || 'No file name recorded'}
+        >
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <p className="text-[48px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary sm:text-[56px]">
+              {batch.total_rows.toLocaleString('en-IN')}
+              <span className="ml-2 text-[17px] tracking-[-0.01em] text-ovs-crm-text-muted">rows</span>
+            </p>
             <CrmStatusPill tone={BATCH_TONE[batch.status] ?? 'neutral'}>
               {batch.status === 'completed' ? 'Done' : batch.status}
             </CrmStatusPill>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="space-y-2">
             {intake.map((row) => (
-              <div key={row.label}>
-                <div className="mb-1.5 flex items-baseline justify-between gap-3">
-                  <span className="flex items-center gap-2 text-[12px] font-medium text-ovs-crm-text-secondary">
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: row.hue }}
-                      aria-hidden="true"
-                    />
-                    {row.label}
-                    <span className="text-[11.5px] text-ovs-crm-text-muted">{row.caption}</span>
-                  </span>
-                  <span className="text-[13px] tabular-nums text-ovs-crm-text-primary">
-                    {row.count.toLocaleString('en-IN')}
-                  </span>
-                </div>
-                <CrmHairlineBar
-                  value={row.count}
-                  max={Math.max(batch.total_rows, 1)}
-                  color={row.hue}
-                />
-              </div>
+              <CrmProgress
+                key={row.label}
+                label={row.label}
+                hint={row.caption}
+                value={row.count}
+                display={row.count.toLocaleString('en-IN')}
+                max={Math.max(batch.total_rows, 1)}
+                hue={row.hue}
+              />
             ))}
           </div>
 
-          <div className="mt-4 space-y-2 border-t border-ovs-crm-border pt-4 text-[11.5px]">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-ovs-crm-text-muted">Uploaded</span>
-              <span className="text-ovs-crm-text-primary">{fullDate(batch.created_at)}</span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-ovs-crm-text-muted">By</span>
-              <span className="text-ovs-crm-text-primary">{batch.creator?.name ?? '—'}</span>
-            </div>
-            {batch.completed_at && (
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-ovs-crm-text-muted">Finished</span>
-                <span className="text-ovs-crm-text-primary">{fullDate(batch.completed_at)}</span>
-              </div>
-            )}
-          </div>
-        </CrmCard>
+          <CrmFacts
+            className="mt-3 !grid-cols-2"
+            items={[
+              { label: 'Uploaded', value: fullDate(batch.created_at), hue: '#2F6BE4' },
+              { label: 'By', value: batch.creator?.name ?? '—', hue: '#2A9DB0' },
+              ...(batch.completed_at ? [{ label: 'Finished', value: fullDate(batch.completed_at), hue: '#1F9D66', wide: true }] : []),
+            ]}
+          />
+        </CrmSection>
 
         {/* ═══ Where those contacts stand now ═══════════════════════════ */}
-        <CrmCard step={1} className="lg:col-span-7">
-          <div className="mb-6 flex items-start justify-between gap-4">
-            <div>
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                Still to reach
-              </p>
-              <CrmValue value={statusSummary.never_contacted.toLocaleString('en-IN')} size="hero" />
-              <p className="mt-2 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
-                {statusSummary.never_contacted === 0
-                  ? 'Everyone this file brought in has been messaged'
-                  : `Of the ${statusSummary.total.toLocaleString('en-IN')} contacts this file added`}
-              </p>
-            </div>
-            <CrmCardIcon icon={Users} hue="#2F6BE4" />
-          </div>
+        <CrmSection
+          step={1}
+          className="lg:col-span-7"
+          icon={Users}
+          hue="#2F6BE4"
+          title="Still to reach"
+          description={
+            statusSummary.never_contacted === 0
+              ? 'Everyone this file brought in has been messaged'
+              : `Of the ${statusSummary.total.toLocaleString('en-IN')} contacts this file added`
+          }
+        >
+          <p className="mb-4 text-[48px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary sm:text-[56px]">
+            {statusSummary.never_contacted.toLocaleString('en-IN')}
+            <span className="ml-2 text-[17px] tracking-[-0.01em] text-ovs-crm-text-muted">not messaged yet</span>
+          </p>
 
-          <div className="space-y-3.5">
+          <div className="space-y-2">
             {lifecycleRows.map((row) => (
               <Link
                 key={row.key}
                 href={`/company/marketing/contacts?import_batch=${batch.id}&status=${row.key}`}
-                className="block rounded-[10px] transition-colors hover:bg-ovs-crm-surface-inset"
+                className="crm-lift block rounded-[18px] hover:shadow-ovs-crmCard"
               >
-                <div className="mb-1.5 flex items-baseline justify-between gap-3">
-                  <span className="flex items-center gap-2 text-[12px] font-medium text-ovs-crm-text-secondary">
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: row.hue }}
-                      aria-hidden="true"
-                    />
-                    {row.label}
-                    <span className="text-[11.5px] text-ovs-crm-text-muted">{row.caption}</span>
-                  </span>
-                  <span className="text-[13px] tabular-nums text-ovs-crm-text-primary">
-                    {row.count.toLocaleString('en-IN')}
-                  </span>
-                </div>
-                <CrmHairlineBar
+                <CrmProgress
+                  label={row.label}
+                  hint={row.caption}
                   value={row.count}
+                  display={row.count.toLocaleString('en-IN')}
                   max={Math.max(statusSummary.total, 1)}
-                  color={row.hue}
+                  hue={row.hue}
                 />
               </Link>
             ))}
@@ -278,26 +241,26 @@ export default function ImportBatchShow({
             * the difference looks like an error otherwise.
             */}
           {batch.imported_count !== batch.total_rows && (
-            <p className="mt-4 border-t border-ovs-crm-border pt-4 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
+            <p className="mt-3 rounded-[16px] bg-white px-3 py-2.5 text-[12px] leading-[18px] text-ovs-crm-text-secondary ring-1 ring-ovs-crm-border/60">
               These {statusSummary.total.toLocaleString('en-IN')} are the contacts this file
               created. The {(batch.duplicate_count + batch.invalid_count).toLocaleString('en-IN')}{' '}
               rows it skipped have no marketing state of their own — a duplicate row was already
               somebody else&rsquo;s contact, and stays attributed to the batch that first added them.
             </p>
           )}
-        </CrmCard>
+        </CrmSection>
       </div>
 
       {/* ═══ The contacts themselves ════════════════════════════════════ */}
       <CrmSection
         step={2}
+        icon={Users}
+        hue="#2A9DB0"
         title="Contacts from this file"
         description={`${contacts.total.toLocaleString('en-IN')} contact${contacts.total === 1 ? '' : 's'}`}
       >
         {contacts.data.length === 0 ? (
-          <p className="py-12 text-center text-[13px] text-ovs-crm-text-muted">
-            This batch created no contacts — every row was a duplicate or could not be read.
-          </p>
+          <CrmEmpty icon={Users} title="No new contacts" description="This batch created no contacts — every row was a duplicate or could not be read." />
         ) : (
           <div className="-mx-2.5">
             {contacts.data.map((contact) => {
@@ -316,7 +279,7 @@ export default function ImportBatchShow({
                       router.visit(`/company/marketing/contacts/${contact.id}`);
                     }
                   }}
-                  className="flex cursor-pointer items-center gap-4 rounded-[14px] px-2.5 py-2.5 transition-colors hover:bg-ovs-crm-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20"
+                  className="flex cursor-pointer items-center gap-4 crm-row mt-1.5 rounded-[18px] px-3 py-3 transition-shadow first:mt-0 hover:shadow-ovs-crmCard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20"
                 >
                   <CrmAvatar name={contact.name} size="sm" />
 

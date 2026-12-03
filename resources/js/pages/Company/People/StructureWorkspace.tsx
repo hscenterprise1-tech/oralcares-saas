@@ -204,7 +204,7 @@ export default function StructureWorkspace({ departments, can }: Props) {
                   department.teams.map((team) => (
                     <div
                       key={team.id}
-                      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[16px] border border-ovs-crm-border px-4 py-2.5"
+                      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[16px] crm-row px-4 py-2.5"
                     >
                       <span className="min-w-[160px] flex-1">
                         <span className="flex flex-wrap items-center gap-2">

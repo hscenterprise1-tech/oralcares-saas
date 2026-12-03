@@ -9,6 +9,12 @@ import {
   CrmInput,
   CrmSelect,
   CrmFormField,
+  CrmEmpty,
+  CrmNotice,
+  CrmSuggestion,
+  CrmTile,
+  washStyle,
+  inkOf,
 } from '@/pages/Company/design';
 import { TRIGGER_GROUPS, TRIGGER_LABEL, TRIGGER_ICON, triggerDescription, STEP_ICON, STEP_HUE, stepLabel } from './labels';
 import {
@@ -20,6 +26,7 @@ import {
   Zap,
   Save,
   MousePointerClick,
+  ListChecks,
 } from 'lucide-react';
 
 interface StepItem {
@@ -287,18 +294,17 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
         */}
       <div className="mx-auto max-w-5xl space-y-4 pb-12">
         {errors.length > 0 && (
-          <div className="space-y-1 rounded-[18px] border border-ovs-crm-danger-border bg-ovs-crm-danger-soft p-4 text-[12px] text-ovs-crm-danger-text">
-            {errors.map((e, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{e}</span>
-              </div>
-            ))}
-          </div>
+          <CrmNotice tone="bad" icon={AlertCircle} title="Please fix these first">
+            <ul className="space-y-0.5">
+              {errors.map((e, i) => (
+                <li key={i}>{e}</li>
+              ))}
+            </ul>
+          </CrmNotice>
         )}
 
         {/* ═══ Identity + trigger ═══════════════════════════════════════ */}
-        <CrmSection step={0} title="Runs when" description="What starts this automation">
+        <CrmSection step={0} title="Runs when" description="What starts this automation" icon={Zap} hue="#E8912D">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <CrmFormField label="Automation name" required>
               <CrmInput
@@ -346,40 +352,29 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
         {/* ═══ Steps ═══════════════════════════════════════════════════ */}
         <CrmSection
           step={1}
+          icon={ListChecks}
+          hue="#7C6FE0"
           title="Then, in order"
           description={`${steps.length} step${steps.length === 1 ? '' : 's'}`}
         >
           {steps.length === 0 ? (
-            <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">
-              Add a step below to build the automation.
-            </p>
+            <CrmEmpty compact icon={ListChecks} title="No steps yet" description="Add a step below to build the automation." />
           ) : (
             <div className="space-y-3">
               {steps.map((step, idx) => (
                 <div
                   key={step.id}
-                  className="rounded-[18px] bg-ovs-crm-surface-inset p-4"
+                  className="rounded-[22px] p-4"
+                  style={washStyle(STEP_HUE[step.type] ?? '#565F73', 12)}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[11.5px] font-semibold tabular-nums text-ovs-crm-text-secondary">
-                        {idx + 1}
-                      </span>
-                      {(() => {
-                        const StepIcon = STEP_ICON[step.type];
-                        const hue = STEP_HUE[step.type] ?? '#565F73';
-
-                        /* A tinted chip per kind of step, so a long automation reads at a glance. */
-                        return StepIcon ? (
-                          <span
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                            style={{ backgroundColor: `${hue}1F`, color: hue }}
-                          >
-                            <StepIcon className="h-4 w-4" aria-hidden="true" />
-                          </span>
-                        ) : null;
-                      })()}
-                      <p className="text-[13px] font-semibold text-ovs-crm-text-primary">{stepLabel(step.type)}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      {/* A coloured tile per kind of step, so a long automation reads at a glance. */}
+                      <CrmTile icon={STEP_ICON[step.type] ?? Zap} hue={STEP_HUE[step.type] ?? '#565F73'} />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.08em]" style={{ color: inkOf(STEP_HUE[step.type] ?? '#565F73') }}>Step {idx + 1}</p>
+                        <p className="text-[14.5px] font-semibold text-ovs-crm-text-primary">{stepLabel(step.type)}</p>
+                      </div>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">
@@ -579,13 +574,13 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
           )}
 
           {/* ADD STEP */}
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-ovs-crm-border pt-4">
-            <span className="mr-1 text-[11.5px] font-medium text-ovs-crm-text-secondary">Add a step</span>
-            {STEP_ADD_OPTIONS.map(({ type, label }) => (
-              <CrmButton key={type} size="sm" icon={STEP_ICON[type]} onClick={() => handleAddStep(type)}>
-                {label}
-              </CrmButton>
-            ))}
+          <div className="mt-5">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">Add a step</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              {STEP_ADD_OPTIONS.map(({ type, label }) => (
+                <CrmSuggestion key={type} icon={STEP_ICON[type] ?? Plus} hue={STEP_HUE[type] ?? '#565F73'} label={label} onClick={() => handleAddStep(type)} />
+              ))}
+            </div>
           </div>
         </CrmSection>
       </div>

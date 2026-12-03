@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\BillingCycle;
 use Database\Factories\CompanyPlanFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -85,5 +86,22 @@ class CompanyPlan extends Model
     public function trials(): HasMany
     {
         return $this->hasMany(Trial::class);
+    }
+
+    /**
+     * What this package is worth over a year at its list price: its price times
+     * the billing period it is priced for. The figure a deal is valued at before
+     * a quotation (with add-ons and the clinic's size) refines it.
+     */
+    public function annualValue(): float
+    {
+        $cycle = match (str_replace([' ', '-'], '_', strtolower((string) $this->billing_period))) {
+            'yearly', 'annual', 'annually' => BillingCycle::Annual,
+            'half_yearly', 'halfyearly', 'six_monthly' => BillingCycle::HalfYearly,
+            'quarterly' => BillingCycle::Quarterly,
+            default => BillingCycle::Monthly,
+        };
+
+        return round((float) $this->price * $cycle->annualFactor(), 2);
     }
 }

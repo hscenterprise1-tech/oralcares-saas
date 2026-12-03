@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
-import { SettingsTabs } from '../Settings/SettingsTabs';
+import { SettingsWorkspaceHead } from '../Settings/SettingsWorkspace';
 import {
-  CrmPageHead,
+  CrmStatDeck,
   CrmPageStat,
   CrmCard,
-  CrmCardIcon,
+  CrmSection,
+  CrmEmpty,
+  washStyle,
   CrmButton,
   CrmInput,
   CrmTextarea,
@@ -129,19 +131,10 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
   const total = (key: 'conversations' | 'leads' | 'won') => sources.reduce((sum, source) => sum + source[key], 0);
 
   return (
-    <MarketingShell title="Lead sources">
-      <CrmPageHead
-        eyebrow="Marketing · Settings"
-        title="Lead sources"
-        description="Know which expo, brochure, bio link or ad each lead came from."
-        stats={
-          <>
-            <CrmPageStat icon={Link2} hue="#7C6FE0" value={sources.filter((s) => s.is_active).length} caption="Sources tracking" />
-            <CrmPageStat icon={MessageSquare} hue="#2F6BE4" value={total('conversations')} caption="Chats they brought" />
-            <CrmPageStat icon={UserPlus} hue="#E0932E" value={total('leads')} caption="Leads" />
-            <CrmPageStat icon={Trophy} hue="#2FA96B" value={total('won')} caption="Won" />
-          </>
-        }
+    <MarketingShell title="Settings">
+      <SettingsWorkspaceHead
+        title="Settings"
+        active="leadsources"
         actions={
           <CrmButton tone="primary" icon={Plus} onClick={startAdd}>
             Add a source
@@ -149,20 +142,25 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
         }
       />
 
-      <SettingsTabs active="leadsources" />
+      <CrmStatDeck className="!mt-0 mb-3.5">
+        <CrmPageStat icon={Link2} hue="#7C6FE0" value={sources.filter((s) => s.is_active).length} caption="Sources tracking" />
+        <CrmPageStat icon={MessageSquare} hue="#2F6BE4" value={total('conversations')} caption="Chats they brought" />
+        <CrmPageStat icon={UserPlus} hue="#E0932E" value={total('leads')} caption="Leads" />
+        <CrmPageStat icon={Trophy} hue="#2FA96B" value={total('won')} caption="Won" />
+      </CrmStatDeck>
 
       {sources.length === 0 ? (
-        <CrmCard className="mb-4 flex flex-col items-center px-6 py-12 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-[20px] crm-tile">
-            <Link2 className="h-6 w-6" aria-hidden="true" />
-          </span>
-          <h2 className="mt-4 text-[16px] font-semibold text-ovs-crm-text-primary">No sources yet</h2>
-          <p className="mt-1 max-w-[46ch] text-[13px] leading-relaxed text-ovs-crm-text-secondary">
-            Add one for each place you advertise — your Instagram bio, an expo stall, a doctor brochure — and put its link or QR code there.
-          </p>
-          <CrmButton tone="primary" icon={Plus} onClick={startAdd} className="mt-5">
-            Add the first source
-          </CrmButton>
+        <CrmCard plain className="mb-4 !p-3">
+          <CrmEmpty
+            icon={Link2}
+            title="No sources yet"
+            description="Add one for each place you advertise — your Instagram bio, an expo stall, a doctor brochure — and put its link or QR code there."
+            action={
+              <CrmButton tone="primary" icon={Plus} onClick={startAdd}>
+                Add the first source
+              </CrmButton>
+            }
+          />
         </CrmCard>
       ) : (
         <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -182,38 +180,30 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <CrmCard step={1} className="lg:col-span-4">
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">Ads that open WhatsApp</h2>
-              <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">Nothing to set up.</p>
-            </div>
-            <CrmCardIcon icon={Megaphone} hue="#E0932E" />
-          </div>
-          <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">
+        <CrmSection step={1} className="lg:col-span-4" icon={Megaphone} hue="#E0932E" title="Ads that open WhatsApp" description="Nothing to set up.">
+          <p className="rounded-[20px] p-4 text-[13px] leading-relaxed text-ovs-crm-text-secondary" style={washStyle('#E0932E', 12)}>
             When someone taps a Meta <span className="font-semibold text-ovs-crm-text-primary">click-to-WhatsApp</span> ad, Meta tells us which ad it was.
             We keep its headline on the chat, and a lead made from it is marked <span className="font-semibold text-ovs-crm-text-primary">WhatsApp ad</span> with
             the headline in its notes.
           </p>
-        </CrmCard>
+        </CrmSection>
 
-        <CrmCard step={2} className="lg:col-span-8">
-          <div className="mb-4 flex flex-wrap items-start gap-3">
-            <CrmCardIcon icon={Webhook} hue="#2A9DB0" />
-            <div className="min-w-0 flex-1 basis-[240px]">
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">Send leads from a form or lead ad</h2>
-              <p className="mt-0.5 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
-                A web address that takes a lead from anything that can send a request — your website form, a Facebook or Instagram lead ad through Zapier or Make.
-              </p>
-            </div>
+        <CrmSection
+          step={2}
+          className="lg:col-span-8"
+          icon={Webhook}
+          hue="#2A9DB0"
+          title="Send leads from a form or lead ad"
+          description="A web address that takes a lead from anything that can send a request — your website form, a Facebook or Instagram lead ad through Zapier or Make."
+          actions={
             <CrmButton size="sm" icon={RefreshCw} onClick={regenerate}>
               {capture.url ? 'New address' : 'Create address'}
             </CrmButton>
-          </div>
-
+          }
+        >
           {capture.url ? (
             <>
-              <div className="flex flex-wrap items-center gap-2 rounded-[16px] bg-white/80 p-3">
+              <div className="flex flex-wrap items-center gap-2 rounded-[18px] p-3" style={washStyle('#2A9DB0', 12)}>
                 <code className="min-w-0 flex-1 break-all text-[12px] text-ovs-crm-text-primary">{capture.url}</code>
                 <CopyButton text={capture.url} />
               </div>
@@ -239,11 +229,9 @@ Content-Type: application/json
               </p>
             </>
           ) : (
-            <p className="rounded-[16px] bg-white/70 px-4 py-5 text-center text-[13px] text-ovs-crm-text-secondary">
-              No address yet. Create one and paste it into your form or Zapier step.
-            </p>
+            <CrmEmpty compact icon={Webhook} hue="#2A9DB0" title="No address yet" description="Create one and paste it into your form or Zapier step." />
           )}
-        </CrmCard>
+        </CrmSection>
       </div>
 
       <CrmModal

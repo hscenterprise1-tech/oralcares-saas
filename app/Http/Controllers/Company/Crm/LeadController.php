@@ -7,16 +7,19 @@ use App\Http\Requests\StoreLeadRequest;
 use App\Http\Requests\UpdateLeadRequest;
 use App\LeadStatus;
 use App\LostReason;
+use App\Models\CompanyPlan;
 use App\Models\Lead;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\CRM\DealConversationService;
+use App\Services\CRM\DealJourneyService;
 use App\Services\CRM\DealPageService;
 use App\Services\CRM\DealStageService;
 use App\Services\CrmEmailService;
 use App\Services\LeadWorkspaceService;
 use App\Services\MyWorkspaceService;
 use App\Support\CrmScope;
+use App\Support\Specialty\PlanSpecialty;
 use App\TaskPriority;
 use App\TaskStatus;
 use App\TaskType;
@@ -425,21 +428,8 @@ class LeadController extends Controller
     /**
      * The deal page.
      *
-     * Everything a rep reads or acts on arrives with the document. Only the
-     * two audit tails — the activity history and the attachment list — are
-     * deferred.
-     *
-     * It used to be the other way round. Eight `Inertia::defer()` calls across
-     * six groups meant six independent round trips after first paint, so 91% of
-     * the page's bytes arrived in six waves, each replacing a fixed-height grey
-     * placeholder with content of a different height. The page visibly settled
-     * six times before it could be read, and the stage stepper in the header
-     * rendered empty until one of those waves landed.
-     *
-     * The consolidated payload costs a little more before first paint and
-     * removes every layout shift after it. The two that remain are genuinely
-     * secondary — nobody opens a deal to read its audit log — and they live in
-     * a column of their own, so neither can move the workspace.
+     * Everything arrives with the document, the history and the attachment
+     * list included, so nothing on the page changes size after it appears.
      */
     public function show(Lead $lead, Request $request)
     {
@@ -453,43 +443,41 @@ class LeadController extends Controller
             [
                 /* The stage stepper, the next action and the task list. */
                 'now' => $page->now($lead),
+                /* Where the deal has been, how it ended if it has, and what each tab holds. */
+                'journey' => [
+                    'path' => app(DealJourneyService::class)->path($lead),
+                    'outcome' => app(DealJourneyService::class)->outcome($lead),
+                    'counts' => app(DealJourneyService::class)->counts($lead),
+                ],
                 /* The demo the rep is about to run, and the trial telemetry. */
                 'evaluation' => $page->evaluation($lead),
                 /* Quotations, payments, and the lifecycle strip. */
                 'commercial' => $page->commercial($lead),
                 /*
-                 * Demo presenters. Needed the moment the schedule-demo modal
-                 * opens, which can be the first thing a rep does on this page —
-                 * deferring it meant the presenter dropdown was empty for
-                 * whoever was quick.
+                 * Demo presenters. Needed the moment the schedule-demo modal opens,
+                 * which can be the first thing a rep does on this page.
                  */
                 'assignable_users' => $page->assignableUsers($user),
                 /* How this deal can be reached, for the feed's composer. */
                 'outreach' => $page->outreach($lead),
                 /*
-                 * The WhatsApp thread, sent with the document rather than
-                 * deferred — it is the primary surface of the right column
-                 * now, not an audit tail, and a chat that pops in half a
-                 * second after the page does not read as live.
+                 * The WhatsApp thread: the primary surface of the right column, and a
+                 * chat that pops in after the page does not read as live.
                  */
                 'conversation' => $page->conversation($lead),
 
                 /*
-                 * The audit tails.
-                 *
-                 * Deferred because they are long, paginated and not what the
-                 * page is opened for. Both render inside the activity column,
-                 * which is sized independently of the workspace, so their
-                 * arrival cannot move anything a rep is reading or clicking.
+                 * The audit tails: long and paginated, so each is a closure that a
+                 * partial reload can ask for on its own.
                  */
-                'history' => Inertia::defer(fn () => $page->history($lead, 25, max(1, (int) $request->integer('history_page', 1))), 'history'),
+                'history' => fn () => $page->history($lead, 25, max(1, (int) $request->integer('history_page', 1))),
                 /*
                  * The same group as the history, deliberately. Two group names
                  * means two requests and two moments at which the column
                  * changes size; these render one above the other in the same
                  * column, so they settle together or not at all.
                  */
-                'files' => Inertia::defer(fn () => $page->files($lead), 'history'),
+                'files' => fn () => $page->files($lead),
 
                 /*
                  * `profile` is not sent. It was declared here and never
@@ -607,6 +595,36 @@ class LeadController extends Controller
         $this->workspaceService->updateLead($lead, $validated, $request->user());
 
         return back()->with('success', 'Lead updated successfully.');
+    }
+
+    /**
+     * Change the package the deal is for. The deal's value follows it.
+     */
+    public function changePackage(Request $request, Lead $lead)
+    {
+        Gate::authorize('update', $lead);
+
+        $validated = $request->validate([
+            'selected_plan_id' => 'required|integer|exists:company_plans,id',
+        ], [
+            'selected_plan_id.required' => 'Choose a package.',
+        ]);
+
+        $plan = CompanyPlan::where('is_active', true)->find($validated['selected_plan_id']);
+
+        if (! $plan) {
+            return back()->withErrors(['selected_plan_id' => 'That package is not on sale.']);
+        }
+
+        $specialty = app(PlanSpecialty::class);
+
+        if (! $specialty->fitsLead($plan, $lead)) {
+            return back()->withErrors(['selected_plan_id' => $specialty->refusal($plan, $lead)]);
+        }
+
+        $this->workspaceService->updateLead($lead, ['selected_plan_id' => $plan->id], $request->user());
+
+        return back()->with('success', "Package set to {$plan->name}.");
     }
 
     public function destroy(Lead $lead)

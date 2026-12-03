@@ -73,7 +73,7 @@ export function CrmCard({
     <Element
       aria-label={ariaLabel}
       className={cn(
-        'crm-rise crm-lift rounded-[24px] p-5',
+        'crm-rise crm-lift rounded-[26px] p-5',
         tone === 'white' && 'shadow-ovs-crmPanel hover:shadow-ovs-crmLift',
         headed && 'crm-surface',
         tone === 'white' && plain && ! frostHue && 'bg-white',
@@ -94,30 +94,40 @@ export function CrmCard({
 }
 
 /**
- * Circle holding a card's own icon — the reference's top-left mark.
+ * The rounded square holding a card's own icon.
  *
- * Given a `hue` it tints: the glyph takes the colour and the disc a wash of it.
- * That is what carries colour across a page of white cards without painting
- * whole surfaces, and it makes each card identifiable at a glance.
+ * Given a `hue` it is filled with that colour, deepening towards one corner, and
+ * casts a little of it; without one it takes the module's two accents. That is
+ * what carries colour across a page of white cards without painting whole
+ * surfaces, and it makes each card identifiable at a glance.
  */
+export const tileStyle = (hue: string): React.CSSProperties => ({
+  background: `linear-gradient(145deg, ${hue}, color-mix(in srgb, ${hue} 66%, #17123F))`,
+  boxShadow: `0 8px 18px -9px ${hue}`,
+});
+
 export function CrmCardIcon({
   icon: Icon,
   hue,
   onDark = false,
+  className,
 }: {
-  icon: LucideIcon;
+  /** A lucide icon, or any mark that takes a class. */
+  icon: React.ElementType;
   hue?: string;
   onDark?: boolean;
+  className?: string;
 }) {
   return (
     <span
       className={cn(
-        'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-        !hue && (onDark ? 'border border-white/25 text-white/80' : 'border border-ovs-crm-border text-ovs-crm-text-secondary')
+        'flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white',
+        !hue && (onDark ? 'bg-white/20' : 'crm-tile'),
+        className
       )}
-      style={hue ? { backgroundColor: `${hue}1A`, color: hue } : undefined}
+      style={hue ? tileStyle(hue) : undefined}
     >
-      <Icon className="h-4 w-4" aria-hidden="true" />
+      <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
     </span>
   );
 }
@@ -174,8 +184,8 @@ export function CrmValue({
 }) {
   const scale = {
     hero: 'text-[36px] leading-[0.9] sm:text-[44px] lg:text-[48px]',
-    major: 'text-[26px] leading-[0.95] sm:text-[30px] lg:text-[34px]',
-    minor: 'text-[24px] leading-none',
+    major: 'text-[34px] leading-[1] sm:text-[40px] lg:text-[44px]',
+    minor: 'text-[28px] leading-none',
   }[size];
 
   const unitScale = { hero: 'text-[18px]', major: 'text-[13px]', minor: 'text-[11.5px]' }[size];
@@ -197,6 +207,65 @@ export function CrmValue({
         </span>
       )}
     </span>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────── figure card */
+
+/**
+ * One headline figure with its own way in: the card the module overviews are
+ * built from. It sits two to a row on a phone, so the number is set smaller
+ * there and the sparkline waits for a wider screen.
+ */
+export function CrmFigureCard({
+  icon,
+  label,
+  value,
+  hint,
+  href,
+  hue,
+  spark,
+  sparkVariant = 'line',
+  aside,
+  step = 0,
+}: {
+  icon: LucideIcon;
+  label: string;
+  /** Null means nothing was recorded, which is not the same as zero. */
+  value: React.ReactNode | null;
+  hint?: React.ReactNode;
+  href?: string;
+  hue: string;
+  spark?: number[];
+  sparkVariant?: 'line' | 'bars';
+  /** Shown where the arrow would be, on a card that opens nothing. */
+  aside?: React.ReactNode;
+  step?: number;
+}) {
+  return (
+    <CrmCard plain step={step} className="flex min-h-[146px] min-w-0 flex-col gap-2 !p-4 sm:min-h-[172px] sm:!p-5">
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-[12.5px] font-medium leading-[17px] text-ovs-crm-text-secondary">{label}</p>
+        <CrmCardIcon icon={icon} hue={hue} />
+      </div>
+
+      <div className="mt-auto flex items-end justify-between gap-3">
+        {value !== null ? (
+          <span className="min-w-0 break-words text-[28px] font-light leading-[1.05] tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary sm:text-[40px]">
+            {value}
+          </span>
+        ) : (
+          <span className="text-[17px] text-ovs-crm-text-muted">Not recorded</span>
+        )}
+        {spark && spark.length > 1 && <CrmSparkline points={spark} color={hue} variant={sparkVariant} className="hidden shrink-0 sm:block" />}
+      </div>
+
+      {/* Wraps on a narrow card, so a pill beside the note drops under it instead of squeezing it to a sliver. */}
+      <div className="flex min-h-[32px] flex-wrap items-end justify-between gap-2">
+        <p className="min-w-0 flex-1 basis-[84px] text-[11.5px] leading-[16px] text-ovs-crm-text-secondary">{hint}</p>
+        {href ? <CrmOpenButton href={href} label={`Open ${label}`} className="!h-8 !w-8" /> : aside}
+      </div>
+    </CrmCard>
   );
 }
 
@@ -226,8 +295,11 @@ export function CrmHairlineBar({
   const pct = max > 0 ? Math.min(100, Math.max(value > 0 ? 4 : 0, (value / max) * 100)) : 0;
 
   return (
-    <div title={tooltip} className={cn('h-[3px] w-full rounded-full', onDark ? 'bg-white/12' : 'bg-ovs-crm-surface-inset', className)}>
-      <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${pct}%`, backgroundColor: color }} />
+    <div title={tooltip} className={cn('h-[7px] w-full overflow-hidden rounded-full', onDark ? 'bg-white/12' : 'bg-[#ECEEF4]', className)}>
+      <div
+        className="h-full rounded-full transition-[width] duration-700"
+        style={{ width: `${pct}%`, background: `linear-gradient(90deg, color-mix(in srgb, ${color} 55%, #FFFFFF), ${color})` }}
+      />
     </div>
   );
 }
@@ -257,7 +329,7 @@ export function CrmSparkline({
   const step = points.length > 1 ? width / (points.length - 1) : width;
 
   if (variant === 'bars') {
-    const barWidth = Math.max(2, width / (points.length * 1.8));
+    const barWidth = Math.max(3, width / (points.length * 1.6));
 
     return (
       <svg width={width} height={height} className={className} role="img" aria-hidden="true">
@@ -271,8 +343,9 @@ export function CrmSparkline({
               y={height - barHeight}
               width={barWidth}
               height={barHeight}
-              rx={1}
+              rx={Math.min(4, barWidth / 2)}
               fill={color}
+              opacity={point === max ? 1 : 0.45}
             />
           );
         })}
@@ -291,7 +364,8 @@ export function CrmSparkline({
 
   return (
     <svg width={width} height={height} className={className} role="img" aria-hidden="true">
-      <path d={path} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      {points.length > 1 && <path d={`${path} L ${width} ${height} L 0 ${height} Z`} fill={color} opacity="0.13" />}
+      <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -312,7 +386,7 @@ export function CrmRing({
   label,
   caption,
   size = 168,
-  thickness = 4,
+  thickness = Math.max(7, Math.round(size / 16)),
   segments,
   className,
 }: {
@@ -344,11 +418,18 @@ export function CrmRing({
 
   const segmentTotal = (segments ?? []).reduce((sum, segment) => sum + Math.max(0, segment.value), 0);
   let consumed = 0;
+  const gradient = `crm-ring-${React.useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   return (
     <div className={cn('relative shrink-0', className)} style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" role="img" aria-label={label ?? 'Progress'}>
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#EDEFF3" strokeWidth={thickness} />
+        <defs>
+          <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
+            <stop style={{ stopColor: color }} />
+            <stop offset="1" style={{ stopColor: `color-mix(in srgb, ${color} 55%, #4D7CFE)` }} />
+          </linearGradient>
+        </defs>
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#ECEEF4" strokeWidth={thickness} />
 
         {segments && segmentTotal > 0
           ? segments
@@ -381,9 +462,11 @@ export function CrmRing({
               cy={size / 2}
               r={radius}
               fill="none"
-              stroke={color}
+              stroke={`url(#${gradient})`}
               strokeWidth={thickness}
               strokeLinecap="round"
+              /* A round cap draws a dot even at nothing, which reads as a start that has not happened. */
+              opacity={fraction > 0 ? 1 : 0}
               strokeDasharray={`${fraction * circumference} ${circumference}`}
               className="transition-[stroke-dasharray] duration-700"
             />
@@ -439,7 +522,7 @@ export function CrmStatusPill({
 
   return (
     <span
-      className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium', style.pill, className)}
+      className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[11px] font-semibold leading-[16px]', style.pill, className)}
     >
       <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', style.dot)} aria-hidden="true" />
       {children}
@@ -463,8 +546,8 @@ export function CrmStatusPill({
  * depending only on whether either happened to have work outstanding.
  */
 const GRADIENT_TONE = {
-  urgent: 'linear-gradient(150deg, #F5C64B 0%, #EFD9A8 42%, #D9DCF2 78%, #C9CFF0 100%)',
-  calm: 'linear-gradient(150deg, #6FCB9B 0%, #BEE3CE 42%, #D9DCF2 78%, #C9CFF0 100%)',
+  urgent: 'linear-gradient(118deg, #6E5CE6 0%, #A04FD4 42%, #D3587F 72%, #DE7F43 100%)',
+  calm: 'linear-gradient(118deg, #0F6F6E 0%, #2563B8 44%, #5B4BD6 78%, #8F4AC2 100%)',
 } as const;
 
 export type CrmGradientTone = keyof typeof GRADIENT_TONE;
@@ -495,15 +578,15 @@ export function CrmGradientCard({
 }) {
   return (
     <section
-      className={cn('crm-rise crm-lift relative flex min-h-[132px] flex-col overflow-hidden rounded-[24px] p-4 sm:min-h-[150px] sm:p-5 lg:min-h-[240px]', className)}
+      className={cn('crm-hero crm-rise crm-lift flex min-h-[150px] flex-col rounded-[26px] p-4 sm:min-h-[170px] sm:p-5 lg:min-h-[240px]', className)}
       style={{
-        background: GRADIENT_TONE[tone],
+        backgroundImage: GRADIENT_TONE[tone],
         animationDelay: '180ms',
       }}
     >
       <div>
-        <p className="text-[13px] font-medium text-black/60">{eyebrow}</p>
-        {timestamp && <p className="text-[11.5px] text-black/40">{timestamp}</p>}
+        <p className="inline-block rounded-full bg-black/20 px-3 py-1.5 text-[11.5px] font-semibold text-white backdrop-blur">{eyebrow}</p>
+        {timestamp && <p className="mt-1.5 text-[11.5px] text-white/90">{timestamp}</p>}
       </div>
 
       <div className="mt-auto">

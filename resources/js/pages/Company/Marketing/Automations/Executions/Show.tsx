@@ -4,14 +4,18 @@ import { MarketingShell } from '../../components/MarketingShell';
 import {
   CrmPageHead,
   CrmPageStat,
-  CrmCard,
+  CrmEmpty,
+  CrmFacts,
+  CrmItem,
+  CrmNotice,
+  CrmTile,
   CrmSection,
   CrmStatusPill,
   CrmButton,
   toneClasses,
   type CrmStatusTone,
 } from '@/pages/Company/design';
-import { Activity, Clock, ExternalLink, ListOrdered } from 'lucide-react';
+import { Activity, Clock, ExternalLink, ListChecks, ListOrdered, UserRound } from 'lucide-react';
 import { humanize, stepLabel } from '../labels';
 
 /**
@@ -125,19 +129,17 @@ export default function ExecutionShow({ execution }: { execution: ExecutionModel
         * If a run failed, that message is the reason the page was opened.
         */}
       {execution.last_error && (
-        <CrmCard className={`mb-3 border-l-[3px] px-5 py-4 ${toneClasses('coral').accent}`}>
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ovs-crm-text-muted">
-            Failed
-          </p>
-          <p className={`text-[13.5px] ${toneClasses('coral').text}`}>{execution.last_error}</p>
-        </CrmCard>
+        <CrmNotice tone="bad" className="mb-3.5" title="This run failed">
+          <span className="break-words">{execution.last_error}</span>
+        </CrmNotice>
       )}
 
       <div className="grid gap-3 lg:grid-cols-12">
         <div className="lg:col-span-8">
           <CrmSection
-            flush
             title="Steps"
+            icon={ListChecks}
+            hue="#7C6FE0"
             description={
               steps.length === 0
                 ? 'This run recorded no steps.'
@@ -145,80 +147,64 @@ export default function ExecutionShow({ execution }: { execution: ExecutionModel
             }
           >
             {steps.length === 0 ? (
-              <CrmCard className="px-6 py-10 text-center">
-                <p className="text-[13px] text-ovs-crm-text-muted">
-                  Nothing ran — the trigger fired but no step was reached.
-                </p>
-              </CrmCard>
+              <CrmEmpty icon={ListChecks} title="Nothing ran" description="The trigger fired but no step was reached." />
             ) : (
-              <CrmCard className="px-5 py-2">
-                {steps.map((step, index) => (
-                  <div
-                    key={step.id}
-                    className="flex items-start gap-4 border-b border-ovs-crm-border-soft py-3.5 last:border-b-0"
-                  >
-                    <span className="mt-0.5 w-5 shrink-0 text-right text-[11.5px] tabular-nums text-ovs-crm-text-muted">
-                      {index + 1}
-                    </span>
+              <ol className="space-y-2">
+                {steps.map((step, index) => {
+                  const hue = step.error_message || step.status === 'failed' ? '#E5484D' : step.status === 'completed' ? '#1F9D66' : '#7C6FE0';
 
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-medium text-ovs-crm-text-primary">
-                        {stepLabel(step.step_type)}
-                      </p>
-                      <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
-                        {step.error_message ? (
+                  return (
+                    <CrmItem
+                      key={step.id}
+                      as="li"
+                      hue={hue}
+                      leading={<CrmTile hue={hue}><span className="text-[15px] font-semibold">{index + 1}</span></CrmTile>}
+                      title={stepLabel(step.step_type)}
+                      meta={
+                        step.error_message ? (
                           <span className={toneClasses('coral').text}>{step.error_message}</span>
                         ) : (
                           <>
                             {stamp(step.completed_at ?? step.started_at ?? step.scheduled_at)}
                             {step.attempts > 1 && ` · ${step.attempts} attempts`}
                           </>
-                        )}
-                      </p>
-                    </div>
-
-                    <span className="shrink-0">
-                      <CrmStatusPill tone={TONE[step.status] ?? 'neutral'}>
-                        {humanize(step.status)}
-                      </CrmStatusPill>
-                    </span>
-                  </div>
-                ))}
-              </CrmCard>
+                        )
+                      }
+                      badges={
+                        <CrmStatusPill tone={TONE[step.status] ?? 'neutral'} className="!bg-white">
+                          {humanize(step.status)}
+                        </CrmStatusPill>
+                      }
+                    />
+                  );
+                })}
+              </ol>
             )}
           </CrmSection>
         </div>
 
         <div className="lg:col-span-4">
-          <CrmSection flush title="Who it ran for">
-            <CrmCard className="space-y-3 px-5 py-4">
-              <Field label="Contact" value={execution.contact?.name ?? '—'} sub={execution.contact?.phone} />
-              <Field label="Organization" value={execution.contact?.organization ?? '—'} />
-
-              {execution.lead ? (
-                <div>
-                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ovs-crm-text-muted">
-                    Lead created
-                  </p>
-                  <Link
-                    href={`/company/crm/leads/${execution.lead.id}`}
-                    className="text-[13px] font-medium text-ovs-crm-text-primary underline-offset-2 hover:underline"
-                  >
-                    {execution.lead.company_name}
-                  </Link>
-                </div>
-              ) : (
-                <Field label="Lead created" value="—" />
-              )}
-
-              {execution.stop_reason && (
-                <Field label="Stopped because" value={humanize(execution.stop_reason)} />
-              )}
-
-              {execution.next_run_at && (
-                <Field label="Next step due" value={stamp(execution.next_run_at)} />
-              )}
-            </CrmCard>
+          <CrmSection title="Who it ran for" icon={UserRound} hue="#2F6BE4">
+            <CrmFacts
+              className="!grid-cols-1"
+              items={[
+                { label: 'Contact', value: execution.contact?.name ?? '—', hint: execution.contact?.phone ?? undefined, hue: '#2F6BE4' },
+                { label: 'Organization', value: execution.contact?.organization ?? '—', hue: '#2A9DB0' },
+                {
+                  label: 'Lead created',
+                  value: execution.lead ? (
+                    <Link href={`/company/crm/leads/${execution.lead.id}`} className="underline underline-offset-2">
+                      {execution.lead.company_name}
+                    </Link>
+                  ) : (
+                    '—'
+                  ),
+                  hue: '#1F9D66',
+                },
+                ...(execution.stop_reason ? [{ label: 'Stopped because', value: humanize(execution.stop_reason), hue: '#E8912D' }] : []),
+                ...(execution.next_run_at ? [{ label: 'Next step due', value: stamp(execution.next_run_at), hue: '#7C6FE0' }] : []),
+              ]}
+            />
           </CrmSection>
         </div>
       </div>
@@ -226,14 +212,4 @@ export default function ExecutionShow({ execution }: { execution: ExecutionModel
   );
 }
 
-function Field({ label, value, sub }: { label: string; value: string; sub?: string | null }) {
-  return (
-    <div>
-      <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider text-ovs-crm-text-muted">
-        {label}
-      </p>
-      <p className="text-[13px] text-ovs-crm-text-primary">{value}</p>
-      {sub && <p className="text-[11.5px] text-ovs-crm-text-muted">{sub}</p>}
-    </div>
-  );
-}
+

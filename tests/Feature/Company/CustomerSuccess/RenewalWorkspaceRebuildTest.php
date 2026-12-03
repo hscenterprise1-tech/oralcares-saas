@@ -73,9 +73,9 @@ it('supports server-side pagination with 200+ subscriptions and accurate totals'
     $response->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Company/CustomerSuccess/Renewals/Index')
-            ->has('renewals', 25)
+            ->has('renewals', 24)
             ->where('paginator.total', 215)
-            ->where('paginator.per_page', 25)
+            ->where('paginator.per_page', 24)
             ->where('paginator.current_page', 1)
             ->where('paginator.last_page', 9)
         );
@@ -85,16 +85,16 @@ it('supports server-side pagination with 200+ subscriptions and accurate totals'
         ->get(route('company.customer-success.renewals.index', ['page' => 2]))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->has('renewals', 25)
+            ->has('renewals', 24)
             ->where('paginator.current_page', 2)
         );
 
-    // Page 9 (last page has remaining 15 items)
+    // Page 9 (last page has remaining 23 items)
     $this->actingAs($this->manager)
         ->get(route('company.customer-success.renewals.index', ['page' => 9]))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->has('renewals', 15)
+            ->has('renewals', 23)
             ->where('paginator.current_page', 9)
         );
 });

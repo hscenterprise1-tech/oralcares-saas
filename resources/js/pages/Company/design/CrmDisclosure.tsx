@@ -42,7 +42,7 @@ export function CrmDisclosure({
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-[16px] bg-white shadow-ovs-crmPanel transition-shadow',
+        'overflow-hidden rounded-[22px] bg-white shadow-ovs-crmPanel transition-shadow',
         open && 'shadow-ovs-crmLift',
         className
       )}

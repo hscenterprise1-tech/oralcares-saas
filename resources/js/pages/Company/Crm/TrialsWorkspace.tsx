@@ -9,7 +9,8 @@ import {
   CrmButton,
   CrmInput,
   CrmDataState,
-  CrmValue,
+  washStyle,
+  inkOf,
 } from '@/pages/Company/design';
 import type { TrialListPayload, TrialRow, TrialStatusValue, TrialTelemetry } from './Trials/trial';
 import {
@@ -84,7 +85,7 @@ export default function TrialsWorkspace({ rows = [], counts, health, filters, lo
           * eight in the morning. Only live trials are counted, so a completed
           * one is never reported as at risk.
           */}
-        <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mb-2.5 mt-4 grid auto-rows-fr grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
           <HealthCard
             label="Active trials"
             value={health.active}
@@ -115,7 +116,7 @@ export default function TrialsWorkspace({ rows = [], counts, health, filters, lo
           * Counts, not a dashboard. Four numbers a rep actually acts on, with
           * the two that mean "somebody is about to lose access" first.
           */}
-        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mb-4 grid auto-rows-fr grid-cols-3 gap-2.5 md:grid-cols-6">
           <Tally label="In grace" value={counts.grace} tone="bad" />
           <Tally label="Ending soon" value={counts.endingSoon} tone="warn" />
           <Tally label="Setup failed" value={counts.failed} tone="bad" />
@@ -152,19 +153,19 @@ export default function TrialsWorkspace({ rows = [], counts, health, filters, lo
               : 'Trials appear here once one is started from a deal.'}
           />
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-6">
             {grouped.map((group) => (
               <section key={group.key} aria-labelledby={`group-${group.key}`}>
                 <h2
                   id={`group-${group.key}`}
-                  className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ovs-crm-text-secondary"
+                  className="mb-3 flex items-center gap-2.5 text-[24px] font-light leading-[28px] tracking-[-0.035em] text-ovs-crm-text-primary"
                 >
-                  {group.urgent && <AlertTriangle className="h-3.5 w-3.5 text-ovs-crm-accent-coral" aria-hidden="true" />}
+                  {group.urgent && <AlertTriangle className="h-5 w-5 text-ovs-crm-accent-coral" aria-hidden="true" />}
                   {group.label}
-                  <span className="font-normal text-ovs-crm-text-secondary">{group.rows.length}</span>
+                  <span className="rounded-full bg-ovs-crm-ink px-2.5 py-0.5 text-[12px] font-semibold tracking-normal text-white">{group.rows.length}</span>
                 </h2>
 
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {group.rows.map((row, index) => (
                     <TrialListRow
                       key={row.id}
@@ -205,17 +206,17 @@ export default function TrialsWorkspace({ rows = [], counts, health, filters, lo
   );
 }
 
+/* One colour per tone; a figure that is zero stays quiet. */
+const TONE_HUE: Record<string, string> = { good: '#1F9D66', warn: '#E8912D', bad: '#E5484D', neutral: '#2F6BE4' };
+
 function Tally({ label, value, tone }: { label: string; value: number; tone: string }) {
+  const hue = value > 0 ? TONE_HUE[tone] : '#8A93AA';
+
   return (
-    <CrmCard className="p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">{label}</p>
-      <p className="mt-1 flex items-baseline gap-2">
-        <CrmValue value={value} size="minor" />
-        {value > 0 && tone !== 'neutral' && (
-          <span className={`h-1.5 w-1.5 rounded-full ${tone === 'bad' ? 'bg-ovs-crm-accent-coral' : tone === 'warn' ? 'bg-ovs-crm-accent-yellow' : 'bg-ovs-crm-accent-green'}`} aria-hidden="true" />
-        )}
-      </p>
-    </CrmCard>
+    <div className="flex min-w-0 flex-col items-center justify-center rounded-[20px] px-1.5 py-3 text-center" style={washStyle(hue, value > 0 ? 18 : 9)}>
+      <p className="text-[30px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">{value}</p>
+      <p className="mt-1.5 text-[11.5px] font-semibold leading-[14px]" style={{ color: inkOf(hue) }}>{label}</p>
+    </div>
   );
 }
 
@@ -243,18 +244,18 @@ function TrialListRow({
   return (
     <CrmCard
       step={step}
-      className={`p-4 sm:p-5 ${grace ? 'ring-1 ring-ovs-crm-accent-coral/40' : ''}`}
+      className={`flex min-w-0 flex-col !p-4 ${grace ? 'ring-1 ring-ovs-crm-accent-coral/40' : ''}`}
     >
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
         {/* Who, and where they are */}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <Link
-              href={route('company.crm.trials.show', row.id)}
-              className="truncate text-base font-semibold text-ovs-crm-text-primary hover:underline"
-            >
-              {row.company}
-            </Link>
+        <div className="min-w-0">
+          <Link
+            href={route('company.crm.trials.show', row.id)}
+            className="mb-2 line-clamp-2 break-words text-[16px] font-semibold leading-[21px] text-ovs-crm-text-primary hover:underline"
+          >
+            {row.company}
+          </Link>
+          <div className="flex flex-wrap items-center gap-1.5">
             <CrmStatusPill tone={PHASE_TONE[row.phase]}>{row.phaseLabel}</CrmStatusPill>
             {/*
               * Which package they are evaluating. A row that says "ending soon"
@@ -317,12 +318,12 @@ function TrialListRow({
           * "running the practice on it" are distinguishable at a glance rather
           * than by comparing three numbers to a scale held in your head.
           */}
-        <div className="lg:w-60 lg:shrink-0">
+        <div className="rounded-[16px] px-3 py-2.5" style={washStyle('#2A9DB0', 10)}>
           <TelemetryBars telemetry={row.telemetry} />
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="mt-auto flex flex-wrap items-center gap-2">
           {row.can.extend && !isClosed(row.phase) && (
-            <CrmButton tone="ghost" size="sm" onClick={onExtend}>
+            <CrmButton tone="secondary" size="sm" onClick={onExtend}>
               <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
               Extend
             </CrmButton>
@@ -334,7 +335,7 @@ function TrialListRow({
             * without its reason.
             */}
           {row.can.markLost && (
-            <CrmButton tone="ghost" size="sm" onClick={onMarkLost}>
+            <CrmButton tone="secondary" size="sm" onClick={onMarkLost}>
               <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
               Mark lost
             </CrmButton>
@@ -408,12 +409,14 @@ function HealthCard({
     neutral: 'text-ovs-crm-text-primary',
   };
 
+  const hue = TONE_HUE[tone];
+
   return (
-    <CrmCard className="p-4">
-      <p className="text-[11.5px] font-medium uppercase tracking-wide text-ovs-crm-text-muted">{label}</p>
-      <p className={`mt-1 text-[26px] font-semibold tabular-nums ${accent[tone]}`}>{value}</p>
-      {hint && <p className="mt-0.5 text-[11px] text-ovs-crm-text-muted">{hint}</p>}
-    </CrmCard>
+    <div className="flex min-w-0 flex-col rounded-[22px] p-4" style={washStyle(hue, 17)}>
+      <p className="text-[11px] font-bold uppercase tracking-[0.07em]" style={{ color: inkOf(hue) }}>{label}</p>
+      <p className={`mt-2 text-[40px] font-light leading-none tracking-[-0.05em] tabular-nums ${accent[tone]}`}>{value}</p>
+      {hint && <p className="mt-1.5 text-[11.5px] leading-[15px] text-ovs-crm-text-secondary">{hint}</p>}
+    </div>
   );
 }
 

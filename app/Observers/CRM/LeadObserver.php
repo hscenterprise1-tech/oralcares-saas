@@ -3,6 +3,7 @@
 namespace App\Observers\CRM;
 
 use App\ActivityType;
+use App\Jobs\SendLeadWelcomeJob;
 use App\LeadPriority;
 use App\LeadStatus;
 use App\Models\Activity;
@@ -207,6 +208,15 @@ class LeadObserver
             } finally {
                 self::$suppressStageTracking = false;
             }
+        }
+
+        /*
+         * An enquiry that arrived by itself is acknowledged within a minute. Queued and
+         * after the commit, so the person who submitted it never waits on a message to
+         * someone else, and the job finds the owner routing has just chosen.
+         */
+        if ($lead->phone && ! self::$suppressAutoAssignment) {
+            SendLeadWelcomeJob::dispatch($lead->id)->afterCommit()->delay(now()->addSeconds(20));
         }
 
         if ($lead->organization_id) {

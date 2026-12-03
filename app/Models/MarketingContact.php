@@ -18,6 +18,9 @@ class MarketingContact extends Model
 {
     use HasFactory, OrganizationScoped, SoftDeletes;
 
+    /** A contact nobody has messaged yet; the column default, mirrored so a just-created model agrees with its row. */
+    protected $attributes = ['interest_status' => 'new'];
+
     protected $fillable = [
         'organization_id',
         'import_id',
@@ -28,6 +31,16 @@ class MarketingContact extends Model
         'city',
         'state',
         'area',
+        'email',
+        'designation',
+        'contact_type',
+        'website',
+        'address',
+        'pincode',
+        'source',
+        'notes',
+        'interest_status',
+        'interest_changed_at',
         'marketing_status',
         'suppression_reason',
         'suppression_source',
@@ -40,6 +53,7 @@ class MarketingContact extends Model
 
     protected $casts = [
         'status_changed_at' => 'datetime',
+        'interest_changed_at' => 'datetime',
         'consent_recorded_at' => 'datetime',
     ];
 
@@ -437,6 +451,16 @@ class MarketingContact extends Model
     /**
      * Scope query to filter by city.
      */
+    /** Where the prospect stands: new, contacted, interested, not_interested, converted. */
+    public function scopeFilterInterest(Builder $query, ?string $interest): Builder
+    {
+        if (empty($interest) || $interest === 'all') {
+            return $query;
+        }
+
+        return $query->where('marketing_contacts.interest_status', $interest);
+    }
+
     public function scopeFilterCity(Builder $query, ?string $city): Builder
     {
         if (empty($city) || $city === 'all') {

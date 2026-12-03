@@ -2,6 +2,7 @@ import React from 'react';
 import { Head } from '@inertiajs/react';
 import { Boxes, CalendarClock, CreditCard, FileText, History, Landmark, Users } from 'lucide-react';
 import {
+  CrmEmpty,
   CrmPageHead,
   CrmCard,
   CrmCardIcon,
@@ -291,9 +292,7 @@ export default function SubscriptionDetail({ subscription: sub, can }: Props) {
           </div>
 
           {sub.events.length === 0 ? (
-            <p className="py-6 text-center text-[12.5px] text-ovs-crm-text-muted">
-              Nothing recorded against this subscription yet.
-            </p>
+            <CrmEmpty compact title="Nothing recorded against this subscription yet." />
           ) : (
             <ol className="space-y-3">
               {sub.events.map((event) => (
@@ -330,9 +329,7 @@ export default function SubscriptionDetail({ subscription: sub, can }: Props) {
           </div>
 
           {sub.commercial.invoices.length === 0 && sub.commercial.payments.length === 0 ? (
-            <p className="py-6 text-center text-[12.5px] text-ovs-crm-text-muted">
-              Nothing has been invoiced or collected against this account.
-            </p>
+            <CrmEmpty compact title="Nothing has been invoiced or collected against this account." />
           ) : (
             <div className="space-y-4">
               {sub.commercial.invoices.length > 0 && (

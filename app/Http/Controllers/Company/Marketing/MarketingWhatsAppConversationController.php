@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Company\Marketing;
 
+use App\ActivityType;
 use App\Http\Controllers\Controller;
 use App\Models\Lead;
 use App\Models\MarketingCampaignRecipient;
@@ -20,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -53,23 +55,7 @@ class MarketingWhatsAppConversationController extends Controller
      */
     protected function visibleTo(Builder $query, User $user): Builder
     {
-        if ($user->isMasterAdmin()) {
-            return $query;
-        }
-
-        return $query->where(function (Builder $q) use ($user) {
-            // Mine, however it got to me.
-            $q->where('assigned_user_id', $user->id)
-                // Or unclaimed — but only if the deal behind it is mine, or
-                // there is no deal yet.
-                ->orWhere(function (Builder $unclaimed) use ($user) {
-                    $unclaimed->whereNull('assigned_user_id')
-                        ->where(function (Builder $lead) use ($user) {
-                            $lead->whereDoesntHave('crmLead')
-                                ->orWhereHas('crmLead', fn (Builder $l) => $l->where('assigned_user_id', $user->id));
-                        });
-                });
-        });
+        return $query->visibleTo($user);
     }
 
     /**
@@ -436,6 +422,23 @@ class MarketingWhatsAppConversationController extends Controller
 
         if (! $result['success']) {
             return redirect()->back()->with('error', $result['error'] ?? 'Failed to send message.');
+        }
+
+        /*
+         * A reply from the inbox is a conversation with the deal's customer. When the
+         * chat is tied to a deal it goes on the deal's timeline too, which is also what
+         * moves a new deal on to Contacted — otherwise a rep could chat with a lead all
+         * day and the deal would still read "New".
+         */
+        $lead = $conversation->crm_lead_id ? Lead::query()->find($conversation->crm_lead_id) : null;
+
+        if ($lead) {
+            $lead->activities()->create([
+                'user_id' => $user?->id,
+                'type' => ActivityType::WhatsApp,
+                'description' => 'WhatsApp sent — '.Str::limit($text !== '' ? $text : 'an attachment', 120),
+                'properties' => ['conversation_id' => $conversation->id],
+            ]);
         }
 
         return redirect()->route('company.marketing.conversations.index', [

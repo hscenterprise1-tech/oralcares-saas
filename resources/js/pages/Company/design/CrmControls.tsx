@@ -33,7 +33,7 @@ type ButtonTone = 'primary' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 const TONE: Record<ButtonTone, string> = {
-  primary: 'bg-ovs-crm-ink text-white hover:bg-ovs-crm-ink-soft',
+  primary: 'bg-ovs-crm-ink text-white shadow-[0_10px_24px_-10px_rgba(14,17,22,0.55)] hover:bg-ovs-crm-ink-soft',
   /*
    * The secondary button carries a border, not just a shadow.
    *
@@ -45,14 +45,14 @@ const TONE: Record<ButtonTone, string> = {
    * surface; the shadow still does the lifting.
    */
   secondary:
-    'border border-ovs-crm-border bg-white text-ovs-crm-text-primary shadow-ovs-crmPanel hover:border-ovs-crm-border-strong hover:bg-ovs-crm-surface-inset',
+    'border border-ovs-crm-border/70 bg-white text-ovs-crm-text-primary shadow-[0_1px_2px_rgba(16,24,40,0.05),0_10px_24px_-14px_rgba(16,24,40,0.28)] hover:border-ovs-crm-border-strong hover:bg-ovs-crm-surface-inset',
   ghost: 'text-ovs-crm-text-secondary hover:bg-ovs-crm-surface-inset hover:text-ovs-crm-text-primary',
   danger: 'bg-ovs-crm-accent-coral text-white hover:brightness-95',
 };
 
 const SIZE: Record<ButtonSize, string> = {
   sm: 'h-8 gap-1.5 px-3 text-[11.5px]',
-  md: 'h-10 gap-2 px-4 text-[13px]',
+  md: 'h-[42px] gap-2 px-[18px] text-[13px]',
   lg: 'h-11 gap-2 px-5 text-[13px]',
 };
 
@@ -235,7 +235,7 @@ export function CrmFormField({
  * reserved for disabled — where it carries meaning rather than decoration.
  */
 const CONTROL_BASE =
-  'w-full rounded-[16px] border border-ovs-crm-border bg-white px-4 text-[13px] text-ovs-crm-text-primary ' +
+  'w-full rounded-[16px] border border-ovs-crm-border bg-white px-4 text-[13px] text-ovs-crm-text-primary shadow-[0_1px_2px_rgba(16,24,40,0.04)] ' +
   'placeholder:text-ovs-crm-text-muted transition-[box-shadow,border-color,background-color] ' +
   'hover:border-ovs-crm-border-strong ' +
   'focus:border-ovs-crm-ink/30 focus:outline-none focus:ring-2 focus:ring-ovs-crm-ink/15 ' +
@@ -525,23 +525,35 @@ export function CrmTabs<T extends string>({
   className?: string;
 }) {
   /*
-   * Two elements, not one, and deliberately so.
+   * On a phone the tabs wrap onto as many lines as they need: a strip that
+   * scrolls sideways cut the last label in half and read as a broken page.
    *
-   * `overflow-x-auto` used to sit on the `inline-flex` pill row itself, which
-   * never produces a scrollport: an inline-flex box is sized by its content, so
-   * it simply grew past the viewport and got clipped by an ancestor. On a phone
-   * that put the last segments beyond reach with no way to scroll to them.
-   *
-   * The scrollport has to be a block-level box the parent can constrain; the
-   * pill row is then free to be wider than it and scroll inside. The negative
-   * margin and matching padding keep the pill's shadow from being shaved off by
-   * the scrollport's edge.
+   * From a small tablet up they stay on one line. The scrollport has to be a
+   * block-level box the parent can constrain, so the pill row can be wider than
+   * it and scroll inside; the negative margin and matching padding keep the
+   * pill's shadow from being shaved off by the scrollport's edge.
    */
+  /* The chosen tab is brought into view, so a long strip never opens with it cut off. */
+  const strip = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const box = strip.current;
+    const chosen = box?.querySelector<HTMLElement>('[aria-selected="true"]');
+
+    if (! box || ! chosen) return;
+
+    const left = chosen.offsetLeft - box.offsetLeft;
+
+    if (left < box.scrollLeft || left + chosen.offsetWidth > box.scrollLeft + box.clientWidth) {
+      box.scrollLeft = left - (box.clientWidth - chosen.offsetWidth) / 2;
+    }
+  }, [value]);
+
   return (
-    <div className={cn('rail-scroll -mx-1 max-w-full overflow-x-auto px-1', className)}>
+    <div ref={strip} className={cn('rail-scroll -mx-1 max-w-full px-1 sm:overflow-x-auto', className)}>
       <div
         role="tablist"
-        className="inline-flex items-center gap-0.5 rounded-full bg-white p-1 shadow-ovs-crmPanel"
+        className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-[22px] bg-white p-1 shadow-ovs-crmCard sm:max-w-none sm:flex-nowrap sm:rounded-full"
       >
         {tabs.map((tab) => {
           const active = tab.key === value;
@@ -554,7 +566,7 @@ export function CrmTabs<T extends string>({
               aria-selected={active}
               onClick={() => onChange(tab.key)}
               className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors',
+                'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium transition-colors sm:px-3.5 sm:text-[13px]',
                 active ? 'bg-ovs-crm-ink text-white' : 'text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary'
               )}
             >

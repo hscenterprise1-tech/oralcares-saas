@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Company\Lifecycle;
 use App\Http\Controllers\Controller;
 use App\Models\CompanyPlan;
 use App\Models\CompanySubscription;
-use App\Models\Lead;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\Lifecycle\AccountLifecycleService;
@@ -131,7 +130,6 @@ class SubscriptionController extends Controller
             'can' => [
                 'viewRenewals' => Gate::allows('view-renewals'),
                 'viewAccounts' => Gate::allows('view-organizations'),
-                'createDeal' => $user !== null && Gate::forUser($user)->allows('create', Lead::class),
             ],
         ]);
     }

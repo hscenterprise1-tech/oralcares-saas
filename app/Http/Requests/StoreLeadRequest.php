@@ -82,8 +82,6 @@ class StoreLeadRequest extends FormRequest
             'state' => 'nullable|string|max:255',
             'country' => 'nullable|string|max:255',
             'postal_code' => 'nullable|string|max:20',
-            'expected_mrr' => 'nullable|numeric|min:0',
-            'expected_arr' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string',
             'next_followup_at' => 'nullable|date',
             'marketing_contact_id' => 'nullable|integer',

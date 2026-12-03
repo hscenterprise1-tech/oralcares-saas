@@ -1,5 +1,5 @@
 import React from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ExternalLink, Route } from 'lucide-react';
 import { MarketingShell } from '../components/MarketingShell';
 import {
   CrmPageHead,
@@ -8,6 +8,8 @@ import {
   CrmStatusPill,
   CrmButton,
   CrmAvatar,
+  CrmEmpty,
+  CrmItem,
   type CrmStatusTone,
 } from '@/pages/Company/design';
 
@@ -100,20 +102,20 @@ export default function CustomerJourneyView({ contact, timeline }: JourneyProps)
         }
       />
 
-      <CrmCard step={0} className="mb-4">
+      <CrmCard step={0} className="crm-record-head mb-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <CrmAvatar name={contact.name} size="md" />
+            <CrmAvatar name={contact.name} size="lg" />
             <div className="min-w-0">
-              <h2 className="truncate text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
+              <h2 className="truncate text-[19px] font-semibold tracking-[-0.02em] text-ovs-crm-text-primary">
                 {contact.name}
               </h2>
-              <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
+              <p className="break-words text-[12.5px] text-ovs-crm-text-secondary">
                 {[contact.phone, contact.organization, contact.city].filter(Boolean).join(' · ')}
               </p>
             </div>
           </div>
-          <CrmStatusPill tone={STATUS_TONE[contact.marketing_status] ?? 'neutral'}>
+          <CrmStatusPill tone={STATUS_TONE[contact.marketing_status] ?? 'neutral'} className="!bg-white">
             {reachable ? 'Reachable' : humanize(contact.marketing_status)}
           </CrmStatusPill>
         </div>
@@ -121,6 +123,8 @@ export default function CustomerJourneyView({ contact, timeline }: JourneyProps)
 
       <CrmSection
         step={1}
+        icon={Route}
+        hue="#7C6FE0"
         title="Everything that happened"
         description={
           timeline.length === 0
@@ -129,58 +133,25 @@ export default function CustomerJourneyView({ contact, timeline }: JourneyProps)
         }
       >
         {timeline.length === 0 ? (
-          <p className="py-16 text-center text-[13px] text-ovs-crm-text-muted">
-            This contact has not been messaged and has not written in.
-          </p>
+          <CrmEmpty icon={Route} title="Nothing yet" description="This contact has not been messaged and has not written in." />
         ) : (
-          <div className="space-y-3">
+          <ol className="space-y-2">
             {timeline.map((event, index) => {
               const inbound = INBOUND_TYPES.has(event.type);
 
               return (
-                <div key={index} className="flex gap-3">
-                  {/*
-                    * A hairline spine with a dot per event, so the sequence
-                    * reads as one thread rather than as a stack of cards.
-                    */}
-                  <div className="flex shrink-0 flex-col items-center">
-                    <span
-                      className={
-                        inbound
-                          ? 'mt-1.5 h-2 w-2 rounded-full bg-ovs-crm-success'
-                          : 'mt-1.5 h-2 w-2 rounded-full bg-ovs-crm-border-strong'
-                      }
-                      aria-hidden="true"
-                    />
-                    {index < timeline.length - 1 && (
-                      <span className="mt-1 w-px flex-1 bg-ovs-crm-border" aria-hidden="true" />
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1 pb-3">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <p className="text-[13px] font-medium text-ovs-crm-text-primary">
-                        {event.title}
-                      </p>
-                      <span className="text-[11.5px] text-ovs-crm-text-muted">
-                        {inbound ? 'they wrote' : 'we sent'}
-                      </span>
-                    </div>
-
-                    {event.description && (
-                      <p className="mt-0.5 whitespace-pre-wrap text-[13px] leading-relaxed text-ovs-crm-text-secondary">
-                        {event.description}
-                      </p>
-                    )}
-
-                    <p className="mt-1 text-[11.5px] tabular-nums text-ovs-crm-text-muted">
-                      {fullDate(event.timestamp)}
-                    </p>
-                  </div>
-                </div>
+                <CrmItem
+                  key={index}
+                  as="li"
+                  icon={inbound ? ArrowDownLeft : ArrowUpRight}
+                  hue={inbound ? '#1F9D66' : '#2F6BE4'}
+                  kicker={`${inbound ? 'They wrote' : 'We sent'} · ${fullDate(event.timestamp)}`}
+                  title={event.title}
+                  meta={event.description ? <span className="whitespace-pre-wrap">{event.description}</span> : undefined}
+                />
               );
             })}
-          </div>
+          </ol>
         )}
       </CrmSection>
     </MarketingShell>

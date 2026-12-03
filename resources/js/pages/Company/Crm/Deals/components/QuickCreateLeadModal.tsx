@@ -4,6 +4,7 @@ import {
   CrmModal,
   CrmButton,
   CrmInput,
+  CrmSelect,
   CrmTextarea,
   CrmFormField,
   CrmBadge,
@@ -22,7 +23,7 @@ import { cn } from '@/lib/utils';
  * that opens over the pipeline and hands the rep straight back to it.
  *
  * Deliberately not the full create form: no routing, no assignment, no
- * priority. Those are answered later by the deal itself — auto-assignment and
+ * priority (the source is one optional pick, so a deal's origin is never lost). Those are answered later by the deal itself — auto-assignment and
  * a medium priority are exactly what the full page defaults to when a rep
  * leaves them alone, so leaving them out here costs nothing.
  */
@@ -36,6 +37,8 @@ export interface QuickCreateLeadModalProps {
   open: boolean;
   onClose: () => void;
   specialties: SpecialtyOption[];
+  /** Where a deal can have come from; the first call's answer, defaulting to manual entry. */
+  sources?: Record<string, string>;
 }
 
 const emptyForm = {
@@ -44,10 +47,11 @@ const emptyForm = {
   company_name: '',
   city: '',
   healthcare_specialties: [] as string[],
+  source: 'manual_entry',
   notes: '',
 };
 
-export function QuickCreateLeadModal({ open, onClose, specialties }: QuickCreateLeadModalProps) {
+export function QuickCreateLeadModal({ open, onClose, specialties, sources = {} }: QuickCreateLeadModalProps) {
   const [data, setData] = React.useState(emptyForm);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [processing, setProcessing] = React.useState(false);
@@ -178,6 +182,16 @@ export function QuickCreateLeadModal({ open, onClose, specialties }: QuickCreate
             })}
           </div>
         </CrmFormField>
+
+        {Object.keys(sources).length > 0 && (
+          <CrmFormField label="Where did they come from?" error={errors.source} hint="So you can see later which channel brings deals that close.">
+            <CrmSelect value={data.source} onChange={(e) => setData((prev) => ({ ...prev, source: e.target.value }))}>
+              {Object.entries(sources).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </CrmSelect>
+          </CrmFormField>
+        )}
 
         <CrmFormField
           label="Quick note"

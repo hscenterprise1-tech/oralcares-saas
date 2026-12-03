@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useForm, router, usePoll } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   CrmPageHead,
   CrmPageStat,
-  CrmCard,
   CrmSection,
   CrmRing,
   CrmStatusPill,
@@ -12,20 +12,37 @@ import {
   CrmInput,
   CrmTextarea,
   CrmPagination,
-  CrmAvatar,
   CrmTabs,
+  CrmTile,
+  CrmItem,
+  CrmEmpty,
+  CrmNotice,
+  CrmPanel,
+  CrmSuggestion,
+  washStyle,
+  inkOf,
   useCrmConfirm,
   type CrmStatusTone,
 } from '@/pages/Company/design';
 import { InstagramIcon } from '@/components/icons/InstagramIcon';
 import {
+  BellRing,
+  Cake,
   CheckCircle2,
   Clock,
+  Eye,
+  Layers,
+  Lightbulb,
   Loader2,
+  PartyPopper,
   Pencil,
   RotateCcw,
+  Send,
   Settings as SettingsIcon,
   Sparkles,
+  Tag,
+  Users,
+  Wand2,
   XCircle,
 } from 'lucide-react';
 
@@ -103,33 +120,60 @@ const POST_LABEL: Record<string, string> = {
   failed: 'Failed',
 };
 
-const TAB_COPY: Record<TabKey, { title: string; description: string; empty: string }> = {
+/** The colour a post's card is washed in, by where it has got to. */
+const POST_HUE: Record<InstagramPost['status'], string> = {
+  generating: '#7C6FE0',
+  pending_approval: '#E8912D',
+  approved: '#2F6BE4',
+  scheduled: '#2F6BE4',
+  publishing: '#2F6BE4',
+  published: '#1F9D66',
+  rejected: '#6B7488',
+  failed: '#E5484D',
+};
+
+const TAB_COPY: Record<TabKey, { title: string; description: string; emptyTitle: string; empty: string; hue: string }> = {
   needs_review: {
     title: 'Needs review',
     description: 'Waiting on a decision — edit, schedule, reject, or publish',
+    emptyTitle: 'All caught up',
     empty: 'Nothing waiting on you right now. Ask for a topic above, or switch auto top-up on in settings.',
+    hue: '#DD2A7B',
   },
   approved_scheduled: {
     title: 'Approved & scheduled',
     description: 'Already decided — on its way out',
+    emptyTitle: 'Nothing in the queue',
     empty: 'Nothing approved or scheduled yet — items land here once you approve a draft.',
+    hue: '#2F6BE4',
   },
   history: {
     title: 'Published & history',
     description: 'What already happened — published, rejected and failed posts',
+    emptyTitle: 'No history yet',
     empty: 'Nothing has been published, rejected or failed yet.',
+    hue: '#1F9D66',
   },
 };
 
 /** Occasions worth a post of their own — a tap fills the topic box so nobody starts from a blank field. */
 const TOPIC_IDEAS = [
-  'Festival greeting',
-  'New patient offer',
-  'Meet the team',
-  'Oral hygiene tip',
-  'Clinic anniversary',
-  'Appointment reminder',
+  { topic: 'Festival greeting', icon: PartyPopper, hue: '#E0932E' },
+  { topic: 'New patient offer', icon: Tag, hue: '#1F9D66' },
+  { topic: 'Meet the team', icon: Users, hue: '#2F6BE4' },
+  { topic: 'Oral hygiene tip', icon: Lightbulb, hue: '#2A9DB0' },
+  { topic: 'Clinic anniversary', icon: Cake, hue: '#C2478C' },
+  { topic: 'Appointment reminder', icon: BellRing, hue: '#7C6FE0' },
 ];
+
+/** What happens to a draft, so nobody wonders whether asking for one publishes it. */
+const STEPS = [
+  { title: 'We write it', hint: 'Caption and picture are made in the background', icon: Sparkles, hue: '#7C6FE0' },
+  { title: 'You decide', hint: 'Edit it, give it a time, or turn it down', icon: Eye, hue: '#E8912D' },
+  { title: 'It goes out', hint: 'Nothing publishes without your approval', icon: Send, hue: '#1F9D66' },
+];
+
+const INSTAGRAM_GRADIENT = 'linear-gradient(135deg, #F58529 0%, #DD2A7B 52%, #8134AF 100%)';
 
 const formatDateTime = (iso: string) => {
   const d = new Date(iso);
@@ -161,6 +205,8 @@ export default function InstagramQueue({
   const rejectForm = useForm({ rejection_reason: '' });
   const [rejectingId, setRejectingId] = useState<number | null>(null);
   const { confirm, dialog: confirmDialog } = useCrmConfirm();
+  /* Drafting, editing and publishing are sending on the company's behalf. */
+  const mayPublish = usePermissions().hasPermission('send-marketing-campaigns');
 
   /*
    * Drafting and publishing happen in the background, so a post that is still
@@ -262,10 +308,8 @@ export default function InstagramQueue({
     );
   };
 
-  const bufferPct =
-    bufferStatus.target > 0 ? Math.min(100, (bufferStatus.ready / bufferStatus.target) * 100) : 0;
-
   const copy = TAB_COPY[tab];
+  const slots = Math.min(Math.max(bufferStatus.target, 0), 12);
 
   return (
     <MarketingShell title="Instagram">
@@ -294,77 +338,104 @@ export default function InstagramQueue({
       />
 
       {/*
-        * Which account this page is actually managing. Everything below —
-        * the buffer, the queue, publishing itself — happens against this one
-        * account, so it leads the page rather than living one click away in
-        * Settings.
+        * Which account this page is actually managing, said once. Nothing can
+        * reach Instagram until one is connected, but drafts still generate and
+        * can be reviewed — they queue — so a missing account is stated here as
+        * a fact to fix rather than as a second banner further down.
         */}
-      {/*
-        * One card says which account this is. Nothing can reach Instagram until
-        * one is connected, but drafts still generate and can be reviewed — they
-        * queue — so a missing account is stated here, once, as a fact to fix
-        * rather than as a second banner repeating the card above it.
-        */}
-      <CrmCard step={0} className={hasConnectedAccount ? 'mb-4' : 'mb-4 !bg-ovs-crm-warning-soft'}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            {account?.logo_url ? (
-              <img
-                src={account.logo_url}
-                alt=""
-                className="h-10 w-10 shrink-0 rounded-full object-cover"
-              />
-            ) : (
-              <CrmAvatar name={account?.username || 'Instagram'} size="md" />
-            )}
-            <div className="min-w-0">
-              <h2 className="truncate text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
-                {account?.username ? `@${account.username}` : 'Connect Instagram to publish'}
-              </h2>
-              <p className="text-[12px] leading-snug text-ovs-crm-text-secondary">
-                {hasConnectedAccount
-                  ? `Business account ${account?.instagram_business_account_id ?? ''}`
-                  : 'Drafts still generate and you can review them. Approving one queues it, and it publishes as soon as an account is connected.'}
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <CrmStatusPill tone={hasConnectedAccount ? 'good' : 'warn'}>
-              {hasConnectedAccount ? 'Connected' : 'Not connected'}
-            </CrmStatusPill>
-            <CrmButton
-              size="sm"
-              tone={hasConnectedAccount ? undefined : 'primary'}
-              icon={SettingsIcon}
-              href="/company/marketing/instagram/settings"
+      <CrmNotice
+        className="crm-rise mb-3.5 shadow-ovs-crmPanel"
+        hue={hasConnectedAccount ? '#8134AF' : '#E8912D'}
+        leading={
+          account?.logo_url ? (
+            <img src={account.logo_url} alt="" className="h-14 w-14 shrink-0 rounded-[19px] object-cover" />
+          ) : (
+            <span
+              className="grid h-14 w-14 shrink-0 place-items-center rounded-[19px] text-white shadow-[0_12px_24px_-12px_#DD2A7B]"
+              style={{ background: INSTAGRAM_GRADIENT }}
+              aria-hidden="true"
             >
-              {hasConnectedAccount ? 'Settings' : 'Connect'}
-            </CrmButton>
-          </div>
-        </div>
-      </CrmCard>
+              <InstagramIcon className="h-7 w-7" />
+            </span>
+          )
+        }
+        title={account?.username ? `@${account.username}` : 'Connect Instagram to publish'}
+        badges={
+          <CrmStatusPill tone={hasConnectedAccount ? 'good' : 'warn'} className="!bg-white">
+            {hasConnectedAccount ? 'Connected' : 'Not connected'}
+          </CrmStatusPill>
+        }
+        actions={
+          <CrmButton
+            tone={hasConnectedAccount ? undefined : 'primary'}
+            icon={SettingsIcon}
+            href="/company/marketing/instagram/settings"
+          >
+            {hasConnectedAccount ? 'Settings' : 'Connect'}
+          </CrmButton>
+        }
+      >
+        {hasConnectedAccount
+          ? `Business account ${account?.instagram_business_account_id ?? ''}`
+          : 'Drafts still generate and you can review them. Approving one queues it, and it publishes as soon as an account is connected.'}
+      </CrmNotice>
 
-      <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <CrmCard step={1} className="lg:col-span-4">
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
-            Draft buffer
-          </h2>
-          <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
-            {autoFillEnabled
-              ? 'Topped up automatically as you approve'
-              : 'Auto top-up is off — drafts only appear when you ask'}
-          </p>
-          <div className="mt-3 flex items-center justify-center">
-            <CrmRing
-              value={bufferStatus.ready}
-              max={Math.max(bufferStatus.target, 1)}
-              color={bufferPct >= 60 ? '#2FA96B' : '#E0B21E'}
-              label={`${bufferStatus.ready}`}
-              caption={`of ${bufferStatus.target} ready`}
-              size={120}
-            />
-          </div>
-        </CrmCard>
+      <div className="mb-4 grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+        <CrmSection
+          step={1}
+          title="Draft buffer"
+          description={autoFillEnabled ? 'Topped up automatically as you approve' : 'Auto top-up is off — drafts only appear when you ask'}
+          icon={Layers}
+          hue="#7C6FE0"
+          className="flex flex-col lg:col-span-4"
+          bodyClassName="flex flex-1 flex-col items-center justify-center gap-5"
+        >
+          <CrmRing
+            value={bufferStatus.ready}
+            max={Math.max(bufferStatus.target, 1)}
+            color="#7C6FE0"
+            size={164}
+            thickness={12}
+            caption={
+              <>
+                <span className="text-[48px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">
+                  {bufferStatus.ready}
+                  <span className="text-[18px] tracking-[-0.01em] text-ovs-crm-text-muted">/{bufferStatus.target}</span>
+                </span>
+                <span className="mt-1 text-[12px] text-ovs-crm-text-secondary">drafts ready</span>
+              </>
+            }
+          />
+
+          {slots > 0 && (
+            <ul className="grid w-full grid-cols-[repeat(auto-fit,minmax(48px,1fr))] gap-2" aria-label="Draft slots">
+              {Array.from({ length: slots }, (_, index) => {
+                const filled = index < bufferStatus.ready;
+
+                return (
+                  <li
+                    key={index}
+                    title={filled ? 'Draft ready' : 'Empty slot'}
+                    className={
+                      filled
+                        ? 'grid h-12 place-items-center rounded-[16px] text-white'
+                        : 'grid h-12 place-items-center rounded-[16px] border border-dashed border-[#C9C2F2] bg-[#F7F5FF] text-[13px] font-semibold text-[#6A5CC4]'
+                    }
+                    style={filled ? { background: 'linear-gradient(145deg, #8B7CF0, #4F3FC4)' } : undefined}
+                  >
+                    {filled ? <CheckCircle2 className="h-5 w-5" aria-label="Ready" /> : index + 1}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {!autoFillEnabled && (
+            <CrmButton size="sm" href="/company/marketing/instagram/settings">
+              Turn on auto top-up
+            </CrmButton>
+          )}
+        </CrmSection>
 
         {/*
           * The manual topic box. Routine content is the AI's own choice; this
@@ -375,51 +446,69 @@ export default function InstagramQueue({
         <CrmSection
           step={2}
           title="Ask for something specific"
-          description="For an occasion the AI would not think of on its own — a festival, a launch, an offer."
+          description={mayPublish ? 'For an occasion the AI would not think of on its own — a festival, a launch, an offer.' : 'Drafting and publishing posts needs the campaign sending permission.'}
+          icon={Wand2}
+          hue="#DD2A7B"
           className="lg:col-span-8"
         >
-          <form onSubmit={handleGenerate} className="flex flex-wrap items-end gap-3">
-            <div className="min-w-0 flex-1">
-              <CrmInput
-                value={generateForm.data.topic}
-                onChange={(e) => generateForm.setData('topic', e.target.value)}
-                placeholder="Diwali greeting for the clinic"
-                aria-label="Topic for the post"
-              />
-            </div>
-            <CrmButton
-              tone="primary"
-              type="submit"
-              icon={Sparkles}
-              loading={generateForm.processing}
-              disabled={!generateForm.data.topic.trim()}
-            >
-              Draft it
-            </CrmButton>
-          </form>
-
-          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Topic ideas">
-            {TOPIC_IDEAS.map((idea) => (
-              <button
-                key={idea}
-                type="button"
-                onClick={() => generateForm.setData('topic', idea)}
-                className="rounded-full border border-ovs-crm-border-soft bg-white px-3 py-1.5 text-[12px] font-medium text-ovs-crm-text-secondary transition-colors hover:bg-ovs-crm-surface-inset hover:text-ovs-crm-text-primary"
+          <fieldset disabled={! mayPublish} className="contents">
+          <CrmPanel hue="#DD2A7B" className="!p-3">
+            <form onSubmit={handleGenerate} className="flex flex-wrap items-center gap-2.5">
+              <div className="min-w-0 flex-1 basis-[220px]">
+                <CrmInput
+                  value={generateForm.data.topic}
+                  onChange={(e) => generateForm.setData('topic', e.target.value)}
+                  placeholder="Diwali greeting for the clinic"
+                  aria-label="Topic for the post"
+                />
+              </div>
+              <CrmButton
+                tone="primary"
+                type="submit"
+                icon={Sparkles}
+                loading={generateForm.processing}
+                disabled={!generateForm.data.topic.trim()}
+                className="w-full sm:w-auto"
               >
-                {idea}
-              </button>
+                Draft it
+              </CrmButton>
+            </form>
+          </CrmPanel>
+
+          <p className="mb-2 mt-4 text-[11px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">Quick ideas</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Topic ideas">
+            {TOPIC_IDEAS.map((idea) => (
+              <CrmSuggestion
+                key={idea.topic}
+                icon={idea.icon}
+                hue={idea.hue}
+                label={idea.topic}
+                selected={generateForm.data.topic === idea.topic}
+                onClick={() => generateForm.setData('topic', idea.topic)}
+              />
             ))}
           </div>
+          </fieldset>
 
-          <p className="mt-3 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
-            Drafting takes a moment — the caption and the image are generated in the background, and
-            the draft appears below once it is ready. Nothing publishes without your approval.
-          </p>
+          <ol className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {STEPS.map((step, index) => (
+              <li key={step.title} className="flex gap-2.5 rounded-[18px] p-3 sm:flex-col" style={washStyle(step.hue, 9)}>
+                <CrmTile icon={step.icon} hue={step.hue} size="sm" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.08em]" style={{ color: inkOf(step.hue) }}>
+                    Step {index + 1}
+                  </p>
+                  <p className="text-[13.5px] font-semibold leading-[18px] text-ovs-crm-text-primary">{step.title}</p>
+                  <p className="mt-0.5 text-[12px] leading-[16px] text-ovs-crm-text-secondary">{step.hint}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </CrmSection>
       </div>
 
       {/* ═══ The content pipeline ══════════════════════════════════════ */}
-      <div className="mb-4">
+      <div className="mb-3.5">
         <CrmTabs
           value={tab}
           onChange={setTab}
@@ -431,61 +520,75 @@ export default function InstagramQueue({
         />
       </div>
 
-      <CrmSection step={3} title={copy.title} description={copy.description}>
+      <CrmSection step={3} title={copy.title} description={copy.description} icon={InstagramIcon} hue={copy.hue}>
         {posts.data.length === 0 ? (
-          <div className="flex flex-col items-center py-14 text-center">
-            <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-ovs-crm-surface-inset">
-              <InstagramIcon className="h-5 w-5 text-ovs-crm-text-muted" />
-            </span>
-            <p className="max-w-[44ch] text-[13px] leading-relaxed text-ovs-crm-text-muted">{copy.empty}</p>
-            {tab === 'needs_review' && !autoFillEnabled && (
-              <CrmButton size="sm" className="mt-4" href="/company/marketing/instagram/settings">
-                Turn on auto top-up
-              </CrmButton>
-            )}
-          </div>
+          <CrmEmpty
+            icon={InstagramIcon}
+            hue={copy.hue}
+            title={copy.emptyTitle}
+            description={copy.empty}
+            action={
+              tab === 'needs_review' && !autoFillEnabled ? (
+                <CrmButton size="sm" tone="primary" href="/company/marketing/instagram/settings">
+                  Turn on auto top-up
+                </CrmButton>
+              ) : undefined
+            }
+          />
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
             {posts.data.map((post) => {
               const editing = editingId === post.id;
               const scheduling = schedulingId === post.id;
               const rejecting = rejectingId === post.id;
               const reviewable = post.status === 'pending_approval';
+              const hue = POST_HUE[post.status] ?? '#6B7488';
 
               return (
-                <div
+                <article
                   key={post.id}
-                  className="flex flex-col overflow-hidden rounded-[24px] bg-ovs-crm-surface-inset"
+                  className="flex min-w-0 flex-col overflow-hidden rounded-[24px] shadow-ovs-crmCard"
+                  style={washStyle(hue, 10)}
                 >
-                  {post.image_url ? (
-                    <img
-                      src={post.image_url}
-                      alt={post.topic ?? 'Generated post image'}
-                      className="aspect-square w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-square w-full items-center justify-center bg-ovs-crm-border/40">
-                      {post.status === 'generating' ? (
-                        <Loader2
-                          className="h-6 w-6 animate-spin text-ovs-crm-text-muted"
+                  <div className="relative p-2.5 pb-0">
+                    {post.image_url ? (
+                      <img
+                        src={post.image_url}
+                        alt={post.topic ?? 'Generated post image'}
+                        className="aspect-square w-full rounded-[18px] object-cover"
+                      />
+                    ) : (
+                      <div
+                        className="relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-[18px] text-white"
+                        style={{ background: INSTAGRAM_GRADIENT }}
+                      >
+                        <span
                           aria-hidden="true"
+                          className="absolute inset-0 opacity-40"
+                          style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,.7) 1.2px, transparent 1.4px)', backgroundSize: '14px 14px' }}
                         />
-                      ) : (
-                        <InstagramIcon className="h-8 w-8 text-ovs-crm-text-muted" />
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="min-w-0 flex-1 truncate text-[11.5px] text-ovs-crm-text-muted">
-                        {post.topic ?? 'AI picked the topic'}
-                        {post.topic_source === 'auto' ? ' · auto' : ''}
-                      </p>
-                      <CrmStatusPill tone={POST_TONE[post.status] ?? 'neutral'}>
+                        {post.status === 'generating' ? (
+                          <>
+                            <Loader2 className="relative h-8 w-8 animate-spin" aria-hidden="true" />
+                            <span className="relative text-[13px] font-semibold">Drawing the picture…</span>
+                          </>
+                        ) : (
+                          <InstagramIcon className="relative h-10 w-10" />
+                        )}
+                      </div>
+                    )}
+                    <span className="absolute left-5 top-5">
+                      <CrmStatusPill tone={POST_TONE[post.status] ?? 'neutral'} className="!bg-white shadow-ovs-crmCard">
                         {POST_LABEL[post.status] ?? post.status}
                       </CrmStatusPill>
-                    </div>
+                    </span>
+                  </div>
+
+                  <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+                    <p className="break-words text-[11px] font-bold uppercase leading-[15px] tracking-[0.08em]" style={{ color: inkOf(hue) }}>
+                      {post.topic ?? 'AI picked the topic'}
+                      {post.topic_source === 'auto' ? ' · auto' : ''}
+                    </p>
 
                     {editing ? (
                       <CrmTextarea
@@ -495,94 +598,106 @@ export default function InstagramQueue({
                         aria-label="Caption"
                       />
                     ) : (
-                      <p className="line-clamp-5 whitespace-pre-wrap text-[13px] leading-relaxed text-ovs-crm-text-primary">
+                      <p className="line-clamp-5 whitespace-pre-wrap break-words text-[13.5px] leading-[20px] text-ovs-crm-text-primary">
                         {post.caption ?? 'Caption is still being written…'}
                       </p>
                     )}
 
                     {/* Monitoring tab: when this goes out and who signed off — no actions to take, just status. */}
                     {tab === 'approved_scheduled' && (
-                      <p className="text-[11.5px] text-ovs-crm-text-muted">
-                        {post.status === 'scheduled' && post.scheduled_at
-                          ? `Scheduled for ${formatDateTime(post.scheduled_at)}`
-                          : post.status === 'publishing'
-                            ? 'Publishing now…'
-                            : 'Approved — publishing shortly'}
-                        {post.approved_by ? ` · approved by ${post.approved_by.name}` : ''}
-                      </p>
+                      <CrmItem
+                        className="!bg-none !p-2.5 ring-1 ring-ovs-crm-border/60"
+                        hue={hue}
+                        icon={Clock}
+                        title={
+                          post.status === 'scheduled' && post.scheduled_at
+                            ? `Scheduled for ${formatDateTime(post.scheduled_at)}`
+                            : post.status === 'publishing'
+                              ? 'Publishing now…'
+                              : 'Approved — publishing shortly'
+                        }
+                        meta={post.approved_by ? `Approved by ${post.approved_by.name}` : undefined}
+                      />
                     )}
 
                     {/* History tab: the record — when it went out, or why it didn't. */}
                     {tab === 'history' && post.status === 'published' && post.published_at && (
-                      <p className="text-[11.5px] text-ovs-crm-text-muted">
-                        {`Published ${formatDateTime(post.published_at)}`}
-                        {post.approved_by ? ` · approved by ${post.approved_by.name}` : ''}
-                      </p>
+                      <CrmItem
+                        className="!bg-none !p-2.5 ring-1 ring-ovs-crm-border/60"
+                        hue={hue}
+                        icon={CheckCircle2}
+                        title={`Published ${formatDateTime(post.published_at)}`}
+                        meta={post.approved_by ? `Approved by ${post.approved_by.name}` : undefined}
+                      />
                     )}
 
                     {post.rejection_reason && (
-                      <p className="rounded-[14px] bg-white p-2.5 text-[11.5px] leading-relaxed text-ovs-crm-text-secondary">
+                      <p className="rounded-[14px] bg-white px-3 py-2.5 text-[12.5px] leading-[18px] text-ovs-crm-text-primary ring-1 ring-ovs-crm-border/60">
                         Rejected: {post.rejection_reason}
                       </p>
                     )}
 
                     {post.error_message && (
-                      <p className="rounded-[14px] bg-ovs-crm-danger-soft p-2.5 text-[11.5px] leading-relaxed text-ovs-crm-danger-text">
+                      <p className="break-words rounded-[14px] bg-ovs-crm-danger-soft px-3 py-2.5 text-[12.5px] leading-[18px] text-ovs-crm-danger-text">
                         {post.error_message}
                       </p>
                     )}
 
                     {scheduling && (
-                      <div className="flex items-end gap-2">
-                        <CrmInput
-                          type="datetime-local"
-                          min={new Date(Date.now() + 10 * 60 * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
-                          value={scheduleForm.data.scheduled_at}
-                          onChange={(e) => scheduleForm.setData('scheduled_at', e.target.value)}
-                          aria-label="When to publish"
-                          className="min-w-0 flex-1"
-                        />
-                        <CrmButton
-                          size="sm"
-                          tone="primary"
-                          onClick={() => handleSchedule(post.id)}
-                          loading={scheduleForm.processing}
-                          disabled={!scheduleForm.data.scheduled_at || scheduleForm.processing}
-                        >
-                          Set
-                        </CrmButton>
-                      </div>
+                      <CrmPanel hue="#2F6BE4" title="When should it go out?" className="!p-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <CrmInput
+                            type="datetime-local"
+                            min={new Date(Date.now() + 10 * 60 * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
+                            value={scheduleForm.data.scheduled_at}
+                            onChange={(e) => scheduleForm.setData('scheduled_at', e.target.value)}
+                            aria-label="When to publish"
+                            className="min-w-0 flex-1 basis-[180px]"
+                          />
+                          <CrmButton
+                            size="sm"
+                            tone="primary"
+                            onClick={() => handleSchedule(post.id)}
+                            loading={scheduleForm.processing}
+                            disabled={!scheduleForm.data.scheduled_at || scheduleForm.processing}
+                          >
+                            Set
+                          </CrmButton>
+                        </div>
+                      </CrmPanel>
                     )}
 
                     {rejecting && (
-                      <div className="flex items-end gap-2">
-                        <CrmInput
-                          value={rejectForm.data.rejection_reason}
-                          onChange={(e) => rejectForm.setData('rejection_reason', e.target.value)}
-                          placeholder="Why not?"
-                          aria-label="Reason for rejecting"
-                          className="min-w-0 flex-1"
-                        />
-                        <CrmButton
-                          size="sm"
-                          tone="danger"
-                          onClick={() => handleReject(post.id)}
-                          disabled={!rejectForm.data.rejection_reason.trim()}
-                        >
-                          Reject
-                        </CrmButton>
-                      </div>
+                      <CrmPanel hue="#E5484D" title="Why not this one?" className="!p-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <CrmInput
+                            value={rejectForm.data.rejection_reason}
+                            onChange={(e) => rejectForm.setData('rejection_reason', e.target.value)}
+                            placeholder="Why not?"
+                            aria-label="Reason for rejecting"
+                            className="min-w-0 flex-1 basis-[180px]"
+                          />
+                          <CrmButton
+                            size="sm"
+                            tone="danger"
+                            onClick={() => handleReject(post.id)}
+                            disabled={!rejectForm.data.rejection_reason.trim()}
+                          >
+                            Reject
+                          </CrmButton>
+                        </div>
+                      </CrmPanel>
                     )}
 
-                    {post.status === 'failed' && (
+                    {post.status === 'failed' && mayPublish && (
                       <div className="mt-auto pt-1">
-                        <CrmButton size="sm" icon={RotateCcw} onClick={() => handleRetry(post.id)}>
+                        <CrmButton tone="primary" icon={RotateCcw} onClick={() => handleRetry(post.id)} className="w-full">
                           Try again
                         </CrmButton>
                       </div>
                     )}
 
-                    {reviewable && (
+                    {reviewable && mayPublish && (
                       <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
                         {editing ? (
                           <>
@@ -595,13 +710,24 @@ export default function InstagramQueue({
                           </>
                         ) : (
                           <>
-                            <CrmButton size="sm" icon={Pencil} onClick={() => startEdit(post)}>
+                            <CrmButton
+                              tone="primary"
+                              icon={CheckCircle2}
+                              onClick={() => handleApproveNow(post.id)}
+                              loading={publishingId === post.id}
+                              disabled={publishingId === post.id}
+                              className="w-full"
+                            >
+                              Publish
+                            </CrmButton>
+                            <CrmButton size="sm" icon={Pencil} onClick={() => startEdit(post)} className="flex-1">
                               Edit
                             </CrmButton>
                             <CrmButton
                               size="sm"
                               icon={Clock}
                               onClick={() => setSchedulingId(scheduling ? null : post.id)}
+                              className="flex-1"
                             >
                               Schedule
                             </CrmButton>
@@ -609,25 +735,16 @@ export default function InstagramQueue({
                               size="sm"
                               icon={XCircle}
                               onClick={() => setRejectingId(rejecting ? null : post.id)}
+                              className="flex-1"
                             >
                               Reject
-                            </CrmButton>
-                            <CrmButton
-                              size="sm"
-                              tone="primary"
-                              icon={CheckCircle2}
-                              onClick={() => handleApproveNow(post.id)}
-                              loading={publishingId === post.id}
-                              disabled={publishingId === post.id}
-                            >
-                              Publish
                             </CrmButton>
                           </>
                         )}
                       </div>
                     )}
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>

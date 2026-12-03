@@ -95,3 +95,38 @@ it('refuses to delete a package that has active subscriptions', function () {
 
     expect(CompanyPlan::find($plan->id))->not->toBeNull();
 });
+
+it('refuses a package that allows more doctors than total logins', function () {
+    post(route('company.admin.packages.store'), [
+        'name' => 'Lopsided',
+        'price' => 2500,
+        'billing_period' => 'monthly',
+        'max_users' => 2,
+        'max_doctors' => 3,
+        'max_branches' => 1,
+        'storage_limit_gb' => 10,
+    ])->assertSessionHasErrors('max_doctors');
+
+    expect(CompanyPlan::where('name', 'Lopsided')->exists())->toBeFalse();
+});
+
+it('creates a dental package with three doctors that sells the dental product', function () {
+
+    post(route('company.admin.packages.store'), [
+        'name' => 'Dental Starter',
+        'price' => 2500,
+        'billing_period' => 'monthly',
+        'max_users' => 6,
+        'max_doctors' => 3,
+        'max_branches' => 1,
+        'storage_limit_gb' => 10,
+        'module_keys' => ['dental', 'appointments', 'patients', 'billing'],
+    ])->assertSessionHasNoErrors();
+
+    $plan = CompanyPlan::where('name', 'Dental Starter')->firstOrFail();
+
+    expect($plan->max_doctors)->toBe(3)
+        ->and($plan->max_users)->toBe(6)
+        ->and((float) $plan->price)->toBe(2500.0)
+        ->and($plan->features()->pluck('key')->all())->toContain('dental');
+});

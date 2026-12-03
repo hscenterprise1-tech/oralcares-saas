@@ -25,6 +25,15 @@ import type { Reconciliation } from '../commercial';
  */
 const GATEWAYS = ['bank_transfer', 'upi', 'card', 'cheque', 'cash', 'manual'];
 
+const GATEWAY_LABELS: Record<string, string> = {
+  bank_transfer: 'Bank transfer',
+  upi: 'UPI',
+  card: 'Card',
+  cheque: 'Cheque',
+  cash: 'Cash',
+  manual: 'Other',
+};
+
 export function RecordPaymentModal({
   isOpen,
   onClose,
@@ -117,7 +126,7 @@ export function RecordPaymentModal({
           <CrmFormField label="Method" error={errors.gateway} required>
             <CrmSelect value={gateway} onChange={(e) => setGateway(e.target.value)} required>
               {GATEWAYS.map((g) => (
-                <option key={g} value={g}>{g.replace(/_/g, ' ')}</option>
+                <option key={g} value={g}>{GATEWAY_LABELS[g] ?? g}</option>
               ))}
             </CrmSelect>
           </CrmFormField>

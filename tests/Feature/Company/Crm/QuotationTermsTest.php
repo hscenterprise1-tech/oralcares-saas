@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\CompanyEmployee;
+use App\Models\CompanyPlan;
 use App\Models\CompanyQuotation;
 use App\Models\Lead;
 use App\Models\Organization;
@@ -62,7 +63,7 @@ it('accepts structured terms through the create-quotation endpoint', function ()
 
     $this->actingAs($rep)
         ->post(route('company.crm.leads.create-quotation', $lead), [
-            'amount' => 10000,
+            'company_plan_id' => CompanyPlan::factory()->create(['price' => 10000, 'billing_period' => 'monthly'])->id,
             'payment_terms' => 'Net 15 days.',
             'implementation_terms' => 'Go-live within 2 weeks of payment.',
             'cancellation_terms' => 'No refunds after implementation begins.',

@@ -4,9 +4,8 @@ namespace App\Http\Controllers;
 
 use App\ActivityType;
 use App\Models\CompanyQuotation;
-use App\Models\Organization;
 use App\QuotationStatus;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\CompanyDocumentService;
 
 /**
  * What the client opens from the link in their email or WhatsApp.
@@ -24,20 +23,21 @@ class QuotationShareController extends Controller
         QuotationStatus::Approved,
     ];
 
+    public function __construct(private readonly CompanyDocumentService $documents) {}
+
     public function show(CompanyQuotation $quotation)
     {
         abort_unless(in_array($quotation->status, self::SHAREABLE, true), 404);
 
         $this->recordFirstOpen($quotation);
 
-        $quotation->load(['lead', 'preparedBy.user', 'items']);
-
-        $number = preg_replace('/[^A-Za-z0-9\-_]/', '', (string) $quotation->quotation_number) ?: "quotation-{$quotation->id}";
-
-        return Pdf::loadView('crm.quotation_printable', [
-            'quotation' => $quotation,
-            'seller' => Organization::provider(),
-        ])->setPaper('a4')->stream("{$number}-v{$quotation->version}.pdf");
+        return $this->documents->pdf(
+            'crm.quotation_printable',
+            $this->documents->quotation($quotation),
+            $this->documents->filename($quotation->quotation_number, "quotation-{$quotation->id}", "-v{$quotation->version}"),
+            "Quotation {$quotation->quotation_number} (v{$quotation->version})",
+            (string) $quotation->quotation_number,
+        );
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Models\CompanySubscription;
 use App\Models\CompanySupportTicket;
 use App\Models\Contact;
 use App\Models\CrmSavedView;
+use App\Models\CrmSettings;
 use App\Models\CustomerSuccessSnapshot;
 use App\Models\DiagnosticResult;
 use App\Models\DoctorProfile;
@@ -43,6 +44,7 @@ use App\Models\PatientTimelineEvent;
 use App\Models\Practitioner;
 use App\Models\SalesTarget;
 use App\Models\SubscriptionEvent;
+use App\Models\SubscriptionOrder;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\ToothMaster;
@@ -435,6 +437,8 @@ const UNSCOPED_BY_DESIGN = [
     CompanyQuotation::class,
     CompanySupportTicket::class,
     SubscriptionEvent::class,
+    // A customer's renewal, upgrade or add-on bill; the company's, never a clinic route's.
+    SubscriptionOrder::class,
     CustomerSuccessSnapshot::class,
     OnboardingProgress::class,
     // Created before its tenant exists and read by the provisioning job and
@@ -451,6 +455,8 @@ const UNSCOPED_BY_DESIGN = [
     /* CRM routing configuration */
     Team::class,
     CrmSavedView::class,
+    // The provider's own tunable figures; every read names the organisation itself.
+    CrmSettings::class,
 
     /* Marketing — provider-owned, scoped in a follow-up (see docblock) */
     MarketingAiSetting::class,

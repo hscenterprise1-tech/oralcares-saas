@@ -71,6 +71,9 @@ class CrmScope
     /** Leads that belong to nobody yet: the shared pool a rep may claim from. */
     public const PERMISSION_UNASSIGNED_POOL = 'view-unassigned-pool';
 
+    /** Every customer account, whoever looks after it. */
+    public const PERMISSION_ALL_CUSTOMERS = 'view-all-customers';
+
     /**
      * Resolve which slice of CRM data this user may read.
      */
@@ -111,6 +114,13 @@ class CrmScope
         return CrmPermissions::check($user, self::PERMISSION_ALL_LEADS);
     }
 
+    public static function seesEveryCustomer(?User $user): bool
+    {
+        return $user !== null
+            && CrmPermissions::isCompanyPortalUser($user)
+            && CrmPermissions::check($user, self::PERMISSION_ALL_CUSTOMERS);
+    }
+
     /**
      * Customer accounts this user may read.
      *
@@ -124,7 +134,8 @@ class CrmScope
         $level = self::level($user);
         $query = Organization::customerAccounts();
 
-        if ($level === self::LEVEL_ALL) {
+        /* Customer care, support and finance work the whole book without seeing the sales pipeline. */
+        if ($level === self::LEVEL_ALL || self::seesEveryCustomer($user)) {
             return $query;
         }
 

@@ -2,6 +2,7 @@ import React from 'react';
 import { Head, router } from '@inertiajs/react';
 import { CalendarDays, Clock, History, Pencil } from 'lucide-react';
 import {
+  CrmEmpty,
   CrmPageHead,
   CrmCard,
   CrmCardIcon,
@@ -238,7 +239,7 @@ export default function AttendanceDetail({ employee, summary, can }: Props) {
         <h2 className="mb-4 text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">Days logged</h2>
 
         {summary.days.filter((day) => day.status).length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">Nothing recorded this month.</p>
+          <CrmEmpty compact title="Nothing recorded this month." />
         ) : (
           <ul className="space-y-2">
             {summary.days
@@ -246,7 +247,7 @@ export default function AttendanceDetail({ employee, summary, can }: Props) {
               .map((day) => (
                 <li
                   key={day.date}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[16px] border border-ovs-crm-border px-4 py-2.5"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[16px] crm-row px-4 py-2.5"
                 >
                   <span className="min-w-[96px] text-[12.5px] font-medium tabular-nums text-ovs-crm-text-primary">
                     {day.date}

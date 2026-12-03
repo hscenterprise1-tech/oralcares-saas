@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\MarketingContact;
 use App\Models\MarketingWhatsAppAccount;
 use App\Models\MarketingWhatsAppTemplate;
+use App\Models\User;
 use App\Services\Marketing\MarketingCostEstimator;
 use App\Services\Marketing\MarketingSettingsService;
+use App\UserType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -46,6 +48,11 @@ class MarketingSettingsController extends Controller
             'messageRates' => app(MarketingCostEstimator::class)->rates($orgId),
             'defaultMessageRates' => MarketingCostEstimator::DEFAULT_RATES,
             'accounts' => $accounts,
+            /* People a lead or a new chat can be handed to. */
+            'staff' => User::query()
+                ->where(fn ($q) => $q->where('organization_id', $orgId)->orWhere('user_type', UserType::MasterAdmin))
+                ->orderBy('name')
+                ->get(['id', 'name']),
             // The clock quiet hours are read against — shown on the page so
             // the hours a user picks are unambiguous.
             'timezone' => $this->settingsService->businessTimezone($orgId),
@@ -69,6 +76,8 @@ class MarketingSettingsController extends Controller
 
         $validated = $request->validate([
             'default_whatsapp_account_id' => 'nullable|integer|exists:marketing_whatsapp_accounts,id',
+            'lead_owner_user_id' => 'nullable|integer|exists:users,id',
+            'new_chat_owner_user_id' => 'nullable|integer|exists:users,id',
             'max_daily_messages' => 'required|integer|min:1|max:100000',
             'hourly_dispatch_rate' => 'required|integer|min:1|max:5000',
             'quiet_hours_enabled' => 'required|boolean',
@@ -77,6 +86,16 @@ class MarketingSettingsController extends Controller
             'opt_out_keywords' => 'nullable|string',
             'auto_suppress_on_failures' => 'required|boolean',
             'max_consecutive_failures' => 'required|integer|min:1|max:10',
+            'away_reply_enabled' => 'sometimes|boolean',
+            'away_reply_message' => 'nullable|string|max:1000',
+            'business_hours_start' => ['sometimes', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'business_hours_end' => ['sometimes', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'business_days' => 'sometimes|array',
+            'business_days.*' => 'integer|between:0,6',
+            'interested_keywords' => 'nullable|string|max:500',
+            'not_interested_keywords' => 'nullable|string|max:500',
+            'opt_out_reply_enabled' => 'sometimes|boolean',
+            'opt_out_reply_message' => 'nullable|string|max:1000',
             'message_rates' => 'nullable|array',
             'message_rates.MARKETING' => 'nullable|numeric|min:0|max:100',
             'message_rates.UTILITY' => 'nullable|numeric|min:0|max:100',

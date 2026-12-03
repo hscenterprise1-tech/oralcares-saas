@@ -91,7 +91,7 @@ class DealController extends Controller
      */
     public const QUEUES = [
         'inflow' => [
-            'label' => 'Inflow',
+            'label' => 'New',
             'hint' => 'New enquiries, assigned and in first contact',
             'stages' => ['new', 'contacted'],
         ],

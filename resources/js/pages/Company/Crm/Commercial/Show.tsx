@@ -7,6 +7,7 @@ import {
   Download,
   FileCheck,
   FileText,
+  History,
   IndianRupee,
   Lock,
   Percent,
@@ -21,6 +22,13 @@ import {
   CrmButton,
   CrmBackButton,
   CrmValue,
+  CrmSection,
+  CrmChip,
+  CrmEmpty,
+  CrmItem,
+  CrmNotice,
+  CrmRing,
+  washStyle,
   inr,
 } from '@/pages/Company/design';
 import type { CommercialDetailPayload, QuotationItemType } from './commercial';
@@ -107,13 +115,13 @@ export default function CommercialShow({
       <div className="mx-auto max-w-[1480px] pb-16">
         <div className="space-y-5">
           {/* ── Header ─────────────────────────────────────────────────── */}
-          <CrmCard as="header" aria-label="Quotation summary" step={0} className="p-5 sm:p-6">
+          <CrmCard as="header" aria-label="Quotation summary" step={0} className="crm-record-head p-5 sm:p-6">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-              <div className="flex min-w-0 items-start gap-3 sm:gap-4">
-              <CrmBackButton href={route('company.crm.quotations.index')} label="commercials" />
-              <div className="min-w-0">
+              <div className="flex min-w-0 flex-col items-start gap-3">
+              <CrmBackButton href={route('company.crm.quotations.index')} label="Commercials" />
+              <div className="w-full min-w-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <h1 className="truncate text-xl font-semibold text-ovs-crm-text-primary sm:text-2xl">
+                  <h1 className="min-w-0 break-words text-[28px] font-light leading-[1.1] tracking-[-0.04em] text-ovs-crm-text-primary sm:text-[38px]">
                     {quotation.company}
                   </h1>
                   <CrmStatusPill tone={STATUS_TONE[quotation.status]}>{quotation.statusLabel}</CrmStatusPill>
@@ -149,7 +157,7 @@ export default function CommercialShow({
                 )}
 
                 <div className="mt-3">
-                  <CrmValue value={inr(quotation.grandTotal)} size="minor" />
+                  <CrmValue value={inr(quotation.grandTotal)} size="hero" />
                 </div>
               </div>
               </div>
@@ -196,7 +204,7 @@ export default function CommercialShow({
                     * only by someone holding `record-payment`. Both conditions
                     * are the server's — this renders what it already decided.
                     */}
-                  {can.recordPayment && quotation.status === 'approved' && (
+                  {can.recordPayment && quotation.status === 'approved' && !quotation.financiallyLocked && (
                     <CrmButton tone="ghost" size="sm" onClick={() => setRecordingPayment(true)}>
                       <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
                       Record payment
@@ -248,7 +256,8 @@ export default function CommercialShow({
                     </CrmButton>
                   )}
 
-                  {can.approve && ['sent', 'negotiation'].includes(quotation.status) && (
+                  {/* A draft held back by its discount is approved here, before it can be sent. */}
+                  {can.approve && (['sent', 'negotiation'].includes(quotation.status) || (quotation.status === 'draft' && Boolean(approval?.blocked_reason))) && (
                     <>
                       <CrmButton tone="ghost" size="sm" onClick={() => setAction('approve')}>
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -353,7 +362,7 @@ export default function CommercialShow({
           </CrmCard>
 
           {/* ── Money ──────────────────────────────────────────────────── */}
-          <Zone title="Payment &amp; invoice" step={1}>
+          <Zone title="Payment & invoice" step={1} icon={IndianRupee} hue="#1F9D66">
             {settlement && reconciliation ? (
               <>
                 <div className="flex flex-wrap items-center gap-3">
@@ -379,120 +388,103 @@ export default function CommercialShow({
                   * explanation, not just a colour — a pill alone does not say
                   * what somebody should do next.
                   */}
-                {attention && (
-                  <p className="mt-3 flex items-start gap-2 rounded-2xl bg-ovs-crm-accent-coral-soft px-4 py-3 text-sm text-ovs-crm-accent-coral-text">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{RECONCILIATION_HELP[reconciliation.state]}</span>
-                  </p>
-                )}
+                {attention && <CrmNotice tone="bad" className="mt-3" title={RECONCILIATION_HELP[reconciliation.state]} />}
 
-                <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                  <Stat label="Agreed" value={inr(reconciliation.expected)} />
-                  <Stat label="Settled" value={inr(reconciliation.settled)} />
-                  <Stat
-                    label={reconciliation.balance < 0 ? 'Overpaid by' : 'Outstanding'}
-                    value={inr(Math.abs(reconciliation.balance))}
-                    tone={reconciliation.balance < 0 ? 'bad' : undefined}
-                  />
-                  <Stat label="Payments" value={String(reconciliation.payments)} />
-                </dl>
-
-                {reconciliation.state !== 'mismatch' && (
-                  <div
-                    className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-ovs-crm-surface-inset"
-                    role="progressbar"
-                    aria-valuenow={settledPercent(reconciliation.settled, reconciliation.expected)}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-label="Settled against agreed"
-                  >
+                <div className="mt-4 flex flex-col items-center gap-4 md:flex-row md:items-center">
+                  {/* A mismatched record has no honest share to draw. */}
+                  {reconciliation.state !== 'mismatch' && (
                     <div
-                      className={`h-full rounded-full ${attention ? 'bg-ovs-crm-accent-coral' : 'bg-ovs-crm-accent-green'}`}
-                      style={{ width: `${settledPercent(reconciliation.settled, reconciliation.expected)}%` }}
+                      className="shrink-0"
+                      role="progressbar"
+                      aria-valuenow={settledPercent(reconciliation.settled, reconciliation.expected)}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label="Settled against agreed"
+                    >
+                      <CrmRing
+                        value={settledPercent(reconciliation.settled, reconciliation.expected)}
+                        max={100}
+                        color={attention ? '#E5484D' : '#1F9D66'}
+                        size={156}
+                        thickness={13}
+                        caption={
+                          <>
+                            <span className="text-[40px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">
+                              {settledPercent(reconciliation.settled, reconciliation.expected)}%
+                            </span>
+                            <span className="mt-1 text-[12px] text-ovs-crm-text-secondary">collected</span>
+                          </>
+                        }
+                      />
+                    </div>
+                  )}
+                  <dl className="grid w-full min-w-0 flex-1 grid-cols-2 gap-2.5">
+                    <Stat hue="#2F6BE4" label="Agreed" value={inr(reconciliation.expected)} />
+                    <Stat hue="#1F9D66" label="Settled" value={inr(reconciliation.settled)} />
+                    <Stat
+                      hue={reconciliation.balance < 0 ? '#E5484D' : '#E8912D'}
+                      label={reconciliation.balance < 0 ? 'Overpaid by' : 'Outstanding'}
+                      value={inr(Math.abs(reconciliation.balance))}
+                      tone={reconciliation.balance < 0 ? 'bad' : undefined}
                     />
-                  </div>
-                )}
+                    <Stat hue="#7C6FE0" label="Payments" value={String(reconciliation.payments)} />
+                  </dl>
+                </div>
 
                 {payments.length > 0 && (
-                  <ul className="mt-5 space-y-2">
+                  <ul className="mt-3 space-y-2">
                     {payments.map((p) => (
-                      <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 rounded-2xl bg-ovs-crm-surface-inset px-4 py-3">
-                        <span className="text-sm font-semibold tabular-nums text-ovs-crm-text-primary">
-                          {inr(p.amount)}
-                        </span>
-                        <span className="flex flex-wrap items-baseline gap-x-2 text-xs text-ovs-crm-text-secondary">
-                          {p.status}
-                          {p.gateway && <> · {p.gateway}</>}
-                          {p.reference && <> · {p.reference}</>}
-                          <> · {writtenMoment(p.at)}</>
-                          {/* Never present for a pending or failed payment. */}
-                          {p.receiptUrl && (
-                            <a
-                              href={p.receiptUrl}
-                              className="inline-flex items-center gap-1 font-medium text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary"
-                            >
+                      <CrmItem
+                        key={p.id}
+                        as="li"
+                        compact
+                        icon={ReceiptIcon}
+                        hue={p.receiptUrl ? '#1F9D66' : '#E8912D'}
+                        title={inr(p.amount)}
+                        meta={[p.status, p.gateway ? (p.gateway === 'upi' ? 'UPI' : p.gateway.replace(/_/g, ' ')) : null, p.reference, writtenMoment(p.at)].filter(Boolean).join(' · ')}
+                        badges={
+                          /* Never present for a pending or failed payment. */
+                          p.receiptUrl ? (
+                            <a href={p.receiptUrl} className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11.5px] font-semibold text-ovs-crm-text-primary shadow-ovs-crmCard">
                               <ReceiptIcon className="h-3 w-3" aria-hidden="true" />
                               Receipt
                             </a>
-                          )}
-                        </span>
-                      </li>
+                          ) : undefined
+                        }
+                      />
                     ))}
                   </ul>
                 )}
               </>
             ) : (
-              <p className="text-sm text-ovs-crm-text-secondary">
-                Not approved yet — money is only recorded against an approved quotation.
-              </p>
+              <CrmEmpty compact icon={Lock} hue="#E8912D" title="Not approved yet" description="Not approved yet — money is only recorded against an approved quotation." />
             )}
           </Zone>
 
           {/* ── Line items ─────────────────────────────────────────────── */}
-          <Zone title="What was quoted" step={2} aside={`${items.length} ${items.length === 1 ? 'line' : 'lines'}`}>
+          <Zone title="What was quoted" step={2} icon={FileText} hue="#7C6FE0" aside={`${items.length} ${items.length === 1 ? 'line' : 'lines'}`}>
             {items.length === 0 ? (
-              <p className="text-sm text-ovs-crm-text-secondary">No line items on this quotation.</p>
+              <CrmEmpty compact icon={FileText} hue="#7C6FE0" title="No line items" description="No line items on this quotation." />
             ) : (
-              /* Its own scroller, so a wide table never scrolls the page sideways. */
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-sm">
-                  <thead>
-                    <tr className="border-b border-ovs-crm-border text-left">
-                      <th scope="col" className="pb-2 pr-4 text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">Item</th>
-                      <th scope="col" className="pb-2 pr-4 text-right text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">Qty</th>
-                      <th scope="col" className="pb-2 pr-4 text-right text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">Unit</th>
-                      <th scope="col" className="pb-2 pr-4 text-right text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">Discount</th>
-                      <th scope="col" className="pb-2 text-right text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((item) => (
-                      <tr key={item.id} className="border-b border-ovs-crm-border/60 last:border-0">
-                        <td className="py-2.5 pr-4">
-                          <p className="font-medium text-ovs-crm-text-primary">
-                            {item.title}
-                            {item.itemType && item.itemType !== 'custom' && (
-                              <span className="ml-2 inline-flex items-center rounded-full bg-ovs-crm-brand-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ovs-crm-brand-text">
-                                {ITEM_TYPE_LABEL[item.itemType]}
-                              </span>
-                            )}
-                          </p>
-                          {item.description && (
-                            <p className="text-xs text-ovs-crm-text-secondary">{item.description}</p>
-                          )}
-                        </td>
-                        <td className="py-2.5 pr-4 text-right tabular-nums text-ovs-crm-text-secondary">{item.quantity}</td>
-                        <td className="py-2.5 pr-4 text-right tabular-nums text-ovs-crm-text-secondary">{inr(item.unitPrice)}</td>
-                        <td className="py-2.5 pr-4 text-right tabular-nums text-ovs-crm-text-secondary">{item.discount ? inr(item.discount) : '—'}</td>
-                        <td className="py-2.5 text-right font-semibold tabular-nums text-ovs-crm-text-primary">{inr(item.total)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              /* A line each: what it is, how many at what price, and its total. */
+              <ul className="space-y-2">
+                {items.map((item) => (
+                  <CrmItem
+                    key={item.id}
+                    as="li"
+                    compact
+                    icon={FileText}
+                    hue="#7C6FE0"
+                    title={item.title}
+                    meta={[item.description, `${item.quantity} × ${inr(item.unitPrice)}`, item.discount ? `${inr(item.discount)} off` : null].filter(Boolean).join(' · ')}
+                    value={inr(item.total)}
+                    badges={item.itemType && item.itemType !== 'custom' ? <CrmChip dot>{ITEM_TYPE_LABEL[item.itemType] ?? ''}</CrmChip> : undefined}
+                  />
+                ))}
+              </ul>
             )}
 
-            <dl className="mt-4 space-y-1 border-t border-ovs-crm-border pt-4 text-sm">
+            <dl className="mt-3 space-y-1.5 rounded-[20px] p-4 text-sm" style={washStyle('#2F6BE4', 11)}>
               <TotalRow label="Subtotal" value={inr(quotation.subtotal)} />
               {lineDiscounts > 0 && <TotalRow label="Line discounts" value={`− ${inr(lineDiscounts)}`} />}
               {headerDiscount > 0 && (
@@ -526,16 +518,16 @@ export default function CommercialShow({
             </dl>
 
             {(terms || paymentTerms || implementationTerms || supportTerms || cancellationTerms || notes) && (
-              <dl className="mt-5 space-y-3">
+              <dl className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
                 <TermRow label="Payment terms" value={paymentTerms} />
                 <TermRow label="Implementation & setup" value={implementationTerms} />
                 <TermRow label="Support / AMC" value={supportTerms} />
                 <TermRow label="Cancellation & refund" value={cancellationTerms} />
                 <TermRow label="Terms & conditions" value={terms} />
                 {notes && (
-                  <div>
+                  <div className="col-span-full rounded-[18px] p-3.5" style={washStyle('#E8912D', 12)}>
                     <dt className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">Notes · internal</dt>
-                    <dd className="mt-1 whitespace-pre-line text-sm text-ovs-crm-text-secondary">{notes}</dd>
+                    <dd className="mt-1 whitespace-pre-line break-words text-sm text-ovs-crm-text-primary">{notes}</dd>
                   </div>
                 )}
               </dl>
@@ -544,58 +536,47 @@ export default function CommercialShow({
 
           {/* ── Revisions ──────────────────────────────────────────────── */}
           {versions.length > 1 && (
-            <Zone title="Revisions" step={3} aside={`${versions.length} versions`}>
+            <Zone title="Revisions" step={3} icon={History} hue="#2A9DB0" aside={`${versions.length} versions`}>
               <ol className="space-y-2">
                 {versions.map((v) => (
-                  <li
+                  <CrmItem
                     key={v.id}
-                    className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 ${
-                      v.isCurrent ? 'bg-ovs-crm-surface-inset ring-1 ring-ovs-crm-border' : 'bg-ovs-crm-surface-inset'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2 text-sm">
-                      <FileText className="h-3.5 w-3.5 text-ovs-crm-text-secondary" aria-hidden="true" />
-                      <span className="font-medium text-ovs-crm-text-primary">v{v.version}</span>
-                      <span className="tabular-nums text-xs text-ovs-crm-text-secondary">{v.number ?? '—'}</span>
-                      {v.isCurrent && <CrmStatusPill tone="info">Viewing</CrmStatusPill>}
-                    </span>
-
-                    <span className="flex items-center gap-3 text-sm">
-                      <span className="tabular-nums text-ovs-crm-text-secondary">{inr(v.grandTotal)}</span>
-                      {!v.isCurrent && (
-                        <Link
-                          href={route('company.crm.quotations.show', v.id)}
-                          className="text-xs font-medium text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary"
-                        >
-                          Open
-                        </Link>
-                      )}
-                    </span>
-                  </li>
+                    as="li"
+                    compact
+                    icon={FileText}
+                    hue={v.isCurrent ? '#2F6BE4' : '#8A93AA'}
+                    title={`v${v.version} · ${v.number ?? '—'}`}
+                    value={inr(v.grandTotal)}
+                    href={v.isCurrent ? undefined : route('company.crm.quotations.show', v.id)}
+                    openLabel={`Open version ${v.version}`}
+                    badges={v.isCurrent ? <CrmStatusPill tone="info" className="!bg-white">Viewing</CrmStatusPill> : undefined}
+                  />
                 ))}
               </ol>
             </Zone>
           )}
 
           {/* ── History ────────────────────────────────────────────────── */}
-          <Zone title="History" step={4}>
+          <Zone title="History" step={4} icon={History} hue="#2A9DB0">
             {history.length === 0 ? (
-              <p className="text-sm text-ovs-crm-text-secondary">Nothing recorded yet.</p>
+              <CrmEmpty compact icon={History} hue="#2A9DB0" title="Nothing recorded yet" />
             ) : (
-              <ol className="space-y-3">
+              <ol className="space-y-2">
                 {history.map((entry) => (
-                  <li key={entry.id} className="flex gap-3">
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ovs-crm-text-secondary" aria-hidden="true" />
-                    <div className="min-w-0">
-                      <p className="text-sm text-ovs-crm-text-primary">
-                        {entry.description ?? entry.action}
-                      </p>
-                      <p className="text-xs text-ovs-crm-text-secondary">
+                  <CrmItem
+                    key={entry.id}
+                    as="li"
+                    compact
+                    icon={History}
+                    hue="#2A9DB0"
+                    kicker={
+                      <>
                         {writtenMoment(entry.at)}
                         {entry.by && <> · {entry.by}</>}
-                      </p>
-                    </div>
-                  </li>
+                      </>
+                    }
+                    title={<span className="font-medium">{entry.description ?? entry.action}</span>}
+                  />
                 ))}
               </ol>
             )}
@@ -641,22 +622,22 @@ export default function CommercialShow({
 function Zone({
   title,
   step,
+  icon,
+  hue,
   aside,
   children,
 }: {
   title: string;
   step: number;
+  icon: React.ElementType;
+  hue: string;
   aside?: string;
   children: React.ReactNode;
 }) {
   return (
-    <CrmCard as="section" aria-label={title} step={step} className="p-5 sm:p-6">
-      <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-ovs-crm-text-secondary">{title}</h2>
-        {aside && <span className="text-xs text-ovs-crm-text-secondary">{aside}</span>}
-      </div>
+    <CrmSection title={title} description={aside} icon={icon} hue={hue} step={step}>
       {children}
-    </CrmCard>
+    </CrmSection>
   );
 }
 
@@ -664,9 +645,9 @@ function TermRow({ label, value }: { label: string; value: string | null }) {
   if (!value) return null;
 
   return (
-    <div>
+    <div className="min-w-0 rounded-[18px] p-3.5" style={washStyle('#7C6FE0', 10)}>
       <dt className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">{label}</dt>
-      <dd className="mt-1 whitespace-pre-line text-sm text-ovs-crm-text-primary">{value}</dd>
+      <dd className="mt-1 whitespace-pre-line break-words text-sm text-ovs-crm-text-primary">{value}</dd>
     </div>
   );
 }
@@ -687,11 +668,11 @@ function trimRate(rate: number): string {
   return Number(rate.toFixed(2)).toString();
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: 'bad' }) {
+function Stat({ label, value, tone, hue }: { label: string; value: string; tone?: 'bad'; hue: string }) {
   return (
-    <div className="rounded-2xl bg-ovs-crm-surface-inset p-4">
-      <dt className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">{label}</dt>
-      <dd className={`mt-1 text-lg font-semibold tabular-nums ${
+    <div className="min-w-0 rounded-[18px] p-3.5" style={washStyle(hue, 13)}>
+      <dt className="text-[12px] font-medium text-ovs-crm-text-secondary">{label}</dt>
+      <dd className={`mt-1.5 break-words text-[23px] font-light leading-[1.15] tracking-[-0.035em] tabular-nums sm:text-[28px] ${
         tone === 'bad' ? 'text-ovs-crm-accent-coral-text' : 'text-ovs-crm-text-primary'
       }`}
       >

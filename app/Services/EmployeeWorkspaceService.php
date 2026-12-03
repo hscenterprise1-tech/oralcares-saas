@@ -48,8 +48,6 @@ class EmployeeWorkspaceService
             $query->where('employment_status', $filters['employment_status']);
         }
 
-        $employees = $query->orderBy('id', 'asc')->paginate(15)->withQueryString();
-
         $departments = CompanyDepartment::where('status', 'active')
             ->orderBy('sort_order', 'asc')
             ->get(['id', 'name', 'code']);
@@ -64,6 +62,10 @@ class EmployeeWorkspaceService
             ->orWhere('employment_status', 'verified')
             ->count();
         $managersCount = CompanyEmployee::has('directReports')->count();
+        $waitingEmployees = CompanyEmployee::whereIn('employment_status', [
+            EmploymentStatus::PendingInvitation->value,
+            EmploymentStatus::Invited->value,
+        ])->count();
 
         $departmentBreakdown = CompanyDepartment::withCount('employees')
             ->get(['id', 'name', 'code'])
@@ -75,7 +77,7 @@ class EmployeeWorkspaceService
                 ];
             });
 
-        $allEmployeesList = (clone $query)->get();
+        $allEmployeesList = (clone $query)->orderBy('id')->get();
 
         return [
             'employees' => $allEmployeesList,
@@ -85,6 +87,7 @@ class EmployeeWorkspaceService
             'kpi' => [
                 'total_employees' => $totalEmployees,
                 'active_employees' => $activeEmployees,
+                'waiting_employees' => $waitingEmployees,
                 'managers_count' => $managersCount,
                 'department_breakdown' => $departmentBreakdown,
             ],
@@ -99,7 +102,7 @@ class EmployeeWorkspaceService
     public function getEmployeeDetailPayload(int $employeeId): array
     {
         $employee = CompanyEmployee::with([
-            'user:id,name,email,user_type,created_at',
+            'user:id,name,email,phone,user_type,email_verified_at,created_at',
             'department',
             'team',
             'manager.user:id,name,email',
@@ -109,9 +112,66 @@ class EmployeeWorkspaceService
             },
         ])->findOrFail($employeeId);
 
+        $invitation = $employee->invitations()->latest('id')->first();
+
         return [
             'employee' => $employee,
+            'roles' => $employee->user
+                ? app(CompanyRoleService::class)->heldBy($employee->user)->map(fn ($role) => ['id' => $role->id, 'name' => $role->name])->values()
+                : [],
+            'invitation' => $invitation ? [
+                'sent_at' => $invitation->created_at?->toIso8601String(),
+                'expires_at' => $invitation->expires_at->toIso8601String(),
+                'state' => match (true) {
+                    $invitation->accepted_at !== null => 'accepted',
+                    $invitation->revoked_at !== null => 'revoked',
+                    $invitation->isExpired() => 'expired',
+                    default => 'waiting',
+                },
+            ] : null,
         ];
+    }
+
+    /**
+     * The next free employee code in the company's own series.
+     */
+    public function nextEmployeeCode(): string
+    {
+        $highest = CompanyEmployee::query()
+            ->where('employee_code', 'like', 'EMP-%')
+            ->pluck('employee_code')
+            ->map(fn (string $code) => preg_match('/^EMP-(\d{1,5})$/', $code, $matches) ? (int) $matches[1] : 0)
+            ->max();
+
+        $number = max((int) $highest + 1, 1001);
+
+        while (CompanyEmployee::query()->where('employee_code', 'EMP-'.$number)->exists()) {
+            $number++;
+        }
+
+        return 'EMP-'.$number;
+    }
+
+    /**
+     * A person and everybody under them: none of these can be their manager.
+     *
+     * @return list<int>
+     */
+    public function selfAndReportsOf(CompanyEmployee $employee): array
+    {
+        $found = [$employee->id];
+        $level = [$employee->id];
+
+        while ($level !== []) {
+            $level = CompanyEmployee::query()
+                ->whereIn('manager_id', $level)
+                ->whereNotIn('id', $found)
+                ->pluck('id')
+                ->all();
+            $found = [...$found, ...$level];
+        }
+
+        return $found;
     }
 
     /**

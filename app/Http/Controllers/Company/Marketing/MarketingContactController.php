@@ -9,6 +9,8 @@ use App\Models\MarketingCampaignRecipient;
 use App\Models\MarketingContact;
 use App\Models\MarketingContactImport;
 use App\Models\MarketingTag;
+use App\Models\MarketingWhatsAppConversation;
+use App\Models\MarketingWhatsAppMessage;
 use App\Services\Marketing\ContactWorkspaceCounts;
 use App\Services\Marketing\MarketingContactMergeService;
 use App\Services\Marketing\PhoneNormalizer;
@@ -38,6 +40,7 @@ class MarketingContactController extends Controller
         $selectedState = $request->input('state');
         $selectedArea = $request->input('area');
         $selectedStatus = $request->input('status');
+        $selectedInterest = $request->input('interest');
         $selectedImportBatch = $request->input('import_batch');
         $selectedOrganization = $request->input('organization');
         $importedFrom = $request->input('imported_from');
@@ -67,6 +70,7 @@ class MarketingContactController extends Controller
             ->when($orgId, fn ($q) => $q->where('marketing_contacts.organization_id', $orgId))
             ->search($search)
             ->filterStatus($selectedStatus)
+            ->filterInterest($selectedInterest)
             ->filterCity($selectedCity)
             ->filterState($selectedState)
             ->filterArea($selectedArea)
@@ -139,17 +143,13 @@ class MarketingContactController extends Controller
          * arrangement makes impossible.
          */
         /*
-         * The counts arrive a beat after the list.
+         * The status counts, sent with the list.
          *
-         * They are the most expensive thing on the page — one grouped pass that
-         * resolves every contact's latest campaign status — and they are also
-         * the least urgent: nobody is blocked on "how many replied" while the
-         * rows they asked for are still not on screen. Deferring them takes
-         * roughly four hundred milliseconds off the wait before the list
-         * appears at ten thousand contacts. The buttons render immediately with
-         * a pulse where the number will land.
+         * They are one grouped pass over every contact's latest campaign
+         * status (about four hundred milliseconds at ten thousand contacts),
+         * so a very large list would be worth caching them.
          */
-        $lifecycle = Inertia::defer(fn () => MarketingContact::lifecycleCounts(
+        $lifecycle = fn () => MarketingContact::lifecycleCounts(
             MarketingContact::query()
                 ->when($orgId, fn ($q) => $q->where('marketing_contacts.organization_id', $orgId))
                 /*
@@ -164,7 +164,7 @@ class MarketingContactController extends Controller
                 ->filterImportBatch($selectedImportBatch)
                 ->filterOrganization($selectedOrganization)
                 ->filterImportedBetween($importedFrom, $importedTo, $timezone)
-        ));
+        );
 
         // Summary metrics
         $metrics = [
@@ -183,6 +183,7 @@ class MarketingContactController extends Controller
                 'state' => $selectedState ?? 'all',
                 'area' => $selectedArea ?? 'all',
                 'status' => $selectedStatus ?? 'all',
+                'interest' => $selectedInterest ?? 'all',
                 'import_batch' => $selectedImportBatch ?? 'all',
                 'organization' => $selectedOrganization ?? '',
                 'imported_from' => $importedFrom ?? '',
@@ -259,6 +260,7 @@ class MarketingContactController extends Controller
             ->when($orgId, fn ($q) => $q->where('marketing_contacts.organization_id', $orgId))
             ->search($request->input('search'))
             ->filterStatus($request->input('status'))
+            ->filterInterest($request->input('interest'))
             ->filterCity($request->input('city'))
             ->filterState($request->input('state'))
             ->filterArea($request->input('area'))
@@ -285,7 +287,7 @@ class MarketingContactController extends Controller
 
         return response()->streamDownload(function () use ($query, $safe) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Name', 'Phone', 'Organization', 'City', 'State', 'Area', 'Status', 'Tags', 'Consent', 'Consent recorded', 'Added']);
+            fputcsv($out, ['Name', 'Phone', 'Organization', 'Email', 'Designation', 'Type', 'Website', 'Address', 'Area', 'City', 'State', 'Pincode', 'Source', 'Interest', 'Status', 'Tags', 'Notes', 'Consent', 'Consent recorded', 'Added']);
 
             $query->chunkById(500, function ($contacts) use ($out, $safe) {
                 foreach ($contacts as $contact) {
@@ -293,11 +295,20 @@ class MarketingContactController extends Controller
                         $contact->name,
                         $contact->phone,
                         $contact->organization,
+                        $contact->email,
+                        $contact->designation,
+                        $contact->contact_type,
+                        $contact->website,
+                        $contact->address,
+                        $contact->area,
                         $contact->city,
                         $contact->state,
-                        $contact->area,
+                        $contact->pincode,
+                        $contact->source,
+                        $contact->interest_status,
                         $contact->marketing_status,
                         $contact->tags->pluck('name')->implode(', '),
+                        $contact->notes,
                         $contact->consent_source ?? 'Not recorded',
                         $contact->consent_recorded_at?->toDateTimeString(),
                         $contact->created_at?->toDateTimeString(),
@@ -312,6 +323,31 @@ class MarketingContactController extends Controller
     /**
      * Store new Marketing Contact.
      */
+    /** The person's name, or the clinic's when only that is known. */
+    protected function displayName(array $validated): string
+    {
+        $name = trim((string) ($validated['name'] ?? ''));
+
+        return $name !== '' ? $name : trim((string) $validated['organization']);
+    }
+
+    /**
+     * The descriptive columns, trimmed, with an empty box stored as nothing.
+     *
+     * @return array<string, ?string>
+     */
+    protected function profileFields(array $validated): array
+    {
+        $fields = [];
+
+        foreach (['organization', 'email', 'designation', 'contact_type', 'website', 'address', 'area', 'city', 'state', 'pincode', 'source', 'notes'] as $field) {
+            $value = trim((string) ($validated[$field] ?? ''));
+            $fields[$field] = $value === '' ? null : $value;
+        }
+
+        return $fields;
+    }
+
     public function store(StoreContactRequest $request)
     {
         $user = $request->user();
@@ -322,11 +358,11 @@ class MarketingContactController extends Controller
 
         $contact = MarketingContact::create([
             'organization_id' => $orgId,
-            'name' => trim($validated['name']),
+            'name' => $this->displayName($validated),
             'phone' => trim($validated['phone']),
             'normalized_phone' => $normalizedPhone,
-            'organization' => ! empty($validated['organization']) ? trim($validated['organization']) : null,
-            'city' => ! empty($validated['city']) ? trim($validated['city']) : null,
+            ...$this->profileFields($validated),
+            'interest_status' => $validated['interest_status'] ?? 'new',
             'marketing_status' => $validated['marketing_status'] ?? 'active',
             'consent_source' => ! empty($validated['consent_confirmed']) ? 'Added by hand' : null,
             'consent_recorded_at' => ! empty($validated['consent_confirmed']) ? now() : null,
@@ -367,6 +403,7 @@ class MarketingContactController extends Controller
             'activities' => $activities,
             'stats' => $stats,
             'tags' => $tags,
+            'conversationId' => MarketingWhatsAppConversation::query()->where('contact_id', $contact->id)->latest('last_message_at')->value('id'),
         ]);
     }
 
@@ -402,6 +439,29 @@ class MarketingContactController extends Controller
             ->limit(25)
             ->get();
 
+        /*
+         * The words themselves. A history that says "Campaign: Delivered" cannot answer
+         * "what did we actually tell them" — the message text is read back from the
+         * conversation, matched to the campaign row by its WhatsApp message id.
+         */
+        $messages = MarketingWhatsAppMessage::query()
+            ->where('contact_id', $contact->id)
+            ->latest('created_at')
+            ->limit(40)
+            ->get(['id', 'direction', 'body', 'provider_message_id', 'status', 'created_at', 'sent_at']);
+        $bodyByProviderId = $messages->where('direction', 'outbound')->pluck('body', 'provider_message_id');
+
+        foreach ($messages->where('direction', 'inbound') as $message) {
+            $events->push([
+                'id' => "message-{$message->id}",
+                'title' => 'They wrote back',
+                'description' => '“'.Str::limit((string) $message->body, 220).'”',
+                'user' => null,
+                'at' => $message->sent_at ?? $message->created_at,
+                'type' => 'reply',
+            ]);
+        }
+
         foreach ($recipients as $recipient) {
             $at = $recipient->replied_at ?? $recipient->read_at ?? $recipient->delivered_at ?? $recipient->sent_at ?? $recipient->failed_at ?? $recipient->created_at;
             $outcome = match (true) {
@@ -416,7 +476,8 @@ class MarketingContactController extends Controller
             $events->push([
                 'id' => "campaign-{$recipient->id}",
                 'title' => $recipient->campaign?->name ?? 'A campaign',
-                'description' => $outcome.($recipient->failure_reason ? " — {$recipient->failure_reason}" : ''),
+                'description' => $outcome.($recipient->failure_reason ? " — {$recipient->failure_reason}" : '')
+                    .(($sent = $bodyByProviderId[$recipient->provider_message_id] ?? null) ? ' · “'.Str::limit($sent, 220).'”' : ''),
                 'user' => null,
                 'at' => $at,
                 'type' => $recipient->replied_at ? 'reply' : 'campaign',
@@ -482,13 +543,16 @@ class MarketingContactController extends Controller
         $normalizedPhone = PhoneNormalizer::normalize($validated['phone']);
 
         $contact->update([
-            'name' => trim($validated['name']),
+            'name' => $this->displayName($validated),
             'phone' => trim($validated['phone']),
             'normalized_phone' => $normalizedPhone,
-            'organization' => ! empty($validated['organization']) ? trim($validated['organization']) : null,
-            'city' => ! empty($validated['city']) ? trim($validated['city']) : null,
+            ...$this->profileFields($validated),
             'marketing_status' => $validated['marketing_status'],
         ]);
+
+        if (! empty($validated['interest_status']) && $validated['interest_status'] !== $contact->interest_status) {
+            $contact->forceFill(['interest_status' => $validated['interest_status'], 'interest_changed_at' => now()])->save();
+        }
 
         if (array_key_exists('tags', $validated)) {
             $tagIds = $this->syncTagNames($validated['tags'] ?? [], $orgId);

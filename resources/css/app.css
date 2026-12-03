@@ -278,20 +278,11 @@
  *
  * Entrance choreography for the CRM surfaces.
  *
- * One idea: everything on a page arrives from slightly below, in reading
- * order, over a short window. The stagger is what makes a dense dashboard
- * feel assembled rather than dumped — but it has to finish quickly, so the
- * whole sequence lands inside ~600ms no matter how many cards there are.
- *
- * `crm-rise` is applied per element with an inline `animationDelay`, which is
- * why there is no ladder of `.seq-*` classes here.
+ * A page's content is on screen the moment it arrives. Cards used to rise in
+ * one after another, which on every visit read as the page still loading.
+ * Overlays still fade and pop, because they open on top of what is being read.
  */
 @layer utilities {
-  @keyframes crmRise {
-    from { opacity: 0; transform: translateY(14px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
   @keyframes crmFade {
     from { opacity: 0; }
     to   { opacity: 1; }
@@ -325,7 +316,6 @@
    * returns to its own styles, which are already `opacity: 1` and
    * `transform: none`. Same appearance, no lingering stacking context.
    */
-  .crm-rise { animation: crmRise 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
   .crm-fade { animation: crmFade 0.4s ease-out backwards; }
   .crm-pop  { animation: crmPop 0.45s cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
 
@@ -336,6 +326,56 @@
                 background-color 0.22s ease;
   }
   .crm-lift:hover { transform: translateY(-2px); }
+
+  /*
+   * A card of filters on a phone: two to a row and each as wide as its column,
+   * instead of a ragged stack of controls at their own widths. The first (the
+   * search) and a last one left on its own take the whole row.
+   */
+  @media (max-width: 639px) {
+    .crm-filters {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: end;
+    }
+
+    .crm-filters > * {
+      min-width: 0;
+      max-width: none;
+      width: 100%;
+    }
+
+    .crm-filters > :first-child,
+    .crm-filters > :last-child:nth-child(even) {
+      grid-column: 1 / -1;
+    }
+
+    .crm-filters :is(input, select, [role='combobox']) {
+      width: 100%;
+      min-width: 0;
+    }
+
+    /* A card's search and filters on a phone: the search across, the rest sharing a line. */
+    .crm-actions:has(input, select, [role='combobox']),
+    .crm-actions:has(input, select, [role='combobox']) > div:has(input, select, [role='combobox']) {
+      width: 100%;
+    }
+
+    .crm-actions:has(input, select, [role='combobox']) > div > * {
+      flex: 1 1 140px;
+      min-width: 0;
+    }
+
+    .crm-actions > div > :has(input[type='search']),
+    .crm-actions > :has(> input[type='search']) {
+      flex-basis: 100% !important;
+      width: 100%;
+    }
+
+    .crm-actions :is(input, select, [role='combobox']) {
+      width: 100%;
+    }
+  }
 
   /*
    * The ground is the same on every page: nearly white, with a breath of blue and
@@ -356,11 +396,77 @@
    * --crm-accent and --crm-accent-2 (see crmAccent.ts), in light tints.
    */
 
-  /* A card or panel: white, with a faint head in the module's colour. */
-  .crm-surface {
+  /* A card or panel: plain white on its shadow. Colour comes from what sits on it. */
+  .crm-surface { background-color: #FFFFFF; }
+
+  /*
+   * The one coloured card a page opens with: the module's two accents running
+   * into a warm end, a soft glow top right and a dot field. The accents are
+   * deepened so white text reads on every module's colours.
+   */
+  .crm-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: #FFFFFF;
+    background-color: #4B4FC4;
+    background-image: linear-gradient(118deg,
+      color-mix(in srgb, var(--crm-accent, #4F7DF3) 74%, #1A1752) 0%,
+      color-mix(in srgb, var(--crm-accent-2, #9B6CF0) 76%, #1A1752) 46%,
+      color-mix(in srgb, var(--crm-accent-2, #9B6CF0) 52%, #D9557F) 76%,
+      color-mix(in srgb, #E98A4C 80%, var(--crm-accent-2, #9B6CF0)) 100%);
+    box-shadow: 0 18px 40px -20px color-mix(in srgb, var(--crm-accent, #4F7DF3) 70%, transparent);
+  }
+
+  .crm-hero::before,
+  .crm-hero::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .crm-hero::before {
+    right: -4rem;
+    top: -5rem;
+    width: 16rem;
+    height: 16rem;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgb(255 255 255 / 0.38), transparent 65%);
+  }
+
+  .crm-hero::after {
+    right: 0;
+    bottom: 0;
+    width: 50%;
+    height: 100%;
+    opacity: 0.5;
+    background-image: radial-gradient(rgb(255 255 255 / 0.6) 1.2px, transparent 1.4px);
+    background-size: 12px 12px;
+    -webkit-mask-image: linear-gradient(135deg, transparent 35%, #000);
+    mask-image: linear-gradient(135deg, transparent 35%, #000);
+  }
+
+  /* The header card of a single record: a wash of the module's colour across it. */
+  .crm-record-head {
     background-color: #FFFFFF;
-    background-image: linear-gradient(180deg, color-mix(in srgb, var(--crm-accent, #4F7DF3) 6%, transparent) 0, transparent 96px);
-    border: 1px solid rgb(226 232 242 / 0.8);
+    background-image: linear-gradient(112deg,
+      color-mix(in srgb, var(--crm-accent, #4F7DF3) 15%, #FFFFFF) 0%,
+      color-mix(in srgb, var(--crm-accent-2, #9B6CF0) 9%, #FFFFFF) 34%,
+      #FFFFFF 68%);
+  }
+
+  /* One line of a list inside a card: the module's colour fading into white, with no rule around it. */
+  .crm-row {
+    background-color: #FFFFFF;
+    background-image: linear-gradient(100deg,
+      color-mix(in srgb, var(--crm-accent, #4F7DF3) 9%, #FFFFFF),
+      color-mix(in srgb, var(--crm-accent-2, #9B6CF0) 3%, #FFFFFF) 88%);
+  }
+
+  /* The head of a popup: the module's colour fading into white. */
+  .crm-pop-head {
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--crm-accent, #4F7DF3) 13%, #FFFFFF), #FFFFFF);
   }
 
   .crm-table-head {
@@ -370,8 +476,21 @@
     color: color-mix(in srgb, var(--crm-accent, #4F7DF3) 32%, #1B2033);
   }
 
-  .group:hover > .crm-cell-hover { background-color: color-mix(in srgb, var(--crm-accent, #4F7DF3) 5%, #FFFFFF); }
+  /* A table row is a washed line: the first cell carries the colour, the rest settle into a pale tint. */
+  .crm-cell { background-color: color-mix(in srgb, var(--crm-accent, #4F7DF3) 3%, #FBFCFE); }
+  .crm-cell-lead {
+    background-color: color-mix(in srgb, var(--crm-accent, #4F7DF3) 3%, #FBFCFE);
+    background-image: linear-gradient(90deg, color-mix(in srgb, var(--crm-accent, #4F7DF3) 12%, #FFFFFF), color-mix(in srgb, var(--crm-accent, #4F7DF3) 3%, #FBFCFE) 92%);
+  }
+
+  .group:hover > .crm-cell-hover { background-color: color-mix(in srgb, var(--crm-accent, #4F7DF3) 8%, #FFFFFF); }
+  .group:hover > .crm-cell-lead.crm-cell-hover {
+    background-image: linear-gradient(90deg, color-mix(in srgb, var(--crm-accent, #4F7DF3) 19%, #FFFFFF), color-mix(in srgb, var(--crm-accent, #4F7DF3) 8%, #FFFFFF) 92%);
+  }
   .crm-row-hover:hover { background-color: color-mix(in srgb, var(--crm-accent, #4F7DF3) 5%, #FFFFFF); }
+
+  /* A grouped box inside a card takes a breath of the module's colour rather than plain grey. */
+  .crm-ground .bg-ovs-crm-surface-inset { background-color: color-mix(in srgb, var(--crm-accent, #4F7DF3) 6%, #F9FAFD); }
 
   .crm-tile { background-image: linear-gradient(135deg, var(--crm-accent, #4F7DF3), var(--crm-accent-2, #9B6CF0)); color: #FFFFFF; }
   .crm-soft { background-color: color-mix(in srgb, var(--crm-accent, #4F7DF3) 7%, #FFFFFF); }

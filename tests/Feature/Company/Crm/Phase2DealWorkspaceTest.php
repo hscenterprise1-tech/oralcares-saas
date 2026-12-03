@@ -356,33 +356,14 @@ it('ships every zone of the deal detail payload', function () {
     $deferred = $response->getOriginalContent()->getData()['page']['deferredProps'] ?? [];
 
     /*
-     * One payload, two deferred tails.
-     *
-     * This used to assert six defer groups — `now`, `commercial`, `evaluation`,
-     * `conversation`, `history`, `files` — which is exactly the architecture
-     * that made the page settle six times before it could be read. Everything a
-     * rep reads or acts on now arrives with the document; only the activity
-     * history and the attachment list are fetched afterwards, and both render in
-     * a column sized independently of the workspace, so neither can move it.
+     * One payload, nothing deferred: no section appears after the page does.
      *
      * `profile` is still deliberately absent — the organisation profile is its
      * own route, which is where `DealPageService::profile()` is read.
-     * `customer_account` is gone too: it was deferred, cost a query, and the
-     * page rendered it as `{customer_account && null}`.
-     *
-     * `conversation` was gone for the same reason, on the theory that the
-     * activity stream already held every event a WhatsApp panel would have
-     * shown — true for a rep skimming what happened, false for a rep who
-     * needs to read an actual exchange in order. A one-line "WhatsApp sent —
-     * '...'" activity entry is not a substitute for the thread itself, so
-     * the dedicated panel is back — immediate, not deferred, because a chat
-     * that pops in half a second after the page does not read as live.
+     * `customer_account` is gone too: it cost a query and the page rendered it
+     * as `{customer_account && null}`.
      */
-    expect($deferred)->toHaveKeys(['history'])
-        /* One group, so one follow-up request and one settling moment. */
-        ->and($deferred)->toHaveCount(1)
-        ->and($deferred['history'])->toContain('history')->toContain('files')
-        ->and($deferred)->not->toHaveKey('profile');
+    expect($deferred)->toBe([]);
 
     $response->assertInertia(fn ($page) => $page
         /* The workspace, whole, at first paint. */
@@ -394,6 +375,8 @@ it('ships every zone of the deal detail payload', function () {
         ->has('assignable_users')
         ->has('outreach.wa_number')
         ->has('conversation.whatsapp')
+        ->has('history')
+        ->has('files')
         ->missing('customer_account')
         ->missing('profile')
     );

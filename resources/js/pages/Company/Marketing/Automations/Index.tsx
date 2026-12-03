@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   CrmPageHead,
   CrmPageStat,
@@ -16,6 +17,8 @@ import {
   CrmTabs,
   CrmTable,
   CrmIconTile,
+  CrmItem,
+  CRM_HUES,
   type CrmColumn,
   type CrmStatusTone,
 } from '@/pages/Company/design';
@@ -88,6 +91,8 @@ const AUTOMATION_TONE: Record<string, CrmStatusTone> = {
 export default function AutomationsIndex({ recipes = [], automations, metrics, filters }: IndexProps) {
   const [search, setSearch] = useState(filters.search || '');
   const [status, setStatus] = useState(filters.status || 'all');
+  /* An automation sends messages by itself, so running one takes the sending permission. */
+  const mayManage = usePermissions().hasPermission('send-marketing-campaigns');
 
   const applyFilters = (newFilters: { search?: string; status?: string }) => {
     router.get(
@@ -238,9 +243,11 @@ export default function AutomationsIndex({ recipes = [], automations, metrics, f
           </>
         }
         actions={
-          <CrmButton tone="primary" icon={Plus} href="/company/marketing/automations/create">
-            New automation
-          </CrmButton>
+          mayManage ? (
+            <CrmButton tone="primary" icon={Plus} href="/company/marketing/automations/create">
+              New automation
+            </CrmButton>
+          ) : undefined
         }
       />
       {/* One strip of filters with counts, in place of two tall cards that repeated them. */}
@@ -263,35 +270,41 @@ export default function AutomationsIndex({ recipes = [], automations, metrics, f
         * until somebody built the automation by hand; one click installs and
         * switches each one on.
         */}
-      {recipes.length > 0 && (
+      {recipes.some((recipe) => !recipe.status) && (
         <CrmSection
           step={1}
+          icon={PlayCircle}
+          hue="#1F9D66"
           title="Quick start"
           description="Ready-made rules for replies to your messages. Each works on the buttons of your templates."
           className="mb-4"
         >
-          <ul className="space-y-2">
-            {recipes.map((recipe) => (
-              <li key={recipe.key} className="crm-soft flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[18px] p-3">
-                <CrmIconTile icon={Zap} />
-                <div className="min-w-[220px] flex-1">
-                  <p className="text-[13px] font-medium text-ovs-crm-text-primary">{recipe.name}</p>
-                  <p className="text-[11.5px] text-ovs-crm-text-muted">{recipe.summary}</p>
-                </div>
-                {recipe.status ? (
-                  <CrmStatusPill tone={AUTOMATION_TONE[recipe.status] ?? 'neutral'}>
-                    {recipe.status === 'active' ? 'On' : recipe.status.charAt(0).toUpperCase() + recipe.status.slice(1)}
-                  </CrmStatusPill>
-                ) : (
-                  <CrmButton
-                    size="sm"
-                    tone="secondary"
-                    onClick={() => router.post(route('company.marketing.automations.recipes.install', recipe.key), {}, { preserveScroll: true })}
-                  >
-                    Turn on
-                  </CrmButton>
-                )}
-              </li>
+          <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+            {recipes.map((recipe, index) => (
+              <CrmItem
+                key={recipe.key}
+                as="li"
+                icon={Zap}
+                hue={CRM_HUES[index % CRM_HUES.length]}
+                title={recipe.name}
+                meta={recipe.summary}
+                badges={
+                  recipe.status ? (
+                    <CrmStatusPill tone={AUTOMATION_TONE[recipe.status] ?? 'neutral'} className="!bg-white">
+                      {recipe.status === 'active' ? 'On' : recipe.status.charAt(0).toUpperCase() + recipe.status.slice(1)}
+                    </CrmStatusPill>
+                  ) : mayManage ? (
+                    <CrmButton
+                      size="sm"
+                      tone="primary"
+                      className="ml-auto"
+                      onClick={() => router.post(route('company.marketing.automations.recipes.install', recipe.key), {}, { preserveScroll: true })}
+                    >
+                      Turn on
+                    </CrmButton>
+                  ) : undefined
+                }
+              />
             ))}
           </ul>
         </CrmSection>
@@ -300,6 +313,8 @@ export default function AutomationsIndex({ recipes = [], automations, metrics, f
       {/* ═══ The rules ══════════════════════════════════════════════════ */}
       <CrmSection
         step={2}
+        icon={Zap}
+        hue="#8B5CF6"
         title="All automations"
         description={`${automations.total} rule${automations.total === 1 ? '' : 's'} matching`}
         actions={
@@ -334,14 +349,14 @@ export default function AutomationsIndex({ recipes = [], automations, metrics, f
             title: 'No automations yet',
             description:
               'A campaign sends planned outreach to a segment. An automation reacts on its own — for example, the moment a contact replies on WhatsApp it can become a CRM lead.',
-            action: (
+            action: mayManage ? (
               <CrmButton tone="primary" icon={Plus} href="/company/marketing/automations/create">
                 Build the first one
               </CrmButton>
-            ),
+            ) : undefined,
           }}
           emptyFiltered={{ title: 'Nothing matches these filters', description: 'Try another tab or clear the search.' }}
-          rowActions={(automation) => (
+          rowActions={! mayManage ? undefined : (automation) => (
             <div className="flex items-center gap-1">
               <CrmButton
                 size="sm"

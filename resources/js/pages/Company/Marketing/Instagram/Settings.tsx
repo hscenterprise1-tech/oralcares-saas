@@ -1,17 +1,23 @@
 import React, { useState } from 'react';
 import { Head, useForm, Link, router } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
-import { SettingsTabs } from '../Settings/SettingsTabs';
+import { usePermissions } from '@/hooks/usePermissions';
+import { SettingsWorkspaceHead } from '../Settings/SettingsWorkspace';
 import {
-  CrmPageHead,
   CrmSection,
   CrmStatusPill,
   CrmButton,
   CrmInput,
   CrmFormField,
+  CrmPanel,
+  CrmTile,
+  CrmNotice,
 } from '@/pages/Company/design';
 import {
+  Bot,
   CheckCircle2,
+  ImagePlus,
+  Layers,
   RefreshCw,
 } from 'lucide-react';
 import { InstagramIcon } from '@/components/icons/InstagramIcon';
@@ -45,6 +51,7 @@ interface SettingsProps {
 export default function InstagramSettings({ account, aiSettings }: SettingsProps) {
   const [isAccountFormOpen, setIsAccountFormOpen] = useState(!account);
   const [isAiFormOpen, setIsAiFormOpen] = useState(!aiSettings?.is_configured);
+  const mayManage = usePermissions().hasPermission('manage-marketing-settings');
 
   const accountForm = useForm({
     instagram_business_account_id: account?.instagram_business_account_id || '',
@@ -103,14 +110,14 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
   const connected = account?.status === 'connected';
 
   return (
-    <MarketingShell title="Instagram">
-      <CrmPageHead
-        eyebrow="Marketing · Settings"
-        title="Instagram"
-        back={{ href: '/company/marketing/instagram', label: 'Content queue' }}
+    <MarketingShell title="Settings">
+      <SettingsWorkspaceHead
+        title="Settings"
+        active="instagram"
         actions={
           <>
-            {account && (
+            <CrmButton href="/company/marketing/instagram">Content queue</CrmButton>
+            {mayManage && account && (
               <CrmButton icon={RefreshCw} onClick={handleTestConnection}>
                 Test connection
               </CrmButton>
@@ -119,18 +126,25 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
         }
       />
 
-      <SettingsTabs active="instagram" />
-
       {/*
         * The three things this page configures are genuinely independent —
         * where posts go, who writes them, and how many are kept ready — so
         * each gets its own form rather than one long column of fields with a
         * single save button that hides which part failed.
         */}
+      {! mayManage && (
+        <CrmNotice tone="info" className="mb-3.5" title="You can read these settings">
+          Changing them needs the Marketing settings permission.
+        </CrmNotice>
+      )}
+
+      <fieldset disabled={! mayManage} className="contents">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <CrmSection
           step={0}
           title="Where posts go"
+          icon={InstagramIcon}
+          hue="#DD2A7B"
           description="An Instagram Business account, connected through a Facebook Page. Meta requires both."
           className="lg:col-span-6"
           actions={
@@ -204,6 +218,8 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
           <CrmSection
             step={1}
             title="Who writes the posts"
+            icon={Bot}
+            hue="#7C6FE0"
             description="Without a key the whole flow still works on placeholder content, so you can try it before spending anything."
             actions={
               <CrmStatusPill tone={aiSettings?.is_configured ? 'good' : 'neutral'}>
@@ -259,28 +275,30 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
           <CrmSection
             step={2}
             title="How many drafts to keep ready"
+            icon={Layers}
+            hue="#2F6BE4"
             description="The AI picks its own topics to keep the buffer full. You still approve every post before it goes out."
           >
             <form onSubmit={handleSaveAutomation} className="space-y-4">
-              <div className="rounded-[18px] bg-ovs-crm-surface-inset p-4">
+              <CrmPanel hue="#2F6BE4">
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
                     checked={automationForm.data.auto_fill_enabled}
                     onChange={(e) => automationForm.setData('auto_fill_enabled', e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded-[4px] accent-ovs-crm-ink"
+                    className="mt-0.5 h-5 w-5 shrink-0 rounded-[6px] accent-ovs-crm-ink"
                   />
                   <span className="min-w-0">
-                    <span className="block text-[12px] font-medium text-ovs-crm-text-primary">
+                    <span className="block text-[13.5px] font-semibold text-ovs-crm-text-primary">
                       Top the buffer up on its own
                     </span>
-                    <span className="mt-0.5 block text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
+                    <span className="mt-0.5 block text-[12px] leading-relaxed text-ovs-crm-text-secondary">
                       New drafts are written as you approve or reject the ones waiting. Turn this off
                       and drafts only appear when you ask for a topic.
                     </span>
                   </span>
                 </label>
-              </div>
+              </CrmPanel>
 
               <CrmFormField
                 label="Drafts to keep waiting"
@@ -312,34 +330,36 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
               * described to the model — image models cannot reproduce an exact
               * existing logo, they can only approximate one.
               */}
-            <div className="mt-4 border-t border-ovs-crm-border pt-4">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                Logo
-              </p>
-
-              {account?.logo_url && (
-                <img
-                  src={account.logo_url}
-                  alt="Your logo"
-                  className="mb-3 h-14 w-auto rounded-[14px] bg-ovs-crm-surface-inset object-contain p-2"
+            <CrmPanel
+              hue="#DD2A7B"
+              className="mt-4"
+              icon={ImagePlus}
+              title="Logo"
+              description="Placed onto every generated image, so posts stay recognisably yours. A transparent PNG works best."
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                {account?.logo_url ? (
+                  <img
+                    src={account.logo_url}
+                    alt="Your logo"
+                    className="h-16 w-auto rounded-[16px] bg-white object-contain p-2 shadow-ovs-crmCard"
+                  />
+                ) : (
+                  <CrmTile icon={ImagePlus} hue="#DD2A7B" size="lg" />
+                )}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleLogoChange}
+                  aria-label="Upload your logo"
+                  className="block min-w-0 flex-1 basis-[200px] text-[11.5px] text-ovs-crm-text-secondary file:mr-3 file:rounded-full file:border-0 file:bg-ovs-crm-ink file:px-4 file:py-2 file:text-[11.5px] file:font-medium file:text-white hover:file:bg-ovs-crm-ink-soft"
                 />
-              )}
-
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={handleLogoChange}
-                aria-label="Upload your logo"
-                className="block w-full text-[11.5px] text-ovs-crm-text-secondary file:mr-3 file:rounded-full file:border-0 file:bg-ovs-crm-ink file:px-4 file:py-2 file:text-[11.5px] file:font-medium file:text-white hover:file:bg-ovs-crm-ink-soft"
-              />
-              <p className="mt-2 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
-                Placed onto every generated image, so posts stay recognisably yours. A transparent
-                PNG works best.
-              </p>
-            </div>
+              </div>
+            </CrmPanel>
           </CrmSection>
         </div>
       </div>
+      </fieldset>
     </MarketingShell>
   );
 }

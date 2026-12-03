@@ -1,6 +1,6 @@
 import React from 'react';
 import { Activity, FileText, Receipt, Users } from 'lucide-react';
-import { CrmCard, CrmStatusPill } from '@/pages/Company/design';
+import { CrmButton, CrmEmpty, CrmSection, CrmStatusPill, CrmTile, washStyle } from '@/pages/Company/design';
 import type { TrialTelemetry } from '../trial';
 
 /**
@@ -18,11 +18,11 @@ import type { TrialTelemetry } from '../trial';
  * elsewhere on the page.
  */
 
-const METRICS: { key: keyof TrialTelemetry; label: string; icon: typeof Users }[] = [
-  { key: 'patients', label: 'Patients created', icon: Users },
-  { key: 'prescriptions', label: 'Prescriptions', icon: FileText },
-  { key: 'invoices', label: 'Invoices issued', icon: Receipt },
-  { key: 'appointments', label: 'Appointments', icon: Activity },
+const METRICS: { key: keyof TrialTelemetry; label: string; icon: typeof Users; hue: string }[] = [
+  { key: 'patients', label: 'Patients created', icon: Users, hue: '#2F6BE4' },
+  { key: 'prescriptions', label: 'Prescriptions', icon: FileText, hue: '#7C6FE0' },
+  { key: 'invoices', label: 'Invoices issued', icon: Receipt, hue: '#1F9D66' },
+  { key: 'appointments', label: 'Appointments', icon: Activity, hue: '#E8912D' },
 ];
 
 function health(telemetry: TrialTelemetry): { tone: 'good' | 'warn' | 'neutral'; label: string } {
@@ -55,77 +55,49 @@ export function TrialTelemetryMeter({
   refreshing?: boolean;
   canRefresh?: boolean;
 }) {
+  const measure =
+    canRefresh && onRefresh ? (
+      <CrmButton size="sm" tone="primary" onClick={onRefresh} disabled={refreshing}>
+        {refreshing ? 'Measuring…' : 'Measure now'}
+      </CrmButton>
+    ) : undefined;
+
   if (!telemetry) {
     return (
-      <CrmCard className="p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-[13.5px] font-medium text-ovs-crm-text-primary">Live activity</h3>
-            <p className="mt-1 text-[12.5px] text-ovs-crm-text-secondary">
-              This tenant has not been measured yet.
-            </p>
-          </div>
-          {canRefresh && onRefresh && (
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={refreshing}
-              className="rounded-full border border-ovs-crm-border px-3 py-1.5 text-[12px] text-ovs-crm-text-primary hover:bg-ovs-crm-surface-inset disabled:opacity-60"
-            >
-              {refreshing ? 'Measuring…' : 'Measure now'}
-            </button>
-          )}
-        </div>
-      </CrmCard>
+      <CrmSection title="Live activity" icon={Activity} hue="#1F9D66">
+        <CrmEmpty compact icon={Activity} hue="#1F9D66" title="Not measured yet" description="This tenant has not been measured yet." action={measure} />
+      </CrmSection>
     );
   }
 
   const verdict = health(telemetry);
 
   return (
-    <CrmCard className="p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <h3 className="text-[13.5px] font-medium text-ovs-crm-text-primary">Live activity</h3>
-          <CrmStatusPill tone={verdict.tone}>{verdict.label}</CrmStatusPill>
-        </div>
-
-        {canRefresh && onRefresh && (
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={refreshing}
-            className="rounded-full border border-ovs-crm-border px-3 py-1.5 text-[12px] text-ovs-crm-text-primary hover:bg-ovs-crm-surface-inset disabled:opacity-60"
-          >
-            {refreshing ? 'Measuring…' : 'Measure now'}
-          </button>
-        )}
+    <CrmSection title="Live activity" icon={Activity} hue="#1F9D66">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <CrmStatusPill tone={verdict.tone}>{verdict.label}</CrmStatusPill>
+        {measure}
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {METRICS.map(({ key, label, icon: Icon }) => (
-          <div
-            key={key}
-            className="rounded-[16px] border border-ovs-crm-border px-3.5 py-3"
-          >
-            <span className="flex items-center gap-1.5 text-[11.5px] text-ovs-crm-text-muted">
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              {label}
-            </span>
-            <span className="mt-1.5 block text-[20px] font-semibold tabular-nums text-ovs-crm-text-primary">
+      <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {METRICS.map(({ key, label, icon, hue }) => (
+          <div key={key} className="flex min-w-0 flex-col rounded-[18px] p-3.5" style={washStyle(hue, 13)}>
+            <CrmTile icon={icon} hue={hue} size="sm" />
+            <dd className="mt-2 text-[30px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">
               {Number(telemetry[key] ?? 0).toLocaleString()}
-            </span>
+            </dd>
+            <dt className="mt-1 text-[11.5px] leading-[15px] text-ovs-crm-text-secondary">{label}</dt>
           </div>
         ))}
-      </div>
+      </dl>
 
-      <p className="mt-3 text-[11.5px] text-ovs-crm-text-muted">
+      <p className="mt-3 text-[11.5px] text-ovs-crm-text-secondary">
         {telemetry.users_total} {telemetry.users_total === 1 ? 'user' : 'users'} ·{' '}
         {telemetry.logins_7d} {telemetry.logins_7d === 1 ? 'sign-in' : 'sign-ins'} in the last 7 days
         {telemetry.measured_at
           ? ` · measured ${new Date(telemetry.measured_at).toLocaleString()}`
           : ''}
       </p>
-    </CrmCard>
+    </CrmSection>
   );
 }

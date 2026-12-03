@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react';
 import { Receipt, AlertCircle, DollarSign, Search, Plus } from 'lucide-react';
 import { FinanceShell } from './components/FinanceShell';
 import {
+  CrmEmpty,
   CrmPageHead,
   CrmPageStat,
   CrmSection,
@@ -262,27 +263,28 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can }: 
         />
 
         {expenses.data.length === 0 ? (
-          <div className="py-16 text-center">
-            <p className="text-[13px] text-ovs-crm-text-muted">
-              {search || filters.category
+          <CrmEmpty title="Nothing to show" description={<>{search || filters.category
                 ? 'Nothing matches these filters.'
-                : 'Nothing recorded yet. A submitted expense waits for approval before it can be paid.'}
-            </p>
-          </div>
+                : 'Nothing recorded yet. A submitted expense waits for approval before it can be paid.'}</>} />
         ) : (
           <div className="-mx-2.5">
             {expenses.data.map((exp) => (
               <div
                 key={exp.id}
-                className="group flex cursor-default items-center gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors hover:bg-ovs-crm-surface-inset"
+                className="group flex cursor-default flex-wrap items-center gap-x-3 gap-y-2 crm-row mt-1.5 rounded-[18px] px-3 py-3 transition-shadow first:mt-0 hover:shadow-ovs-crmCard sm:flex-nowrap"
               >
                 {/* Number & Description */}
-                <div className="min-w-0 flex-[1.5]">
-                  <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">
+                <div className="min-w-0 flex-[1_1_55%] sm:flex-[1.5]">
+                  <p className="line-clamp-2 break-words text-[13px] font-semibold text-ovs-crm-text-primary sm:line-clamp-1">
                     {exp.description}
                   </p>
                   <p className="truncate text-[11.5px] tabular-nums text-ovs-crm-text-muted">
                     {exp.expense_number} • {categoryLabel(exp.category)}
+                  </p>
+                  {/* The columns a phone has no room for, said in one line. */}
+                  <p className="mt-1 flex flex-wrap items-center gap-2 text-[11.5px] tabular-nums text-ovs-crm-text-secondary md:hidden">
+                    {shortDate(exp.expense_date)}
+                    <CrmStatusPill tone={STATUS_TONE[exp.status] ?? 'neutral'}>{STATUS_LABEL[exp.status] ?? exp.status}</CrmStatusPill>
                   </p>
                 </div>
 
@@ -299,7 +301,7 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can }: 
                 </div>
 
                 {/* Amount */}
-                <div className="hidden min-w-0 w-28 shrink-0 text-right sm:block">
+                <div className="min-w-0 shrink-0 text-right sm:w-28">
                   <p className="text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">
                     {formatCurrency(exp.amount)}
                   </p>
@@ -321,7 +323,7 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can }: 
                   </CrmStatusPill>
                 </span>
 
-                <span className="flex shrink-0 items-center gap-1.5">
+                <span className="flex shrink-0 basis-full items-center justify-end gap-1.5 empty:hidden sm:basis-auto sm:empty:flex">
                   {can.approve && (exp.status === 'submitted' || exp.status === 'pending') && (
                     <CrmButton size="sm" onClick={() => move(exp, 'approved')}>
                       Approve

@@ -46,8 +46,8 @@ export function CrmBadge({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center gap-1 rounded-[14px] border font-semibold leading-none tracking-tight whitespace-nowrap',
-        size === 'xs' ? 'px-1.5 py-[3px] text-[11.5px]' : 'px-2 py-1 text-[11.5px]',
+        'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-transparent font-semibold leading-none whitespace-nowrap',
+        size === 'xs' ? 'px-2 py-[3px] text-[11px]' : 'px-2.5 py-[5px] text-[11px]',
         variant === 'soft' && t.soft,
         variant === 'solid' && cn(t.solid, 'border-transparent text-white'),
         variant === 'outline' &&

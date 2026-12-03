@@ -186,7 +186,10 @@ class MarketingCampaignController extends Controller
          */
         $audiencesWithCounts = $audiences->map(function ($aud) use ($orgId, $timezone) {
             $rules = $aud->rules ?? [];
-            $aud->eligible_contacts_count = $this->audienceQueryService->matchCount($rules, $orgId, $timezone);
+            // Reachable people only — opted-out and suppressed contacts are skipped at send time, so they must not inflate the figure or the cost.
+            $aud->eligible_contacts_count = $this->audienceQueryService->buildContactQuery($rules, $orgId, $timezone)
+                ->where('marketing_status', 'active')
+                ->count();
             $aud->preview_contact = $this->audienceQueryService->previewContacts($rules, $orgId, 1, $timezone)[0] ?? null;
 
             return $aud;

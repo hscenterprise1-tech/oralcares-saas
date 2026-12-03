@@ -48,6 +48,16 @@ export interface MarketingContact {
   city: string | null;
   state: string | null;
   area: string | null;
+  email?: string | null;
+  designation?: string | null;
+  contact_type?: string | null;
+  website?: string | null;
+  address?: string | null;
+  pincode?: string | null;
+  source?: string | null;
+  notes?: string | null;
+  /** new, contacted, interested, not_interested or converted. */
+  interest_status?: 'new' | 'contacted' | 'interested' | 'not_interested' | 'converted';
   /** Compliance status — opted_out / suppressed take priority over campaign status. */
   marketing_status: MarketingStatusValue;
   /** Derived from the latest campaign_recipients row. NULL if never sent a campaign. */

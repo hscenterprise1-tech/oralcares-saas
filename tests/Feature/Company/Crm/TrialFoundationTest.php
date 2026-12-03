@@ -1,6 +1,7 @@
 <?php
 
 use App\ActivityType;
+use App\Jobs\SendLeadWelcomeJob;
 use App\LeadStatus;
 use App\Models\Clinic;
 use App\Models\Lead;
@@ -12,10 +13,14 @@ use App\Models\User;
 use App\Services\LeadWorkspaceService;
 use App\Services\Marketing\PhoneNormalizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    // These tests are about other messages; the welcome a new lead gets is covered in LeadAutomationTest.
+    Queue::fake([SendLeadWelcomeJob::class]);
+
     $this->organization = Organization::factory()->create();
 
     $this->adminUser = User::factory()->masterAdmin()->create([

@@ -60,6 +60,7 @@ use App\Services\Backup\MysqlRestorer;
 use App\Services\Billing\BillInstalments;
 use App\Services\ClinicContext;
 use App\Services\Communication\PatientMessaging;
+use App\Services\CRM\CrmSettingsService;
 use App\Services\Marketing\MarketingSettingsService;
 use App\Services\OwnerMode\OwnerModeVerifier;
 use App\Services\OwnerMode\PasswordOwnerModeVerifier;
@@ -102,6 +103,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(SpecialtyEntitlements::class);
         // What a clinic's owner changed about each role, read once per request or job (`ClinicRolePermissions`).
         $this->app->scoped(ClinicRolePermissions::class);
+        // The CRM's tunable figures, read once per request or job.
+        $this->app->scoped(CrmSettingsService::class);
 
         // Where a clinic's data lives: one primary database today (ADR-001 §P).
         $this->app->singleton(TenantConnectionResolver::class, SingleDatabaseTenantResolver::class);

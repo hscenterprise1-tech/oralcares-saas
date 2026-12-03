@@ -2,8 +2,10 @@ import React from 'react';
 import { Head, router } from '@inertiajs/react';
 import { AlertCircle, Bell, Inbox, Send, Settings2 } from 'lucide-react';
 import {
+  CrmEmpty,
   CrmCard,
   CrmCardIcon,
+  CrmPageHead,
   CrmPageStat,
   CrmStatusPill,
   CrmButton,
@@ -88,26 +90,19 @@ export default function NotificationsWorkspace({
     <AdministrationShell title="Delivery log">
       <Head title="Delivery log — OralCares" />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Admin
-          </p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Delivery log
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            Every message the platform has sent, and whether it arrived
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat icon={Bell} value={summary.total} caption="Notifications" />
-          <CrmPageStat icon={Send} value={summary.delivered} caption="Delivered" />
-          <CrmPageStat icon={AlertCircle} value={summary.failed} caption="Failed" />
-          <CrmPageStat icon={Inbox} value={summary.unread} caption="Unread" />
-        </div>
-      </div>
+      <CrmPageHead
+        eyebrow="Admin"
+        title="Delivery log"
+        description="Every message the platform has sent, and whether it arrived"
+        stats={
+          <>
+            <CrmPageStat icon={Bell} value={summary.total} caption="Notifications" />
+            <CrmPageStat icon={Send} value={summary.delivered} caption="Delivered" />
+            <CrmPageStat icon={AlertCircle} value={summary.failed} caption="Failed" />
+            <CrmPageStat icon={Inbox} value={summary.unread} caption="Unread" />
+          </>
+        }
+      />
 
       <CrmCard className="mb-4 flex flex-wrap items-center justify-between gap-4 px-5 py-4">
         <div className="flex items-start gap-3">
@@ -135,7 +130,7 @@ export default function NotificationsWorkspace({
           <h2 className="mb-4 text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">By category</h2>
 
           {Object.keys(byCategory ?? {}).length === 0 ? (
-            <p className="py-6 text-center text-[13px] text-ovs-crm-text-muted">Nothing sent yet.</p>
+            <CrmEmpty compact title="Nothing sent yet." />
           ) : (
             <ul className="space-y-2.5">
               {Object.entries(byCategory).map(([category, total]) => (
@@ -157,9 +152,7 @@ export default function NotificationsWorkspace({
           <h2 className="mb-4 text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">By channel</h2>
 
           {Object.keys(byChannel ?? {}).length === 0 ? (
-            <p className="py-6 text-center text-[13px] text-ovs-crm-text-muted">
-              No delivery attempts recorded yet.
-            </p>
+            <CrmEmpty compact title="No delivery attempts recorded yet." />
           ) : (
             <ul className="space-y-2.5">
               {Object.entries(byChannel).map(([channel, total]) => (
@@ -178,7 +171,7 @@ export default function NotificationsWorkspace({
         </CrmCard>
       </div>
 
-      <CrmCard className="mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
+      <CrmCard className="crm-filters mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
         <div className="min-w-[200px] flex-1">
           <CrmFormField label="Search">
             <CrmInput
@@ -262,7 +255,7 @@ export default function NotificationsWorkspace({
           </p>
 
           {logs.length === 0 ? (
-            <p className="py-6 text-center text-[12.5px] text-ovs-crm-text-muted">No attempts recorded.</p>
+            <CrmEmpty compact title="No attempts recorded." />
           ) : (
             <ul className="space-y-2">
               {logs.slice(0, 12).map((log) => (

@@ -111,8 +111,9 @@ it('keeps the CRM overview query count flat as reps and leads grow', function ()
 
     // Team performance previously issued roughly seven queries per rep, so an
     // extra six reps would have added around forty queries.
+    // The ceiling covers the whole page: every aggregate arrives with it.
     expect($large - $small)->toBeLessThanOrEqual(3)
-        ->and($large)->toBeLessThan(60);
+        ->and($large)->toBeLessThan(90);
 });
 
 it('keeps the sales teams index query count flat as teams and members grow', function () {
@@ -251,7 +252,7 @@ it('bounds the stalled list on the overview', function () {
     $this->actingAs($this->manager)
         ->get(route('company.crm.overview'))
         ->assertInertia(fn (Assert $page) => $page
-            ->loadDeferredProps(['people'], function (Assert $reload) {
+            ->tap(function (Assert $reload) {
                 $stalled = $reload->toArray()['props']['stalled'];
 
                 expect(count($stalled['oldest']))->toBeLessThanOrEqual(10)

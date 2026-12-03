@@ -85,8 +85,8 @@ export function LeadStartTrialModal({
     <CrmModal
       open={isOpen}
       onClose={onClose}
-      title={`Start Clinical Trial Sandbox — ${lead.company_name}`}
-      description="Provision a live testing environment for the clinic's doctors."
+      title={`Start a trial — ${lead.company_name}`}
+      description="Gives the clinic its own test environment on the package you pick."
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
         {(errors as Record<string, string>).address && (
@@ -100,7 +100,7 @@ export function LeadStartTrialModal({
             No package is open for trials for this deal's specialty yet. Mark a package as trial-available in Admin → Packages, then start the trial.
           </div>
         ) : (
-          <CrmFormField label="Trial Plan Package" required error={(errors as Record<string, string>).company_plan_id}>
+          <CrmFormField label="Package to try" required error={(errors as Record<string, string>).company_plan_id}>
             <CrmSelect
               value={data.company_plan_id}
               onValueChange={handlePackageChange}
@@ -117,7 +117,7 @@ export function LeadStartTrialModal({
           </CrmFormField>
         )}
 
-        <CrmFormField label="Trial Duration (Days)" required>
+        <CrmFormField label="Trial length (days)" required>
           <CrmInput
             type="number"
             min={1}
@@ -128,7 +128,7 @@ export function LeadStartTrialModal({
           />
         </CrmFormField>
 
-        <CrmFormField label="Sandbox Configuration Notes">
+        <CrmFormField label="Notes">
           <CrmTextarea
             rows={2}
             value={data.notes}
@@ -142,7 +142,7 @@ export function LeadStartTrialModal({
             Cancel
           </CrmButton>
           <CrmButton tone="primary" size="sm" type="submit" loading={processing} disabled={trialPackages.length === 0 || !data.company_plan_id}>
-            Provision Trial
+            Start trial
           </CrmButton>
         </div>
       </form>

@@ -136,7 +136,7 @@ export function DealPeople({
           {others.map((contact) => (
             <li
               key={contact.id}
-              className="flex flex-col gap-2 rounded-[16px] border border-ovs-crm-border px-4 py-3"
+              className="flex flex-col gap-2 rounded-[16px] crm-row px-4 py-3"
             >
               <div className="min-w-0">
                 <p className="truncate text-[13.5px] font-medium text-ovs-crm-text-primary">{contact.name}</p>

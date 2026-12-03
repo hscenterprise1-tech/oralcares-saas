@@ -1,87 +1,145 @@
-@php($quotation = $invoice->quotation)
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tax Invoice {{ $invoice->invoice_number }} - OralCares</title>
-    @include('crm.partials.document_styles')
-</head>
-<body>
-    <div class="doc-print-bar doc-no-print">
-        <button class="doc-print-button" onclick="window.print()">Print Tax Invoice</button>
-    </div>
+@use('App\Support\DocumentFormat', 'Fmt')
+@extends('crm.partials.document_layout', [
+    'docKind' => 'tax-invoice',
+    'docType' => 'TAX INVOICE',
+    'docNumber' => $invoice->invoice_number,
+    'docDate' => ['Issued', $invoice->issued_at],
+    'pageTitle' => 'Tax Invoice '.$invoice->invoice_number,
+    'footerNote' => 'Tax Invoice'.($invoice->seller_gstin ? ' - GSTIN '.$invoice->seller_gstin : ''),
+    'pdfUrl' => ($forPdf ?? false) || ! $quotation ? null : route('company.crm.quotations.tax-invoice.pdf', $quotation),
+])
 
-    <div class="doc-page">
-        @include('crm.partials.document_header', [
-            'seller' => $seller,
-            'docType' => 'TAX INVOICE',
-            'metaLines' => array_filter([
-                '<strong>#</strong> '.$invoice->invoice_number,
-                'Issued: '.($invoice->issued_at?->format('d M Y') ?? '-'),
-                $quotation ? 'Quotation Ref: '.$quotation->quotation_number.' (v'.$quotation->version.')' : null,
-            ]),
-        ])
+{{--
+    Every figure below is read from the invoice's own snapshotted columns, not
+    the live quotation: a tax invoice is a record of what was true the moment
+    it was issued.
+--}}
+@section('document')
+    @include('crm.partials.document_summary', [
+        'eyebrow' => 'Billed to',
+        'partyName' => $quotation?->lead->company_name ?? 'Client Organization',
+        'partyLines' => $partyLines,
+        'amountLabel' => 'Invoice total',
+        'amount' => $invoice->final_amount,
+        'chip' => $chip,
+    ])
 
-        <div class="doc-body">
-            <div class="doc-banner doc-banner-good">
-                {{ config('commercial.tax_invoice_note') }}
-            </div>
+    @include('crm.partials.document_facts', ['facts' => [
+        ['Against quotation', $quotation ? $quotation->quotation_number.' (v'.$quotation->version.')' : null],
+        ['Place of supply', $invoice->buyer_state],
+        ['Due date', $isSettled ? null : Fmt::date($invoice->due_date, '')],
+        ['Prepared by', $quotation?->preparedBy?->user?->name],
+    ]])
 
-            @include('crm.partials.document_parties', [
-                'leftEyebrow' => 'Billed To',
-                'leftTitle' => $quotation?->lead->company_name ?? 'Client Organization',
-                'leftLines' => array_filter([
-                    $quotation?->lead->contact_name ? 'Contact: '.$quotation->lead->contact_name : null,
-                    $quotation?->lead->phone ? 'Phone: '.$quotation->lead->phone : null,
-                    $quotation?->lead->email ? 'Email: '.$quotation->lead->email : null,
-                    $invoice->buyer_gstin ? 'GSTIN: '.$invoice->buyer_gstin : null,
-                    $invoice->buyer_state ? 'State: '.$invoice->buyer_state : null,
-                ]),
-                'rightEyebrow' => 'Invoice Status',
-                'rightTitle' => strtoupper($invoice->status),
-                'rightLines' => array_filter([
-                    'Due: '.($invoice->due_date?->format('d M Y') ?? '-'),
-                    'Paid: '.($invoice->paid_at?->format('d M Y') ?? 'Not yet paid'),
-                ]),
-            ])
+    {{-- An invoice is read for one thing: what was billed, what has come in, what is still owed. --}}
+    @php
+        $receivedTotal = (float) collect($received)->sum('amount');
+        $stillDue = max(0.0, round((float) $invoice->final_amount - $receivedTotal, 2));
+    @endphp
+    <table class="position">
+        <tr>
+            <td>
+                <div class="k">Billed</div>
+                <div class="pv">{!! Fmt::inr($invoice->final_amount) !!}</div>
+            </td>
+            <td>
+                <div class="k">Received</div>
+                <div class="pv">{!! Fmt::inr($receivedTotal) !!}</div>
+            </td>
+            <td class="hi">
+                <div class="k">{{ $stillDue > 0 ? 'Still to pay' : 'Settled' }}</div>
+                <div class="pv">{!! $stillDue > 0 ? Fmt::inr($stillDue) : 'Paid in full' !!}</div>
+            </td>
+        </tr>
+    </table>
 
-            @if($quotation)
-                @include('crm.partials.document_items', ['items' => $quotation->items])
-            @endif
+    <div class="note">{{ config('commercial.tax_invoice_note') }}</div>
 
-            {{--
-                Every figure below comes from the invoice's own snapshotted
-                columns, not the live quotation — a tax invoice is a legal
-                record of what was true the moment it was issued.
-            --}}
-            @include('crm.partials.document_totals', [
-                'subtotal' => (float) $invoice->amount,
-                'discount' => (float) $invoice->discount_amount,
-                'discountLabel' => 'Discount',
-                'hasGst' => (bool) $invoice->tax_type,
-                'gstType' => $invoice->tax_type,
-                'gstRate' => (float) $invoice->gst_rate,
-                'cgst' => (float) $invoice->cgst_amount,
-                'sgst' => (float) $invoice->sgst_amount,
-                'igst' => (float) $invoice->igst_amount,
-                'taxableAmount' => (float) $invoice->taxable_amount,
-                'flatTax' => (float) $invoice->tax_amount,
-                'grandTotal' => (float) $invoice->final_amount,
-                'grandTotalLabel' => 'Grand Total',
-            ])
+    @if($quotation)
+        @include('crm.partials.document_items', ['items' => $quotation->items])
+    @endif
 
-            @if($quotation)
-                @include('crm.partials.document_terms', ['quotation' => $quotation])
-            @endif
+    <table class="split">
+        <tr>
+            <td class="left">
+                @include('crm.partials.document_words', ['words' => $invoice->final_amount])
+                @unless($isSettled)
+                    @include('crm.partials.document_payment', ['seller' => $seller])
+                @endunless
+            </td>
+            <td class="right">
+                @include('crm.partials.document_totals', [
+                    'subtotal' => (float) $invoice->amount,
+                    'discount' => (float) $invoice->discount_amount,
+                    'hasGst' => (bool) $invoice->tax_type,
+                    'gstType' => $invoice->tax_type,
+                    'gstRate' => (float) $invoice->gst_rate,
+                    'cgst' => (float) $invoice->cgst_amount,
+                    'sgst' => (float) $invoice->sgst_amount,
+                    'igst' => (float) $invoice->igst_amount,
+                    'taxableAmount' => (float) $invoice->taxable_amount,
+                    'flatTax' => (float) $invoice->tax_amount,
+                    'grandTotal' => (float) $invoice->final_amount,
+                    'grandTotalLabel' => 'Invoice total',
+                ])
+            </td>
+        </tr>
+    </table>
 
-            @include('crm.partials.document_payment', ['seller' => $seller])
-        </div>
+    @if(count($received) > 0)
+        <div class="sec">Payments received</div>
+        <table class="ledger">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Receipt</th>
+                    <th>Method</th>
+                    <th>Reference</th>
+                    <th class="num">Amount (<span class="rs">₹</span>)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($received as $row)
+                    <tr>
+                        <td>{{ Fmt::date($row['date']) }}</td>
+                        <td>{{ $row['receipt'] ?? '-' }}</td>
+                        <td>{{ $row['method'] }}</td>
+                        <td>{!! Fmt::text($row['reference'] ?: '-') !!}</td>
+                        <td class="num">{{ Fmt::money($row['amount']) }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
 
-        @include('crm.partials.document_footer', [
-            'seller' => $seller,
-            'tagline' => 'Tax Invoice — GSTIN '.($invoice->seller_gstin ?? 'N/A'),
-        ])
-    </div>
-</body>
-</html>
+    @if(count($reversals) > 0)
+        <div class="sec">Refunds and credit notes</div>
+        <table class="ledger">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Number</th>
+                    <th>Reason</th>
+                    <th class="num">Amount (<span class="rs">₹</span>)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($reversals as $row)
+                    <tr>
+                        <td>{{ Fmt::date($row['date']) }}</td>
+                        <td>{{ $row['kind'] }}</td>
+                        <td>{{ $row['number'] ?? '-' }}</td>
+                        <td>{!! Fmt::text($row['reason'] ?: '-') !!}</td>
+                        <td class="num">{{ Fmt::money($row['amount']) }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
+
+    @if($quotation)
+        @include('crm.partials.document_terms', ['quotation' => $quotation, 'showValidity' => false])
+    @endif
+
+@endsection

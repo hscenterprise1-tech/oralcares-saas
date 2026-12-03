@@ -157,7 +157,7 @@ it('lands a retired tab on the one that absorbed it', function (string $legacy, 
     ['support', 'records'],
 ]);
 
-it('provides a lightweight eager initial payload without eagerly evaluating heavy relations', function () {
+it('sends every tab with the page, so switching tabs asks the server for nothing', function () {
     $response = $this->actingAs($this->masterAdmin)
         ->get(route('company.customer-success.accounts.show', $this->customerOrg));
 
@@ -171,22 +171,22 @@ it('provides a lightweight eager initial payload without eagerly evaluating heav
             ->has('can')
             ->has('activeTab')
             ->has('validTabs')
-            ->missing('healthData')
-            ->missing('commercialDocuments')
-            ->missing('quotations')
-            ->missing('invoices')
-            ->missing('activities')
-            ->missing('tasks')
+            ->has('healthData')
+            ->has('commercialDocuments')
+            ->has('quotations')
+            ->has('invoices')
+            ->has('activities')
+            ->has('tasks')
         );
 });
 
-it('resolves deferred props on demand via loadDeferredProps', function () {
+it('fills each section of the account page', function () {
     $response = $this->actingAs($this->masterAdmin)
         ->get(route('company.customer-success.accounts.show', $this->customerOrg));
 
     $response->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->loadDeferredProps(fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->has('healthData')
                 ->where('healthData.dimensions.relationship_activity.max', 20)
                 ->where('healthData.dimensions.entitlement_usage.max', 20)
@@ -218,16 +218,7 @@ it('strictly displays recorded subscription MRR and computes ARR as mrr * 12', f
             ->where('activeSubscription.arr_raw', 168000)
             ->where('activeSubscription.mrr', '₹14,000 / mo')
             ->where('activeSubscription.arr', '₹168,000')
-            /*
-             * The group is passed as an array, not a bare string.
-             * `loadDeferredProps()` decides whether its first argument is the
-             * callback with `is_callable()`, and this suite declares a global
-             * helper named `subscription()` — so the string form handed the
-             * group name over as the callback and raised a TypeError, but only
-             * once the file declaring that helper had been loaded. That made it
-             * pass alone and fail in a full run.
-             */
-            ->loadDeferredProps(['contract'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->where('subscriptions.0.mrrRaw', 14000)
                 ->where('subscriptions.0.arrRaw', 168000)
             )
@@ -279,7 +270,7 @@ it('isolates eligible owners to clinic users of the specific customer organizati
         ->get(route('company.customer-success.accounts.show', $this->customerOrg))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->loadDeferredProps(['setup'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->has('eligibleOwners')
                 ->where('eligibleOwners', fn ($owners) => collect($owners)->pluck('name')->contains('Valid Clinic Doctor')
                     && ! collect($owners)->pluck('name')->contains('Not Eligible Company User')
@@ -358,10 +349,10 @@ it('bounds heavy collections (activities, commercial documents) to 50 records', 
 
     $response->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->loadDeferredProps(['overview'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->has('activities', 50)
             )
-            ->loadDeferredProps(['records'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->has('commercialDocuments', 50)
             )
         );

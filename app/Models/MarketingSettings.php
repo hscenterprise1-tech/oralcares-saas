@@ -15,6 +15,8 @@ class MarketingSettings extends Model
     protected $fillable = [
         'organization_id',
         'default_whatsapp_account_id',
+        'lead_owner_user_id',
+        'new_chat_owner_user_id',
         'max_daily_messages',
         'hourly_dispatch_rate',
         'quiet_hours_enabled',
@@ -26,9 +28,23 @@ class MarketingSettings extends Model
         'max_consecutive_failures',
         'message_rates',
         'lead_capture_token',
+        'away_reply_enabled',
+        'away_reply_message',
+        'business_hours_start',
+        'business_hours_end',
+        'business_days',
+        'interested_keywords',
+        'not_interested_keywords',
+        'opt_out_reply_enabled',
+        'opt_out_reply_message',
     ];
 
     protected $casts = [
+        'away_reply_enabled' => 'boolean',
+        'opt_out_reply_enabled' => 'boolean',
+        'business_days' => 'array',
+        'interested_keywords' => 'array',
+        'not_interested_keywords' => 'array',
         'message_rates' => 'array',
         'quiet_hours_enabled' => 'boolean',
         'emergency_freeze_enabled' => 'boolean',

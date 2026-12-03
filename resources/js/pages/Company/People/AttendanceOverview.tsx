@@ -14,6 +14,7 @@ import {
   CrmCardIcon,
   CrmOpenButton,
   CrmValue,
+  CrmPageHead,
   CrmPageStat,
   CrmStatusPill,
   CrmButton,
@@ -117,31 +118,25 @@ export default function AttendanceOverview({ summary, records, filters, me, can 
     <PeopleShell title="Attendance">
       <Head title="Attendance — OralCares" />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">People</p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Attendance
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            {summary.label}
-            {summary.holiday && <> · {summary.holiday}</>}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat icon={Users} value={summary.headcount} caption="People" />
-          <CrmPageStat
-            icon={CheckCircle2}
-            value={summary.counts.present ?? 0}
-            chip={summary.checked_in > 0 ? `${summary.checked_in} in` : undefined}
-            chipHue={HUE.green}
-            caption="Present"
-          />
-          <CrmPageStat icon={UserX} value={summary.counts.absent ?? 0} caption="Absent" />
-          <CrmPageStat icon={CalendarDays} value={summary.counts.on_leave ?? 0} caption="On leave" />
-        </div>
-      </div>
+      <CrmPageHead
+        eyebrow="People"
+        title="Attendance"
+        description={[summary.label, summary.holiday].filter(Boolean).join(' · ')}
+        stats={
+          <>
+            <CrmPageStat icon={Users} value={summary.headcount} caption="People" />
+            <CrmPageStat
+              icon={CheckCircle2}
+              value={summary.counts.present ?? 0}
+              chip={summary.checked_in > 0 ? `${summary.checked_in} in` : undefined}
+              chipHue={HUE.green}
+              caption="Present"
+            />
+            <CrmPageStat icon={UserX} value={summary.counts.absent ?? 0} caption="Absent" />
+            <CrmPageStat icon={CalendarDays} value={summary.counts.on_leave ?? 0} caption="On leave" />
+          </>
+        }
+      />
 
       {!summary.calendar_configured && (
         <CrmCard className="mb-4 flex flex-wrap items-center justify-between gap-4 px-5 py-4" step={0}>

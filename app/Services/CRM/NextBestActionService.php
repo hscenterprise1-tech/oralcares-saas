@@ -65,7 +65,7 @@ class NextBestActionService
         // working: its size. Organisation profile and speciality are optional
         // enrichment and never produce a recommendation.
         if (in_array($status, self::QUALIFYING_STAGES, true) && $this->sizeUnknown($lead)) {
-            return 'Qualify — capture expected users or monthly value.';
+            return 'Qualify — note the clinic’s size and choose a package.';
         }
 
         return match ($status) {
@@ -91,7 +91,7 @@ class NextBestActionService
      */
     protected function sizeUnknown(Lead $lead): bool
     {
-        return empty($lead->expected_mrr) && empty($lead->expected_users);
+        return empty($lead->expected_mrr) && empty($lead->expected_users) && empty($lead->selected_plan_id);
     }
 
     /**

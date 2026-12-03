@@ -67,7 +67,7 @@ export function AuthShell({
               <p className="crm-soft mb-3 inline-flex rounded-full px-3 py-1 text-[12px] font-semibold">Error {code}</p>
             )}
 
-            <h1 className="text-[26px] font-bold leading-[1.2] tracking-[-0.02em] sm:text-[28px]">{formTitle}</h1>
+            <h1 className="text-[32px] font-light leading-[1.15] tracking-[-0.04em] sm:text-[38px]">{formTitle}</h1>
             <p className="mt-2 break-words text-[14px] leading-relaxed text-ovs-crm-text-secondary">{formSubtitle}</p>
 
             {children && <div className="mt-6 space-y-4 text-left">{children}</div>}

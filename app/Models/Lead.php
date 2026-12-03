@@ -183,6 +183,21 @@ class Lead extends Model
 
         static::saving(function (Lead $lead) {
             /*
+             * What a deal is worth follows the package it is for, so two deals on
+             * the same package are worth the same. The value is not typed in; a quotation then refines it with the add-ons
+             * and clinic size it was priced for.
+             */
+            if ($lead->selected_plan_id && ($lead->isDirty('selected_plan_id') || ! $lead->exists)) {
+                $plan = CompanyPlan::find($lead->selected_plan_id);
+
+                if ($plan) {
+                    $annual = $plan->annualValue();
+                    $lead->expected_arr = $annual;
+                    $lead->expected_mrr = round($annual / 12, 2);
+                }
+            }
+
+            /*
              * 0. The CRM tenant is the organisation *selling*, never one being
              *    sold to.
              *

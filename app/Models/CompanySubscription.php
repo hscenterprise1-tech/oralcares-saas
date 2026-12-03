@@ -139,4 +139,14 @@ class CompanySubscription extends Model
     {
         return $this->hasMany(CompanySubscriptionAddon::class, 'company_subscription_id');
     }
+
+    /**
+     * Renewals, plan changes and add-ons billed for this contract.
+     *
+     * @return HasMany<SubscriptionOrder, $this>
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(SubscriptionOrder::class, 'company_subscription_id');
+    }
 }

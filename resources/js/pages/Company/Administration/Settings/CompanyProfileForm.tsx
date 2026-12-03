@@ -32,7 +32,7 @@ export interface CompanyProfile {
  * not on an invoice.
  */
 export function CompanyProfileForm({ company, timezones }: { company: CompanyProfile; timezones: { value: string; label: string }[] }) {
-  const { data, setData, put, processing, errors, isDirty, recentlySuccessful } = useForm<Record<keyof CompanyProfile, string>>({
+  const { data, setData, setDefaults, put, processing, errors, isDirty, recentlySuccessful } = useForm<Record<keyof CompanyProfile, string>>({
     name: company.name ?? '',
     legal_name: company.legal_name ?? '',
     email: company.email ?? '',
@@ -68,7 +68,7 @@ export function CompanyProfileForm({ company, timezones }: { company: CompanyPro
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        put('/company/administration/settings/company', { preserveScroll: true });
+        put('/company/administration/settings/company', { preserveScroll: true, onSuccess: () => setDefaults() });
       }}
       className="space-y-8"
     >

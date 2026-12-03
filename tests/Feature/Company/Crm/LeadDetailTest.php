@@ -77,20 +77,8 @@ it('renders the canonical lead detail workspace with complete relationship DTO',
             ->where('can.update', true)
         );
 
-    /*
-     * Only the audit tail is deferred now.
-     *
-     * `now` and `commercial` used to be deferred with four other groups, which
-     * is what made this page settle six times before it could be read. They
-     * arrive with the document; the history and the attachment list do not,
-     * because they are long and nobody opens a deal to read them.
-     */
-    $deferred = $response->getOriginalContent()->getData()['page']['deferredProps'] ?? [];
-
-    expect($deferred)->toHaveKeys(['history'])
-        ->and($deferred)->not->toHaveKey('now')
-        ->and($deferred)->not->toHaveKey('commercial')
-        ->and($deferred)->not->toHaveKey('evaluation');
+    /* The whole deal arrives with the document: nothing is fetched afterwards. */
+    expect($response->getOriginalContent()->getData()['page']['deferredProps'] ?? [])->toBe([]);
 
     $page = app(DealPageService::class);
 

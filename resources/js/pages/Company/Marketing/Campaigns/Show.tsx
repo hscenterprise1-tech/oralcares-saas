@@ -5,11 +5,12 @@ import { MarketingShell } from '../components/MarketingShell';
 import {
   CrmPageHead,
   CrmPageStat,
-  CrmCard,
   CrmSection,
-  CrmValue,
-  CrmHairlineBar,
   CrmRing,
+  CrmProgress,
+  CrmEmpty,
+  CrmNotice,
+  CrmPanel,
   CrmStatusPill,
   CrmButton,
   CrmInput,
@@ -30,6 +31,7 @@ import {
   SelectValue,
 } from '@/pages/Company/design/CrmSelectPrimitives';
 import {
+  CheckCircle2,
   Copy,
   Download,
   MessageSquare,
@@ -456,100 +458,85 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
       {/* ═══ Overview ════════════════════════════════════════════════════ */}
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <CrmCard step={0} className="lg:col-span-7">
-            <div className="mb-6 flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                  How far it got
-                </p>
-                <CrmValue value={metrics.total.toLocaleString('en-IN')} size="hero" />
-                <p className="mt-2 text-[11.5px] text-ovs-crm-text-muted">
-                  {[campaign.audience?.name, campaign.template?.name].filter(Boolean).join(' · ') ||
-                    'No audience or template'}
-                </p>
+          <CrmSection
+            step={0}
+            className="lg:col-span-7"
+            icon={Send}
+            hue="#2F6BE4"
+            title="How far it got"
+            description={[campaign.audience?.name, campaign.template?.name].filter(Boolean).join(' · ') || 'No audience or template'}
+          >
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <p className="text-[48px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary sm:text-[56px]">
+                {metrics.total.toLocaleString('en-IN')}
+                <span className="ml-2 text-[17px] tracking-[-0.01em] text-ovs-crm-text-muted">addressed</span>
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
                 {campaign.status === 'scheduled' && campaign.scheduled_at && (
-                  <p className="mt-1 text-[12px] font-medium text-ovs-crm-text-secondary">
+                  <span className="text-[12.5px] font-semibold text-ovs-crm-text-secondary">
                     Goes out {new Date(campaign.scheduled_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
-                  </p>
+                  </span>
                 )}
+                <CrmStatusPill tone={CAMPAIGN_TONE[campaign.status] ?? 'neutral'}>
+                  {humanize(campaign.status)}
+                </CrmStatusPill>
               </div>
-              <CrmStatusPill tone={CAMPAIGN_TONE[campaign.status] ?? 'neutral'}>
-                {humanize(campaign.status)}
-              </CrmStatusPill>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-2">
               {progress.map((step) => (
-                <div key={step.label}>
-                  <div className="mb-1.5 flex items-baseline justify-between gap-4">
-                    <span className="flex items-center gap-2 text-[12px] font-medium text-ovs-crm-text-secondary">
-                      <span
-                        className="h-1.5 w-1.5 rounded-full"
-                        style={{ backgroundColor: step.hue }}
-                        aria-hidden="true"
-                      />
-                      {step.label}
-                      <span className="text-[11.5px] text-ovs-crm-text-muted">{step.caption}</span>
-                    </span>
-                    <span className="text-[13px] tabular-nums text-ovs-crm-text-primary">
-                      {step.count.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <CrmHairlineBar value={step.count} max={Math.max(metrics.total, 1)} color={step.hue} />
-                </div>
+                <CrmProgress
+                  key={step.label}
+                  label={step.label}
+                  hint={step.caption}
+                  value={step.count}
+                  display={step.count.toLocaleString('en-IN')}
+                  max={Math.max(metrics.total, 1)}
+                  hue={step.hue}
+                />
               ))}
             </div>
-          </CrmCard>
+          </CrmSection>
 
-          <div className="grid grid-cols-1 gap-4 lg:col-span-5">
-            <CrmCard step={1} className="flex flex-col items-center">
-              <div className="mb-4 w-full">
-                <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
-                  Delivery
-                </h2>
-                <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
-                  Of the messages WhatsApp accepted
-                </p>
-              </div>
+          <div className="grid grid-cols-1 content-start gap-4 lg:col-span-5">
+            <CrmSection step={1} title="Delivery" description="Of the messages WhatsApp accepted" icon={CheckCircle2} hue="#2A9DB0" bodyClassName="flex flex-col items-center gap-3">
               <CrmRing
                 value={metrics.delivered}
                 max={Math.max(metrics.sent, 1)}
-                color="#3E93A3"
-                label={`${Math.round(deliveryRate)}%`}
-                caption={`${metrics.delivered.toLocaleString('en-IN')} of ${metrics.sent.toLocaleString('en-IN')}`}
-                size={132}
+                color="#2A9DB0"
+                size={156}
+                thickness={12}
+                caption={
+                  <>
+                    <span className="text-[40px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">{Math.round(deliveryRate)}%</span>
+                    <span className="mt-1 text-[12px] text-ovs-crm-text-secondary">delivered</span>
+                  </>
+                }
               />
-            </CrmCard>
+              <p className="text-[12.5px] text-ovs-crm-text-secondary">
+                {metrics.delivered.toLocaleString('en-IN')} of {metrics.sent.toLocaleString('en-IN')}
+              </p>
+            </CrmSection>
 
             {/*
               * Failures and skips are separated from the funnel deliberately:
               * they are not a stage people pass through, they are messages
               * that never went. Mixing them into the ladder makes it lie.
               */}
-            <CrmSection step={2} title="Did not go out" description="And why">
+            <CrmSection step={2} title="Did not go out" description="And why" icon={XCircle} hue="#EF5B39">
               {metrics.failed + metrics.skipped === 0 ? (
-                <p className="py-6 text-center text-[13px] text-ovs-crm-text-muted">
-                  Nothing was skipped or rejected.
-                </p>
+                <CrmEmpty compact icon={CheckCircle2} hue="#1F9D66" title="All clear" description="Nothing was skipped or rejected." />
               ) : (
-                <div className="space-y-3.5">
+                <div className="space-y-2">
                   {problems.map((band) => (
-                    <div key={band.label}>
-                      <div className="mb-1.5 flex items-baseline justify-between gap-3">
-                        <span className="flex items-center gap-2 text-[12px] font-medium text-ovs-crm-text-secondary">
-                          {band.label}
-                          <span className="text-[11.5px] text-ovs-crm-text-muted">{band.caption}</span>
-                        </span>
-                        <span className="text-[13px] tabular-nums text-ovs-crm-text-primary">
-                          {band.count}
-                        </span>
-                      </div>
-                      <CrmHairlineBar
-                        value={band.count}
-                        max={Math.max(metrics.total, 1)}
-                        color={band.hue}
-                      />
-                    </div>
+                    <CrmProgress
+                      key={band.label}
+                      label={band.label}
+                      hint={band.caption}
+                      value={band.count}
+                      max={Math.max(metrics.total, 1)}
+                      hue={band.hue}
+                    />
                   ))}
                 </div>
               )}
@@ -620,8 +607,8 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
             * says there was a problem; "Not on WhatsApp ×9" says what to fix.
             */}
           {failureReasons.length > 0 && (
-            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[18px] bg-ovs-crm-danger-soft px-4 py-3">
-              <span className="mr-1 text-[12px] font-semibold text-ovs-crm-danger-text">Why messages failed</span>
+            <CrmPanel hue="#E5484D" className="mb-4" title="Why messages failed" description="Press a reason to see only those people.">
+              <div className="flex flex-wrap items-center gap-2">
               {failureReasons.map((item) => {
                 const on = reason === item.reason;
 
@@ -647,7 +634,8 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
                   </button>
                 );
               })}
-            </div>
+              </div>
+            </CrmPanel>
           )}
 
           <CrmTable
@@ -673,67 +661,48 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
       {/* ═══ Results ═════════════════════════════════════════════════════ */}
       {activeTab === 'results' && (
         <div className="space-y-4">
-          <CrmCard step={0}>
-            <div className="mb-6 flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                  Addressed
-                </p>
-                <CrmValue value={s.total.toLocaleString('en-IN')} size="hero" />
-                <p className="mt-2 text-[11.5px] text-ovs-crm-text-muted">
-                  Followed all the way from delivery to revenue
-                </p>
-              </div>
-              {s.leads > 0 && (
-                <div className="text-right">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Leads</p>
-                  <p className="text-[15px] font-semibold text-ovs-crm-text-primary">
-                    {s.leads}
-                    {s.won > 0 && <span className="ml-1.5 text-[11.5px] font-normal text-ovs-crm-accent-teal">{s.won} won</span>}
-                  </p>
-                </div>
-              )}
-            </div>
+          <CrmSection step={0} icon={Target} hue="#7C6FE0" title="From message to money" description="Followed all the way from delivery to revenue">
+            <p className="mb-4 text-[48px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary sm:text-[56px]">
+              {s.total.toLocaleString('en-IN')}
+              <span className="ml-2 text-[17px] tracking-[-0.01em] text-ovs-crm-text-muted">
+                addressed{s.leads > 0 ? ` · ${s.leads} lead${s.leads === 1 ? '' : 's'}` : ''}{s.won > 0 ? ` · ${s.won} won` : ''}
+              </span>
+            </p>
 
-            <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
               {chain.map((step) => (
-                <div key={step.label}>
-                  <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <span className="flex items-center gap-2 text-[12px] font-medium text-ovs-crm-text-secondary">
-                      <span
-                        className="h-1.5 w-1.5 rounded-full"
-                        style={{ backgroundColor: step.hue }}
-                        aria-hidden="true"
-                      />
-                      {step.label}
-                      <span className="text-[11.5px] text-ovs-crm-text-muted">
-                        {step.rate}% {step.of}
-                      </span>
-                    </span>
-                    <span className="text-[13px] tabular-nums text-ovs-crm-text-primary">
-                      {step.count.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <CrmHairlineBar value={step.count} max={chainMax} color={step.hue} />
-                </div>
+                <CrmProgress
+                  key={step.label}
+                  label={step.label}
+                  hint={`${step.rate}% ${step.of}`}
+                  value={step.count}
+                  display={step.count.toLocaleString('en-IN')}
+                  max={chainMax}
+                  hue={step.hue}
+                />
               ))}
             </div>
 
             {/* The end of the chain, in money: what the won deals this campaign produced are worth a year. */}
             {s.won > 0 && (
-              <div className="mt-5 flex items-center justify-between gap-4 rounded-[18px] bg-[#2FA96B]/10 px-4 py-3">
-                <p className="text-[12.5px] font-medium text-ovs-crm-text-secondary">
-                  Won deals, per year
-                </p>
-                <p className="text-[20px] font-semibold tabular-nums tracking-[-0.02em] text-[#1F7A4C]">
-                  {s.won_value > 0 ? inr(s.won_value, { compact: true }) : 'No value entered'}
-                </p>
-              </div>
+              <CrmNotice
+                tone="good"
+                icon={Wallet}
+                className="mt-4"
+                title="Won deals, per year"
+                actions={
+                  <p className="text-[28px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">
+                    {s.won_value > 0 ? inr(s.won_value, { compact: true }) : 'No value entered'}
+                  </p>
+                }
+              >
+                What the deals this campaign produced are worth.
+              </CrmNotice>
             )}
-          </CrmCard>
+          </CrmSection>
 
           {analytics.time_series.length > 1 && (
-            <CrmSection step={1} title="Day by day" description="How sending played out over time" icon={Target}>
+            <CrmSection step={1} title="Day by day" description="How sending played out over time" icon={Target} hue="#2F6BE4">
               <CrmTable
                 columns={[
                   { key: 'date', header: 'Date', primary: true, cell: (row) => row.date },

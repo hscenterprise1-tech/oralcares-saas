@@ -117,7 +117,7 @@ class DealsQueryService
                 ->whereNotNull('next_followup_at')
                 ->where('next_followup_at', '<', now()),
 
-            'stale' => $query->staleFor((int) config('crm.stale_lead_days', 14)),
+            'stale' => $query->staleFor($this->stalledThresholdDays()),
 
             'trial_active' => $query->whereHas('trials', fn (Builder $t) => $t->where('status', 'active')),
 
@@ -420,7 +420,7 @@ class DealsQueryService
 
     public function stalledThresholdDays(): int
     {
-        return (int) config('crm.stale_lead_days', 14);
+        return app(CrmSettingsService::class)->staleLeadDays();
     }
 
     /**

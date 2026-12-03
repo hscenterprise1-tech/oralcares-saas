@@ -438,7 +438,7 @@ export default function CreateDeal({
           </div>
 
           <CrmCard className="flex flex-wrap items-center gap-3 px-5 py-4 lg:hidden">
-            <p className={`min-w-0 flex-1 text-[12.5px] ${Object.keys(errors).length > 0 ? 'font-semibold text-red-600' : 'text-ovs-crm-text-muted'}`} role={Object.keys(errors).length > 0 ? 'alert' : undefined}>
+            <p className={`min-w-0 basis-full text-[12.5px] sm:flex-1 sm:basis-0 ${Object.keys(errors).length > 0 ? 'font-semibold text-red-600' : 'text-ovs-crm-text-muted'}`} role={Object.keys(errors).length > 0 ? 'alert' : undefined}>
               {Object.keys(errors).length > 0
                 ? `The deal was not saved: ${Object.values(errors).join(' ')}`
                 : complete

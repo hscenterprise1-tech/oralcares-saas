@@ -2,6 +2,7 @@ import React from 'react';
 import { Head } from '@inertiajs/react';
 import { CheckCircle2, FlaskConical, History, Rocket, Workflow } from 'lucide-react';
 import {
+  CrmEmpty,
   CrmPageHead,
   CrmCard,
   CrmCardIcon,
@@ -244,9 +245,7 @@ export default function AccountLifecycle({ lifecycle, can }: Props) {
           </div>
 
           {provisioning.length === 0 ? (
-            <p className="py-6 text-center text-[12.5px] text-ovs-crm-text-muted">
-              No provisioning run was recorded for this account.
-            </p>
+            <CrmEmpty compact title="No provisioning run was recorded for this account." />
           ) : (
             <ol className="space-y-3">
               {provisioning.map((run) => (
@@ -288,9 +287,7 @@ export default function AccountLifecycle({ lifecycle, can }: Props) {
           </div>
 
           {events.length === 0 ? (
-            <p className="py-6 text-center text-[12.5px] text-ovs-crm-text-muted">
-              Nothing has changed this account's entitlement yet.
-            </p>
+            <CrmEmpty compact title="Nothing has changed this account's entitlement yet." />
           ) : (
             <ol className="space-y-3">
               {events.map((event) => (

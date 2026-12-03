@@ -68,17 +68,8 @@ export interface CrmTableProps<T> {
   /** Row actions revealed on hover, rendered at the row's right edge. */
   rowActions?: (row: T) => React.ReactNode;
   /**
-   * How the table is drawn.
-   *
-   * The default is the reference language this system was built to: borderless
-   * rows floating on the tinted ground, separated by space rather than rules.
-   * It reads as a list of objects — and on a dense operational list of twenty
-   * rows it reads as text floating in whitespace, with no edge to the data, no
-   * contrast under the headers and nothing telling the eye where a row starts.
-   *
-   * The ruled variant is the same table inside a real surface: one container
-   * edge, a header band with its own ground, hairlines between rows. Opt-in,
-   * so the short object-like lists keep the softer voice.
+   * Kept so callers need no change. Every table now draws its rows as washed
+   * lines, which give a dense list its edges without ruling it.
    */
   variant?: 'pill' | 'ruled';
   /**
@@ -112,11 +103,9 @@ export function CrmTable<T>({
   onSelectionChange,
   rowActions,
   footer,
-  variant = 'pill',
   mobileCard,
   className,
 }: CrmTableProps<T>) {
-  const ruled = variant === 'ruled';
   const mobileColumns = columns.filter((column) => !column.hideOnMobile);
   const primaryColumn = columns.find((column) => column.primary) ?? columns[0];
   /* The unheaded column of buttons a few lists end with. */
@@ -149,44 +138,26 @@ export function CrmTable<T>({
     const state = isFiltered && emptyFiltered ? emptyFiltered : empty;
 
     return (
-      <div
-        className={cn(
-          ruled &&
-            'rounded-[18px] border border-ovs-crm-border bg-ovs-crm-surface px-4 shadow-ovs-crmCard',
-          className
-        )}
-      >
-        <CrmDataState
-          kind="empty"
-          icon={empty?.icon}
-          title={state?.title ?? 'Nothing to show'}
-          description={state?.description}
-          action={state?.action}
-        />
-      </div>
+      <CrmDataState
+        kind="empty"
+        icon={empty?.icon}
+        title={state?.title ?? 'Nothing to show'}
+        description={state?.description}
+        action={state?.action}
+        className={className}
+      />
     );
   }
 
   return (
-    <div
-      className={cn(
-        ruled &&
-          'overflow-hidden rounded-[18px] border border-ovs-crm-border bg-white/90 shadow-ovs-crmCard',
-        className
-      )}
-    >
+    <div className={className}>
       {/* Desktop */}
       <div className="hidden overflow-x-auto lg:block">
-        <table
-          className={cn(
-            'w-full min-w-full text-left',
-            ruled ? 'border-collapse' : 'border-separate border-spacing-y-1'
-          )}
-        >
+        <table className="w-full min-w-full border-separate border-spacing-y-1.5 text-left">
           <thead>
-            <tr className={cn(ruled && 'crm-table-head border-b border-ovs-crm-border')}>
+            <tr>
               {selectable && (
-                <th scope="col" className={cn('w-10 px-4', ruled ? 'py-3' : 'pb-2.5')}>
+                <th scope="col" className="w-10 px-4 pb-1">
                   <input
                     type="checkbox"
                     checked={allSelected}
@@ -210,10 +181,7 @@ export function CrmTable<T>({
                    */
                   style={column.width ? { width: column.width } : undefined}
                   className={cn(
-                    'px-4',
-                    ruled
-                      ? 'py-3 text-[11px] font-bold uppercase tracking-[0.06em]'
-                      : 'pb-2.5 text-[11.5px] font-semibold text-ovs-crm-text-secondary',
+                    'px-4 pb-1 text-[11px] font-bold uppercase tracking-[0.06em] text-ovs-crm-text-muted',
                     column.align === 'right' && 'text-right',
                     column.align === 'center' && 'text-center'
                   )}
@@ -223,7 +191,7 @@ export function CrmTable<T>({
               ))}
               {rowActions && (
                 /* Wide enough for three 32px buttons and their gaps, and fixed, so every row's actions end on the same edge. */
-                <th scope="col" className={cn('w-[136px] min-w-[136px] px-4', ruled ? 'py-3' : 'pb-2')} />
+                <th scope="col" className="w-[136px] min-w-[136px] px-4 pb-1" />
               )}
             </tr>
           </thead>
@@ -244,19 +212,11 @@ export function CrmTable<T>({
                     }
                     : undefined
                 }
-                className={cn(
-                  'group transition-colors',
-                  ruled && 'border-b border-ovs-crm-line last:border-0',
-                  onRowClick && 'cursor-pointer'
-                )}
+                className={cn('group transition-colors', onRowClick && 'cursor-pointer')}
               >
                 {selectable && (
                   <td
-                    className={cn(
-                      'px-4 py-3.5 align-middle transition-colors',
-                      ! ruled && 'rounded-l-[18px]',
-                      ! ruled && 'bg-white/90', onRowClick && 'crm-cell-hover'
-                    )}
+                    className={cn('crm-cell-lead rounded-l-[20px] px-4 py-3.5 align-middle transition-colors', onRowClick && 'crm-cell-hover')}
                     onClick={(event) => event.stopPropagation()}
                   >
                     <input
@@ -273,10 +233,10 @@ export function CrmTable<T>({
                     key={column.key}
                     className={cn(
                       'px-4 py-3.5 align-middle text-[13px] text-ovs-crm-text-primary transition-colors',
-                      ! ruled && 'bg-white/90', onRowClick && 'crm-cell-hover',
+                      index === 0 && ! selectable ? 'crm-cell-lead rounded-l-[20px]' : 'crm-cell',
+                      onRowClick && 'crm-cell-hover',
                       // Pill row: round the outer edges of first/last cell.
-                      ! ruled && index === 0 && ! selectable && 'rounded-l-[18px]',
-                      ! ruled && index === columns.length - 1 && ! rowActions && 'rounded-r-[18px]',
+                      index === columns.length - 1 && ! rowActions && 'rounded-r-[20px]',
                       column.align === 'right' && 'text-right',
                       column.align === 'center' && 'text-center',
                       column.className
@@ -287,11 +247,7 @@ export function CrmTable<T>({
                 ))}
                 {rowActions && (
                   <td
-                    className={cn(
-                      'px-4 py-3.5 text-right align-middle transition-colors',
-                      ! ruled && 'rounded-r-[18px]',
-                      ! ruled && 'bg-white/90', onRowClick && 'crm-cell-hover'
-                    )}
+                    className={cn('crm-cell rounded-r-[20px] px-4 py-3.5 text-right align-middle transition-colors', onRowClick && 'crm-cell-hover')}
                     onClick={(event) => event.stopPropagation()}
                   >
                     {/*
@@ -318,15 +274,14 @@ export function CrmTable<T>({
 
       {/* Mobile: stacked cards — a wide table scrolled sideways on a phone is
           technically responsive and practically unusable. */}
-      <ul className={cn('lg:hidden', ruled ? 'divide-y divide-ovs-crm-line' : 'space-y-2')}>
+      {/* One card to a row on a phone, two on a tablet, each pair the same height. */}
+      <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:hidden">
         {rows.map((row) => (
-          <li key={rowKey(row)}>
+          <li key={rowKey(row)} className="flex min-w-0">
             <div
               className={cn(
-                'relative px-3.5 py-3',
-                ruled ? 'bg-white/80' : 'rounded-[18px] bg-white/90',
-                onRowClick && ruled && 'crm-row-hover cursor-pointer',
-                onRowClick && ! ruled && 'crm-lift cursor-pointer hover:bg-white hover:shadow-ovs-crmCard'
+                'crm-row relative flex w-full min-w-0 flex-col rounded-[22px] px-3.5 py-3 shadow-ovs-crmCard',
+                onRowClick && 'crm-lift cursor-pointer hover:shadow-ovs-crmLift'
               )}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               role={onRowClick ? 'button' : undefined}
@@ -347,7 +302,7 @@ export function CrmTable<T>({
               <div className="mb-2 text-[13px] font-semibold text-ovs-crm-text-primary [&>*]:!max-w-none">
                 {primaryColumn?.cell(row)}
               </div>
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
                 {mobileColumns
                   .filter((column) => column.key !== primaryColumn?.key && ! isActionColumn(column))
                   .map((column) => (
@@ -368,7 +323,7 @@ export function CrmTable<T>({
               {mobileColumns.filter(isActionColumn).map((column) => (
                 <div
                   key={column.key}
-                  className={cn('mt-2 flex flex-wrap items-center border-t pt-2 [&>*]:!justify-start [&>*]:flex-wrap', ruled ? 'border-ovs-crm-line' : 'border-white/70')}
+                  className="mt-2 flex flex-wrap items-center border-t border-white/70 pt-2 [&>*]:!justify-start [&>*]:flex-wrap"
                   onClick={(event) => event.stopPropagation()}
                 >
                   {column.cell(row)}
@@ -377,10 +332,7 @@ export function CrmTable<T>({
               </>)}
               {rowActions && (
                 <div
-                  className={cn(
-                    'mt-2 flex flex-wrap items-center gap-1.5 border-t pt-2',
-                    ruled ? 'border-ovs-crm-line' : 'border-white/70'
-                  )}
+                  className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-white/70 pt-2.5"
                   onClick={(event) => event.stopPropagation()}
                 >
                   {rowActions(row)}
@@ -392,7 +344,7 @@ export function CrmTable<T>({
       </ul>
 
       {footer && (
-        <div className={cn('px-4', ruled ? 'border-t border-ovs-crm-line py-3' : 'pt-4')}>
+        <div className="px-4 pt-4">
           {footer}
         </div>
       )}

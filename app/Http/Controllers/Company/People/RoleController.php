@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers\Company\People;
 
-use App\ClinicRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\CompanyRoleService;
+use App\Support\Company\CompanyRoleCatalogue;
 use App\UserType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -27,13 +28,13 @@ use Spatie\Permission\Models\Role;
  * inventing the rule that decides whether `Organization Admin` may be stripped
  * of its permissions, and that decision is not this batch's to make.
  *
- * Assignment writes through Spatie's team scope. `config/permission.php` sets
- * `teams => true` with `team_foreign_key => branch_id`, so an assignment lands
- * in whichever team id is current — global request state that must be set
- * deliberately and put back, exactly as `CustomerProvisioningEngine` does.
+ * Assignment goes through `CompanyRoleService`, which writes in the company's
+ * own permission team so that what is given here applies on every page.
  */
 class RoleController extends Controller
 {
+    public function __construct(protected CompanyRoleService $companyRoles) {}
+
     /**
      * Permission names come in four conventions — `view-crm`, `crm.view`,
      * `view_crm` and `manage billing`. Grouping reads the subject out of each
@@ -56,43 +57,31 @@ class RoleController extends Controller
         return Str::headline($words[0] ?? 'other');
     }
 
-    /**
-     * Roles that belong to a customer clinic, not to this company.
-     *
-     * They live in the same table, so the list used to show a clinic's doctors
-     * and receptionists beside the sales and finance roles, and let this page
-     * hand one of them to a member of staff. The company portal manages its own
-     * people; a clinic manages its own.
-     *
-     * @return list<string>
-     */
-    protected function clinicRoleNames(): array
-    {
-        return [...array_map(fn (ClinicRole $role) => $role->value, ClinicRole::cases()), 'Organization Admin'];
-    }
-
     public function index(): Response
     {
         Gate::authorize('roles.manage');
 
-        $roles = Role::query()
-            ->whereNotIn('name', $this->clinicRoleNames())
-            ->withCount('permissions')
-            ->orderBy('name')
-            ->get()
+        $catalogue = CompanyRoleCatalogue::roles();
+        $order = array_flip(array_keys($catalogue));
+
+        $roles = $this->companyRoles->assignable()
+            ->load('permissions:id,name')
+            ->sortBy(fn (Role $role) => $order[$role->name] ?? count($order))
             ->map(fn (Role $role) => [
                 'id' => $role->id,
                 'name' => $role->name,
                 'guard_name' => $role->guard_name,
                 'permissions_count' => $role->permissions_count,
-                'users_count' => \DB::table(config('permission.table_names.model_has_roles'))
-                    ->where('role_id', $role->id)
-                    ->count(),
+                'users_count' => $this->companyRoles->holderIds($role)->count(),
                 /*
                  * The seeders call a null branch the template scope. Reported
                  * rather than acted on: nothing here edits a role.
                  */
                 'is_template' => $role->branch_id === null,
+                /* What somebody given this role finds when they sign in. */
+                'description' => $catalogue[$role->name]['description'] ?? null,
+                'home' => CompanyRoleCatalogue::homeLabel($catalogue[$role->name]['home'] ?? ''),
+                'areas' => CompanyRoleCatalogue::areasFor($role->permissions->pluck('name')->all()),
             ])
             ->values();
 
@@ -105,7 +94,7 @@ class RoleController extends Controller
     public function show(Role $role): Response
     {
         Gate::authorize('roles.manage');
-        abort_if(in_array($role->name, $this->clinicRoleNames(), true), 404);
+        abort_if($this->companyRoles->isClinicRole($role), 404);
 
         $granted = $role->permissions->pluck('name')->all();
 
@@ -125,10 +114,7 @@ class RoleController extends Controller
             ->values();
 
         $holders = User::query()
-            ->whereIn('id', \DB::table(config('permission.table_names.model_has_roles'))
-                ->where('role_id', $role->id)
-                ->where('model_type', User::class)
-                ->pluck('model_id'))
+            ->whereIn('id', $this->companyRoles->holderIds($role))
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'user_type'])
             ->map(fn (User $user) => [
@@ -164,7 +150,7 @@ class RoleController extends Controller
     public function assign(Request $request, Role $role)
     {
         Gate::authorize('roles.manage');
-        abort_if(in_array($role->name, $this->clinicRoleNames(), true), 404);
+        abort_if($this->companyRoles->isClinicRole($role), 404);
 
         $validated = $request->validate([
             'user_id' => ['required', 'exists:users,id'],
@@ -172,7 +158,7 @@ class RoleController extends Controller
 
         $user = User::findOrFail($validated['user_id']);
 
-        $this->withRoleTeam($role, fn () => $user->assignRole($role));
+        $this->companyRoles->assign($user, $role);
 
         return back()->with('success', "{$user->name} now holds {$role->name}.");
     }
@@ -180,7 +166,7 @@ class RoleController extends Controller
     public function revoke(Request $request, Role $role)
     {
         Gate::authorize('roles.manage');
-        abort_if(in_array($role->name, $this->clinicRoleNames(), true), 404);
+        abort_if($this->companyRoles->isClinicRole($role), 404);
 
         $validated = $request->validate([
             'user_id' => ['required', 'exists:users,id'],
@@ -188,29 +174,8 @@ class RoleController extends Controller
 
         $user = User::findOrFail($validated['user_id']);
 
-        $this->withRoleTeam($role, fn () => $user->removeRole($role));
+        $this->companyRoles->revoke($user, $role);
 
         return back()->with('success', "{$role->name} removed from {$user->name}.");
-    }
-
-    /**
-     * Run a role write inside the role's own team scope, and put the previous
-     * one back.
-     *
-     * The team id is global request state. Leaving it moved means every
-     * permission check afterwards looks in the wrong team and silently finds
-     * nothing — the failure `CustomerProvisioningEngine` documents at the one
-     * other place in this application that touches it.
-     */
-    protected function withRoleTeam(Role $role, callable $callback): void
-    {
-        $previous = getPermissionsTeamId();
-
-        try {
-            setPermissionsTeamId($role->branch_id);
-            $callback();
-        } finally {
-            setPermissionsTeamId($previous);
-        }
     }
 }

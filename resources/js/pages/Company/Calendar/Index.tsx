@@ -1,33 +1,49 @@
-import React, { useMemo, useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { CrmButton, CrmCard, CrmPageHead } from '@/pages/Company/design';
-import { CrmShell } from '@/pages/Company/design';
+import React, { useEffect, useState } from 'react';
+import { Deferred, Head, router, usePoll } from '@inertiajs/react';
+import { CompanyShell } from '@/pages/Company/design';
+import { cn } from '@/lib/utils';
+import {
+  GROUPS,
+  KINDS,
+  SURFACE,
+  addDays,
+  dayKey,
+  daysBetween,
+  formatDay,
+  groupByDay,
+  isToDo,
+  parseDay,
+  type CalendarEvent,
+  type Group,
+  type Kind,
+  type Outlook,
+  type View,
+} from './calendar';
+import { CalendarHeader } from './components/CalendarHeader';
+import { FilterPanel } from './components/FilterPanel';
+import { DayHighlights, HighlightsSkeleton, PeriodHighlights } from './components/Highlights';
+import { Timeline, WeekStrip } from './components/DayView';
+import { WeekView } from './components/WeekView';
+import { MonthView } from './components/MonthView';
+import { SidePanels, SideSkeleton } from './components/SidePanels';
+import { AddHolidayDialog, AddTaskDialog, EventDialog } from './components/Dialogs';
 
 /**
  * Company → Calendar
  *
- * Demos, tasks, follow-ups, trial endings and renewals on one calendar, as a
- * month, a week or a day. Read-only: every item links to the page that owns it.
+ * Everything with a date, for one person: work, sales dates, money, holidays and
+ * leave, as a day, a week or a month. The server decides what each person may
+ * see; this page only arranges and filters it.
  *
- * Dates are taken from the server's own timestamps rather than converted in the
- * browser, so an all-day renewal never slips a day for someone whose computer is
- * set to another time zone.
+ * Every view opens on the same three cards, then shows its own shape of time.
+ * Beside them sit "Needs you" and "Coming up", so nothing depends on the period
+ * somebody happens to be looking at.
  */
 
-type Kind = 'demo' | 'task' | 'follow_up' | 'trial' | 'renewal';
-type View = 'month' | 'week' | 'day';
+/** What changes when somebody adds or finishes something elsewhere. */
+const LIVE_PROPS = ['events', 'truncated', 'outlook'];
 
-interface CalendarEvent {
-  id: string;
-  kind: Kind;
-  title: string;
-  detail: string | null;
-  at: string;
-  all_day: boolean;
-  href: string;
-  done: boolean;
-}
+const REFRESH_EVERY = 60_000;
 
 interface Props {
   view: View;
@@ -37,219 +53,271 @@ interface Props {
   today: string;
   events: CalendarEvent[];
   truncated: boolean;
+  kinds: Kind[];
+  weeklyOff: number[];
+  me: number;
+  assignees: { id: number; name: string }[];
+  can: { addTask: boolean; addHoliday: boolean };
+  outlook?: Outlook;
 }
 
-const KINDS: Record<Kind, { label: string; hue: string }> = {
-  demo: { label: 'Demos', hue: '#7C6FE0' },
-  task: { label: 'Tasks', hue: '#2AA79B' },
-  follow_up: { label: 'Follow-ups', hue: '#F59245' },
-  trial: { label: 'Trials ending', hue: '#E0B21E' },
-  renewal: { label: 'Renewals', hue: '#2F6BE4' },
-};
+const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-const parseDay = (value: string) => {
-  const [y, m, d] = value.slice(0, 10).split('-').map(Number);
-  return new Date(y, m - 1, d);
-};
+/** Seven days to a bar, in the order the month grid shows them. */
+const weeksOf = (days: string[]) => Array.from({ length: Math.ceil(days.length / 7) }, (_, index) => days.slice(index * 7, index * 7 + 7));
 
-const dayKey = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-
-const addDays = (date: Date, days: number) => {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-};
-
-const timeOf = (event: CalendarEvent) => (event.all_day ? 'All day' : event.at.slice(11, 16));
-
-const longDay = (key: string) =>
-  parseDay(key).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-
-function EventChip({ event, compact = false }: { event: CalendarEvent; compact?: boolean }) {
-  const { hue } = KINDS[event.kind];
-
-  return (
-    <Link
-      href={event.href}
-      title={`${timeOf(event)} · ${event.title}${event.detail ? ` · ${event.detail}` : ''}`}
-      className={`flex min-w-0 items-center gap-1.5 rounded-[10px] px-1.5 py-1 text-left hover:bg-ovs-crm-surface-inset ${event.done ? 'opacity-55' : ''}`}
-    >
-      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: hue }} aria-hidden />
-      {! compact && <span className="w-12 shrink-0 text-[11px] tabular-nums text-ovs-crm-text-muted">{timeOf(event)}</span>}
-      <span className={`min-w-0 truncate text-[12px] text-ovs-crm-text-primary ${event.done ? 'line-through' : ''}`}>{event.title}</span>
-    </Link>
-  );
-}
-
-export default function CalendarIndex({ view, date, from, to, today, events, truncated }: Props) {
+export default function CalendarIndex({ view, date, from, to, today, events, truncated, kinds, weeklyOff, me, assignees, can, outlook }: Props) {
   const [hidden, setHidden] = useState<Set<Kind>>(new Set());
+  const [search, setSearch] = useState('');
+  const [person, setPerson] = useState('all');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [opened, setOpened] = useState<CalendarEvent | null>(null);
+  const [adding, setAdding] = useState<{ what: 'task' | 'holiday'; day: string } | null>(null);
 
-  const visible = useMemo(() => events.filter((event) => ! hidden.has(event.kind)), [events, hidden]);
+  /* Whatever anyone adds appears by itself: each minute, and as soon as this window is looked at again. */
+  usePoll(REFRESH_EVERY, { only: LIVE_PROPS });
 
-  const byDay = useMemo(() => {
-    const map = new Map<string, CalendarEvent[]>();
-    for (const event of visible) {
-      const key = event.at.slice(0, 10);
-      map.set(key, [...(map.get(key) ?? []), event]);
-    }
-    return map;
-  }, [visible]);
+  useEffect(() => {
+    const refresh = () => router.reload({ only: LIVE_PROPS });
+    window.addEventListener('focus', refresh);
 
-  const go = (nextDate: string, nextView: View = view) =>
-    router.get(route('company.calendar'), { view: nextView, date: nextDate }, { preserveState: true, preserveScroll: true, replace: true });
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
 
-  const anchor = parseDay(date);
+  const month = date.slice(0, 7);
+  const days = daysBetween(from, to);
+  const periodDays = view === 'month' ? days.filter((day) => day.slice(0, 7) === month) : view === 'week' ? days : [date];
 
-  const step = (direction: 1 | -1) => {
-    if (view === 'day') return go(dayKey(addDays(anchor, direction)));
-    if (view === 'week') return go(dayKey(addDays(anchor, 7 * direction)));
-    return go(dayKey(new Date(anchor.getFullYear(), anchor.getMonth() + direction, 1)));
+  const needle = search.trim().toLowerCase();
+  const filtered = hidden.size > 0 || needle !== '' || person !== 'all';
+
+  const matches = (event: CalendarEvent) => {
+    if (hidden.has(event.kind)) return false;
+    /* A holiday is everyone's, whoever's calendar is being read. */
+    if (person !== 'all' && event.kind !== 'holiday' && String(event.owner?.id ?? '') !== person) return false;
+
+    return needle === '' || [event.title, event.notes, event.owner?.name, ...event.facts].some((text) => text?.toLowerCase().includes(needle));
   };
 
-  const title =
-    view === 'month'
-      ? anchor.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
+  const byDay = groupByDay(events.filter(matches));
+  const inPeriod = events.filter((event) => periodDays.includes(event.at.slice(0, 10)));
+  const shown = periodDays.flatMap((day) => byDay.get(day) ?? []);
+  const toDo = shown.filter(isToDo);
+
+  /* The day written out under the month: the one pressed, else today, else the first with anything on it. */
+  const monthDay =
+    picked && periodDays.includes(picked)
+      ? picked
+      : periodDays.includes(today)
+        ? today
+        : (periodDays.find((day) => (byDay.get(day) ?? []).length > 0) ?? periodDays[0]);
+
+  const onDay = (day: string) => (byDay.get(day) ?? []).length;
+  const bars = view === 'month' ? weeksOf(days).map((week) => week.filter((day) => periodDays.includes(day)).reduce((sum, day) => sum + onDay(day), 0)) : periodDays.map(onDay);
+  const peak = Math.max(0, ...bars);
+  const busiest =
+    peak === 0
+      ? null
+      : view === 'month'
+        ? `in week ${bars.indexOf(peak) + 1} · ${peak}`
+        : `on ${formatDay(periodDays[bars.indexOf(peak)], { weekday: 'long' })} · ${peak}`;
+
+  const summary =
+    view === 'day'
+      ? `${formatDay(date, { weekday: 'long', day: 'numeric' })}${date === today ? ' · today' : ''} · ${
+          toDo.length === 0 ? 'nothing to do' : `${plural(toDo.length, 'thing')} to do, ${toDo.filter((event) => event.done).length} already done`
+        }`
       : view === 'week'
-        ? `${parseDay(from).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} – ${parseDay(to).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
-        : longDay(date);
+        ? `${formatDay(from, { day: 'numeric', month: 'short' })} – ${formatDay(to, { day: 'numeric', month: 'short' })} · ${plural(shown.length, 'entry', 'entries')}`
+        : `${plural(shown.length, 'entry', 'entries')} this month`;
 
-  const days: string[] = [];
-  for (let cursor = parseDay(from); dayKey(cursor) <= to.slice(0, 10); cursor = addDays(cursor, 1)) days.push(dayKey(cursor));
+  const people = Array.from(
+    new Map([...events, ...(outlook?.overdue ?? []), ...(outlook?.upcoming ?? [])].flatMap((event) => (event.owner ? [[event.owner.id, event.owner.name] as const] : []))),
+  )
+    .filter(([id]) => id !== me)
+    .sort((a, b) => a[1].localeCompare(b[1]));
 
-  const toggle = (kind: Kind) =>
+  /* A dialog follows the live entry, so it updates after "Mark done". */
+  const dialogEvent = opened ? (events.find((event) => event.id === opened.id) ?? opened) : null;
+
+  const go = (nextDate: string, nextView: View) =>
+    router.get(route('company.calendar'), { view: nextView, date: nextDate }, { preserveState: true, preserveScroll: true, replace: true });
+
+  const step = (direction: 1 | -1) => {
+    const anchor = parseDay(date);
+
+    if (view === 'day') return go(dayKey(addDays(anchor, direction)), view);
+    if (view === 'week') return go(dayKey(addDays(anchor, 7 * direction)), view);
+    return go(dayKey(new Date(anchor.getFullYear(), anchor.getMonth() + direction, 1)), view);
+  };
+
+  /* "Today" always means today; the other two keep the date being looked at. */
+  const changeView = (next: View) => go(next === 'day' ? today : date, next);
+
+  /* A faded day belongs to the next or last month, so pressing it turns the page. */
+  const selectInMonth = (day: string) => {
+    setPicked(day);
+    if (day.slice(0, 7) !== month) go(day, 'month');
+  };
+
+  const toggle = (...wanted: Kind[]) =>
     setHidden((current) => {
       const next = new Set(current);
-      if (next.has(kind)) next.delete(kind);
-      else next.add(kind);
+      const showing = wanted.some((kind) => !next.has(kind));
+
+      for (const kind of wanted) {
+        if (showing) next.add(kind);
+        else next.delete(kind);
+      }
+
       return next;
     });
 
-  const agenda = (keys: string[]) => {
-    const withEvents = keys.filter((key) => (byDay.get(key) ?? []).length > 0);
-
-    if (withEvents.length === 0) {
-      return <p className="py-12 text-center text-[13px] text-ovs-crm-text-muted">Nothing scheduled in this period.</p>;
-    }
-
-    return (
-      <div className="space-y-4">
-        {withEvents.map((key) => (
-          <div key={key}>
-            <p className={`mb-1 text-[12px] font-semibold ${key === today ? 'text-ovs-crm-text-primary' : 'text-ovs-crm-text-secondary'}`}>
-              {longDay(key)}{key === today && ' · today'}
-            </p>
-            <div className="space-y-0.5">
-              {(byDay.get(key) ?? []).map((event) => <EventChip key={event.id} event={event} />)}
-            </div>
-          </div>
-        ))}
-      </div>
-    );
+  const clearFilters = () => {
+    setHidden(new Set());
+    setSearch('');
+    setPerson('all');
   };
 
+  /* A new entry starts on the day being looked at. */
+  const chosen = view === 'day' ? date : view === 'month' ? monthDay : periodDays.includes(today) ? today : date;
+  const addTaskOn = can.addTask ? (day: string) => setAdding({ what: 'task', day }) : undefined;
+  const addTask = addTaskOn ? () => addTaskOn(chosen) : undefined;
+  const addHoliday = can.addHoliday ? () => setAdding({ what: 'holiday', day: chosen }) : undefined;
+
+  /* The key to the colours, and the quickest way to put one family away. */
+  const legend = (
+    <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 px-1 sm:px-0" role="group" aria-label="Show or hide">
+      {(Object.keys(GROUPS) as Group[]).map((group) => {
+        const members = kinds.filter((kind) => KINDS[kind].group === group);
+        const on = members.some((kind) => !hidden.has(kind));
+
+        if (members.length === 0) return null;
+
+        return (
+          <button
+            key={group}
+            type="button"
+            aria-pressed={on}
+            onClick={() => toggle(...members)}
+            className={cn('flex items-center gap-1.5 rounded-full py-1 text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30', on ? 'text-ovs-crm-text-secondary' : 'text-ovs-crm-text-muted line-through')}
+          >
+            <span className="h-[9px] w-[9px] rounded-full" style={{ backgroundColor: on ? GROUPS[group].dot : '#C9CED8' }} aria-hidden="true" />
+            {GROUPS[group].label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const card = cn(SURFACE, 'min-w-0 p-3 sm:p-5');
+
   return (
-    <CrmShell title="Calendar">
+    <CompanyShell title="Calendar" rail={[]}>
       <Head title="Calendar — OralCares" />
 
-      <CrmPageHead
-        eyebrow="CRM"
-        title="Calendar"
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex overflow-hidden rounded-full border border-ovs-crm-border" role="group" aria-label="View">
-              {(['month', 'week', 'day'] as View[]).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => go(date, option)}
-                  aria-pressed={view === option}
-                  className={`px-3.5 py-1.5 text-[12px] font-medium capitalize ${view === option ? 'bg-ovs-crm-ink text-white' : 'bg-white text-ovs-crm-text-secondary hover:bg-ovs-crm-surface-inset'}`}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-            <CrmButton size="sm" tone="secondary" onClick={() => go(today)}>Today</CrmButton>
-          </div>
-        }
-      />
+      <div className="mx-auto max-w-[1360px]">
+        <CalendarHeader
+          date={date}
+          view={view}
+          summary={summary}
+          search={search}
+          filterOpen={filterOpen}
+          filtered={filtered}
+          onSearch={setSearch}
+          onToggleFilter={() => setFilterOpen((current) => !current)}
+          onView={changeView}
+          onStep={step}
+          onAddTask={addTask}
+          onAddHoliday={addHoliday}
+        />
 
-      <CrmCard className="p-5">
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <button type="button" aria-label="Previous" onClick={() => step(-1)} className="flex h-8 w-8 items-center justify-center rounded-full border border-ovs-crm-border hover:bg-ovs-crm-surface-inset">
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button type="button" aria-label="Next" onClick={() => step(1)} className="flex h-8 w-8 items-center justify-center rounded-full border border-ovs-crm-border hover:bg-ovs-crm-surface-inset">
-            <ChevronRight className="h-4 w-4" />
-          </button>
-          <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">{title}</h2>
+        {filterOpen && (
+          <FilterPanel
+            kinds={kinds}
+            hidden={hidden}
+            inPeriod={inPeriod}
+            people={people}
+            me={me}
+            person={person}
+            filtered={filtered}
+            onPerson={setPerson}
+            onToggle={(kind) => toggle(kind)}
+            onClear={clearFilters}
+          />
+        )}
 
-          <div className="ml-auto flex flex-wrap gap-1.5">
-            {(Object.keys(KINDS) as Kind[]).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => toggle(kind)}
-                aria-pressed={! hidden.has(kind)}
-                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] ${hidden.has(kind) ? 'border-ovs-crm-border text-ovs-crm-text-muted' : 'border-ovs-crm-border-strong text-ovs-crm-text-primary'}`}
-              >
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: hidden.has(kind) ? '#C9CED8' : KINDS[kind].hue }} aria-hidden />
-                {KINDS[kind].label}
-              </button>
-            ))}
-          </div>
-        </div>
+        {view === 'day' ? (
+          <>
+            <Deferred data="outlook" fallback={<HighlightsSkeleton />}>
+              {outlook ? (
+                <DayHighlights
+                  outlook={outlook}
+                  date={date}
+                  today={today}
+                  entries={byDay.get(date) ?? []}
+                  onOpen={setOpened}
+                  onShowDay={() => document.getElementById('calendar-day')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  onShowOverdue={() => document.getElementById('calendar-overdue')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  onAddTask={addTask}
+                />
+              ) : (
+                <HighlightsSkeleton />
+              )}
+            </Deferred>
+            <WeekStrip days={days} byDay={byDay} selected={date} weeklyOff={weeklyOff} onSelect={(day) => go(day, 'day')} />
+          </>
+        ) : (
+          <PeriodHighlights period={view} entries={shown} bars={bars} busiest={busiest} onAddTask={addTask} />
+        )}
 
         {truncated && (
-          <p className="mb-3 text-[12px] text-ovs-crm-text-muted">
-            This period has more items than can be shown. Narrow it to a week or a day to see everything.
+          <p className="mb-3 text-[12px] text-ovs-crm-text-secondary">
+            This period has more entries than can be shown. Narrow it to a week or a day to see everything.
           </p>
         )}
 
-        {view === 'month' && (
-          <>
-            <div className="hidden md:block">
-              <div className="grid grid-cols-7 border-b border-ovs-crm-border pb-1.5 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-ovs-crm-text-muted">
-                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name) => <div key={name}>{name}</div>)}
+        <div className="grid grid-cols-1 items-start gap-3.5 min-[1080px]:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-3.5">
+            {view === 'day' && (
+              <div className={card}>
+                <Timeline day={date} today={today} events={byDay.get(date) ?? []} weeklyOff={weeklyOff} filtered={filtered} onOpen={setOpened} onAddTask={addTask} />
+                {legend}
               </div>
-              <div className="grid grid-cols-7">
-                {days.map((key) => {
-                  const dayEvents = byDay.get(key) ?? [];
-                  const outside = key.slice(0, 7) !== date.slice(0, 7);
+            )}
 
-                  return (
-                    <div key={key} className={`min-h-[104px] border-b border-r border-ovs-crm-border p-1.5 ${outside ? 'bg-ovs-crm-surface-inset/50' : ''}`}>
-                      <button
-                        type="button"
-                        onClick={() => go(key, 'day')}
-                        className={`mb-1 flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12px] tabular-nums ${key === today ? 'bg-ovs-crm-ink font-semibold text-white' : outside ? 'text-ovs-crm-text-muted' : 'text-ovs-crm-text-primary'}`}
-                        aria-label={`Open ${longDay(key)}`}
-                      >
-                        {parseDay(key).getDate()}
-                      </button>
-                      <div className="space-y-0.5">
-                        {dayEvents.slice(0, 3).map((event) => <EventChip key={event.id} event={event} compact />)}
-                        {dayEvents.length > 3 && (
-                          <button type="button" onClick={() => go(key, 'day')} className="px-1.5 text-[11px] text-ovs-crm-text-muted hover:underline">
-                            +{dayEvents.length - 3} more
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+            {view === 'week' && (
+              <div className={card}>
+                <WeekView days={days} byDay={byDay} today={today} weeklyOff={weeklyOff} onSelect={(day) => go(day, 'day')} onOpen={setOpened} onAddTask={addTaskOn} />
+                {legend}
               </div>
-            </div>
+            )}
 
-            {/* Below tablet width a seven-column grid is unreadable; the agenda is the same data. */}
-            <div className="md:hidden">{agenda(days.filter((key) => key.slice(0, 7) === date.slice(0, 7)))}</div>
-          </>
-        )}
+            {view === 'month' && (
+              <>
+                <div className={card}>
+                  <MonthView days={days} month={month} byDay={byDay} today={today} selected={monthDay} weeklyOff={weeklyOff} onSelect={selectInMonth} onOpen={setOpened} />
+                  {legend}
+                </div>
+                <div className={card}>
+                  <Timeline day={monthDay} today={today} events={byDay.get(monthDay) ?? []} weeklyOff={weeklyOff} filtered={filtered} onOpen={setOpened} onAddTask={addTaskOn ? () => addTaskOn(monthDay) : undefined} />
+                </div>
+              </>
+            )}
+          </div>
 
-        {view === 'week' && agenda(days)}
-        {view === 'day' && agenda([date.slice(0, 10)])}
-      </CrmCard>
-    </CrmShell>
+          <aside className="grid min-w-0 grid-cols-1 items-start gap-3.5 sm:grid-cols-2 sm:items-stretch min-[1080px]:grid-cols-1 min-[1080px]:items-start" aria-label="Overdue and coming up">
+            <Deferred data="outlook" fallback={<SideSkeleton />}>
+              {outlook ? <SidePanels outlook={outlook} today={today} matches={matches} filtered={filtered} onOpen={setOpened} /> : <SideSkeleton />}
+            </Deferred>
+          </aside>
+        </div>
+      </div>
+
+      <EventDialog event={dialogEvent} today={today} onClose={() => setOpened(null)} />
+      {adding?.what === 'task' && <AddTaskDialog day={adding.day} me={me} assignees={assignees} onClose={() => setAdding(null)} />}
+      {adding?.what === 'holiday' && <AddHolidayDialog day={adding.day} onClose={() => setAdding(null)} />}
+    </CompanyShell>
   );
 }

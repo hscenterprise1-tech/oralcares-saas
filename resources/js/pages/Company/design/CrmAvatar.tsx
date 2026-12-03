@@ -89,7 +89,7 @@ export function CrmAvatar({ name, size = 'md', ring = false, status = 'none', cl
           SIZES[size],
           ring && 'ring-2 ring-white'
         )}
-        style={{ backgroundColor: toneHex(tone) }}
+        style={{ background: `linear-gradient(145deg, ${toneHex(tone)}, color-mix(in srgb, ${toneHex(tone)} 64%, #17123F))` }}
         title={name}
         aria-label={name}
       >

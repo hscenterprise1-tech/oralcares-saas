@@ -1,104 +1,63 @@
 import React, { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import {
-  Users,
-  UserCheck,
-  Building2,
-  Search,
-  Plus,
-} from 'lucide-react';
+import { Building2, Mail, Plus, UserCheck, UserPlus, Users } from 'lucide-react';
 import { PeopleShell } from './components/PeopleShell';
 import {
+  CrmAvatar,
+  CrmButton,
+  CrmCard,
+  CrmEmpty,
+  CrmFilterBar,
   CrmPageHead,
   CrmPageStat,
-  CrmSection,
-  CrmFilterBar,
-  CrmInput,
-  CrmSelect,
-  CrmButton,
-  CrmModal,
   CrmStatusPill,
-  CrmAvatar,
-  CrmDatePicker,
 } from '@/pages/Company/design';
+import { employeeDate, employmentStatus } from './employeeStatus';
 
 interface Employee {
   id: number;
   employee_code: string;
-  designation: string;
+  designation: string | null;
   employment_status: string;
-  joining_date: string;
-  user?: { id: number; name: string; email: string };
-  department?: { id: number; name: string; code: string };
-  team?: { id: number; name: string; code: string };
-  manager?: { user?: { name: string } };
-}
-
-interface Department {
-  id: number;
-  name: string;
-  code: string;
+  joining_date: string | null;
+  user?: { id: number; name: string; email: string } | null;
+  department?: { id: number; name: string } | null;
+  team?: { id: number; name: string } | null;
 }
 
 interface Props {
-  employees: Employee[] | { data: Employee[] };
-  departments?: Department[];
+  employees: Employee[];
+  departments?: Array<{ id: number; name: string }>;
   kpi?: {
     total_employees: number;
     active_employees: number;
-    managers_count: number;
+    waiting_employees?: number;
   };
-  filters?: { search?: string; employment_status?: string };
+  filters?: { search?: string; employment_status?: string; department_id?: string };
+  can?: { manage?: boolean };
 }
 
 const STATUS_FILTERS = [
-  { key: 'all', label: 'All' },
+  { key: 'all', label: 'Everyone' },
   { key: 'active', label: 'Active' },
-  { key: 'probation', label: 'Probation' },
-  { key: 'inactive', label: 'Inactive' },
-] as const;
+  { key: 'invited', label: 'Invited' },
+  { key: 'pending_invitation', label: 'Not invited' },
+  { key: 'suspended', label: 'Suspended' },
+  { key: 'resigned', label: 'Resigned' },
+];
 
-const shortDate = (iso: string | null | undefined) => {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
-};
-
-export default function EmployeesWorkspace({
-  employees,
-  departments = [],
-  kpi,
-  filters = {},
-}: Props) {
-  const employeeList = Array.isArray(employees) ? employees : employees?.data || [];
-
+export default function EmployeesWorkspace({ employees = [], departments = [], kpi, filters = {}, can }: Props) {
   const [search, setSearch] = useState(filters.search || '');
-  const [statusFilter, setStatusFilter] = useState(filters.employment_status || 'all');
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-
-  // Form State
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [employeeCode, setEmployeeCode] = useState(`EMP-${Math.floor(1000 + Math.random() * 9000)}`);
-  const [designation, setDesignation] = useState('');
-  const [departmentId, setDepartmentId] = useState<number>(departments[0]?.id ?? 0);
-  const [formErrors, setFormErrors] = useState<string[]>([]);
-  const [employmentStatus, setEmploymentStatus] = useState('active');
-  const [joiningDate, setJoiningDate] = useState(new Date().toISOString().split('T')[0]);
+  const filtered = Boolean(filters.search || filters.employment_status || filters.department_id);
 
   const apply = (changes: Record<string, string | undefined>) => {
-    const next: Record<string, string | undefined> = { ...filters, ...changes };
-    for (const key of Object.keys(next)) {
-      if (!next[key] || next[key] === 'all') delete next[key];
+    const next: Record<string, string> = {};
+
+    for (const [key, value] of Object.entries({ ...filters, ...changes })) {
+      if (value && value !== 'all') next[key] = String(value);
     }
-    router.get('/company/people/employees', next as any, {
-      preserveState: true,
-      preserveScroll: true,
-      replace: true,
-    });
+
+    router.get('/company/people/employees', next, { preserveState: true, preserveScroll: true, replace: true });
   };
 
   const searchTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -107,283 +66,105 @@ export default function EmployeesWorkspace({
     clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => apply({ search: value }), 300);
   };
-  React.useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('create') === '1') {
-      setShowAddModal(true);
-      /* After Inertia has written its own history entry, or it puts the parameter straight back. */
-      window.setTimeout(() => window.history.replaceState(window.history.state, '', window.location.pathname), 300);
-    }
-  }, []);
 
   React.useEffect(() => () => clearTimeout(searchTimer.current), []);
-
-  const submitAddEmployee = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setFormErrors([]);
-    router.post(
-      '/company/people/employees',
-      {
-        name,
-        email,
-        employee_code: employeeCode,
-        designation,
-        department_id: departmentId,
-        employment_status: employmentStatus,
-        joining_date: joiningDate,
-      },
-      {
-        preserveScroll: true,
-        onSuccess: () => {
-          setShowAddModal(false);
-          setSubmitting(false);
-          setName('');
-          setEmail('');
-          setDesignation('');
-          setEmployeeCode(`EMP-${Math.floor(1000 + Math.random() * 9000)}`);
-        },
-        onError: (errors) => {
-          setFormErrors(Object.values(errors));
-          setSubmitting(false);
-        },
-      }
-    );
-  };
 
   return (
     <PeopleShell title="Employees">
       <CrmPageHead
         eyebrow="People"
         title="Employees"
+        description="Everybody who works for the company. Open a person to see or change their record."
         actions={
-          <CrmButton tone="primary" onClick={() => setShowAddModal(true)}>
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            Add employee
-          </CrmButton>
+          can?.manage ? (
+            <CrmButton tone="primary" icon={Plus} href="/company/people/employees/create">
+              Add employee
+            </CrmButton>
+          ) : undefined
         }
         stats={
           <>
-            <CrmPageStat
-              icon={Users}
-              value={kpi?.total_employees ?? employeeList.length}
-              caption="Total workforce"
-            />
-            <CrmPageStat
-              icon={UserCheck}
-              value={kpi?.active_employees ?? employeeList.filter((e) => e.employment_status === 'active').length}
-              chip="Active"
-              chipHue="#2FA96B"
-              caption="Active staff"
-            />
-            <CrmPageStat
-              icon={Building2}
-              value={departments.length}
-              caption="Departments"
-            />
+            <CrmPageStat icon={Users} value={kpi?.total_employees ?? employees.length} caption="People on record" />
+            <CrmPageStat icon={UserCheck} value={kpi?.active_employees ?? 0} caption="Active" hue="#1F9D66" />
+            <CrmPageStat icon={UserPlus} value={kpi?.waiting_employees ?? 0} caption="Waiting to join" hue="#E8912D" />
           </>
         }
       />
 
-      <CrmSection
-        title="Staff directory"
-        description={`${employeeList.length} member${employeeList.length === 1 ? '' : 's'}`}
-        actions={
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ovs-crm-text-muted"
-              aria-hidden="true"
-            />
-            <CrmInput
-              type="search"
-              value={search}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search by name, email or code"
-              aria-label="Search employees"
-              className="w-full pl-9 sm:w-64"
-            />
-          </div>
-        }
-      >
-        <CrmFilterBar
-          className="mb-4"
-          segments={STATUS_FILTERS.map((s) => ({
-            key: s.key,
-            label: s.label,
-          }))}
-          segmentValue={filters.employment_status || 'all'}
-          onSegmentChange={(key) => {
-            setStatusFilter(key);
-            apply({ employment_status: key });
-          }}
-          inlineSegments
-        />
+      <CrmFilterBar
+        className="mb-3.5"
+        searchValue={search}
+        onSearchChange={onSearchChange}
+        searchPlaceholder="Name, email or code"
+        segments={STATUS_FILTERS}
+        segmentValue={filters.employment_status || 'all'}
+        onSegmentChange={(key) => apply({ employment_status: key })}
+        filters={[
+          {
+            key: 'department_id',
+            label: 'Department',
+            value: filters.department_id ? String(filters.department_id) : 'all',
+            options: [{ value: 'all', label: 'All departments' }, ...departments.map((item) => ({ value: String(item.id), label: item.name }))],
+          },
+        ]}
+        onFilterChange={(key, value) => apply({ [key]: value })}
+        onClearAll={() => {
+          setSearch('');
+          router.get('/company/people/employees', {}, { preserveState: true, preserveScroll: true, replace: true });
+        }}
+        resultCount={employees.length}
+        resultNoun="employee"
+      />
 
-        {employeeList.length === 0 ? (
-          <div className="py-16 text-center">
-            <p className="text-[13px] text-ovs-crm-text-muted">
-              {search || filters.employment_status
-                ? 'No employees match your search criteria.'
-                : 'No employees found in the directory. Use "Add employee" to onboard staff.'}
-            </p>
-          </div>
-        ) : (
-          <div className="-mx-2.5">
-            {employeeList.map((emp) => (
-              <div
-                key={emp.id}
-                className="group flex cursor-default items-center gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors hover:bg-ovs-crm-surface-inset"
-              >
-                {/* Avatar */}
-                <CrmAvatar name={emp.user?.name || 'Staff'} size="md" />
+      {employees.length === 0 ? (
+        <CrmCard plain className="!p-3">
+          <CrmEmpty
+            icon={Users}
+            title={filtered ? 'Nobody matches' : 'Nobody here yet'}
+            description={filtered ? 'Try another name, status or department.' : 'Add the first member of staff to give them a way in.'}
+            action={! filtered && can?.manage ? <CrmButton tone="primary" icon={Plus} href="/company/people/employees/create">Add employee</CrmButton> : undefined}
+          />
+        </CrmCard>
+      ) : (
+        <ul className="grid auto-rows-fr grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          {employees.map((employee) => {
+            const status = employmentStatus(employee.employment_status);
+            const name = employee.user?.name || 'Unnamed employee';
 
-                {/* Name & Designation */}
-                <div className="min-w-0 flex-[1.5]">
-                  <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">
-                    {emp.user?.name || 'Unnamed Employee'}
-                  </p>
-                  <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
-                    {emp.designation} {emp.department ? `• ${emp.department.name}` : ''}
-                  </p>
-                </div>
+            return (
+              <li key={employee.id} className="flex min-w-0">
+                <Link
+                  href={`/company/people/employees/${employee.id}`}
+                  className="crm-lift flex w-full min-w-0 flex-col gap-3 rounded-[24px] bg-white p-4 shadow-ovs-crmPanel focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ovs-crm-ink/20"
+                >
+                  <span className="flex items-start gap-3">
+                    <CrmAvatar name={name} size="lg" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-semibold text-ovs-crm-text-primary">{name}</span>
+                      <span className="block truncate text-[12.5px] text-ovs-crm-text-secondary">{employee.designation || 'No designation'}</span>
+                    </span>
+                    <CrmStatusPill tone={status.tone}>{status.label}</CrmStatusPill>
+                  </span>
 
-                {/* Code */}
-                <div className="hidden min-w-0 w-28 shrink-0 font-mono text-[12px] text-ovs-crm-text-secondary sm:block">
-                  {emp.employee_code}
-                </div>
+                  <span className="flex items-center gap-2 text-[12px] text-ovs-crm-text-secondary">
+                    <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{[employee.department?.name, employee.team?.name].filter(Boolean).join(' · ') || 'No department'}</span>
+                  </span>
+                  <span className="flex items-center gap-2 text-[12px] text-ovs-crm-text-secondary">
+                    <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{employee.user?.email ?? 'No email'}</span>
+                  </span>
 
-                {/* Email */}
-                <div className="hidden min-w-0 flex-1 truncate text-[12px] text-ovs-crm-text-secondary lg:block">
-                  {emp.user?.email || '—'}
-                </div>
-
-                {/* Joining date */}
-                <span className="hidden w-24 shrink-0 text-right text-[11.5px] tabular-nums text-ovs-crm-text-muted md:block">
-                  {shortDate(emp.joining_date)}
-                </span>
-
-                {/* Status */}
-                <span className="hidden w-24 shrink-0 justify-end md:flex">
-                  <CrmStatusPill tone={emp.employment_status === 'active' ? 'green' : 'neutral'}>
-                    <span className="capitalize">{emp.employment_status?.replace(/_/g, ' ')}</span>
-                  </CrmStatusPill>
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </CrmSection>
-
-      {/* Add Employee Modal */}
-      <CrmModal
-        open={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        title="Add HQ Employee"
-        description="Create an employee record and provision corporate access."
-        size="sm"
-        footer={
-          <>
-            <CrmButton tone="ghost" onClick={() => setShowAddModal(false)}>
-              Cancel
-            </CrmButton>
-            <CrmButton tone="primary" onClick={submitAddEmployee} loading={submitting}>
-              Create employee
-            </CrmButton>
-          </>
-        }
-      >
-        <form onSubmit={submitAddEmployee} className="space-y-4 pt-1">
-          <div>
-            <label className="block text-[11.5px] font-semibold text-ovs-crm-text-secondary">
-              Full Name
-            </label>
-            <CrmInput
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Dr. Aryan Sharma"
-              className="mt-1 w-full"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11.5px] font-semibold text-ovs-crm-text-secondary">
-              Email Address
-            </label>
-            <CrmInput
-              required
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="aryan.sharma@oralcares.com"
-              className="mt-1 w-full"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11.5px] font-semibold text-ovs-crm-text-secondary">
-                Employee Code
-              </label>
-              <CrmInput
-                required
-                value={employeeCode}
-                onChange={(e) => setEmployeeCode(e.target.value)}
-                className="mt-1 w-full font-mono tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11.5px] font-semibold text-ovs-crm-text-secondary">
-                Designation
-              </label>
-              <CrmInput
-                required
-                value={designation}
-                onChange={(e) => setDesignation(e.target.value)}
-                placeholder="Product Specialist"
-                className="mt-1 w-full"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11.5px] font-semibold text-ovs-crm-text-secondary">
-                Department
-              </label>
-              <CrmSelect
-                value={String(departmentId)}
-                onChange={(e) => setDepartmentId(Number(e.target.value))}
-                className="mt-1 w-full"
-              >
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </CrmSelect>
-            </div>
-
-            <div>
-              <label className="block text-[11.5px] font-semibold text-ovs-crm-text-secondary">
-                Joining Date
-              </label>
-              <CrmDatePicker
-                required
-                value={joiningDate}
-                onChange={(e) => setJoiningDate(e.target.value)}
-                className="mt-1 w-full"
-              />
-            </div>
-          </div>
-
-          {formErrors.length > 0 && (
-            <p className="rounded-2xl bg-red-50 px-4 py-3 text-[13px] font-medium text-red-700" role="alert">
-              {formErrors.join(' ')}
-            </p>
-          )}
-        </form>
-      </CrmModal>
+                  <span className="mt-auto flex items-center justify-between gap-2 border-t border-ovs-crm-border-soft pt-2.5 text-[11.5px] tabular-nums text-ovs-crm-text-muted">
+                    <span className="truncate font-mono">{employee.employee_code}</span>
+                    <span className="shrink-0">Joined {employeeDate(employee.joining_date)}</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </PeopleShell>
   );
 }

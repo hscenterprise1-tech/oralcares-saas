@@ -217,7 +217,8 @@ function FocusRow({ item, style }: { item: FocusItem; style: KindStyle }) {
 
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13.5px] font-semibold text-ovs-crm-text-primary">{item.title}</span>
-        <span className="block truncate text-[12px] text-ovs-crm-text-secondary">
+        {/* Wraps on a phone: the reference number was being cut off at the edge. */}
+        <span className="block break-words text-[12px] text-ovs-crm-text-secondary sm:truncate">
           {item.reason}
           {item.detail ? <span className="text-ovs-crm-text-muted"> · {item.detail}</span> : null}
         </span>

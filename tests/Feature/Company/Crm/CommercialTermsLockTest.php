@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\CommercialInvoice;
+use App\Models\CompanyPlan;
 use App\Models\CompanyQuotation;
 use App\Models\Lead;
 use App\Models\Organization;
@@ -205,7 +206,7 @@ it('lets a locked quotation be revised into a new one', function () {
 
     $this->actingAs($this->rep)
         ->post(route('company.crm.quotations.revise', $quotation), [
-            'items' => [['title' => 'Revised scope', 'quantity' => 1, 'unit_price' => 8000, 'discount' => 0]],
+            'company_plan_id' => CompanyPlan::factory()->create(['price' => 8000, 'billing_period' => 'monthly'])->id,
         ])
         ->assertSessionHasNoErrors();
 
@@ -228,7 +229,7 @@ it('leaves the settled quotation and its invoice untouched by a revision', funct
     $invoice = CommercialInvoice::where('company_quotation_id', $quotation->id)->firstOrFail();
 
     $this->actingAs($this->rep)->post(route('company.crm.quotations.revise', $quotation), [
-        'items' => [['title' => 'Revised scope', 'quantity' => 1, 'unit_price' => 8000, 'discount' => 0]],
+        'company_plan_id' => CompanyPlan::factory()->create(['price' => 8000, 'billing_period' => 'monthly'])->id,
     ]);
 
     $quotation->refresh();
@@ -245,7 +246,7 @@ it('lets the new revision be discounted freely', function () {
     $quotation = settledAndInvoiced(['organization_id' => $this->organization->id]);
 
     $this->actingAs($this->rep)->post(route('company.crm.quotations.revise', $quotation), [
-        'items' => [['title' => 'Revised scope', 'quantity' => 1, 'unit_price' => 8000, 'discount' => 0]],
+        'company_plan_id' => CompanyPlan::factory()->create(['price' => 8000, 'billing_period' => 'monthly'])->id,
     ]);
 
     $revised = CompanyQuotation::where('parent_id', $quotation->id)->firstOrFail();
@@ -278,4 +279,16 @@ it('tells the client when the terms are locked', function () {
 
     expect($page->detailPayload($locked, $this->rep)['quotation']['financiallyLocked'])->toBeTrue()
         ->and($page->detailPayload($open, $this->rep)['quotation']['financiallyLocked'])->toBeFalse();
+});
+
+it('refuses a revision with no package, and ignores a typed price', function () {
+    $quotation = settledAndInvoiced(['organization_id' => $this->organization->id]);
+
+    $this->actingAs($this->rep)
+        ->post(route('company.crm.quotations.revise', $quotation), [
+            'items' => [['title' => 'Revised scope', 'quantity' => 1, 'unit_price' => 1, 'discount' => 0]],
+        ])
+        ->assertSessionHasErrors('company_plan_id');
+
+    expect(CompanyQuotation::where('parent_id', $quotation->id)->count())->toBe(0);
 });

@@ -18,7 +18,7 @@ import { CrmTabs } from '@/pages/Company/design';
  * between.
  */
 
-export type SettingsTabKey = 'general' | 'whatsapp' | 'templates' | 'instagram' | 'leadsources' | 'sending' | 'compliance' | 'safety';
+export type SettingsTabKey = 'general' | 'whatsapp' | 'templates' | 'instagram' | 'leadsources' | 'leads' | 'sending' | 'compliance' | 'safety';
 
 const ROUTES: Partial<Record<SettingsTabKey, string>> = {
   whatsapp: '/company/marketing/whatsapp',
@@ -45,7 +45,7 @@ export function SettingsTabs({
     const externalRoute = ROUTES[next];
 
     if (externalRoute) {
-      router.visit(externalRoute);
+      router.visit(externalRoute, { preserveScroll: true });
 
       return;
     }
@@ -72,6 +72,7 @@ export function SettingsTabs({
           { key: 'templates', label: 'Message Templates' },
           { key: 'instagram', label: 'Instagram' },
           { key: 'leadsources', label: 'Lead sources' },
+          { key: 'leads', label: 'Leads & replies' },
           { key: 'sending', label: 'Sending & Delivery' },
           { key: 'compliance', label: 'Compliance' },
           { key: 'safety', label: 'Safety' },

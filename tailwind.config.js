@@ -197,6 +197,10 @@ export default {
                 'cx-card': '0 1px 2px rgba(15,23,42,0.04), 0 8px 24px -14px rgba(15,23,42,0.14)',
                 'cx-raised': '0 2px 6px rgba(15,23,42,0.06), 0 18px 40px -18px rgba(15,23,42,0.22)',
                 ...ovsTokens.boxShadow,
+                /* The Company calendar's softer, deeper surface, which the owner chose for the whole portal. */
+                'ovs-crmPanel': '0 1px 2px rgba(16,24,40,0.04), 0 12px 32px -14px rgba(16,24,40,0.16)',
+                'ovs-crmCard': '0 1px 2px rgba(16,24,40,0.04), 0 10px 26px -14px rgba(16,24,40,0.16)',
+                'ovs-crmLift': '0 2px 6px rgba(16,24,40,0.05), 0 22px 46px -20px rgba(16,24,40,0.28)',
             },
     		keyframes: {
     			'accordion-down': {

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\ActivityType;
 use App\Models\Organization;
 
 class CommercialAccountHealthService
@@ -12,7 +13,7 @@ class CommercialAccountHealthService
     public function calculateHealthScore(Organization $org): array
     {
         // 1. Relationship Activity (0-20)
-        $latestActivity = $org->activities()->latest()->first();
+        $latestActivity = $org->activities()->whereIn('type', ActivityType::personal())->latest()->first();
         $daysSinceActivity = $latestActivity ? $latestActivity->created_at->diffInDays(now()) : 99;
         $relationshipScore = match (true) {
             $daysSinceActivity <= 7 => 20,

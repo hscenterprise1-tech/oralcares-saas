@@ -1,67 +1,79 @@
-@php($quotation = $invoice->quotation)
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Credit Note {{ $note->document_number }} - OralCares</title>
-    @include('crm.partials.document_styles')
-</head>
-<body>
-    <div class="doc-print-bar doc-no-print">
-        <button class="doc-print-button" onclick="window.print()">Print Credit Note</button>
-    </div>
+@use('App\Support\DocumentFormat', 'Fmt')
+@extends('crm.partials.document_layout', [
+    'docKind' => 'credit-note',
+    'docType' => 'CREDIT NOTE',
+    'docNumber' => $note->document_number,
+    'docDate' => ['Issued', $note->paid_at],
+    'pageTitle' => 'Credit Note '.$note->document_number,
+    'footerNote' => 'Credit Note'.($invoice->seller_gstin ? ' - GSTIN '.$invoice->seller_gstin : ''),
+    'pdfUrl' => ($forPdf ?? false) ? null : route('company.finance.invoices.credit-note.pdf', [$invoice, $note]),
+])
 
-    <div class="doc-page">
-        @include('crm.partials.document_header', [
-            'seller' => $seller,
-            'docType' => 'CREDIT NOTE',
-            'metaLines' => array_filter([
-                '<strong>#</strong> '.$note->document_number,
-                'Issued: '.($note->paid_at?->format('d M Y') ?? '-'),
-                'Against tax invoice: '.$invoice->invoice_number,
-            ]),
-        ])
+{{--
+    The credited amount is gross, so the tax inside it is worked out from the
+    rate on the invoice it corrects, not recomputed from today's configuration.
+--}}
+@section('document')
+    @include('crm.partials.document_summary', [
+        'eyebrow' => 'Credited to',
+        'partyName' => $quotation?->lead->company_name ?? 'Client Organization',
+        'partyLines' => $partyLines,
+        'amountLabel' => 'Amount credited',
+        'amount' => $note->amount,
+        'chip' => 'Against '.$invoice->invoice_number,
+    ])
 
-        <div class="doc-body">
-            @include('crm.partials.document_parties', [
-                'leftEyebrow' => 'Credited To',
-                'leftTitle' => $quotation?->lead->company_name ?? 'Client Organization',
-                'leftLines' => array_filter([
-                    $invoice->buyer_gstin ? 'GSTIN: '.$invoice->buyer_gstin : null,
-                    $invoice->buyer_state ? 'State: '.$invoice->buyer_state : null,
-                ]),
-                'rightEyebrow' => 'Reason',
-                'rightTitle' => 'Correction of '.$invoice->invoice_number,
-                'rightLines' => array_filter([$note->reason]),
-            ])
+    @include('crm.partials.document_facts', ['facts' => [
+        ['Against tax invoice', $invoice->invoice_number],
+        ['Invoice date', $invoice->issued_at ? Fmt::date($invoice->issued_at) : null],
+        ['Place of supply', $invoice->buyer_state],
+    ]])
 
-            {{--
-                The credited amount is gross, so the tax inside it is worked out
-                from the rate on the invoice it corrects, not recomputed from
-                today's configuration.
-            --}}
-            @include('crm.partials.document_totals', [
-                'subtotal' => $taxable,
-                'discount' => 0.0,
-                'discountLabel' => 'Discount',
-                'hasGst' => (bool) $invoice->tax_type,
-                'gstType' => $invoice->tax_type,
-                'gstRate' => (float) $invoice->gst_rate,
-                'cgst' => $cgst,
-                'sgst' => $sgst,
-                'igst' => $igst,
-                'taxableAmount' => $taxable,
-                'flatTax' => $tax,
-                'grandTotal' => (float) $note->amount,
-                'grandTotalLabel' => 'Total credited',
-            ])
-        </div>
+    {{-- A credit note is a correction, so it reads as one: what the invoice was, what is taken off, what it is worth now. --}}
+    <table class="position">
+        <tr>
+            <td>
+                <div class="k">Invoice was</div>
+                <div class="pv">{!! Fmt::inr($invoice->final_amount) !!}</div>
+            </td>
+            <td class="hi">
+                <div class="k">This credit takes off</div>
+                <div class="pv">- {!! Fmt::inr($note->amount) !!}</div>
+            </td>
+            <td>
+                <div class="k">Invoice is now worth</div>
+                <div class="pv">{!! Fmt::inr($valueAfter) !!}</div>
+            </td>
+        </tr>
+    </table>
 
-        @include('crm.partials.document_footer', [
-            'seller' => $seller,
-            'tagline' => 'Credit Note — GSTIN '.($invoice->seller_gstin ?? 'N/A'),
-        ])
-    </div>
-</body>
-</html>
+    @if($note->reason)
+        <div class="note"><b>Reason:</b> {!! Fmt::lines($note->reason) !!}</div>
+    @endif
+
+    <table class="split">
+        <tr>
+            <td class="left">
+                @include('crm.partials.document_words', ['words' => $note->amount, 'wordsLabel' => 'Amount credited in words'])
+            </td>
+            <td class="right">
+                @include('crm.partials.document_totals', [
+                    'subtotal' => $taxable,
+                    'subtotalLabel' => 'Value credited',
+                    'discount' => 0.0,
+                    'hasGst' => (bool) $invoice->tax_type,
+                    'gstType' => $invoice->tax_type,
+                    'gstRate' => (float) $invoice->gst_rate,
+                    'cgst' => $cgst,
+                    'sgst' => $sgst,
+                    'igst' => $igst,
+                    'taxableAmount' => $taxable,
+                    'flatTax' => $tax,
+                    'grandTotal' => (float) $note->amount,
+                    'grandTotalLabel' => 'Total credited',
+                ])
+            </td>
+        </tr>
+    </table>
+
+@endsection

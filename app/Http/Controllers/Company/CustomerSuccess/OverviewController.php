@@ -45,28 +45,27 @@ class OverviewController extends Controller
             ],
 
             /*
-             * Immediate: how big the book is, what it is worth, and what needs
-             * somebody today. Both are single aggregate queries and both are
-             * the reason the page was opened.
+             * How big the book is, what it is worth, and what needs somebody
+             * today. Both are the reason the page was opened.
              */
             'kpis' => $this->overview->kpis($user),
             'attention' => $this->overview->attention($user),
 
             /*
-             * The named queue, in a group of its own so it arrives ahead of
-             * everything else behind it. It is the reason somebody opens this
-             * page — an aggregate says how many, only this says which — but it
-             * sorts the projection rather than looking a row up, so it is not
-             * something to hold the first paint for.
+             * The named queue. It is the reason somebody opens this page — an
+             * aggregate says how many, only this says which.
              */
-            'workQueue' => Inertia::defer(fn () => $this->overview->workQueue($user), 'queue'),
+            'workQueue' => fn () => $this->overview->workQueue($user),
+
+            /* The same work by lane, and what the book earns: what the page is built from. */
+            'lanes' => fn () => $this->overview->lanes($user),
+            'money' => fn () => $this->overview->money($user),
 
             /*
-             * Context behind the queue. Neither is what the reader is looking
-             * at in the first second, and each is a grouped scan.
+             * Context behind the queue.
              */
-            'distribution' => Inertia::defer(fn () => $this->overview->distribution($user), 'detail'),
-            'renewalHorizon' => Inertia::defer(fn () => $this->overview->renewalHorizon($user), 'detail'),
+            'distribution' => fn () => $this->overview->distribution($user),
+            'renewalHorizon' => fn () => $this->overview->renewalHorizon($user),
 
             'can' => [
                 'manageAccount' => Gate::allows('cs.accounts.manage'),

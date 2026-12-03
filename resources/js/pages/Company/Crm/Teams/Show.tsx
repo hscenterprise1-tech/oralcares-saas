@@ -222,7 +222,7 @@ export default function TeamShow({ team, assignableUsers, memberPerformance, can
               {team.members.map((member) => (
                 <div
                   key={member.id}
-                  className="flex items-center justify-between gap-3 rounded-[16px] border border-ovs-crm-border px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-[16px] crm-row px-3 py-2"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">

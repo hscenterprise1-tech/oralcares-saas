@@ -5,6 +5,8 @@ namespace App\Services\Auth;
 use App\EmploymentStatus;
 use App\Models\User;
 use App\Services\CompanyEmployeeInvitationService;
+use App\Services\CompanyRoleService;
+use App\Support\Company\CompanyHome;
 use App\UserType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,6 +52,9 @@ class CompanySignIn
         Auth::login($user, $remember);
         $request->session()->regenerate();
 
+        /* Nobody was signed in when this request started, so no team is set yet. */
+        app(CompanyRoleService::class)->useCompanyScope($user);
+
         if ($user->user_type === UserType::CompanyUser) {
             $employee = $user->companyEmployee;
 
@@ -62,14 +67,7 @@ class CompanySignIn
             }
         }
 
-        if ($user->hasRole('Sales Representative') || $user->roles()->where('name', 'Sales Representative')->exists()) {
-            return redirect()->intended(route('company.crm.overview'));
-        }
-
-        if (! $user->can('view executive dashboard') && $user->user_type === UserType::CompanyUser) {
-            return redirect()->intended(route('company.crm.overview'));
-        }
-
-        return redirect()->intended(route('company.dashboard'));
+        /* Each person starts on their own job's page. */
+        return redirect()->intended(app(CompanyHome::class)->url($user));
     }
 }

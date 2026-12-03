@@ -331,6 +331,8 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
 
       <CrmSection
         step={1}
+        icon={Megaphone}
+        hue="#8B5CF6"
         title="All campaigns"
         description={`${campaigns.total} campaign${campaigns.total === 1 ? '' : 's'}${filtered ? ' matching' : ''}`}
         actions={

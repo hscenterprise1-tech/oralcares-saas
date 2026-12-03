@@ -6,6 +6,7 @@ namespace App\Services\CustomerSuccess;
 
 use App\Models\User;
 use App\Support\CrmScope;
+use Illuminate\Support\Carbon;
 
 /**
  * The state of the customer book, in one pass.
@@ -21,6 +22,155 @@ use App\Support\CrmScope;
  */
 class OverviewService
 {
+    public function __construct(protected CustomerStateService $states) {}
+
+    /**
+     * Today's work: who needs somebody, in lanes, with names.
+     *
+     * Each customer sits in one lane only, the most urgent one that applies, so
+     * the lane counts add up to the number of customers waiting.
+     *
+     * @return list<array{key: string, count: int, mrr: float, rows: list<array<string, mixed>>}>
+     */
+    public function lanes(?User $user, int $perLane = 8): array
+    {
+        return collect(CustomerStateService::LANES)->map(function (string $lane) use ($user, $perLane) {
+            $scoped = fn () => $this->states->whereLane($this->scopedSnapshots($user), $lane);
+
+            $total = $scoped()->selectRaw('COUNT(*) AS accounts, SUM(COALESCE(css.mrr, 0)) AS mrr')->first();
+            $count = (int) ($total->accounts ?? 0);
+
+            $query = $this->withRowColumns($scoped());
+
+            match ($lane) {
+                /* Nearest the end date first: a contract just lapsed or about to is the one still winnable. */
+                'renew' => $query->orderByRaw('ABS(css.days_to_expiry)'),
+                default => $query->orderByRaw('COALESCE(css.mrr, 0) DESC'),
+            };
+
+            return [
+                'key' => $lane,
+                'count' => $count,
+                'mrr' => (float) ($total->mrr ?? 0),
+                'rows' => $count === 0
+                    ? []
+                    : $query->orderBy('organizations.id')->limit($perLane)->get()->map(fn ($row) => $this->customerRow($row))->values()->all(),
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * What the book earns, what is about to be decided, and what is missing
+     * from the records.
+     *
+     * @return array<string, int|float>
+     */
+    public function money(?User $user): array
+    {
+        $customer = CustomerStateService::CUSTOMER_SQL;
+        $subscribed = CustomerStateService::SUBSCRIBED_SQL;
+        $running = 'COALESCE(css.days_to_expiry, 0) >= 0';
+
+        $row = $this->scopedSnapshots($user)
+            ->selectRaw("
+                SUM(CASE WHEN {$customer} THEN 1 ELSE 0 END) AS customers,
+                SUM(CASE WHEN {$customer} AND {$running} THEN 1 ELSE 0 END) AS running,
+                SUM(CASE WHEN {$customer} THEN COALESCE(css.mrr, 0) ELSE 0 END) AS mrr,
+                SUM(CASE WHEN {$customer} AND {$running} AND css.mrr IS NULL THEN 1 ELSE 0 END) AS value_missing,
+                SUM(CASE WHEN {$customer} AND css.days_to_expiry BETWEEN 0 AND 90 THEN 1 ELSE 0 END) AS renewing_90,
+                SUM(CASE WHEN {$customer} AND css.days_to_expiry BETWEEN 0 AND 90 THEN COALESCE(css.mrr, 0) ELSE 0 END) AS renewing_90_mrr,
+                SUM(CASE WHEN {$customer} AND css.days_to_expiry < 0 THEN 1 ELSE 0 END) AS overdue,
+                SUM(CASE WHEN {$customer} AND organizations.assigned_user_id IS NULL THEN 1 ELSE 0 END) AS unowned,
+                SUM(CASE WHEN {$subscribed} THEN 0 ELSE 1 END) AS no_contract
+            ")
+            ->first();
+
+        return [
+            'customers' => (int) ($row->customers ?? 0),
+            'running' => (int) ($row->running ?? 0),
+            'mrr' => (float) ($row->mrr ?? 0),
+            'value_missing' => (int) ($row->value_missing ?? 0),
+            'renewing_90' => (int) ($row->renewing_90 ?? 0),
+            'renewing_90_mrr' => (float) ($row->renewing_90_mrr ?? 0),
+            'overdue' => (int) ($row->overdue ?? 0),
+            'unowned' => (int) ($row->unowned ?? 0),
+            'no_contract' => (int) ($row->no_contract ?? 0),
+        ];
+    }
+
+    /**
+     * The columns a named customer needs on a card: who they are, what they buy,
+     * and the facts the state ladder reads.
+     */
+    protected function withRowColumns($query)
+    {
+        return $query
+            ->leftJoin('users', 'users.id', '=', 'organizations.assigned_user_id')
+            ->leftJoin('company_plans', 'company_plans.id', '=', 'css.plan_id')
+            ->select([
+                'organizations.id',
+                'organizations.name',
+                'organizations.city',
+                'organizations.assigned_user_id as owner_id',
+                'users.name as owner_name',
+                'company_plans.name as plan_name',
+                'css.plan_id as css_plan_id',
+                'css.active_subscription_id as subscription_id',
+                'css.mrr',
+                'css.ends_at as css_ends_at',
+                'css.days_to_expiry',
+                'css.health_score as css_health',
+                'css.has_subscription',
+                'css.stage as css_stage',
+                'css.churn_reasons as css_reasons',
+                'css.purchased_seats',
+                'css.used_seats',
+                'css.purchased_branches',
+                'css.active_branches',
+                'css.onboarding_status',
+                'css.onboarding_current_step',
+            ])
+            /* Aliased: the model casts churn risk, and this is read as text. */
+            ->selectRaw('LOWER(css.churn_risk) AS churn_key');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function customerRow(object $row): array
+    {
+        $reasons = is_string($row->css_reasons) ? json_decode($row->css_reasons, true) : $row->css_reasons;
+        $days = $row->days_to_expiry !== null ? (int) $row->days_to_expiry : null;
+
+        return [
+            'id' => (int) $row->id,
+            'name' => $row->name,
+            'city' => $row->city,
+            'owner' => $row->owner_name,
+            'plan' => $row->plan_name,
+            'plan_id' => $row->css_plan_id !== null ? (int) $row->css_plan_id : null,
+            'subscription_id' => $row->subscription_id !== null ? (int) $row->subscription_id : null,
+            'mrr' => $row->mrr !== null ? (float) $row->mrr : null,
+            'ends_on' => $row->css_ends_at ? Carbon::parse($row->css_ends_at)->format('d M Y') : null,
+            'days' => $days,
+            'health' => (int) $row->css_health,
+            'standing' => $this->states->describe([
+                'has_subscription' => (bool) $row->has_subscription,
+                'stage' => $row->css_stage,
+                'days_to_expiry' => $days,
+                'churn_risk' => $row->churn_key,
+                'churn_reasons' => is_array($reasons) ? $reasons : [],
+                'purchased_seats' => $row->purchased_seats,
+                'used_seats' => $row->used_seats,
+                'purchased_branches' => $row->purchased_branches,
+                'active_branches' => $row->active_branches,
+                'onboarding_status' => $row->onboarding_status,
+                'onboarding_current_step' => $row->onboarding_current_step,
+                'owner_id' => $row->owner_id !== null ? (int) $row->owner_id : null,
+            ]),
+        ];
+    }
+
     /**
      * The headline figures: how big the book is and what it is worth.
      *
@@ -106,7 +256,7 @@ class OverviewService
                 'severity' => 'medium',
                 'label' => 'using more than they bought',
                 'detail' => 'An upgrade conversation, not a problem.',
-                'href' => route('company.customer-success.usage.index'),
+                'href' => route('company.customer-success.customers.index', ['view' => 'over_capacity']),
             ],
             [
                 'key' => 'renewing_30',
@@ -130,7 +280,7 @@ class OverviewService
                 'severity' => 'low',
                 'label' => 'have no owner',
                 'detail' => 'They appear in nobody\'s book until somebody owns them.',
-                'href' => route('company.customer-success.accounts.index'),
+                'href' => route('company.customer-success.customers.index', ['view' => 'unowned']),
             ],
         ];
 
@@ -278,7 +428,9 @@ class OverviewService
      */
     public function distribution(?User $user): array
     {
+        /* Health describes a customer. A record nothing was sold to has no health to speak of. */
         $health = $this->scopedSnapshots($user)
+            ->whereRaw(CustomerStateService::CUSTOMER_SQL)
             ->selectRaw(<<<'SQL'
                 SUM(CASE WHEN css.health_score >= 80 THEN 1 ELSE 0 END) AS healthy,
                 SUM(CASE WHEN css.health_score >= 50 AND css.health_score < 80 THEN 1 ELSE 0 END) AS watch,
@@ -336,8 +488,10 @@ class OverviewService
             : "DATE_FORMAT(css.ends_at, '%Y-%m')";
 
         $rows = $query
+            ->whereRaw(CustomerStateService::CUSTOMER_SQL)
             ->whereNotNull('css.ends_at')
-            ->whereBetween('css.ends_at', [now()->startOfMonth(), now()->addMonths(6)->endOfMonth()])
+            /* Coming only: a contract that has already ended is in the Renew lane, not ahead. */
+            ->whereBetween('css.ends_at', [now()->startOfDay(), now()->addMonths(6)->endOfMonth()])
             ->selectRaw("{$month} AS month, COUNT(*) AS accounts, SUM(COALESCE(css.mrr, 0)) AS mrr")
             ->groupBy('month')
             ->orderBy('month')

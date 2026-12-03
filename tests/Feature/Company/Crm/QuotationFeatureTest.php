@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\CompanyPlan;
 use App\Models\CompanyQuotation;
 use App\Models\Lead;
 use App\Models\User;
@@ -35,7 +36,7 @@ beforeEach(function () {
 it('allows company user to create quotation and logs activity', function () {
     $payload = [
         'lead_id' => $this->lead->id,
-        'amount' => 5000,
+        'company_plan_id' => CompanyPlan::factory()->create(['price' => 10000, 'billing_period' => 'monthly'])->id,
         'status' => 'draft',
         'valid_until' => now()->addDays(30)->format('Y-m-d'),
         'notes' => 'Custom software package',

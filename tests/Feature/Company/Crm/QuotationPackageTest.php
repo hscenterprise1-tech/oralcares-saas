@@ -40,15 +40,11 @@ it('creates a quotation with a line item auto-seeded from the selected package',
     expect((float) $quotation->grand_total)->toBe(15338.82);
 });
 
-it('still supports a freeform quotation with no package', function () {
+it('no longer allows a freeform quotation: a package is what is sold', function () {
     post(route('company.crm.leads.create-quotation', $this->lead), [
         'lead_id' => $this->lead->id,
         'amount' => 7500,
-    ])->assertSessionHasNoErrors();
+    ])->assertSessionHasErrors('company_plan_id');
 
-    $quotation = CompanyQuotation::where('lead_id', $this->lead->id)->firstOrFail();
-
-    expect($quotation->company_plan_id)->toBeNull();
-    // 18% GST on the freeform amount: 7500 * 1.18 = 8850.00.
-    expect((float) $quotation->grand_total)->toBe(8850.0);
+    expect(CompanyQuotation::where('lead_id', $this->lead->id)->count())->toBe(0);
 });

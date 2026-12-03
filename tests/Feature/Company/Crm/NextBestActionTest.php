@@ -29,7 +29,7 @@ it('determines next best action dynamically', function () {
 
     // Size unknown, and the lead is at a qualifying stage.
     expect($this->nbaService->determineNextAction($lead))
-        ->toBe('Qualify — capture expected users or monthly value.');
+        ->toBe('Qualify — note the clinic’s size and choose a package.');
 
     // Either size signal is enough; the optional profile fields stay blank and
     // must not produce a prompt of their own.

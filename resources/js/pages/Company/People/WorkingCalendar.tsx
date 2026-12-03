@@ -4,6 +4,7 @@ import { CalendarDays, CalendarOff, Plus, Trash2 } from 'lucide-react';
 import {
   CrmCard,
   CrmCardIcon,
+  CrmPageHead,
   CrmPageStat,
   CrmStatusPill,
   CrmButton,
@@ -96,27 +97,22 @@ export default function WorkingCalendar({ year, years, pattern, configured, holi
     <PeopleShell title="Working calendar">
       <Head title="Working calendar — OralCares" />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">People</p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Working calendar
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            The company&apos;s own week and closures — HQ, not clinic hours
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat
-            icon={CalendarDays}
-            value={configured ? `${workingCount} days` : 'Not set'}
-            caption="Working week"
-          />
-          <CrmPageStat icon={CalendarOff} value={holidays.length} caption={`Holidays in ${year}`} />
-          <CrmPageStat icon={CalendarOff} value={upcoming} caption="Still to come" />
-        </div>
-      </div>
+      <CrmPageHead
+        eyebrow="People"
+        title="Working calendar"
+        description="The company's own week and closures — HQ, not clinic hours"
+        stats={
+          <>
+            <CrmPageStat
+              icon={CalendarDays}
+              value={configured ? `${workingCount} days` : 'Not set'}
+              caption="Working week"
+            />
+            <CrmPageStat icon={CalendarOff} value={holidays.length} caption={`Holidays in ${year}`} />
+            <CrmPageStat icon={CalendarOff} value={upcoming} caption="Still to come" />
+          </>
+        }
+      />
 
       <CrmCard className="mb-4 p-6" step={1} frostHue={configured ? undefined : HUE.orange}>
         <div className="mb-5 flex flex-wrap items-start justify-between gap-3">

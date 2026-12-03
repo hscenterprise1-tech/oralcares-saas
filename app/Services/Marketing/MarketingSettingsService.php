@@ -6,6 +6,8 @@ use App\Models\MarketingCampaignRecipient;
 use App\Models\MarketingContact;
 use App\Models\MarketingSettings;
 use App\Models\Organization;
+use App\Models\User;
+use App\UserType;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -62,6 +64,17 @@ class MarketingSettingsService
             $data['opt_out_keywords'] = array_values(array_unique(array_map('strtoupper', $keywords)));
         }
 
+        foreach (['interested_keywords', 'not_interested_keywords'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $words = is_string($data[$field]) ? explode(',', $data[$field]) : (array) $data[$field];
+                $data[$field] = array_values(array_unique(array_filter(array_map('trim', $words))));
+            }
+        }
+
+        if (isset($data['business_days'])) {
+            $data['business_days'] = array_values(array_unique(array_map('intval', $data['business_days'])));
+        }
+
         $settings->update($data);
         Cache::forget("mkt_settings:org_{$effectiveOrgId}");
 
@@ -105,6 +118,25 @@ class MarketingSettingsService
         return MarketingContact::resolveBusinessTimezone(
             Organization::find($this->resolveOrgId($orgId))
         );
+    }
+
+    /**
+     * Who a marketing lead goes to when no team member has the chat: the person
+     * chosen in settings, and until someone is chosen, the CEO — so no lead ever
+     * sits unowned. Falls back to any head-office login if no CEO role exists.
+     */
+    public function leadOwnerId(?int $orgId): ?int
+    {
+        $chosen = $this->getSettings($orgId)->lead_owner_user_id;
+
+        if ($chosen && User::whereKey($chosen)->exists()) {
+            return (int) $chosen;
+        }
+
+        $ceo = User::whereHas('roles', fn ($q) => $q->where('name', 'CEO'))->orderBy('id')->first()
+            ?? User::where('user_type', UserType::MasterAdmin)->orderBy('id')->first();
+
+        return $ceo?->id;
     }
 
     /**

@@ -307,7 +307,7 @@ it('shows the provisioned customer on the customer success accounts workspace', 
         ->assertInertia(fn ($page) => $page
             ->component('Company/CustomerSuccess/Accounts/Index')
             /* The headline counts arrive after the first paint now. */
-            ->loadDeferredProps(['metrics'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->where('metrics.total_accounts', 1)
             )
             ->where('accounts.0.name', 'Northgate Dental Group')
@@ -332,7 +332,7 @@ it('loads the provisioned branch on the account 360 workspace', function () {
         ->get(route('company.customer-success.accounts.show', $lead->customerOrganization))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->loadDeferredProps(fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->has('branches', 1)
                 ->whereNot('branches.0.name', null)
             )
@@ -349,7 +349,7 @@ it('shows the provisioned customer on the subscriptions and customer success acc
         ->assertInertia(fn ($page) => $page
             ->component('Company/CustomerSuccess/Accounts/Index')
             /* The headline counts arrive after the first paint now. */
-            ->loadDeferredProps(['metrics'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->where('metrics.total_accounts', 1)
             )
         );

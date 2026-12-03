@@ -1,74 +1,94 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
-import { CrmModal, CrmButton, CrmFormField, CrmInput, CrmTextarea, inr } from '@/pages/Company/design';
+import { CrmModal, CrmButton, CrmFormField, CrmInput, CrmSelect, CrmTextarea, inr } from '@/pages/Company/design';
+import type { PlanSizing } from '../../Commercial/commercial';
 
 /*
- * Revise a settled quotation — see `QuotationController::revise()`, which was
- * fully built (a new version, the old one preserved in history) with no form
- * on this page ever calling it. "Revise Quote" navigated to the read-only
- * quotation view instead, so a financially locked quotation's price could
- * never actually change from here.
+ * Revise a quotation — see `QuotationController::revise()`.
  *
- * Deliberately just the line items, not the full package/add-on builder
- * `QuotationCreateModal` offers for a brand-new quotation — a revision is
- * re-pricing an existing deal, not re-running discovery, and the package
- * shape this page already has (`commercial.packages`) is narrower than what
- * that picker needs.
+ * A revision is the package again: the same or a different one, for the
+ * clinic's size. The price comes from the package, never from a figure typed
+ * here, so two quotations for one package always agree. Add-ons and extra
+ * seats already on the quotation carry over; a lower price is asked for as a
+ * discount on the new version.
  */
-type DraftLine = {
-  title: string;
-  description: string;
-  quantity: number;
-  unit_price: number;
-  discount: number;
-};
-
-const emptyLine = (): DraftLine => ({ title: '', description: '', quantity: 1, unit_price: 0, discount: 0 });
-
-const lineTotal = (line: DraftLine): number => Math.max(0, line.quantity * line.unit_price - line.discount);
-
 export function QuotationReviseModal({
   isOpen,
   onClose,
   quotationId,
   quotationNumber,
+  leadId,
 }: {
   isOpen: boolean;
   onClose: () => void;
   quotationId: number;
   quotationNumber: string;
+  leadId: number;
 }) {
-  const [lines, setLines] = useState<DraftLine[]>([emptyLine()]);
+  const [packageId, setPackageId] = useState('');
+  const [doctors, setDoctors] = useState<number | ''>('');
+  const [branches, setBranches] = useState<number | ''>('');
+  const [sizing, setSizing] = useState<PlanSizing | null>(null);
   const [notes, setNotes] = useState('');
   const [terms, setTerms] = useState('');
   const [processing, setProcessing] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const subtotal = lines.reduce((sum, line) => sum + lineTotal(line), 0);
-  const complete = lines.some((l) => l.title.trim() !== '' && l.unit_price > 0);
-
   const close = () => {
-    setLines([emptyLine()]);
+    setPackageId('');
+    setDoctors('');
+    setBranches('');
+    setSizing(null);
     setNotes('');
     setTerms('');
     setErrors({});
     onClose();
   };
 
-  const patch = (index: number, changes: Partial<DraftLine>) =>
-    setLines((current) => current.map((line, i) => (i === index ? { ...line, ...changes } : line)));
+  /* Every package the deal may be sold, priced for the clinic's size, and again when that is changed. */
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const params = new URLSearchParams();
+    if (doctors !== '') params.set('doctors', String(doctors));
+    if (branches !== '') params.set('branches', String(branches));
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(`${route('company.crm.quotations.plan-options', leadId)}?${params.toString()}`, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return;
+        const data: PlanSizing = await res.json();
+        setSizing(data);
+        setDoctors((current) => (current === '' ? (data.recorded_doctors ?? '') : current));
+        setBranches((current) => (current === '' ? data.branches : current));
+      } catch {
+        setSizing(null);
+      }
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [isOpen, leadId, doctors, branches]);
+
+  const selected = sizing?.options.find((option) => String(option.plan_id) === packageId) ?? null;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!complete) return;
+
+    if (!packageId) {
+      setErrors({ company_plan_id: 'Choose the package being sold — the price comes from it.' });
+      return;
+    }
 
     setProcessing(true);
 
     router.post(
       route('company.crm.quotations.revise', quotationId),
       {
-        items: lines.filter((l) => l.title.trim() !== ''),
+        company_plan_id: packageId,
+        doctors: doctors === '' ? undefined : doctors,
+        branches: branches === '' ? undefined : branches,
         notes,
         terms,
       },
@@ -86,7 +106,7 @@ export function QuotationReviseModal({
       open={isOpen}
       onClose={close}
       title={`Revise ${quotationNumber}`}
-      description="Creates a new version priced from scratch. The current version is kept in history, unchanged."
+      description="Creates a new version from a package. The current version is kept in history, unchanged."
       size="lg"
     >
       <form onSubmit={submit} className="space-y-5">
@@ -96,78 +116,40 @@ export function QuotationReviseModal({
           </p>
         )}
 
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-ovs-crm-text-secondary">
-              Line items
-            </span>
-            <CrmButton type="button" tone="ghost" size="sm" onClick={() => setLines([...lines, emptyLine()])}>
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Add line
-            </CrmButton>
-          </div>
+        <div className="grid grid-cols-2 gap-3">
+          <CrmFormField label="Doctors" error={errors.doctors} hint="Decides what each package costs.">
+            <CrmInput
+              type="number"
+              min={0}
+              value={doctors}
+              onChange={(e) => setDoctors(e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value, 10) || 0))}
+            />
+          </CrmFormField>
+          <CrmFormField label="Branches" error={errors.branches}>
+            <CrmInput
+              type="number"
+              min={0}
+              value={branches}
+              onChange={(e) => setBranches(e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value, 10) || 0))}
+            />
+          </CrmFormField>
+        </div>
 
-          <div className="space-y-3">
-            {lines.map((line, index) => (
-              <div key={index} className="rounded-2xl bg-ovs-crm-surface-inset p-3">
-                <div className="flex items-start gap-2">
-                  <div className="min-w-0 flex-1">
-                    <label className="sr-only" htmlFor={`revise-line-title-${index}`}>Line {index + 1} description</label>
-                    <CrmInput
-                      id={`revise-line-title-${index}`}
-                      value={line.title}
-                      onChange={(e) => patch(index, { title: e.target.value })}
-                      placeholder="What is being sold"
-                    />
-                  </div>
-
-                  {lines.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setLines(lines.filter((_, i) => i !== index))}
-                      className="mt-1.5 shrink-0 rounded-full p-1.5 text-ovs-crm-text-secondary hover:bg-ovs-crm-surface hover:text-ovs-crm-accent-coral-text"
-                      aria-label={`Remove line ${index + 1}`}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-
-                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <NumberCell
-                    id={`revise-line-qty-${index}`}
-                    label="Qty"
-                    value={line.quantity}
-                    min={1}
-                    onChange={(v) => patch(index, { quantity: Math.max(1, v) })}
-                  />
-                  <NumberCell
-                    id={`revise-line-price-${index}`}
-                    label="Unit price"
-                    value={line.unit_price}
-                    onChange={(v) => patch(index, { unit_price: Math.max(0, v) })}
-                  />
-                  <NumberCell
-                    id={`revise-line-discount-${index}`}
-                    label="Discount"
-                    value={line.discount}
-                    onChange={(v) => patch(index, { discount: Math.max(0, v) })}
-                  />
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-ovs-crm-text-secondary">Total</p>
-                    <p className="mt-1.5 text-sm font-semibold tabular-nums text-ovs-crm-text-primary">
-                      {inr(lineTotal(line))}
-                    </p>
-                  </div>
-                </div>
-              </div>
+        <CrmFormField label="Package" error={errors.company_plan_id} hint="The price comes from the package. A discount is asked for on the new version.">
+          <CrmSelect value={packageId} onChange={(e) => setPackageId(e.target.value)}>
+            <option value="">Choose a package</option>
+            {(sizing?.options ?? []).map((option) => (
+              <option key={option.plan_id} value={option.plan_id} disabled={!option.can_price}>
+                {option.name} — {inr(option.total)} ({option.billing_period}){option.recommended ? ' · Recommended' : ''}
+                {!option.can_price ? ' · too small for this clinic' : ''}
+              </option>
             ))}
-          </div>
+          </CrmSelect>
+        </CrmFormField>
 
-          <div className="mt-3 flex items-baseline justify-between border-t border-ovs-crm-border pt-3">
-            <span className="text-xs font-medium text-ovs-crm-text-secondary">Subtotal · before tax</span>
-            <span className="text-base font-semibold tabular-nums text-ovs-crm-text-primary">{inr(subtotal)}</span>
-          </div>
+        <div className="flex items-baseline justify-between border-t border-ovs-crm-border pt-3">
+          <span className="text-xs font-medium text-ovs-crm-text-secondary">Package price · before tax</span>
+          <span className="text-base font-semibold tabular-nums text-ovs-crm-text-primary">{selected ? inr(selected.total) : '—'}</span>
         </div>
 
         <CrmFormField label="Notes" error={errors.notes} hint="Internal. Not shown to the customer.">
@@ -180,42 +162,11 @@ export function QuotationReviseModal({
 
         <div className="flex justify-end gap-2">
           <CrmButton type="button" tone="ghost" onClick={close}>Cancel</CrmButton>
-          <CrmButton type="submit" tone="primary" loading={processing} disabled={!complete}>
+          <CrmButton type="submit" tone="primary" loading={processing} disabled={!packageId}>
             Save as new version
           </CrmButton>
         </div>
       </form>
     </CrmModal>
-  );
-}
-
-function NumberCell({
-  id,
-  label,
-  value,
-  min = 0,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: number;
-  min?: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <div>
-      <label htmlFor={id} className="text-[11px] font-medium uppercase tracking-wide text-ovs-crm-text-secondary">
-        {label}
-      </label>
-      <CrmInput
-        id={id}
-        type="number"
-        min={min}
-        step="0.01"
-        value={value}
-        onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
-        className="mt-1"
-      />
-    </div>
   );
 }

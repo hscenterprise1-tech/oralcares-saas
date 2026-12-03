@@ -4,6 +4,7 @@ import { Lock, ScrollText, Users } from 'lucide-react';
 import {
   CrmCard,
   CrmCardIcon,
+  CrmPageHead,
   CrmPageStat,
   CrmStatusPill,
   CrmButton,
@@ -56,25 +57,18 @@ export default function AuditWorkspace({ entries, filters, facets, totals }: Pro
     <AdministrationShell title="Audit">
       <Head title="Audit — OralCares" />
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Admin
-          </p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Audit
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            What happened, who did it, and when — from the records that already hold it
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat icon={ScrollText} value={totals.activities} caption="Account events" />
-          <CrmPageStat icon={Users} value={totals.employee_events} caption="Employee events" />
-          <CrmPageStat icon={Lock} value={totals.showing} caption="Showing" />
-        </div>
-      </div>
+      <CrmPageHead
+        eyebrow="Admin"
+        title="Audit"
+        description="What happened, who did it, and when — from the records that already hold it"
+        stats={
+          <>
+            <CrmPageStat icon={ScrollText} value={totals.activities} caption="Account events" />
+            <CrmPageStat icon={Users} value={totals.employee_events} caption="Employee events" />
+            <CrmPageStat icon={Lock} value={totals.showing} caption="Showing" />
+          </>
+        }
+      />
 
       <CrmCard className="mb-4 flex items-start gap-3 px-5 py-4">
         <CrmCardIcon icon={Lock} hue={HUE.violet} />
@@ -87,7 +81,7 @@ export default function AuditWorkspace({ entries, filters, facets, totals }: Pro
         </div>
       </CrmCard>
 
-      <CrmCard className="mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
+      <CrmCard className="crm-filters mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
         <div className="min-w-[200px] flex-1">
           <CrmFormField label="Search">
             <CrmInput

@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Company\CustomerSuccess;
 
 use App\Http\Controllers\Controller;
 use App\Models\CompanyPlan;
+use App\Models\SubscriptionOrder;
 use App\Models\User;
 use App\Services\CommercialRenewalService;
+use App\Services\CustomerSuccess\SubscriptionOrderService;
+use App\Services\Finance\MrrService;
 use App\Services\LeadWorkspaceService;
 use App\Support\CrmScope;
 use App\Support\Specialty\PlanSpecialty;
@@ -41,8 +44,17 @@ class RenewalController extends Controller
 
         return Inertia::render('Company/CustomerSuccess/Renewals/Index', array_merge($payload, [
             'eligibleOwners' => $eligibleOwners,
+            /* Bills already waiting on the contracts shown, so one is paid rather than raised twice. */
+            'orders' => fn () => app(SubscriptionOrderService::class)->summaries(
+                SubscriptionOrder::query()
+                    ->whereIn('company_subscription_id', collect($payload['renewals'])->pluck('id'))
+                    ->open()
+                    ->latest('id')
+                    ->get(),
+                $request->user(),
+            ),
             /*
-             * The plan catalogue, so a renewal can be completed here.
+             * The plan catalogue, so a plan can be changed here.
              *
              * This queue could only raise a CRM *deal* against a customer who
              * had already bought — the pipeline built for winning a stranger.
@@ -50,13 +62,16 @@ class RenewalController extends Controller
              * contract verbs now live on this page.
              */
             /* Named with their specialty, since a renewal keeps the product the customer bought. */
-            'plans' => CompanyPlan::query()
+            'plans' => fn () => CompanyPlan::query()
                 ->with('features:id,key')
                 ->orderBy('name')
-                ->get(['id', 'name'])
+                ->get(['id', 'name', 'price', 'billing_period', 'is_active', 'max_users', 'max_doctors', 'max_branches'])
                 ->map(fn (CompanyPlan $plan) => [
                     'id' => $plan->id,
                     'name' => $plan->name.(app(PlanSpecialty::class)->label($plan) ? ' · '.app(PlanSpecialty::class)->label($plan) : ''),
+                    'monthly' => app(MrrService::class)->monthlyValueOf($plan),
+                    'for_sale' => (bool) $plan->is_active,
+                    'limits' => "{$plan->max_users} users · {$plan->max_doctors} doctors · {$plan->max_branches} branches",
                 ])
                 ->values(),
             'can' => [

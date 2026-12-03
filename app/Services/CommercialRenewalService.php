@@ -27,12 +27,7 @@ class CommercialRenewalService
     public function getRenewalsPayload(?User $user = null, array $filters = []): array
     {
         $now = now();
-        $customerAccountsQuery = CrmScope::customerAccounts($user);
-
-        // Customers only — see Organization::scopeCustomerAccounts().
-        $baseQuery = CompanySubscription::query()
-            ->whereIn('organization_id', $customerAccountsQuery->select('organizations.id'))
-            ->whereNotNull('ends_at');
+        $baseQuery = $this->openContracts($user, $now);
 
         // Headline summary metrics aggregated in SQL using consistent $now
         $dueThisMonth = (clone $baseQuery)
@@ -111,6 +106,9 @@ class CommercialRenewalService
             $query->whereHas('organization', fn (Builder $oq) => $oq->where('assigned_user_id', $ownerId));
         }
 
+        /* Counted after search and owner but before the period, so each period shows what choosing it would list. */
+        $periods = $this->periods(clone $query, $now);
+
         // Date window / horizon filter using consistent $now
         $horizon = $filters['horizon'] ?? ($filters['window'] ?? null);
         if ($horizon && $horizon !== 'all') {
@@ -121,6 +119,8 @@ class CommercialRenewalService
                 '60' => $query->where('ends_at', '>=', $now)->where('ends_at', '<=', $now->copy()->addDays(60)),
                 '61_90', '61-90' => $query->where('ends_at', '>', $now->copy()->addDays(60))->where('ends_at', '<=', $now->copy()->addDays(90)),
                 '90' => $query->where('ends_at', '>=', $now)->where('ends_at', '<=', $now->copy()->addDays(90)),
+                '31-90' => $query->where('ends_at', '>', $now->copy()->addDays(30))->where('ends_at', '<=', $now->copy()->addDays(90)),
+                'later' => $query->where('ends_at', '>', $now->copy()->addDays(90)),
                 default => null,
             };
         }
@@ -214,7 +214,8 @@ class CommercialRenewalService
         };
 
         // Server-side pagination
-        $perPage = (int) ($filters['per_page'] ?? 25);
+        /* 24 fills rows of two, three or four cards evenly. */
+        $perPage = (int) ($filters['per_page'] ?? 24);
         $paginator = $query->paginate($perPage)->withQueryString();
 
         // Check if any subscriptions on page lack snapshots; only query counts if needed
@@ -282,6 +283,7 @@ class CommercialRenewalService
 
         return [
             'renewals' => $renewals->values(),
+            'periods' => $periods,
             'paginator' => [
                 'links' => $paginator->linkCollection(),
                 'from' => $paginator->firstItem(),
@@ -294,6 +296,77 @@ class CommercialRenewalService
             'metrics' => $metrics,
             'filters' => $filters,
         ];
+    }
+
+    /**
+     * Contracts somebody still has to renew: paid and not cancelled. A trial is
+     * decided in CRM; it was never paid for, so there is nothing to renew. A term
+     * that has ended and been replaced by a later one is history, not overdue.
+     *
+     * @return Builder<CompanySubscription>
+     */
+    protected function openContracts(?User $user, CarbonContract $now): Builder
+    {
+        $closed = [SubscriptionStatus::Cancelled->value, SubscriptionStatus::Renewed->value, SubscriptionStatus::Converted->value];
+
+        return CompanySubscription::query()
+            // Customers only — see Organization::scopeCustomerAccounts().
+            ->whereIn('organization_id', CrmScope::customerAccounts($user)->select('organizations.id'))
+            ->whereNotNull('ends_at')
+            ->whereNull('trial_ends_at')
+            ->whereNull('canceled_at')
+            ->whereNotIn('status', $closed)
+            ->where(fn (Builder $query) => $query
+                ->where('ends_at', '>=', $now)
+                ->orWhereNotExists(function (QueryBuilder $newer) use ($closed) {
+                    $newer->selectRaw('1')
+                        ->from('company_subscriptions as newer')
+                        ->whereColumn('newer.organization_id', 'company_subscriptions.organization_id')
+                        ->whereRaw('COALESCE(newer.clinic_id, 0) = COALESCE(company_subscriptions.clinic_id, 0)')
+                        ->whereColumn('newer.ends_at', '>', 'company_subscriptions.ends_at')
+                        ->whereNull('newer.trial_ends_at')
+                        ->whereNull('newer.canceled_at')
+                        ->whereNotIn('newer.status', $closed);
+                }));
+    }
+
+    /**
+     * How many contracts end in each period, and what they pay a month.
+     *
+     * @param  Builder<CompanySubscription>  $query
+     * @return list<array{key: string, count: int, mrr: float}>
+     */
+    protected function periods(Builder $query, CarbonContract $now): array
+    {
+        $today = $now->toDateTimeString();
+        $month = $now->copy()->addDays(30)->toDateTimeString();
+        $quarter = $now->copy()->addDays(90)->toDateTimeString();
+
+        $periods = [
+            'overdue' => ['ends_at < ?', [$today]],
+            '0-30' => ['ends_at >= ? AND ends_at <= ?', [$today, $month]],
+            '31-90' => ['ends_at > ? AND ends_at <= ?', [$month, $quarter]],
+            'later' => ['ends_at > ?', [$quarter]],
+        ];
+
+        $columns = [];
+        $bindings = [];
+
+        foreach (array_values($periods) as $index => [$condition, $values]) {
+            $columns[] = "SUM(CASE WHEN {$condition} THEN 1 ELSE 0 END) AS count_{$index}";
+            $columns[] = "SUM(CASE WHEN {$condition} THEN COALESCE(mrr, 0) ELSE 0 END) AS mrr_{$index}";
+            array_push($bindings, ...$values, ...$values);
+        }
+
+        $row = $query->toBase()->selectRaw(implode(', ', $columns), $bindings)->first();
+
+        return collect(array_keys($periods))
+            ->map(fn (string $key, int $index) => [
+                'key' => $key,
+                'count' => (int) ($row->{"count_{$index}"} ?? 0),
+                'mrr' => (float) ($row->{"mrr_{$index}"} ?? 0),
+            ])
+            ->all();
     }
 
     /**
@@ -310,6 +383,8 @@ class CommercialRenewalService
         $eligibleQuery = CompanySubscription::query()
             ->whereIn('organization_id', $customerAccountsQuery->select('organizations.id'))
             ->whereNotNull('ends_at')
+            /* A trial that ran out was never a customer to keep. */
+            ->whereNull('trial_ends_at')
             ->where('ends_at', '<', $now)
             ->where('ends_at', '>=', $window);
 

@@ -43,6 +43,8 @@ class WhatsAppConversationService
                 'contact_id' => $contact?->id, // Keeps null for unknown contacts (Correction #7)
                 'phone' => $rawPhone,
                 'normalized_phone' => $normalized,
+                // A new chat goes to the person chosen in Marketing settings, if any; otherwise it waits unclaimed.
+                'assigned_user_id' => $orgId ? app(MarketingSettingsService::class)->getSettings($orgId)->new_chat_owner_user_id : null,
                 'status' => 'open',
                 'unread_count' => 0,
             ]);

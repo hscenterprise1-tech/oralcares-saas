@@ -1,60 +1,69 @@
 {{--
-    The line-item table — package base, additional users, add-ons and custom
-    lines all render the same way; `item_type` only earns a small tag next to
-    the title so a reader can see what generated the line, never a different
-    row style.
+    The line-item table. Package, extra users, add-ons and custom lines all
+    read the same way; `item_type` earns only a small label above the title, so
+    a reader can see what generated the line and never a different row style.
+    The discount column appears only when some line carries a discount.
 
-    Expects: $items (an iterable of objects/arrays each carrying title,
-    description, quantity, unit_price, discount, total, and optionally
-    item_type).
+    Expects: $items (objects or arrays carrying title, description, quantity,
+    unit_price, discount, total and optionally item_type).
 --}}
+@use('App\Support\DocumentFormat', 'Fmt')
 @php
-    $itemTypeLabels = [
+    $kinds = [
         'package_base' => 'Package',
-        'additional_users' => 'Additional Users',
+        'additional_users' => 'Additional users',
         'addon' => 'Add-on',
     ];
+
+    $rows = collect($items)->map(fn ($item) => [
+        'kind' => $kinds[data_get($item, 'item_type')] ?? null,
+        'title' => data_get($item, 'title'),
+        'description' => data_get($item, 'description'),
+        'quantity' => data_get($item, 'quantity'),
+        'unit_price' => (float) data_get($item, 'unit_price'),
+        'discount' => (float) (data_get($item, 'discount') ?? 0),
+        'total' => (float) data_get($item, 'total'),
+    ]);
+
+    $hasDiscount = $rows->contains(fn ($row) => $row['discount'] > 0);
+    $columns = $hasDiscount ? 6 : 5;
 @endphp
-<table class="doc-items">
+<table class="items">
     <thead>
         <tr>
-            <th>Item / Description</th>
+            <th class="n">#</th>
+            <th>Description</th>
             <th class="num">Qty</th>
-            <th class="num">Unit Price (₹)</th>
-            <th class="num">Discount (₹)</th>
-            <th class="num">Amount (₹)</th>
+            <th class="num">Rate (<span class="rs">₹</span>)</th>
+            @if($hasDiscount)
+                <th class="num">Discount (<span class="rs">₹</span>)</th>
+            @endif
+            <th class="num">Amount (<span class="rs">₹</span>)</th>
         </tr>
     </thead>
     <tbody>
-        @forelse($items as $item)
-            @php
-                $itemType = is_array($item) ? ($item['item_type'] ?? null) : ($item->item_type ?? null);
-                $tagLabel = $itemTypeLabels[$itemType] ?? null;
-                $title = is_array($item) ? $item['title'] : $item->title;
-                $description = is_array($item) ? ($item['description'] ?? null) : $item->description;
-                $quantity = is_array($item) ? $item['quantity'] : $item->quantity;
-                $unitPrice = is_array($item) ? $item['unit_price'] : $item->unit_price;
-                $discount = is_array($item) ? ($item['discount'] ?? 0) : $item->discount;
-                $total = is_array($item) ? $item['total'] : $item->total;
-            @endphp
+        @forelse($rows as $row)
             <tr>
+                <td class="n">{{ $loop->iteration }}</td>
                 <td>
-                    <span class="doc-item-title">{{ $title }}</span>
-                    @if($tagLabel)
-                        <span class="doc-item-tag">{{ $tagLabel }}</span>
+                    @if($row['kind'])
+                        <div class="item-kind">{{ $row['kind'] }}</div>
                     @endif
-                    @if($description)
-                        <div class="doc-item-desc">{{ $description }}</div>
+                    <div class="item-title">{!! Fmt::text($row['title']) !!}</div>
+                    @if($row['description'])
+                        <div class="item-desc">{!! Fmt::text($row['description']) !!}</div>
                     @endif
                 </td>
-                <td class="num">{{ $quantity }}</td>
-                <td class="num">{{ number_format($unitPrice, 2) }}</td>
-                <td class="num">{{ $discount > 0 ? number_format($discount, 2) : '—' }}</td>
-                <td class="num">{{ number_format($total, 2) }}</td>
+                <td class="num">{{ Fmt::plain($row['quantity']) }}</td>
+                <td class="num">{{ Fmt::money($row['unit_price']) }}</td>
+                @if($hasDiscount)
+                    <td class="num">{{ $row['discount'] > 0 ? Fmt::money($row['discount']) : '-' }}</td>
+                @endif
+                <td class="num">{{ Fmt::money($row['total']) }}</td>
             </tr>
         @empty
-            <tr class="doc-empty-row">
-                <td colspan="5">No line items recorded on this quotation.</td>
+            <tr>
+                <td colspan="{{ $columns }}" style="text-align: center; color: #8A93A6; padding: 18pt;">No line items are recorded on this document.</td>
             </tr>
         @endforelse
     </tbody>

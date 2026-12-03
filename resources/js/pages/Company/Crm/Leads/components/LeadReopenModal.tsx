@@ -17,7 +17,7 @@ interface LeadReopenModalProps {
  * marked lost it stayed that way permanently, mistaken closures included.
  */
 const REOPEN_STAGES = [
-  { value: 'new', label: 'Inflow' },
+  { value: 'new', label: 'New' },
   { value: 'contacted', label: 'Contacted' },
   { value: 'demo_scheduled', label: 'Demo' },
   { value: 'trial_active', label: 'Trial' },

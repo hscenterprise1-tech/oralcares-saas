@@ -25,8 +25,8 @@ uses(RefreshDatabase::class);
  * is the bug coming back.
  */
 
-/** The ceiling. Measured at 11 on a full page after the N+1 was removed. */
-const DEALS_INDEX_QUERY_CEILING = 18;
+/** The ceiling. Measured at 11 on a full page after the N+1 was removed; two more for the organisation's CRM settings, read once. */
+const DEALS_INDEX_QUERY_CEILING = 20;
 
 function countQueries(callable $callback): int
 {
@@ -138,6 +138,10 @@ it('answers stalled from the loaded row rather than with a query each', function
 
 it('takes one round trip for every saved-view count, not one each', function () {
     seedDeals($this->organization, $this->manager, 12);
+
+    // The organisation's CRM settings are read once per request and shared; load them first
+    // so this measures the counts alone.
+    app(DealsQueryService::class)->stalledThresholdDays();
 
     DB::flushQueryLog();
     DB::enableQueryLog();

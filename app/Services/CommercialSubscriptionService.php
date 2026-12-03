@@ -79,7 +79,8 @@ class CommercialSubscriptionService
             'contactEmail' => $org?->email,
             'contactPhone' => $org?->mobile,
             'contactRole' => 'Primary Contact',
-            'planName' => $sub->plan?->name ?? 'Custom Plan',
+            'planName' => $sub->plan?->name ?? 'No plan named',
+            'planId' => $sub->company_plan_id,
             'productFamily' => $org?->type instanceof \BackedEnum ? ucwords(str_replace('_', ' ', $org->type->value)) : 'Clinic HMS',
             'billingFrequency' => $sub->plan?->billing_period === 'yearly' ? 'Annual Pre-Paid' : 'Monthly',
             // From the shared projection, and named for what they are: these

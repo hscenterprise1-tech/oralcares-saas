@@ -15,24 +15,13 @@ import {
   CrmBadge as CrmBadgeCanonical,
   type CrmColumn,
 } from './components';
+import { CrmAvatar, CrmEmpty, CrmItem, CrmStatusPill, CrmHairlineBar } from '@/pages/Company/design';
 import React, { useState, useMemo } from 'react';
 import { Link, router, useForm } from '@inertiajs/react';
-import { Card } from './components/CrmCardPrimitives';
 import { MyWorkUnclaimed, type UnclaimedLead } from './components/MyWorkUnclaimed';
-import { Badge } from './components/CrmBadgePrimitives';
 import { TodaysFocusCard } from './components/TodaysFocusCard';
 import { MyTasksCard, UpcomingCard, type RailTask, type RailUpcoming } from './components/MyWorkRail';
 import { TaskModal, type Task as EditableTask } from './components/TaskModal';
-import { Button } from './components/CrmFormPrimitives';
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-  TablePrimaryEntity,
-} from './components/CrmDataTable';
 import {
   Calendar,
   Clock,
@@ -606,225 +595,54 @@ export default function MyWorkspace({
           {visibleTabs.length > 0 && activeTab === 'followups' && (
             <div className="space-y-6">
               {/* OVERDUE FOLLOW-UPS */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-ovs-crm-danger" />
-                    <h3 className="text-[13px] font-bold text-ovs-crm-text-primary uppercase tracking-wider">
-                      Overdue Follow-ups ({workload.followups.overdue.length})
-                    </h3>
-                  </div>
-                  {workload.followups.overdue.length > 0 && (
-                    <Badge variant="danger">Requires Immediate Contact</Badge>
-                  )}
-                </div>
-
+              <WorkGroup
+                title="Overdue follow-ups"
+                count={workload.followups.overdue.length}
+                aside={workload.followups.overdue.length > 0 ? <CrmStatusPill tone="bad">Contact now</CrmStatusPill> : undefined}
+              >
                 {workload.followups.overdue.length === 0 ? (
-                  <Card elevation="surface" className="p-5 text-center text-ovs-crm-text-secondary text-[13px] border-dashed">
-                    <div className="flex items-center justify-center gap-2 text-ovs-crm-success font-medium">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Great job! You have no overdue follow-ups.</span>
-                    </div>
-                  </Card>
+                  <CrmEmpty compact icon={CheckCircle2} hue="#1F9D66" title="No overdue follow-ups" description="Great job! Everything is on time." />
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                     {workload.followups.overdue.map((item) => (
-                      <Card
-                        key={item.id}
-                        elevation="surface"
-                        className="p-4 border-l-4 border-l-rose-500 flex flex-col justify-between gap-3 hover:border-ovs-crm-border-strong transition-all"
-                      >
-                        <div className="space-y-1.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <button
-                                type="button"
-                                onClick={() => openLead(item)}
-                                className="text-[15px] font-bold text-ovs-crm-text-primary hover:text-ovs-crm-brand transition-colors text-left"
-                              >
-                                {item.company_name}
-                              </button>
-                              <p className="text-[11.5px] text-ovs-crm-text-secondary font-medium">
-                                {item.contact_name} {item.phone && `• ${item.phone}`} {item.city && `• ${item.city}`}
-                              </p>
-                            </div>
-                            <Badge variant="danger">{item.time_ago}</Badge>
-                          </div>
-
-                          <div className="text-[11.5px] text-ovs-crm-text-secondary bg-ovs-crm-danger-soft/50 p-2 rounded border border-ovs-crm-danger-soft line-clamp-2">
-                            {item.notes}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-2 border-t border-ovs-crm-border gap-2">
-                          <span className="text-[11.5px] font-semibold text-ovs-crm-text-secondary uppercase">
-                            Stage: {item.stage}
-                          </span>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {item.phone && (
-                              <a
-                                href={`tel:${item.phone}`}
-                                className="h-7 px-2.5 text-[11.5px] font-semibold rounded bg-ovs-crm-success-soft text-ovs-crm-success-text hover:bg-ovs-crm-success-soft flex items-center gap-1 transition-colors"
-                              >
-                                <Phone className="w-3 h-3" />
-                                <span>Call</span>
-                              </a>
-                            )}
-                            {waNumber(item.phone) && (
-                              <a
-                                href={`https://wa.me/${waNumber(item.phone)}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="h-7 px-2.5 text-[11.5px] font-semibold rounded bg-[#25D366]/15 text-[#0f7a3d] hover:bg-[#25D366]/25 flex items-center gap-1 transition-colors"
-                              >
-                                <MessageSquare className="w-3 h-3" />
-                                <span>WhatsApp</span>
-                              </a>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => markFollowupDone(item.lead_id)}
-                              className="h-7 px-2.5 text-[11.5px] font-semibold rounded bg-ovs-crm-border text-ovs-crm-text-primary hover:bg-ovs-crm-border-strong flex items-center gap-1 transition-colors"
-                            >
-                              <CheckCircle2 className="w-3 h-3" />
-                              <span>Mark Done</span>
-                            </button>
-                            <Link
-                              href={`/company/crm/leads/${item.lead_id}`}
-                              className="h-7 px-2.5 text-[11.5px] font-semibold rounded bg-ovs-crm-brand-soft text-ovs-crm-brand-hover hover:bg-ovs-crm-brand-soft flex items-center gap-1 transition-colors"
-                            >
-                              <span>Open Lead</span>
-                              <ChevronRight className="w-3 h-3" />
-                            </Link>
-                          </div>
-                        </div>
-                      </Card>
+                      <FollowUpCard key={item.id} item={item} hue="#E5484D" when={item.time_ago} onInspect={() => openLead(item)} onDone={() => markFollowupDone(item.lead_id)} />
                     ))}
-                  </div>
+                  </ul>
                 )}
-              </div>
+              </WorkGroup>
 
               {/* DUE TODAY FOLLOW-UPS */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-ovs-crm-warning" />
-                    <h3 className="text-[13px] font-bold text-ovs-crm-text-primary uppercase tracking-wider">
-                      Due Today ({workload.followups.due_today.length})
-                    </h3>
-                  </div>
-                </div>
-
+              <WorkGroup title="Due today" count={workload.followups.due_today.length}>
                 {workload.followups.due_today.length === 0 ? (
-                  <Card elevation="surface" className="p-5 text-center text-ovs-crm-text-secondary text-[13px] border-dashed">
-                    <span>No more follow-ups scheduled for today.</span>
-                  </Card>
+                  <CrmEmpty compact icon={Clock} hue="#E8912D" title="Nothing more today" description="No more follow-ups scheduled for today." />
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                     {workload.followups.due_today.map((item) => (
-                      <Card
-                        key={item.id}
-                        elevation="surface"
-                        className="p-4 border-l-4 border-l-amber-500 flex flex-col justify-between gap-3 hover:border-ovs-crm-border-strong transition-all"
-                      >
-                        <div className="space-y-1.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <button
-                                type="button"
-                                onClick={() => openLead(item)}
-                                className="text-[15px] font-bold text-ovs-crm-text-primary hover:text-ovs-crm-brand transition-colors text-left"
-                              >
-                                {item.company_name}
-                              </button>
-                              <p className="text-[11.5px] text-ovs-crm-text-secondary font-medium">
-                                {item.contact_name} {item.phone && `• ${item.phone}`} {item.city && `• ${item.city}`}
-                              </p>
-                            </div>
-                            <Badge variant="warning">Today</Badge>
-                          </div>
-
-                          <div className="text-[11.5px] text-ovs-crm-text-secondary bg-ovs-crm-warning-soft/50 p-2 rounded border border-ovs-crm-warning-soft line-clamp-2">
-                            {item.notes}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-2 border-t border-ovs-crm-border gap-2">
-                          <span className="text-[11.5px] font-semibold text-ovs-crm-text-secondary uppercase">
-                            Stage: {item.stage}
-                          </span>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {item.phone && (
-                              <a
-                                href={`tel:${item.phone}`}
-                                className="h-7 px-2.5 text-[11.5px] font-semibold rounded bg-ovs-crm-success-soft text-ovs-crm-success-text hover:bg-ovs-crm-success-soft flex items-center gap-1 transition-colors"
-                              >
-                                <Phone className="w-3 h-3" />
-                                <span>Call</span>
-                              </a>
-                            )}
-                            {waNumber(item.phone) && (
-                              <a
-                                href={`https://wa.me/${waNumber(item.phone)}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="h-7 px-2.5 text-[11.5px] font-semibold rounded bg-[#25D366]/15 text-[#0f7a3d] hover:bg-[#25D366]/25 flex items-center gap-1 transition-colors"
-                              >
-                                <MessageSquare className="w-3 h-3" />
-                                <span>WhatsApp</span>
-                              </a>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => markFollowupDone(item.lead_id)}
-                              className="h-7 px-2.5 text-[11.5px] font-semibold rounded bg-ovs-crm-border text-ovs-crm-text-primary hover:bg-ovs-crm-border-strong flex items-center gap-1 transition-colors"
-                            >
-                              <CheckCircle2 className="w-3 h-3" />
-                              <span>Mark Done</span>
-                            </button>
-                            <Link
-                              href={`/company/crm/leads/${item.lead_id}`}
-                              className="h-7 px-2.5 text-[11.5px] font-semibold rounded bg-ovs-crm-border text-ovs-crm-text-primary hover:bg-ovs-crm-border flex items-center gap-1 transition-colors"
-                            >
-                              <span>Open</span>
-                              <ChevronRight className="w-3 h-3" />
-                            </Link>
-                          </div>
-                        </div>
-                      </Card>
+                      <FollowUpCard key={item.id} item={item} hue="#E8912D" when="Today" onInspect={() => openLead(item)} onDone={() => markFollowupDone(item.lead_id)} />
                     ))}
-                  </div>
+                  </ul>
                 )}
-              </div>
+              </WorkGroup>
 
               {/* UPCOMING FOLLOW-UPS */}
               {workload.followups.upcoming.length > 0 && (
-                <div className="space-y-3">
-                  <h3 className="text-[13px] font-bold text-ovs-crm-text-primary uppercase tracking-wider">
-                    Upcoming (Next 7 Days) ({workload.followups.upcoming.length})
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <WorkGroup title="Upcoming, next 7 days" count={workload.followups.upcoming.length}>
+                  <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                     {workload.followups.upcoming.map((item) => (
-                      <Card key={item.id} elevation="surface" className="p-3.5 space-y-2">
-                        <div className="flex items-start justify-between gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openLead(item)}
-                            className="font-bold text-[13px] text-ovs-crm-text-primary hover:text-ovs-crm-brand text-left line-clamp-1"
-                          >
-                            {item.company_name}
-                          </button>
-                          <span className="text-[11.5px] font-medium text-ovs-crm-text-secondary whitespace-nowrap">
-                            {item.due_date}
-                          </span>
-                        </div>
-                        <p className="text-[11.5px] text-ovs-crm-text-secondary line-clamp-1">
-                          {item.contact_name} • {item.stage}
-                        </p>
-                      </Card>
+                      <CrmItem
+                        key={item.id}
+                        as="li"
+                        compact
+                        hue="#2F6BE4"
+                        leading={<CrmAvatar name={item.company_name} size="md" />}
+                        kicker={item.due_date}
+                        title={item.company_name}
+                        meta={`${item.contact_name} · ${item.stage}`}
+                        onClick={() => openLead(item)}
+                      />
                     ))}
-                  </div>
-                </div>
+                  </ul>
+                </WorkGroup>
               )}
             </div>
           )}
@@ -855,313 +673,168 @@ export default function MyWorkspace({
           {/* TAB 3: ACTIVE TRIALS */}
           {/* ------------------------------------------------------------- */}
           {visibleTabs.length > 0 && activeTab === 'trials' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-[13px] font-bold text-ovs-crm-text-primary uppercase tracking-wider">
-                  My Active Trials ({workload.trials.length})
-                </h3>
-              </div>
-
+            <WorkGroup title="My active trials" count={workload.trials.length}>
               {workload.trials.length === 0 ? (
-                <Card elevation="surface" className="p-8 text-center text-ovs-crm-text-secondary space-y-2">
-                  <Layers className="w-8 h-8 mx-auto text-ovs-crm-text-secondary opacity-50" />
-                  <p className="text-[13px] font-medium">No active trials assigned to you currently.</p>
-                </Card>
+                <CrmEmpty icon={Layers} title="No active trials" description="No active trials assigned to you currently." />
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {workload.trials.map((trial) => (
-                    <Card key={trial.id} elevation="surface" className="p-4 space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <button
-                            type="button"
-                            onClick={() => openLead(trial)}
-                            className="text-[15px] font-bold text-ovs-crm-text-primary hover:text-ovs-crm-brand text-left"
-                          >
-                            {trial.company_name}
-                          </button>
-                          <p className="text-[11.5px] text-ovs-crm-text-secondary font-medium">
-                            {trial.contact_name} {trial.phone && `• ${trial.phone}`}
-                          </p>
-                        </div>
-                        <Badge variant={trial.is_expiring_48h ? 'danger' : trial.is_ending_soon ? 'warning' : 'success'}>
-                          {trial.is_expiring_48h ? `${trial.hours_remaining}h left` : `${trial.days_remaining} Days Left`}
-                        </Badge>
-                      </div>
+                <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {workload.trials.map((trial) => {
+                    const hue = trial.is_expiring_48h ? '#E5484D' : trial.is_ending_soon ? '#E8912D' : '#1F9D66';
 
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[11.5px] font-semibold text-ovs-crm-text-secondary">
-                          <span>Usage Telemetry</span>
-                          <span>{trial.usage_percent}%</span>
-                        </div>
-                        <div className="w-full h-2 rounded-full bg-ovs-crm-border overflow-hidden">
-                          <div
-                            className="h-full bg-ovs-crm-brand rounded-full transition-all"
-                            style={{ width: `${Math.min(100, trial.usage_percent)}%` }}
-                          />
-                        </div>
-                        {trial.telemetry && (
-                          <div className="grid grid-cols-3 gap-1.5 pt-1 text-center">
-                            <div className="rounded bg-ovs-crm-surface-inset py-1">
-                              <div className="text-[13px] font-bold text-ovs-crm-text-primary">{trial.telemetry.patients}</div>
-                              <div className="text-[11px] uppercase text-ovs-crm-text-secondary">Patients</div>
-                            </div>
-                            <div className="rounded bg-ovs-crm-surface-inset py-1">
-                              <div className="text-[13px] font-bold text-ovs-crm-text-primary">{trial.telemetry.prescriptions}</div>
-                              <div className="text-[11px] uppercase text-ovs-crm-text-secondary">Rx</div>
-                            </div>
-                            <div className="rounded bg-ovs-crm-surface-inset py-1">
-                              <div className="text-[13px] font-bold text-ovs-crm-text-primary">{trial.telemetry.invoices}</div>
-                              <div className="text-[11px] uppercase text-ovs-crm-text-secondary">Invoices</div>
-                            </div>
+                    return (
+                      <CrmItem
+                        key={trial.id}
+                        as="li"
+                        hue={hue}
+                        leading={<CrmAvatar name={trial.company_name} size="lg" />}
+                        kicker={`Ends ${trial.end_date}`}
+                        title={<button type="button" onClick={() => openLead(trial)} className="text-left hover:underline">{trial.company_name}</button>}
+                        meta={`${trial.contact_name}${trial.phone ? ` · ${trial.phone}` : ''}`}
+                        value={trial.is_expiring_48h ? `${trial.hours_remaining}h` : trial.days_remaining}
+                        valueHint={trial.is_expiring_48h ? 'left' : 'days left'}
+                        actions={
+                          <>
+                            <CrmButton size="sm" href={`/company/crm/leads/${trial.lead_id}`}>View trial</CrmButton>
+                            <CrmButton size="sm" tone="primary" href={`/company/crm/leads/${trial.lead_id}`}>Extend request</CrmButton>
+                          </>
+                        }
+                      >
+                        <div className="mt-3">
+                          <div className="mb-1 flex justify-between text-[11.5px] font-semibold text-ovs-crm-text-secondary">
+                            <span>Usage</span>
+                            <span>{trial.usage_percent}%</span>
                           </div>
-                        )}
-                      </div>
-
-                      <div className="text-[11.5px] text-ovs-crm-text-secondary bg-ovs-crm-surface-inset p-2 rounded">
-                        <strong className="text-ovs-crm-text-primary font-bold">Next Action:</strong>{' '}
-                        {trial.next_action}
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ovs-crm-border">
-                        <span className="text-[11.5px] text-ovs-crm-text-secondary">
-                          Expires: {trial.end_date}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <Link
-                            href={`/company/crm/leads/${trial.lead_id}`}
-                            className="h-8 px-3 text-[11.5px] font-semibold rounded-[16px] bg-ovs-crm-border text-ovs-crm-text-primary hover:bg-ovs-crm-border-strong flex items-center gap-1 transition-colors"
-                          >
-                            <span>View Trial 360</span>
-                          </Link>
-                          <Link
-                            href={`/company/crm/leads/${trial.lead_id}`}
-                            className="h-8 px-3 text-[11.5px] font-semibold rounded-[16px] bg-ovs-crm-brand-soft text-ovs-crm-brand-hover hover:bg-ovs-crm-brand-soft flex items-center gap-1 transition-colors"
-                          >
-                            <span>Extend Request</span>
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </Link>
+                          <CrmHairlineBar className="!bg-white" value={trial.usage_percent} max={100} color={hue} />
                         </div>
-                      </div>
-                    </Card>
-                  ))}
-                </div>
+
+                        {trial.telemetry && (
+                          <dl className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+                            {[
+                              { label: 'Patients', value: trial.telemetry.patients },
+                              { label: 'Rx', value: trial.telemetry.prescriptions },
+                              { label: 'Invoices', value: trial.telemetry.invoices },
+                            ].map((figure) => (
+                              <div key={figure.label} className="rounded-[14px] bg-white px-1 py-2">
+                                <dd className="text-[22px] font-light leading-none tracking-[-0.03em] tabular-nums text-ovs-crm-text-primary">{figure.value}</dd>
+                                <dt className="mt-1 text-[11px] text-ovs-crm-text-secondary">{figure.label}</dt>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
+
+                        <p className="mt-2.5 rounded-[14px] bg-white px-3 py-2 text-[12px] leading-[17px] text-ovs-crm-text-secondary">
+                          <strong className="font-semibold text-ovs-crm-text-primary">Next:</strong> {trial.next_action}
+                        </p>
+                      </CrmItem>
+                    );
+                  })}
+                </ul>
               )}
-            </div>
+            </WorkGroup>
           )}
 
           {/* ------------------------------------------------------------- */}
           {/* TAB 4: QUOTATIONS */}
           {/* ------------------------------------------------------------- */}
           {visibleTabs.length > 0 && activeTab === 'quotations' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                {/*
-                  * There is no "new quotation" button here any more.
-                  *
-                  * It navigated to /company/crm/quotations?create=1, and nothing
-                  * reads that parameter — the Commercials list has no
-                  * create-from-query handling — so it opened the list and
-                  * stopped. A quotation is raised against a deal, and this page
-                  * has no deal in hand; every row below links to the deal where
-                  * the action actually lives.
-                  */}
-                <h3 className="text-[13px] font-bold text-ovs-crm-text-primary uppercase tracking-wider">
-                  My Quotations ({workload.quotations.length})
-                </h3>
-              </div>
-
+            /*
+              * No "new quotation" button here: a quotation is raised against a
+              * deal, and every line below opens the deal where that happens.
+              */
+            <WorkGroup title="My quotations" count={workload.quotations.length}>
               {workload.quotations.length === 0 ? (
-                <Card elevation="surface" className="p-8 text-center text-ovs-crm-text-secondary space-y-2">
-                  <FileText className="w-8 h-8 mx-auto text-ovs-crm-text-secondary opacity-50" />
-                  <p className="text-[13px] font-medium">No quotations currently in progress.</p>
-                </Card>
+                <CrmEmpty icon={FileText} hue="#7C6FE0" title="No quotations" description="No quotations currently in progress." />
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {workload.quotations.map((quote) => (
-                    <Card key={quote.id} elevation="surface" className="p-4 space-y-2.5">
-                      <div className="flex items-start justify-between gap-1">
-                        <span className="text-[11.5px] font-mono font-bold text-ovs-crm-text-secondary">
-                          {quote.quotation_number} (v{quote.version})
-                        </span>
-                        <Badge
-                          variant={
-                            quote.status === 'approved'
-                              ? 'success'
-                              : quote.is_expiring_soon
-                              ? 'danger'
-                              : 'brand'
-                          }
-                        >
-                          {quote.status.toUpperCase()}
-                        </Badge>
-                      </div>
+                <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {workload.quotations.map((quote) => {
+                    const hue = quote.status === 'approved' ? '#1F9D66' : quote.is_expiring_soon ? '#E5484D' : '#7C6FE0';
 
-                      <button
-                        type="button"
-                        onClick={() => openLead(quote)}
-                        className="text-[15px] font-bold text-ovs-crm-text-primary hover:text-ovs-crm-brand text-left line-clamp-1 block"
-                      >
-                        {quote.company_name}
-                      </button>
-
-                      <div className="text-[18px] font-extrabold text-ovs-crm-text-primary font-mono">
-                        ₹{quote.grand_total.toLocaleString('en-IN')}
-                      </div>
-
-                      {quote.valid_until && (
-                        <p className="text-[11.5px] text-ovs-crm-text-secondary">
-                          Valid until: {quote.valid_until}
-                        </p>
-                      )}
-
-                      <div className="pt-2 border-t border-ovs-crm-border flex items-center justify-between">
-                        <Link
-                          href={`/company/crm/leads/${quote.lead_id}`}
-                          className="text-[11.5px] font-semibold text-ovs-crm-brand hover:text-ovs-crm-brand-hover flex items-center gap-1"
-                        >
-                          <span>View Deal</span>
-                          <ChevronRight className="w-3 h-3" />
-                        </Link>
-                      </div>
-                    </Card>
-                  ))}
-                </div>
+                    return (
+                      <CrmItem
+                        key={quote.id}
+                        as="li"
+                        icon={FileText}
+                        hue={hue}
+                        kicker={`${quote.quotation_number} · v${quote.version}`}
+                        title={<button type="button" onClick={() => openLead(quote)} className="text-left hover:underline">{quote.company_name}</button>}
+                        meta={quote.valid_until ? `Valid until ${quote.valid_until}` : undefined}
+                        value={`₹${quote.grand_total.toLocaleString('en-IN')}`}
+                        badges={<CrmStatusPill tone={quote.status === 'approved' ? 'good' : quote.is_expiring_soon ? 'bad' : 'info'} className="!bg-white capitalize">{quote.status}</CrmStatusPill>}
+                        href={`/company/crm/leads/${quote.lead_id}`}
+                        openLabel={`Open the deal for ${quote.company_name}`}
+                      />
+                    );
+                  })}
+                </ul>
               )}
-            </div>
+            </WorkGroup>
           )}
 
           {/* ------------------------------------------------------------- */}
           {/* TAB 5: NEEDS NEXT ACTION */}
           {/* ------------------------------------------------------------- */}
           {visibleTabs.length > 0 && activeTab === 'needs_action' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-[13px] font-bold text-ovs-crm-text-primary uppercase tracking-wider">
-                    Active Leads Without Next Action ({workload.needs_next_action.length})
-                  </h3>
-                  <p className="text-[11.5px] text-ovs-crm-text-secondary">
-                    These active assigned leads do not have a scheduled follow-up date. Set one immediately to maintain pipeline velocity.
-                  </p>
-                </div>
-              </div>
-
+            <WorkGroup
+              title="Leads without a next action"
+              count={workload.needs_next_action.length}
+              description="These assigned leads have no follow-up date. Set one so they keep moving."
+            >
               {workload.needs_next_action.length === 0 ? (
-                <Card elevation="surface" className="p-8 text-center text-ovs-crm-text-secondary space-y-2">
-                  <CheckCircle2 className="w-8 h-8 mx-auto text-ovs-crm-success" />
-                  <p className="text-[13px] font-medium text-ovs-crm-success-text">
-                    Every active assigned lead has a scheduled next action!
-                  </p>
-                </Card>
+                <CrmEmpty icon={CheckCircle2} hue="#1F9D66" title="All scheduled" description="Every active assigned lead has a next action." />
               ) : (
-                <Table density="default">
-                  <TableHeader>
-                    <TableRow isClickable={false}>
-                      <TableHead className="min-w-[240px]">Clinic / Lead</TableHead>
-                      <TableHead className="w-[180px]">Contact</TableHead>
-                      <TableHead className="w-[140px]">Stage</TableHead>
-                      <TableHead className="w-[140px]">Last Contact</TableHead>
-                      <TableHead align="right" className="w-[160px]">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {workload.needs_next_action.map((lead) => (
-                      <TableRow key={lead.id} isClickable>
-                        <TableCell>
-                          <button
-                            type="button"
-                            onClick={() => openLead(lead)}
-                            className="hover:text-ovs-crm-accent-teal-text text-left font-bold text-ovs-crm-text-primary block"
-                          >
-                            <TablePrimaryEntity
-                              title={lead.company_name}
-                              subtitle={`Lead #${lead.id}`}
-                            />
-                          </button>
-                        </TableCell>
-                        <TableCell className="text-[11.5px] text-ovs-crm-text-secondary font-normal">
-                          {lead.contact_name} {lead.phone && `• ${lead.phone}`}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="neutral">{lead.stage}</Badge>
-                        </TableCell>
-                        <TableCell className="text-[11.5px] text-ovs-crm-text-secondary font-normal">
-                          {lead.last_contact}
-                        </TableCell>
-                        <TableCell align="right">
-                          <Link
-                            href={`/company/crm/leads/${lead.id}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11.5px] font-semibold rounded-[16px] bg-ovs-crm-text-primary hover:bg-ovs-crm-text-primary text-white transition-colors"
-                          >
-                            <Calendar className="w-3 h-3" />
-                            <span>Schedule Follow-up</span>
-                          </Link>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <ul className="space-y-2.5">
+                  {workload.needs_next_action.map((lead) => (
+                    <CrmItem
+                      key={lead.id}
+                      as="li"
+                      hue="#E8912D"
+                      leading={<CrmAvatar name={lead.company_name} size="lg" />}
+                      kicker={`Last contact: ${lead.last_contact}`}
+                      title={<button type="button" onClick={() => openLead(lead)} className="text-left hover:underline">{lead.company_name}</button>}
+                      meta={`${lead.contact_name}${lead.phone ? ` · ${lead.phone}` : ''}`}
+                      badges={
+                        <>
+                          <CrmStatusPill tone="neutral" className="!bg-white capitalize">{lead.stage}</CrmStatusPill>
+                          <CrmButton size="sm" tone="primary" icon={Calendar} className="ml-auto" href={`/company/crm/leads/${lead.id}`}>
+                            Schedule follow-up
+                          </CrmButton>
+                        </>
+                      }
+                    />
+                  ))}
+                </ul>
               )}
-            </div>
+            </WorkGroup>
           )}
 
           {/* ------------------------------------------------------------- */}
           {/* TAB 6: WIN-BACKS */}
           {/* ------------------------------------------------------------- */}
           {visibleTabs.length > 0 && activeTab === 'winbacks' && (
-            <div className="space-y-4">
-              <h3 className="text-[13px] font-bold text-ovs-crm-text-primary uppercase tracking-wider">
-                Win-back Re-engagements ({workload.winbacks.length})
-              </h3>
-
+            <WorkGroup title="Win-backs" count={workload.winbacks.length}>
               {workload.winbacks.length === 0 ? (
-                <Card elevation="surface" className="p-8 text-center text-ovs-crm-text-secondary space-y-2">
-                  <RefreshCw className="w-8 h-8 mx-auto text-ovs-crm-text-secondary opacity-50" />
-                  <p className="text-[13px] font-medium">No lost leads currently assigned for win-back.</p>
-                </Card>
+                <CrmEmpty icon={RefreshCw} title="Nothing to win back" description="No lost leads currently assigned for win-back." />
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                   {workload.winbacks.map((item) => (
-                    <Card key={item.id} elevation="surface" className="p-4 space-y-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <button
-                            type="button"
-                            onClick={() => openLead(item)}
-                            className="text-[15px] font-bold text-ovs-crm-text-primary hover:text-ovs-crm-brand text-left"
-                          >
-                            {item.company_name}
-                          </button>
-                          <p className="text-[11.5px] text-ovs-crm-text-secondary font-medium">
-                            {item.contact_name} {item.phone && `• ${item.phone}`}
-                          </p>
-                        </div>
-                        <Badge variant="neutral">Lost Re-engagement</Badge>
-                      </div>
-
-                      <p className="text-[11.5px] text-ovs-crm-text-secondary bg-ovs-crm-surface-inset p-2 rounded">
-                        <strong className="text-ovs-crm-text-primary font-bold">Loss Reason:</strong>{' '}
-                        {item.loss_reason}
+                    <CrmItem
+                      key={item.id}
+                      as="li"
+                      hue="#C2478C"
+                      leading={<CrmAvatar name={item.company_name} size="lg" />}
+                      kicker={`Win back on ${item.scheduled_winback}`}
+                      title={<button type="button" onClick={() => openLead(item)} className="text-left hover:underline">{item.company_name}</button>}
+                      meta={`${item.contact_name}${item.phone ? ` · ${item.phone}` : ''}`}
+                      actions={<CrmButton size="sm" tone="primary" icon={RefreshCw} href={`/company/crm/leads/${item.id}`}>Re-engage</CrmButton>}
+                    >
+                      <p className="mt-2.5 rounded-[14px] bg-white px-3 py-2 text-[12px] leading-[17px] text-ovs-crm-text-secondary">
+                        <strong className="font-semibold text-ovs-crm-text-primary">Lost because:</strong> {item.loss_reason}
                       </p>
-
-                      <div className="pt-2 border-t border-ovs-crm-border flex items-center justify-between">
-                        <span className="text-[11.5px] text-ovs-crm-text-secondary">
-                          Win-back Date: {item.scheduled_winback}
-                        </span>
-                        <Link
-                          href={`/company/crm/leads/${item.id}`}
-                          className="h-7 px-3 text-[11.5px] font-semibold rounded-[16px] bg-ovs-crm-brand-soft text-ovs-crm-brand-hover hover:bg-ovs-crm-brand-soft flex items-center gap-1 transition-colors"
-                        >
-                          <span>Re-engage</span>
-                          <ChevronRight className="w-3 h-3" />
-                        </Link>
-                      </div>
-                    </Card>
+                    </CrmItem>
                   ))}
-                </div>
+                </ul>
               )}
-            </div>
+            </WorkGroup>
           )}
 
           {/* ------------------------------------------------------------- */}
@@ -1170,115 +843,59 @@ export default function MyWorkspace({
           {visibleTabs.length > 0 && activeTab === 'leads' && (
             <div className="space-y-4">
               {/* Search & Stage Filter Bar */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-ovs-crm-surface p-3 rounded-[16px] shadow-ovs-crmPanel">
-                <div className="relative w-full sm:w-80">
-                  <Search className="w-4 h-4 text-ovs-crm-text-secondary absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
+              <div className="crm-soft flex flex-col gap-2.5 rounded-[22px] p-3 sm:flex-row sm:items-center">
+                <label className="relative block min-w-0 flex-1">
+                  <span className="sr-only">Search my leads</span>
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ovs-crm-text-muted" aria-hidden="true" />
+                  <CrmInput
+                    type="search"
                     placeholder="Search my leads by name, contact, phone..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-3 py-1.5 text-[11.5px] bg-ovs-crm-surface border border-ovs-crm-border rounded-[16px] focus:outline-none focus:ring-1 focus:ring-ovs-crm-brand font-sans"
+                    className="w-full !rounded-full pl-10"
                   />
-                </div>
+                </label>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <Filter className="w-3.5 h-3.5 text-ovs-crm-text-secondary" />
-                  <select
-                    value={selectedStage}
-                    onChange={(e) => setSelectedStage(e.target.value)}
-                    className="text-[11.5px] bg-ovs-crm-surface border border-ovs-crm-border rounded-[16px] px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ovs-crm-brand font-medium text-ovs-crm-text-secondary"
-                  >
-                    <option value="all">All Stages</option>
-                    <option value="lead">New Lead</option>
-                    <option value="qualified">Qualified</option>
-                    <option value="demo_scheduled">Demo Scheduled</option>
-                    <option value="demo_completed">Demo Done</option>
-                    <option value="quotation">Quotation Sent</option>
-                    <option value="trial">Active Trial</option>
-                  </select>
-                </div>
+                <CrmSelect aria-label="Stage" value={selectedStage} onChange={(e) => setSelectedStage(e.target.value)} className="w-full sm:w-52">
+                  <option value="all">All Stages</option>
+                  <option value="lead">New Lead</option>
+                  <option value="qualified">Qualified</option>
+                  <option value="demo_scheduled">Demo Scheduled</option>
+                  <option value="demo_completed">Demo Done</option>
+                  <option value="quotation">Quotation Sent</option>
+                  <option value="trial">Active Trial</option>
+                </CrmSelect>
               </div>
 
               {filteredAssignedLeads.length === 0 ? (
-                <Card elevation="surface" className="p-8 text-center text-ovs-crm-text-secondary space-y-2">
-                  <UserCheck className="w-8 h-8 mx-auto text-ovs-crm-text-secondary opacity-50" />
-                  <p className="text-[13px] font-medium">No leads match your filter criteria.</p>
-                </Card>
+                <CrmEmpty icon={UserCheck} title="No match" description="No leads match your filter criteria." />
               ) : (
-                <Table density="default">
-                  <TableHeader>
-                    <TableRow isClickable={false}>
-                      <TableHead className="min-w-[240px]">Clinic / Lead</TableHead>
-                      <TableHead className="w-[180px]">Primary Contact</TableHead>
-                      <TableHead className="w-[140px]">Stage</TableHead>
-                      <TableHead align="center" className="w-[130px]">AI Health</TableHead>
-                      <TableHead className="w-[150px]">Next Action Due</TableHead>
-                      <TableHead align="right" className="w-[160px]">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredAssignedLeads.map((lead) => (
-                      <TableRow key={lead.id} isClickable>
-                        <TableCell>
-                          <Link
-                            href={`/company/crm/leads/${lead.id}`}
-                            className="hover:text-ovs-crm-accent-teal-text transition-colors block"
-                          >
-                            <TablePrimaryEntity
-                              title={lead.company_name}
-                              subtitle={`Lead #${lead.id}`}
-                            />
-                          </Link>
-                        </TableCell>
-                        <TableCell className="text-[11.5px] text-ovs-crm-text-secondary font-normal">
-                          {lead.contact_name} {lead.phone && `• ${lead.phone}`}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="neutral">{lead.stage}</Badge>
-                        </TableCell>
-                        <TableCell align="center">
-                          <span
-                            className={cn(
-                              'px-2.5 py-0.5 rounded-full font-mono font-bold text-[11.5px] tabular-nums',
-                              lead.health_score >= 80
-                                ? 'bg-ovs-crm-success-soft text-ovs-crm-success-text border border-ovs-crm-success-border'
-                                : lead.health_score >= 50
-                                ? 'bg-ovs-crm-warning-soft text-ovs-crm-warning-text border border-ovs-crm-warning-border'
-                                : 'bg-ovs-crm-danger-soft text-ovs-crm-danger-text border border-ovs-crm-danger-border',
-                            )}
-                          >
-                            {lead.health_score}/100
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-[11.5px] font-normal text-ovs-crm-text-secondary">
-                          {lead.next_followup_at || (
-                            <span className="text-ovs-crm-warning-text font-semibold">Unscheduled</span>
-                          )}
-                        </TableCell>
-                        <TableCell align="right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => openLead(lead)}
-                              className="h-7 text-[11.5px]"
-                            >
-                              Inspect
-                            </Button>
-                            <Link
-                              href={`/company/crm/leads/${lead.id}`}
-                              className="h-7 px-2.5 text-[11.5px] font-semibold rounded-[16px] bg-ovs-crm-accent-teal-soft text-ovs-crm-accent-teal-text hover:bg-ovs-crm-accent-teal-soft border border-ovs-crm-accent-teal-border flex items-center gap-1 transition-colors"
-                            >
-                              <span>Open</span>
-                              <ChevronRight className="w-3 h-3" />
-                            </Link>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <ul className="space-y-2.5">
+                  {filteredAssignedLeads.map((lead) => {
+                    const hue = lead.health_score >= 80 ? '#1F9D66' : lead.health_score >= 50 ? '#E8912D' : '#E5484D';
+
+                    return (
+                      <CrmItem
+                        key={lead.id}
+                        as="li"
+                        hue={hue}
+                        leading={<CrmAvatar name={lead.company_name} size="lg" />}
+                        kicker={lead.next_followup_at ? `Next: ${lead.next_followup_at}` : 'Unscheduled'}
+                        title={lead.company_name}
+                        href={`/company/crm/leads/${lead.id}`}
+                        meta={`${lead.contact_name}${lead.phone ? ` · ${lead.phone}` : ''}`}
+                        value={lead.health_score}
+                        valueHint="health"
+                        badges={
+                          <>
+                            <CrmStatusPill tone="neutral" className="!bg-white capitalize">{lead.stage}</CrmStatusPill>
+                            <CrmButton size="sm" className="ml-auto" onClick={() => openLead(lead)}>Inspect</CrmButton>
+                          </>
+                        }
+                      />
+                    );
+                  })}
+                </ul>
               )}
             </div>
           )}
@@ -1320,20 +937,19 @@ export default function MyWorkspace({
               >
               <div className="space-y-2">
                 {other_tasks.map((task) => (
-                  <div
+                  <CrmItem
                     key={task.id}
-                    className="flex items-center justify-between gap-3 rounded-[16px] border border-ovs-crm-border px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] text-ovs-crm-text-primary">{task.title}</p>
-                      <p className="text-[11.5px] text-ovs-crm-text-secondary">
-                        {[humanize(task.type), task.owner ?? 'Nobody assigned'].join(' · ')}
-                      </p>
-                    </div>
-                    <Badge variant={task.is_overdue ? 'danger' : 'neutral'}>
-                      {task.is_overdue ? 'Overdue' : task.due_label}
-                    </Badge>
-                  </div>
+                    compact
+                    icon={CheckCircle2}
+                    hue={task.is_overdue ? '#E5484D' : '#2A9DB0'}
+                    title={task.title}
+                    meta={[humanize(task.type), task.owner ?? 'Nobody assigned'].join(' · ')}
+                    badges={
+                      <CrmStatusPill tone={task.is_overdue ? 'bad' : 'neutral'} className="!bg-white">
+                        {task.is_overdue ? 'Overdue' : task.due_label}
+                      </CrmStatusPill>
+                    }
+                  />
                 ))}
               </div>
             </CrmDisclosure>
@@ -1347,27 +963,20 @@ export default function MyWorkspace({
                 * on its own is decoration pretending to be a control.
                 */}
               {recent_activity.length === 0 ? (
-                <p className="text-[13px] text-ovs-crm-text-secondary">You have not logged any CRM activity yet.</p>
+                <CrmEmpty compact icon={Clock} title="Nothing yet" description="You have not logged any CRM activity yet." />
               ) : (
-                <div className="space-y-0.5">
-                  {/*
-                    * Rows, not boxes. Each entry is one line of text and a time, and
-                    * wrapping every one in its own bordered card made a plain list
-                    * look like ten separate things demanding attention.
-                    */}
+                <div className="space-y-2">
                   {recent_activity.slice(0, 10).map((item) => (
-                    <Link
+                    <CrmItem
                       key={item.id}
+                      compact
+                      icon={Clock}
+                      hue="#7C6FE0"
+                      kicker={item.time}
+                      title={<span className="font-medium">{item.description}</span>}
                       href={`/company/crm/leads/${item.lead_id}`}
-                      className="-mx-2 flex items-baseline justify-between gap-4 rounded-[10px] px-2 py-1.5 transition-colors hover:bg-ovs-crm-surface-inset"
-                    >
-                      <span className="min-w-0 truncate text-[13px] text-ovs-crm-text-secondary">
-                        {item.description}
-                      </span>
-                      <span className="shrink-0 text-[11.5px] tabular-nums text-ovs-crm-text-muted">
-                        {item.time}
-                      </span>
-                    </Link>
+                      openLabel="Open the deal"
+                    />
                   ))}
                 </div>
               )}
@@ -1513,119 +1122,136 @@ function DemoTab({
   onReschedule: (demo: DemoItem) => void;
 }) {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-[13px] font-bold text-ovs-crm-text-primary uppercase tracking-wider">
-          {heading} ({demos.length})
-        </h3>
-      </div>
-
+    <WorkGroup title={heading} count={demos.length}>
       {demos.length === 0 ? (
-        <Card elevation="surface" className="p-8 text-center text-ovs-crm-text-secondary space-y-3">
-          <Video className="w-8 h-8 mx-auto text-ovs-crm-text-secondary opacity-50" />
-          <p className="text-[13px] font-medium">{emptyTitle}</p>
-          <p className="text-[12px]">{emptyHint}</p>
-        </Card>
+        <CrmEmpty icon={Video} hue="#2A9DB0" title={emptyTitle} description={emptyHint} />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {demos.map((demo) => (
-            <Card key={demo.id} elevation="surface" className="p-4 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  {/*
-                    * By `lead_id`, not `id`. The old tab called the page's
-                    * `openLead(demo)` helper, which reads `.id` — the demo's own
-                    * id — so clicking a company name opened whichever deal
-                    * happened to share that number, or 404'd.
-                    */}
-                  <Link
-                    href={`/company/crm/leads/${demo.lead_id}`}
-                    className="text-[15px] font-bold text-ovs-crm-text-primary hover:text-ovs-crm-brand text-left"
-                  >
-                    {demo.company_name}
-                  </Link>
-                  <p className="text-[11.5px] text-ovs-crm-text-secondary font-medium">
-                    Contact: {demo.contact_name} {demo.phone && `• ${demo.phone}`}
-                  </p>
-                  {demo.presenter && (
-                    <p className="text-[11.5px] text-ovs-crm-text-secondary">Presenter: {demo.presenter}</p>
-                  )}
-                </div>
-                <Badge variant={demo.is_today ? 'brand' : 'neutral'}>
-                  {demo.scheduled_at}
-                </Badge>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-semibold text-ovs-crm-text-secondary">
-                <span className="px-2 py-0.5 rounded bg-ovs-crm-border">
-                  {demo.meeting_platform_label ?? demo.demo_mode}
-                </span>
-                <span
-                  className={cn(
-                    'px-2 py-0.5 rounded capitalize',
-                    demo.confirmation_status === 'confirmed'
-                      ? 'bg-ovs-crm-success-soft text-ovs-crm-success-text'
-                      : 'bg-ovs-crm-warning-soft text-ovs-crm-warning-text',
-                  )}
-                >
-                  {demo.confirmation_status}
-                </span>
-                {/* Only shown when there is one — most Meet calls have neither. */}
-                {demo.passcode && (
-                  <span className="px-2 py-0.5 rounded bg-ovs-crm-surface-inset">
-                    Passcode {demo.passcode}
-                  </span>
-                )}
-              </div>
-
+            <CrmItem
+              key={demo.id}
+              as="li"
+              icon={Video}
+              hue={demo.is_today ? '#2F6BE4' : '#2A9DB0'}
+              kicker={demo.scheduled_at}
+              /*
+                * By `lead_id`, not `id`: the demo's own number opened whichever
+                * deal happened to share it.
+                */
+              title={<Link href={`/company/crm/leads/${demo.lead_id}`} className="hover:underline">{demo.company_name}</Link>}
+              meta={
+                <>
+                  Contact: {demo.contact_name} {demo.phone && `· ${demo.phone}`}
+                  {demo.presenter && <span className="block">Presenter: {demo.presenter}</span>}
+                  {demo.is_field_visit && <span className="block">{demo.location || 'No address recorded'}</span>}
+                </>
+              }
+              badges={
+                <>
+                  <CrmStatusPill tone="info" className="!bg-white">{demo.meeting_platform_label ?? demo.demo_mode}</CrmStatusPill>
+                  <CrmStatusPill tone={demo.confirmation_status === 'confirmed' ? 'good' : 'warn'} className="!bg-white capitalize">{demo.confirmation_status}</CrmStatusPill>
+                  {/* Only shown when there is one — most Meet calls have neither. */}
+                  {demo.passcode && <CrmStatusPill tone="neutral" className="!bg-white">Passcode {demo.passcode}</CrmStatusPill>}
+                </>
+              }
+              actions={
+                <>
+                  {! demo.is_field_visit && (demo.meeting_link ? (
+                    <CrmButton size="sm" tone="primary" icon={ExternalLink} href={demo.meeting_link} external target="_blank">
+                      Join {demo.meeting_platform_label ?? 'meeting'}
+                    </CrmButton>
+                  ) : (
+                    <span className="mr-auto text-[12px] text-ovs-crm-text-secondary">No meeting link set</span>
+                  ))}
+                  <CrmButton size="sm" icon={RefreshCw} onClick={() => onReschedule(demo)}>Reschedule</CrmButton>
+                  <CrmButton size="sm" href={`/company/crm/leads/${demo.lead_id}`}>Lead record</CrmButton>
+                </>
+              }
+            >
               {demo.notes && (
-                <p className="text-[11.5px] text-ovs-crm-text-secondary bg-ovs-crm-surface-inset p-2 rounded line-clamp-2">
-                  {demo.notes}
-                </p>
+                <p className="mt-2.5 line-clamp-2 rounded-[14px] bg-white px-3 py-2 text-[12px] leading-[17px] text-ovs-crm-text-secondary">{demo.notes}</p>
               )}
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ovs-crm-border">
-                {demo.is_field_visit ? (
-                  <span className="text-[11.5px] text-ovs-crm-text-secondary">
-                    {demo.location || 'No address recorded'}
-                  </span>
-                ) : demo.meeting_link ? (
-                  <a
-                    href={demo.meeting_link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="h-8 px-3 text-[11.5px] font-bold rounded-[16px] bg-ovs-crm-brand hover:bg-ovs-crm-brand-hover text-white flex items-center gap-1.5 transition-colors"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Join {demo.meeting_platform_label ?? 'meeting'}</span>
-                  </a>
-                ) : (
-                  <span className="text-[11.5px] text-ovs-crm-text-secondary">No meeting link set</span>
-                )}
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onReschedule(demo)}
-                    className="h-8 px-3 text-[11.5px] font-semibold rounded-[16px] bg-ovs-crm-border hover:bg-ovs-crm-border-strong text-ovs-crm-text-primary flex items-center gap-1 transition-colors shrink-0"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Reschedule</span>
-                  </button>
-                  <Link
-                    href={`/company/crm/leads/${demo.lead_id}`}
-                    className="h-8 px-3 text-[11.5px] font-semibold rounded-[16px] bg-ovs-crm-border hover:bg-ovs-crm-border text-ovs-crm-text-primary flex items-center gap-1 transition-colors shrink-0"
-                  >
-                    <span>Lead Record</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-            </Card>
+            </CrmItem>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </WorkGroup>
+  );
+}
+
+/** A named run of work: what it is, how many, and the lines. */
+function WorkGroup({
+  title,
+  count,
+  description,
+  aside,
+  children,
+}: {
+  title: string;
+  count: number;
+  description?: string;
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="flex items-center gap-2.5 text-[19px] font-light tracking-[-0.025em] text-ovs-crm-text-primary">
+            {title}
+            <span className="rounded-full bg-ovs-crm-ink px-2.5 py-0.5 text-[12px] font-semibold tabular-nums tracking-normal text-white">{count}</span>
+          </h3>
+          {description && <p className="mt-0.5 text-[12.5px] text-ovs-crm-text-secondary">{description}</p>}
+        </div>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** One follow-up: who, why, and the four things a rep does about it. */
+function FollowUpCard({
+  item,
+  hue,
+  when,
+  onInspect,
+  onDone,
+}: {
+  item: { company_name: string; contact_name: string; phone?: string | null; city?: string | null; notes?: string | null; stage: string; lead_id: number };
+  hue: string;
+  when: string;
+  onInspect: () => void;
+  onDone: () => void;
+}) {
+  const whatsapp = waNumber(item.phone);
+
+  return (
+    <CrmItem
+      as="li"
+      hue={hue}
+      leading={<CrmAvatar name={item.company_name} size="lg" />}
+      kicker={when}
+      title={<button type="button" onClick={onInspect} className="text-left hover:underline">{item.company_name}</button>}
+      meta={[item.contact_name, item.phone, item.city].filter(Boolean).join(' · ')}
+      badges={<CrmStatusPill tone="neutral" className="!bg-white capitalize">{item.stage}</CrmStatusPill>}
+      actions={
+        <>
+          {item.phone && (
+            <CrmButton size="sm" icon={Phone} href={`tel:${item.phone}`} external>Call</CrmButton>
+          )}
+          {whatsapp && (
+            <CrmButton size="sm" icon={MessageSquare} href={`https://wa.me/${whatsapp}`} external target="_blank">WhatsApp</CrmButton>
+          )}
+          <CrmButton size="sm" icon={CheckCircle2} onClick={onDone}>Mark done</CrmButton>
+          <CrmButton size="sm" tone="primary" href={`/company/crm/leads/${item.lead_id}`}>Open lead</CrmButton>
+        </>
+      }
+    >
+      {item.notes && (
+        <p className="mt-2.5 line-clamp-2 rounded-[14px] bg-white px-3 py-2 text-[12px] leading-[17px] text-ovs-crm-text-secondary">{item.notes}</p>
+      )}
+    </CrmItem>
   );
 }
 
@@ -1651,77 +1277,61 @@ function ApprovalsTab({
 
   if (items.length === 0) {
     return (
-      <div className="rounded-3xl border border-dashed border-ovs-crm-border px-6 py-10 text-center">
-        <p className="text-[14px] font-medium text-ovs-crm-text-primary">Nothing waiting on you.</p>
-        <p className="mt-1 text-[12.5px] text-ovs-crm-text-secondary">
-          A trial extension or quotation discount appears here the moment someone asks for approval.
-        </p>
-      </div>
+      <CrmEmpty
+        icon={CheckCircle2}
+        hue="#1F9D66"
+        title="Nothing waiting on you"
+        description="A trial extension or quotation discount appears here the moment someone asks for approval."
+      />
     );
   }
 
   return (
-    <div className="space-y-3">
-      <h3 className="text-[13px] font-bold uppercase tracking-wider text-ovs-crm-text-primary">
-        Pending approvals ({items.length})
-      </h3>
-
-      <ul className="space-y-3">
+    <WorkGroup title="Pending approvals" count={items.length}>
+      <ul className="space-y-2.5">
         {items.map((item) => {
           const key = `${item.type}-${item.id}`;
           const isDiscount = item.type === 'quotation_discount';
 
           return (
-            <li
+            <CrmItem
               key={key}
-              className="flex flex-col gap-3 rounded-3xl border border-ovs-crm-border bg-white crm-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+              as="li"
+              hue={isDiscount ? '#E8912D' : '#7C6FE0'}
+              leading={<CrmAvatar name={item.company_name} size="lg" />}
+              kicker={`${item.requested_by} asked ${item.time_ago}${isDiscount && item.quotation_number ? ` · ${item.quotation_number}` : ''}`}
+              title={<Link href={`/company/crm/leads/${item.lead_id}`} className="hover:underline">{item.company_name}</Link>}
+              meta={[item.contact_name, item.city].filter(Boolean).join(' · ')}
+              value={isDiscount ? `₹${item.discount?.toLocaleString('en-IN')}` : `+${item.additional_days}`}
+              valueHint={isDiscount ? `off (${item.discount_percent?.toFixed(1)}%)` : 'days'}
+              actions={
+                <>
+                  <CrmButton
+                    size="sm"
+                    tone="primary"
+                    icon={Check}
+                    loading={approvingKey === key}
+                    disabled={approvingKey !== null}
+                    onClick={() => {
+                      setApprovingKey(key);
+                      onApprove(item);
+                    }}
+                  >
+                    Approve
+                  </CrmButton>
+                  <CrmButton size="sm" tone="danger" icon={X} disabled={approvingKey !== null} onClick={() => onReject(item)}>
+                    Reject
+                  </CrmButton>
+                </>
+              }
             >
-              <div className="min-w-0">
-                <Link
-                  href={`/company/crm/leads/${item.lead_id}`}
-                  className="block truncate text-[14px] font-semibold text-ovs-crm-text-primary hover:text-ovs-crm-brand"
-                >
-                  {item.company_name}
-                </Link>
-                <p className="truncate text-[12px] text-ovs-crm-text-secondary">
-                  {[item.contact_name, item.city].filter(Boolean).join(' · ')}
-                </p>
-                <p className="mt-1 text-[12px] text-ovs-crm-text-muted">
-                  {item.requested_by} asked {item.time_ago}
-                  {isDiscount && item.quotation_number ? ` · ${item.quotation_number}` : ''}
-                </p>
-                {!isDiscount && item.reason && (
-                  <p className="mt-1 line-clamp-2 text-[12px] text-ovs-crm-text-secondary">“{item.reason}”</p>
-                )}
-              </div>
-
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
-                <span className="rounded-full bg-[#E0A02E1F] px-3 py-1 text-[12.5px] font-semibold tabular-nums text-[#9A6A0B]">
-                  {isDiscount
-                    ? `₹${item.discount?.toLocaleString('en-IN')} off (${item.discount_percent?.toFixed(1)}%)`
-                    : `+${item.additional_days} days`}
-                </span>
-                <CrmButton
-                  size="sm"
-                  tone="primary"
-                  icon={Check}
-                  loading={approvingKey === key}
-                  disabled={approvingKey !== null}
-                  onClick={() => {
-                    setApprovingKey(key);
-                    onApprove(item);
-                  }}
-                >
-                  Approve
-                </CrmButton>
-                <CrmButton size="sm" tone="danger" icon={X} disabled={approvingKey !== null} onClick={() => onReject(item)}>
-                  Reject
-                </CrmButton>
-              </div>
-            </li>
+              {!isDiscount && item.reason && (
+                <p className="mt-2.5 line-clamp-2 rounded-[14px] bg-white px-3 py-2 text-[12px] leading-[17px] text-ovs-crm-text-secondary">“{item.reason}”</p>
+              )}
+            </CrmItem>
           );
         })}
       </ul>
-    </div>
+    </WorkGroup>
   );
 }

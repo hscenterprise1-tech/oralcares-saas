@@ -478,20 +478,41 @@ class CommercialPageService
      */
     protected function history(CompanyQuotation $quotation): array
     {
-        return $quotation->activities()
+        $own = $quotation->activities()
             ->with('employee.user:id,name')
             ->latest('id')
             ->limit(50)
             ->get()
             ->map(fn ($activity) => [
-                'id' => $activity->id,
+                'id' => 'q'.$activity->id,
                 'action' => $activity->event,
                 'description' => $activity->description,
                 'at' => $activity->created_at?->toISOString(),
                 /* Quotation activity is attributed to an employee, not a user. */
                 'by' => $activity->employee?->user?->name,
-            ])
-            ->all();
+            ]);
+
+        /*
+         * Sending, approving and settling are written to the deal's activity
+         * feed with this quotation's id — the quotation's own log is only
+         * filled by the expiry job, so this panel was empty on every quotation.
+         */
+        $fromDeal = $quotation->lead
+            ? $quotation->lead->activities()
+                ->where('properties->quotation_id', $quotation->id)
+                ->with('causer:id,name')
+                ->limit(50)
+                ->get()
+                ->map(fn ($activity) => [
+                    'id' => 'a'.$activity->id,
+                    'action' => $activity->type?->value ?? 'activity',
+                    'description' => $activity->description,
+                    'at' => $activity->created_at?->toISOString(),
+                    'by' => $activity->causer?->name,
+                ])
+            : collect();
+
+        return $own->concat($fromDeal)->sortByDesc('at')->values()->take(50)->all();
     }
 
     /**

@@ -3,6 +3,7 @@ import { Head } from '@inertiajs/react';
 import { FinanceShell } from './components/FinanceShell';
 import {
   CrmCard,
+  CrmFigureCard,
   CrmCardIcon,
   CrmOpenButton,
   CrmValue,
@@ -10,8 +11,12 @@ import {
   CrmSparkline,
   CrmStatusPill,
   CrmGradientCard,
-  CrmPageStat,
+  CrmPageHead,
   CrmRing,
+  CrmEmpty,
+  CrmLine,
+  washStyle,
+  inkOf,
   type CrmStatusTone,
 } from '@/pages/Company/design';
 import {
@@ -33,11 +38,10 @@ import {
   Clock,
   CreditCard,
   FileText,
+  Hourglass,
   Landmark,
   Receipt,
-  TrendingUp,
   Users,
-  Wallet,
 } from 'lucide-react';
 
 /**
@@ -198,8 +202,6 @@ function MoneyCard({
   color,
   frost = false,
   step = 0,
-  chip,
-  signed = false,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
@@ -211,34 +213,20 @@ function MoneyCard({
   color: string;
   frost?: boolean;
   step?: number;
-  chip?: React.ReactNode;
-  /** Prefix a positive figure with +, so direction reads before the number. */
-  signed?: boolean;
 }) {
   return (
-    <CrmCard className="flex min-h-[168px] flex-col" step={step} frostHue={frost ? color : undefined}>
-      <div className="mb-4 flex items-start justify-between gap-2">
-        <CrmCardIcon icon={Icon as never} hue={color} />
-        {href ? <CrmOpenButton href={href} label={`Open ${label}`} /> : chip}
-      </div>
-
-      <p className="text-[13px] text-ovs-crm-text-secondary">{label}</p>
-
-      <div className="mt-auto flex items-end justify-between gap-3 pt-3">
-        <div className="min-w-0">
-          {value !== null ? (
-            <CrmValue value={`${signed && value > 0 ? '+' : ''}${compact(value)}`} size="major" />
-          ) : (
-            /* Not zero. No recorded figure is a different statement from none. */
-            <span className="text-[18px] font-normal text-ovs-crm-text-muted">Not recorded</span>
-          )}
-          {hint && <p className="mt-1 truncate text-[11.5px] text-ovs-crm-text-muted">{hint}</p>}
-        </div>
-        {spark && spark.length > 1 && (
-          <CrmSparkline points={spark} color={color} variant={sparkVariant} className="shrink-0" />
-        )}
-      </div>
-    </CrmCard>
+    <CrmFigureCard
+      icon={Icon as never}
+      label={label}
+      /* Not zero. No recorded figure is a different statement from none. */
+      value={value !== null ? compact(value) : null}
+      hint={hint}
+      href={href}
+      hue={color}
+      spark={spark}
+      sparkVariant={sparkVariant}
+      step={step}
+    />
   );
 }
 
@@ -302,45 +290,15 @@ export default function FinanceOverview({
       <Head title="Finance — OralCares" />
 
       {/* ═══ MASTHEAD ════════════════════════════════════════════════════════ */}
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Finance</p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Revenue overview
-          </h1>
-          <p className="mt-1.5 text-[12.5px] text-ovs-crm-text-secondary">
-            The company&apos;s own book, across every customer · {movement.period}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat
-            icon={ArrowUpRight}
-            value={compact(movement.money_in)}
-            chip="collected"
-            chipHue={HUE.green}
-            caption={`In · ${movement.period}`}
-          />
-          <CrmPageStat
-            icon={ArrowDownRight}
-            value={compact(movement.money_out)}
-            chip="paid out"
-            chipHue={HUE.coral}
-            caption={`Out · ${movement.period}`}
-          />
-          <CrmPageStat
-            icon={Wallet}
-            value={compact(receivables.total_outstanding)}
-            chip={`${receivables.invoice_count} open`}
-            chipHue={HUE.orange}
-            caption="Owed to us"
-          />
-        </div>
-      </div>
+      <CrmPageHead
+        eyebrow="Finance"
+        title="Revenue overview"
+        description={`The company's own book, across every customer · ${movement.period}`}
+      />
 
       {/* ═══ ROW 1 · KPI CARDS (8) + GRADIENT HERO (4) ══════════════════════ */}
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-8">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:col-span-8 max-sm:[&>*:last-child]:col-span-2">
           <MoneyCard
             step={1}
             icon={ArrowUpRight}
@@ -361,19 +319,6 @@ export default function FinanceOverview({
             href={can.viewExpenses ? '/company/finance/expenses' : undefined}
             spark={trend.map((point) => point.money_out)}
             color={HUE.coral}
-          />
-          <MoneyCard
-            step={3}
-            icon={positive ? TrendingUp : ArrowDownRight}
-            label="Net movement"
-            value={movement.net_movement}
-            signed
-            hint={idle ? 'Nothing moved this month' : positive ? 'More came in than went out' : 'More went out than came in'}
-            spark={trend.map((point) => point.net)}
-            color={positive ? HUE.blue : HUE.coral}
-            chip={
-              <CrmStatusPill tone={idle ? 'neutral' : positive ? 'good' : 'bad'}>{idle ? 'No movement' : positive ? 'Positive' : 'Negative'}</CrmStatusPill>
-            }
           />
           <MoneyCard
             step={4}
@@ -678,7 +623,7 @@ export default function FinanceOverview({
 
               <ul className="space-y-2 border-t border-ovs-crm-line pt-3">
                 {expense_breakdown.slice(0, 4).map((row, index) => (
-                  <li key={row.category} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <li key={row.category} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[16px] px-3 py-2" style={washStyle(CATEGORY_HUE[index % CATEGORY_HUE.length], 12)}>
                     <span
                       className="h-2 w-2 shrink-0 rounded-full"
                       style={{ background: CATEGORY_HUE[index % CATEGORY_HUE.length] }}
@@ -718,24 +663,15 @@ export default function FinanceOverview({
             </p>
           </div>
 
-          <ul className="space-y-2.5 border-t border-ovs-crm-line pt-3">
-            <li className="flex items-baseline justify-between gap-3">
-              <span className="text-[12.5px] text-ovs-crm-text-secondary">Expenses awaiting approval</span>
-              <span className="text-[12.5px] font-medium tabular-nums text-ovs-crm-text-primary">
-                {compact(commitments.expenses_awaiting_approval)}
-              </span>
+          <ul className="space-y-2">
+            <li>
+              <CrmLine icon={Hourglass} hue="#E8912D" title="Awaiting approval" sub="Expenses" end={compact(commitments.expenses_awaiting_approval)} />
             </li>
-            <li className="flex items-baseline justify-between gap-3">
-              <span className="text-[12.5px] text-ovs-crm-text-secondary">Expenses approved, unpaid</span>
-              <span className="text-[12.5px] font-medium tabular-nums text-ovs-crm-text-primary">
-                {compact(commitments.expenses_approved_unpaid)}
-              </span>
+            <li>
+              <CrmLine icon={Receipt} hue="#EF5B39" title="Approved, unpaid" sub="Expenses" end={compact(commitments.expenses_approved_unpaid)} />
             </li>
-            <li className="flex items-baseline justify-between gap-3">
-              <span className="text-[12.5px] text-ovs-crm-text-secondary">Payroll approved, unpaid</span>
-              <span className="text-[12.5px] font-medium tabular-nums text-ovs-crm-text-primary">
-                {compact(commitments.payroll_approved_unpaid)}
-              </span>
+            <li>
+              <CrmLine icon={Users} hue="#2A9DB0" title="Approved, unpaid" sub="Payroll" end={compact(commitments.payroll_approved_unpaid)} />
             </li>
           </ul>
         </CrmCard>
@@ -750,35 +686,30 @@ export default function FinanceOverview({
             openLabel={can.viewPayroll ? 'Open payroll' : undefined}
           />
 
-          <div className="mb-4 flex flex-wrap items-end gap-x-8 gap-y-3">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Paid to date</p>
-              <CrmValue value={compact(payroll.paid_lifetime)} size="minor" className="mt-1" />
+          <div className="mb-3 grid grid-cols-2 gap-2.5">
+            <div className="min-w-0 rounded-[18px] px-3.5 py-3" style={washStyle(HUE.teal, 15)}>
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.07em]" style={{ color: inkOf(HUE.teal) }}>Paid to date</p>
+              <p className="mt-1.5 break-words text-[28px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">{compact(payroll.paid_lifetime)}</p>
             </div>
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Awaiting</p>
-              <CrmValue value={compact(payroll.awaiting_payment)} size="minor" className="mt-1" />
+            <div className="min-w-0 rounded-[18px] px-3.5 py-3" style={washStyle('#E8912D', 15)}>
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.07em]" style={{ color: inkOf('#E8912D') }}>Awaiting</p>
+              <p className="mt-1.5 break-words text-[28px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">{compact(payroll.awaiting_payment)}</p>
             </div>
           </div>
 
           {payroll.recent.length === 0 ? (
-            <div className="flex min-h-[110px] flex-col items-center justify-center gap-1.5 rounded-[20px] bg-ovs-crm-surface-inset">
-              <p className="text-[12.5px] font-medium text-ovs-crm-text-primary">No paid runs yet</p>
-              <p className="text-[11.5px] text-ovs-crm-text-muted">Runs appear here once they are marked paid.</p>
-            </div>
+            <CrmEmpty compact icon={Users} hue={HUE.teal} title="No paid runs yet" description="Runs appear here once they are marked paid." />
           ) : (
-            <ul className="space-y-2 border-t border-ovs-crm-line pt-3">
+            <ul className="space-y-2">
               {payroll.recent.slice(0, 4).map((run) => (
-                <li key={run.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="min-w-[110px] flex-1">
-                    <span className="block text-[12.5px] font-medium text-ovs-crm-text-primary">{run.label}</span>
-                    <span className="block text-[11px] text-ovs-crm-text-muted">
-                      {run.entry_count} {run.entry_count === 1 ? 'person' : 'people'} · paid {run.paid_at}
-                    </span>
-                  </span>
-                  <span className="text-[12.5px] font-semibold tabular-nums text-ovs-crm-text-primary">
-                    {compact(run.total_net)}
-                  </span>
+                <li key={run.id}>
+                  <CrmLine
+                    icon={Users}
+                    hue={HUE.teal}
+                    title={run.label}
+                    sub={`${run.entry_count} ${run.entry_count === 1 ? 'person' : 'people'} · paid ${run.paid_at}`}
+                    end={compact(run.total_net)}
+                  />
                 </li>
               ))}
             </ul>
@@ -795,8 +726,8 @@ export default function FinanceOverview({
             openLabel={can.viewInvoices ? 'Open payments' : undefined}
           />
 
-          <div className="mb-4 grid grid-cols-2 gap-3">
-            <div className="rounded-[18px] bg-ovs-crm-surface-inset px-3.5 py-3">
+          <div className="mb-3 grid grid-cols-2 gap-2.5">
+            <div className="rounded-[18px] px-3.5 py-3" style={washStyle('#2F6BE4', 15)}>
               <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Invoiced</p>
               <p className="mt-1 text-[16px] font-semibold tabular-nums text-ovs-crm-text-primary">
                 {compact(invoices.invoiced)}
@@ -805,7 +736,7 @@ export default function FinanceOverview({
                 {invoices.paid_count} paid · {invoices.open_count} open
               </p>
             </div>
-            <div className="rounded-[18px] bg-ovs-crm-surface-inset px-3.5 py-3">
+            <div className="rounded-[18px] px-3.5 py-3" style={washStyle('#1F9D66', 15)}>
               <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Collected</p>
               <p className="mt-1 text-[16px] font-semibold tabular-nums text-ovs-crm-text-primary">
                 {compact(invoices.collected)}
@@ -824,26 +755,18 @@ export default function FinanceOverview({
           </div>
 
           {collections.length === 0 ? (
-            <div className="flex min-h-[110px] flex-col items-center justify-center gap-1.5 rounded-[20px] bg-ovs-crm-surface-inset">
-              <p className="text-[12.5px] font-medium text-ovs-crm-text-primary">Nothing collected yet</p>
-              <p className="text-[11.5px] text-ovs-crm-text-muted">Payments appear here as they arrive.</p>
-            </div>
+            <CrmEmpty compact icon={CreditCard} hue="#1F9D66" title="Nothing collected yet" description="Payments appear here as they arrive." />
           ) : (
-            <ul className="space-y-2 border-t border-ovs-crm-line pt-3">
+            <ul className="space-y-2">
               {collections.slice(0, 4).map((payment) => (
-                <li key={payment.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="min-w-[110px] flex-1">
-                    <span className="block truncate text-[12.5px] font-medium text-ovs-crm-text-primary">
-                      {payment.clinic ?? 'Unattributed'}
-                    </span>
-                    <span className="block text-[11px] text-ovs-crm-text-muted">
-                      {day(payment.paid_at)}
-                      {payment.invoice_number ? ` · ${payment.invoice_number}` : ' · no invoice'}
-                    </span>
-                  </span>
-                  <span className="text-[12.5px] font-semibold tabular-nums text-ovs-crm-text-primary">
-                    {compact(payment.amount)}
-                  </span>
+                <li key={payment.id}>
+                  <CrmLine
+                    icon={CreditCard}
+                    hue="#1F9D66"
+                    title={payment.clinic ?? 'Unattributed'}
+                    sub={`${day(payment.paid_at)}${payment.invoice_number ? ` · ${payment.invoice_number}` : ' · no invoice'}`}
+                    end={compact(payment.amount)}
+                  />
                 </li>
               ))}
             </ul>

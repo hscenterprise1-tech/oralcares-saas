@@ -227,13 +227,9 @@ it('renders the executive overview with the immediate half of its payload', func
     );
 });
 
-it('defers the expensive aggregates rather than blocking the first paint', function () {
+it('sends the aggregates with the page, so none of them reads zero while loading', function () {
     $response = $this->actingAs($this->manager)->get(route('company.crm.overview'));
 
-    $deferred = collect($response->viewData('page')['deferredProps'] ?? [])->flatten()->all();
-
-    expect($deferred)->toContain('pipeline')
-        ->and($deferred)->toContain('forecast')
-        ->and($deferred)->toContain('trials')
-        ->and($deferred)->toContain('commercials');
+    expect($response->viewData('page')['deferredProps'] ?? [])->toBe([])
+        ->and($response->viewData('page')['props'])->toHaveKeys(['pipeline', 'forecast', 'trials', 'commercials']);
 });

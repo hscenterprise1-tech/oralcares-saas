@@ -242,3 +242,21 @@ it('still takes the enquiry when the campaign id belongs to another organisation
     expect(Lead::where('company_name', 'Foreign Campaign Clinic')->firstOrFail()->marketing_campaign_id)->toBeNull()
         ->and(Lead::where('company_name', 'Missing Campaign Clinic')->firstOrFail()->marketing_campaign_id)->toBeNull();
 });
+
+it('keeps the clinic address a visitor gives so a demo can be booked without asking again', function () {
+    post('/enquiry', [
+        'company_name' => 'Address Clinic',
+        'contact_name' => 'Dr. Rao',
+        'phone' => '9812200040',
+        'address' => '12 Ring Road',
+        'city' => 'Ahmedabad',
+        'state' => 'Gujarat',
+        'postal_code' => '380015',
+    ])->assertSessionHasNoErrors();
+
+    $lead = Lead::where('company_name', 'Address Clinic')->firstOrFail();
+
+    expect($lead->address)->toBe('12 Ring Road')
+        ->and($lead->postal_code)->toBe('380015')
+        ->and($lead->has_complete_address)->toBeTrue();
+});

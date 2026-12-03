@@ -157,6 +157,13 @@ class PackageController extends Controller
             'module_keys.*' => ['string', 'exists:company_features,key'],
         ]);
 
+        /* Doctors hold logins too, so a plan cannot allow more doctors than it allows logins. */
+        if ((int) $validated['max_doctors'] > (int) $validated['max_users']) {
+            throw ValidationException::withMessages([
+                'max_doctors' => 'Doctors cannot be more than total logins.',
+            ]);
+        }
+
         /* A package sells one specialty's product, or none (any clinic) — never two at once. */
         $selling = array_values(array_intersect($validated['module_keys'] ?? [], array_keys(app(PracticeAreas::class)->modules())));
 

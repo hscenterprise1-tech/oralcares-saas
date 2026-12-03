@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\ChaseUncontactedLeadsJob;
 use App\Jobs\CheckUnassignedLeadSlaJob;
 use App\Jobs\DispatchDueCampaignsJob;
 use App\Jobs\DispatchDuePatientMessages;
@@ -7,6 +8,7 @@ use App\Jobs\EscalateOverdueFollowupsJob;
 use App\Jobs\EscalateStalledDealsJob;
 use App\Jobs\ExpireOverdueQuotationsJob;
 use App\Jobs\ExpireOwnerInvitationsJob;
+use App\Jobs\NudgeUnansweredQuotationsJob;
 use App\Jobs\ProcessDueMarketingAutomationDelaysJob;
 use App\Jobs\ProcessDueWinBacksJob;
 use App\Jobs\ProcessTrialLifecycleRemindersJob;
@@ -14,6 +16,8 @@ use App\Jobs\RecalculateStaleLeadScoresJob;
 use App\Jobs\SendCustomerDemoRemindersJob;
 use App\Jobs\SendDailyRepAgendaJob;
 use App\Jobs\SendDemoDayRemindersJob;
+use App\Jobs\SendManagerDigestJob;
+use App\Jobs\TidyColdLeadsJob;
 use App\Jobs\TrialUsageSnapshotJob;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -64,6 +68,16 @@ Schedule::job(new TrialUsageSnapshotJob)->dailyAt('02:30')->withoutOverlapping()
 Schedule::job(new ProcessDueWinBacksJob)->dailyAt('08:30')->withoutOverlapping();
 
 /*
+ * The CRM running itself (config/crm.php `automation`, switches in CRM settings).
+ * Every pass writes a marker on the lead it touched, so running more often than
+ * needed sends nothing twice.
+ */
+Schedule::job(new ChaseUncontactedLeadsJob)->everyTenMinutes()->withoutOverlapping();
+Schedule::job(new NudgeUnansweredQuotationsJob)->dailyAt('10:00')->timezone('Asia/Kolkata')->withoutOverlapping();
+Schedule::job(new SendManagerDigestJob)->dailyAt('09:00')->timezone('Asia/Kolkata')->withoutOverlapping();
+Schedule::job(new TidyColdLeadsJob)->dailyAt('03:30')->withoutOverlapping();
+
+/*
  * Database backups (docs/security/backups.md). Only where real
  * infrastructure exists. Locally there is no mysqldump and no backup bucket,
  * and a failing nightly job would only add noise. A restore test runs weekly;
@@ -105,7 +119,16 @@ Schedule::job(new RecalculateStaleLeadScoresJob)->dailyAt('01:00')->withoutOverl
  * picture. Chunked by `refreshAllChunks()`, so memory is bounded at 120,000
  * accounts rather than proportional to them.
  */
+/* Gaps first, so the projection built at 02:00 already has an owner and a price for everyone. */
+Schedule::command('cs:records:complete')->dailyAt('01:50')->withoutOverlapping();
+
 Schedule::command('cs:snapshots:refresh')->dailyAt('02:00')->withoutOverlapping();
+
+/*
+ * Setup progress is read from what each clinic has done, so the accounts still
+ * being set up are checked through the day as well.
+ */
+Schedule::command('cs:snapshots:refresh --open-setups')->hourlyAt(15)->withoutOverlapping();
 
 /*
  * Subscription lifecycle: expire lapsed terms, raise the next term's invoice,

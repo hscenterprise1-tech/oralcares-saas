@@ -29,6 +29,7 @@ class UpdateAudienceRequest extends FormRequest
             'rules.import_batch' => 'nullable|string|max:50',
             'rules.imported_from' => 'nullable|date',
             'rules.imported_to' => 'nullable|date',
+            'rules.interest' => 'nullable|string|in:new,contacted,interested,not_interested,converted',
             'rules.status' => [
                 'nullable',
                 'string',

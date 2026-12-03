@@ -428,7 +428,15 @@ class FinanceWorkspaceService
             $invoice->setAttribute('refunded', round((float) $invoice->payments->where('payment_type', CommercialPayment::TYPE_REFUND)->sum('amount'), 2));
             $invoice->setAttribute('credited', $credited);
             $invoice->setAttribute('creditable', round(max(0.0, (float) $invoice->final_amount - $credited), 2));
-            $invoice->setAttribute('credit_notes', $invoice->payments->where('payment_type', CommercialPayment::TYPE_CREDIT_NOTE)->pluck('document_number')->values());
+            $invoice->setAttribute('credit_notes', $invoice->payments
+                ->where('payment_type', CommercialPayment::TYPE_CREDIT_NOTE)
+                ->map(fn ($note) => [
+                    'number' => $note->document_number,
+                    'url' => route('company.finance.invoices.credit-note.pdf', [$invoice, $note]),
+                ])
+                ->values());
+            /* Only an invoice raised from a sale has a document to send. */
+            $invoice->setAttribute('document_url', $invoice->company_quotation_id ? route('company.finance.invoices.pdf', $invoice) : null);
             $invoice->setAttribute('payer', $invoice->clinic?->name ?? $invoice->quotation?->lead?->company_name);
             $invoice->unsetRelation('payments');
             $invoice->unsetRelation('quotation');

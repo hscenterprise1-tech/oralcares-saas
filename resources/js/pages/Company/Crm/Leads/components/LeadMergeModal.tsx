@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { CrmModal, CrmButton, CrmInput } from '@/pages/Company/design';
 
@@ -27,21 +27,36 @@ export function LeadMergeModal({ isOpen, onClose, leadId, companyName }: LeadMer
   const [query, setQuery] = useState('');
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+  const latest = useRef(0);
 
   const search = async (value: string) => {
     setQuery(value);
     setError(null);
+    const ticket = ++latest.current;
     if (value.trim().length < 2) {
       setCandidates([]);
+      setSearching(false);
       return;
     }
+    setSearching(true);
     try {
       const res = await fetch(`/company/crm/leads/${leadId}/merge-candidates?q=${encodeURIComponent(value)}`, {
         headers: { Accept: 'application/json' },
       });
-      setCandidates(res.ok ? await res.json() : []);
+      const found = res.ok ? await res.json() : [];
+      // A slower answer to an older keystroke must not overwrite the newest one.
+      if (ticket === latest.current) {
+        setCandidates(found);
+      }
     } catch {
-      setCandidates([]);
+      if (ticket === latest.current) {
+        setCandidates([]);
+      }
+    } finally {
+      if (ticket === latest.current) {
+        setSearching(false);
+      }
     }
   };
 
@@ -81,7 +96,7 @@ export function LeadMergeModal({ isOpen, onClose, leadId, companyName }: LeadMer
             <span className="min-w-0 text-[13px] text-ovs-crm-text-primary">
               <span className="block truncate font-medium">{candidate.company_name}</span>
               <span className="block truncate text-[11.5px] text-ovs-crm-text-muted">
-                {[candidate.contact_name, candidate.phone, candidate.city].filter(Boolean).join(' · ')}
+                {[candidate.contact_name, candidate.phone, candidate.city, candidate.status.replace(/_/g, ' ')].filter(Boolean).join(' · ')}
               </span>
             </span>
             <CrmButton size="sm" tone="primary" onClick={() => merge(candidate)}>
@@ -89,7 +104,7 @@ export function LeadMergeModal({ isOpen, onClose, leadId, companyName }: LeadMer
             </CrmButton>
           </li>
         ))}
-        {query.trim().length >= 2 && candidates.length === 0 && (
+        {query.trim().length >= 2 && ! searching && candidates.length === 0 && (
           <li className="text-[13px] text-ovs-crm-text-muted">No other deal matches.</li>
         )}
       </ul>

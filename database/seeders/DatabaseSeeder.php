@@ -39,10 +39,15 @@ class DatabaseSeeder extends Seeder
              */
             OnboardingTemplateSeeder::class,
 
+            CompanyAddonCatalogueSeeder::class,
+
             // Runs last: several seeders above create overlapping roles with
             // differing CRM permissions, so this one has the final say on which
             // personas hold CRM access.
             CrmRolePermissionSeeder::class,
+
+            /* After every older role seeder: the catalogue has the final word. */
+            CompanyRoleCatalogueSeeder::class,
         ]);
     }
 }

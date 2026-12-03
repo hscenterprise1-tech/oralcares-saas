@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Database\Migrations\Migration;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -35,7 +36,7 @@ return new class extends Migration
             ->each(fn (Role $role) => $role->givePermissionTo(self::NEW));
 
         /* People given view-marketing directly rather than through a role. */
-        \App\Models\User::query()->whereHas('permissions', fn ($query) => $query->where('name', 'view-marketing'))->get()
+        User::query()->whereHas('permissions', fn ($query) => $query->where('name', 'view-marketing'))->get()
             ->each(fn ($user) => $user->givePermissionTo(self::NEW));
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();

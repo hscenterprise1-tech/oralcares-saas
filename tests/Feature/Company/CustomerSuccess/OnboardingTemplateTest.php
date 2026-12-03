@@ -165,7 +165,7 @@ it('tells the account page which sequence it is showing', function () {
         ->get(route('company.customer-success.accounts.show', ['organization' => $org, 'tab' => 'onboarding']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->loadDeferredProps(['setup'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->where('onboarding.template_name', 'Diagnostic centre onboarding')
                 ->has('onboarding.steps', 7)
                 ->where('onboarding.steps.3.key', 'test_catalogue')

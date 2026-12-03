@@ -318,7 +318,7 @@ it('sends the account page the clinic users who may own a clinic', function () {
         ->get(route('company.customer-success.accounts.show', $this->organization))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->loadDeferredProps(['setup'], fn ($page) => $page
+            ->tap(fn ($page) => $page
                 ->has('eligibleOwners')
                 ->where('eligibleOwners', fn ($owners) => collect($owners)->pluck('name')->contains('Eligible Owner')
                     && ! collect($owners)->pluck('name')->contains('Not Eligible')

@@ -8,6 +8,7 @@ import {
   ChevronsUpDown,
   CreditCard,
   ExternalLink,
+  FileSignature,
   Landmark,
   RefreshCw,
   TrendingUp,
@@ -18,16 +19,12 @@ import {
   CrmCard,
   CrmCardIcon,
   CrmFilterBar,
-  CrmFormField,
-  CrmModal,
   CrmPageHead,
   CrmPageStat,
   CrmPagination,
   CrmSection,
-  CrmSelect,
   CrmStatusPill,
   CrmTable,
-  CrmTextarea,
   inr,
   humanize,
   statusTone,
@@ -121,7 +118,6 @@ interface Props {
   can?: {
     viewRenewals?: boolean;
     viewAccounts?: boolean;
-    createDeal?: boolean;
   };
 }
 
@@ -134,10 +130,9 @@ interface Props {
  * components CRM Deals and Marketing Contacts are made of, so a reader moving
  * between modules meets one layout rather than three.
  *
- * Read-only, deliberately. The one write here raises a renewal or expansion
- * deal in CRM, which is where commercial work belongs; nothing on this page
- * edits a subscription, because provisioning and the trial lifecycle already
- * own that and a second way to do it is how two modules start disagreeing.
+ * Read-only, deliberately. A renewal, a plan change and an entitlement change
+ * are made on the account's contract tab, which each row leads to; a second
+ * place to do them is how two modules start disagreeing.
  */
 export default function SubscriptionsWorkspace({
   subscriptions,
@@ -150,10 +145,6 @@ export default function SubscriptionsWorkspace({
   const rows = subscriptions?.data ?? [];
 
   const [searchQuery, setSearchQuery] = useState<string>(filters.search ?? '');
-  const [dealModalRow, setDealModalRow] = useState<SubscriptionRow | null>(null);
-  const [dealType, setDealType] = useState<'renewal' | 'expansion'>('renewal');
-  const [dealNotes, setDealNotes] = useState<string>('');
-  const [isSubmittingDeal, setIsSubmittingDeal] = useState<boolean>(false);
 
   const activeWindow = filters.window || 'all';
   const activeSort = filters.sort_by ?? 'ends_at';
@@ -223,25 +214,6 @@ export default function SubscriptionsWorkspace({
         {label}
         <Icon className="h-3 w-3" aria-hidden="true" />
       </button>
-    );
-  };
-
-  const handleCreateDeal = () => {
-    if (! dealModalRow?.organization_id) return;
-
-    setIsSubmittingDeal(true);
-    router.post(
-      route('company.customer-success.accounts.create-deal', dealModalRow.organization_id),
-      { deal_type: dealType, notes: dealNotes || undefined },
-      {
-        preserveScroll: true,
-        onSuccess: () => {
-          setDealModalRow(null);
-          setDealNotes('');
-          setIsSubmittingDeal(false);
-        },
-        onError: () => setIsSubmittingDeal(false),
-      },
     );
   };
 
@@ -465,7 +437,7 @@ export default function SubscriptionsWorkspace({
         <CrmFilterBar
           searchValue={searchQuery}
           onSearchChange={onSearchChange}
-          searchPlaceholder="Search account or contract code…"
+          searchPlaceholder="Account, code…"
           segments={windowSegments}
           segmentValue={activeWindow}
           onSegmentChange={(key) => apply({ window: key === 'all' ? undefined : key })}
@@ -503,19 +475,15 @@ export default function SubscriptionsWorkspace({
                 >
                   Open
                 </CrmButton>
-                {can.createDeal && row.organization_id && (
+                {can.viewAccounts && row.organization_id && (
                   <CrmButton
                     size="sm"
                     tone="ghost"
-                    icon={RefreshCw}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setDealType('renewal');
-                      setDealModalRow(row);
-                    }}
-                    aria-label={`Raise a deal for ${row.account ?? 'this account'}`}
+                    icon={FileSignature}
+                    href={`${route('company.customer-success.accounts.show', row.organization_id)}?tab=contract`}
+                    aria-label={`Renew or change the contract of ${row.account ?? 'this account'}`}
                   >
-                    Deal
+                    Renew or change
                   </CrmButton>
                 )}
               </>
@@ -547,41 +515,6 @@ export default function SubscriptionsWorkspace({
           />
         </CrmSection>
       </div>
-
-      <CrmModal
-        open={dealModalRow !== null}
-        onClose={() => setDealModalRow(null)}
-        title={`Raise a deal — ${dealModalRow?.account ?? ''}`}
-        description="The commercial work happens in CRM. This opens the deal there and links it back to this account."
-        footer={
-          <div className="flex justify-end gap-2">
-            <CrmButton tone="secondary" size="sm" onClick={() => setDealModalRow(null)}>
-              Cancel
-            </CrmButton>
-            <CrmButton tone="primary" size="sm" onClick={handleCreateDeal} disabled={isSubmittingDeal}>
-              {isSubmittingDeal ? 'Creating…' : 'Create deal in CRM'}
-            </CrmButton>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <CrmFormField label="Deal type">
-            <CrmSelect value={dealType} onChange={(e) => setDealType(e.target.value as 'renewal' | 'expansion')}>
-              <option value="renewal">Renewal — keep the contract</option>
-              <option value="expansion">Expansion — sell more capacity</option>
-            </CrmSelect>
-          </CrmFormField>
-
-          <CrmFormField label="Notes" hint="Optional. Carried onto the deal in CRM.">
-            <CrmTextarea
-              value={dealNotes}
-              onChange={(e) => setDealNotes(e.target.value)}
-              rows={3}
-              placeholder="What the customer has said so far…"
-            />
-          </CrmFormField>
-        </div>
-      </CrmModal>
     </LifecycleShell>
   );
 }

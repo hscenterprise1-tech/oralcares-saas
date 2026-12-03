@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import {
+  Activity,
   AlertTriangle,
   ArrowUpRight,
   CalendarPlus,
@@ -8,6 +9,10 @@ import {
   Circle,
   CircleSlash,
   ExternalLink,
+  Flag,
+  History,
+  KeyRound,
+  ListChecks,
   Lock,
   RefreshCw,
   Send,
@@ -17,10 +22,18 @@ import {
 import {
   CrmShell,
   CrmCard,
+  CrmSection,
   CrmBackButton,
   CrmStatusPill,
   CrmButton,
   CrmDataState,
+  CrmChip,
+  CrmItem,
+  CrmNotice,
+  CrmRing,
+  CrmTile,
+  washStyle,
+  inkOf,
 } from '@/pages/Company/design';
 import type { TrialPagePayload } from './trial';
 import {
@@ -88,26 +101,32 @@ export default function TrialShow(payload: TrialPagePayload) {
             onMarkLost={() => setLosing(true)}
             onCancel={() => setCancelling(true)}
           />
-          <AccessZone payload={payload} />
-          {/*
-            * Live activity ahead of the nightly engagement figures, because it
-            * answers the question the rep actually opened the page with: is
-            * this customer using it today.
-            */}
-          <TrialTelemetryMeter
-            telemetry={trial.telemetry}
-            onRefresh={refreshTelemetry}
-            refreshing={refreshing}
-            canRefresh={can.syncUsage}
-          />
-          <EngagementZone payload={payload} />
-          <OnboardingZone payload={payload} />
-          <OutcomeZone
-            payload={payload}
-            onExtend={() => setExtending(true)}
-            onComplete={() => setCompleting(true)}
-          />
-          <HistoryZone history={history} />
+          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <div className="min-w-0 space-y-5">
+              <AccessZone payload={payload} />
+              {/*
+                * Live activity ahead of the nightly engagement figures, because it
+                * answers the question the rep actually opened the page with: is
+                * this customer using it today.
+                */}
+              <TrialTelemetryMeter
+                telemetry={trial.telemetry}
+                onRefresh={refreshTelemetry}
+                refreshing={refreshing}
+                canRefresh={can.syncUsage}
+              />
+              <EngagementZone payload={payload} />
+            </div>
+            <div className="min-w-0 space-y-5">
+              <OnboardingZone payload={payload} />
+              <OutcomeZone
+                payload={payload}
+                onExtend={() => setExtending(true)}
+                onComplete={() => setCompleting(true)}
+              />
+              <HistoryZone history={history} />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -178,16 +197,16 @@ function HeaderZone({
       as="header"
       aria-label="Trial summary"
       step={0}
-      className={`p-5 sm:p-6 ${grace ? 'ring-2 ring-ovs-crm-accent-coral/50' : ''}`}
+      className={`crm-record-head p-5 sm:p-6 ${grace ? 'ring-2 ring-ovs-crm-accent-coral/50' : ''}`}
     >
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
-          {/* Beside the title, matching the deal pages. */}
-          <CrmBackButton href={route('company.crm.trials.index')} label="trials" />
+        <div className="flex min-w-0 flex-col items-start gap-3">
+          {/* Above the title, matching the deal pages. */}
+          <CrmBackButton href={route('company.crm.trials.index')} label="Trials" />
 
-        <div className="min-w-0">
+        <div className="w-full min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="truncate text-xl font-semibold text-ovs-crm-text-primary sm:text-2xl">
+            <h1 className="min-w-0 break-words text-[28px] font-light leading-[1.1] tracking-[-0.04em] text-ovs-crm-text-primary sm:text-[38px]">
               {company}
             </h1>
             <CrmStatusPill tone={PHASE_TONE[trial.status]}>{trial.statusLabel}</CrmStatusPill>
@@ -381,29 +400,29 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
   const failed = provisioning.error !== null;
 
   return (
-    <Zone title="Access" step={1}>
+    <Zone title="Access" step={1} icon={KeyRound} hue="#2F6BE4">
       {failed && (
-        <div className="mb-4 rounded-2xl bg-ovs-crm-accent-coral-soft p-4">
-          <p className="flex items-start gap-2 text-sm font-medium text-ovs-crm-accent-coral-text">
-            <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Setup failed — {provisioning.error}</span>
-          </p>
-          {can.provision && (
-            <CrmButton
-              tone="primary"
-              size="sm"
-              className="mt-3"
-              onClick={() => router.post(route('company.crm.trials.retry', trial.id), {}, { preserveScroll: true })}
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Try setup again
-            </CrmButton>
-          )}
-        </div>
+        <CrmNotice
+          tone="bad"
+          className="mb-3"
+          title={`Setup failed — ${provisioning.error}`}
+          actions={
+            can.provision ? (
+              <CrmButton
+                tone="primary"
+                size="sm"
+                icon={RefreshCw}
+                onClick={() => router.post(route('company.crm.trials.retry', trial.id), {}, { preserveScroll: true })}
+              >
+                Try setup again
+              </CrmButton>
+            ) : undefined
+          }
+        />
       )}
 
-      <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Fact label="Environment">
+      <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <Fact label="Environment" hue={provisioning.isProvisioned ? '#1F9D66' : '#6B7488'}>
           {provisioning.isProvisioned ? (
             <span className="inline-flex items-center gap-1.5 text-ovs-crm-accent-green-text">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -414,19 +433,19 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
           )}
         </Fact>
 
-        <Fact label="Clinic workspace">
+        <Fact label="Clinic workspace" hue="#2A9DB0">
           {provisioning.clinic ? (
-            <span className="tabular-nums text-sm">{provisioning.clinic.slug}</span>
+            <span className="break-all tabular-nums text-[12.5px]">{provisioning.clinic.slug}</span>
           ) : '—'}
         </Fact>
 
-        <Fact label="Access window">
+        <Fact label="Access window" hue={access.grantsAccess ? '#1F9D66' : '#E5484D'}>
           <span className={access.grantsAccess ? '' : 'text-ovs-crm-accent-coral-text'}>
             {access.grantsAccess ? `Open · ${access.state}` : 'Closed'}
           </span>
         </Fact>
 
-        <Fact label="Handover">
+        <Fact label="Handover" hue={provisioning.handover?.delivered ? '#1F9D66' : '#E8912D'}>
           {provisioning.handover ? (
             provisioning.handover.delivered ? (
               <span className="inline-flex items-center gap-1.5 text-ovs-crm-accent-green-text">
@@ -441,13 +460,13 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
           )}
         </Fact>
 
-        <Fact label="Users">
+        <Fact label="Users" hue="#7C6FE0">
           {usage ? `${usage.users.active7d} active of ${usage.users.total}` : (
             <span className="text-ovs-crm-text-secondary">Not measured yet</span>
           )}
         </Fact>
 
-        <Fact label="Seats allowed">
+        <Fact label="Seats allowed" hue="#2F6BE4">
           {access.limits?.users ?? '—'}
         </Fact>
       </dl>
@@ -455,11 +474,10 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
       {can.provision && provisioning.isProvisioned && (
         <div className="mt-4 flex flex-wrap gap-2">
           <CrmButton
-            tone="ghost"
             size="sm"
+            icon={Send}
             onClick={() => router.post(route('company.crm.trials.resend-handover', trial.id), {}, { preserveScroll: true })}
           >
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
             Resend setup link
           </CrmButton>
         </div>
@@ -493,9 +511,11 @@ function EngagementZone({ payload }: { payload: TrialPagePayload }) {
 
   if (!usage) {
     return (
-      <Zone title="Engagement" step={2}>
+      <Zone title="Engagement" step={2} icon={Activity} hue="#7C6FE0">
         <CrmDataState
           kind="empty"
+          compact
+          icon={Activity}
           title="Not measured yet"
           description="Usage is counted overnight. Figures appear here after the first measurement."
         />
@@ -507,21 +527,23 @@ function EngagementZone({ payload }: { payload: TrialPagePayload }) {
     <Zone
       title="Engagement"
       step={2}
+      icon={Activity}
+      hue="#7C6FE0"
       aside={`Measured ${sinceThen(usage.capturedAt)}`}
     >
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        <Stat label="Active users" value={`${usage.users.active7d}/${usage.users.total}`} note="last 7 days" />
-        <Stat label="Logins" value={usage.users.logins7d} note="last 7 days" />
-        <Stat label="Last login" value={sinceThen(usage.users.lastLoginAt)} />
-        <Stat label="Branches" value={usage.branches} />
-        <Stat label="Patients" value={usage.records.patients} />
-        <Stat label="Appointments" value={usage.records.appointments} note={`${usage.records.appointments7d} in last 7 days`} />
-        <Stat label="Encounters" value={usage.records.encounters} />
-        <Stat label="Invoices" value={usage.records.invoices} />
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <Stat hue="#2F6BE4" label="Active users" value={`${usage.users.active7d}/${usage.users.total}`} note="last 7 days" />
+        <Stat hue="#7C6FE0" label="Logins" value={usage.users.logins7d} note="last 7 days" />
+        <Stat hue="#2A9DB0" label="Last login" value={sinceThen(usage.users.lastLoginAt)} />
+        <Stat hue="#C2478C" label="Branches" value={usage.branches} />
+        <Stat hue="#1F9D66" label="Patients" value={usage.records.patients} />
+        <Stat hue="#E8912D" label="Appointments" value={usage.records.appointments} note={`${usage.records.appointments7d} in last 7 days`} />
+        <Stat hue="#2F6BE4" label="Encounters" value={usage.records.encounters} />
+        <Stat hue="#7C6FE0" label="Invoices" value={usage.records.invoices} />
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl bg-ovs-crm-surface-inset p-4">
+      <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="rounded-[18px] p-4" style={washStyle('#2A9DB0', 13)}>
           <p className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">Storage</p>
           <p className="mt-1 text-lg font-semibold tabular-nums text-ovs-crm-text-primary">
             {readableBytes(usage.storage.bytes)}
@@ -533,7 +555,7 @@ function EngagementZone({ payload }: { payload: TrialPagePayload }) {
           </p>
         </div>
 
-        <div className="rounded-2xl bg-ovs-crm-surface-inset p-4">
+        <div className="rounded-[18px] p-4" style={washStyle('#1F9D66', 13)}>
           <p className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">WhatsApp</p>
           <p className="mt-1 text-lg font-semibold tabular-nums text-ovs-crm-text-primary">
             {usage.whatsapp.sent} sent
@@ -559,9 +581,9 @@ function EngagementZone({ payload }: { payload: TrialPagePayload }) {
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {usage.modules.unused.map((m) => (
-              <span key={m} className="rounded-full bg-ovs-crm-surface-inset px-3 py-1 text-xs text-ovs-crm-text-secondary">
+              <CrmChip key={m} dot>
                 {moduleLabel(m)}
-              </span>
+              </CrmChip>
             ))}
           </div>
         </div>
@@ -601,8 +623,8 @@ function OnboardingZone({ payload }: { payload: TrialPagePayload }) {
 
   if (!usage) {
     return (
-      <Zone title="Setup" step={3}>
-        <p className="text-sm text-ovs-crm-text-secondary">Nothing measured yet.</p>
+      <Zone title="Setup" step={3} icon={ListChecks} hue="#1F9D66">
+        <CrmDataState kind="empty" compact icon={ListChecks} title="Nothing measured yet" />
       </Zone>
     );
   }
@@ -615,34 +637,40 @@ function OnboardingZone({ payload }: { payload: TrialPagePayload }) {
   const checks = [...known, ...extra];
 
   return (
-    <Zone title="Setup" step={3} aside={`${usage.onboarding.readiness}% ready`}>
+    <Zone title="Setup" step={3} icon={ListChecks} hue="#1F9D66">
       <div
-        className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-ovs-crm-surface-inset"
+        className="mb-4 flex justify-center"
         role="progressbar"
         aria-valuenow={usage.onboarding.readiness}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label="Setup readiness"
       >
-        <div
-          className="h-full rounded-full bg-ovs-crm-accent-green transition-all"
-          style={{ width: `${usage.onboarding.readiness}%` }}
+        <CrmRing
+          value={usage.onboarding.readiness}
+          max={100}
+          color="#1F9D66"
+          size={148}
+          thickness={13}
+          caption={
+            <>
+              <span className="text-[40px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">{usage.onboarding.readiness}%</span>
+              <span className="mt-1 text-[12px] text-ovs-crm-text-secondary">ready</span>
+            </>
+          }
         />
       </div>
 
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2">
         {checks.map(([key, label]) => {
           const done = usage.onboarding.checks[key];
 
           return (
-            <li key={key} className="flex items-center gap-2 text-sm">
-              {done ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-ovs-crm-accent-green" aria-hidden="true" />
-              ) : (
-                <Circle className="h-4 w-4 shrink-0 text-ovs-crm-text-secondary" aria-hidden="true" />
-              )}
-              <span className={done ? 'text-ovs-crm-text-primary' : 'text-ovs-crm-text-secondary'}>
+            <li key={key} className="flex items-center gap-3 rounded-[16px] p-2.5 text-[13px]" style={washStyle(done ? '#1F9D66' : '#6B7488', 11)}>
+              <CrmTile icon={done ? CheckCircle2 : Circle} hue={done ? '#1F9D66' : '#8A93AA'} size="sm" />
+              <span className={done ? 'font-semibold text-ovs-crm-text-primary' : 'text-ovs-crm-text-secondary'}>
                 {label}
+                <span className="sr-only">{done ? ' done' : ' not yet'}</span>
               </span>
             </li>
           );
@@ -678,9 +706,9 @@ function OutcomeZone({
   const closed = isClosed(trial.status);
 
   return (
-    <Zone title="Outcome" step={4}>
+    <Zone title="Outcome" step={4} icon={Flag} hue="#E8912D">
       {trial.extensionCount > 0 && (
-        <div className="mb-4 rounded-2xl bg-ovs-crm-surface-inset p-4">
+        <div className="mb-3 rounded-[18px] p-4" style={washStyle('#E8912D', 14)}>
           <p className="text-sm font-medium text-ovs-crm-text-primary">
             Extended {trial.extensionCount} {trial.extensionCount === 1 ? 'time' : 'times'}
           </p>
@@ -696,31 +724,30 @@ function OutcomeZone({
       )}
 
       {trial.outcome && (
-        <dl className="mb-4 space-y-2">
-          <Fact label="Outcome">{trial.outcome.replace(/_/g, ' ')}</Fact>
-          {trial.feedback && <Fact label="Feedback">{trial.feedback}</Fact>}
+        <dl className="mb-3 grid gap-2.5">
+          <Fact label="Outcome" hue="#7C6FE0">{trial.outcome.replace(/_/g, ' ')}</Fact>
+          {trial.feedback && <Fact label="Feedback" hue="#2A9DB0">{trial.feedback}</Fact>}
         </dl>
       )}
 
       {trial.cancelledAt && (
-        <p className="mb-4 rounded-2xl bg-ovs-crm-surface-inset px-4 py-3 text-sm text-ovs-crm-text-secondary">
+        <p className="mb-3 rounded-[18px] px-4 py-3 text-sm text-ovs-crm-text-primary" style={washStyle('#6B7488', 12)}>
           Cancelled {writtenDate(trial.cancelledAt)}
           {trial.cancellationReason && <> — {trial.cancellationReason}</>}
         </p>
       )}
 
       {closed ? (
-        <p className="text-sm text-ovs-crm-text-secondary">This trial is closed.</p>
+        <CrmDataState kind="empty" compact icon={Flag} title="This trial is closed" />
       ) : (
         <div className="flex flex-wrap gap-2">
           {can.extend && (
-            <CrmButton tone="ghost" onClick={onExtend}>
-              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+            <CrmButton icon={CalendarPlus} onClick={onExtend}>
               Extend trial
             </CrmButton>
           )}
           {can.complete && (
-            <CrmButton tone="ghost" onClick={onComplete}>
+            <CrmButton onClick={onComplete}>
               Record outcome
             </CrmButton>
           )}
@@ -741,22 +768,26 @@ function OutcomeZone({
  */
 function HistoryZone({ history }: { history: TrialPagePayload['history'] }) {
   return (
-    <Zone title="History" step={5}>
+    <Zone title="History" step={5} icon={History} hue="#2A9DB0">
       {history.length === 0 ? (
-        <p className="text-sm text-ovs-crm-text-secondary">Nothing recorded yet.</p>
+        <CrmDataState kind="empty" compact icon={History} title="Nothing recorded yet" />
       ) : (
-        <ol className="space-y-3">
+        <ol className="space-y-2">
           {history.map((entry) => (
-            <li key={entry.id} className="flex gap-3">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ovs-crm-text-muted" aria-hidden="true" />
-              <div className="min-w-0">
-                <p className="text-sm text-ovs-crm-text-primary">{entry.description}</p>
-                <p className="text-xs text-ovs-crm-text-secondary">
+            <CrmItem
+              key={entry.id}
+              as="li"
+              compact
+              icon={History}
+              hue="#2A9DB0"
+              kicker={
+                <>
                   {writtenMoment(entry.at)}
                   {entry.by && <> · {entry.by}</>}
-                </p>
-              </div>
-            </li>
+                </>
+              }
+              title={<span className="font-medium">{entry.description}</span>}
+            />
           ))}
         </ol>
       )}
@@ -769,42 +800,40 @@ function HistoryZone({ history }: { history: TrialPagePayload['history'] }) {
 function Zone({
   title,
   step,
+  icon,
+  hue,
   aside,
   children,
 }: {
   title: string;
   step: number;
+  icon: React.ElementType;
+  hue: string;
   aside?: string;
   children: React.ReactNode;
 }) {
   return (
-    <CrmCard as="section" aria-label={title} step={step} className="p-5 sm:p-6">
-      <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-ovs-crm-text-secondary">
-          {title}
-        </h2>
-        {aside && <span className="text-xs text-ovs-crm-text-secondary">{aside}</span>}
-      </div>
+    <CrmSection title={title} description={aside} icon={icon} hue={hue} step={step}>
       {children}
-    </CrmCard>
+    </CrmSection>
   );
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+function Fact({ label, hue, children }: { label: string; hue: string; children: React.ReactNode }) {
   return (
-    <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">{label}</dt>
-      <dd className="mt-0.5 text-sm text-ovs-crm-text-primary">{children}</dd>
+    <div className="min-w-0 rounded-[18px] px-3.5 py-3" style={washStyle(hue, 13)}>
+      <dt className="text-[10.5px] font-bold uppercase leading-[14px] tracking-[0.07em]" style={{ color: inkOf(hue) }}>{label}</dt>
+      <dd className="mt-1 break-words text-[13px] font-semibold leading-[18px] text-ovs-crm-text-primary">{children}</dd>
     </div>
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
+function Stat({ label, value, note, hue }: { label: string; value: React.ReactNode; note?: string; hue: string }) {
   return (
-    <div className="rounded-2xl bg-ovs-crm-surface-inset p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">{label}</p>
-      <p className="mt-1 text-lg font-semibold tabular-nums text-ovs-crm-text-primary">{value}</p>
-      {note && <p className="text-xs text-ovs-crm-text-secondary">{note}</p>}
+    <div className="flex min-w-0 flex-col rounded-[18px] p-3.5" style={washStyle(hue, 13)}>
+      <p className="text-[12px] font-medium leading-[16px] text-ovs-crm-text-secondary">{label}</p>
+      <p className="mt-auto break-words pt-2 text-[24px] font-light leading-[1.1] tracking-[-0.035em] tabular-nums text-ovs-crm-text-primary sm:text-[30px]">{value}</p>
+      {note && <p className="text-[11.5px] leading-[15px] text-ovs-crm-text-secondary">{note}</p>}
     </div>
   );
 }

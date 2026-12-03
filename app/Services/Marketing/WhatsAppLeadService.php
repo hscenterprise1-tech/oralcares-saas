@@ -83,7 +83,8 @@ class WhatsAppLeadService
     public function createLeadFromConversation(MarketingWhatsAppConversation $conversation, array $leadData, User $user): Lead
     {
         // Tenant check
-        if ($conversation->organization_id && $conversation->organization_id !== $user->organization_id) {
+        // Head-office users carry no organisation of their own; they act for the provider organisation.
+        if ($conversation->organization_id && $conversation->organization_id !== $user->resolveOrganizationId()) {
             throw new InvalidArgumentException('Conversation belongs to another tenant organization.');
         }
 
@@ -129,7 +130,7 @@ class WhatsAppLeadService
             // the likeliest sources of a repeat enquiry.
             $workspaceService = app(LeadWorkspaceService::class);
             $duplicate = $workspaceService->findDuplicateLead(
-                $user->organization_id,
+                $user->resolveOrganizationId(),
                 $conversation->phone,
                 $leadData['email'] ?? null,
                 null,
@@ -146,7 +147,7 @@ class WhatsAppLeadService
                 'status' => $leadData['status'] ?? LeadStatus::New,
                 'priority' => $leadData['priority'] ?? LeadPriority::Medium,
                 'source' => $source,
-                'organization_id' => $user->organization_id,
+                'organization_id' => $user->resolveOrganizationId(),
                 /*
                  * An explicit owner wins, even an explicit null: the automation
                  * passes the conversation's rep, or null when nobody has the
@@ -183,6 +184,8 @@ class WhatsAppLeadService
                 $campaignRecipient->update(['crm_lead_id' => $lead->id]);
             }
 
+            app(MarketingInterestService::class)->markConverted($contact);
+
             // Log CRM Lead Activity
             $description = $campaignId
                 ? 'Lead created from WhatsApp campaign conversation.'
@@ -206,11 +209,11 @@ class WhatsAppLeadService
     public function linkExistingLead(MarketingWhatsAppConversation $conversation, Lead $lead, User $user): void
     {
         // Tenant Authorization Check
-        if ($lead->organization_id && $lead->organization_id !== $user->organization_id) {
+        if ($lead->organization_id && $lead->organization_id !== $user->resolveOrganizationId()) {
             throw new InvalidArgumentException('Cannot link lead from a different tenant organization.');
         }
 
-        if ($conversation->organization_id && $conversation->organization_id !== $user->organization_id) {
+        if ($conversation->organization_id && $conversation->organization_id !== $user->resolveOrganizationId()) {
             throw new InvalidArgumentException('Conversation belongs to another tenant organization.');
         }
 

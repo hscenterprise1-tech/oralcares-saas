@@ -55,8 +55,8 @@ export function StatusArt({
 
         {code ? (
           <p
-            className="bg-clip-text text-[58px] font-bold leading-none tracking-[-0.06em] text-transparent lg:text-[108px]"
-            style={{ backgroundImage: 'linear-gradient(135deg, #1E3A8A, #2563EB 50%, #4A9DAB)' }}
+            className="bg-clip-text text-[64px] font-light leading-none tracking-[-0.06em] text-transparent lg:text-[120px]"
+            style={{ backgroundImage: 'linear-gradient(135deg, #4162C9, #7C58CA 55%, #B961BA)' }}
           >
             {code}
             {codeSuffix && <span className="ml-1 text-[22px] tracking-normal lg:text-[34px]">{codeSuffix}</span>}
@@ -65,7 +65,7 @@ export function StatusArt({
           Icon && (
             <span
               className="flex h-[84px] w-[84px] items-center justify-center rounded-[28px] text-white lg:h-[136px] lg:w-[136px] lg:rounded-[40px]"
-              style={{ background: 'linear-gradient(125deg, #1E3A8A, #2563EB 50%, #4A9DAB)' }}
+              style={{ background: 'linear-gradient(125deg, #4162C9, #7C58CA 55%, #B961BA)' }}
             >
               <Icon className="h-10 w-10 lg:h-16 lg:w-16" strokeWidth={1.5} />
             </span>

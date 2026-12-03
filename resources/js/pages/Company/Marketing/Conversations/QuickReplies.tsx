@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { cn } from '@/lib/utils';
-import { CrmButton, CrmInput, CrmModal, CrmFormField, CrmTextarea } from '@/pages/Company/design';
+import { CrmButton, CrmInput, CrmModal, CrmFormField, CrmTextarea, CrmEmpty, CrmTile } from '@/pages/Company/design';
 import { Pencil, Plus, Search, Trash2, Users, Zap } from 'lucide-react';
 
 export interface QuickReply {
@@ -192,6 +192,7 @@ export function QuickReplies({
       <CrmButton
         type="button"
         icon={Zap}
+        className="!w-[42px] !px-0"
         aria-label="Quick replies"
         title="Quick replies (or type / in the message)"
         disabled={disabled}
@@ -202,7 +203,7 @@ export function QuickReplies({
         <div
           role="dialog"
           aria-label="Quick replies"
-          className="absolute bottom-full left-0 z-30 mb-2 w-[min(92vw,380px)] rounded-[22px] bg-ovs-crm-surface p-3 shadow-ovs-crmLift"
+          className="absolute bottom-full -left-12 z-30 mb-2 w-[min(88vw,380px)] rounded-[24px] bg-white p-3 shadow-ovs-crmLift ring-1 ring-ovs-crm-border/60 sm:left-0"
         >
           <div className="relative mb-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ovs-crm-text-muted" aria-hidden="true" />
@@ -223,16 +224,23 @@ export function QuickReplies({
             />
           </div>
 
-          <ul className="max-h-[260px] space-y-1 overflow-y-auto">
+          <ul className="max-h-[260px] space-y-1.5 overflow-y-auto">
             {replies === null && <li className="px-3 py-6 text-center text-[12.5px] text-ovs-crm-text-muted">Loading…</li>}
 
             {replies !== null && shown.length === 0 && (
-              <li className="px-3 py-6 text-center text-[12.5px] leading-relaxed text-ovs-crm-text-muted">
-                {replies.length === 0
-                  ? 'No quick replies yet. Save the answers you give most often.'
-                  : slash
-                    ? 'Nothing matches. Press Esc to send the text as typed.'
-                    : 'Nothing matches.'}
+              <li>
+                <CrmEmpty
+                  compact
+                  icon={Zap}
+                  title={replies.length === 0 ? 'No quick replies yet' : 'Nothing matches'}
+                  description={
+                    replies.length === 0
+                      ? 'Save the answers you give most often.'
+                      : slash
+                        ? 'Press Esc to send the text as typed.'
+                        : undefined
+                  }
+                />
               </li>
             )}
 
@@ -241,7 +249,7 @@ export function QuickReplies({
                 <button
                   type="button"
                   onClick={() => pick(reply)}
-                  className="w-full rounded-[14px] px-3 py-2.5 text-left transition-colors hover:bg-ovs-crm-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20"
+                  className="crm-row w-full rounded-[16px] px-3 py-2.5 text-left transition-shadow hover:shadow-ovs-crmCard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/20"
                 >
                   <span className="flex items-center gap-2">
                     <span className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{reply.title}</span>
@@ -257,7 +265,7 @@ export function QuickReplies({
             ))}
           </ul>
 
-          <div className="mt-2 flex items-center justify-between border-t border-ovs-crm-border-soft pt-2">
+          <div className="mt-2 flex items-center justify-between gap-2">
             <span className="px-1 text-[11px] text-ovs-crm-text-muted">
               {slash && shown[0] ? `Enter picks “${shown[0].title}”` : <>Use {'{{name}}'} and {'{{rep}}'} to personalise</>}
             </span>
@@ -285,8 +293,8 @@ export function QuickReplies({
         description="Answers you give often, ready to drop into a chat."
         footer={<CrmButton type="button" onClick={() => setManaging(false)}>Done</CrmButton>}
       >
-        <div role="group" aria-label="Quick reply" className="mb-5 space-y-3 rounded-[18px] bg-ovs-crm-surface-inset p-4">
-          <p className="text-[12px] font-semibold text-ovs-crm-text-primary">{editing ? 'Edit this reply' : 'Add a reply'}</p>
+        <div role="group" aria-label="Quick reply" className="crm-soft mb-4 space-y-3 rounded-[22px] p-4">
+          <p className="text-[14px] font-semibold text-ovs-crm-text-primary">{editing ? 'Edit this reply' : 'Add a reply'}</p>
           <CrmFormField label="Title">
             <CrmInput value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="Demo link" maxLength={80} />
           </CrmFormField>
@@ -320,12 +328,13 @@ export function QuickReplies({
           </div>
         </div>
 
-        <ul className="space-y-1.5">
+        <ul className="space-y-2">
           {(replies ?? []).map((reply) => {
             const canChange = reply.mine || (reply.shared && canShare);
 
             return (
-              <li key={reply.id} className="flex items-start gap-3 rounded-[14px] px-3 py-2.5 hover:bg-ovs-crm-surface-inset">
+              <li key={reply.id} className="crm-row flex items-start gap-3 rounded-[18px] p-3">
+                <CrmTile icon={Zap} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-[13px] font-semibold text-ovs-crm-text-primary">
                     {reply.title}
@@ -358,7 +367,9 @@ export function QuickReplies({
             );
           })}
           {replies !== null && replies.length === 0 && (
-            <li className="py-4 text-center text-[12.5px] text-ovs-crm-text-muted">Nothing saved yet.</li>
+            <li>
+              <CrmEmpty compact icon={Zap} title="Nothing saved yet" />
+            </li>
           )}
         </ul>
       </CrmModal>

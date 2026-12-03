@@ -4,7 +4,7 @@ import { MarketingShell } from '../../components/MarketingShell';
 import {
   CrmPageHead,
   CrmPageStat,
-  CrmCard,
+  CrmEmpty,
   CrmSection,
   CrmTabs,
   CrmTable,
@@ -275,22 +275,21 @@ export default function ExecutionsIndex({ executions, automation, filters, stats
       />
 
       <CrmSection
-        flush
+        icon={Activity}
+        hue="#2F6BE4"
         title="Runs"
         description={`${executions.total.toLocaleString('en-IN')} run${executions.total === 1 ? '' : 's'}`}
       >
         {executions.data.length === 0 ? (
-          <CrmCard className="px-6 py-12 text-center">
-            <Activity className="mx-auto mb-3 h-6 w-6 text-ovs-crm-text-muted" aria-hidden="true" />
-            <p className="text-[14px] font-medium text-ovs-crm-text-primary">
-              {activeFilter === 'failed' ? 'Nothing has failed' : 'No runs yet'}
-            </p>
-            <p className="mt-1 text-[12.5px] text-ovs-crm-text-muted">
-              {activeFilter === 'failed'
+          <CrmEmpty
+            icon={Activity}
+            title={activeFilter === 'failed' ? 'Nothing has failed' : 'No runs yet'}
+            description={
+              activeFilter === 'failed'
                 ? 'Every automation run has completed or is still in flight.'
-                : 'Runs appear here the moment an automation is triggered.'}
-            </p>
-          </CrmCard>
+                : 'Runs appear here the moment an automation is triggered.'
+            }
+          />
         ) : (
           <>
             <CrmTable<ExecutionRow>

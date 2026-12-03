@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\GeoLocationController;
 use App\Http\Controllers\Auth\ClinicLoginController;
 use App\Http\Controllers\Auth\ClinicPasswordResetController;
 use App\Http\Controllers\Auth\ClinicPasswordSetupController;
+use App\Http\Controllers\Auth\CompanyInvitationController;
 use App\Http\Controllers\Auth\CompanyLoginController;
 use App\Http\Controllers\Auth\CompanyTwoFactorChallengeController;
 use App\Http\Controllers\Clinic\Admin\BranchController as ClinicAdminBranchController;
@@ -66,6 +67,7 @@ use App\Http\Controllers\Clinic\WhatsAppController;
 use App\Http\Controllers\Company\Admin\AddonController;
 use App\Http\Controllers\Company\Admin\PackageController;
 use App\Http\Controllers\Company\Administration\SettingsController as CompanyAdministrationSettingsController;
+use App\Http\Controllers\Company\Crm\CrmSettingsController;
 use App\Http\Controllers\Company\Calendar\CalendarController;
 use App\Http\Controllers\Company\CompanyDashboardController;
 use App\Http\Controllers\Company\CompanySearchController;
@@ -86,11 +88,14 @@ use App\Http\Controllers\Company\Crm\SalesTargetController;
 use App\Http\Controllers\Company\Crm\TaskController;
 use App\Http\Controllers\Company\Crm\TeamController;
 use App\Http\Controllers\Company\Crm\TrialController;
+use App\Http\Controllers\Company\CustomerSuccess\AccountActivityController as CustomerSuccessActivityController;
 use App\Http\Controllers\Company\CustomerSuccess\AccountController as CustomerSuccessAccountController;
 use App\Http\Controllers\Company\CustomerSuccess\AccountStructureController;
 use App\Http\Controllers\Company\CustomerSuccess\OverviewController as CustomerSuccessOverviewController;
 use App\Http\Controllers\Company\CustomerSuccess\RenewalController as CustomerSuccessRenewalController;
+use App\Http\Controllers\Company\CustomerSuccess\SetupController as CustomerSuccessSetupController;
 use App\Http\Controllers\Company\CustomerSuccess\SubscriptionActionController;
+use App\Http\Controllers\Company\CustomerSuccess\SubscriptionOrderController;
 use App\Http\Controllers\Company\Finance\FinanceController;
 use App\Http\Controllers\Company\Integrations\ClinicWhatsAppController;
 use App\Http\Controllers\Company\Integrations\IntegrationsController;
@@ -107,6 +112,7 @@ use App\Http\Controllers\Company\Marketing\MarketingContactImportController;
 use App\Http\Controllers\Company\Marketing\MarketingInstagramAccountController;
 use App\Http\Controllers\Company\Marketing\MarketingInstagramPostController;
 use App\Http\Controllers\Company\Marketing\MarketingLeadSourceController;
+use App\Http\Controllers\Company\Marketing\MarketingMessageLogController;
 use App\Http\Controllers\Company\Marketing\MarketingOverviewController;
 use App\Http\Controllers\Company\Marketing\MarketingSettingsController;
 use App\Http\Controllers\Company\Marketing\MarketingSuppressionController;
@@ -139,6 +145,7 @@ use App\Http\Controllers\QuotationShareController;
 use App\Http\Controllers\Webhooks\ClinicWhatsAppWebhookController;
 use App\Http\Controllers\Webhooks\LeadCaptureController;
 use App\Http\Controllers\Webhooks\PaymentGatewayWebhookController;
+use App\Http\Middleware\SendToOwnHome;
 use App\Models\OnboardingProgress;
 use App\Models\Organization;
 use App\Shared\Notification\Controllers\NotificationController;
@@ -195,6 +202,16 @@ if (app()->environment('local')) {
 
 // Parse the base domain (e.g., 'localhost' or 'oralcares.in')
 $baseDomain = parse_url(config('app.url'), PHP_URL_HOST);
+
+/*
+ * Where an invited employee chooses their password. Outside the company portal
+ * because they cannot sign in until they have done it; the single-use token is
+ * the credential, and attempts are rate limited.
+ */
+Route::middleware('throttle:20,1')->group(function () {
+    Route::get('/employee/accept-invitation/{token}', [CompanyInvitationController::class, 'show'])->name('employee.invitation.show');
+    Route::post('/employee/accept-invitation/{token}', [CompanyInvitationController::class, 'accept'])->name('employee.invitation.accept');
+});
 
 // ==========================================
 // PORTAL ROUTES DEFINITIONS
@@ -255,12 +272,14 @@ $companyRoutes = function () {
 
     Route::middleware(['company_portal'])->group(function () {
         Route::get('/dashboard', [CompanyDashboardController::class, 'index'])
-            ->middleware('can:view executive dashboard')
+            ->middleware([SendToOwnHome::class, 'can:view executive dashboard'])
             ->name('company.dashboard');
 
-        /* Demos, tasks, follow-ups, trial endings and renewals on one calendar. */
+        /*
+         * Everything with a date, on one calendar. Open to anyone in the company
+         * portal: each source is narrowed to what that person may already read.
+         */
         Route::get('/calendar', [CalendarController::class, 'index'])
-            ->middleware('can:view-tasks')
             ->name('company.calendar');
 
         // People (HR) Module
@@ -283,9 +302,19 @@ $companyRoutes = function () {
             Route::get('/employees', [EmployeeController::class, 'index'])
                 ->middleware('can:view-employees')
                 ->name('employees.index');
+            Route::get('/employees/create', [EmployeeController::class, 'create'])
+                ->middleware('can:manage-employees')
+                ->name('employees.create');
             Route::get('/employees/{employee}', [EmployeeController::class, 'show'])
                 ->middleware('can:view-employees')
+                ->whereNumber('employee')
                 ->name('employees.show');
+            Route::get('/employees/{employee}/edit', [EmployeeController::class, 'edit'])
+                ->middleware('can:manage-employees')
+                ->name('employees.edit');
+            Route::post('/employees/{employee}/invite', [EmployeeController::class, 'invite'])
+                ->middleware(['can:manage-employees', 'throttle:10,1'])
+                ->name('employees.invite');
             Route::post('/employees', [EmployeeController::class, 'store'])
                 ->middleware('can:manage-employees')
                 ->name('employees.store');
@@ -421,6 +450,9 @@ $companyRoutes = function () {
             Route::post('/invoices/{invoice}/credit-notes', [FinanceController::class, 'creditNote'])
                 ->middleware(['can:manage-refunds', 'throttle:20,1'])
                 ->name('invoices.credit-note');
+            Route::get('/invoices/{invoice}/pdf', [FinanceController::class, 'invoicePdf'])
+                ->middleware('can:view-invoices')
+                ->name('invoices.pdf');
             Route::get('/invoices/{invoice}/credit-notes/{payment}', [FinanceController::class, 'creditNoteDocument'])
                 ->middleware('can:view-invoices')
                 ->scopeBindings()
@@ -432,6 +464,10 @@ $companyRoutes = function () {
             Route::get('/payments', [FinanceController::class, 'payments'])
                 ->middleware('can:view-payments')
                 ->name('payments.index');
+            /* Money received against any bill: a sale, a renewal, an upgrade or an add-on. */
+            Route::post('/payments/{quotation}', [FinanceController::class, 'receivePayment'])
+                ->middleware('can:view-payments')
+                ->name('payments.store');
             Route::get('/expenses', [FinanceController::class, 'expensesIndex'])
                 ->middleware('can:view-expenses')
                 ->name('expenses.index');
@@ -682,17 +718,19 @@ $companyRoutes = function () {
 
             // Audiences Management
             Route::post('audiences/preview-count', [MarketingAudienceController::class, 'previewCount'])->name('audiences.preview-count');
-            Route::post('audiences/{audience}/duplicate', [MarketingAudienceController::class, 'duplicate'])->name('audiences.duplicate');
-            Route::resource('audiences', MarketingAudienceController::class);
+            Route::post('audiences/{audience}/duplicate', [MarketingAudienceController::class, 'duplicate'])->middleware('can:manage-marketing-contacts')->name('audiences.duplicate');
+            Route::resource('audiences', MarketingAudienceController::class)
+                ->middlewareFor(['create', 'store', 'edit', 'update', 'destroy'], 'can:manage-marketing-contacts');
 
             // WhatsApp Account Management
             Route::get('whatsapp', [MarketingWhatsAppAccountController::class, 'index'])->name('whatsapp.index');
-            Route::post('whatsapp', [MarketingWhatsAppAccountController::class, 'store'])->name('whatsapp.store');
-            Route::delete('whatsapp/{id}', [MarketingWhatsAppAccountController::class, 'destroy'])->name('whatsapp.destroy');
-            Route::post('whatsapp/{id}/test', [MarketingWhatsAppAccountController::class, 'testConnection'])->name('whatsapp.test');
+            Route::post('whatsapp', [MarketingWhatsAppAccountController::class, 'store'])->middleware('can:manage-marketing-settings')->name('whatsapp.store');
+            Route::delete('whatsapp/{id}', [MarketingWhatsAppAccountController::class, 'destroy'])->middleware('can:manage-marketing-settings')->name('whatsapp.destroy');
+            Route::post('whatsapp/{id}/test', [MarketingWhatsAppAccountController::class, 'testConnection'])->middleware('can:manage-marketing-settings')->name('whatsapp.test');
 
             // WhatsApp Conversations Workspace
             Route::get('conversations/search-leads', [MarketingWhatsAppConversationController::class, 'searchLeads'])->name('conversations.search-leads');
+            Route::get('messages', [MarketingMessageLogController::class, 'index'])->name('messages.index');
             Route::get('conversations', [MarketingWhatsAppConversationController::class, 'index'])->name('conversations.index');
             Route::get('conversations-recent', [MarketingWhatsAppConversationController::class, 'recent'])->name('conversations.recent');
             Route::get('conversations/{id}/messages', [MarketingWhatsAppConversationController::class, 'messages'])->name('conversations.messages');
@@ -723,24 +761,24 @@ $companyRoutes = function () {
             Route::post('templates', [MarketingWhatsAppTemplateController::class, 'store'])->middleware('can:manage-marketing-templates')->name('templates.store');
             Route::post('templates/requirements/{key}', [MarketingWhatsAppTemplateController::class, 'storeRequirement'])->middleware('can:manage-marketing-templates')->name('templates.requirements.store');
             Route::delete('templates/{template}', [MarketingWhatsAppTemplateController::class, 'destroy'])->middleware('can:manage-marketing-templates')->name('templates.destroy');
-            Route::post('templates/sync', [MarketingWhatsAppTemplateController::class, 'sync'])->name('templates.sync');
+            Route::post('templates/sync', [MarketingWhatsAppTemplateController::class, 'sync'])->middleware('can:manage-marketing-templates')->name('templates.sync');
 
             // Instagram Content Automation (AI draft -> human approval -> auto-publish)
             Route::get('instagram/settings', [MarketingInstagramAccountController::class, 'index'])->name('instagram.settings');
-            Route::post('instagram/settings', [MarketingInstagramAccountController::class, 'store'])->name('instagram.settings.store');
-            Route::delete('instagram/settings/{id}', [MarketingInstagramAccountController::class, 'destroy'])->name('instagram.settings.destroy');
-            Route::post('instagram/settings/{id}/test', [MarketingInstagramAccountController::class, 'testConnection'])->name('instagram.settings.test');
-            Route::post('instagram/settings/ai', [MarketingInstagramAccountController::class, 'saveAiSettings'])->name('instagram.settings.ai');
-            Route::post('instagram/settings/automation', [MarketingInstagramAccountController::class, 'saveAutomationSettings'])->name('instagram.settings.automation');
-            Route::post('instagram/settings/logo', [MarketingInstagramAccountController::class, 'uploadLogo'])->name('instagram.settings.logo');
+            Route::post('instagram/settings', [MarketingInstagramAccountController::class, 'store'])->middleware('can:manage-marketing-settings')->name('instagram.settings.store');
+            Route::delete('instagram/settings/{id}', [MarketingInstagramAccountController::class, 'destroy'])->middleware('can:manage-marketing-settings')->name('instagram.settings.destroy');
+            Route::post('instagram/settings/{id}/test', [MarketingInstagramAccountController::class, 'testConnection'])->middleware('can:manage-marketing-settings')->name('instagram.settings.test');
+            Route::post('instagram/settings/ai', [MarketingInstagramAccountController::class, 'saveAiSettings'])->middleware('can:manage-marketing-settings')->name('instagram.settings.ai');
+            Route::post('instagram/settings/automation', [MarketingInstagramAccountController::class, 'saveAutomationSettings'])->middleware('can:manage-marketing-settings')->name('instagram.settings.automation');
+            Route::post('instagram/settings/logo', [MarketingInstagramAccountController::class, 'uploadLogo'])->middleware('can:manage-marketing-settings')->name('instagram.settings.logo');
 
             Route::get('instagram', [MarketingInstagramPostController::class, 'index'])->name('instagram.index');
-            Route::post('instagram/generate', [MarketingInstagramPostController::class, 'generate'])->name('instagram.generate');
-            Route::put('instagram/{id}', [MarketingInstagramPostController::class, 'update'])->name('instagram.update');
-            Route::post('instagram/{id}/approve', [MarketingInstagramPostController::class, 'approve'])->name('instagram.approve');
-            Route::post('instagram/{id}/retry', [MarketingInstagramPostController::class, 'retry'])->name('instagram.retry');
-            Route::post('instagram/{id}/reject', [MarketingInstagramPostController::class, 'reject'])->name('instagram.reject');
-            Route::delete('instagram/{id}', [MarketingInstagramPostController::class, 'destroy'])->name('instagram.destroy');
+            Route::post('instagram/generate', [MarketingInstagramPostController::class, 'generate'])->middleware('can:send-marketing-campaigns')->name('instagram.generate');
+            Route::put('instagram/{id}', [MarketingInstagramPostController::class, 'update'])->middleware('can:send-marketing-campaigns')->name('instagram.update');
+            Route::post('instagram/{id}/approve', [MarketingInstagramPostController::class, 'approve'])->middleware('can:send-marketing-campaigns')->name('instagram.approve');
+            Route::post('instagram/{id}/retry', [MarketingInstagramPostController::class, 'retry'])->middleware('can:send-marketing-campaigns')->name('instagram.retry');
+            Route::post('instagram/{id}/reject', [MarketingInstagramPostController::class, 'reject'])->middleware('can:send-marketing-campaigns')->name('instagram.reject');
+            Route::delete('instagram/{id}', [MarketingInstagramPostController::class, 'destroy'])->middleware('can:send-marketing-campaigns')->name('instagram.destroy');
 
             // Campaigns Management
             Route::get('campaigns', [MarketingCampaignController::class, 'index'])->name('campaigns.index');
@@ -763,16 +801,16 @@ $companyRoutes = function () {
             // Automations Management
             Route::get('automations', [MarketingAutomationController::class, 'index'])->name('automations.index');
             Route::get('automations/create', [MarketingAutomationController::class, 'create'])->name('automations.create');
-            Route::post('automations', [MarketingAutomationController::class, 'store'])->name('automations.store');
-            Route::post('automations/recipes/{key}', [MarketingAutomationController::class, 'installRecipe'])->middleware('throttle:20,1')->name('automations.recipes.install');
+            Route::post('automations', [MarketingAutomationController::class, 'store'])->middleware('can:send-marketing-campaigns')->name('automations.store');
+            Route::post('automations/recipes/{key}', [MarketingAutomationController::class, 'installRecipe'])->middleware('throttle:20,1')->middleware('can:send-marketing-campaigns')->name('automations.recipes.install');
             Route::get('automations/{id}', [MarketingAutomationController::class, 'show'])->name('automations.show');
             Route::get('automations/{id}/edit', [MarketingAutomationController::class, 'edit'])->name('automations.edit');
-            Route::put('automations/{id}', [MarketingAutomationController::class, 'update'])->name('automations.update');
-            Route::post('automations/{id}/activate', [MarketingAutomationController::class, 'activate'])->name('automations.activate');
-            Route::post('automations/{id}/pause', [MarketingAutomationController::class, 'pause'])->name('automations.pause');
-            Route::post('automations/{id}/resume', [MarketingAutomationController::class, 'resume'])->name('automations.resume');
-            Route::post('automations/{id}/archive', [MarketingAutomationController::class, 'archive'])->name('automations.archive');
-            Route::post('automations/{id}/duplicate', [MarketingAutomationController::class, 'duplicate'])->name('automations.duplicate');
+            Route::put('automations/{id}', [MarketingAutomationController::class, 'update'])->middleware('can:send-marketing-campaigns')->name('automations.update');
+            Route::post('automations/{id}/activate', [MarketingAutomationController::class, 'activate'])->middleware('can:send-marketing-campaigns')->name('automations.activate');
+            Route::post('automations/{id}/pause', [MarketingAutomationController::class, 'pause'])->middleware('can:send-marketing-campaigns')->name('automations.pause');
+            Route::post('automations/{id}/resume', [MarketingAutomationController::class, 'resume'])->middleware('can:send-marketing-campaigns')->name('automations.resume');
+            Route::post('automations/{id}/archive', [MarketingAutomationController::class, 'archive'])->middleware('can:send-marketing-campaigns')->name('automations.archive');
+            Route::post('automations/{id}/duplicate', [MarketingAutomationController::class, 'duplicate'])->middleware('can:send-marketing-campaigns')->name('automations.duplicate');
 
             // Execution History
             // Every run across every automation — what the Execution Logs nav entry means.
@@ -799,8 +837,8 @@ $companyRoutes = function () {
 
             // Settings & Governance Controls Foundation
             Route::get('settings', [MarketingSettingsController::class, 'index'])->name('settings.index');
-            Route::put('settings', [MarketingSettingsController::class, 'update'])->name('settings.update');
-            Route::post('settings/emergency-freeze', [MarketingSettingsController::class, 'toggleEmergencyFreeze'])->name('settings.emergency-freeze');
+            Route::put('settings', [MarketingSettingsController::class, 'update'])->middleware('can:manage-marketing-settings')->name('settings.update');
+            Route::post('settings/emergency-freeze', [MarketingSettingsController::class, 'toggleEmergencyFreeze'])->middleware('can:emergency-marketing-killswitch')->name('settings.emergency-freeze');
 
             // Marketing Overview Dashboard
             Route::get('overview', [MarketingOverviewController::class, 'index'])->name('overview');
@@ -819,6 +857,10 @@ $companyRoutes = function () {
         Route::prefix('crm')->name('company.crm.')->group(function () {
             Route::get('/', [CrmDashboardController::class, 'index'])->middleware('can:crm.dashboard.view')->name('dashboard');
             Route::get('overview', [CrmDashboardController::class, 'index'])->middleware('can:crm.dashboard.view')->name('overview');
+
+            /* How the sales side behaves, kept inside CRM: quiet-deal days, discounts, trials, what runs by itself. */
+            Route::get('settings', [CrmSettingsController::class, 'index'])->middleware('can:crm.dashboard.view')->name('settings.index');
+            Route::put('settings', [CrmSettingsController::class, 'update'])->middleware('can:company.settings.manage')->name('settings.update');
             Route::get('my-workspace', [LeadController::class, 'myWorkspace'])->middleware('can:viewAny,App\Models\Lead')->name('my-workspace');
             // Phase 4: Accounts moved to Customer Success; legacy routes preserve authorization and redirect
             Route::redirect('organizations', '/company/customer-success/accounts')
@@ -847,6 +889,8 @@ $companyRoutes = function () {
             // Sales Teams & Assignment Configuration
             Route::get('targets', [SalesTargetController::class, 'index'])->middleware('can:crm.targets.view')->name('targets.index');
             Route::post('targets', [SalesTargetController::class, 'store'])->name('targets.store');
+            Route::post('targets/copy', [SalesTargetController::class, 'copy'])->name('targets.copy');
+            Route::post('targets/{userId}/paid', [SalesTargetController::class, 'paid'])->whereNumber('userId')->name('targets.paid');
             Route::get('teams', [TeamController::class, 'index'])->middleware('can:crm.teams.view')->name('teams.index');
             Route::get('teams/{team}', [TeamController::class, 'show'])->middleware('can:crm.teams.view')->name('teams.show');
             Route::post('teams', [TeamController::class, 'store'])->middleware('can:crm.teams.manage')->name('teams.store');
@@ -918,6 +962,7 @@ $companyRoutes = function () {
 
             // Lead Nested Activities, Tasks, Documents
             Route::post('leads/{lead}/activities', [LeadActivityController::class, 'store'])->name('leads.activities.store');
+            Route::put('leads/{lead}/package', [LeadController::class, 'changePackage'])->name('leads.package');
             Route::post('leads/{lead}/tasks', [CrmTaskController::class, 'store'])->name('leads.tasks.store');
             Route::post('leads/{lead}/tasks/{task}/complete', [CrmTaskController::class, 'complete'])->name('leads.tasks.complete');
             Route::delete('leads/{lead}/tasks/{task}', [CrmTaskController::class, 'destroy'])->name('leads.tasks.destroy');
@@ -970,6 +1015,7 @@ $companyRoutes = function () {
                 ->middleware('can:viewAny,App\Models\Task')
                 ->name('tasks.index');
             Route::resource('tasks', TaskController::class)->only(['store', 'update', 'destroy']);
+            Route::post('tasks/{task}/complete', [TaskController::class, 'complete'])->name('tasks.complete');
 
             /*
              * `POST crm/activities` is gone with ActivityController.
@@ -1140,6 +1186,19 @@ $companyRoutes = function () {
                 ->middleware('can:viewAny,App\Models\Organization')
                 ->name('overview');
 
+            /*
+             * The people who have bought something. The same list as below,
+             * opening on them rather than on every record.
+             */
+            Route::get('customers', [CustomerSuccessAccountController::class, 'index'])
+                ->middleware('can:viewAny,App\Models\Organization')
+                ->name('customers.index');
+
+            /* Customers sold to and not yet working. */
+            Route::get('setup', [CustomerSuccessSetupController::class, 'index'])
+                ->middleware('can:viewAny,App\Models\Organization')
+                ->name('setup.index');
+
             // Accounts Workspace (Index & Filter)
             Route::get('accounts', [CustomerSuccessAccountController::class, 'index'])
                 ->middleware('can:viewAny,App\Models\Organization')
@@ -1177,6 +1236,19 @@ $companyRoutes = function () {
             Route::put('accounts/{organization}', [CustomerSuccessAccountController::class, 'update'])
                 ->middleware('can:update,organization')
                 ->name('accounts.update');
+
+            /* The history of looking after a customer: contact made, and what is next. */
+            Route::post('accounts/{organization}/contact', [CustomerSuccessActivityController::class, 'storeContact'])
+                ->middleware(['can:view,organization', 'throttle:60,1'])
+                ->name('accounts.contact');
+
+            Route::post('accounts/{organization}/follow-ups', [CustomerSuccessActivityController::class, 'storeFollowUp'])
+                ->middleware(['can:view,organization', 'throttle:60,1'])
+                ->name('accounts.follow-ups.store');
+
+            Route::post('accounts/{organization}/follow-ups/{task}/complete', [CustomerSuccessActivityController::class, 'completeFollowUp'])
+                ->middleware('can:view,organization')
+                ->name('accounts.follow-ups.complete');
 
             // Onboarding actions on customer account
             /*
@@ -1244,6 +1316,10 @@ $companyRoutes = function () {
                 ->middleware('can:cs.accounts.manage')
                 ->name('subscriptions.change-plan');
 
+            Route::post('subscriptions/{subscription}/value', [SubscriptionActionController::class, 'recordValue'])
+                ->middleware('can:cs.accounts.manage')
+                ->name('subscriptions.value');
+
             Route::post('subscriptions/{subscription}/entitlements', [SubscriptionActionController::class, 'adjustEntitlements'])
                 ->middleware('can:cs.accounts.manage')
                 ->name('subscriptions.entitlements');
@@ -1251,6 +1327,27 @@ $companyRoutes = function () {
             Route::post('subscriptions/{subscription}/renew', [SubscriptionActionController::class, 'renew'])
                 ->middleware('can:cs.accounts.manage')
                 ->name('subscriptions.renew');
+
+            /*
+             * Renewals, plan changes and add-ons: billed first, applied when
+             * paid. The screens use these; the direct writes above stay for
+             * corrections.
+             */
+            Route::post('subscriptions/{subscription}/orders', [SubscriptionOrderController::class, 'store'])
+                ->middleware('can:cs.accounts.manage')
+                ->name('subscriptions.orders.store');
+
+            Route::post('subscriptions/bill-renewals', [SubscriptionOrderController::class, 'billRenewals'])
+                ->middleware('can:cs.accounts.manage')
+                ->name('subscriptions.bill-renewals');
+
+            Route::post('orders/{order}/payments', [SubscriptionOrderController::class, 'pay'])
+                ->middleware('can:cs.accounts.manage')
+                ->name('orders.payments.store');
+
+            Route::delete('orders/{order}', [SubscriptionOrderController::class, 'destroy'])
+                ->middleware('can:cs.accounts.manage')
+                ->name('orders.destroy');
 
             /* Add-ons on a contract. The add-on binds scoped, so another contract's add-on id is a 404. */
             Route::post('subscriptions/{subscription}/addons', [SubscriptionActionController::class, 'addAddon'])

@@ -61,7 +61,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const sizes: Record<ButtonSize, string> = {
       sm: 'h-8 gap-1.5 rounded-full px-3 text-[11.5px]',
-      md: 'h-10 gap-2 rounded-full px-4 text-[13px]',
+      md: 'h-[42px] gap-2 rounded-full px-[18px] text-[13px]',
       lg: 'h-11 gap-2 rounded-full px-5 text-[13px]',
       icon: 'h-10 w-10 shrink-0 rounded-full p-0',
     };

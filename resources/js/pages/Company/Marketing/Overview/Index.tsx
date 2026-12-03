@@ -3,15 +3,20 @@ import { Head, Link } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
 import {
   CrmCard,
+  CrmFigureCard,
   CrmCardIcon,
   CrmOpenButton,
-  CrmValue,
   CrmHairlineBar,
   CrmStatusPill,
-  CrmSparkline,
   CrmGradientCard,
-  CrmPageStat,
-  CrmSection,
+  CrmPageHead,
+  CrmButton,
+  CrmEmpty,
+  CrmFacts,
+  CrmItem,
+  CrmNotice,
+  CrmTile,
+  washStyle,
   type CrmStatusTone,
 } from '@/pages/Company/design';
 import {
@@ -225,28 +230,7 @@ function StatCard({
   step?: number;
 }) {
   return (
-    <CrmCard className="flex min-h-[168px] flex-col" step={step} frostHue={frost ? color : undefined}>
-      <div className="mb-4 flex items-start justify-between gap-2">
-        <CrmCardIcon icon={Icon as never} hue={color} />
-        <CrmOpenButton href={href} label={`Open ${label}`} />
-      </div>
-
-      <p className="text-[13px] text-ovs-crm-text-secondary">{label}</p>
-
-      <div className="mt-auto flex items-end justify-between gap-3 pt-3">
-        <div className="min-w-0">
-          {value !== null ? (
-            <CrmValue value={value} size="major" />
-          ) : (
-            <span className="text-[18px] font-normal text-ovs-crm-text-muted">No data</span>
-          )}
-          {hint && <p className="mt-1 truncate text-[11.5px] text-ovs-crm-text-muted">{hint}</p>}
-        </div>
-        {spark && spark.length > 1 && (
-          <CrmSparkline points={spark} color={color} variant={sparkVariant} className="shrink-0" />
-        )}
-      </div>
-    </CrmCard>
+    <CrmFigureCard icon={Icon as never} label={label} value={value} hint={hint} href={href} hue={color} spark={spark} sparkVariant={sparkVariant} step={step} />
   );
 }
 
@@ -266,7 +250,10 @@ export default function MarketingOverviewIndex({
   /* Most urgent item drives the gradient hero card */
   const urgentItem = needsAttention[0] ?? null;
 
-  /* Attention rows — sorted so non-zero items surface first */
+  /*
+   * What stops if nobody acts. The one on the gradient card is left out, and
+   * figures that already have a card of their own are not listed again.
+   */
   const attentionRows = [
     {
       key: 'replies',
@@ -287,38 +274,14 @@ export default function MarketingOverviewIndex({
     {
       key: 'untouched',
       icon: UserPlus,
-      label: 'Untouched contacts',
+      label: 'Contacts never messaged',
       count: contacts.untouched,
       href: '/company/marketing/contacts',
       tone: 'warn' as CrmStatusTone,
     },
-    {
-      key: 'instagram',
-      icon: Camera,
-      label: 'Instagram posts pending review',
-      count: instagramStatus.summary.pending_approval,
-      href: '/company/marketing/instagram',
-      tone: 'warn' as CrmStatusTone,
-    },
-    {
-      key: 'opted_out',
-      icon: Ban,
-      label: 'Opted-out contacts',
-      count: compliance.opted_out,
-      href: '/company/marketing/suppression',
-      tone: 'neutral' as CrmStatusTone,
-    },
-    {
-      key: 'scheduled',
-      icon: Clock,
-      label: 'Campaigns scheduled today',
-      count: campaigns.scheduled,
-      href: '/company/marketing/campaigns',
-      tone: 'neutral' as CrmStatusTone,
-    },
-  ].sort((a, b) =>
-    (a.count > 0) === (b.count > 0) ? b.count - a.count : a.count > 0 ? -1 : 1
-  );
+  ]
+    .filter((row) => row.href !== urgentItem?.action_url)
+    .sort((a, b) => (a.count > 0) === (b.count > 0) ? b.count - a.count : a.count > 0 ? -1 : 1);
 
   return (
     <MarketingShell title="Marketing Overview">
@@ -326,71 +289,28 @@ export default function MarketingOverviewIndex({
 
       {/* ═══ EMERGENCY FREEZE BANNER ═════════════════════════════════════════ */}
       {safetyGovernance.emergency_freeze_enabled && (
-        <div className="mb-7 flex flex-wrap items-center justify-between gap-4 rounded-[24px] bg-ovs-crm-accent-coral-soft p-5">
-          <div className="flex items-center gap-3">
-            <CrmCardIcon icon={Snowflake} hue={HUE.coral} />
-            <div>
-              <p className="text-[13px] font-semibold text-ovs-crm-accent-coral-text">
-                Emergency Broadcast Freeze is Active
-              </p>
-              <p className="text-[11.5px] text-ovs-crm-accent-coral-text/80">
-                All outbound marketing sends are paused. Queued messages will resume once lifted.
-              </p>
-            </div>
-          </div>
-          <CrmOpenButton href="/company/marketing/settings" label="Manage guardrails" />
-        </div>
+        <CrmNotice
+          tone="bad"
+          icon={Snowflake}
+          className="mb-4"
+          title="Emergency Broadcast Freeze is Active"
+          actions={<CrmOpenButton href="/company/marketing/settings" label="Manage guardrails" />}
+        >
+          All outbound marketing sends are paused. Queued messages will resume once lifted.
+        </CrmNotice>
       )}
 
-      {/* ═══ MASTHEAD ════════════════════════════════════════════════════════ */}
-      {/*
-       * Title and inline figures on one band — the same masthead shape the CRM
-       * Overview uses, so moving between modules never changes where the eye starts.
-       */}
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-        <div className="min-w-[min(100%,240px)] flex-1 basis-[340px]">
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-            Marketing
-          </p>
-          <h1 className="break-words text-[26px] font-bold leading-[1.1] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[34px] lg:text-[42px]">
-            Marketing overview
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-9 gap-y-5">
-          <CrmPageStat
-            icon={Users}
-            value={contacts.total.toLocaleString('en-IN')}
-            chip={contacts.today_new > 0 ? `+${contacts.today_new} today` : undefined}
-            chipHue={HUE.green}
-            caption="Total contacts"
-          />
-          <CrmPageStat
-            icon={Megaphone}
-            value={campaigns.total_active}
-            chip={`${campaigns.sending} live`}
-            chipHue={HUE.orange}
-            caption="Active campaigns"
-          />
-          <CrmPageStat
-            icon={Send}
-            value={messages_today.sent.toLocaleString('en-IN')}
-            chip={messages_today.delivered > 0 ? `${messages_today.delivered} delivered` : undefined}
-            chipHue={HUE.teal}
-            caption="Messages today"
-          />
-        </div>
-      </div>
+      <CrmPageHead eyebrow="Marketing" title="Marketing overview" />
 
       {/* ═══ ROW 1 · STAT CARDS (8) + GRADIENT HERO (4) ═════════════════════ */}
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-8 xl:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:col-span-8 max-sm:[&>*:last-child]:col-span-2">
           <StatCard
             step={1}
             icon={Users}
             label="Total contacts"
             value={contacts.total}
-            hint={`${contacts.untouched.toLocaleString('en-IN')} never reached`}
+            hint={`${compliance.opted_out.toLocaleString('en-IN')} opted out`}
             href="/company/marketing/contacts"
             spark={[contacts.untouched, contacts.total - contacts.untouched]}
             sparkVariant="bars"
@@ -413,47 +333,10 @@ export default function MarketingOverviewIndex({
             label="Messages today"
             value={messages_today.sent}
             hint={`${messages_today.delivered} delivered · ${messages_today.failed} failed`}
-            href="/company/marketing/campaigns"
+            href="/company/marketing/messages"
             spark={[messages_today.delivered, messages_today.failed, messages_today.sent]}
             color={HUE.teal}
             frost
-          />
-          <StatCard
-            step={4}
-            icon={MessageSquare}
-            label="Replies awaiting"
-            value={replies.awaiting_action}
-            hint={replies.awaiting_action > 0 ? 'Open inbox to respond' : 'All replies addressed'}
-            href={replies.action_url}
-            spark={[replies.awaiting_action, 0]}
-            sparkVariant="bars"
-            color={replies.awaiting_action > 0 ? HUE.coral : HUE.green}
-          />
-          <StatCard
-            step={5}
-            icon={Ban}
-            label="Opted out"
-            value={compliance.opted_out}
-            hint={`${compliance.suppressed} suppressed total`}
-            href="/company/marketing/suppression"
-            spark={[compliance.opted_out, compliance.suppressed]}
-            sparkVariant="bars"
-            color={HUE.coral}
-          />
-          <StatCard
-            step={6}
-            icon={Camera}
-            label="Instagram queue"
-            value={instagramStatus.summary.pending_approval + instagramStatus.summary.scheduled}
-            hint={`${instagramStatus.summary.pending_approval} pending review`}
-            href="/company/marketing/instagram"
-            spark={[
-              instagramStatus.summary.pending_approval,
-              instagramStatus.summary.scheduled,
-              instagramStatus.summary.publishing_today,
-            ]}
-            sparkVariant="bars"
-            color={HUE.violet}
           />
         </div>
 
@@ -479,11 +362,7 @@ export default function MarketingOverviewIndex({
              * what the figures support: no replies waiting, no failures — and, if
              * there are people never messaged, points at them.
              */
-            timestamp={
-              contacts.untouched > 0
-                ? `${contacts.untouched.toLocaleString('en-IN')} contacts not yet messaged`
-                : 'Nothing outstanding'
-            }
+            timestamp="Inbox and deliveries are up to date"
             headline="No replies waiting, nothing failed —"
             emphasis="all clear."
             href={contacts.untouched > 0 ? '/company/marketing/campaigns/create' : '/company/marketing/campaigns'}
@@ -506,74 +385,63 @@ export default function MarketingOverviewIndex({
           />
 
           {activeCampaigns.length === 0 ? (
-            <div className="flex flex-col items-center py-10 text-center">
-              <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-ovs-crm-surface-inset">
-                <Megaphone className="h-5 w-5 text-ovs-crm-text-muted" aria-hidden="true" />
-              </span>
-              <p className="text-[13px] text-ovs-crm-text-muted">No campaigns are currently sending or scheduled.</p>
-              <Link
-                href="/company/marketing/campaigns/create"
-                className="mt-3 inline-flex h-9 items-center rounded-full bg-ovs-crm-ink px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-ovs-crm-ink-soft"
-              >
-                New campaign
-              </Link>
-            </div>
+            <CrmEmpty
+              icon={Megaphone}
+              hue={HUE.orange}
+              title="No campaign is running"
+              description="No campaigns are currently sending or scheduled."
+              action={<CrmButton tone="primary" href="/company/marketing/campaigns/create">New campaign</CrmButton>}
+            />
           ) : (
-            <div className="space-y-4">
+            <ul className="space-y-2">
               {activeCampaigns.map((camp) => (
-                <Link key={camp.id} href={`/company/marketing/campaigns/${camp.id}`} className="block group">
-                  <div className="mb-1.5 flex items-baseline justify-between gap-3">
-                    <span className="truncate text-[13px] text-ovs-crm-text-secondary group-hover:text-ovs-crm-text-primary">
-                      {camp.name}
-                    </span>
-                    <span className="flex items-baseline gap-3">
-                      <span className="text-[13px] tabular-nums text-ovs-crm-text-muted">
-                        {camp.delivered_count.toLocaleString('en-IN')} delivered
-                      </span>
-                      <CrmStatusPill tone={CAMPAIGN_TONE[camp.status] ?? 'neutral'}>
-                        {humanize(camp.status)}
-                      </CrmStatusPill>
-                      <CrmValue value={camp.sent_count} unit={`/ ${camp.recipients_count}`} size="minor" />
-                    </span>
-                  </div>
+                <CrmItem
+                  key={camp.id}
+                  as="li"
+                  icon={Megaphone}
+                  hue={camp.status === 'completed' ? HUE.green : HUE.blue}
+                  title={camp.name}
+                  href={`/company/marketing/campaigns/${camp.id}`}
+                  meta={`${camp.delivered_count.toLocaleString('en-IN')} delivered`}
+                  badges={<CrmStatusPill tone={CAMPAIGN_TONE[camp.status] ?? 'neutral'} className="!bg-white">{humanize(camp.status)}</CrmStatusPill>}
+                  value={<>{camp.sent_count}<span className="text-[14px] text-ovs-crm-text-muted"> / {camp.recipients_count}</span></>}
+                  valueHint="sent"
+                >
                   <CrmHairlineBar
+                    className="mt-2.5 !bg-white"
                     value={camp.sent_count}
                     max={Math.max(camp.recipients_count, 1)}
                     color={camp.status === 'completed' ? HUE.green : HUE.blue}
                     tooltip={`${camp.name}: ${camp.sent_count} / ${camp.recipients_count} dispatched (${camp.progress_percent}%)`}
                   />
-                </Link>
+                </CrmItem>
               ))}
-            </div>
+            </ul>
           )}
 
           {/* Recent imports below campaigns — same border-top sub-section as CRM */}
           {recentImports.length > 0 && (
-            <div className="mt-6 border-t border-ovs-crm-border pt-5">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+            <div className="mt-5">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-muted">
                 Recent contact imports
               </p>
-              <div className="-mx-2.5 grid grid-cols-1 gap-0.5 sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {recentImports.slice(0, 4).map((imp) => (
-                  <div
+                  <CrmItem
                     key={imp.id}
-                    className="flex items-center gap-2 rounded-[24px] px-2.5 py-2 transition-colors hover:bg-ovs-crm-surface-inset"
-                  >
-                    <FileSpreadsheet className="h-4 w-4 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
-                    <span
-                      className="min-w-0 flex-1 truncate text-[13px] text-ovs-crm-text-primary"
-                      title={imp.original_filename}
-                    >
-                      {imp.original_filename}
-                    </span>
-                    <CrmStatusPill
-                      tone={imp.status === 'completed' ? 'good' : imp.status === 'failed' ? 'bad' : 'warn'}
-                    >
-                      +{imp.imported_count.toLocaleString('en-IN')}
-                    </CrmStatusPill>
-                  </div>
+                    as="li"
+                    compact
+                    icon={FileSpreadsheet}
+                    hue={imp.status === 'completed' ? HUE.green : imp.status === 'failed' ? HUE.coral : HUE.yellow}
+                    title={<span className="block truncate" title={imp.original_filename}>{imp.original_filename}</span>}
+                    meta={
+                      <CrmStatusPill tone={imp.status === 'completed' ? 'good' : imp.status === 'failed' ? 'bad' : 'warn'} className="!bg-white">
+                        +{imp.imported_count.toLocaleString('en-IN')}
+                      </CrmStatusPill>
+                    }
+                  />
                 ))}
-              </div>
+              </ul>
             </div>
           )}
         </CrmCard>
@@ -587,30 +455,24 @@ export default function MarketingOverviewIndex({
             hue={HUE.coral}
           />
 
-          <ul className="-mx-2.5 space-y-0.5">
-            {attentionRows.map((row) => (
-              <li key={row.key}>
-                <Link
-                  href={row.href}
-                  className="flex items-center gap-3 rounded-[24px] px-2.5 py-2.5 transition-colors hover:bg-ovs-crm-surface-inset"
-                >
-                  <row.icon
-                    className={`h-4 w-4 shrink-0 ${row.count === 0 ? 'text-ovs-crm-text-muted' : 'text-ovs-crm-text-secondary'}`}
-                    aria-hidden="true"
-                  />
-                  <span
-                    className={`min-w-0 flex-1 truncate text-[13px] ${row.count === 0 ? 'text-ovs-crm-text-muted' : 'text-ovs-crm-text-primary'}`}
-                  >
-                    {row.label}
-                  </span>
-                  {row.count === 0 ? (
-                    <CrmStatusPill tone="good">Clear</CrmStatusPill>
-                  ) : (
-                    <CrmStatusPill tone={row.tone}>{row.count}</CrmStatusPill>
-                  )}
-                </Link>
-              </li>
-            ))}
+          <ul className="space-y-2">
+            {attentionRows.map((row) => {
+              const hue = row.count === 0 ? HUE.green : row.tone === 'bad' ? HUE.coral : row.tone === 'warn' ? HUE.yellow : HUE.blue;
+
+              return (
+                <li key={row.key}>
+                  <Link href={row.href} className="crm-lift flex items-center gap-3 rounded-[18px] p-2.5 hover:shadow-ovs-crmCard" style={washStyle(hue)}>
+                    <CrmTile icon={row.icon} hue={hue} size="sm" />
+                    <span className="min-w-0 flex-1 text-[13px] font-semibold leading-[17px] text-ovs-crm-text-primary">{row.label}</span>
+                    {row.count === 0 ? (
+                      <CrmStatusPill tone="good" className="!bg-white">Clear</CrmStatusPill>
+                    ) : (
+                      <span className="shrink-0 pr-1.5 text-[24px] font-light leading-none tracking-[-0.03em] tabular-nums text-ovs-crm-text-primary">{row.count}</span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </CrmCard>
       </div>
@@ -628,40 +490,27 @@ export default function MarketingOverviewIndex({
             openLabel="Open Instagram studio"
           />
 
-          <div className="grid grid-cols-2 gap-3">
-            {[
+          <CrmFacts
+            className="lg:!grid-cols-2"
+            items={[
               { label: 'Pending review', value: instagramStatus.summary.pending_approval, hue: HUE.yellow },
               { label: 'Scheduled', value: instagramStatus.summary.scheduled, hue: HUE.blue },
               { label: 'Published today', value: instagramStatus.summary.publishing_today, hue: HUE.green },
               { label: 'Failed', value: instagramStatus.summary.failed, hue: HUE.coral },
-            ].map((cell) => (
-              <div key={cell.label}>
-                <span
-                  className="mb-1.5 block h-[3px] w-8 rounded-full"
-                  style={{ backgroundColor: cell.hue }}
-                  aria-hidden="true"
-                />
-                <CrmValue value={cell.value} size="minor" />
-                <p className="mt-1 text-[11.5px] text-ovs-crm-text-muted">{cell.label}</p>
-              </div>
-            ))}
-          </div>
+            ]}
+          />
 
-          <div className="mt-5 border-t border-ovs-crm-border pt-4">
+          <div className="mt-3">
             {instagramStatus.next_scheduled_post ? (
-              <>
-                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                  Next scheduled post
-                </p>
-                <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                  {instagramStatus.next_scheduled_post.topic}
-                </p>
-                <p className="mt-0.5 font-mono text-[11.5px] text-ovs-crm-text-muted">
-                  {formatDateTime(instagramStatus.next_scheduled_post.scheduled_at)}
-                </p>
-              </>
+              <CrmItem
+                icon={Clock}
+                hue={HUE.violet}
+                kicker="Next scheduled post"
+                title={instagramStatus.next_scheduled_post.topic}
+                meta={formatDateTime(instagramStatus.next_scheduled_post.scheduled_at)}
+              />
             ) : (
-              <p className="text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
+              <p className="rounded-[18px] bg-white p-3 text-[12.5px] leading-[18px] text-ovs-crm-text-secondary ring-1 ring-ovs-crm-border/60">
                 No future posts scheduled. Generate AI content to start building your queue.
               </p>
             )}
@@ -678,35 +527,29 @@ export default function MarketingOverviewIndex({
           />
 
           {todayActivity.length === 0 ? (
-            <p className="py-10 text-center text-[13px] text-ovs-crm-text-muted">
-              Nothing logged yet. Import contacts or launch a campaign to get started.
-            </p>
+            <CrmEmpty icon={Activity} hue={HUE.teal} title="A quiet day so far" description="Nothing logged yet. Import contacts or launch a campaign to get started." />
           ) : (
-            <ol className="-mx-2.5 grid grid-cols-1 gap-0.5 lg:grid-cols-2">
+            <ol className="grid grid-cols-1 gap-2 lg:grid-cols-2">
               {todayActivity.map((event) => {
-                const IconComp =
-                  event.type === 'import' ? Upload
-                  : event.type === 'campaign' ? Megaphone
-                  : event.type === 'reply' ? MessageSquare
-                  : event.type === 'failed' ? AlertCircle
-                  : Ban;
+                const [IconComp, hue] =
+                  event.type === 'import' ? [Upload, HUE.blue]
+                  : event.type === 'campaign' ? [Megaphone, HUE.orange]
+                  : event.type === 'reply' ? [MessageSquare, HUE.teal]
+                  : event.type === 'failed' ? [AlertCircle, HUE.coral]
+                  : [Ban, HUE.violet];
 
                 return (
-                  <li key={event.id}>
-                    <Link
-                      href={event.action_url ?? '#'}
-                      className="flex items-center gap-3 rounded-[24px] px-2.5 py-2.5 transition-colors hover:bg-ovs-crm-surface-inset"
-                    >
-                      <IconComp className="h-4 w-4 shrink-0 text-ovs-crm-text-secondary" aria-hidden="true" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] text-ovs-crm-text-primary">{event.title}</p>
-                        <p className="truncate text-[11.5px] text-ovs-crm-text-muted">{event.detail}</p>
-                      </div>
-                      <span className="shrink-0 text-[11.5px] text-ovs-crm-text-muted">
-                        {formatTime(event.timestamp)}
-                      </span>
-                    </Link>
-                  </li>
+                  <CrmItem
+                    key={event.id}
+                    as="li"
+                    compact
+                    icon={IconComp}
+                    hue={hue}
+                    kicker={formatTime(event.timestamp)}
+                    title={event.title}
+                    meta={event.detail}
+                    href={event.action_url ?? undefined}
+                  />
                 );
               })}
             </ol>

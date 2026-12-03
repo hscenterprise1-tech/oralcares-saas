@@ -1,5 +1,6 @@
 import { stageByKey, batchLabel } from '../Contacts/lifecycle';
 import type { ImportBatchForDropdown } from '../Contacts/types';
+import { INTEREST_STAGES } from '../Contacts/ContactFilters';
 import type { SegmentRules } from './types';
 
 /**
@@ -26,6 +27,10 @@ export function describeRules(
 
   if (rules.status) {
     chips.push({ key: 'status', label: stageByKey(rules.status).label });
+  }
+
+  if (rules.interest) {
+    chips.push({ key: 'interest', label: INTEREST_STAGES.find((s) => s.key === rules.interest)?.label ?? rules.interest });
   }
 
   if (rules.import_batch) {
@@ -74,6 +79,7 @@ export function segmentContactsUrl(rules: SegmentRules): string {
   if (rules.imported_from) params.set('imported_from', rules.imported_from);
   if (rules.imported_to) params.set('imported_to', rules.imported_to);
   if (rules.status) params.set('status', rules.status);
+  if (rules.interest) params.set('interest', rules.interest);
 
   const qs = params.toString();
 

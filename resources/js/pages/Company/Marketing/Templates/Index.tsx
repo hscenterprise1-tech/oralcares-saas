@@ -11,10 +11,16 @@ import {
   CrmSelect,
   CrmTabs,
   CrmPagination,
+  CrmStatDeck,
+  CrmNotice,
+  CrmEmpty,
+  CrmItem,
+  CrmTile,
+  washStyle,
   useCrmConfirm,
   type CrmStatusTone,
 } from '@/pages/Company/design';
-import { AlertTriangle, CheckCircle2, FileText, Image as ImageIcon, Plus, RefreshCw, Search, Settings, Trash2 } from 'lucide-react';
+import { CheckCircle2, FileText, Image as ImageIcon, Plus, RefreshCw, Search, Send, Settings, Trash2 } from 'lucide-react';
 import { EMPTY_TEMPLATE, TemplateFormModal } from './TemplateFormModal';
 
 interface WhatsAppAccount {
@@ -220,7 +226,7 @@ export default function TemplatesDirectory({
   return (
     <MarketingShell title="Settings">
       <SettingsWorkspaceHead
-        title="Message Templates"
+        title="Settings"
         active="templates"
         actions={
           <>
@@ -237,19 +243,21 @@ export default function TemplatesDirectory({
                 </option>
               ))}
             </CrmSelect>
-            <CrmButton icon={RefreshCw} onClick={handleSync} loading={syncForm.processing} disabled={!selectedAccount}>
-              Sync from Meta
-            </CrmButton>
             {can?.manage && (
-              <CrmButton tone="primary" icon={Plus} onClick={() => setCreating(true)} disabled={!selectedAccount}>
-                New template
-              </CrmButton>
+              <>
+                <CrmButton icon={RefreshCw} onClick={handleSync} loading={syncForm.processing} disabled={!selectedAccount}>
+                  Sync from Meta
+                </CrmButton>
+                <CrmButton tone="primary" icon={Plus} onClick={() => setCreating(true)} disabled={!selectedAccount}>
+                  New template
+                </CrmButton>
+              </>
             )}
           </>
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-x-8 gap-y-3">
+      <CrmStatDeck className="!mt-0 mb-3.5">
         <CrmPageStat
           icon={CheckCircle2}
           value={approved}
@@ -258,7 +266,7 @@ export default function TemplatesDirectory({
           caption="Approved and ready to send"
         />
         <CrmPageStat icon={FileText} value={total} caption="Templates in total" />
-      </div>
+      </CrmStatDeck>
 
       {/*
         * A missing CRM template fails quietly — the demo reminder is logged and
@@ -266,24 +274,21 @@ export default function TemplatesDirectory({
         * with the way to fix it, instead of only in a section further down.
         */}
       {missingRequirements.length > 0 && can?.manage && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[24px] bg-ovs-crm-warning-soft px-5 py-4">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ovs-crm-warning-text text-white">
-            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <p className="min-w-0 flex-1 text-[13px] leading-snug text-ovs-crm-warning-text">
-            <span className="font-semibold">
-              {missingRequirements.length} template{missingRequirements.length === 1 ? '' : 's'} the CRM sends{' '}
-              {missingRequirements.length === 1 ? 'is' : 'are'} not created yet.
-            </span>{' '}
-            Demo reminders, the daily agenda and quotation messages stay unsent until they exist.
-          </p>
-          <CrmButton
-            size="sm"
-            onClick={() => document.getElementById('crm-templates')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-          >
-            See which
-          </CrmButton>
-        </div>
+        <CrmNotice
+          tone="warn"
+          className="mb-3.5"
+          title={`${missingRequirements.length} template${missingRequirements.length === 1 ? '' : 's'} the CRM sends ${missingRequirements.length === 1 ? 'is' : 'are'} not created yet.`}
+          actions={
+            <CrmButton
+              tone="primary"
+              onClick={() => document.getElementById('crm-templates')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              See which
+            </CrmButton>
+          }
+        >
+          Demo reminders, the daily agenda and quotation messages stay unsent until they exist.
+        </CrmNotice>
       )}
 
       <CrmTabs
@@ -301,6 +306,8 @@ export default function TemplatesDirectory({
 
       <CrmSection
         step={0}
+        icon={FileText}
+        hue="#1F9D66"
         title="Template library"
         description="A template's status is Meta's answer, not a setting here. Only an approved one can start a conversation; free text works only within 24 hours of someone messaging you."
         actions={
@@ -321,36 +328,42 @@ export default function TemplatesDirectory({
         }
       >
         {templates.data.length === 0 ? (
-          <div className="flex flex-col items-center py-14 text-center">
-            <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-ovs-crm-surface-inset">
-              <FileText className="h-5 w-5 text-ovs-crm-text-muted" aria-hidden="true" />
-            </span>
-            <p className="max-w-[46ch] text-[13px] leading-relaxed text-ovs-crm-text-muted">
-              {search || status !== 'all'
+          <CrmEmpty
+            icon={FileText}
+            hue="#1F9D66"
+            title={search || status !== 'all' ? 'No match' : 'No templates yet'}
+            description={
+              search || status !== 'all'
                 ? 'No template matches this filter.'
                 : accounts.length === 0
                   ? 'Connect a WhatsApp account first, then sync the templates Meta has approved for it.'
-                  : 'Nothing synced yet. Pull in whatever Meta has approved for this number.'}
-            </p>
-            {!search && status === 'all' && (
-              <CrmButton
-                tone="primary"
-                icon={accounts.length === 0 ? Settings : RefreshCw}
-                className="mt-4"
-                href={accounts.length === 0 ? '/company/marketing/whatsapp' : undefined}
-                onClick={accounts.length === 0 ? undefined : handleSync}
-              >
-                {accounts.length === 0 ? 'Connect WhatsApp' : 'Sync from Meta'}
-              </CrmButton>
-            )}
-          </div>
+                  : 'Nothing synced yet. Pull in whatever Meta has approved for this number.'
+            }
+            action={
+              !search && status === 'all' ? (
+                <CrmButton
+                  tone="primary"
+                  icon={accounts.length === 0 ? Settings : RefreshCw}
+                  href={accounts.length === 0 ? '/company/marketing/whatsapp' : undefined}
+                  onClick={accounts.length === 0 ? undefined : handleSync}
+                >
+                  {accounts.length === 0 ? 'Connect WhatsApp' : 'Sync from Meta'}
+                </CrmButton>
+              ) : undefined
+            }
+          />
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
             {templates.data.map((template) => (
-              <article key={template.id} className="flex flex-col gap-3 rounded-[24px] bg-ovs-crm-surface-inset p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate font-mono text-[12.5px] font-semibold text-ovs-crm-text-primary">{template.name}</p>
+              <article
+                key={template.id}
+                className="flex min-w-0 flex-col gap-3 rounded-[24px] p-4 shadow-ovs-crmCard"
+                style={washStyle(CATEGORY_HUE[template.category] ?? '#1F9D66', 12)}
+              >
+                <div className="flex items-start gap-3">
+                  <CrmTile icon={FileText} hue={CATEGORY_HUE[template.category] ?? '#1F9D66'} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-mono text-[12.5px] font-semibold text-ovs-crm-text-primary" title={template.name}>{template.name}</p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-ovs-crm-text-muted">
                       <span
                         className="rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
@@ -364,14 +377,14 @@ export default function TemplatesDirectory({
                       <span>{template.language?.toUpperCase()}</span>
                     </p>
                   </div>
-                  <CrmStatusPill tone={TEMPLATE_TONE[template.status] ?? 'neutral'}>
+                  <CrmStatusPill tone={TEMPLATE_TONE[template.status] ?? 'neutral'} className="!bg-white">
                     {TEMPLATE_LABEL[template.status] ?? template.status}
                   </CrmStatusPill>
                 </div>
 
                 <TemplatePreview template={template} />
 
-                <div className="mt-auto flex items-center justify-between gap-2 text-[11.5px] text-ovs-crm-text-muted">
+                <div className="mt-auto flex items-center justify-between gap-2 text-[11.5px] text-ovs-crm-text-secondary">
                   <span>
                     {template.campaigns_count > 0
                       ? `Used in ${template.campaigns_count} campaign${template.campaigns_count === 1 ? '' : 's'}`
@@ -414,26 +427,40 @@ export default function TemplatesDirectory({
             step={1}
             title="Needed by the CRM"
             description="Demo reminders, the daily agenda, feedback requests and quotations send these by name."
+            icon={Send}
+            hue="#2F6BE4"
           >
-            <ul className="divide-y divide-ovs-crm-border">
-              {crmRequirements.map((requirement) => (
-                <li key={requirement.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-                  <div className="min-w-[200px] flex-1">
-                    <p className="text-[13px] font-medium text-ovs-crm-text-primary">{requirement.label}</p>
-                    <p className="text-[11.5px] text-ovs-crm-text-muted">
-                      <code>{requirement.key}</code> — {requirement.purpose}
-                    </p>
-                  </div>
-                  <CrmStatusPill tone={TEMPLATE_TONE[requirement.status] ?? 'neutral'}>
-                    {TEMPLATE_LABEL[requirement.status] ?? requirement.status}
-                  </CrmStatusPill>
-                  {requirement.status === 'missing' && can?.manage && (
-                    <CrmButton size="sm" tone="secondary" onClick={() => createRequirement(requirement.key)}>
-                      Create
-                    </CrmButton>
-                  )}
-                </li>
-              ))}
+            <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+              {crmRequirements.map((requirement) => {
+                const hue = requirement.status === 'missing' ? '#E8912D' : requirement.status === 'rejected' ? '#E5484D' : requirement.status === 'approved' ? '#1F9D66' : '#2F6BE4';
+
+                return (
+                  <CrmItem
+                    key={requirement.key}
+                    as="li"
+                    hue={hue}
+                    icon={requirement.status === 'approved' ? CheckCircle2 : FileText}
+                    title={requirement.label}
+                    meta={
+                      <>
+                        <code className="break-all">{requirement.key}</code> — {requirement.purpose}
+                      </>
+                    }
+                    badges={
+                      <>
+                        <CrmStatusPill tone={TEMPLATE_TONE[requirement.status] ?? 'neutral'} className="!bg-white">
+                          {TEMPLATE_LABEL[requirement.status] ?? requirement.status}
+                        </CrmStatusPill>
+                        {requirement.status === 'missing' && can?.manage && (
+                          <CrmButton size="sm" tone="primary" className="ml-auto" onClick={() => createRequirement(requirement.key)}>
+                            Create
+                          </CrmButton>
+                        )}
+                      </>
+                    }
+                  />
+                );
+              })}
             </ul>
           </CrmSection>
         </div>

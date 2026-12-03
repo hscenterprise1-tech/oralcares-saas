@@ -1,20 +1,24 @@
 import React from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
+import { usePermissions } from '@/hooks/usePermissions';
 import {
   CrmPageHead,
   CrmPageStat,
-  CrmCard,
   CrmSection,
-  CrmHairlineBar,
   CrmRing,
+  CrmItem,
+  CrmEmpty,
+  CrmProgress,
   CrmStatusPill,
   CrmButton,
   CrmAvatar,
   CrmPagination,
+  useCrmConfirm,
   type CrmStatusTone,
 } from '@/pages/Company/design';
 import {
+  Archive,
   CheckCircle2,
   Copy,
   Edit3,
@@ -119,6 +123,18 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
     router.post(`/company/marketing/automations/${automation.id}/duplicate`, {}, { preserveScroll: true });
   };
 
+  const { confirm, dialog } = useCrmConfirm();
+  const mayManage = usePermissions().hasPermission('send-marketing-campaigns');
+
+  const handleArchive = () => {
+    confirm({
+      title: `Archive ${automation.name}?`,
+      description: 'It stops running and cannot be switched on again. Its history stays, and you can duplicate it to start over.',
+      confirmLabel: 'Archive',
+      onConfirm: () => router.post(`/company/marketing/automations/${automation.id}/archive`, {}, { preserveScroll: true }),
+    });
+  };
+
   /*
    * An automation is judged on whether its runs finish. So the page leads with
    * that split — completed against stopped and failed — rather than with the
@@ -159,7 +175,7 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
             />
           </>
         }
-        actions={
+        actions={! mayManage ? undefined : (
           <>
             <CrmButton icon={Copy} onClick={handleDuplicate}>
               Duplicate
@@ -179,112 +195,97 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
                 {live ? 'Pause' : 'Switch on'}
               </CrmButton>
             )}
+            {automation.status !== 'archived' && (
+              <CrmButton icon={Archive} onClick={handleArchive}>
+                Archive
+              </CrmButton>
+            )}
           </>
-        }
+        )}
       />
+
+      {dialog}
 
       {/* ═══ What it is, and whether it works ═══════════════════════════ */}
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <CrmCard step={0} className="lg:col-span-7">
-          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                Runs when
-              </p>
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
-                {triggerLabel(automation.trigger_type)}
-              </h2>
-              {automation.description && (
-                <p className="mt-1 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
-                  {automation.description}
-                </p>
-              )}
-            </div>
-            <CrmStatusPill tone={AUTOMATION_TONE[automation.status] ?? 'neutral'}>
-              {humanize(automation.status)}
-            </CrmStatusPill>
-          </div>
+        <CrmSection step={0} className="lg:col-span-7" icon={Zap} hue="#7C6FE0" title="What it does" description={automation.description || 'The steps, in the order they run'}>
+          <CrmItem
+            className="mb-2"
+            icon={Zap}
+            hue="#E8912D"
+            kicker="Runs when"
+            title={triggerLabel(automation.trigger_type)}
+            badges={
+              <CrmStatusPill tone={AUTOMATION_TONE[automation.status] ?? 'neutral'} className="!bg-white">
+                {humanize(automation.status)}
+              </CrmStatusPill>
+            }
+          />
 
           {/*
             * The steps, in order, as a sequence rather than a JSON dump. What a
             * rule does is the thing people come here to check.
             */}
           {steps.length === 0 ? (
-            <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">
-              This automation has no steps — it will trigger and do nothing.
-            </p>
+            <CrmEmpty compact icon={Zap} title="No steps" description="This automation has no steps — it will trigger and do nothing." />
           ) : (
-            <div className="space-y-2">
+            <ol className="space-y-2">
               {steps.map((step, index) => {
                 const stepType = String(step.type ?? 'step');
                 const StepIcon = STEP_ICON[stepType];
 
                 return (
-                  <div
+                  <CrmItem
                     key={index}
-                    className="flex items-center gap-3 rounded-[18px] bg-ovs-crm-surface-inset p-3"
-                  >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[11.5px] tabular-nums text-ovs-crm-text-secondary">
-                      {index + 1}
-                    </span>
-                    {StepIcon && (
-                      <span
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                        style={{ backgroundColor: `${STEP_HUE[stepType] ?? '#565F73'}1F`, color: STEP_HUE[stepType] ?? '#565F73' }}
-                      >
-                        <StepIcon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-semibold text-ovs-crm-text-primary">{stepLabel(stepType)}</p>
-                      {stepDetail(step) && <p className="mt-0.5 text-[12px] leading-snug text-ovs-crm-text-secondary">{stepDetail(step)}</p>}
-                    </div>
-                  </div>
+                    as="li"
+                    icon={StepIcon ?? CheckCircle2}
+                    hue={STEP_HUE[stepType] ?? '#565F73'}
+                    kicker={`Step ${index + 1}`}
+                    title={stepLabel(stepType)}
+                    meta={stepDetail(step) || undefined}
+                  />
                 );
               })}
-            </div>
+            </ol>
           )}
-        </CrmCard>
+        </CrmSection>
 
-        <div className="grid grid-cols-1 gap-4 lg:col-span-5">
-          <CrmCard step={1} className="flex flex-col items-center">
-            <div className="mb-4 w-full">
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
-                Runs that finished cleanly
-              </h2>
-              <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
-                A stop is not a failure — a condition simply said no
-              </p>
-            </div>
+        <div className="grid grid-cols-1 content-start gap-4 lg:col-span-5">
+          <CrmSection
+            step={1}
+            icon={CheckCircle2}
+            hue="#1F9D66"
+            title="Runs that finished cleanly"
+            description="A stop is not a failure — a condition simply said no"
+            bodyClassName="flex flex-col items-center gap-3"
+          >
             <CrmRing
               value={stats.completed}
               max={Math.max(finished, 1)}
-              color="#2FA96B"
-              label={`${Math.round(successRate)}%`}
-              caption={`${stats.completed} of ${finished}`}
-              size={132}
+              color="#1F9D66"
+              size={156}
+              thickness={12}
+              caption={
+                <>
+                  <span className="text-[40px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">{Math.round(successRate)}%</span>
+                  <span className="mt-1 text-[12px] text-ovs-crm-text-secondary">finished</span>
+                </>
+              }
             />
-          </CrmCard>
+            <p className="text-[12.5px] text-ovs-crm-text-secondary">{stats.completed} of {finished}</p>
+          </CrmSection>
 
-          <CrmSection step={2} title="Every run" description="Grouped by how it ended">
-            <div className="space-y-3.5">
+          <CrmSection step={2} title="Every run" description="Grouped by how it ended" icon={PlayCircle} hue="#2F6BE4">
+            <div className="space-y-2">
               {outcomes.map((band) => (
-                <div key={band.label}>
-                  <div className="mb-1.5 flex items-baseline justify-between gap-3">
-                    <span className="flex items-center gap-2 text-[12px] font-medium text-ovs-crm-text-secondary">
-                      {band.label}
-                      <span className="text-[11.5px] text-ovs-crm-text-muted">{band.caption}</span>
-                    </span>
-                    <span className="text-[13px] tabular-nums text-ovs-crm-text-primary">
-                      {band.count}
-                    </span>
-                  </div>
-                  <CrmHairlineBar
-                    value={band.count}
-                    max={Math.max(stats.total, 1)}
-                    color={band.hue}
-                  />
-                </div>
+                <CrmProgress
+                  key={band.label}
+                  label={band.label}
+                  hint={band.caption}
+                  value={band.count}
+                  max={Math.max(stats.total, 1)}
+                  hue={band.hue}
+                />
               ))}
             </div>
           </CrmSection>
@@ -294,57 +295,56 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
       {/* ═══ Run by run ═════════════════════════════════════════════════ */}
       <CrmSection
         step={3}
+        icon={ExternalLink}
+        hue="#2A9DB0"
         title="Run history"
         description={`${executions.total} run${executions.total === 1 ? '' : 's'}, newest first`}
       >
         {executions.data.length === 0 ? (
-          <p className="py-12 text-center text-[13px] text-ovs-crm-text-muted">
-            {live
-              ? 'Switched on, but nothing has triggered it yet.'
-              : 'This automation has never run — it is not switched on.'}
-          </p>
+          <CrmEmpty
+            icon={PlayCircle}
+            title="No runs yet"
+            description={
+              live
+                ? 'Switched on, but nothing has triggered it yet.'
+                : 'This automation has never run — it is not switched on.'
+            }
+          />
         ) : (
-          <div className="-mx-2.5">
+          <ul className="space-y-2">
             {executions.data.map((execution) => (
-              <div
+              <CrmItem
                 key={execution.id}
-                className="flex items-center gap-4 rounded-[14px] px-2.5 py-3 hover:bg-ovs-crm-surface-inset"
-              >
-                <CrmAvatar name={execution.contact?.name ?? 'Run'} size="sm" />
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                    {execution.contact?.name ?? `Run #${execution.id}`}
-                  </p>
-                  <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
-                    {execution.last_error
-                      ? execution.last_error
-                      : execution.stop_reason
-                        ? humanize(execution.stop_reason)
-                        : execution.lead
-                          ? 'Created a lead'
-                          : shortDate(execution.started_at)}
-                  </p>
-                </div>
-
-                {execution.lead && (
-                  <CrmButton
-                    size="sm"
-                    icon={ExternalLink}
-                    href={`/company/crm/leads/${execution.lead.id}`}
-                  >
-                    Lead
-                  </CrmButton>
-                )}
-
-                <span className="shrink-0">
-                  <CrmStatusPill tone={EXECUTION_TONE[execution.status] ?? 'neutral'}>
-                    {humanize(execution.status)}
-                  </CrmStatusPill>
-                </span>
-              </div>
+                as="li"
+                compact
+                hue={execution.last_error ? '#E5484D' : execution.status === 'completed' ? '#1F9D66' : '#2F6BE4'}
+                leading={<CrmAvatar name={execution.contact?.name ?? 'Run'} size="md" />}
+                title={execution.contact?.name ?? `Run #${execution.id}`}
+                meta={
+                  execution.last_error
+                    ? execution.last_error
+                    : execution.stop_reason
+                      ? humanize(execution.stop_reason)
+                      : execution.lead
+                        ? 'Created a lead'
+                        : shortDate(execution.started_at)
+                }
+                value={undefined}
+                badges={
+                  <>
+                    <CrmStatusPill tone={EXECUTION_TONE[execution.status] ?? 'neutral'} className="!bg-white">
+                      {humanize(execution.status)}
+                    </CrmStatusPill>
+                    {execution.lead && (
+                      <CrmButton size="sm" icon={ExternalLink} className="ml-auto" href={`/company/crm/leads/${execution.lead.id}`}>
+                        Lead
+                      </CrmButton>
+                    )}
+                  </>
+                }
+              />
             ))}
-          </div>
+          </ul>
         )}
 
         <CrmPagination

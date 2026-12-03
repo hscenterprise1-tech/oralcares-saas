@@ -6,6 +6,7 @@ use App\LeadStatus;
 use App\Models\Lead;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\CRM\CrmSettingsService;
 use App\Services\LeadWorkspaceService;
 use App\Shared\Notification\Enums\NotificationPriority;
 use App\TaskPriority;
@@ -36,7 +37,7 @@ class EscalateStalledDealsJob implements ShouldQueue
 
     public function handle(LeadWorkspaceService $workspace): void
     {
-        $days = (int) config('crm.stale_lead_days', 14);
+        $days = app(CrmSettingsService::class)->staleLeadDays();
 
         Lead::query()
             ->staleFor($days)

@@ -3,6 +3,7 @@ import { AlertTriangle, Inbox, RefreshCw, ShieldAlert } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from './CrmFormPrimitives';
+import { CrmEmpty } from './CrmInner';
 import { Skeleton } from '@/ovs/feedback/skeleton';
 
 /**
@@ -168,24 +169,5 @@ export function CrmDataState({
     );
   }
 
-  return (
-    <div
-      className={cn(
-        'flex flex-col items-center text-center',
-        compact ? 'gap-2 px-4 py-6' : 'gap-3 px-6 py-12',
-        className
-      )}
-    >
-      <div className="crm-tile flex h-12 w-12 items-center justify-center rounded-[18px]">
-        <Icon className="h-5 w-5" aria-hidden="true" />
-      </div>
-      <div className="space-y-1">
-        <h3 className="text-[15px] font-semibold text-ovs-crm-text-primary">{title ?? 'Nothing here yet'}</h3>
-        {description && (
-          <p className="mx-auto max-w-sm text-[13px] leading-relaxed text-ovs-crm-text-muted">{description}</p>
-        )}
-      </div>
-      {action && <div className="pt-1">{action}</div>}
-    </div>
-  );
+  return <CrmEmpty icon={Icon} title={title ?? 'Nothing here yet'} description={description} action={action} compact={compact} className={className} />;
 }

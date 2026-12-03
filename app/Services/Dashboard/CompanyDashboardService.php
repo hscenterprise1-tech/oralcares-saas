@@ -3,6 +3,7 @@
 namespace App\Services\Dashboard;
 
 use App\ExpenseStatus;
+use App\LeadStatus;
 use App\LeaveRequestStatus;
 use App\Models\CommercialInvoice;
 use App\Models\CommercialPayment;
@@ -11,20 +12,19 @@ use App\Models\CompanyExpense;
 use App\Models\CompanyLeaveRequest;
 use App\Models\CompanySubscription;
 use App\Models\CompanySupportTicket;
-use App\Models\CustomerSuccessSnapshot;
 use App\Models\Lead;
 use App\Models\MarketingWhatsAppAccount;
 use App\Models\MarketingWhatsAppConversation;
 use App\Models\MarketingWhatsAppMessage;
-use App\Models\OnboardingProgress;
 use App\Models\Organization;
 use App\Models\SubscriptionEvent;
 use App\Models\User;
 use App\Services\Calendar\CompanyCalendarService;
 use App\Services\CRM\SalesTargetService;
 use App\Services\CrmMetricsService;
+use App\Services\CustomerSuccess\CustomerStateService;
+use App\Services\Finance\CollectionsService;
 use App\Services\Finance\MrrService;
-use App\SubscriptionStatus;
 use App\Support\CrmScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
@@ -43,10 +43,9 @@ use Illuminate\Support\Facades\Gate;
 class CompanyDashboardService
 {
     public const PERIODS = [
-        'today' => 'Today',
-        'week' => 'This week',
         'month' => 'This month',
         'quarter' => 'This quarter',
+        'year' => 'This year',
     ];
 
     public function __construct(
@@ -54,6 +53,7 @@ class CompanyDashboardService
         protected CompanyCalendarService $calendar,
         protected SalesTargetService $targets,
         protected MrrService $mrr,
+        protected CollectionsService $collections,
     ) {}
 
     /**
@@ -65,7 +65,7 @@ class CompanyDashboardService
         [$from, $to, $previousFrom, $previousTo] = $this->window($period);
         $can = fn (string $ability): bool => Gate::forUser($user)->allows($ability);
 
-        return [
+        $data = [
             'user' => ['name' => $user->name],
             'period' => [
                 'key' => $period,
@@ -82,8 +82,70 @@ class CompanyDashboardService
             'growth' => $can('view-subscriptions') ? $this->growth($from, $to) : null,
             'operations' => $this->operations($from, $to, $can),
             'targets' => $can('crm.targets.view') ? $this->targetsBlock($user) : null,
-            'customers' => $can('view-subscriptions') ? $this->customers() : null,
+            'customers' => $can('view-subscriptions') ? $this->customers($user) : null,
+            'collections' => $can('view-payments') ? $this->collections->due($user)['totals'] : null,
+            'sales' => $this->sales($from, $to),
             'marketing' => $can('view-marketing') ? $this->marketing($from, $to) : null,
+        ];
+
+        $data['pulse'] = $this->pulse($data);
+
+        return $data;
+    }
+
+    /**
+     * The whole company in one glance: each department with a standing (good,
+     * watch or bad), the one figure that matters and why it stands there. A
+     * department the reader may not open is left out, so the verdict is only
+     * ever about what they can see.
+     *
+     * @param  array<string, mixed>  $d
+     * @return array{verdict: string, tone: string, departments: list<array<string, mixed>>}
+     */
+    protected function pulse(array $d): array
+    {
+        $money = fn (float $v): string => '₹'.($v >= 10000000 ? round($v / 10000000, 2).'Cr' : ($v >= 100000 ? round($v / 100000, 1).'L' : ($v >= 1000 ? round($v / 1000).'K' : (string) round($v))));
+        $rows = [];
+
+        if ($d['finance'] || $d['collections']) {
+            $late = (int) ($d['collections']['late'] ?? 0);
+            $net = (float) ($d['finance']['net'] ?? 0);
+            $rows[] = ['key' => 'money', 'name' => 'Money', 'figure' => $money((float) ($d['finance']['collected'] ?? 0)), 'caption' => 'collected', 'tone' => $late > 0 || $net < 0 ? 'bad' : ((float) ($d['finance']['collected'] ?? 0) <= 0 ? 'watch' : 'good'), 'note' => $late > 0 ? $money((float) $d['collections']['late_amount']).' late on '.$late.($late === 1 ? ' bill' : ' bills') : ($net < 0 ? 'Spending more than coming in' : 'Nothing late'), 'href' => '/company/finance'];
+        }
+
+        $pipeline = collect($d['kpis'])->firstWhere('key', 'pipeline');
+        $targets = $d['targets'] ?? null;
+        $behind = $targets && $targets['has_targets'] && $targets['reps_on_track'] < $targets['reps_with_target'];
+        $rows[] = ['key' => 'sales', 'name' => 'Sales', 'figure' => $money((float) ($pipeline['value'] ?? 0)), 'caption' => 'open pipeline', 'tone' => $behind ? 'bad' : ($d['sales']['won'] === 0 ? 'watch' : 'good'), 'note' => $behind ? $targets['reps_on_track'].' of '.$targets['reps_with_target'].' people on target' : $d['sales']['won'].' won, '.$d['sales']['new_leads'].' new leads', 'href' => '/company/crm/overview'];
+
+        if ($d['customers']) {
+            $c = $d['customers'];
+            $rows[] = ['key' => 'customers', 'name' => 'Customers', 'figure' => (string) $c['accounts'], 'caption' => 'paying', 'tone' => $c['may_leave'] > 0 || $c['renewals_overdue'] > 0 ? 'bad' : ($c['renewals_due_30'] > 0 || $c['in_onboarding'] > 0 ? 'watch' : 'good'), 'note' => $c['may_leave'] > 0 ? $c['may_leave'].' may leave' : ($c['renewals_overdue'] > 0 ? $c['renewals_overdue'].' renewals overdue' : ($c['renewals_due_30'] > 0 ? $c['renewals_due_30'].' renew in 30 days' : 'All on track')), 'href' => '/company/customer-success'];
+        }
+
+        if ($d['marketing']) {
+            $m = $d['marketing'];
+            $rows[] = ['key' => 'marketing', 'name' => 'Marketing', 'figure' => (string) $m['leads'], 'caption' => 'leads', 'tone' => $m['number_warnings'] !== [] ? 'bad' : ($m['waiting'] > 0 ? 'watch' : 'good'), 'note' => $m['number_warnings'] !== [] ? 'A WhatsApp number has a quality warning' : ($m['waiting'] > 0 ? $m['waiting'].' replies waiting' : 'Nothing waiting'), 'href' => $m['href']];
+        }
+
+        if (isset($d['operations']['support'])) {
+            $open = $d['operations']['support']['open'];
+            $rows[] = ['key' => 'support', 'name' => 'Support', 'figure' => (string) $open, 'caption' => 'open tickets', 'tone' => $open > 10 ? 'bad' : ($open > 0 ? 'watch' : 'good'), 'note' => $open === 0 ? 'No one is waiting' : $d['operations']['support']['opened'].' new this period', 'href' => $d['operations']['support']['href']];
+        }
+
+        if (isset($d['operations']['people'])) {
+            $p = $d['operations']['people'];
+            $pending = (int) ($p['leave_pending'] ?? 0);
+            $rows[] = ['key' => 'people', 'name' => 'Team', 'figure' => (string) $p['active'], 'caption' => 'working', 'tone' => $pending > 0 ? 'watch' : 'good', 'note' => $pending > 0 ? $pending.' leave requests waiting' : $p['on_leave_today'].' on leave today', 'href' => $p['href']];
+        }
+
+        $bad = collect($rows)->where('tone', 'bad')->count();
+        $watch = collect($rows)->where('tone', 'watch')->count();
+
+        return [
+            'verdict' => $bad > 0 ? ($bad === 1 ? 'One area needs action' : $bad.' areas need action') : ($watch > 0 ? 'Fine, with '.$watch.' to keep an eye on' : 'Everything is on track'),
+            'tone' => $bad > 0 ? 'bad' : ($watch > 0 ? 'watch' : 'good'),
+            'departments' => $rows,
         ];
     }
 
@@ -95,9 +157,8 @@ class CompanyDashboardService
         $now = CarbonImmutable::now();
 
         $from = match ($period) {
-            'today' => $now->startOfDay(),
-            'week' => $now->startOfWeek(),
             'quarter' => $now->startOfQuarter(),
+            'year' => $now->startOfYear(),
             default => $now->startOfMonth(),
         };
 
@@ -164,6 +225,15 @@ class CompanyDashboardService
     protected function queue(User $user, callable $can): array
     {
         $order = ['high' => 0, 'medium' => 1, 'low' => 2];
+        $late = $can('view-payments') ? $this->collections->due($user)['totals'] : null;
+        $book = $can('view-subscriptions') ? $this->customers($user) : null;
+
+        /* Money and customers first: what only the person running the company can chase. */
+        $business = collect([
+            $late ? ['key' => 'bills_late', 'title' => 'Bills past their date', 'count' => $late['late'], 'value' => $late['late_amount'], 'severity' => 'high', 'description' => 'Money agreed and not yet received.', 'link' => route('company.finance.payments.index', ['view' => 'due'])] : null,
+            $book ? ['key' => 'renewals_due', 'title' => 'Contracts ending in 30 days', 'count' => $book['renewals_due_30'], 'value' => $book['renewals_due_value'], 'severity' => 'high', 'description' => 'Confirm these renewals.', 'link' => route('company.customer-success.renewals.index', ['horizon' => '0-30'])] : null,
+            $book ? ['key' => 'may_leave', 'title' => 'Customers who may leave', 'count' => $book['may_leave'], 'value' => 0, 'severity' => 'high', 'description' => 'Marked by the team to win back.', 'link' => route('company.customer-success.customers.index', ['view' => 'lane_rescue'])] : null,
+        ])->filter();
 
         /*
          * Things only the person who can act on them is told about: expenses
@@ -176,7 +246,12 @@ class CompanyDashboardService
             $can('view-support') ? ['key' => 'tickets_open', 'title' => 'Open support tickets', 'count' => CompanySupportTicket::query()->open()->count(), 'value' => 0, 'severity' => 'medium', 'description' => 'Customers waiting on an answer.', 'link' => route('company.support.index')] : null,
         ])->filter();
 
-        return collect($this->crm->attention($user)['items'] ?? [])
+        /* Of the sales team's list, only what a manager would raise; their daily tasks stay in CRM. */
+        $sales = collect($this->crm->attention($user)['items'] ?? [])
+            ->whereIn('key', ['overdue_followups', 'unassigned_leads', 'stale_leads', 'trials_expiring_48h']);
+
+        return $business
+            ->merge($sales)
             ->merge($approvals)
             ->filter(fn ($item) => ($item['count'] ?? 0) > 0)
             ->sortBy(fn ($item) => $order[$item['severity'] ?? 'low'] ?? 3)
@@ -270,7 +345,12 @@ class CompanyDashboardService
     protected function growth(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $position = $this->mrr->currentPosition();
-        $events = fn (array $names) => SubscriptionEvent::query()->whereIn('event', $names)->whereBetween('created_at', [$from, $to])->count();
+        /* Paying customers only: a trial running out is not a customer leaving. */
+        $events = fn (array $names) => SubscriptionEvent::query()
+            ->whereIn('event', $names)
+            ->whereBetween('created_at', [$from, $to])
+            ->whereIn('company_subscription_id', CompanySubscription::query()->whereNull('trial_ends_at')->select('id'))
+            ->count();
 
         return [
             'mrr' => $position['mrr'],
@@ -278,7 +358,7 @@ class CompanyDashboardService
             'arpu' => $position['arpu'],
             'growth_rate' => $this->mrr->growthRate(),
             'history' => $this->mrr->history(6)->map(fn ($snapshot) => ['label' => CarbonImmutable::createFromFormat('Y-m', $snapshot->period)->format('M'), 'value' => (float) $snapshot->mrr])->values()->all(),
-            'joined' => CompanySubscription::query()->whereBetween('created_at', [$from, $to])->count(),
+            'joined' => CompanySubscription::query()->whereNull('trial_ends_at')->whereBetween('created_at', [$from, $to])->count(),
             'left' => $events(['expired', 'canceled']),
             'renewed' => $events(['renewed']),
             'unrecorded' => $position['unrecorded'],
@@ -349,26 +429,48 @@ class CompanyDashboardService
      *
      * @return array<string, mixed>
      */
-    protected function customers(): array
+    protected function customers(User $user): array
     {
-        $due = CompanySubscription::query()
-            ->where('status', SubscriptionStatus::Active->value)
-            ->whereNull('canceled_at')
-            ->whereBetween('ends_at', [now(), now()->addDays(30)]);
+        /* Counted as the Customers pages count: paying customers, never trials. */
+        $customer = CustomerStateService::CUSTOMER_SQL;
 
-        $overdue = CompanySubscription::query()
-            ->where('status', SubscriptionStatus::Active->value)
-            ->whereNull('canceled_at')
-            ->where('ends_at', '<', now());
+        $row = CrmScope::customerAccounts($user)
+            ->join('customer_success_snapshots as css', 'css.organization_id', '=', 'organizations.id')
+            ->whereRaw($customer)
+            ->toBase()
+            ->selectRaw('COUNT(*) AS accounts')
+            ->selectRaw('SUM(CASE WHEN css.days_to_expiry BETWEEN 0 AND 30 THEN 1 ELSE 0 END) AS due_30')
+            ->selectRaw('SUM(CASE WHEN css.days_to_expiry BETWEEN 0 AND 30 THEN COALESCE(css.mrr, 0) ELSE 0 END) AS due_value')
+            ->selectRaw('SUM(CASE WHEN css.days_to_expiry < 0 THEN 1 ELSE 0 END) AS overdue')
+            ->selectRaw("SUM(CASE WHEN LOWER(COALESCE(css.churn_risk, '')) IN ('high', 'critical') THEN 1 ELSE 0 END) AS may_leave")
+            ->selectRaw("SUM(CASE WHEN COALESCE(css.onboarding_status, 'completed') <> 'completed' THEN 1 ELSE 0 END) AS setting_up")
+            ->first();
 
         return [
-            'accounts' => Organization::customerAccounts()->count(),
-            'renewals_due_30' => (clone $due)->count(),
-            'renewals_due_value' => round((float) (clone $due)->sum('mrr'), 2),
-            'renewals_overdue' => $overdue->count(),
-            'at_risk' => CustomerSuccessSnapshot::query()->whereIn('churn_risk', ['high', 'critical'])->count(),
-            'in_onboarding' => OnboardingProgress::query()->where('status', '!=', 'completed')->count(),
-            'href' => route('company.customer-success.accounts.index'),
+            'accounts' => (int) ($row->accounts ?? 0),
+            'renewals_due_30' => (int) ($row->due_30 ?? 0),
+            'renewals_due_value' => round((float) ($row->due_value ?? 0), 2),
+            'renewals_overdue' => (int) ($row->overdue ?? 0),
+            'may_leave' => (int) ($row->may_leave ?? 0),
+            'in_onboarding' => (int) ($row->setting_up ?? 0),
+            'href' => route('company.customer-success.customers.index'),
+        ];
+    }
+
+    /**
+     * The pipeline and what closed in the window, for the sales card.
+     *
+     * @return array<string, mixed>
+     */
+    protected function sales(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $won = Lead::query()->where('status', LeadStatus::Won)->whereBetween('stage_entered_at', [$from, $to]);
+
+        return [
+            'new_leads' => Lead::query()->whereBetween('created_at', [$from, $to])->count(),
+            'won' => (clone $won)->count(),
+            'won_value' => round((float) (clone $won)->sum('expected_arr'), 2),
+            'marketing_leads' => Lead::query()->whereNotNull('marketing_contact_id')->whereBetween('created_at', [$from, $to])->count(),
         ];
     }
 

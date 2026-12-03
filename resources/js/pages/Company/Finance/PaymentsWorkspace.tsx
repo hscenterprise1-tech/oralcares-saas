@@ -1,232 +1,259 @@
-import React, { useState } from 'react';
-import { router } from '@inertiajs/react';
-import { CreditCard, CheckCircle2, Calendar, Search } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, router } from '@inertiajs/react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock, IndianRupee, ReceiptText, Wallet } from 'lucide-react';
 import { FinanceShell } from './components/FinanceShell';
 import {
-  CrmPageHead,
-  CrmPageStat,
   CrmAvatar,
-  CrmSection,
+  CrmButton,
+  CrmCard,
+  CrmEmpty,
+  CrmFigureCard,
+  CrmFilterBar,
   CrmInput,
-  CrmSelect,
-  CrmStatusPill,
+  CrmPageHead,
   CrmPagination,
+  CrmStatusPill,
+  CrmTabs,
+  csToneHex,
+  inkOf,
+  inr,
+  washStyle,
+  type PaginatorLink,
 } from '@/pages/Company/design';
+import { ReceivePaymentModal, type PayTarget } from '../components/ReceivePaymentModal';
 
-/**
- * Finance → Payments
- *
- * Payment transactions log, rebuilt on the shared CRM design system.
+/*
+ * Payments: the one home for money. "To collect" is every agreed bill not yet
+ * paid, a sale, a renewal, an upgrade or an add-on; "Received" is what came in.
  */
+
+interface Due {
+  id: number;
+  number: string;
+  customer: string;
+  customer_id: number | null;
+  lead_id: number | null;
+  what: string;
+  kind: string;
+  total: number;
+  received: number;
+  balance: number;
+  due_on: string | null;
+  is_late: boolean;
+  can_pay: boolean;
+}
 
 interface PaymentItem {
   id: number;
   transaction_reference: string;
   amount: number;
+  payment_type?: string;
   payment_method: string;
-  status: string;
   paid_at: string;
-  /** The clinic's name, or the deal's company for money taken before a clinic existed. */
   payer: string | null;
   method_label: string;
   commercial_invoice?: { id: number; invoice_number: string } | null;
 }
 
-interface PaymentsWorkspaceProps {
-  payments: {
-    data: PaymentItem[];
-    current_page: number;
-    last_page: number;
-    total: number;
-    from?: number;
-    to?: number;
-    links?: Array<{ url: string | null; label: string; active: boolean }>;
-  };
-  filters: {
-    search?: string;
-    payment_method?: string;
-    month?: string;
-  };
-  kpi: {
-    total_collected: number;
-    this_month: number;
-    transactions_count: number;
-  };
+interface Paged {
+  links?: PaginatorLink[];
+  from?: number | null;
+  to?: number | null;
+  total?: number;
+}
+
+interface Props {
+  view: 'due' | 'received';
+  due: { rows: Due[]; paginator: Paged; totals: { count: number; amount: number; late: number; late_amount: number } };
+  payments: Paged & { data: PaymentItem[] };
+  filters: { search?: string; payment_method?: string; month?: string };
+  kpi: { total_collected: number; this_month: number; transactions_count: number };
   methods?: Array<{ value: string; label: string }>;
 }
 
-const formatCurrency = (val: number) =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
-
 const shortDate = (iso: string | null | undefined) => {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
+  if (! iso) return '—';
+  const date = new Date(iso);
+
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-export default function PaymentsWorkspace({ payments, filters = {}, kpi, methods = [] }: PaymentsWorkspaceProps) {
-  const [search, setSearch] = useState(filters.search || '');
+const GRID = 'grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4';
+
+export default function PaymentsWorkspace({ view, due, payments, filters = {}, kpi, methods = [] }: Props) {
+  const [search, setSearch] = useState(filters.search ?? '');
+  const [shown, setShown] = useState(view);
+  const [paying, setPaying] = useState<PayTarget | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => setShown(view), [view]);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const apply = (changes: Record<string, string | undefined>) => {
-    const next: Record<string, string | undefined> = { ...filters, ...changes };
-    for (const key of Object.keys(next)) {
-      if (!next[key] || next[key] === 'all') delete next[key];
-    }
-    delete (next as any).page;
-    router.get('/company/finance/payments', next as any, {
-      preserveState: true,
-      preserveScroll: true,
-      replace: true,
+    const next: Record<string, string> = {};
+    Object.entries({ view: shown, search: search || undefined, payment_method: filters.payment_method, month: filters.month, ...changes }).forEach(([key, value]) => {
+      if (value && value !== 'all') next[key] = value;
     });
+
+    router.get('/company/finance/payments', next, { preserveState: true, preserveScroll: true, replace: true });
   };
 
-  const searchTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const onSearchChange = (value: string) => {
-    setSearch(value);
-    clearTimeout(searchTimer.current);
-    searchTimer.current = setTimeout(() => apply({ search: value }), 300);
-  };
-  React.useEffect(() => () => clearTimeout(searchTimer.current), []);
+  const { totals } = due;
 
   return (
     <FinanceShell title="Payments">
-      <CrmPageHead
-        eyebrow="Finance"
-        title="Payments"
-        stats={
-          <>
-            <CrmPageStat
-              icon={CheckCircle2}
-              value={formatCurrency(kpi.total_collected)}
-              caption="Total collections"
-            />
-            <CrmPageStat
-              icon={Calendar}
-              value={formatCurrency(kpi.this_month)}
-              caption="This month"
-            />
-            <CrmPageStat
-              icon={CreditCard}
-              value={kpi.transactions_count}
-              caption="Transactions logged"
-            />
-          </>
-        }
-      />
+      <CrmPageHead eyebrow="Finance" title="Payments" description="What is still to be collected, and what has come in." />
 
-      <CrmSection
-        title="Transaction log"
-        description={`${payments.total?.toLocaleString('en-IN') ?? 0} payment${(payments.total ?? 0) === 1 ? '' : 's'}`}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ovs-crm-text-muted"
-                aria-hidden="true"
+      <div className="space-y-4 pb-16">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+          <CrmFigureCard icon={Wallet} label="To collect" value={inr(totals.amount, { compact: true })} hint={`${totals.count} ${totals.count === 1 ? 'bill' : 'bills'}`} href="/company/finance/payments?view=due" hue={csToneHex('warn')} />
+          <CrmFigureCard icon={AlertTriangle} label="Past its date" value={inr(totals.late_amount, { compact: true })} hint={`${totals.late} ${totals.late === 1 ? 'bill' : 'bills'} late`} href="/company/finance/payments?view=due" hue={csToneHex(totals.late > 0 ? 'bad' : 'good')} />
+          <CrmFigureCard icon={Clock} label="This month" value={inr(kpi.this_month, { compact: true })} hint="Received this month" href="/company/finance/payments?view=received" hue={csToneHex('info')} />
+          <CrmFigureCard icon={CheckCircle2} label="All received" value={inr(kpi.total_collected, { compact: true })} hint={`${kpi.transactions_count} payments`} href="/company/finance/payments?view=received" hue={csToneHex('good')} />
+        </div>
+
+        <CrmTabs
+          tabs={[
+            { key: 'due', label: 'To collect', count: totals.count },
+            { key: 'received', label: 'Received', count: kpi.transactions_count },
+          ]}
+          value={shown}
+          onChange={(key) => {
+            setShown(key as 'due' | 'received');
+            apply({ view: key });
+          }}
+        />
+
+        <CrmFilterBar
+          searchValue={search}
+          onSearchChange={(value) => {
+            setSearch(value);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => apply({ search: value || undefined }), 300);
+          }}
+          searchPlaceholder={shown === 'due' ? 'Search a customer' : 'Search reference or customer'}
+          filters={
+            shown === 'received'
+              ? [{ key: 'payment_method', label: 'Method', value: filters.payment_method ?? 'all', options: [{ value: 'all', label: 'All methods' }, ...methods] }]
+              : []
+          }
+          onFilterChange={(key, value) => apply({ [key]: value })}
+          actions={
+            shown === 'received' ? (
+              <CrmInput type="month" value={filters.month ?? ''} onChange={(event) => apply({ month: event.target.value || undefined })} aria-label="Filter by month" className="w-auto" />
+            ) : undefined
+          }
+        />
+
+        {shown === 'due' ? (
+          due.rows.length === 0 ? (
+            <CrmCard plain className="!p-3">
+              <CrmEmpty
+                icon={CheckCircle2}
+                hue={csToneHex('good')}
+                title={filters.search ? 'No bill matches' : 'Nothing to collect'}
+                description={filters.search ? 'Try another name.' : 'Bills appear here as soon as they are agreed: sales, renewals, upgrades and add-ons.'}
               />
-              <CrmInput
-                type="search"
-                value={search}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search reference or customer"
-                aria-label="Search payments"
-                className="w-full pl-9 sm:w-64"
-              />
-            </div>
-            <CrmSelect
-              value={filters.payment_method ?? 'all'}
-              onChange={(e) => apply({ payment_method: e.target.value })}
-              aria-label="Payment method"
-              className="w-auto"
-            >
-              <option value="all">All methods</option>
-              {methods.map((method) => (
-                <option key={method.value} value={method.value}>{method.label}</option>
-              ))}
-            </CrmSelect>
-            {/*
-              A month filter that knows its year. The KPI beside it used to be
-              `whereMonth('paid_at', now()->month)` with no year predicate, so
-              it summed every September that had ever happened.
-            */}
-            <CrmInput
-              type="month"
-              value={filters.month ?? ''}
-              onChange={(e) => apply({ month: e.target.value || undefined })}
-              aria-label="Filter by month"
-              className="w-auto text-[12px]"
+            </CrmCard>
+          ) : (
+            <>
+              <ul className={GRID}>
+                {due.rows.map((row) => {
+                  const hue = csToneHex(row.is_late ? 'bad' : 'warn');
+                  const open = row.customer_id ? `/company/customer-success/accounts/${row.customer_id}?tab=contract` : `/company/crm/deals/${row.lead_id}`;
+
+                  return (
+                    <li key={row.id} className="min-w-0">
+                      <article className="flex h-full min-w-0 flex-col rounded-[26px] bg-white p-4 shadow-ovs-crmPanel">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <CrmAvatar name={row.customer} size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <Link href={open} title={row.customer} className="block truncate text-[14px] font-semibold leading-[19px] text-ovs-crm-text-primary hover:underline">
+                              {row.customer}
+                            </Link>
+                            <span className="block truncate text-[12px] leading-[16px] text-ovs-crm-text-secondary" title={row.what}>
+                              {row.what}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 rounded-[18px] px-3.5 py-3" style={washStyle(hue, 12)}>
+                          <span className="block text-[28px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">{inr(row.balance)}</span>
+                          <span className="mt-1.5 block truncate text-[12px] font-semibold" style={{ color: inkOf(hue) }}>
+                            {row.received > 0 ? `${inr(row.received)} of ${inr(row.total)} received` : row.is_late ? 'Past its date' : 'Waiting'}
+                          </span>
+                        </div>
+
+                        <p className="mt-2.5 flex justify-between gap-2 text-[12px] text-ovs-crm-text-secondary">
+                          <span className="truncate">{row.number}</span>
+                          <span className="shrink-0 tabular-nums">{row.due_on ? `Due ${row.due_on}` : 'No due date'}</span>
+                        </p>
+
+                        <div className="mt-auto flex gap-2 pt-3">
+                          {row.can_pay ? (
+                            <CrmButton
+                              tone="primary"
+                              size="sm"
+                              icon={IndianRupee}
+                              className="flex-1 justify-center"
+                              onClick={() => setPaying({ key: row.id, url: `/company/finance/payments/${row.id}`, title: `${row.customer} · ${row.what}`, number: row.number, balance: row.balance })}
+                            >
+                              Record payment
+                            </CrmButton>
+                          ) : (
+                            <CrmButton size="sm" icon={ArrowRight} href={open} className="flex-1 justify-center">
+                              Open
+                            </CrmButton>
+                          )}
+                        </div>
+                      </article>
+                    </li>
+                  );
+                })}
+              </ul>
+              {(due.paginator.total ?? 0) > due.rows.length && <CrmPagination links={due.paginator.links ?? []} from={due.paginator.from} to={due.paginator.to} total={due.paginator.total} />}
+            </>
+          )
+        ) : payments.data.length === 0 ? (
+          <CrmCard plain className="!p-3">
+            <CrmEmpty
+              icon={ReceiptText}
+              hue={csToneHex('info')}
+              title={filters.search || filters.payment_method || filters.month ? 'Nothing matches' : 'No payments yet'}
+              description={filters.search || filters.payment_method || filters.month ? 'Try other filters.' : 'Money recorded against a bill appears here.'}
             />
-          </div>
-        }
-      >
-        {payments.data.length === 0 ? (
-          <div className="py-16 text-center">
-            <p className="text-[13px] text-ovs-crm-text-muted">
-              {search || filters.payment_method || filters.month
-                ? 'Nothing matches these filters.'
-                : 'No payments recorded yet. Transactions will appear here once customers make payments.'}
-            </p>
-          </div>
+          </CrmCard>
         ) : (
-          <div className="-mx-2.5">
-            {payments.data.map((pay) => (
-              <div
-                key={pay.id}
-                className="group flex cursor-default items-center gap-3 rounded-[14px] px-2.5 py-2.5 transition-colors hover:bg-ovs-crm-surface-inset"
-              >
-                <CrmAvatar name={pay.payer ?? '?'} size="sm" />
-
-                {/* Who paid, and the reference if one was recorded */}
-                <div className="min-w-0 flex-[1.5]">
-                  <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">
-                    {pay.payer ?? 'Payer not recorded'}
-                  </p>
-                  <p className="truncate text-[11.5px] tabular-nums text-ovs-crm-text-muted">
-                    {pay.transaction_reference || 'No reference'}
-                  </p>
-                </div>
-
-                {/* How it came in, and against which invoice */}
-                <div className="hidden min-w-0 flex-1 lg:block">
-                  <CrmStatusPill tone={pay.method_label === 'UPI' ? 'info' : 'neutral'}>{pay.method_label}</CrmStatusPill>
-                  <p className="truncate text-[11.5px] tabular-nums text-ovs-crm-text-muted">
-                    {pay.commercial_invoice?.invoice_number ?? 'No invoice'}
-                  </p>
-                </div>
-
-                {/* Amount */}
-                <div className="hidden min-w-0 w-28 shrink-0 text-right sm:block">
-                  <p className="text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">
-                    {formatCurrency(pay.amount)}
-                  </p>
-                </div>
-
-                {/* Date */}
-                <span className="hidden w-24 shrink-0 text-right text-[11.5px] tabular-nums text-ovs-crm-text-muted md:block">
-                  {shortDate(pay.paid_at)}
-                </span>
-
-                {/* Status */}
-                <span className="hidden w-24 shrink-0 justify-end md:flex">
-                  <CrmStatusPill tone="green">Completed</CrmStatusPill>
-                </span>
-              </div>
-            ))}
-          </div>
+          <>
+            <ul className={GRID}>
+              {payments.data.map((payment) => (
+                <li key={payment.id} className="min-w-0">
+                  <article className="flex h-full min-w-0 flex-col rounded-[26px] bg-white p-4 shadow-ovs-crmPanel">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <CrmAvatar name={payment.payer ?? '?'} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate text-[14px] font-semibold leading-[19px] text-ovs-crm-text-primary" title={payment.payer ?? undefined}>
+                          {payment.payer ?? 'Payer not recorded'}
+                        </span>
+                        <span className="block truncate text-[12px] leading-[16px] text-ovs-crm-text-secondary">{shortDate(payment.paid_at)}</span>
+                      </div>
+                      <CrmStatusPill tone={payment.payment_type === 'refund' ? 'bad' : 'good'}>{payment.payment_type === 'refund' ? 'Refund' : 'In'}</CrmStatusPill>
+                    </div>
+                    <p className="mt-3 text-[28px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">{inr(Number(payment.amount))}</p>
+                    <p className="mt-auto flex justify-between gap-2 pt-3 text-[12px] text-ovs-crm-text-secondary">
+                      <span className="truncate">{payment.method_label}</span>
+                      <span className="truncate tabular-nums">{payment.commercial_invoice?.invoice_number ?? payment.transaction_reference ?? 'No invoice'}</span>
+                    </p>
+                  </article>
+                </li>
+              ))}
+            </ul>
+            {(payments.total ?? 0) > payments.data.length && <CrmPagination links={payments.links ?? []} from={payments.from} to={payments.to} total={payments.total} />}
+          </>
         )}
+      </div>
 
-        {payments.links && (
-          <CrmPagination
-            links={payments.links}
-            from={payments.from ?? 0}
-            to={payments.to ?? 0}
-            total={payments.total}
-            className="mt-4"
-          />
-        )}
-      </CrmSection>
+      <ReceivePaymentModal target={paying} onClose={() => setPaying(null)} />
     </FinanceShell>
   );
 }

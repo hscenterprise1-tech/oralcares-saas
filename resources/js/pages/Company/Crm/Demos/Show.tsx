@@ -16,6 +16,17 @@ import {
   CrmTextarea,
   type CrmStatusTone,
 } from '../components';
+import { CrmEmpty, CrmLine, CrmTile, washStyle, inkOf } from '@/pages/Company/design';
+
+/** A labelled passage on its own wash. */
+function Note({ label, hue, children }: { label: string; hue: string; children: React.ReactNode }) {
+  return (
+    <div className="mb-2.5 rounded-[18px] p-3.5" style={washStyle(hue, 11)}>
+      <p className="mb-1 text-[10.5px] font-bold uppercase tracking-[0.07em]" style={{ color: inkOf(hue) }}>{label}</p>
+      <p className="whitespace-pre-line break-words text-[13px] leading-relaxed text-ovs-crm-text-primary">{children}</p>
+    </div>
+  );
+}
 
 /**
  * Demo detail.
@@ -170,22 +181,23 @@ export default function DemoShow({ demo }: { demo: Demo }) {
 
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         <CrmCard step={0} className="lg:col-span-8">
-          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">
-                {demo.scheduled_at ? appointmentTime(demo.scheduled_at) : 'Not yet scheduled'}
-              </h2>
-              <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
+          {/* The appointment, on colour: the one thing somebody opens this page to check. */}
+          <div className="crm-hero mb-3 flex flex-wrap items-end justify-between gap-4 rounded-[24px] p-5 [text-shadow:0_1px_10px_rgba(25,12,60,.3)]">
+            <div className="min-w-0 flex-1 basis-[240px]">
+              <span className="inline-block rounded-full bg-black/20 px-3 py-1.5 text-[11.5px] font-semibold backdrop-blur [text-shadow:none]">
                 {[
                   demo.duration_minutes ? `${demo.duration_minutes} minutes` : null,
-                  demo.location,
                   demo.presenter ? `Presented by ${demo.presenter.name}` : null,
                 ]
                   .filter(Boolean)
-                  .join(' · ') || 'No schedule details recorded'}
-              </p>
+                  .join(' · ') || 'Product demo'}
+              </span>
+              <h2 className="mt-5 break-words text-[28px] font-light leading-[1.15] tracking-[-0.04em] sm:text-[38px]">
+                {demo.scheduled_at ? appointmentTime(demo.scheduled_at) : 'Not yet scheduled'}
+              </h2>
+              {demo.location && <p className="mt-1.5 text-[13px]">{demo.location}</p>}
             </div>
-            <CrmStatusPill tone={STATUS_TONE[status] ?? 'neutral'}>{humanize(status)}</CrmStatusPill>
+            <CrmStatusPill tone={STATUS_TONE[status] ?? 'neutral'} className="!bg-white [text-shadow:none]">{humanize(status)}</CrmStatusPill>
           </div>
 
           {demo.meeting_link && (
@@ -193,53 +205,37 @@ export default function DemoShow({ demo }: { demo: Demo }) {
               href={demo.meeting_link}
               target="_blank"
               rel="noreferrer"
-              className="crm-lift mb-4 flex items-center gap-3 rounded-[16px] bg-ovs-crm-surface-inset p-3 hover:bg-white hover:shadow-ovs-crmCard"
+              className="crm-lift mb-3 flex items-center gap-3 rounded-[20px] p-3 hover:shadow-ovs-crmCard"
+              style={washStyle('#2F6BE4', 14)}
             >
-              <CalendarDays className="h-4 w-4 shrink-0 text-ovs-crm-text-secondary" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate text-[13px] text-ovs-crm-text-primary">
+              <CrmTile icon={CalendarDays} hue="#2F6BE4" />
+              <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ovs-crm-text-primary">
                 Join the meeting
                 <span className="ml-1.5 text-[11.5px] text-ovs-crm-text-muted">
                   {meetingHost(demo.meeting_link)}
                 </span>
               </span>
-              <span className="shrink-0 text-[11.5px] font-medium text-ovs-crm-text-secondary">Open</span>
+              <span className="shrink-0 rounded-full bg-ovs-crm-ink px-3 py-1.5 text-[11.5px] font-semibold text-white">Open</span>
             </a>
           )}
 
-          {demo.agenda && (
-            <div className="mb-4">
-              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Agenda</p>
-              <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">{demo.agenda}</p>
-            </div>
-          )}
+          {demo.agenda && <Note hue="#7C6FE0" label="Agenda">{demo.agenda}</Note>}
 
-          {demo.outcome && (
-            <div className="mb-4">
-              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Outcome</p>
-              <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">{demo.outcome}</p>
-            </div>
-          )}
+          {demo.outcome && <Note hue="#1F9D66" label="Outcome">{demo.outcome}</Note>}
 
           {/* The client's own answer to the WhatsApp message after the demo, as opposed to the rep's notes. */}
           {status === 'completed' && (
-            <div className="mb-4">
-              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Client rating</p>
-              <p className="text-[13px] leading-relaxed text-ovs-crm-text-secondary">
-                {demo.client_rating
-                  ? `${CLIENT_RATING[demo.client_rating] ?? demo.client_rating}${demo.client_rated_at ? ` · ${appointmentTime(demo.client_rated_at)}` : ''}`
-                  : 'Not answered yet'}
-              </p>
-            </div>
+            <Note hue="#E8912D" label="Client rating">
+              {demo.client_rating
+                ? `${CLIENT_RATING[demo.client_rating] ?? demo.client_rating}${demo.client_rated_at ? ` · ${appointmentTime(demo.client_rated_at)}` : ''}`
+                : 'Not answered yet'}
+            </Note>
           )}
 
-          {demo.notes && (
-            <p className="border-t border-ovs-crm-border pt-4 text-[13px] leading-relaxed text-ovs-crm-text-secondary">
-              {demo.notes}
-            </p>
-          )}
+          {demo.notes && <Note hue="#2A9DB0" label="Notes">{demo.notes}</Note>}
 
           {status === 'cancelled' && (
-            <div className="mt-4 rounded-[14px] border border-ovs-crm-border bg-ovs-crm-surface-inset p-3">
+            <div className="rounded-[18px] p-3.5" style={washStyle('#E5484D', 12)}>
               <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 Cancellation reason
               </p>
@@ -258,47 +254,41 @@ export default function DemoShow({ demo }: { demo: Demo }) {
           )}
         </CrmCard>
 
-        <CrmSection step={1} title="Lead" description="Who this demo is for" className="lg:col-span-4">
+        <CrmSection step={1} icon={User} hue="#2A9DB0" title="Lead" description="Who this demo is for" className="lg:col-span-4">
           {demo.lead ? (
             <>
               <Link
                 href={`/company/crm/leads/${demo.lead.id}`}
-                className="crm-lift flex items-center gap-3 rounded-[16px] bg-ovs-crm-surface-inset p-3 hover:bg-white hover:shadow-ovs-crmCard"
+                className="crm-lift flex flex-col items-center rounded-[22px] p-4 text-center hover:shadow-ovs-crmCard"
+                style={washStyle('#2A9DB0', 14)}
               >
-                <CrmAvatar name={demo.lead.company_name} size="sm" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-                    {demo.lead.company_name}
-                  </p>
-                  <p className="truncate text-[11.5px] text-ovs-crm-text-muted">Open the lead</p>
-                </div>
+                <CrmAvatar name={demo.lead.company_name} size="xl" ring />
+                <p className="mt-2.5 break-words text-[15px] font-semibold text-ovs-crm-text-primary">{demo.lead.company_name}</p>
+                <p className="text-[12px] text-ovs-crm-text-secondary">Open the lead</p>
               </Link>
 
-              <div className="mt-3 space-y-2 text-[11.5px]">
+              <ul className="mt-2.5 space-y-2">
                 {demo.lead.contact_name && (
-                  <p className="flex items-center gap-2 text-ovs-crm-text-secondary">
-                    <User className="h-3.5 w-3.5 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
-                    {demo.lead.contact_name}
-                  </p>
+                  <li><CrmLine icon={User} hue="#7C6FE0" title={demo.lead.contact_name} sub="Contact" /></li>
                 )}
                 {demo.lead.phone && (
-                  <a href={`tel:${demo.lead.phone}`} className="flex items-center gap-2 text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary">
-                    <Phone className="h-3.5 w-3.5 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
-                    {demo.lead.phone}
-                  </a>
+                  <li>
+                    <a href={`tel:${demo.lead.phone}`} className="block">
+                      <CrmLine icon={Phone} hue="#1F9D66" title={demo.lead.phone} sub="Call" />
+                    </a>
+                  </li>
                 )}
                 {demo.lead.email && (
-                  <a href={`mailto:${demo.lead.email}`} className="flex items-center gap-2 truncate text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary">
-                    <Mail className="h-3.5 w-3.5 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
-                    {demo.lead.email}
-                  </a>
+                  <li>
+                    <a href={`mailto:${demo.lead.email}`} className="block">
+                      <CrmLine icon={Mail} hue="#2F6BE4" title={demo.lead.email} sub="Email" />
+                    </a>
+                  </li>
                 )}
-              </div>
+              </ul>
             </>
           ) : (
-            <p className="py-8 text-center text-[13px] text-ovs-crm-text-muted">
-              This demo is not linked to a lead.
-            </p>
+            <CrmEmpty compact icon={User} title="No lead linked" description="This demo is not linked to a lead." />
           )}
         </CrmSection>
       </div>

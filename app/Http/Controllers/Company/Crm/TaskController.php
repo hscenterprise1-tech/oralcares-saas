@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers\Company\Crm;
 
+use App\ActivityType;
 use App\Http\Controllers\Controller;
+use App\Models\Lead;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\CRM\DealActivityRecorder;
+use App\TaskStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -96,6 +100,39 @@ class TaskController extends Controller
                 'taskable_id' => 'That record is not in your organisation.',
             ]);
         }
+    }
+
+    /**
+     * Finish one task from wherever it is listed, changing nothing else on it.
+     * A task about a deal is written on that deal's timeline, as it is when
+     * finished from the deal page.
+     */
+    public function complete(Request $request, Task $task, DealActivityRecorder $activity)
+    {
+        Gate::authorize('update', $task);
+
+        if ($task->status === TaskStatus::Cancelled) {
+            throw ValidationException::withMessages([
+                'status' => 'A cancelled task cannot be marked complete.',
+            ]);
+        }
+
+        if ($task->status !== TaskStatus::Completed) {
+            $task->update(['status' => TaskStatus::Completed]);
+
+            if ($task->taskable instanceof Lead) {
+                $activity->relatedRecord(
+                    $task->taskable,
+                    ActivityType::FollowUp,
+                    'Task completed —',
+                    (string) $task->title,
+                    ['task_id' => $task->id],
+                    $request->user(),
+                );
+            }
+        }
+
+        return back()->with('success', 'Task marked as complete.');
     }
 
     public function destroy(Task $task)
