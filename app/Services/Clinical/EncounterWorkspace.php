@@ -337,7 +337,7 @@ class EncounterWorkspace
                 'reason' => $reason ? trim($reason) : null,
                 'author_id' => $author->id,
                 'signed_at' => $signedAt,
-                'content_hash' => hash('sha256', json_encode([$locked->signature_hash, $kind, $section, trim($content), $author->id, $signedAt->toIso8601String()])),
+                'content_hash' => hash('sha256', json_encode([$locked->signature_hash, $kind, $section, trim($content), $author->id, $signedAt->toImmutable()->utc()->toIso8601String()])),
             ]);
 
             $this->timeline($locked, "encounter_{$kind}", ['encounter_number' => $locked->encounter_number, 'section' => $section]);
@@ -474,7 +474,8 @@ class EncounterWorkspace
             'procedures' => $encounter->procedures()->orderBy('id')->get(['id', 'clinical_procedure_id', 'name', 'quantity'])->toArray(),
             'notes' => $encounter->clinicalNotes()->orderBy('id')->get(['id', 'note_type', 'content'])->toArray(),
             'prescriptions' => $encounter->prescriptions()->orderBy('id')->pluck('prescription_number')->all(),
-            'finalized' => [$encounter->finalized_by, $encounter->finalized_at?->toIso8601String()],
+            // As a UTC instant, so a signature still verifies whatever zone the application keeps time in.
+            'finalized' => [$encounter->finalized_by, $encounter->finalized_at?->toImmutable()->utc()->toIso8601String()],
         ];
     }
 

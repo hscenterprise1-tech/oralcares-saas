@@ -203,7 +203,7 @@ class ClinicalPrescriptionService
             ]);
             $prescription->signature_hash = hash('sha256', json_encode([
                 $prescription->id, $prescription->prescription_number, $prescription->clinic_id, $prescription->patient_id,
-                $prescription->prescriber_id, $prescription->notes, $now->toIso8601String(),
+                $prescription->prescriber_id, $prescription->notes, $now->toImmutable()->utc()->toIso8601String(),
                 $lines->map(fn (PrescriptionItem $line) => $line->only(['drug_name', 'form', 'strength', 'dosage', 'frequency', 'duration', 'route', 'timing', 'instructions']))->all(),
             ]));
             $prescription->save();

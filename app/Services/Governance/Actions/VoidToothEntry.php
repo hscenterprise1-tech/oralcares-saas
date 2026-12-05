@@ -62,7 +62,7 @@ class VoidToothEntry extends BaseGovernedAction
     public function fingerprint(Model $target): string
     {
         /** @var PatientToothStatusHistory $target */
-        return $this->hash([$target->id, $target->status, $target->surfaces, $target->voided_at?->toIso8601String()]);
+        return $this->hash([$target->id, $target->status, $target->surfaces, $target->voided_at?->toImmutable()->utc()->toIso8601String()]);
     }
 
     public function assertActionable(Model $target): void

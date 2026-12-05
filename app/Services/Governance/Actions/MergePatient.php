@@ -58,7 +58,7 @@ class MergePatient extends BaseGovernedAction
     public function fingerprint(Model $target): string
     {
         /** @var Patient $target */
-        return $this->hash([$target->id, $target->status?->value, $target->updated_at?->toIso8601String()]);
+        return $this->hash([$target->id, $target->status?->value, $target->updated_at?->toImmutable()->utc()->toIso8601String()]);
     }
 
     public function assertActionable(Model $target): void

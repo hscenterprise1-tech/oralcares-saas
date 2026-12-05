@@ -219,6 +219,23 @@ test('a change made to a signed record outside the workspace breaks its signatur
     expect($workspace->signatureIsIntact($signed->fresh()))->toBeFalse();
 });
 
+test('a consultation signed while the application kept UTC still verifies after its time moves to India time', function () {
+    $encounter = consultationFor($this);
+    $this->actingAs($this->doctorUser);
+    $workspace = app(EncounterWorkspace::class);
+    $workspace->autosave($encounter, ['chief_complaint' => 'Toothache'], 0);
+    config(['app.timezone' => 'UTC']);
+    date_default_timezone_set('UTC');
+    $signed = $workspace->finalize($encounter, $this->me);
+    $movedFinalizedAt = $signed->finalized_at->toImmutable()->setTimezone('Asia/Kolkata')->format('Y-m-d H:i:s');
+
+    config(['app.timezone' => 'Asia/Kolkata']);
+    date_default_timezone_set('Asia/Kolkata');
+    DB::table('clinical_encounters')->where('id', $signed->id)->update(['finalized_at' => $movedFinalizedAt]);
+
+    expect($workspace->signatureIsIntact($signed->fresh()))->toBeTrue();
+});
+
 test('after signing, a colleague may add an addendum but only the signer may amend', function () {
     $encounter = consultationFor($this);
     $this->actingAs($this->doctorUser);

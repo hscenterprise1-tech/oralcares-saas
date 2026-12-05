@@ -42,7 +42,7 @@ abstract class VoidDentalRecord extends BaseGovernedAction
 
     public function fingerprint(Model $target): string
     {
-        return $this->hash([$target->getKey(), $target->status, $target->updated_at?->toIso8601String(), $target->voided_at?->toIso8601String()]);
+        return $this->hash([$target->getKey(), $target->status, $target->updated_at?->toImmutable()->utc()->toIso8601String(), $target->voided_at?->toImmutable()->utc()->toIso8601String()]);
     }
 
     public function assertActionable(Model $target): void

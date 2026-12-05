@@ -5,6 +5,7 @@ namespace App\Services\Security;
 use App\Http\Middleware\AssignRequestId;
 use App\Models\SecurityAuditLog;
 use App\Services\ClinicContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -99,8 +100,9 @@ class SecurityAudit
      */
     public function hashFor(array $entry, ?string $previousHash): string
     {
+        // Hashed as a UTC instant, so the chain does not depend on the zone the application keeps time in.
         $occurredAt = $entry['occurred_at'] instanceof \DateTimeInterface
-            ? $entry['occurred_at']->format('Y-m-d\TH:i:sP')
+            ? CarbonImmutable::instance($entry['occurred_at'])->utc()->format('Y-m-d\TH:i:sP')
             : (string) $entry['occurred_at'];
 
         $canonical = json_encode([
