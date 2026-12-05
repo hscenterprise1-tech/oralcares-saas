@@ -381,7 +381,7 @@ class SecurityReviewService
                 'ip_address' => $row->ip_address,
                 'user_agent' => $row->user_agent ? substr((string) $row->user_agent, 0, 120) : null,
                 'last_activity' => $row->last_activity
-                    ? Carbon::createFromTimestamp($row->last_activity)->format('d M Y, H:i')
+                    ? Carbon::createFromTimestamp($row->last_activity, config('app.timezone'))->format('d M Y, H:i')
                     : null,
                 'is_anonymous' => false,
             ])->values(),

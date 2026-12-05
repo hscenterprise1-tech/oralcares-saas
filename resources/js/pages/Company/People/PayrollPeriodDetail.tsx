@@ -84,6 +84,16 @@ const STATUS_TONE: Record<string, CrmStatusTone> = {
 const money = (value: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value ?? 0);
 
+/** A button says what it does; the status it leads to is shown by the pill beside it. */
+const MOVE_LABEL: Record<string, string> = {
+  'calculated>draft': 'Back to draft',
+  'calculated>pending_approval': 'Send for approval',
+  'pending_approval>approved': 'Approve',
+  'pending_approval>draft': 'Send back',
+  'approved>locked': 'Lock',
+  'locked>paid': 'Record payment',
+};
+
 const TRAIL_STEPS: Array<{ key: keyof Period['trail']; label: string }> = [
   { key: 'created', label: 'Created' },
   { key: 'calculated', label: 'Calculated' },
@@ -135,13 +145,16 @@ export default function PayrollPeriodDetail({ period, entries, allowedNext, can 
               </CrmButton>
             )}
 
-            {allowedNext.filter((next) => canMove(next.value)).map((next) => (
+            {/* "Calculated" is what the Calculate button does, and an empty run has nothing to send. */}
+            {allowedNext
+              .filter((next) => canMove(next.value) && next.value !== 'calculated' && !(next.value === 'pending_approval' && period.entry_count === 0))
+              .map((next) => (
               <CrmButton
                 key={next.value}
                 tone={next.value === 'approved' || next.value === 'paid' ? 'primary' : undefined}
                 onClick={() => (next.value === 'paid' ? setPayment({ ...payment, open: true }) : move(next.value))}
               >
-                {next.value === 'paid' ? 'Record payment' : next.label}
+                {MOVE_LABEL[`${period.status}>${next.value}`] ?? next.label}
               </CrmButton>
             ))}
           </div>
@@ -161,23 +174,26 @@ export default function PayrollPeriodDetail({ period, entries, allowedNext, can 
             <div className="space-y-2">
               {entries.map((entry) => (
                 <Link key={entry.id} href={`/company/people/payroll/${period.id}/payslip/${entry.id}`} className="block">
-                  <CrmCard className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 transition hover:border-ovs-crm-accent/40">
-                    <span className="min-w-[160px] flex-1">
-                      <span className="block text-[13px] font-medium text-ovs-crm-text-primary">{entry.employee_name}</span>
+                  {/* Fixed figure columns, so every employee's gross, deductions and net line up under one another. */}
+                  <CrmCard className="grid grid-cols-3 items-center gap-x-3 gap-y-2 px-5 py-3 transition hover:border-ovs-crm-accent/40 sm:grid-cols-[minmax(0,1fr)_100px_100px_110px]">
+                    <span className="col-span-3 min-w-0 sm:col-span-1">
+                      <span className="block truncate text-[13px] font-medium text-ovs-crm-text-primary">{entry.employee_name}</span>
                       <span className="mt-0.5 block text-[11.5px] tabular-nums text-ovs-crm-text-muted">{entry.employee_code}</span>
                     </span>
 
-                    <span className="text-right text-[12.5px] tabular-nums text-ovs-crm-text-secondary">
-                      {money(entry.gross_amount)}
-                      <span className="ml-1 text-[11px] text-ovs-crm-text-muted">gross</span>
+                    <span className="tabular-nums sm:text-right">
+                      <span className="block text-[11px] text-ovs-crm-text-muted">Gross</span>
+                      <span className="block text-[12.5px] text-ovs-crm-text-secondary">{money(entry.gross_amount)}</span>
                     </span>
 
-                    <span className="text-right text-[12.5px] tabular-nums text-ovs-crm-text-secondary">
-                      −{money(entry.deduction_amount)}
+                    <span className="tabular-nums sm:text-right">
+                      <span className="block text-[11px] text-ovs-crm-text-muted">Deductions</span>
+                      <span className="block text-[12.5px] text-ovs-crm-text-secondary">−{money(entry.deduction_amount)}</span>
                     </span>
 
-                    <span className="min-w-[100px] text-right text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">
-                      {money(entry.net_amount)}
+                    <span className="text-right tabular-nums">
+                      <span className="block text-[11px] text-ovs-crm-text-muted">Net</span>
+                      <span className="block text-[13px] font-semibold text-ovs-crm-text-primary">{money(entry.net_amount)}</span>
                     </span>
                   </CrmCard>
                 </Link>

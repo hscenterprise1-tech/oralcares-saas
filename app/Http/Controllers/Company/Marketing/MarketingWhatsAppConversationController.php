@@ -100,7 +100,7 @@ class MarketingWhatsAppConversationController extends Controller
                     'phone' => $conversation->phone,
                     'unread_count' => (int) $conversation->unread_count,
                     'last_message_at' => $conversation->last_message_at?->toIso8601String(),
-                    'preview' => $last ? ($last->body ?: '['.str_replace('_', ' ', (string) $last->message_type).']') : null,
+                    'preview' => $last ? ($last->safeBody() ?: '['.str_replace('_', ' ', (string) $last->message_type).']') : null,
                     'from_us' => $last?->direction === 'outbound',
                 ];
             })->values(),

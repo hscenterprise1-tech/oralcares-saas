@@ -86,7 +86,7 @@ class DoctorToday
             ->get();
 
         // Consultations are stamped in real UTC; the clinic's day starts at its own midnight.
-        $today = CarbonImmutable::now(ClinicClock::timezone())->startOfDay()->utc();
+        $today = CarbonImmutable::now(ClinicClock::timezone())->startOfDay()->setTimezone(config('app.timezone'));
         $encounters = ClinicalEncounter::query()->withoutGlobalScopes()
             ->where('clinic_id', $clinic->id)->where('branch_id', $branch->id)
             ->when($doctor, fn ($query) => $query->where('doctor_id', $doctor->id))

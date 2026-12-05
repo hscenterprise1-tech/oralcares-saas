@@ -243,7 +243,7 @@ export function CrmFigureCard({
   step?: number;
 }) {
   return (
-    <CrmCard plain step={step} className="flex min-h-[146px] min-w-0 flex-col gap-2 !p-4 sm:min-h-[172px] sm:!p-5">
+    <CrmCard plain step={step} className="flex min-h-[104px] min-w-0 flex-col gap-1.5 !rounded-[20px] !p-3.5">
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 text-[12.5px] font-medium leading-[17px] text-ovs-crm-text-secondary">{label}</p>
         <CrmCardIcon icon={icon} hue={hue} />
@@ -251,7 +251,13 @@ export function CrmFigureCard({
 
       <div className="mt-auto flex items-end justify-between gap-3">
         {value !== null ? (
-          <span className="min-w-0 break-words text-[28px] font-light leading-[1.05] tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary sm:text-[40px]">
+          <span
+            className={cn(
+              'whitespace-nowrap text-[24px] font-light leading-[1.1] tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary',
+              /* A long figure is set smaller rather than broken: "₹1.43 / L" is not a number. */
+              typeof value === 'string' && value.length > 9 ? 'sm:text-[24px]' : 'sm:text-[28px]'
+            )}
+          >
             {value}
           </span>
         ) : (
@@ -261,7 +267,7 @@ export function CrmFigureCard({
       </div>
 
       {/* Wraps on a narrow card, so a pill beside the note drops under it instead of squeezing it to a sliver. */}
-      <div className="flex min-h-[32px] flex-wrap items-end justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-2">
         <p className="min-w-0 flex-1 basis-[84px] text-[11.5px] leading-[16px] text-ovs-crm-text-secondary">{hint}</p>
         {href ? <CrmOpenButton href={href} label={`Open ${label}`} className="!h-8 !w-8" /> : aside}
       </div>
@@ -578,7 +584,7 @@ export function CrmGradientCard({
 }) {
   return (
     <section
-      className={cn('crm-hero crm-rise crm-lift flex min-h-[150px] flex-col rounded-[26px] p-4 sm:min-h-[170px] sm:p-5 lg:min-h-[240px]', className)}
+      className={cn('crm-hero crm-rise crm-lift flex min-h-[120px] flex-col rounded-[20px] p-4', className)}
       style={{
         backgroundImage: GRADIENT_TONE[tone],
         animationDelay: '180ms',
@@ -592,7 +598,7 @@ export function CrmGradientCard({
       <div className="mt-auto">
         {people && <div className="mb-3 flex items-center gap-2">{people}</div>}
 
-        <p className="max-w-[22ch] text-[24px] font-light leading-[1.15] tracking-[-0.02em] text-white sm:text-[28px] lg:text-[34px] drop-shadow-[0_1px_10px_rgba(0,0,0,0.14)]">
+        <p className="max-w-[22ch] text-[22px] font-light leading-[1.2] tracking-[-0.02em] text-white drop-shadow-[0_1px_10px_rgba(0,0,0,0.14)]">
           {headline}
           {emphasis && <span className="font-semibold"> {emphasis}</span>}
         </p>

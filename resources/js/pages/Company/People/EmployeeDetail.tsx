@@ -20,6 +20,7 @@ import {
 import { PeopleShell } from './components/PeopleShell';
 import { RolePreview, type RoleChoice } from './components/RolePreview';
 import { EMPLOYMENT_STATUSES, employeeDate, employmentStatus } from './employeeStatus';
+import { ChecklistCard, DocumentsCard, type ChecklistRow, type StaffDocumentRow } from './components/RecordSections';
 
 /**
  * One member of staff: their job, how to reach them, how they get in, who
@@ -50,9 +51,11 @@ interface Props {
   assignableRoles?: Array<{ id: number; name: string } & RoleChoice>;
   invitation?: { sent_at: string | null; expires_at: string; state: 'waiting' | 'accepted' | 'revoked' | 'expired' } | null;
   can?: { manage?: boolean; assignRoles?: boolean };
+  documents?: StaffDocumentRow[];
+  checklist?: ChecklistRow[];
 }
 
-export default function EmployeeDetail({ employee, roles = [], assignableRoles = [], invitation = null, can }: Props) {
+export default function EmployeeDetail({ employee, roles = [], assignableRoles = [], invitation = null, can, documents = [], checklist = [] }: Props) {
   const [changingStatus, setChangingStatus] = useState(false);
   const [status, setStatus] = useState(employee.employment_status || 'active');
   const [roleId, setRoleId] = useState('');
@@ -301,6 +304,14 @@ export default function EmployeeDetail({ employee, roles = [], assignableRoles =
           </CrmFormField>
         </form>
       </CrmModal>
+
+      {can?.manage && (
+        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3">
+          <DocumentsCard documents={documents} uploadUrl={`/company/people/employees/${employee.id}/documents`} canRemove />
+          <ChecklistCard items={checklist} kind="joining" employeeId={employee.id} />
+          <ChecklistCard items={checklist} kind="exit" employeeId={employee.id} />
+        </div>
+      )}
 
       {dialog}
     </PeopleShell>

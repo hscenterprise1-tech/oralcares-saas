@@ -25,7 +25,7 @@ class MarketingMessageLogController extends Controller
 
         $direction = in_array($request->input('direction'), ['outbound', 'inbound'], true) ? $request->input('direction') : null;
         $status = in_array($request->input('status'), self::STATUSES, true) ? $request->input('status') : null;
-        $origin = in_array($request->input('origin'), ['campaign', 'automation', 'manual'], true) ? $request->input('origin') : null;
+        $origin = in_array($request->input('origin'), ['campaign', 'automation', 'system', 'manual'], true) ? $request->input('origin') : null;
         $search = trim((string) $request->input('search', ''));
         $from = $request->date('from');
         $to = $request->date('to');
@@ -35,12 +35,13 @@ class MarketingMessageLogController extends Controller
             ->whereHas('conversation', fn (Builder $q) => $q->visibleTo($user));
 
         $messages = $base()
-            ->with(['contact:id,name,phone,organization,city,interest_status', 'conversation:id,crm_lead_id,assigned_user_id'])
+            ->with(['contact:id,name,phone,organization,city,interest_status', 'conversation:id,crm_lead_id,assigned_user_id,phone'])
             ->when($direction, fn (Builder $q) => $q->where('direction', $direction))
             ->when($status, fn (Builder $q) => $q->where('status', $status))
             ->when($origin === 'campaign', fn (Builder $q) => $q->where('payload->idempotency_key', 'like', 'campaign:%'))
             ->when($origin === 'automation', fn (Builder $q) => $q->where('payload->idempotency_key', 'like', 'automation:%'))
-            ->when($origin === 'manual', fn (Builder $q) => $q->where(function (Builder $o) {
+            ->when($origin === 'system', fn (Builder $q) => $q->whereNotNull('payload->automated'))
+            ->when($origin === 'manual', fn (Builder $q) => $q->where('direction', 'outbound')->whereNull('payload->automated')->where(function (Builder $o) {
                 $o->whereNull('payload->idempotency_key')
                     ->orWhere(fn (Builder $k) => $k->where('payload->idempotency_key', 'not like', 'campaign:%')->where('payload->idempotency_key', 'not like', 'automation:%'));
             }))
@@ -69,15 +70,16 @@ class MarketingMessageLogController extends Controller
                     'direction' => $m->direction,
                     'type' => $m->message_type,
                     'template_name' => $m->template_name ?? ($m->payload['template_name'] ?? null),
-                    'body' => $m->body,
+                    'body' => $m->safeBody(),
                     'status' => $m->status,
                     'failure_reason' => $m->failure_reason,
                     'at' => ($m->sent_at ?? $m->created_at)?->toIso8601String(),
                     'delivered_at' => $m->delivered_at?->toIso8601String(),
                     'read_at' => $m->read_at?->toIso8601String(),
-                    'origin' => $m->direction === 'inbound' ? 'reply' : (str_starts_with($key, 'campaign:') ? 'campaign' : (str_starts_with($key, 'automation:') ? 'automation' : 'manual')),
+                    'origin' => $m->direction === 'inbound' ? 'reply' : (str_starts_with($key, 'campaign:') ? 'campaign' : (str_starts_with($key, 'automation:') ? 'automation' : (($m->payload['automated'] ?? false) ? 'system' : 'manual'))),
                     'campaign_id' => str_starts_with($key, 'campaign:') ? (int) explode(':', $key)[1] : null,
                     'conversation_id' => $m->conversation_id,
+                    'phone' => $m->conversation?->phone,
                     'contact' => $m->contact ? [
                         'id' => $m->contact->id,
                         'name' => $m->contact->name,

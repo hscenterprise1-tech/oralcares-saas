@@ -2,6 +2,7 @@ import React from 'react';
 import { BellRing, CheckCircle2, Mail, MessageCircle, MoonStar } from 'lucide-react';
 import {
   CompanyShell,
+  CrmActionBar,
   CrmButton,
   CrmFormField,
   CrmInput,
@@ -224,18 +225,23 @@ export default function NotificationPreferences() {
         </CrmSection>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 pb-12">
+      <CrmActionBar
+        className="mb-12"
+        note={
+          saved ? (
+            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#2FA96B]">
+              <CheckCircle2 className="h-4 w-4" aria-hidden />
+              Saved
+            </span>
+          ) : error ? (
+            <span role="alert" className="text-[12.5px] font-semibold text-[#D6364B]">{error}</span>
+          ) : undefined
+        }
+      >
         <CrmButton tone="primary" onClick={() => void save()} loading={saving} disabled={loading}>
           Save preferences
         </CrmButton>
-        {saved && (
-          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#2FA96B]">
-            <CheckCircle2 className="h-4 w-4" aria-hidden />
-            Saved
-          </span>
-        )}
-        {error && <span role="alert" className="text-[12.5px] font-semibold text-[#D6364B]">{error}</span>}
-      </div>
+      </CrmActionBar>
     </CompanyShell>
   );
 }

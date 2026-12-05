@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Circle,
   CircleSlash,
+  Copy,
   ExternalLink,
   Flag,
   History,
@@ -121,8 +122,6 @@ export default function TrialShow(payload: TrialPagePayload) {
               <OnboardingZone payload={payload} />
               <OutcomeZone
                 payload={payload}
-                onExtend={() => setExtending(true)}
-                onComplete={() => setCompleting(true)}
               />
               <HistoryZone history={history} />
             </div>
@@ -307,7 +306,7 @@ function HeaderZone({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-            {can.extend && !isClosed(trial.status) && (
+            {can.extend && !isClosed(trial.status) && trial.status !== 'preparing' && (
               <CrmButton tone="ghost" size="sm" onClick={onExtend}>
                 <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
                 Extend
@@ -398,6 +397,21 @@ function ConvertButton({ can, blockers, leadId }: { can: boolean; blockers: stri
 function AccessZone({ payload }: { payload: TrialPagePayload }) {
   const { trial, provisioning, window: access, usage, can } = payload;
   const failed = provisioning.error !== null;
+  const [setupLink, setSetupLink] = useState<{ link: string | null; reason: string | null; copied: boolean } | null>(null);
+
+  const copySetupLink = async () => {
+    const token = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '';
+    const response = await fetch(route('company.crm.trials.setup-link', trial.id), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(token) },
+    });
+    const body = await response.json().catch(() => null);
+    const link: string | null = body?.link ?? null;
+    const copied = link ? await navigator.clipboard?.writeText(link).then(() => true, () => false) ?? false : false;
+
+    setSetupLink({ link, copied, reason: link ? null : (body?.reason ?? 'The link could not be created. Reload and try again.') });
+  };
 
   return (
     <Zone title="Access" step={1} icon={KeyRound} hue="#2F6BE4">
@@ -480,6 +494,30 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
           >
             Resend setup link
           </CrmButton>
+          <CrmButton size="sm" icon={Copy} onClick={copySetupLink}>
+            Copy setup link
+          </CrmButton>
+        </div>
+      )}
+
+      {setupLink && (
+        <div role="status" className="mt-3 text-xs text-ovs-crm-text-secondary">
+          {setupLink.link ? (
+            <>
+              <p className="mb-1">
+                {setupLink.copied ? 'Copied.' : 'Select and copy this link.'} Send it only to the clinic owner. It works once, for 48 hours, and any earlier link has stopped working.
+              </p>
+              <input
+                readOnly
+                aria-label="Owner setup link"
+                value={setupLink.link}
+                onFocus={(event) => event.currentTarget.select()}
+                className="w-full rounded-full bg-ovs-crm-surface-inset px-3 py-1.5 text-ovs-crm-text-primary"
+              />
+            </>
+          ) : (
+            <p className="text-ovs-crm-accent-coral-text">{setupLink.reason}</p>
+          )}
         </div>
       )}
 
@@ -693,16 +731,8 @@ function OnboardingZone({ payload }: { payload: TrialPagePayload }) {
  * The extension history is here rather than in the timeline because it is the
  * thing somebody reads when deciding whether to grant another one.
  */
-function OutcomeZone({
-  payload,
-  onExtend,
-  onComplete,
-}: {
-  payload: TrialPagePayload;
-  onExtend: () => void;
-  onComplete: () => void;
-}) {
-  const { trial, can, convertBlockers } = payload;
+function OutcomeZone({ payload }: { payload: TrialPagePayload }) {
+  const { trial, convertBlockers } = payload;
   const closed = isClosed(trial.status);
 
   return (
@@ -725,7 +755,7 @@ function OutcomeZone({
 
       {trial.outcome && (
         <dl className="mb-3 grid gap-2.5">
-          <Fact label="Outcome" hue="#7C6FE0">{trial.outcome.replace(/_/g, ' ')}</Fact>
+          <Fact label="Outcome" hue="#7C6FE0"><span className="inline-block first-letter:uppercase">{trial.outcome.replace(/_/g, ' ')}</span></Fact>
           {trial.feedback && <Fact label="Feedback" hue="#2A9DB0">{trial.feedback}</Fact>}
         </dl>
       )}
@@ -737,22 +767,18 @@ function OutcomeZone({
         </p>
       )}
 
+      {/* The actions live at the top of the page; repeating them here gave every one of them twice. */}
       {closed ? (
         <CrmDataState kind="empty" compact icon={Flag} title="This trial is closed" />
       ) : (
-        <div className="flex flex-wrap gap-2">
-          {can.extend && (
-            <CrmButton icon={CalendarPlus} onClick={onExtend}>
-              Extend trial
-            </CrmButton>
+        <>
+          <p className="text-sm text-ovs-crm-text-secondary">
+            No outcome yet. Use "Close trial" at the top of the page to record how it went.
+          </p>
+          {convertBlockers.length > 0 && (
+            <p className="mt-2 text-sm text-ovs-crm-text-secondary">Before converting: {convertBlockers.join(' ')}</p>
           )}
-          {can.complete && (
-            <CrmButton onClick={onComplete}>
-              Record outcome
-            </CrmButton>
-          )}
-          <ConvertButton can={can.convert} blockers={convertBlockers} leadId={trial.lead?.id ?? null} />
-        </div>
+        </>
       )}
     </Zone>
   );

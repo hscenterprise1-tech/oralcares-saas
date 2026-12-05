@@ -161,6 +161,9 @@ export default function SupportWorkspace({
         eyebrow="Customers"
         title="Support"
         description="Customers waiting on us, across every account"
+        actions={
+          <CrmButton onClick={() => router.visit('/company/support/library')}>Replies and articles</CrmButton>
+        }
         stats={
           <>
             <CrmPageStat icon={LifeBuoy} value={summary.open} caption="Open" />

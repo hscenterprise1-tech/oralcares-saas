@@ -76,7 +76,8 @@ export default function AdministrationSettingsIndex({ tab, canEditCompany = fals
         />
       </div>
 
-      <CrmSection title={section.label} description={section.description}>
+      {/* Not clipped: the company form's Save bar floats at the foot of the screen, which a clipping card would stop. */}
+      <CrmSection title={section.label} description={section.description} className="!overflow-visible">
         {section.id === 'general' && canEditCompany && company ? (
           <CompanyProfileForm company={company} timezones={timezones} />
         ) : visibleLinks.length > 0 ? (

@@ -5,6 +5,7 @@ namespace App\Services\Finance;
 use App\ExpenseStatus;
 use App\Models\CompanyExpense;
 use App\Models\User;
+use App\Services\People\WorkplaceNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -23,10 +24,22 @@ use InvalidArgumentException;
  */
 class ExpenseService
 {
+    public function __construct(private readonly WorkplaceNotifier $notifier) {}
+
+    /**
+     * The company's administrator may sign off their own claim only while
+     * nobody else can approve one; otherwise it would wait for ever. The row
+     * shows it: submitter and approver are the same person.
+     */
+    public function maySelfApprove(User $actor): bool
+    {
+        return $actor->isMasterAdmin() && $this->notifier->holders('approve-expenses', $actor->id)->isEmpty();
+    }
+
     /**
      * Record a claim. It is submitted, not approved.
      *
-     * @param  array{description: string, category: string, amount: numeric, expense_date: string, notes?: ?string}  $data
+     * @param  array{description: string, category: string, amount: numeric, expense_date: string, notes?: ?string, vendor_id?: ?int, tax_amount?: ?numeric}  $data
      */
     public function submit(array $data, ?User $actor = null): CompanyExpense
     {
@@ -39,6 +52,8 @@ class ExpenseService
             'notes' => $data['notes'] ?? null,
             'submitted_by' => $actor?->id,
             'submitted_at' => now(),
+            'vendor_id' => $data['vendor_id'] ?? null,
+            'tax_amount' => $data['tax_amount'] ?? 0,
             'status' => ExpenseStatus::Submitted,
         ]);
     }
@@ -63,7 +78,8 @@ class ExpenseService
         if ($target === ExpenseStatus::Approved
             && $actor !== null
             && $expense->submitted_by !== null
-            && (int) $expense->submitted_by === (int) $actor->id) {
+            && (int) $expense->submitted_by === (int) $actor->id
+            && ! $this->maySelfApprove($actor)) {
             throw new InvalidArgumentException('An expense cannot be approved by the person who submitted it.');
         }
 

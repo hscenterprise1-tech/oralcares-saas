@@ -24,10 +24,20 @@ class TwoFactorController extends Controller
     {
         Gate::authorize('manage-own-two-factor');
 
+        return Inertia::render('Company/Security/TwoFactor', $this->settings($request));
+    }
+
+    /**
+     * What the two-factor panel shows, here and in the popup on Security.
+     *
+     * @return array<string, mixed>
+     */
+    public function settings(Request $request): array
+    {
         $user = $request->user();
         $enabled = $this->twoFactor->isEnabled($user);
 
-        return Inertia::render('Company/Security/TwoFactor', [
+        return [
             'enabled' => $enabled,
             'required' => $this->twoFactor->isRequired($user),
             'enforced' => $this->twoFactor->enforcementOn(),
@@ -35,7 +45,7 @@ class TwoFactorController extends Controller
             'recoveryCodesRemaining' => $enabled ? $this->twoFactor->recoveryCodesRemaining($user) : 0,
             /* Flashed once, straight after confirming or regenerating. */
             'recoveryCodes' => $request->session()->pull('two_factor_recovery_codes'),
-        ]);
+        ];
     }
 
     public function start(Request $request): RedirectResponse

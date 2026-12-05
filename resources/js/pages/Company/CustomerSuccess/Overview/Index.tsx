@@ -94,7 +94,7 @@ export default function CustomerSuccessToday({ lanes = [], money: book, renewalH
               icon={IndianRupee}
               label="Monthly revenue"
               value={money(book.mrr)}
-              hint={book.value_missing > 0 ? `${book.value_missing} without a price` : `${inr(book.mrr * 12, { compact: true })} a year`}
+              hint={book.value_missing > 0 ? `${book.value_missing} without a price` : `${money(book.mrr * 12)} a year`}
               href={customersHref(book.value_missing > 0 ? 'no_value' : 'customers')}
               hue={csToneHex('good')}
             />
@@ -110,7 +110,7 @@ export default function CustomerSuccessToday({ lanes = [], money: book, renewalH
               icon={CalendarClock}
               label="Renewing in 90 days"
               value={book.renewing_90}
-              hint={book.renewing_90_mrr > 0 ? `${inr(book.renewing_90_mrr, { compact: true })} a month` : 'Contracts ending soon'}
+              hint={book.renewing_90_mrr > 0 ? `${money(book.renewing_90_mrr)} a month` : 'Contracts ending soon'}
               href="/company/customer-success/renewals"
               hue={csToneHex('warn')}
             />
@@ -153,7 +153,7 @@ export default function CustomerSuccessToday({ lanes = [], money: book, renewalH
                 style={active ? { background: `linear-gradient(145deg, ${hue}, color-mix(in srgb, ${hue} 55%, #17123F))` } : washStyle(hue, 12)}
               >
                 <span className={cn('truncate text-[14px] font-semibold', ! active && 'text-ovs-crm-text-primary')}>{meta.title}</span>
-                <span className={cn('mt-2 text-[40px] font-light leading-none tracking-[-0.05em] tabular-nums', ! active && 'text-ovs-crm-text-primary')}>{lane.count}</span>
+                <span className={cn('mt-1 text-[28px] font-light leading-none tracking-[-0.04em] tabular-nums', ! active && 'text-ovs-crm-text-primary')}>{lane.count}</span>
                 <span className="mt-2 line-clamp-2 min-h-[30px] text-[11.5px] leading-[15px]" style={active ? undefined : { color: inkOf(hue) }} title={meta.hint}>
                   {meta.hint}
                 </span>

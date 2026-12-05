@@ -154,7 +154,7 @@ it('names the best hour only once there is enough to say', function () {
     for ($i = 0; $i < 60; $i++) {
         $hour = $i < 30 ? 11 : 20;
         $read = $i < 30 ? $i % 10 !== 0 : $i % 10 === 0;
-        $sentAt = now($tz)->subDay()->setTime($hour, 5)->utc();
+        $sentAt = now($tz)->subDay()->setTime($hour, 5)->setTimezone(config('app.timezone'));
 
         reportRecipient($this->campaign->id, '+9190001'.str_pad((string) $i, 5, '0', STR_PAD_LEFT), [
             'status' => $read ? 'read' : 'delivered',

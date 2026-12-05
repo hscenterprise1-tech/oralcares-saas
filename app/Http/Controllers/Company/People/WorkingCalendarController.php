@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Company\People;
 
 use App\Http\Controllers\Controller;
 use App\Models\CompanyHoliday;
+use App\Models\CompanyOfficeHours;
 use App\Services\People\WorkingCalendarService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -65,6 +66,7 @@ class WorkingCalendarController extends Controller
             'pattern' => $this->calendar->weeklyPattern(),
             'configured' => $this->calendar->isConfigured(),
             'holidays' => $holidays,
+            'officeHours' => CompanyOfficeHours::current()->only(['starts_at', 'ends_at', 'grace_minutes', 'remind_missing']),
             'can' => ['manage' => Gate::allows('manage-attendance')],
         ]);
     }
@@ -86,6 +88,22 @@ class WorkingCalendarController extends Controller
         $this->calendar->setWeeklyPattern($validated['pattern'], $request->user());
 
         return back()->with('success', 'Working week saved.');
+    }
+
+    public function updateOfficeHours(Request $request)
+    {
+        Gate::authorize('manage-attendance');
+
+        $validated = $request->validate([
+            'starts_at' => ['required', 'date_format:H:i'],
+            'ends_at' => ['required', 'date_format:H:i', 'after:starts_at'],
+            'grace_minutes' => ['required', 'integer', 'between:0,180'],
+            'remind_missing' => ['required', 'boolean'],
+        ]);
+
+        CompanyOfficeHours::current()->fill($validated)->save();
+
+        return back()->with('success', 'Office hours saved.');
     }
 
     public function storeHoliday(Request $request)

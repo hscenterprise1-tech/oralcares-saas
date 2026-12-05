@@ -2,6 +2,7 @@ import React from 'react';
 import { useForm } from '@inertiajs/react';
 import { Phone, Calendar } from 'lucide-react';
 import {
+  CrmActionBar,
   CrmModal,
   CrmButton,
   CrmFormField,
@@ -110,14 +111,14 @@ export function LeadCallModal({
           </CrmFormField>
         </div>
 
-        <div className="pt-3 border-t border-ovs-crm-border flex items-center justify-end gap-2">
+        <CrmActionBar inPopup>
           <CrmButton tone="ghost" size="sm" onClick={onClose}>
             Cancel
           </CrmButton>
           <CrmButton tone="primary" size="sm" type="submit" loading={processing} disabled={!canSubmit}>
             Save call
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

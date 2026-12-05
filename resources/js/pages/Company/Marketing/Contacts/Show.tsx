@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { INTEREST_STAGES } from './ContactFilters';
 import { MarketingShell } from '../components/MarketingShell';
+import { suppressionReason } from '../components/suppressionReason';
 import {
   CrmPageHead,
   CrmCard,
@@ -137,6 +138,13 @@ export default function ContactShow({
    * blanks left a ragged grid with a hole in it, and hid the fact that a
    * contact has no organisation or city on file — which is itself useful.
    */
+  /* The short extras pair up; a lone last one takes the row so no hole is left. */
+  const shortExtras = [
+    { icon: UserRound, label: 'Role', value: contact.designation },
+    { icon: Building2, label: 'Type', value: contact.contact_type },
+    { icon: Route, label: 'Source', value: contact.source },
+  ].filter((fact) => fact.value);
+
   const facts = [
     { icon: Phone, label: 'Phone', value: contact.phone },
     { icon: Building2, label: 'Organisation', value: contact.organization },
@@ -151,14 +159,13 @@ export default function ContactShow({
     },
     { icon: MessageSquare, label: 'Last messaged', value: stats.last_contacted_at ? formatDate(stats.last_contacted_at) : 'Never' },
     /* The rest only appear once known; the six above are always there so the grid keeps its shape. */
+    ...shortExtras.map((fact, index) => ({ ...fact, wide: shortExtras.length % 2 === 1 && index === shortExtras.length - 1 })),
+    /* Long values get a row each: half a phone's width breaks an email in the middle. */
     ...[
       { icon: Mail, label: 'Email', value: contact.email },
-      { icon: UserRound, label: 'Role', value: contact.designation },
-      { icon: Building2, label: 'Type', value: contact.contact_type },
       { icon: Globe, label: 'Website', value: contact.website },
       { icon: MapPin, label: 'Address', value: [contact.address, contact.area, contact.city, contact.state, contact.pincode].filter(Boolean).join(', ') },
-      { icon: Route, label: 'Source', value: contact.source },
-    ].filter((fact) => fact.value),
+    ].filter((fact) => fact.value).map((fact) => ({ ...fact, wide: true })),
   ];
 
   return (
@@ -299,16 +306,18 @@ export default function ContactShow({
           {!reachable && (
             <CrmNotice tone="bad" icon={ShieldAlert} className="mb-3" title="No campaign or automation will reach this contact">
               {contact.suppression_reason
-                ? contact.suppression_reason
+                ? suppressionReason(contact.suppression_reason)
                 : contact.marketing_status === 'opted_out'
                   ? 'They asked not to be contacted.'
                   : 'No reason was recorded.'}
             </CrmNotice>
           )}
 
+          {/* Two to a row; on a phone the icon would sit on top of a long label such as "Organisation". */}
           <CrmFacts
-            className="!grid-cols-1 sm:!grid-cols-2"
+            className="!grid-cols-2 max-sm:[&_dt+span]:hidden"
             items={facts.map((fact) => ({
+              wide: 'wide' in fact && fact.wide,
               label: fact.label,
               value: fact.value ? <span className="break-words">{fact.value}</span> : <span className="font-normal text-ovs-crm-text-muted">—</span>,
               icon: fact.icon,

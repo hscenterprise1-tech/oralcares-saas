@@ -332,7 +332,7 @@ export default function FinanceOverview({
             hint={
               recurring.unrecorded_subscriptions > 0
                 ? `${recurring.active_subscriptions} active · ${recurring.unrecorded_subscriptions} unrecorded`
-                : `${recurring.active_subscriptions} active · ${recurring.active_clinics} accounts`
+                : `${recurring.active_subscriptions} active · ${recurring.active_clinics} ${recurring.active_clinics === 1 ? 'account' : 'accounts'}`
             }
             href="/company/finance/revenue"
             spark={recurring.history.map((row) => row.mrr)}
@@ -354,7 +354,8 @@ export default function FinanceOverview({
                 ? 'More money came in than went out this month.'
                 : 'More money went out than came in this month.'
           }
-          emphasis={idle ? undefined : `${positive ? '+' : ''}${inr(movement.net_movement)}`}
+          /* The sign and the figure never part company at a line end. */
+          emphasis={idle ? undefined : <span className="whitespace-nowrap">{positive ? '+' : ''}{inr(movement.net_movement)}</span>}
           href={can.viewExpenses ? '/company/finance/expenses' : '/company/finance/revenue'}
           label={can.viewExpenses ? 'Review outgoings' : 'Open revenue'}
         />

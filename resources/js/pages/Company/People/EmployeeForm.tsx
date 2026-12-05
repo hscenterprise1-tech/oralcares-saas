@@ -1,7 +1,8 @@
 import React from 'react';
-import { Link, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import { Briefcase, Check, KeyRound, StickyNote, UserRound } from 'lucide-react';
 import {
+  CrmActionBar,
   CrmAvatar,
   CrmButton,
   CrmCard,
@@ -122,136 +123,134 @@ export default function EmployeeForm({ employee, departments, teams, managers, r
         description={editing ? 'Changes are saved to their record straight away.' : 'Their record, their place in the company and their way in.'}
       />
 
-      <form onSubmit={submit} noValidate className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0 space-y-3.5">
-          <CrmSection title="Who they are" description="Their name and how to reach them" icon={UserRound} hue="#2F6BE4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <CrmFormField label="Full name" required error={errors.name} className="sm:col-span-2">
-                <CrmInput value={data.name} onChange={(e) => setData('name', e.target.value)} invalid={Boolean(errors.name)} placeholder="e.g. Aryan Sharma" autoComplete="off" autoFocus={! editing} />
-              </CrmFormField>
-              <CrmFormField label="Work email" required={! editing} error={errors.email} hint={editing ? 'The address they sign in with. It is not changed here.' : 'They sign in with this address.'}>
-                <CrmInput type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} invalid={Boolean(errors.email)} placeholder="name@oralcares.in" autoComplete="off" disabled={editing} />
-              </CrmFormField>
-              <CrmFormField label="Mobile number" error={errors.phone}>
-                <CrmInput type="tel" inputMode="tel" value={data.phone} onChange={(e) => setData('phone', e.target.value)} invalid={Boolean(errors.phone)} placeholder="+91 98765 43210" autoComplete="off" />
-              </CrmFormField>
-            </div>
-          </CrmSection>
-
-          <CrmSection title="Their job" description="Where they sit and who they report to" icon={Briefcase} hue="#7C6FE0">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <CrmFormField label="Designation" required error={errors.designation}>
-                <CrmInput value={data.designation} onChange={(e) => setData('designation', e.target.value)} invalid={Boolean(errors.designation)} placeholder="e.g. Sales Executive" />
-              </CrmFormField>
-              <CrmFormField label="Joining date" required error={errors.joining_date}>
-                <CrmDatePicker value={data.joining_date} onChange={(e) => setData('joining_date', e.target.value)} invalid={Boolean(errors.joining_date)} required />
-              </CrmFormField>
-              <CrmFormField label="Department" required error={errors.department_id}>
-                <CrmSelect
-                  value={data.department_id}
-                  onValueChange={(value) => setData((current) => ({ ...current, department_id: value, team_id: '' }))}
-                  invalid={Boolean(errors.department_id)}
-                  placeholder="Choose a department"
-                >
-                  {departments.map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
-                  ))}
-                </CrmSelect>
-              </CrmFormField>
-              <CrmFormField label="Team" error={errors.team_id} hint={data.department_id && departmentTeams.length === 0 ? 'This department has no teams yet.' : undefined}>
-                <CrmSelect value={data.team_id} onValueChange={(value) => setData('team_id', value)} disabled={departmentTeams.length === 0} placeholder={data.department_id ? 'No team' : 'Choose a department first'}>
-                  {departmentTeams.map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
-                  ))}
-                </CrmSelect>
-              </CrmFormField>
-              <CrmFormField label="Reports to" error={errors.manager_id}>
-                <CrmSelect value={data.manager_id} onValueChange={(value) => setData('manager_id', value)} placeholder="Nobody">
-                  {managers.map((item) => (
-                    <option key={item.id} value={item.id}>{item.designation ? `${item.name} · ${item.designation}` : item.name}</option>
-                  ))}
-                </CrmSelect>
-              </CrmFormField>
-              <CrmFormField label="Employee code" error={errors.employee_code} hint={editing ? 'A code stays with the person.' : `Left empty, they get ${suggestedCode}.`}>
-                <CrmInput
-                  value={editing ? employee.employee_code : data.employee_code}
-                  onChange={(e) => setData('employee_code', e.target.value)}
-                  invalid={Boolean(errors.employee_code)}
-                  placeholder={suggestedCode}
-                  disabled={editing}
-                  className="font-mono"
-                />
-              </CrmFormField>
-            </div>
-          </CrmSection>
-
-          {! editing && (
-            <CrmSection title="Access" description="What they can open, and how they get in" icon={KeyRound} hue="#1F9D66">
-              {roles.length > 0 && (
-                <div className="space-y-3">
-                  <CrmFormField label="Role" error={errors.role_id} hint="A role decides which parts of the portal they can open.">
-                    <CrmSelect value={data.role_id} onValueChange={(value) => setData('role_id', value)} placeholder="Choose a role">
-                      {roles.map((item) => (
-                        <option key={item.id} value={item.id}>{item.name}</option>
-                      ))}
-                    </CrmSelect>
-                  </CrmFormField>
-                  {role && <RolePreview role={role} />}
-                  {! data.role_id && <CrmNotice tone="warn" title="Without a role they only see their calendar, attendance and leave">You can also give one later from their page.</CrmNotice>}
-                </div>
-              )}
-
-              <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-[18px] p-3.5" style={washStyle('#1F9D66', data.send_invite ? 14 : 6)}>
-                <input type="checkbox" checked={data.send_invite} onChange={(e) => setData('send_invite', e.target.checked)} className="peer sr-only" />
-                <span aria-hidden="true" className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-[8px] border-2 border-ovs-crm-border bg-white text-transparent peer-checked:border-[#1F9D66] peer-checked:bg-[#1F9D66] peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-[#1F9D66]/25">
-                  <Check className="h-4 w-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[13.5px] font-semibold text-ovs-crm-text-primary">Email them a link to set their password</span>
-                  <span className="mt-0.5 block text-[12px] leading-[17px] text-ovs-crm-text-secondary">The link works once, for 3 days. Untick to add them now and invite them later.</span>
-                </span>
-              </label>
+      <form onSubmit={submit} noValidate>
+        <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-3.5">
+            <CrmSection title="Who they are" description="Their name and how to reach them" icon={UserRound} hue="#2F6BE4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <CrmFormField label="Full name" required error={errors.name} className="sm:col-span-2">
+                  <CrmInput value={data.name} onChange={(e) => setData('name', e.target.value)} invalid={Boolean(errors.name)} placeholder="e.g. Aryan Sharma" autoComplete="off" autoFocus={! editing} />
+                </CrmFormField>
+                <CrmFormField label="Work email" required={! editing} error={errors.email} hint={editing ? 'The address they sign in with. It is not changed here.' : 'They sign in with this address.'}>
+                  <CrmInput type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} invalid={Boolean(errors.email)} placeholder="name@oralcares.in" autoComplete="off" disabled={editing} />
+                </CrmFormField>
+                <CrmFormField label="Mobile number" error={errors.phone}>
+                  <CrmInput type="tel" inputMode="tel" value={data.phone} onChange={(e) => setData('phone', e.target.value)} invalid={Boolean(errors.phone)} placeholder="+91 98765 43210" autoComplete="off" />
+                </CrmFormField>
+              </div>
             </CrmSection>
-          )}
 
-          <CrmSection title="Notes" description="Seen only by people who manage staff" icon={StickyNote} hue="#E8912D">
-            <CrmFormField label="Notes" error={errors.notes}>
-              <CrmTextarea value={data.notes} onChange={(e) => setData('notes', e.target.value)} invalid={Boolean(errors.notes)} rows={3} />
-            </CrmFormField>
-          </CrmSection>
+            <CrmSection title="Their job" description="Where they sit and who they report to" icon={Briefcase} hue="#7C6FE0">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <CrmFormField label="Designation" required error={errors.designation}>
+                  <CrmInput value={data.designation} onChange={(e) => setData('designation', e.target.value)} invalid={Boolean(errors.designation)} placeholder="e.g. Sales Executive" />
+                </CrmFormField>
+                <CrmFormField label="Joining date" required error={errors.joining_date}>
+                  <CrmDatePicker value={data.joining_date} onChange={(e) => setData('joining_date', e.target.value)} invalid={Boolean(errors.joining_date)} required />
+                </CrmFormField>
+                <CrmFormField label="Department" required error={errors.department_id}>
+                  <CrmSelect
+                    value={data.department_id}
+                    onValueChange={(value) => setData((current) => ({ ...current, department_id: value, team_id: '' }))}
+                    invalid={Boolean(errors.department_id)}
+                    placeholder="Choose a department"
+                  >
+                    {departments.map((item) => (
+                      <option key={item.id} value={item.id}>{item.name}</option>
+                    ))}
+                  </CrmSelect>
+                </CrmFormField>
+                <CrmFormField label="Team" error={errors.team_id} hint={data.department_id && departmentTeams.length === 0 ? 'This department has no teams yet.' : undefined}>
+                  <CrmSelect value={data.team_id} onValueChange={(value) => setData('team_id', value)} disabled={departmentTeams.length === 0} placeholder={data.department_id ? 'No team' : 'Choose a department first'}>
+                    {departmentTeams.map((item) => (
+                      <option key={item.id} value={item.id}>{item.name}</option>
+                    ))}
+                  </CrmSelect>
+                </CrmFormField>
+                <CrmFormField label="Reports to" error={errors.manager_id}>
+                  <CrmSelect value={data.manager_id} onValueChange={(value) => setData('manager_id', value)} placeholder="Nobody">
+                    {managers.map((item) => (
+                      <option key={item.id} value={item.id}>{item.designation ? `${item.name} · ${item.designation}` : item.name}</option>
+                    ))}
+                  </CrmSelect>
+                </CrmFormField>
+                <CrmFormField label="Employee code" error={errors.employee_code} hint={editing ? 'A code stays with the person.' : `Left empty, they get ${suggestedCode}.`}>
+                  <CrmInput
+                    value={editing ? employee.employee_code : data.employee_code}
+                    onChange={(e) => setData('employee_code', e.target.value)}
+                    invalid={Boolean(errors.employee_code)}
+                    placeholder={suggestedCode}
+                    disabled={editing}
+                    className="font-mono"
+                  />
+                </CrmFormField>
+              </div>
+            </CrmSection>
+
+            {! editing && (
+              <CrmSection title="Access" description="What they can open, and how they get in" icon={KeyRound} hue="#1F9D66">
+                {roles.length > 0 && (
+                  <div className="space-y-3">
+                    <CrmFormField label="Role" error={errors.role_id} hint="A role decides which parts of the portal they can open.">
+                      <CrmSelect value={data.role_id} onValueChange={(value) => setData('role_id', value)} placeholder="Choose a role">
+                        {roles.map((item) => (
+                          <option key={item.id} value={item.id}>{item.name}</option>
+                        ))}
+                      </CrmSelect>
+                    </CrmFormField>
+                    {role && <RolePreview role={role} />}
+                    {! data.role_id && <CrmNotice tone="warn" title="Without a role they only see their calendar, attendance and leave">You can also give one later from their page.</CrmNotice>}
+                  </div>
+                )}
+
+                <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-[18px] p-3.5" style={washStyle('#1F9D66', data.send_invite ? 14 : 6)}>
+                  <input type="checkbox" checked={data.send_invite} onChange={(e) => setData('send_invite', e.target.checked)} className="peer sr-only" />
+                  <span aria-hidden="true" className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-[8px] border-2 border-ovs-crm-border bg-white text-transparent peer-checked:border-[#1F9D66] peer-checked:bg-[#1F9D66] peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-[#1F9D66]/25">
+                    <Check className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[13.5px] font-semibold text-ovs-crm-text-primary">Email them a link to set their password</span>
+                    <span className="mt-0.5 block text-[12px] leading-[17px] text-ovs-crm-text-secondary">The link works once, for 3 days. Untick to add them now and invite them later.</span>
+                  </span>
+                </label>
+              </CrmSection>
+            )}
+
+            <CrmSection title="Notes" description="Seen only by people who manage staff" icon={StickyNote} hue="#E8912D">
+              <CrmFormField label="Notes" error={errors.notes}>
+                <CrmTextarea value={data.notes} onChange={(e) => setData('notes', e.target.value)} invalid={Boolean(errors.notes)} rows={2} />
+              </CrmFormField>
+            </CrmSection>
+          </div>
+
+          <aside className="min-w-0 space-y-3 lg:sticky lg:top-24">
+            {/* A preview beside the form. Stacked under it, it only repeats what was just typed. */}
+            <CrmCard plain className="!p-3 max-lg:!hidden">
+              <div className="crm-hero flex flex-col items-center rounded-[22px] p-5 text-center">
+                <CrmAvatar name={data.name || 'New employee'} size="xl" ring />
+                <p className="mt-3 w-full break-words text-[24px] font-light leading-[1.15] tracking-[-0.03em]">{data.name || 'New employee'}</p>
+                <p className="mt-1 text-[12.5px] font-semibold">{data.designation || 'Designation not set'}</p>
+              </div>
+              <CrmFacts
+                className="mt-3 !grid-cols-2"
+                items={[
+                  { label: 'Department', value: department?.name ?? '—' },
+                  { label: 'Team', value: team?.name ?? '—' },
+                  { label: 'Reports to', value: manager?.name ?? 'Nobody' },
+                  { label: 'Joins', value: employeeDate(data.joining_date) },
+                  ...(editing ? [] : [{ label: 'Role', value: role?.name ?? 'None yet' }, { label: 'Invitation', value: data.send_invite ? 'Sent on saving' : 'Not now' }]),
+                ]}
+              />
+            </CrmCard>
+          </aside>
         </div>
 
-        <aside className="min-w-0 space-y-3 lg:sticky lg:top-24">
-          {/* A preview beside the form. Stacked under it, it only repeats what was just typed. */}
-          <CrmCard plain className="!p-3 max-lg:!hidden">
-            <div className="crm-hero flex flex-col items-center rounded-[22px] p-5 text-center">
-              <CrmAvatar name={data.name || 'New employee'} size="xl" ring />
-              <p className="mt-3 w-full break-words text-[24px] font-light leading-[1.15] tracking-[-0.03em]">{data.name || 'New employee'}</p>
-              <p className="mt-1 text-[12.5px] font-semibold">{data.designation || 'Designation not set'}</p>
-            </div>
-            <CrmFacts
-              className="mt-3 !grid-cols-2"
-              items={[
-                { label: 'Department', value: department?.name ?? '—' },
-                { label: 'Team', value: team?.name ?? '—' },
-                { label: 'Reports to', value: manager?.name ?? 'Nobody' },
-                { label: 'Joins', value: employeeDate(data.joining_date) },
-                ...(editing ? [] : [{ label: 'Role', value: role?.name ?? 'None yet' }, { label: 'Invitation', value: data.send_invite ? 'Sent on saving' : 'Not now' }]),
-              ]}
-            />
-          </CrmCard>
-
-          {problems > 0 && <CrmNotice tone="bad" title={problems === 1 ? 'One field needs attention' : `${problems} fields need attention`}>They are marked in the form.</CrmNotice>}
-
-          <div className="flex flex-col gap-2">
-            <CrmButton tone="primary" type="submit" loading={processing} className="w-full justify-center">
-              {editing ? 'Save changes' : 'Add employee'}
-            </CrmButton>
-            <Link href={back.href} className="inline-flex min-h-[42px] items-center justify-center rounded-full text-[13px] font-semibold text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary">
-              Cancel
-            </Link>
-          </div>
-        </aside>
+        <CrmActionBar note={problems > 0 ? <span className="font-semibold text-[#D6364B]">{problems === 1 ? 'One field needs attention — it is marked above.' : `${problems} fields need attention — they are marked above.`}</span> : undefined}>
+          <CrmButton href={back.href}>Cancel</CrmButton>
+          <CrmButton tone="primary" type="submit" loading={processing}>
+            {editing ? 'Save changes' : 'Add employee'}
+          </CrmButton>
+        </CrmActionBar>
       </form>
     </PeopleShell>
   );

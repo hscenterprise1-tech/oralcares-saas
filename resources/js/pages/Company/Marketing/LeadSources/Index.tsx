@@ -142,12 +142,15 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
         }
       />
 
+      {/* Four zeroes say nothing before the first source exists. */}
+      {sources.length > 0 && (
       <CrmStatDeck className="!mt-0 mb-3.5">
         <CrmPageStat icon={Link2} hue="#7C6FE0" value={sources.filter((s) => s.is_active).length} caption="Sources tracking" />
         <CrmPageStat icon={MessageSquare} hue="#2F6BE4" value={total('conversations')} caption="Chats they brought" />
         <CrmPageStat icon={UserPlus} hue="#E0932E" value={total('leads')} caption="Leads" />
         <CrmPageStat icon={Trophy} hue="#2FA96B" value={total('won')} caption="Won" />
       </CrmStatDeck>
+      )}
 
       {sources.length === 0 ? (
         <CrmCard plain className="mb-4 !p-3">

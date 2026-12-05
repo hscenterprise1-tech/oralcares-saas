@@ -197,7 +197,7 @@ class MarketingSettingsService
             $endsAt->addDay();
         }
 
-        return $endsAt->utc();
+        return $endsAt->setTimezone(config('app.timezone'));
     }
 
     /**
@@ -217,8 +217,8 @@ class MarketingSettingsService
             ->whereHas('campaign', fn ($q) => $q->where('organization_id', $effectiveOrgId))
             ->whereNotNull('sent_at')
             ->whereBetween('sent_at', [
-                $moment->copy()->startOfDay()->utc(),
-                $moment->copy()->endOfDay()->utc(),
+                $moment->copy()->startOfDay()->setTimezone(config('app.timezone')),
+                $moment->copy()->endOfDay()->setTimezone(config('app.timezone')),
             ])
             ->count();
     }
@@ -250,7 +250,7 @@ class MarketingSettingsService
         $timezone = $this->businessTimezone($orgId);
         $now = $from ? $from->copy()->setTimezone($timezone) : Carbon::now($timezone);
 
-        return $now->copy()->addDay()->startOfDay()->utc();
+        return $now->copy()->addDay()->startOfDay()->setTimezone(config('app.timezone'));
     }
 
     /**

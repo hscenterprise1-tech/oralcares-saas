@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Company\Operations;
 
 use App\Http\Controllers\Controller;
+use App\Mail\SupportReplyMail;
 use App\Models\CompanyEmployee;
+use App\Models\CompanySupportReply;
 use App\Models\CompanySupportSlaTarget;
 use App\Models\CompanySupportTicket;
 use App\Models\Organization;
@@ -12,6 +14,7 @@ use App\SupportTicketPriority;
 use App\SupportTicketStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -104,6 +107,7 @@ class SupportController extends Controller
                 ->map(fn (SupportTicketStatus $status) => ['value' => $status->value, 'label' => $status->label()])
                 ->values(),
             'agents' => $this->agents(),
+            'replies' => CompanySupportReply::where('kind', 'reply')->orderBy('title')->get(['id', 'title', 'body']),
             'can' => ['manage' => Gate::allows('manage-support')],
         ]);
     }
@@ -141,13 +145,25 @@ class SupportController extends Controller
             'is_internal' => ['boolean'],
         ]);
 
+        $internal = (bool) ($validated['is_internal'] ?? true);
+
         try {
-            $this->tickets->comment($ticket, $validated['body'], $validated['is_internal'] ?? true, $request->user());
+            $this->tickets->comment($ticket, $validated['body'], $internal, $request->user());
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['body' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Added to the ticket.');
+        if ($internal) {
+            return back()->with('success', 'Note added.');
+        }
+
+        if (! $ticket->reporter_email) {
+            return back()->with('success', 'Reply saved. No email sent: this ticket has no customer email.');
+        }
+
+        Mail::to($ticket->reporter_email)->queue(new SupportReplyMail($ticket, $validated['body'], $request->user()));
+
+        return back()->with('success', "Reply queued to email {$ticket->reporter_email}.");
     }
 
     public function update(Request $request, CompanySupportTicket $ticket)

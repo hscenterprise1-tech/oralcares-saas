@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useForm } from '@inertiajs/react';
 import { Layers } from 'lucide-react';
 import {
+  CrmActionBar,
   CrmModal,
   CrmButton,
   CrmFormField,
@@ -137,14 +138,14 @@ export function LeadStartTrialModal({
           />
         </CrmFormField>
 
-        <div className="pt-3 border-t border-ovs-crm-border flex items-center justify-end gap-2">
+        <CrmActionBar inPopup>
           <CrmButton tone="ghost" size="sm" onClick={onClose}>
             Cancel
           </CrmButton>
           <CrmButton tone="primary" size="sm" type="submit" loading={processing} disabled={trialPackages.length === 0 || !data.company_plan_id}>
             Start trial
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

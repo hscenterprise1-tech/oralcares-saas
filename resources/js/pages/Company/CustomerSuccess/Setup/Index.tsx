@@ -21,7 +21,7 @@ import { CustomerSuccessShell } from '../components/CustomerSuccessShell';
 import { accountHref } from '../components/care';
 
 /*
- * Customers sold to and not working yet, the longest waiting first: how far
+ * Clinics sold to or on trial and not working yet, the longest waiting first: how far
  * each has got, what it is waiting on, and which have stopped moving.
  */
 
@@ -32,6 +32,7 @@ interface Row {
   owner: string | null;
   plan: string | null;
   status: string;
+  is_trial: boolean;
   steps_total: number;
   steps_done: number;
   next_step: string | null;
@@ -54,7 +55,7 @@ const days = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
 export default function SetupQueue({ view, summary, rows = [], paginator, failed = [] }: Props) {
   return (
     <CustomerSuccessShell title="Setup">
-      <CrmPageHead eyebrow="Customers" title="Setup" description="Sold, and not working yet. Progress updates by itself as each clinic sets up." />
+      <CrmPageHead eyebrow="Customers" title="Setup" description="Sold or on trial, and not working yet. Progress updates by itself as each clinic sets up." />
 
       <div className="space-y-3.5 pb-16">
         {failed.length > 0 && (
@@ -85,7 +86,7 @@ export default function SetupQueue({ view, summary, rows = [], paginator, failed
               icon={view === 'live' ? Rocket : CheckCircle2}
               hue={csToneHex(view === 'live' ? 'info' : 'good')}
               title={view === 'live' ? 'Nobody went live recently' : view === 'stuck' ? 'Nothing is stuck' : 'Everybody is set up'}
-              description={view === 'live' ? 'Customers appear here when their setup finishes.' : 'New customers appear here as soon as a deal is won.'}
+              description={view === 'live' ? 'Customers appear here when their setup finishes.' : 'Clinics appear here as soon as a deal is won or a trial starts.'}
             />
           </CrmCard>
         ) : (
@@ -102,6 +103,7 @@ export default function SetupQueue({ view, summary, rows = [], paginator, failed
                         <span className="block truncate text-[15px] font-semibold leading-[19px] text-ovs-crm-text-primary" title={row.name}>{row.name}</span>
                         <span className="block truncate text-[12px] text-ovs-crm-text-secondary">{[row.city, row.plan, row.owner ?? 'No owner'].filter(Boolean).join(' · ')}</span>
                       </span>
+                      {row.is_trial && <CrmStatusPill tone="info">Trial</CrmStatusPill>}
                       {row.is_stuck && <CrmStatusPill tone="bad">Stuck</CrmStatusPill>}
                     </span>
 
@@ -114,8 +116,8 @@ export default function SetupQueue({ view, summary, rows = [], paginator, failed
                     </span>
 
                     <span className="mt-auto flex justify-between gap-2 pt-3 text-[12px] text-ovs-crm-text-secondary">
-                      <span>Sold {days(row.waiting_days)} ago</span>
-                      {view !== 'live' && <span className={row.is_stuck ? 'font-semibold text-ovs-crm-danger-text' : ''}>Last step {days(row.quiet_days)} ago</span>}
+                      <span>{row.is_trial ? 'Trial set up' : 'Sold'} {row.waiting_days === 0 ? 'today' : `${days(row.waiting_days)} ago`}</span>
+                      {view !== 'live' && <span className={row.is_stuck ? 'font-semibold text-ovs-crm-danger-text' : ''}>Last step {row.quiet_days === 0 ? 'today' : `${days(row.quiet_days)} ago`}</span>}
                     </span>
                   </Link>
                 </li>

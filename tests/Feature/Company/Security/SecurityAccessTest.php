@@ -340,3 +340,8 @@ it('creates a Company employee without a shared known password', function () {
     expect($source)->not->toContain("bcrypt('password')")
         ->and($source)->toContain('Hash::make(Str::random(');
 });
+
+it('gives the security page what its two-factor popup shows', function () {
+    $this->actingAs($this->admin)->get(route('company.security.index'))
+        ->assertInertia(fn ($page) => $page->where('twoFactor.enabled', false)->where('twoFactor.pending', null)->etc());
+});

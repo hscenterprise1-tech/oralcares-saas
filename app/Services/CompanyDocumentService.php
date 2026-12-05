@@ -8,7 +8,9 @@ use App\Models\CompanyQuotation;
 use App\Models\Lead;
 use App\Models\Organization;
 use App\Models\Payment;
+use App\Models\PayrollEntry;
 use App\PaymentMethod;
+use App\PayrollPeriodStatus;
 use App\QuotationStatus;
 use App\Support\DocumentFormat;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -41,6 +43,7 @@ class CompanyDocumentService
         'tax-invoice' => ['accent' => '#0A7181', 'tint' => '#E8F6F9', 'line' => '#BFE5EC'],
         'receipt' => ['accent' => '#0C7A42', 'tint' => '#EAF8F0', 'line' => '#BFE8D0'],
         'credit-note' => ['accent' => '#B23A1E', 'tint' => '#FDEFEB', 'line' => '#F5CDC2'],
+        'payslip' => ['accent' => '#8A5A0B', 'tint' => '#FDF5E6', 'line' => '#F0DDB6'],
     ];
 
     /** The width of an A4 page in points, and the side margin every document keeps. */
@@ -197,6 +200,26 @@ class CompanyDocumentService
     }
 
     /**
+     * A payslip is printed from what the run wrote down, never from the
+     * employee's arrangement as it stands today.
+     */
+    public function payslipPdf(PayrollEntry $entry): Response
+    {
+        $entry->loadMissing(['lines', 'period']);
+        $period = $entry->period;
+        $number = $period->code.'-'.$entry->employee_code;
+
+        return $this->pdf('crm.payslip_printable', [
+            'entry' => $entry,
+            'period' => $period,
+            'number' => $number,
+            'seller' => Organization::provider(),
+            /* A run still being prepared can change, and the paper has to say so. */
+            'isFinal' => in_array($period->status, [PayrollPeriodStatus::Approved, PayrollPeriodStatus::Locked, PayrollPeriodStatus::Paid], true),
+        ], $this->filename($number, "payslip-{$entry->id}"), "Payslip {$number}", $number);
+    }
+
+    /**
      * The PDF of a document: A4, the document's number and the page count on
      * every page, and its own name in the file's properties.
      *
@@ -249,11 +272,14 @@ class CompanyDocumentService
     {
         $taxId = $gstin ?: $lead?->gstin;
 
+        // Without a GSTIN the state stands alone, so it is left out when the address has already said it.
+        $stateAlreadyShown = ! $taxId && $state && strcasecmp(trim($state), trim((string) $lead?->state)) === 0;
+
         $lines = [
             $lead?->contact_name,
             collect([$lead?->email, $lead?->phone])->filter()->implode('  ·  '),
             collect([$lead?->address, $lead?->city, $lead?->state, $lead?->postal_code])->filter()->implode(', '),
-            collect([$taxId ? 'GSTIN '.$taxId : null, $state])->filter()->implode('  ·  '),
+            collect([$taxId ? 'GSTIN '.$taxId : null, $stateAlreadyShown ? null : $state])->filter()->implode('  ·  '),
         ];
 
         return array_values(array_filter($lines, fn (?string $line) => $line !== null && $line !== ''));

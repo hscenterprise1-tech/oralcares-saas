@@ -1,5 +1,5 @@
 import React from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { CalendarDays, CalendarOff, Plus, Trash2 } from 'lucide-react';
 import {
   CrmCard,
@@ -52,10 +52,12 @@ interface Props {
   pattern: PatternDay[];
   configured: boolean;
   holidays: Holiday[];
+  officeHours: { starts_at: string; ends_at: string; grace_minutes: number; remind_missing: boolean };
   can: { manage: boolean };
 }
 
-export default function WorkingCalendar({ year, years, pattern, configured, holidays, can }: Props) {
+export default function WorkingCalendar({ year, years, pattern, configured, holidays, officeHours, can }: Props) {
+  const hours = useForm(officeHours);
   /* Unset days start unticked rather than assumed true. */
   const [week, setWeek] = React.useState<Record<number, boolean>>(() =>
     Object.fromEntries(pattern.map((day) => [day.day_of_week, day.is_working === true])),
@@ -66,6 +68,12 @@ export default function WorkingCalendar({ year, years, pattern, configured, holi
 
   const toggle = (day: number) => {
     setWeek((current) => ({ ...current, [day]: !current[day] }));
+    setDirty(true);
+  };
+
+  /* The two common weeks in one tap; still saved only on Save. */
+  const preset = (off: string[]) => {
+    setWeek(Object.fromEntries(pattern.map((day) => [day.day_of_week, ! off.includes(day.name)])));
     setDirty(true);
   };
 
@@ -94,12 +102,13 @@ export default function WorkingCalendar({ year, years, pattern, configured, holi
   const upcoming = holidays.filter((holiday) => !holiday.is_past).length;
 
   return (
-    <PeopleShell title="Working calendar">
-      <Head title="Working calendar — OralCares" />
+    <PeopleShell title="Holidays & weekly off">
+      <Head title="Holidays & weekly off — OralCares" />
 
       <CrmPageHead
         eyebrow="People"
-        title="Working calendar"
+        back={{ href: '/company/people/attendance', label: 'Attendance' }}
+        title="Holidays & weekly off"
         description="The company's own week and closures — HQ, not clinic hours"
         stats={
           <>
@@ -122,7 +131,7 @@ export default function WorkingCalendar({ year, years, pattern, configured, holi
               {configured
                 ? 'Attendance reads this to tell a weekly off from an absence.'
                 : /* Deliberately unset. Defaulting would decide company policy. */
-                  'Not configured. Nothing assumes a Monday-to-Friday week on your behalf.'}
+                  'Not set yet. Tap the days the company works, or pick a common week, then save.'}
             </p>
           </div>
           <CrmCardIcon icon={CalendarDays} hue={configured ? HUE.blue : HUE.orange} />
@@ -149,7 +158,7 @@ export default function WorkingCalendar({ year, years, pattern, configured, holi
                   {day.name.slice(0, 3)}
                 </span>
                 <span className={on ? 'mt-1.5 block text-[13px] font-semibold' : 'mt-1.5 block text-[13px] font-semibold text-ovs-crm-text-primary'}>
-                  {on ? 'Working' : day.is_working === null ? 'Not set' : 'Off'}
+                  {on ? 'Working' : day.is_working === null && ! dirty ? 'Not set' : 'Off'}
                 </span>
               </button>
             );
@@ -158,15 +167,50 @@ export default function WorkingCalendar({ year, years, pattern, configured, holi
 
         {can.manage && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ovs-crm-line pt-3">
-            <p className="text-[11.5px] text-ovs-crm-text-muted">
-              All seven days are saved together, so a half-set week cannot exist.
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <CrmButton size="sm" onClick={() => preset(['Sunday'])}>
+                Mon–Sat
+              </CrmButton>
+              <CrmButton size="sm" onClick={() => preset(['Saturday', 'Sunday'])}>
+                Mon–Fri
+              </CrmButton>
+              <span className="text-[11.5px] text-ovs-crm-text-muted">Tap a day to change it.</span>
+            </div>
             <CrmButton tone="primary" onClick={savePattern} disabled={!dirty}>
-              {dirty ? 'Save the week' : 'Saved'}
+              {dirty || ! configured ? 'Save the week' : 'Saved'}
             </CrmButton>
           </div>
         )}
       </CrmCard>
+
+      {can.manage && (
+        <CrmCard className="mb-4 px-5 py-4">
+          <form
+            className="flex flex-wrap items-end gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              hours.put('/company/people/working-calendar/office-hours', { preserveScroll: true });
+            }}
+          >
+            <CrmFormField label="Office starts" error={hours.errors.starts_at}>
+              <CrmInput type="time" value={hours.data.starts_at} onChange={(e) => hours.setData('starts_at', e.target.value)} />
+            </CrmFormField>
+            <CrmFormField label="Office ends" error={hours.errors.ends_at}>
+              <CrmInput type="time" value={hours.data.ends_at} onChange={(e) => hours.setData('ends_at', e.target.value)} />
+            </CrmFormField>
+            <CrmFormField label="Late after (minutes)" error={hours.errors.grace_minutes}>
+              <CrmInput type="number" min={0} max={180} value={String(hours.data.grace_minutes)} onChange={(e) => hours.setData('grace_minutes', Number(e.target.value))} />
+            </CrmFormField>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[13px] text-ovs-crm-text-primary">
+              <input type="checkbox" checked={hours.data.remind_missing} onChange={(e) => hours.setData('remind_missing', e.target.checked)} />
+              Remind anyone who has not checked in
+            </label>
+            <CrmButton tone="primary" type="submit" loading={hours.processing} className="ml-auto">
+              Save office hours
+            </CrmButton>
+          </form>
+        </CrmCard>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <CrmSelect

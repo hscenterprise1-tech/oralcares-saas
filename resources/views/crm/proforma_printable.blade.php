@@ -27,7 +27,7 @@
     ]])
 
     {{-- A proforma is a request to pay, so it says what to do and what follows. --}}
-    <table class="position">
+    <table class="position steps">
         <tr>
             <td class="hi">
                 <div class="k">Step 1</div>

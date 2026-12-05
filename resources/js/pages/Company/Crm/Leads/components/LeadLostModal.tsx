@@ -2,6 +2,7 @@ import React from 'react';
 import { useForm } from '@inertiajs/react';
 import { CircleSlash, AlertTriangle } from 'lucide-react';
 import {
+  CrmActionBar,
   CrmModal,
   CrmButton,
   CrmFormField,
@@ -90,7 +91,7 @@ export function LeadLostModal({
           <CrmFormField label="Try again on">
             <CrmInput
               type="date"
-              min={new Date().toISOString().slice(0, 10)}
+              min={new Date().toLocaleDateString('en-CA')}
               value={data.winback_scheduled_at}
               onChange={(e) => setData('winback_scheduled_at', e.target.value)}
             />
@@ -106,14 +107,14 @@ export function LeadLostModal({
           />
         </CrmFormField>
 
-        <div className="pt-3 border-t border-ovs-crm-border flex items-center justify-end gap-2">
+        <CrmActionBar inPopup>
           <CrmButton tone="ghost" size="sm" onClick={onClose}>
             Cancel
           </CrmButton>
           <CrmButton tone="danger" size="sm" type="submit" loading={processing}>
             Mark as lost
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

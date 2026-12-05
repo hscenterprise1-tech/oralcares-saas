@@ -24,8 +24,10 @@ import {
   CrmInput,
   CrmHairlineBar,
   type CrmStatusTone,
+  CrmModal,
 } from '@/pages/Company/design';
 import { AdministrationShell } from '@/pages/Company/design';
+import { TwoFactorSettings, type TwoFactorProps } from './TwoFactor';
 
 /**
  * Company → Security & access
@@ -65,6 +67,7 @@ interface UnprotectedRoute {
 }
 
 interface Props {
+  twoFactor: TwoFactorProps;
   routes: {
     gated_by_middleware: number;
     gated_in_controller: number;
@@ -137,12 +140,13 @@ export default function SecurityWorkspace({
   logins,
   sessions,
   filters,
-  can,
-}: Props) {
+  can, twoFactor }: Props) {
+  const [twoFactorOpen, setTwoFactorOpen] = React.useState(false);
+
   const [tab, setTab] = React.useState<'routes' | 'access' | 'activity'>('routes');
 
-  const covered = routes.gated_by_middleware + routes.gated_in_controller;
-  const coverage = routes.total > 0 ? Math.round((covered / routes.total) * 100) : 100;
+  /* Routes left open on purpose are accounted for; only the unchecked ones count against this. */
+  const coverage = routes.total > 0 ? Math.floor(((routes.total - routes.unprotected.length) / routes.total) * 100) : 100;
 
   const byModule = routes.unprotected.reduce<Record<string, number>>((acc, route) => {
     acc[route.module] = (acc[route.module] ?? 0) + 1;
@@ -158,9 +162,10 @@ export default function SecurityWorkspace({
         eyebrow="Admin"
         title="Security & access"
         description="Who can reach what, and where nothing is checking"
+        actions={<CrmButton onClick={() => setTwoFactorOpen(true)}>Your two-factor sign-in</CrmButton>}
         stats={
           <>
-            <CrmPageStat icon={ShieldCheck} value={`${coverage}%`} caption="Routes enforcing" />
+            <CrmPageStat icon={ShieldCheck} value={`${coverage}%`} caption="Routes accounted for" />
             <CrmPageStat icon={ShieldAlert} value={routes.unprotected_mutating} caption="Unguarded writes" />
             <CrmPageStat icon={Users} value={users.length} caption="Company users" />
             <CrmPageStat icon={Monitor} value={sessions.total} caption="Live sessions" />
@@ -205,14 +210,14 @@ export default function SecurityWorkspace({
 
       {tab === 'routes' && (
         <>
-          <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-4 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
             {[
               { label: 'Gated by middleware', value: routes.gated_by_middleware, hue: HUE.green },
               { label: 'Gated in the controller', value: routes.gated_in_controller, hue: HUE.blue },
               { label: 'Open on purpose', value: routes.intentionally_public, hue: HUE.violet },
               { label: 'Enforcing nothing', value: routes.unprotected_count, hue: HUE.coral },
             ].map((cell) => (
-              <CrmCard key={cell.label} className="px-5 py-4">
+              <CrmCard key={cell.label} className="px-4 py-3.5 sm:px-5 sm:py-4">
                 <span className="block h-1.5 w-9 rounded-full" style={{ background: cell.hue }} aria-hidden />
                 <CrmValue value={cell.value} size="minor" className="mt-2" />
                 <p className="mt-1 text-[11.5px] text-ovs-crm-text-muted">{cell.label}</p>
@@ -278,7 +283,6 @@ export default function SecurityWorkspace({
                 />
               </CrmFormField>
             </div>
-            <CrmButton href={route('company.two-factor.show')}>Your two-factor sign-in</CrmButton>
             {can.manageRoles && <CrmButton href="/company/people/roles">Manage roles</CrmButton>}
           </CrmCard>
 
@@ -470,6 +474,10 @@ export default function SecurityWorkspace({
           </CrmCard>
         </div>
       )}
+
+      <CrmModal open={twoFactorOpen} onClose={() => setTwoFactorOpen(false)} title="Two-factor sign-in">
+        <TwoFactorSettings {...twoFactor} />
+      </CrmModal>
     </AdministrationShell>
   );
 }

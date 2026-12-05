@@ -32,7 +32,7 @@ class PreferenceRepository
             [
                 'disabled_channels' => [],
                 'disabled_categories' => [],
-                'timezone' => 'UTC', // Ideally mapped from User timezone setting
+                'timezone' => 'Asia/Kolkata', // Ideally mapped from User timezone setting
             ]
         );
 

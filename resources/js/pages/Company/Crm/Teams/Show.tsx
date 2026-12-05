@@ -21,9 +21,10 @@ import {
   TableRow,
   TableCell,
 } from '../components/CrmDataTable';
-import { Briefcase, MapPin, Power, Shuffle, UserCheck, UserMinus, UserPlus, Users } from 'lucide-react';
+import { Briefcase, MapPin, Power, Shuffle, UserCheck, Pencil, UserMinus, UserPlus, Users } from 'lucide-react';
 import { TeamShowProps } from './types';
 import { useCrmConfirm } from '../components';
+import { TeamFormModal } from './components/TeamFormModal';
 
 const currency = (value: number): string =>
   `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value)}`;
@@ -34,6 +35,7 @@ const orNoData = (value: number | null, suffix = ''): React.ReactNode =>
 
 export default function TeamShow({ team, assignableUsers, memberPerformance, can }: TeamShowProps) {
   const [selectedUserId, setSelectedUserId] = useState('');
+  const [isEditing, setIsEditing] = useState(false);
   const { confirm, dialog } = useCrmConfirm();
 
   const memberIds = new Set(team.members.map((m) => m.id));
@@ -95,9 +97,14 @@ export default function TeamShow({ team, assignableUsers, memberPerformance, can
         }
         actions={
           can.manage && (
-            <Button size="sm" variant="secondary" onClick={toggleActive} className="gap-1.5">
-              <Power className="w-4 h-4" /> {team.is_active ? 'Deactivate' : 'Activate'}
-            </Button>
+            <>
+              <Button size="sm" variant="secondary" onClick={() => setIsEditing(true)} className="gap-1.5">
+                <Pencil className="w-4 h-4" /> Edit team
+              </Button>
+              <Button size="sm" variant="secondary" onClick={toggleActive} className="gap-1.5">
+                <Power className="w-4 h-4" /> {team.is_active ? 'Deactivate' : 'Activate'}
+              </Button>
+            </>
           )
         }
       />
@@ -296,6 +303,12 @@ export default function TeamShow({ team, assignableUsers, memberPerformance, can
           </Card>
         )}
       </div>
+      <TeamFormModal
+        isOpen={isEditing}
+        onClose={() => setIsEditing(false)}
+        team={team}
+        assignableUsers={assignableUsers}
+      />
       {dialog}
     </CrmShell>
   );

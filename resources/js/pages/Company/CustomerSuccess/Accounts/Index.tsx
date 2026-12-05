@@ -229,13 +229,20 @@ export default function Customers({ accounts = [], paginator, metrics = {}, filt
             <CrmEmpty icon={Users} hue={csToneHex('info')} title="Nobody in this list" description={filters.search ? 'No name, contact, email or city matches the search.' : 'No customer matches this list right now.'} />
           </CrmCard>
         ) : (
-          <ul className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {accounts.map((account) => (
-              <li key={account.id} className="min-w-0">
-                <Customer account={account} selecting={selecting} selected={selected.includes(account.id)} onToggle={() => toggle(account.id)} />
-              </li>
-            ))}
-          </ul>
+          [accounts.filter((a) => a.standing.key !== 'no_contract'), accounts.filter((a) => a.standing.key === 'no_contract')].map((group, unsold) =>
+            group.length === 0 ? null : (
+              <section key={unsold} className="space-y-2">
+                {unsold === 1 && <h2 className="text-[13px] font-semibold text-ovs-crm-text-secondary">Nothing sold yet ({group.length})</h2>}
+                <ul className={cn('grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4', unsold === 0 && 'auto-rows-fr')}>
+                  {group.map((account) => (
+                    <li key={account.id} className="min-w-0">
+                      <Customer account={account} selecting={selecting} selected={selected.includes(account.id)} onToggle={() => toggle(account.id)} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          )
         )}
 
         {accounts.length > 0 && paginator && (
@@ -265,8 +272,8 @@ function Customer({ account, selecting, selected, onToggle }: { account: Account
   const isCustomer = standing.key !== 'no_contract';
 
   return (
-    <article className={cn('flex h-full min-w-0 flex-col rounded-[26px] bg-white p-4 shadow-ovs-crmPanel', selected && 'ring-2 ring-ovs-crm-ink')}>
-      <header className="flex min-w-0 items-center gap-3">
+    <article className={cn('flex h-full min-w-0 rounded-[26px] bg-white shadow-ovs-crmPanel', isCustomer ? 'flex-col p-4' : 'items-center gap-2 rounded-[20px] p-3', selected && 'ring-2 ring-ovs-crm-ink')}>
+      <header className="flex min-w-0 flex-1 items-center gap-3">
         {selecting ? (
           <button
             type="button"
@@ -286,17 +293,17 @@ function Customer({ account, selecting, selected, onToggle }: { account: Account
             {account.name}
           </Link>
           <span className="mt-0.5 block truncate text-[12px] text-ovs-crm-text-secondary">
-            {[account.contact_person !== '—' ? account.contact_person : null, account.city].filter(Boolean).join(' · ') || 'No contact on record'}
+            {[account.contact_person !== '—' ? account.contact_person : null, account.city, isCustomer ? null : (account.assigned_user?.name ?? 'No owner')].filter(Boolean).join(' · ') || 'No contact on record'}
           </span>
         </div>
       </header>
 
-      <div className="mt-3">
-        <StandingBox standing={standing} />
-      </div>
-
-      {isCustomer ? (
+      {isCustomer && (
         <>
+          <div className="mt-3">
+            <StandingBox standing={standing} />
+          </div>
+
           <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5">
             <Fact label={account.plan_name} value={monthly(account.mrr_raw)} />
             <Fact label="Contract" value={whenText(account.days_to_expiry ?? null, account.renewal_date === '—' ? null : account.renewal_date)} />
@@ -304,14 +311,14 @@ function Customer({ account, selecting, selected, onToggle }: { account: Account
             <Fact label="Branches" value={`${account.active_branches} of ${account.purchased_branches || '—'}`} over={account.purchased_branches > 0 && account.active_branches > account.purchased_branches} />
           </dl>
         </>
-      ) : (
-        <p className="mt-3 text-[12.5px] leading-[18px] text-ovs-crm-text-secondary">No plan, price or usage to show until something is sold to this record.</p>
       )}
 
-      <footer className="mt-auto flex items-center justify-between gap-2 pt-4">
-        <span className="min-w-0 truncate text-[12px] text-ovs-crm-text-secondary" title="Who looks after them">
-          {account.assigned_user?.name ?? 'No owner'}
-        </span>
+      <footer className={cn('flex shrink-0 items-center justify-between gap-2', isCustomer && 'mt-auto pt-4')}>
+        {isCustomer && (
+          <span className="min-w-0 truncate text-[12px] text-ovs-crm-text-secondary" title="Who looks after them">
+            {account.assigned_user?.name ?? 'No owner'}
+          </span>
+        )}
         <Link href={accountHref(account.id, standing.tab)} className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full bg-ovs-crm-surface-inset px-3.5 text-[12.5px] font-semibold text-ovs-crm-text-primary transition-colors hover:bg-ovs-crm-ink hover:text-white">
           {standing.action ?? 'Open'}
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

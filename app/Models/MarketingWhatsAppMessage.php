@@ -45,6 +45,49 @@ class MarketingWhatsAppMessage extends Model
     }
 
     /**
+     * A link that lets whoever opens it set somebody's password or join as
+     * them. It goes to the person it was made for; staff reading the thread
+     * must not be able to use it.
+     */
+    private const SECRET_LINK = '~https?://[^\s"\']*/(?:password/(?:setup|reset)|reset-password|(?:owner-)?invitations/accept|accept-invitation)/[^\s"\']*~i';
+
+    public static function withoutSecretLinks(?string $text): ?string
+    {
+        return $text === null ? null : preg_replace(self::SECRET_LINK, '[private link hidden]', $text);
+    }
+
+    /** The text as a screen may show it. Sending still uses `body`. */
+    public function safeBody(): ?string
+    {
+        return self::withoutSecretLinks($this->body);
+    }
+
+    /**
+     * Whatever is handed to a browser goes through here, template variables
+     * included.
+     *
+     * @return array<string, mixed>
+     */
+    public function attributesToArray(): array
+    {
+        $attributes = parent::attributesToArray();
+
+        if (isset($attributes['body'])) {
+            $attributes['body'] = self::withoutSecretLinks($attributes['body']);
+        }
+
+        if (is_array($attributes['payload'] ?? null)) {
+            array_walk_recursive($attributes['payload'], function (mixed &$value): void {
+                if (is_string($value)) {
+                    $value = self::withoutSecretLinks($value);
+                }
+            });
+        }
+
+        return $attributes;
+    }
+
+    /**
      * The attachment on this message, shaped for the inbox, or null for plain text.
      *
      * `available` is false while an inbound file is still being fetched.

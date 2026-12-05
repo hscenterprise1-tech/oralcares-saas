@@ -11,12 +11,13 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  CrmActionBar,
   CrmButton,
   CrmCard,
   CrmFormField,
-  CrmBackButton,
   CrmInput,
   CrmNotice,
+  CrmPageHead,
   CrmSection,
   CrmSelect,
   CrmShell,
@@ -217,43 +218,14 @@ function ProfileEditor({
 
   return (
     <CrmShell title={`${deal.company_name} — profile`}>
-      <form onSubmit={submit}>
-        {/*
-          * Sticks below the shell header, not on top of it: both were `top-0`
-          * and the shell's z-40 covered this bar, so once the long form was
-          * scrolled the only Save button sat hidden behind the account menu.
-          */}
-        <header className="sticky top-[64px] z-30 -mx-4 mb-4 border-b sm:top-[68px] border-ovs-crm-border bg-ovs-crm-surface/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-          <div className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-x-4 gap-y-2">
-            <CrmBackButton href={route('company.crm.leads.show', deal.id)} label="the deal" iconOnly />
+      <form onSubmit={submit} className="mx-auto w-full min-w-0 max-w-[1100px] pb-16">
+        <CrmPageHead
+          back={{ href: route('company.crm.leads.show', deal.id), label: 'Deal' }}
+          eyebrow={deal.company_name}
+          title="Organisation profile"
+        />
 
-            {/* A floor, so on a phone the buttons drop below the title instead of cutting it to three letters. */}
-            <div className="min-w-0 flex-1 basis-[200px]">
-              <h1 className="text-[20px] font-light leading-[26px] tracking-[-0.03em] text-ovs-crm-text-primary sm:truncate sm:text-[26px] sm:leading-[32px]">
-                {readOnly ? 'Organisation profile' : 'Edit organisation profile'}
-              </h1>
-              <p className="truncate text-[12px] text-ovs-crm-text-muted">{deal.company_name}</p>
-            </div>
-
-            {isDirty && <CrmStatusPill tone="warn">Unsaved changes</CrmStatusPill>}
-
-            {! readOnly && (
-              <div className="ml-auto flex items-center gap-2">
-                <CrmButton
-                  onClick={() => router.get(route('company.crm.leads.show', deal.id))}
-                  disabled={processing}
-                >
-                  Cancel
-                </CrmButton>
-                <CrmButton tone="primary" type="submit" loading={processing} disabled={! isDirty}>
-                  Save profile
-                </CrmButton>
-              </div>
-            )}
-          </div>
-        </header>
-
-        <div className="mx-auto max-w-[1100px] space-y-3 pb-24">
+        <div className="space-y-3">
           {/* Some refusals belong to no single field (a specialty list, a branch row); they are said here so a save never fails silently. */}
           {Object.keys(errors).length > 0 && (
             <CrmNotice tone="bad" title="This could not be saved">
@@ -882,6 +854,20 @@ function ProfileEditor({
             </p>
           </CrmCard>
         </div>
+
+        {! readOnly && (
+          <CrmActionBar note={isDirty ? <CrmStatusPill tone="warn">Unsaved changes</CrmStatusPill> : undefined}>
+            <CrmButton
+              onClick={() => router.get(route('company.crm.leads.show', deal.id))}
+              disabled={processing}
+            >
+              Cancel
+            </CrmButton>
+            <CrmButton tone="primary" type="submit" loading={processing} disabled={! isDirty}>
+              Save profile
+            </CrmButton>
+          </CrmActionBar>
+        )}
       </form>
     </CrmShell>
   );

@@ -36,12 +36,16 @@ class CompanyExpense extends Model
         'paid_by',
         'paid_at',
         'payment_reference',
+        'receipt_path',
+        'vendor_id',
+        'tax_amount',
     ];
 
     protected function casts(): array
     {
         return [
             'amount' => 'decimal:2',
+            'tax_amount' => 'decimal:2',
             'expense_date' => 'date',
             'status' => ExpenseStatus::class,
             'submitted_at' => 'datetime',

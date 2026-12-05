@@ -319,6 +319,30 @@ it('lists every payment, refund and credit note on the tax invoice', function ()
         ->and($html)->toContain('One user removed after billing');
 });
 
+it('says the customer\'s state once when there is no GSTIN to put beside it', function () {
+    $this->lead->update(['gstin' => null]);
+    documentPayment(118000);
+
+    $html = $this->actingAs($this->rep)
+        ->get(route('company.crm.quotations.tax-invoice', $this->quotation->fresh()))
+        ->assertSuccessful()
+        ->getContent();
+
+    expect($html)->toContain('Karnataka')
+        ->and($html)->not->toContain('<div class="party-line">Karnataka</div>');
+});
+
+it('starts each numbered term on its own line', function () {
+    $this->quotation->update(['terms' => '1. Proposal valid for 30 days. 2. 100% advance payment required.']);
+
+    $html = $this->actingAs($this->rep)
+        ->get(route('company.crm.quotations.printable', $this->quotation))
+        ->assertSuccessful()
+        ->getContent();
+
+    expect($html)->toContain("30 days.<br />\n2. 100% advance");
+});
+
 it('keeps payment instructions off an invoice that is already paid', function () {
     documentPayment(118000);
 

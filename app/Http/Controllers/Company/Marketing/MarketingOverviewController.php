@@ -182,7 +182,7 @@ class MarketingOverviewController extends Controller
                     'id' => 'reply-'.$msg->id,
                     'type' => 'reply',
                     'title' => "New WhatsApp reply from {$senderName}",
-                    'detail' => Str::limit($msg->body ?? 'Incoming WhatsApp message', 75),
+                    'detail' => Str::limit($msg->safeBody() ?? 'Incoming WhatsApp message', 75),
                     'timestamp' => $msg->created_at?->toIso8601String(),
                     'status' => 'received',
                     'action_url' => $msg->conversation_id ? "/company/marketing/conversations?conversation_id={$msg->conversation_id}" : '/company/marketing/conversations',

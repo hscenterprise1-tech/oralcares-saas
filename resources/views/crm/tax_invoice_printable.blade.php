@@ -88,7 +88,7 @@
 
     @if(count($received) > 0)
         <div class="sec">Payments received</div>
-        <table class="ledger">
+        <table class="ledger stack">
             <thead>
                 <tr>
                     <th>Date</th>
@@ -101,11 +101,11 @@
             <tbody>
                 @foreach($received as $row)
                     <tr>
-                        <td>{{ Fmt::date($row['date']) }}</td>
-                        <td>{{ $row['receipt'] ?? '-' }}</td>
-                        <td>{{ $row['method'] }}</td>
-                        <td>{!! Fmt::text($row['reference'] ?: '-') !!}</td>
-                        <td class="num">{{ Fmt::money($row['amount']) }}</td>
+                        <td data-label="Date">{{ Fmt::date($row['date']) }}</td>
+                        <td data-label="Receipt">{{ $row['receipt'] ?? '-' }}</td>
+                        <td data-label="Method">{{ $row['method'] }}</td>
+                        <td data-label="Reference">{!! Fmt::text($row['reference'] ?: '-') !!}</td>
+                        <td class="num" data-label="Amount (₹)">{{ Fmt::money($row['amount']) }}</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -114,7 +114,7 @@
 
     @if(count($reversals) > 0)
         <div class="sec">Refunds and credit notes</div>
-        <table class="ledger">
+        <table class="ledger stack">
             <thead>
                 <tr>
                     <th>Date</th>
@@ -127,11 +127,11 @@
             <tbody>
                 @foreach($reversals as $row)
                     <tr>
-                        <td>{{ Fmt::date($row['date']) }}</td>
-                        <td>{{ $row['kind'] }}</td>
-                        <td>{{ $row['number'] ?? '-' }}</td>
-                        <td>{!! Fmt::text($row['reason'] ?: '-') !!}</td>
-                        <td class="num">{{ Fmt::money($row['amount']) }}</td>
+                        <td data-label="Date">{{ Fmt::date($row['date']) }}</td>
+                        <td data-label="Type">{{ $row['kind'] }}</td>
+                        <td data-label="Number">{{ $row['number'] ?? '-' }}</td>
+                        <td data-label="Reason">{!! Fmt::text($row['reason'] ?: '-') !!}</td>
+                        <td class="num" data-label="Amount (₹)">{{ Fmt::money($row['amount']) }}</td>
                     </tr>
                 @endforeach
             </tbody>

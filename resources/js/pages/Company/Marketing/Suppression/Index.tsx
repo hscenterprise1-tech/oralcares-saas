@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, useForm, router } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
+import { suppressionReason } from '../components/suppressionReason';
 import { ContactsWorkspaceHead } from '../Contacts/ContactsWorkspace';
 import type { ContactWorkspaceCounts } from '../Contacts/ContactsTabs';
 import {
@@ -77,7 +78,7 @@ interface IndexProps {
   };
 }
 
-const humanize = (value: string) => value.replace(/_/g, ' ').replace(/w/g, (c) => c.toUpperCase());
+const humanize = (value: string) => value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 const shortDate = (iso: string | null) => {
   if (!iso) return '—';
@@ -202,7 +203,7 @@ export default function SuppressionIndex({ contacts, summary, filters, workspace
         return (
           <span className="text-[12.5px] text-ovs-crm-text-secondary">
             {contact.suppression_reason
-              ? humanize(contact.suppression_reason)
+              ? suppressionReason(contact.suppression_reason)
               : reachable
                 ? 'On the list as normal'
                 : 'No reason recorded'}
@@ -294,16 +295,17 @@ export default function SuppressionIndex({ contacts, summary, filters, workspace
       />
 
       {/* ═══ On whose authority ═════════════════════════════════════════ */}
-      <div className="mb-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Two to a row on a phone: four full-width blocks pushed the register off the first screen. */}
+      <div className="mb-3.5 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         {authority.map((band, index) => (
           <CrmCard key={band.label} step={index} plain className="!p-0">
-            <div className="flex h-full flex-col rounded-[26px] p-4 sm:p-5" style={washStyle(band.hue, 13)}>
+            <div className="flex h-full flex-col rounded-[26px] p-3.5 sm:p-5" style={washStyle(band.hue, 13)}>
               <div className="flex items-start justify-between gap-2">
                 <p className="min-w-0 text-[12.5px] font-semibold leading-[17px] text-ovs-crm-text-primary">{band.label}</p>
-                <CrmTile icon={ShieldAlert} hue={band.hue} size="sm" />
+                <CrmTile icon={ShieldAlert} hue={band.hue} size="sm" className="max-sm:hidden" />
               </div>
-              <p className="mt-2 text-[44px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">{band.count}</p>
-              <p className="mt-2 flex-1 text-[12px] leading-[17px] text-ovs-crm-text-secondary">{band.caption}</p>
+              <p className="mt-1.5 text-[28px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary sm:mt-2 sm:text-[44px]">{band.count}</p>
+              <p className="mt-1.5 flex-1 text-[11.5px] leading-[15px] text-ovs-crm-text-secondary sm:mt-2 sm:text-[12px] sm:leading-[17px]">{band.caption}</p>
               <CrmHairlineBar className="mt-3 !bg-white" value={band.count} max={Math.max(offLimits, 1)} color={band.hue} />
             </div>
           </CrmCard>

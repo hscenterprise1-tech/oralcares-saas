@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useForm } from '@inertiajs/react';
 import {
+  CrmActionBar,
   CrmModal,
   CrmButton,
   CrmFormField,
@@ -183,14 +184,14 @@ export function LeadScheduleDemoModal({
             : 'The customer is reminded a day before and again two hours before, with this address.'}
         </p>
 
-        <div className="pt-3 border-t border-ovs-crm-border flex items-center justify-end gap-2">
+        <CrmActionBar inPopup>
           <CrmButton tone="ghost" size="sm" onClick={onClose}>
             Cancel
           </CrmButton>
           <CrmButton tone="primary" size="sm" type="submit" loading={processing}>
             Book demo
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

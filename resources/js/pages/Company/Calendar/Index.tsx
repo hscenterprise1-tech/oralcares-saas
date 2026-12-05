@@ -278,7 +278,7 @@ export default function CalendarIndex({ view, date, from, to, today, events, tru
           </p>
         )}
 
-        <div className="grid grid-cols-1 items-start gap-3.5 min-[1080px]:grid-cols-[minmax(0,1fr)_340px]">
+        <div className={cn('grid grid-cols-1 items-start gap-3.5', view !== 'month' && 'min-[1080px]:grid-cols-[minmax(0,1fr)_340px]')}>
           <div className="min-w-0 space-y-3.5">
             {view === 'day' && (
               <div className={card}>
@@ -307,7 +307,7 @@ export default function CalendarIndex({ view, date, from, to, today, events, tru
             )}
           </div>
 
-          <aside className="grid min-w-0 grid-cols-1 items-start gap-3.5 sm:grid-cols-2 sm:items-stretch min-[1080px]:grid-cols-1 min-[1080px]:items-start" aria-label="Overdue and coming up">
+          <aside className={cn('grid min-w-0 grid-cols-1 items-start gap-3.5 sm:grid-cols-2 sm:items-stretch', view !== 'month' && 'min-[1080px]:grid-cols-1 min-[1080px]:items-start')} aria-label="Overdue and coming up">
             <Deferred data="outlook" fallback={<SideSkeleton />}>
               {outlook ? <SidePanels outlook={outlook} today={today} matches={matches} filtered={filtered} onOpen={setOpened} /> : <SideSkeleton />}
             </Deferred>

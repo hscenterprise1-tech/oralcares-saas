@@ -104,7 +104,7 @@ class MarketingJourneyService
                 $events[] = [
                     'type' => "whatsapp_msg_{$msg->direction}",
                     'title' => $msg->direction === 'inbound' ? 'Inbound Customer Message' : 'Outbound Reply Sent',
-                    'description' => $msg->body,
+                    'description' => $msg->safeBody(),
                     'timestamp' => $msg->created_at->toIso8601String(),
                     'icon' => $msg->direction === 'inbound' ? 'arrow-down-left' : 'arrow-up-right',
                 ];
@@ -118,7 +118,7 @@ class MarketingJourneyService
                 $events[] = [
                     'type' => 'crm_lead_created',
                     'title' => "CRM Lead Created: {$lead->company_name}",
-                    'description' => "Lead ingested into pipeline stage: {$lead->status->value}",
+                    'description' => "Lead added to the pipeline: {$this->words($lead->status->value)}",
                     'timestamp' => $lead->created_at->toIso8601String(),
                     'icon' => 'target',
                 ];
@@ -148,7 +148,7 @@ class MarketingJourneyService
             $events[] = [
                 'type' => 'automation_executed',
                 'title' => "Automation Run: {$exec->automation?->name}",
-                'description' => "Status: {$exec->status}".($exec->stop_reason ? " (Stopped: {$exec->stop_reason})" : ''),
+                'description' => $this->words($exec->status).($exec->stop_reason ? ": {$this->words($exec->stop_reason)}" : ''),
                 'timestamp' => $exec->created_at->toIso8601String(),
                 'icon' => 'zap',
             ];
@@ -158,8 +158,8 @@ class MarketingJourneyService
         if (in_array($contact->marketing_status, ['opted_out', 'suppressed'])) {
             $events[] = [
                 'type' => 'safety_status',
-                'title' => "Marketing Status: {$contact->marketing_status}",
-                'description' => "Contact status updated to {$contact->marketing_status}. Excluded from future campaign dispatch.",
+                'title' => $contact->marketing_status === 'opted_out' ? 'Opted out' : 'Messaging stopped',
+                'description' => 'Campaigns no longer message this contact.',
                 'timestamp' => $contact->updated_at ? $contact->updated_at->toIso8601String() : now()->toIso8601String(),
                 'icon' => 'shield',
             ];
@@ -169,5 +169,11 @@ class MarketingJourneyService
         usort($events, fn ($a, $b) => strcmp($a['timestamp'], $b['timestamp']));
 
         return $events;
+    }
+
+    /** A stored code such as `condition_failed`, in words. */
+    private function words(string $code): string
+    {
+        return ucfirst(str_replace('_', ' ', $code));
     }
 }

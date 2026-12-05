@@ -18,7 +18,8 @@ import { AdministrationShell } from '@/pages/Company/design';
 /**
  * One role: what it grants, and who holds it.
  *
- * The permission matrix is grouped by the subject each permission names.
+ * The permission matrix is grouped by the subject each permission names, and
+ * each name is reworded for reading only.
  * Permission names come in four conventions in this application — `view-crm`,
  * `crm.view`, `view_crm` and `manage billing` — and the server groups them
  * without renaming any of them, because the aliases are load-bearing.
@@ -46,9 +47,28 @@ interface Props {
   assignableUsers: Array<{ id: number; name: string; email: string }>;
 }
 
+const VERBS = ['view', 'create', 'manage', 'update', 'delete', 'edit', 'approve', 'export', 'assign'];
+
+/* view-all-leads, appointment.create and manage_activities all read as a sentence. */
+const readable = (name: string) => {
+  const words = name.split(/[-_. ]+/);
+
+  if (words.length > 1 && VERBS.includes(words[words.length - 1])) {
+    words.unshift(words.pop() as string);
+  }
+
+  const text = words.join(' ');
+
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
 export default function RoleDetail({ role, matrix, holders, assignableUsers }: Props) {
   const [assigning, setAssigning] = useState(false);
   const [userId, setUserId] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const groups = matrix
+    .map((group) => ({ ...group, permissions: group.permissions.filter((p) => showAll || p.granted) }))
+    .filter((group) => group.permissions.length > 0);
 
   const submitAssign = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,7 +111,6 @@ export default function RoleDetail({ role, matrix, holders, assignableUsers }: P
 
       <CrmSection
         title={`Who holds this role (${holders.length})`}
-        description="Assignments are written inside this role's own permission-team scope."
         className="mb-4"
       >
         {holders.length === 0 ? (
@@ -120,11 +139,16 @@ export default function RoleDetail({ role, matrix, holders, assignableUsers }: P
       </CrmSection>
 
       <CrmSection
-        title="What it grants"
-        description="Read-only. There is no column marking a system role, so no rule decides who may edit one."
+        title="What it lets them do"
+        description="These cannot be edited here."
+        actions={
+          <CrmButton size="sm" onClick={() => setShowAll(!showAll)}>
+            {showAll ? 'Only what is allowed' : 'Show what is not allowed'}
+          </CrmButton>
+        }
       >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {matrix.map((group) => (
+          {groups.map((group) => (
             <CrmCard key={group.module} className="px-4 py-3.5">
               <h4 className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
                 {group.module}
@@ -143,7 +167,7 @@ export default function RoleDetail({ role, matrix, holders, assignableUsers }: P
                       {permission.granted ? <Check className="h-2.5 w-2.5" /> : null}
                     </span>
                     <span className={permission.granted ? 'text-ovs-crm-text-primary' : 'text-ovs-crm-text-muted'}>
-                      {permission.name}
+                      {readable(permission.name)}
                     </span>
                   </li>
                 ))}

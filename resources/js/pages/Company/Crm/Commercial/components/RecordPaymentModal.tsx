@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { AlertTriangle } from 'lucide-react';
 import {
+  CrmActionBar,
   CrmModal,
   CrmButton,
   CrmFormField,
@@ -173,12 +174,12 @@ export function RecordPaymentModal({
           </p>
         )}
 
-        <div className="flex justify-end gap-2">
+        <CrmActionBar inPopup>
           <CrmButton type="button" tone="ghost" onClick={close}>Cancel</CrmButton>
           <CrmButton type="submit" tone="primary" disabled={processing || amount <= 0}>
             {processing ? 'Recording…' : 'Record payment'}
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

@@ -201,3 +201,16 @@ it('checks only the accounts still in setup during the day', function () {
 
     expect($this->progress->refresh()->completed_steps)->toContain('password_setup');
 });
+
+it('marks a clinic on trial apart from one that has bought', function () {
+    $viewer = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    $subscription = CompanySubscription::factory()->create(['organization_id' => $this->account->id, 'clinic_id' => $this->clinic->id, 'trial_ends_at' => now()->addWeek()]);
+
+    $this->actingAs($viewer)->get(route('company.customer-success.setup.index'))
+        ->assertInertia(fn ($page) => $page->where('rows.0.is_trial', true));
+
+    $subscription->update(['trial_ends_at' => null]);
+
+    $this->actingAs($viewer)->get(route('company.customer-success.setup.index'))
+        ->assertInertia(fn ($page) => $page->where('rows.0.is_trial', false));
+});

@@ -70,7 +70,7 @@ class MarketingAnalyticsFilter
      * Every boundary is read in the organization's business timezone, then
      * converted to UTC before being stored — the same two-step Contacts and
      * Segments already use (`MarketingContact::resolveBusinessTimezone()` +
-     * `->utc()`), so "today" means the business's calendar day, not the
+     * `->setTimezone(config('app.timezone'))`), so "today" means the business's calendar day, not the
      * server's, while still comparing cleanly against the UTC-stored
      * `created_at` columns every Analytics query filters on.
      */
@@ -80,73 +80,73 @@ class MarketingAnalyticsFilter
 
         switch ($this->period) {
             case 'today':
-                $this->startDate = $now->copy()->startOfDay()->utc();
-                $this->endDate = $now->copy()->endOfDay()->utc();
-                $this->prevStartDate = $now->copy()->subDay()->startOfDay()->utc();
-                $this->prevEndDate = $now->copy()->subDay()->endOfDay()->utc();
+                $this->startDate = $now->copy()->startOfDay()->setTimezone(config('app.timezone'));
+                $this->endDate = $now->copy()->endOfDay()->setTimezone(config('app.timezone'));
+                $this->prevStartDate = $now->copy()->subDay()->startOfDay()->setTimezone(config('app.timezone'));
+                $this->prevEndDate = $now->copy()->subDay()->endOfDay()->setTimezone(config('app.timezone'));
                 break;
 
             case 'yesterday':
-                $this->startDate = $now->copy()->subDay()->startOfDay()->utc();
-                $this->endDate = $now->copy()->subDay()->endOfDay()->utc();
-                $this->prevStartDate = $now->copy()->subDays(2)->startOfDay()->utc();
-                $this->prevEndDate = $now->copy()->subDays(2)->endOfDay()->utc();
+                $this->startDate = $now->copy()->subDay()->startOfDay()->setTimezone(config('app.timezone'));
+                $this->endDate = $now->copy()->subDay()->endOfDay()->setTimezone(config('app.timezone'));
+                $this->prevStartDate = $now->copy()->subDays(2)->startOfDay()->setTimezone(config('app.timezone'));
+                $this->prevEndDate = $now->copy()->subDays(2)->endOfDay()->setTimezone(config('app.timezone'));
                 break;
 
             case 'last_7_days':
-                $this->startDate = $now->copy()->subDays(6)->startOfDay()->utc();
-                $this->endDate = $now->copy()->endOfDay()->utc();
-                $this->prevStartDate = $now->copy()->subDays(13)->startOfDay()->utc();
-                $this->prevEndDate = $now->copy()->subDays(7)->endOfDay()->utc();
+                $this->startDate = $now->copy()->subDays(6)->startOfDay()->setTimezone(config('app.timezone'));
+                $this->endDate = $now->copy()->endOfDay()->setTimezone(config('app.timezone'));
+                $this->prevStartDate = $now->copy()->subDays(13)->startOfDay()->setTimezone(config('app.timezone'));
+                $this->prevEndDate = $now->copy()->subDays(7)->endOfDay()->setTimezone(config('app.timezone'));
                 break;
 
             case 'last_90_days':
-                $this->startDate = $now->copy()->subDays(89)->startOfDay()->utc();
-                $this->endDate = $now->copy()->endOfDay()->utc();
-                $this->prevStartDate = $now->copy()->subDays(179)->startOfDay()->utc();
-                $this->prevEndDate = $now->copy()->subDays(90)->endOfDay()->utc();
+                $this->startDate = $now->copy()->subDays(89)->startOfDay()->setTimezone(config('app.timezone'));
+                $this->endDate = $now->copy()->endOfDay()->setTimezone(config('app.timezone'));
+                $this->prevStartDate = $now->copy()->subDays(179)->startOfDay()->setTimezone(config('app.timezone'));
+                $this->prevEndDate = $now->copy()->subDays(90)->endOfDay()->setTimezone(config('app.timezone'));
                 break;
 
             case 'this_month':
                 $startOfMonth = $now->copy()->startOfMonth();
                 $endOfToday = $now->copy()->endOfDay();
                 $daysIn = $startOfMonth->diffInDays($endOfToday) + 1;
-                $this->startDate = $startOfMonth->copy()->utc();
-                $this->endDate = $endOfToday->copy()->utc();
+                $this->startDate = $startOfMonth->copy()->setTimezone(config('app.timezone'));
+                $this->endDate = $endOfToday->copy()->setTimezone(config('app.timezone'));
                 $prevStart = $now->copy()->subMonth()->startOfMonth();
-                $this->prevStartDate = $prevStart->copy()->utc();
-                $this->prevEndDate = $prevStart->copy()->addDays($daysIn - 1)->endOfDay()->utc();
+                $this->prevStartDate = $prevStart->copy()->setTimezone(config('app.timezone'));
+                $this->prevEndDate = $prevStart->copy()->addDays($daysIn - 1)->endOfDay()->setTimezone(config('app.timezone'));
                 break;
 
             case 'last_month':
-                $this->startDate = $now->copy()->subMonth()->startOfMonth()->utc();
-                $this->endDate = $now->copy()->subMonth()->endOfMonth()->utc();
-                $this->prevStartDate = $now->copy()->subMonths(2)->startOfMonth()->utc();
-                $this->prevEndDate = $now->copy()->subMonths(2)->endOfMonth()->utc();
+                $this->startDate = $now->copy()->subMonth()->startOfMonth()->setTimezone(config('app.timezone'));
+                $this->endDate = $now->copy()->subMonth()->endOfMonth()->setTimezone(config('app.timezone'));
+                $this->prevStartDate = $now->copy()->subMonths(2)->startOfMonth()->setTimezone(config('app.timezone'));
+                $this->prevEndDate = $now->copy()->subMonths(2)->endOfMonth()->setTimezone(config('app.timezone'));
                 break;
 
             case 'this_quarter':
-                $this->startDate = $now->copy()->startOfQuarter()->utc();
-                $this->endDate = $now->copy()->endOfDay()->utc();
-                $this->prevStartDate = $now->copy()->subQuarter()->startOfQuarter()->utc();
-                $this->prevEndDate = $now->copy()->subQuarter()->endOfQuarter()->utc();
+                $this->startDate = $now->copy()->startOfQuarter()->setTimezone(config('app.timezone'));
+                $this->endDate = $now->copy()->endOfDay()->setTimezone(config('app.timezone'));
+                $this->prevStartDate = $now->copy()->subQuarter()->startOfQuarter()->setTimezone(config('app.timezone'));
+                $this->prevEndDate = $now->copy()->subQuarter()->endOfQuarter()->setTimezone(config('app.timezone'));
                 break;
 
             case 'this_year':
-                $this->startDate = $now->copy()->startOfYear()->utc();
-                $this->endDate = $now->copy()->endOfDay()->utc();
-                $this->prevStartDate = $now->copy()->subYear()->startOfYear()->utc();
-                $this->prevEndDate = $now->copy()->subYear()->endOfYear()->utc();
+                $this->startDate = $now->copy()->startOfYear()->setTimezone(config('app.timezone'));
+                $this->endDate = $now->copy()->endOfDay()->setTimezone(config('app.timezone'));
+                $this->prevStartDate = $now->copy()->subYear()->startOfYear()->setTimezone(config('app.timezone'));
+                $this->prevEndDate = $now->copy()->subYear()->endOfYear()->setTimezone(config('app.timezone'));
                 break;
 
             case 'custom':
                 $start = $customStart ? Carbon::parse($customStart, $timezone)->startOfDay() : $now->copy()->subDays(29)->startOfDay();
                 $end = $customEnd ? Carbon::parse($customEnd, $timezone)->endOfDay() : $now->copy()->endOfDay();
                 $diffDays = max(1, $start->diffInDays($end) + 1);
-                $this->startDate = $start->copy()->utc();
-                $this->endDate = $end->copy()->utc();
-                $this->prevStartDate = $start->copy()->subDays($diffDays)->utc();
-                $this->prevEndDate = $start->copy()->subDay()->endOfDay()->utc();
+                $this->startDate = $start->copy()->setTimezone(config('app.timezone'));
+                $this->endDate = $end->copy()->setTimezone(config('app.timezone'));
+                $this->prevStartDate = $start->copy()->subDays($diffDays)->setTimezone(config('app.timezone'));
+                $this->prevEndDate = $start->copy()->subDay()->endOfDay()->setTimezone(config('app.timezone'));
                 break;
 
                 // All time has no lower bound and no meaningful "previous
@@ -156,7 +156,7 @@ class MarketingAnalyticsFilter
                 // "all time" actually mean every record, not a stand-in range.
             case 'all_time':
                 $this->startDate = null;
-                $this->endDate = $now->copy()->endOfDay()->utc();
+                $this->endDate = $now->copy()->endOfDay()->setTimezone(config('app.timezone'));
                 $this->prevStartDate = null;
                 $this->prevEndDate = null;
                 break;
@@ -164,10 +164,10 @@ class MarketingAnalyticsFilter
             case 'last_30_days':
             default:
                 $this->period = 'last_30_days';
-                $this->startDate = $now->copy()->subDays(29)->startOfDay()->utc();
-                $this->endDate = $now->copy()->endOfDay()->utc();
-                $this->prevStartDate = $now->copy()->subDays(59)->startOfDay()->utc();
-                $this->prevEndDate = $now->copy()->subDays(30)->endOfDay()->utc();
+                $this->startDate = $now->copy()->subDays(29)->startOfDay()->setTimezone(config('app.timezone'));
+                $this->endDate = $now->copy()->endOfDay()->setTimezone(config('app.timezone'));
+                $this->prevStartDate = $now->copy()->subDays(59)->startOfDay()->setTimezone(config('app.timezone'));
+                $this->prevEndDate = $now->copy()->subDays(30)->endOfDay()->setTimezone(config('app.timezone'));
                 break;
         }
     }

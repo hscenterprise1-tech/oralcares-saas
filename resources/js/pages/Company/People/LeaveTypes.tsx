@@ -33,6 +33,7 @@ interface TypeRow {
   name: string;
   description: string | null;
   is_paid: boolean;
+  days_per_year: number | null;
   requires_approval: boolean;
   allows_half_day: boolean;
   is_active: boolean;
@@ -53,6 +54,7 @@ const BLANK = {
   name: '',
   description: '',
   is_paid: '1',
+  days_per_year: '',
   requires_approval: '1',
   allows_half_day: '1',
   is_active: '1',
@@ -73,6 +75,7 @@ export default function LeaveTypes({ types, can }: Props) {
       name: type.name,
       description: type.description ?? '',
       is_paid: type.is_paid ? '1' : '0',
+      days_per_year: type.days_per_year === null ? '' : String(type.days_per_year),
       requires_approval: type.requires_approval ? '1' : '0',
       allows_half_day: type.allows_half_day ? '1' : '0',
       is_active: type.is_active ? '1' : '0',
@@ -88,6 +91,7 @@ export default function LeaveTypes({ types, can }: Props) {
       name: form.name,
       description: form.description || null,
       is_paid: form.is_paid === '1',
+      days_per_year: form.days_per_year === '' ? null : Number(form.days_per_year),
       requires_approval: form.requires_approval === '1',
       allows_half_day: form.allows_half_day === '1',
       is_active: form.is_active === '1',
@@ -135,7 +139,14 @@ export default function LeaveTypes({ types, can }: Props) {
           kind="empty"
           icon={Tags}
           title="No leave types defined"
-          description="Nothing is seeded on purpose — what leave this company offers is yours to decide. Leave cannot be requested until at least one exists."
+          description="Leave cannot be requested until at least one exists. Start with Casual 12, Sick 12 and Earned 15 days a year, and change them to match your policy."
+          action={
+            can.manage ? (
+              <CrmButton tone="primary" onClick={() => router.post('/company/people/leave-types/usual', {}, { preserveScroll: true })}>
+                Add the usual three
+              </CrmButton>
+            ) : undefined
+          }
         />
       ) : (
         <div className="space-y-2">
@@ -159,6 +170,7 @@ export default function LeaveTypes({ types, can }: Props) {
               </span>
 
               <span className="flex flex-wrap gap-1.5">
+                {type.days_per_year !== null && type.days_per_year > 0 && <CrmStatusPill tone="info">{type.days_per_year} days a year</CrmStatusPill>}
                 <CrmStatusPill tone={type.is_paid ? 'good' : 'neutral'}>{type.is_paid ? 'Paid' : 'Unpaid'}</CrmStatusPill>
                 {type.allows_half_day && <CrmStatusPill tone="info">Half days</CrmStatusPill>}
                 {type.requires_approval && <CrmStatusPill tone="warn">Needs approval</CrmStatusPill>}
@@ -202,6 +214,10 @@ export default function LeaveTypes({ types, can }: Props) {
               <CrmInput required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
             </CrmFormField>
           </div>
+
+          <CrmFormField label="Days a year" hint="Granted to everyone automatically. Leave empty to grant by hand. Changing it does not alter days already granted this year.">
+            <CrmInput type="number" min={0} step={0.5} value={form.days_per_year} onChange={(e) => setForm({ ...form, days_per_year: e.target.value })} />
+          </CrmFormField>
 
           <CrmFormField label="Description">
             <CrmInput value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />

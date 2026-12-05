@@ -38,8 +38,11 @@ export const accountHref = (id: number, tab?: string) =>
 
 export const customersHref = (view: string) => `/company/customer-success/customers?view=${view}`;
 
-/** Compact money for a figure on a card; an unrecorded value is said so, never shown as zero. */
-export const money = (value: number | null | undefined) => (value === null || value === undefined ? 'Not recorded' : inr(value, { compact: true }));
+/**
+ * Money for a figure on a card, shortened only from a lakh up: below that,
+ * ₹1,500 shortened reads as ₹2K. An unrecorded value is said so, never zero.
+ */
+export const money = (value: number | null | undefined) => (value === null || value === undefined ? 'Not recorded' : inr(value, { compact: value >= 100000 }));
 
 /* One customer's price is shown exactly: rounding ₹2,500 to ₹3K reads as a different price. */
 export const monthly = (value: number | null | undefined) => (value === null || value === undefined ? 'Value not recorded' : `${inr(value)} a month`);

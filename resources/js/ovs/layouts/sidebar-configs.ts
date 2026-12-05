@@ -34,6 +34,8 @@ import {
   ScrollText,
   Lock,
   UserPlus,
+  UserRound,
+  Laptop,
   LucideIcon,
 } from 'lucide-react';
 import { InstagramIcon } from '@/components/icons/InstagramIcon';
@@ -331,6 +333,8 @@ export const COMPANY_MODULES: CompanyPillar[] = [
       { id: 'fin-revenue',      label: 'Revenue',             href: '/company/finance/revenue',                icon: TrendingUp,      permission: 'view-revenue',       hue: '#2FA96B', hint: 'MRR, ARR and growth',              keywords: 'mrr arr growth' },
       { id: 'fin-invoices',     label: 'Invoices',            href: '/company/finance/invoices',               icon: FileText,        permission: 'view-invoices',      hue: '#7C6FE0', hint: 'What has been billed',             keywords: 'bill billing' },
       { id: 'fin-payments',     label: 'Payments',            href: '/company/finance/payments',               icon: DollarSign,      permission: 'view-payments',      hue: '#C25A8A', hint: 'To collect, and what came in',     keywords: 'collection settlement received due pending record' },
+      { id: 'fin-vendors',      label: 'Vendors & Bills',     href: '/company/finance/vendors',                icon: Building2,       permission: 'view-expenses',      hue: '#3E93A3', hint: 'Suppliers and repeating bills',    keywords: 'vendor supplier recurring rent subscription' },
+      { id: 'fin-gst',          label: 'GST Report',          href: '/company/finance/gst',                    icon: FileSpreadsheet, permission: 'view-invoices',      hue: '#7C6FE0', hint: 'A month of tax figures',           keywords: 'tax gst return cgst sgst igst export' },
       { id: 'fin-expenses',     label: 'Expenses',            href: '/company/finance/expenses',               icon: Receipt,         permission: 'view-expenses',      hue: '#F59245', hint: 'What has gone out',                keywords: 'cost spend' },
     ],
   },
@@ -350,6 +354,11 @@ export const COMPANY_MODULES: CompanyPillar[] = [
      * query through `PeopleScope::restrict()`.
      */
     items: [
+      /* No permission: everybody has their own page, narrowed on the server to their own record. */
+      { id: 'people-me',         label: 'My Space',      href: '/company/me',                icon: UserRound,                                   hue: '#2FA96B', hint: 'Your day, leave, pay, claims and papers', keywords: 'self service payslip claim reimbursement my profile' },
+      /* No permission: everybody sees their own work and goals, narrowed on the server. */
+      { id: 'people-tasks',      label: 'Tasks',         href: '/company/work',              icon: CheckSquare,                                 hue: '#F59245', hint: 'Internal work, yours and given',  keywords: 'todo task assign work' },
+      { id: 'people-performance', label: 'Performance',  href: '/company/performance',       icon: Target,                                      hue: '#7C6FE0', hint: 'Goals and reviews',               keywords: 'appraisal review goal rating', rail: false },
       { id: 'people-employees',  label: 'Employees',     href: '/company/people/employees',  icon: Users,         permission: 'view-employees',  hue: '#2F6BE4', hint: 'The people who work here',        keywords: 'staff headcount directory' },
       { id: 'people-structure',  label: 'Org Structure', href: '/company/people/structure',  icon: Building2,     permission: 'employees.view',  hue: '#7C6FE0', hint: 'Departments and reporting lines', keywords: 'department team hierarchy' },
       /*
@@ -358,9 +367,12 @@ export const COMPANY_MODULES: CompanyPillar[] = [
        * `PeopleScope::restrict()`, and a menu stricter than the server it fronts
        * hides the page from exactly the people it exists to serve.
        */
-      { id: 'people-attendance', label: 'Attendance',    href: '/company/people/attendance', icon: Clock,         hue: '#3E93A3', hint: 'Who is in today',                keywords: 'present absent shift clock my attendance' },
-      { id: 'people-leave',      label: 'Leave',         href: '/company/people/leave',      icon: CalendarCheck, hue: '#2AA79B', hint: 'Requests, balances and types',   keywords: 'holiday absence pto my leave', also: ['/company/people/leave-types', '/company/people/working-calendar'] },
+      { id: 'people-attendance', label: 'Attendance',    href: '/company/people/attendance', icon: Clock,         hue: '#3E93A3', hint: 'Who is in today',                keywords: 'present absent shift clock my attendance holiday weekly off', also: ['/company/people/working-calendar'] },
+      { id: 'people-leave',      label: 'Leave',         href: '/company/people/leave',      icon: CalendarCheck, hue: '#2AA79B', hint: 'Requests, balances and types',   keywords: 'holiday absence pto my leave', also: ['/company/people/leave-types'] },
       { id: 'people-payroll',    label: 'Payroll',       href: '/company/people/payroll',    icon: Wallet,        permission: 'view-payroll',    hue: '#E0894A', hint: 'Periods, entries and payslips',  keywords: 'salary pay period payslip' },
+      { id: 'people-hiring',     label: 'Hiring',        href: '/company/people/hiring',     icon: UserPlus,      permission: 'manage-employees', hue: '#F59245', hint: 'Open positions and candidates', keywords: 'recruitment job candidate interview offer' },
+      { id: 'people-assets',     label: 'Assets',        href: '/company/people/assets',     icon: Laptop,        permission: 'view-employees',   hue: '#7C6FE0', hint: 'Company equipment and who has it', keywords: 'laptop phone sim device inventory', rail: false },
+      { id: 'people-notices',    label: 'Announcements', href: '/company/people/announcements', icon: Megaphone,                               hue: '#C25A8A', hint: 'Notices to the whole company', keywords: 'notice board news policy' },
       { id: 'people-incentives', label: 'Incentives',    href: '/company/people/incentives', icon: Award,         permission: 'view-incentives', hue: '#C25A8A', hint: 'Commission and bonuses',         keywords: 'commission bonus reward' },
     ],
   },
@@ -382,7 +394,6 @@ export const COMPANY_MODULES: CompanyPillar[] = [
        * `activities` with `company_employee_activities`.
        */
       { id: 'admin-audit',       label: 'Audit',                  href: '/company/audit',                      icon: ScrollText,  permission: 'view-audit-logs',    hue: '#7C6FE0', hint: 'Who did what, across the platform',   keywords: 'history activity trail log' },
-      { id: 'admin-workflows',   label: 'Workflows',              href: '/company/workflows',                  icon: Workflow,    permission: 'view-platform',      hue: '#3E93A3', hint: 'The platform automation engine',      keywords: 'rule transition engine' },
       /*
        * Integrations is read-only — its controller "reports whether what was
        * connected is still working" — so it is oversight, not configuration.
@@ -460,7 +471,7 @@ export const COMPANY_WORKSPACES: CompanyWorkspace[] = [
   },
   {
     id: 'finance',
-    rail: ['fin-overview', 'fin-revenue', 'fin-invoices', 'fin-payments', 'fin-expenses'],
+    rail: ['fin-overview', 'fin-revenue', 'fin-invoices', 'fin-payments', 'fin-vendors', 'fin-gst', 'fin-expenses'],
     create: [
       { id: 'fin-new-expense', label: 'Expense', href: '/company/finance/expenses?create=1', icon: Receipt, permission: 'manage-expenses' },
     ],
@@ -468,7 +479,7 @@ export const COMPANY_WORKSPACES: CompanyWorkspace[] = [
   },
   {
     id: 'people',
-    rail: ['people-employees', 'people-structure', 'people-attendance', 'people-leave', 'people-payroll', 'people-incentives'],
+    rail: ['people-me', 'people-tasks', 'people-employees', 'people-attendance', 'people-leave', 'people-payroll', 'people-hiring', 'people-notices'],
     create: [
       { id: 'people-new-employee', label: 'Employee', href: '/company/people/employees/create', icon: UserPlus, permission: 'manage-employees' },
     ],
@@ -481,7 +492,7 @@ export const COMPANY_WORKSPACES: CompanyWorkspace[] = [
   },
   {
     id: 'administration',
-    rail: ['admin-roles', 'admin-security', 'admin-audit', 'admin-workflows', 'admin-integrations', 'admin-packages', 'ops-notifications', 'ops-reports'],
+    rail: ['admin-roles', 'admin-security', 'admin-audit', 'admin-integrations', 'admin-packages', 'ops-notifications', 'ops-reports'],
     create: [
       { id: 'admin-new-package', label: 'Package', href: '/company/admin/packages?create=1', icon: Briefcase, permission: 'manage-packages' },
     ],

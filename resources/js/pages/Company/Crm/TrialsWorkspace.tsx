@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { AlertTriangle, ArrowUpRight, CalendarPlus, Search, Trophy, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CalendarPlus, Clock, HeartPulse, Search, Trophy, XCircle, Zap } from 'lucide-react';
 import {
   CrmShell,
   CrmPageHead,
+  CrmPageStat,
   CrmCard,
   CrmStatusPill,
   CrmButton,
@@ -71,52 +72,28 @@ export default function TrialsWorkspace({ rows = [], counts, health, filters, lo
   return (
     <CrmShell title="Trials">
       <div className="pb-16">
+        {/*
+          * Who is actually using it, and who is about to run out. Only live
+          * trials are counted, so a completed one is never reported as at risk.
+          */}
         <CrmPageHead
           eyebrow="CRM"
           title="Trials"
+          stats={
+            <>
+              <CrmPageStat icon={Zap} value={health.active} caption={health.unmeasured > 0 ? `Active trials · ${health.unmeasured} not measured` : 'Active trials'} />
+              <CrmPageStat icon={HeartPulse} value={health.healthy} caption="Healthy · 3+ prescriptions" hue={TONE_HUE.good} />
+              <CrmPageStat icon={AlertTriangle} value={health.at_risk} caption="At risk · no sign-in 48h+" hue={TONE_HUE.bad} />
+              <CrmPageStat icon={Clock} value={health.expiring_48h} caption="Ending within 48 hours" hue={TONE_HUE.warn} />
+            </>
+          }
         />
-
-        {/*
-          * Engagement first, lifecycle second.
-          *
-          * These four answer "who is actually using it, and who is about to
-          * run out" — the questions a renewal conversation turns on. The phase
-          * tallies below answer "where is everything", which matters less at
-          * eight in the morning. Only live trials are counted, so a completed
-          * one is never reported as at risk.
-          */}
-        <div className="mb-2.5 mt-4 grid auto-rows-fr grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-          <HealthCard
-            label="Active trials"
-            value={health.active}
-            tone="neutral"
-            hint={health.unmeasured > 0 ? `${health.unmeasured} not measured yet` : undefined}
-          />
-          <HealthCard
-            label="Healthy"
-            value={health.healthy}
-            tone="good"
-            hint="3+ prescriptions printed"
-          />
-          <HealthCard
-            label="At risk"
-            value={health.at_risk}
-            tone="bad"
-            hint="No sign-in for 48h+"
-          />
-          <HealthCard
-            label="Expiring in 48h"
-            value={health.expiring_48h}
-            tone="warn"
-            hint="Access ends within two days"
-          />
-        </div>
 
         {/*
           * Counts, not a dashboard. Four numbers a rep actually acts on, with
           * the two that mean "somebody is about to lose access" first.
           */}
-        <div className="mb-4 grid auto-rows-fr grid-cols-3 gap-2.5 md:grid-cols-6">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <Tally label="In grace" value={counts.grace} tone="bad" />
           <Tally label="Ending soon" value={counts.endingSoon} tone="warn" />
           <Tally label="Setup failed" value={counts.failed} tone="bad" />
@@ -130,7 +107,7 @@ export default function TrialsWorkspace({ rows = [], counts, health, filters, lo
           <Tally label="Closed" value={counts.closed} tone="neutral" />
         </div>
 
-        <div className="mb-5">
+        <div className="mb-4">
           <label className="sr-only" htmlFor="trial-search">Search trials</label>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ovs-crm-text-secondary" aria-hidden="true" />
@@ -213,10 +190,10 @@ function Tally({ label, value, tone }: { label: string; value: number; tone: str
   const hue = value > 0 ? TONE_HUE[tone] : '#8A93AA';
 
   return (
-    <div className="flex min-w-0 flex-col items-center justify-center rounded-[20px] px-1.5 py-3 text-center" style={washStyle(hue, value > 0 ? 18 : 9)}>
-      <p className="text-[30px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">{value}</p>
-      <p className="mt-1.5 text-[11.5px] font-semibold leading-[14px]" style={{ color: inkOf(hue) }}>{label}</p>
-    </div>
+    <p className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold" style={washStyle(hue, value > 0 ? 18 : 9)}>
+      <span className="text-[14px] tabular-nums text-ovs-crm-text-primary">{value}</span>
+      <span style={{ color: inkOf(hue) }}>{label}</span>
+    </p>
   );
 }
 
@@ -381,42 +358,6 @@ function ConvertAction({ row }: { row: TrialRow }) {
       Convert
       <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
     </CrmButton>
-  );
-}
-
-/**
- * One headline figure, with the rule that produced it written underneath.
- *
- * The hint is not decoration. "Healthy: 2" invites the reader to invent a
- * definition; "3+ prescriptions printed" tells them the one the service used,
- * so nobody has to guess whether logins counted.
- */
-function HealthCard({
-  label,
-  value,
-  tone,
-  hint,
-}: {
-  label: string;
-  value: number;
-  tone: 'good' | 'warn' | 'bad' | 'neutral';
-  hint?: string;
-}) {
-  const accent: Record<string, string> = {
-    good: 'text-ovs-crm-accent-green-text',
-    warn: 'text-ovs-crm-accent-yellow-text',
-    bad: 'text-ovs-crm-accent-coral-text',
-    neutral: 'text-ovs-crm-text-primary',
-  };
-
-  const hue = TONE_HUE[tone];
-
-  return (
-    <div className="flex min-w-0 flex-col rounded-[22px] p-4" style={washStyle(hue, 17)}>
-      <p className="text-[11px] font-bold uppercase tracking-[0.07em]" style={{ color: inkOf(hue) }}>{label}</p>
-      <p className={`mt-2 text-[40px] font-light leading-none tracking-[-0.05em] tabular-nums ${accent[tone]}`}>{value}</p>
-      {hint && <p className="mt-1.5 text-[11.5px] leading-[15px] text-ovs-crm-text-secondary">{hint}</p>}
-    </div>
   );
 }
 

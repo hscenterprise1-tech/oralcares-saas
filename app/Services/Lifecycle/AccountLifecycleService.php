@@ -52,11 +52,18 @@ class AccountLifecycleService
         protected UpsellEstimator $upsell,
     ) {}
 
-    /** How close a subscription is to its end date, in days. Null when open-ended. */
+    /**
+     * The days left as the customer was told them. Null when open-ended.
+     *
+     * A trial's `ends_at` is the end of its grace period, so a trial counts to
+     * its trial end date instead.
+     */
     public function daysToExpiry(CompanySubscription $subscription): ?int
     {
-        return $subscription->ends_at
-            ? (int) now()->startOfDay()->diffInDays($subscription->ends_at->copy()->startOfDay(), false)
+        $until = $subscription->trial_ends_at ?? $subscription->ends_at;
+
+        return $until
+            ? (int) now()->startOfDay()->diffInDays($until->copy()->startOfDay(), false)
             : null;
     }
 
@@ -139,9 +146,14 @@ class AccountLifecycleService
     public function applySubscriptionWindow(Builder $query, string $window): Builder
     {
         return match ($window) {
-            'active' => $query->where('status', SubscriptionStatus::Active->value),
+            /* "Active" is paid for; a running trial is counted on its own. */
+            'active', 'trial' => $query->where('status', SubscriptionStatus::Active->value)
+                ->when($window === 'active', fn (Builder $q) => $q->whereNull('trial_ends_at'), fn (Builder $q) => $q->whereNotNull('trial_ends_at'))
+                ->where(fn (Builder $running) => $running->whereNull('ends_at')->orWhere('ends_at', '>=', now())),
             'expiring_30', 'expiring_60', 'expiring_90' => $query
                 ->where('status', SubscriptionStatus::Active->value)
+                /* A trial is decided in CRM: it is not a contract to renew. */
+                ->whereNull('trial_ends_at')
                 ->whereBetween('ends_at', [now(), now()->addDays((int) substr($window, -2))]),
             'expired', 'lapsed' => $query->where(fn (Builder $lapsed) => $lapsed
                 ->where('status', SubscriptionStatus::Expired->value)
@@ -180,23 +192,22 @@ class AccountLifecycleService
         $metrics = (clone $activeBase)
             ->selectRaw("
                 COUNT(*) as total_active,
-                SUM(CASE WHEN mrr IS NOT NULL THEN mrr ELSE 0 END) as total_mrr,
-                SUM(CASE WHEN mrr IS NOT NULL THEN 1 ELSE 0 END) as recorded_count,
-                SUM(CASE WHEN ends_at >= '{$now}' AND ends_at <= '{$in30}' THEN 1 ELSE 0 END) as exp_30,
-                SUM(CASE WHEN ends_at >= '{$now}' AND ends_at <= '{$in60}' THEN 1 ELSE 0 END) as exp_60,
-                SUM(CASE WHEN ends_at >= '{$now}' AND ends_at <= '{$in90}' THEN 1 ELSE 0 END) as exp_90
+                SUM(CASE WHEN trial_ends_at IS NULL AND mrr IS NOT NULL THEN mrr ELSE 0 END) as total_mrr,
+                SUM(CASE WHEN mrr IS NULL AND trial_ends_at IS NULL AND (ends_at IS NULL OR ends_at >= '{$now}') THEN 1 ELSE 0 END) as unrecorded_count,
+                SUM(CASE WHEN trial_ends_at IS NULL AND ends_at >= '{$now}' AND ends_at <= '{$in30}' THEN 1 ELSE 0 END) as exp_30,
+                SUM(CASE WHEN trial_ends_at IS NULL AND ends_at >= '{$now}' AND ends_at <= '{$in60}' THEN 1 ELSE 0 END) as exp_60,
+                SUM(CASE WHEN trial_ends_at IS NULL AND ends_at >= '{$now}' AND ends_at <= '{$in90}' THEN 1 ELSE 0 END) as exp_90
             ")
             ->first();
 
-        $totalActive = (int) ($metrics->total_active ?? 0);
-        $recordedCount = (int) ($metrics->recorded_count ?? 0);
         $scopedMrr = (float) ($metrics->total_mrr ?? 0);
-        $unrecorded = $totalActive - $recordedCount;
+        $unrecorded = (int) ($metrics->unrecorded_count ?? 0);
 
         return [
             'total' => (int) $byStatus->sum(),
             'by_status' => $byStatus,
-            'active' => (int) ($byStatus[SubscriptionStatus::Active->value] ?? $totalActive),
+            'active' => $this->applySubscriptionWindow(clone $base, 'active')->count(),
+            'trial' => $this->applySubscriptionWindow(clone $base, 'trial')->count(),
             'expiring_30' => (int) ($metrics->exp_30 ?? 0),
             'expiring_60' => (int) ($metrics->exp_60 ?? 0),
             'expiring_90' => (int) ($metrics->exp_90 ?? 0),
@@ -677,7 +688,7 @@ class AccountLifecycleService
 
                 $nearSeatLimit = $seat !== null && $seat >= 90;
                 $overSeatLimit = $purchasedSeats > 0 && $usedSeats > $purchasedSeats;
-                $nearBranchLimit = $branch !== null && $branch >= 90;
+                $nearBranchLimit = $purchasedBranches > 1 && $branch !== null && $branch >= 90;
                 $overBranchLimit = $purchasedBranches > 0 && $activeBranches > $purchasedBranches;
 
                 /*
@@ -687,7 +698,7 @@ class AccountLifecycleService
                  * clinic with its one branch in the "Over capacity" count.
                  */
                 $overCapacity = $overSeatLimit || $overBranchLimit || ($seat !== null && $seat > 100) || ($branch !== null && $branch > 100);
-                $nearCapacity = ! $overCapacity && (($seat !== null && $seat >= 80) || ($branch !== null && $branch >= 80));
+                $nearCapacity = ! $overCapacity && (($seat !== null && $seat >= 80) || ($purchasedBranches > 1 && $branch !== null && $branch >= 80));
 
                 return [
                     'organization_id' => $organization->id,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
 import {
+  CrmActionBar,
   CrmModal,
   CrmButton,
   CrmFormField,
@@ -95,12 +96,12 @@ export function TrialLostModal({
           open follow-ups. The customer&rsquo;s data is left intact.
         </p>
 
-        <div className="flex justify-end gap-2">
+        <CrmActionBar inPopup>
           <CrmButton type="button" tone="ghost" onClick={close}>Cancel</CrmButton>
           <CrmButton type="submit" tone="danger" disabled={processing || !data.lost_reason}>
             {processing ? 'Recording…' : 'Mark lost'}
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

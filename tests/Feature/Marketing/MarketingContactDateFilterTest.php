@@ -36,7 +36,7 @@ function contactAddedAt(User $user, string $name, string $utc): MarketingContact
         'marketing_status' => 'active',
     ]);
 
-    $contact->forceFill(['created_at' => Carbon::parse($utc, 'UTC')])->saveQuietly();
+    $contact->forceFill(['created_at' => Carbon::parse($utc, 'UTC')->setTimezone(config('app.timezone'))])->saveQuietly();
 
     return $contact->fresh();
 }

@@ -136,8 +136,12 @@ export default function SubscriptionDetail({ subscription: sub, can }: Props) {
             <CrmPageStat icon={Users} value={`${ent?.used_seats ?? 0} / ${ent?.purchased_seats ?? 0}`} caption="Seats" />
             <CrmPageStat
               icon={CalendarClock}
-              value={sub.days_to_expiry === null ? 'Open-ended' : `${sub.days_to_expiry}d`}
-              caption="To expiry"
+              value={sub.days_to_expiry === null ? 'Open-ended' : `${Math.abs(sub.days_to_expiry)} day${Math.abs(sub.days_to_expiry) === 1 ? '' : 's'}`}
+              caption={
+                sub.days_to_expiry !== null && sub.days_to_expiry < 0
+                  ? (sub.trial_ends_at ? 'Since the trial ended' : 'Ended ago')
+                  : (sub.trial_ends_at ? 'Left in the trial' : 'To expiry')
+              }
             />
           </>
         }

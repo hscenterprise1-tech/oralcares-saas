@@ -170,3 +170,11 @@ it('serves the expanded report and its export behind the reports permission', fu
     $this->actingAs($reader)->get('/company/reports/export')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
     $this->actingAs($outsider)->get(route('company.reports.index'))->assertForbidden();
 });
+
+it('never counts a trial that had no demo towards demo to trial', function () {
+    $shown = Lead::factory()->create();
+    Demo::factory()->create(['lead_id' => $shown->id, 'scheduled_at' => now(), 'status' => 'completed']);
+    Trial::factory()->count(2)->create(['start_date' => now()]);
+
+    expect(reportFor()['conversion']['demo_to_trial_pct'])->toBe(0.0);
+});

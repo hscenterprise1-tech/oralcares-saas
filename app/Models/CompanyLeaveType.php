@@ -22,7 +22,7 @@ class CompanyLeaveType extends Model
     protected $table = 'company_leave_types';
 
     protected $fillable = [
-        'code', 'name', 'description', 'is_paid', 'requires_approval',
+        'code', 'name', 'description', 'is_paid', 'days_per_year', 'requires_approval',
         'allows_half_day', 'is_active', 'sort_order', 'colour', 'created_by',
     ];
 
@@ -30,6 +30,7 @@ class CompanyLeaveType extends Model
     {
         return [
             'is_paid' => 'boolean',
+            'days_per_year' => 'float',
             'requires_approval' => 'boolean',
             'allows_half_day' => 'boolean',
             'is_active' => 'boolean',

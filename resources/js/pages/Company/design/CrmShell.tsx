@@ -1,6 +1,6 @@
 import React from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Search, Plus, Bell, Menu, X, Settings, ChevronDown, UserRound, LogOut } from 'lucide-react';
+import { Search, Plus, Bell, Menu, X, Settings, ChevronDown, UserRound, LogOut, Clock } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { mayPrefetch } from './mayPrefetch';
@@ -90,6 +90,7 @@ interface ShellPageProps {
     is_manager?: boolean;
   };
   auth?: { user?: { name?: string; email?: string; role?: string; roles?: string[]; permissions?: string[] } };
+  myDay?: { open: boolean } | null;
   [key: string]: unknown;
 }
 
@@ -227,6 +228,16 @@ export function CompanyShell({
 
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  /* Asked only when the menu opens, so no other page pays for it. */
+  React.useEffect(() => {
+    if (accountOpen) router.reload({ only: ['myDay'] });
+  }, [accountOpen]);
+
+  const checkOut = () => {
+    setAccountOpen(false);
+    router.post('/company/people/attendance/clock', { action: 'out' }, { preserveScroll: true });
+  };
 
   const signOut = () => {
     setAccountOpen(false);
@@ -434,6 +445,19 @@ export function CompanyShell({
                     </Link>
                   ))}
                   <div className="my-1 h-px bg-ovs-crm-border-soft" aria-hidden="true" />
+                  {props.myDay?.open && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={checkOut}
+                      className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[13px] font-semibold text-ovs-crm-text-primary transition-colors hover:bg-ovs-crm-surface-inset"
+                    >
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ovs-crm-surface-inset">
+                        <Clock className="h-3.5 w-3.5 text-ovs-crm-text-secondary" aria-hidden="true" />
+                      </span>
+                      Check out for today
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"

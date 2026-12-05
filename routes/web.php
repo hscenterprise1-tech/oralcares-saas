@@ -67,12 +67,12 @@ use App\Http\Controllers\Clinic\WhatsAppController;
 use App\Http\Controllers\Company\Admin\AddonController;
 use App\Http\Controllers\Company\Admin\PackageController;
 use App\Http\Controllers\Company\Administration\SettingsController as CompanyAdministrationSettingsController;
-use App\Http\Controllers\Company\Crm\CrmSettingsController;
 use App\Http\Controllers\Company\Calendar\CalendarController;
 use App\Http\Controllers\Company\CompanyDashboardController;
 use App\Http\Controllers\Company\CompanySearchController;
 use App\Http\Controllers\Company\Crm\CrmDashboardController;
 use App\Http\Controllers\Company\Crm\CrmDocumentController;
+use App\Http\Controllers\Company\Crm\CrmSettingsController;
 use App\Http\Controllers\Company\Crm\CrmTaskController;
 use App\Http\Controllers\Company\Crm\DealContactController;
 use App\Http\Controllers\Company\Crm\DealController;
@@ -97,6 +97,8 @@ use App\Http\Controllers\Company\CustomerSuccess\SetupController as CustomerSucc
 use App\Http\Controllers\Company\CustomerSuccess\SubscriptionActionController;
 use App\Http\Controllers\Company\CustomerSuccess\SubscriptionOrderController;
 use App\Http\Controllers\Company\Finance\FinanceController;
+use App\Http\Controllers\Company\Finance\GstReportController;
+use App\Http\Controllers\Company\Finance\VendorController;
 use App\Http\Controllers\Company\Integrations\ClinicWhatsAppController;
 use App\Http\Controllers\Company\Integrations\IntegrationsController;
 use App\Http\Controllers\Company\Lifecycle\ProvisioningController;
@@ -124,16 +126,26 @@ use App\Http\Controllers\Company\Operations\AuditController;
 use App\Http\Controllers\Company\Operations\NotificationOpsController;
 use App\Http\Controllers\Company\Operations\ReportController;
 use App\Http\Controllers\Company\Operations\SupportController;
+use App\Http\Controllers\Company\Operations\SupportLibraryController;
+use App\Http\Controllers\Company\People\AnnouncementController;
+use App\Http\Controllers\Company\People\AssetController;
 use App\Http\Controllers\Company\People\AttendanceController;
+use App\Http\Controllers\Company\People\ChecklistController;
+use App\Http\Controllers\Company\People\CompensationComponentController;
 use App\Http\Controllers\Company\People\CompensationController;
 use App\Http\Controllers\Company\People\EmployeeController;
+use App\Http\Controllers\Company\People\EmployeeDocumentController;
+use App\Http\Controllers\Company\People\HiringController;
 use App\Http\Controllers\Company\People\IncentiveController;
 use App\Http\Controllers\Company\People\LeaveController;
 use App\Http\Controllers\Company\People\LeaveTypeController;
+use App\Http\Controllers\Company\People\MySpaceController;
 use App\Http\Controllers\Company\People\PayrollController;
+use App\Http\Controllers\Company\People\PerformanceController;
 use App\Http\Controllers\Company\People\RoleController;
 use App\Http\Controllers\Company\People\StructureController;
 use App\Http\Controllers\Company\People\WorkingCalendarController;
+use App\Http\Controllers\Company\People\WorkItemController;
 use App\Http\Controllers\Company\Security\SecurityController;
 use App\Http\Controllers\Company\Security\TwoFactorController;
 use App\Http\Controllers\Company\Workflow\WorkflowController;
@@ -145,6 +157,7 @@ use App\Http\Controllers\QuotationShareController;
 use App\Http\Controllers\Webhooks\ClinicWhatsAppWebhookController;
 use App\Http\Controllers\Webhooks\LeadCaptureController;
 use App\Http\Controllers\Webhooks\PaymentGatewayWebhookController;
+use App\Http\Middleware\RecordDailyCheckIn;
 use App\Http\Middleware\SendToOwnHome;
 use App\Models\OnboardingProgress;
 use App\Models\Organization;
@@ -270,7 +283,7 @@ $companyRoutes = function () {
         return Inertia::render('Auth/BrowserUnsupported');
     })->name('company.browser-unsupported');
 
-    Route::middleware(['company_portal'])->group(function () {
+    Route::middleware(['company_portal', RecordDailyCheckIn::class])->group(function () {
         Route::get('/dashboard', [CompanyDashboardController::class, 'index'])
             ->middleware([SendToOwnHome::class, 'can:view executive dashboard'])
             ->name('company.dashboard');
@@ -298,7 +311,62 @@ $companyRoutes = function () {
             Route::put('addons/{addon}', [AddonController::class, 'update'])->middleware('can:crm.packages.manage')->name('addons.update');
             Route::delete('addons/{addon}', [AddonController::class, 'destroy'])->middleware('can:crm.packages.manage')->name('addons.destroy');
         });
+        /*
+         * A person's own page. No `can:` gate: every query is narrowed to the
+         * signed-in person's employee record.
+         */
+        Route::prefix('me')->name('company.me.')->group(function () {
+            Route::get('/', [MySpaceController::class, 'index'])->name('index');
+            Route::post('/claims', [MySpaceController::class, 'storeClaim'])->middleware('throttle:20,1')->name('claims.store');
+            Route::post('/leave', [MySpaceController::class, 'storeLeave'])->middleware('throttle:20,1')->name('leave.store');
+            Route::post('/documents', [MySpaceController::class, 'storeDocument'])->middleware('throttle:20,1')->name('documents.store');
+            Route::get('/payslips/{entry}', [MySpaceController::class, 'payslip'])->name('payslips.show');
+            Route::get('/payslips/{entry}/pdf', [MySpaceController::class, 'payslipPdf'])->name('payslips.pdf');
+        });
+        Route::prefix('work')->name('company.work.')->group(function () {
+            Route::get('/', [WorkItemController::class, 'index'])->name('index');
+            Route::post('/', [WorkItemController::class, 'store'])->name('store');
+            Route::put('/{item}', [WorkItemController::class, 'update'])->name('update');
+            Route::post('/{item}/toggle', [WorkItemController::class, 'toggle'])->name('toggle');
+            Route::delete('/{item}', [WorkItemController::class, 'destroy'])->name('destroy');
+        });
+        Route::prefix('performance')->name('company.performance.')->group(function () {
+            Route::get('/', [PerformanceController::class, 'index'])->name('index');
+            Route::post('/goals', [PerformanceController::class, 'storeGoal'])->name('goals.store');
+            Route::put('/goals/{goal}', [PerformanceController::class, 'updateGoal'])->name('goals.update');
+            Route::post('/goals/{goal}/progress', [PerformanceController::class, 'progress'])->name('goals.progress');
+            Route::delete('/goals/{goal}', [PerformanceController::class, 'destroyGoal'])->name('goals.destroy');
+            Route::post('/reviews', [PerformanceController::class, 'storeReview'])->name('reviews.store');
+            Route::post('/reviews/{review}/share', [PerformanceController::class, 'shareReview'])->name('reviews.share');
+        });
+
+        Route::get('expense-receipts/{expense}', [MySpaceController::class, 'receipt'])->name('company.expense-receipts.show');
+
         Route::prefix('people')->name('company.people.')->group(function () {
+            Route::get('/announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
+            Route::post('/announcements', [AnnouncementController::class, 'store'])->name('announcements.store');
+            Route::put('/announcements/{announcement}', [AnnouncementController::class, 'update'])->name('announcements.update');
+            Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'destroy'])->name('announcements.destroy');
+
+            Route::get('/assets', [AssetController::class, 'index'])->middleware('can:view-employees')->name('assets.index');
+            Route::post('/assets', [AssetController::class, 'store'])->name('assets.store');
+            Route::put('/assets/{asset}', [AssetController::class, 'update'])->name('assets.update');
+            Route::post('/assets/{asset}/assign', [AssetController::class, 'assign'])->name('assets.assign');
+            Route::post('/assets/{asset}/status', [AssetController::class, 'status'])->name('assets.status');
+
+            Route::get('/hiring', [HiringController::class, 'index'])->name('hiring.index');
+            Route::post('/hiring', [HiringController::class, 'storeOpening'])->name('hiring.openings.store');
+            Route::post('/hiring/{opening}/status', [HiringController::class, 'openingStatus'])->name('hiring.openings.status');
+            Route::post('/hiring/{opening}/candidates', [HiringController::class, 'storeCandidate'])->name('hiring.candidates.store');
+            Route::put('/candidates/{candidate}', [HiringController::class, 'updateCandidate'])->name('hiring.candidates.update');
+
+            Route::post('/employees/{employee}/documents', [EmployeeDocumentController::class, 'store'])->name('employees.documents.store');
+            Route::get('/documents/{document}', [EmployeeDocumentController::class, 'download'])->name('documents.download');
+            Route::delete('/documents/{document}', [EmployeeDocumentController::class, 'destroy'])->name('documents.destroy');
+            Route::post('/employees/{employee}/checklist/start', [ChecklistController::class, 'start'])->name('employees.checklist.start');
+            Route::post('/employees/{employee}/checklist', [ChecklistController::class, 'store'])->name('employees.checklist.store');
+            Route::post('/checklist/{item}/toggle', [ChecklistController::class, 'toggle'])->name('checklist.toggle');
+
             Route::get('/employees', [EmployeeController::class, 'index'])
                 ->middleware('can:view-employees')
                 ->name('employees.index');
@@ -339,6 +407,9 @@ $companyRoutes = function () {
             Route::post('/payroll/{period}/calculate', [PayrollController::class, 'calculate'])->name('payroll.calculate');
             Route::post('/payroll/{period}/transition', [PayrollController::class, 'transition'])->name('payroll.transition');
             Route::get('/payroll/{period}/payslip/{entry}', [PayrollController::class, 'payslip'])->name('payroll.payslip');
+            Route::get('/payroll/{period}/payslip/{entry}/pdf', [PayrollController::class, 'payslipPdf'])->name('payroll.payslip.pdf');
+            Route::post('/salary-components', [CompensationComponentController::class, 'store'])->name('salary-components.store');
+            Route::patch('/salary-components/{component}', [CompensationComponentController::class, 'update'])->name('salary-components.update');
 
             /* Compensation belongs to the person, so it hangs off the employee. */
             Route::get('/employees/{employee}/compensation', [CompensationController::class, 'index'])->name('employees.compensation.index');
@@ -384,6 +455,7 @@ $companyRoutes = function () {
             Route::post('/leave-types', [LeaveTypeController::class, 'store'])
                 ->middleware('can:manage-leave')
                 ->name('leave-types.store');
+            Route::post('/leave-types/usual', [LeaveTypeController::class, 'storeUsual'])->name('leave-types.usual');
             Route::put('/leave-types/{leaveType}', [LeaveTypeController::class, 'update'])
                 ->middleware('can:manage-leave')
                 ->name('leave-types.update');
@@ -397,6 +469,9 @@ $companyRoutes = function () {
             Route::put('/working-calendar/pattern', [WorkingCalendarController::class, 'updatePattern'])
                 ->middleware('can:manage-attendance')
                 ->name('working-calendar.pattern.update');
+            Route::put('/working-calendar/office-hours', [WorkingCalendarController::class, 'updateOfficeHours'])
+                ->middleware('can:manage-attendance')
+                ->name('working-calendar.office-hours.update');
             Route::post('/working-calendar/holidays', [WorkingCalendarController::class, 'storeHoliday'])
                 ->middleware('can:manage-attendance')
                 ->name('working-calendar.holidays.store');
@@ -433,6 +508,15 @@ $companyRoutes = function () {
             Route::get('/', [FinanceController::class, 'overview'])
                 ->middleware('can:view-finance')
                 ->name('overview');
+            Route::get('/vendors', [VendorController::class, 'index'])->middleware('can:view-expenses')->name('vendors.index');
+            Route::post('/vendors', [VendorController::class, 'store'])->middleware('can:manage-expenses')->name('vendors.store');
+            Route::put('/vendors/{vendor}', [VendorController::class, 'update'])->middleware('can:manage-expenses')->name('vendors.update');
+            Route::post('/recurring', [VendorController::class, 'storeRecurring'])->middleware('can:manage-expenses')->name('recurring.store');
+            Route::put('/recurring/{recurring}', [VendorController::class, 'updateRecurring'])->middleware('can:manage-expenses')->name('recurring.update');
+            Route::post('/recurring/{recurring}/toggle', [VendorController::class, 'toggleRecurring'])->middleware('can:manage-expenses')->name('recurring.toggle');
+            Route::get('/gst', [GstReportController::class, 'index'])->middleware('can:view-invoices')->name('gst.index');
+            Route::get('/gst/export', [GstReportController::class, 'export'])->middleware('can:view-invoices')->name('gst.export');
+
             Route::get('/revenue', [FinanceController::class, 'revenue'])
                 ->middleware('can:view-revenue')
                 ->name('revenue.index');
@@ -645,6 +729,11 @@ $companyRoutes = function () {
             Route::post('/sla', [SupportController::class, 'updateSla'])
                 ->middleware('can:manage-support')
                 ->name('sla.update');
+            Route::get('/library', [SupportLibraryController::class, 'index'])->middleware('can:view-support')->name('library.index');
+            Route::post('/library', [SupportLibraryController::class, 'store'])->middleware('can:manage-support')->name('library.store');
+            Route::put('/library/{reply}', [SupportLibraryController::class, 'update'])->middleware('can:manage-support')->name('library.update');
+            Route::delete('/library/{reply}', [SupportLibraryController::class, 'destroy'])->middleware('can:manage-support')->name('library.destroy');
+
             Route::get('/{ticket}', [SupportController::class, 'show'])
                 ->middleware('can:view-support')
                 ->name('show');
@@ -1104,6 +1193,7 @@ $companyRoutes = function () {
              */
             Route::post('trials/{trial}/retry', [TrialController::class, 'retry'])->name('trials.retry');
             Route::post('trials/{trial}/resend-handover', [TrialController::class, 'resendHandover'])->name('trials.resend-handover');
+            Route::post('trials/{trial}/setup-link', [TrialController::class, 'setupLink'])->name('trials.setup-link');
             Route::post('trials/{trial}/cancel', [TrialController::class, 'cancel'])->name('trials.cancel');
             Route::post('trials/{trial}/checklist', [TrialController::class, 'checklist'])->name('trials.checklist');
             Route::post('trials/{trial}/extend', [TrialController::class, 'extend'])->name('trials.extend');

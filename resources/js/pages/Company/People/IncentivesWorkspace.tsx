@@ -47,6 +47,7 @@ interface Props {
   };
   filters: { search?: string; employee_id?: string };
   employees: Array<{ id: number; name: string; employee_code: string }>;
+  deals: Array<{ id: number; name: string }>;
   totals: { awarded: number; count: number };
   can: { manage: boolean };
 }
@@ -57,7 +58,7 @@ const money = (value: number) =>
 const day = (iso: string | null) =>
   iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
-export default function IncentivesWorkspace({ incentives, filters, employees, totals, can }: Props) {
+export default function IncentivesWorkspace({ incentives, filters, employees, deals, totals, can }: Props) {
   const [search, setSearch] = useState(filters.search ?? '');
   const [employeeId, setEmployeeId] = useState(filters.employee_id ?? '');
   const [form, setForm] = useState({ open: false, employeeId: '', description: '', amount: '', date: '', dealId: '' });
@@ -109,44 +110,47 @@ export default function IncentivesWorkspace({ incentives, filters, employees, to
         }
       />
 
-      <CrmCard className="crm-filters mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
-        <div className="min-w-[200px] flex-1">
-          <CrmFormField label="Search">
-            <CrmInput
-              type="search"
-              placeholder="Award or person"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  applyFilters({ search, employee_id: employeeId });
-                }
-              }}
-            />
-          </CrmFormField>
-        </div>
+      {/* Nothing to search until something has been awarded. */}
+      {totals.count > 0 && (
+        <CrmCard className="crm-filters mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
+          <div className="min-w-[200px] flex-1">
+            <CrmFormField label="Search">
+              <CrmInput
+                type="search"
+                placeholder="Award or person"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    applyFilters({ search, employee_id: employeeId });
+                  }
+                }}
+              />
+            </CrmFormField>
+          </div>
 
-        <div className="min-w-[180px]">
-          <CrmFormField label="Employee">
-            <CrmSelect
-              value={employeeId}
-              onChange={(e) => {
-                setEmployeeId(e.target.value);
-                applyFilters({ search, employee_id: e.target.value });
-              }}
-            >
-              <option value="">Everyone</option>
-              {employees.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employee.name}
-                </option>
-              ))}
-            </CrmSelect>
-          </CrmFormField>
-        </div>
+          <div className="min-w-[180px]">
+            <CrmFormField label="Employee">
+              <CrmSelect
+                value={employeeId}
+                onChange={(e) => {
+                  setEmployeeId(e.target.value);
+                  applyFilters({ search, employee_id: e.target.value });
+                }}
+              >
+                <option value="">Everyone</option>
+                {employees.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.name}
+                  </option>
+                ))}
+              </CrmSelect>
+            </CrmFormField>
+          </div>
 
-        <CrmButton onClick={() => applyFilters({ search, employee_id: employeeId })}>Apply</CrmButton>
-      </CrmCard>
+          <CrmButton onClick={() => applyFilters({ search, employee_id: employeeId })}>Apply</CrmButton>
+        </CrmCard>
+      )}
 
       {rows.length === 0 ? (
         <CrmDataState
@@ -228,8 +232,15 @@ export default function IncentivesWorkspace({ incentives, filters, employees, to
             </CrmFormField>
           </div>
 
-          <CrmFormField label="Related deal" hint="Optional. Only a deal you can already see will be accepted.">
-            <CrmInput type="number" min={1} value={form.dealId} onChange={(e) => setForm({ ...form, dealId: e.target.value })} />
+          <CrmFormField label="Related deal" hint="Optional.">
+            <CrmSelect value={form.dealId} onChange={(e) => setForm({ ...form, dealId: e.target.value })}>
+              <option value="">No deal</option>
+              {deals.map((deal) => (
+                <option key={deal.id} value={deal.id}>
+                  {deal.name}
+                </option>
+              ))}
+            </CrmSelect>
           </CrmFormField>
         </form>
       </CrmModal>

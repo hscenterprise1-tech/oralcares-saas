@@ -191,14 +191,13 @@ export default function IntegrationsWorkspace({
           <CrmCardIcon icon={ShieldAlert} hue={HUE.orange} />
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-semibold text-ovs-crm-text-primary">
-              Inbound webhooks are accepted without proving they came from Meta
+              Incoming WhatsApp messages are not being verified
             </p>
             <p className="mt-0.5 text-[12px] text-ovs-crm-text-secondary">
-              No app secret is configured, so the signature on each request is not checked. Set{' '}
-              <code className="rounded bg-ovs-crm-surface-inset px-1 py-0.5 text-[11px]">META_WHATSAPP_APP_SECRET</code>{' '}
-              to the value from the Meta app dashboard and every request that is not signed with it will be refused.
+              Anyone who finds the address could send a fake message. Ask whoever looks after the server to add the
+              Meta app secret (<code className="rounded bg-ovs-crm-surface-inset px-1 py-0.5 text-[11px]">META_WHATSAPP_APP_SECRET</code>).
               {inbound.unverified > 0 && (
-                <> {inbound.unverified} of the last {inbound.days} days of events arrived unchecked.</>
+                <> {inbound.unverified} messages in the last {inbound.days} days arrived unchecked.</>
               )}
             </p>
           </div>

@@ -110,7 +110,7 @@ export default function ImportBatchesIndex({ batches, workspaceCounts }: IndexPr
         active="batches"
         counts={workspaceCounts}
         stats={
-          <>
+          batches.total === 0 ? undefined : <>
             <CrmPageStat
               icon={FileSpreadsheet}
               value={batches.total}
@@ -154,6 +154,7 @@ export default function ImportBatchesIndex({ batches, workspaceCounts }: IndexPr
       >
         {visible.length === 0 ? (
           <CrmEmpty
+            compact
             icon={FileSpreadsheet}
             hue="#7C6FE0"
             title={needle ? 'No match' : 'Nothing imported yet'}

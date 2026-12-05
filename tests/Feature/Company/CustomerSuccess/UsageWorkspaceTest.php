@@ -576,8 +576,8 @@ test('scale benchmark with 1000 accounts is informational and bounded', function
         ->where('paginator.total', fn ($total) => $total >= 1000)
     );
 
-    // Query count remains bounded and low (e.g. <= 12 queries total)
-    expect($queries)->toBeLessThanOrEqual(12);
+    // Query count remains bounded and low (e.g. <= 13 queries total, one of them the daily check-in)
+    expect($queries)->toBeLessThanOrEqual(13);
 });
 
 test('empty state when no accounts match and account links structure', function () {
@@ -631,4 +631,29 @@ it('works out the expansion value from the package catalogue, and says nothing w
         ->and($estimator->annualUpsell($small, 50, 1))->toBe(78000.0)
         ->and($estimator->annualUpsell($mid, 150, 1))->toBeNull()
         ->and($estimator->annualUpsell(null, 6, 1))->toBeNull();
+});
+
+it('leaves out records nothing was sold to, and does not warn about one branch of one', function () {
+    $customer = Organization::factory()->create(['name' => 'Bought One Branch', 'role' => 'customer']);
+    projectSnapshot($customer->id, [
+        'has_subscription' => true,
+        'stage' => 'live',
+        'purchased_branches' => 1,
+        'active_branches' => 1,
+        'branch_utilization_pct' => 100,
+    ]);
+
+    $unsold = Organization::factory()->create(['name' => 'Never Sold', 'role' => 'customer']);
+    projectSnapshot($unsold->id, ['has_subscription' => false, 'stage' => 'not_provisioned']);
+
+    $this->actingAs($this->masterAdmin)
+        ->get(route('company.customer-success.usage.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('rows', 1)
+            ->where('rows.0.account', 'Bought One Branch')
+            ->where('rows.0.near_capacity', false)
+            ->where('summary.total_accounts', 1)
+            ->where('summary.near_capacity', 0)
+        );
 });

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { MarketingShell } from '../components/MarketingShell';
 import {
+  CrmActionBar,
   CrmPageHead,
   CrmCard,
   CrmSection,
@@ -24,7 +25,6 @@ import {
   ArrowDown,
   AlertCircle,
   Zap,
-  Save,
   MousePointerClick,
   ListChecks,
 } from 'lucide-react';
@@ -107,7 +107,7 @@ const STEP_ADD_OPTIONS: { type: string; label: string }[] = [
   { type: 'create_lead', label: 'Create CRM lead' },
   { type: 'handover_to_human', label: 'Hand to a person' },
   { type: 'add_tag', label: 'Attach tag' },
-  { type: 'suppress_contact', label: 'Suppress contact' },
+  { type: 'suppress_contact', label: 'Stop messaging this contact' },
 ];
 
 export default function AutomationBuilder({ automation, templates = [] }: BuilderProps) {
@@ -275,16 +275,6 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
         eyebrow="Marketing"
         title={isEdit ? 'Edit automation' : 'New automation'}
         back={{ href: '/company/marketing/automations', label: 'Automations' }}
-        actions={
-          <>
-            <CrmButton icon={Save} onClick={() => handleSave(false)} disabled={isSaving}>
-              Save as draft
-            </CrmButton>
-            <CrmButton tone="primary" icon={Zap} onClick={() => handleSave(true)} disabled={isSaving}>
-              Save and switch on
-            </CrmButton>
-          </>
-        }
       />
 
       {/*
@@ -340,7 +330,7 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
             </CrmFormField>
           </div>
 
-          <CrmFormField label="Description" className="mt-4">
+          <CrmFormField label="Description" className="mt-3">
             <CrmInput
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -360,11 +350,11 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
           {steps.length === 0 ? (
             <CrmEmpty compact icon={ListChecks} title="No steps yet" description="Add a step below to build the automation." />
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {steps.map((step, idx) => (
                 <div
                   key={step.id}
-                  className="rounded-[22px] p-4"
+                  className="rounded-[18px] px-3.5 py-2.5"
                   style={washStyle(STEP_HUE[step.type] ?? '#565F73', 12)}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -412,11 +402,12 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
                   {step.type === 'condition' && (
                     <div className="mt-3 space-y-2">
                       {(step.conditions?.rules ?? []).map((rule, ruleIdx) => (
-                        <div key={ruleIdx} className="flex flex-wrap items-center gap-1.5">
+                        /* Phone: the three boxes are one equal-width stack with remove beside it. */
+                        <div key={ruleIdx} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 sm:flex sm:flex-wrap">
                           <CrmSelect
                             value={rule.field}
                             onChange={(e) => handleUpdateRule(idx, ruleIdx, { field: e.target.value })}
-                            className="h-9 w-52"
+                            className="col-start-1 h-9 w-full sm:w-52"
                           >
                             {CONDITION_FIELDS.map((f) => (
                               <option key={f.value} value={f.value}>{f.label}</option>
@@ -425,7 +416,7 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
                           <CrmSelect
                             value={rule.operator}
                             onChange={(e) => handleUpdateRule(idx, ruleIdx, { operator: e.target.value })}
-                            className="h-9 w-36"
+                            className="col-start-1 h-9 w-full sm:w-36"
                           >
                             {CONDITION_OPERATORS.map((o) => (
                               <option key={o.value} value={o.value}>{o.label}</option>
@@ -436,7 +427,7 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
                               value={rule.value}
                               onChange={(e) => handleUpdateRule(idx, ruleIdx, { value: e.target.value })}
                               placeholder="Value to match…"
-                              className="h-9 w-40"
+                              className="col-start-1 h-9 w-full sm:w-40"
                             />
                           )}
                           <CrmButton
@@ -444,7 +435,7 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
                             tone="ghost"
                             onClick={() => handleRemoveRule(idx, ruleIdx)}
                             aria-label="Remove rule"
-                            className="text-ovs-crm-danger-text"
+                            className="col-start-2 row-start-1 text-ovs-crm-danger-text"
                           >
                             <Trash2 className="h-3 w-3" aria-hidden="true" />
                           </CrmButton>
@@ -454,7 +445,7 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
                         Add rule
                       </CrmButton>
                       <p className="text-[11px] text-ovs-crm-text-muted">
-                        To branch on a tapped quick-reply button, use "Reply: Button tapped (ID)" with the button's ID (e.g. <span className="font-mono">interested</span>).
+                        To check which button they tapped, choose "Reply: Button tapped (label)" and type the words on the button exactly, e.g. Interested.
                       </p>
                     </div>
                   )}
@@ -583,6 +574,16 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
             </div>
           </div>
         </CrmSection>
+
+        {/* No icon on "Save as draft": with one, the pair is a few pixels too wide for a phone and stacks. */}
+        <CrmActionBar>
+          <CrmButton onClick={() => handleSave(false)} disabled={isSaving}>
+            Save as draft
+          </CrmButton>
+          <CrmButton tone="primary" icon={Zap} onClick={() => handleSave(true)} disabled={isSaving}>
+            Save and switch on
+          </CrmButton>
+        </CrmActionBar>
       </div>
     </MarketingShell>
   );

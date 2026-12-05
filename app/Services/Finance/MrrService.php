@@ -94,6 +94,7 @@ class MrrService
     {
         $active = CompanySubscription::query()
             ->heldByCustomers()
+            ->sold()
             ->where('status', SubscriptionStatus::Active->value)
             ->get(['id', 'organization_id', 'mrr']);
 

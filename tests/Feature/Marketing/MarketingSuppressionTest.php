@@ -415,4 +415,74 @@ class MarketingSuppressionTest extends TestCase
         $summary = app(MarketingSuppressionService::class)->getComplianceSummary($this->orgA->id);
         $this->assertEquals(1, $summary['suppressed_contacts']);
     }
+
+    public function test_compliance_cards_add_up_to_the_suppressed_contacts_whatever_the_reason()
+    {
+        foreach (['manual', null, 'lead_won', 'invalid_number'] as $index => $reason) {
+            MarketingContact::create([
+                'organization_id' => $this->orgA->id,
+                'name' => "Suppressed {$index}",
+                'phone' => "+91980000000{$index}",
+                'normalized_phone' => "91980000000{$index}",
+                'marketing_status' => 'suppressed',
+                'suppression_reason' => $reason,
+            ]);
+        }
+
+        $summary = app(MarketingSuppressionService::class)->getComplianceSummary($this->orgA->id);
+
+        $this->assertSame(2, $summary['manual_suppressions']);
+        $this->assertSame(1, $summary['lead_won_suppressions']);
+        $this->assertSame(1, $summary['invalid_blocked_contacts']);
+    }
+
+    public function test_a_status_chosen_on_the_contact_form_is_written_to_the_consent_history()
+    {
+        $details = ['name' => $this->contactA->name, 'phone' => $this->contactA->phone, 'marketing_status' => 'opted_out'];
+
+        $this->actingAs($this->userA)->put(route('company.marketing.contacts.update', $this->contactA->id), $details)->assertSessionHasNoErrors();
+        $this->actingAs($this->userA)->put(route('company.marketing.contacts.update', $this->contactA->id), $details)->assertSessionHasNoErrors();
+
+        $log = MarketingContactSuppressionLog::where('contact_id', $this->contactA->id)->sole();
+        $this->assertSame(['active', 'opted_out', $this->userA->id], [$log->old_status, $log->new_status, $log->changed_by_user_id]);
+        $this->assertSame('opted_out', $this->contactA->fresh()->suppression_reason);
+    }
+
+    public function test_a_contact_the_owner_adds_belongs_to_the_company_and_can_opt_out()
+    {
+        $owner = User::factory()->create(['organization_id' => null, 'user_type' => 'master_admin']);
+
+        $this->actingAs($owner)
+            ->post(route('company.marketing.contacts.store'), ['name' => 'Dr. Nisha Rao', 'phone' => '+911111100099'])
+            ->assertSessionHasNoErrors();
+
+        $contact = MarketingContact::where('name', 'Dr. Nisha Rao')->sole();
+        $this->assertSame($this->orgA->id, $contact->organization_id);
+
+        app(MarketingSuppressionService::class)->optOutContact($contact);
+
+        $this->actingAs($this->userA)
+            ->get(route('company.marketing.suppression.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('contacts.data.0.id', $contact->id)
+                ->where('workspaceCounts.compliance', 1)
+                ->where('workspaceCounts.contacts', 2)
+            );
+    }
+
+    public function test_the_owner_can_create_an_automation_without_an_organisation_of_their_own()
+    {
+        $owner = User::factory()->create(['organization_id' => null, 'user_type' => 'master_admin']);
+
+        $this->actingAs($owner)
+            ->post(route('company.marketing.automations.store'), [
+                'name' => 'Reply flow',
+                'trigger_type' => 'whatsapp.reply_received',
+                'definition' => ['version' => 1, 'trigger' => ['type' => 'whatsapp.reply_received'], 'steps' => [['id' => 'step_1', 'type' => 'handover_to_human']]],
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('marketing_automations', ['name' => 'Reply flow', 'organization_id' => $this->orgA->id]);
+    }
 }

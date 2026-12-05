@@ -282,7 +282,7 @@ class MarketingCampaignController extends Controller
              * are written in — so it is read there, then stored as an instant.
              */
             $zone = app(MarketingSettingsService::class)->businessTimezone($orgId);
-            $scheduledAt = Carbon::parse($validated['scheduled_at'], $zone)->utc();
+            $scheduledAt = Carbon::parse($validated['scheduled_at'], $zone)->setTimezone(config('app.timezone'));
 
             if ($scheduledAt->lt(now()->addMinutes(9))) {
                 throw ValidationException::withMessages(['scheduled_at' => 'Pick a time at least 10 minutes from now.']);
@@ -303,7 +303,8 @@ class MarketingCampaignController extends Controller
             ->findOrFail($validated['template_id']);
 
         $campaign = MarketingCampaign::create([
-            'organization_id' => $orgId,
+            /* A user with no organisation of their own still files it where its segment lives. */
+            'organization_id' => $orgId ?? $audience->organization_id,
             'whatsapp_account_id' => $account->id,
             'audience_id' => $audience->id,
             'template_id' => $template->id,

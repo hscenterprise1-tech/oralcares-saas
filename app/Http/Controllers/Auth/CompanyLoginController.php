@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Services\Auth\CompanySignIn;
 use App\Services\Auth\CompanyTwoFactor;
+use App\Services\People\AutoAttendance;
+use App\Support\PeopleScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -57,8 +59,13 @@ class CompanyLoginController extends Controller
         return $signIn->complete($request, $user, $remember);
     }
 
-    public function destroy(Request $request)
+    public function destroy(Request $request, AutoAttendance $attendance)
     {
+        /* Signing out is leaving for the day, until they sign in again within hours. */
+        if ($employee = PeopleScope::employeeFor($request->user())) {
+            $attendance->signedOut($employee);
+        }
+
         Auth::logout();
 
         $request->session()->invalidate();

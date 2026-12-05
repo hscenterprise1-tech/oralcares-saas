@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\LeadStatus;
+use App\Traits\FiledUnderCompany;
 use App\Traits\OrganizationScoped;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 class MarketingContact extends Model
 {
-    use HasFactory, OrganizationScoped, SoftDeletes;
+    use FiledUnderCompany, HasFactory, OrganizationScoped, SoftDeletes;
 
     /** A contact nobody has messaged yet; the column default, mirrored so a just-created model agrees with its row. */
     protected $attributes = ['interest_status' => 'new'];
@@ -248,7 +249,7 @@ class MarketingContact extends Model
             $query->where(
                 'marketing_contacts.created_at',
                 '>=',
-                CarbonImmutable::parse($from, $timezone)->startOfDay()->utc()
+                CarbonImmutable::parse($from, $timezone)->startOfDay()->setTimezone(config('app.timezone'))
             );
         }
 
@@ -256,7 +257,7 @@ class MarketingContact extends Model
             $query->where(
                 'marketing_contacts.created_at',
                 '<',
-                CarbonImmutable::parse($to, $timezone)->startOfDay()->addDay()->utc()
+                CarbonImmutable::parse($to, $timezone)->startOfDay()->addDay()->setTimezone(config('app.timezone'))
             );
         }
 

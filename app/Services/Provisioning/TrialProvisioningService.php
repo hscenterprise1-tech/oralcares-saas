@@ -2,6 +2,7 @@
 
 namespace App\Services\Provisioning;
 
+use App\ActivityType;
 use App\Models\Branch;
 use App\Models\Clinic;
 use App\Models\ClinicMembership;
@@ -200,7 +201,53 @@ class TrialProvisioningService
             return ['delivered' => false, 'channel' => 'whatsapp', 'reason' => 'This trial has no provisioned environment yet.'];
         }
 
+        $owner = $this->owner($clinic);
+
+        if ($owner && $this->handover->ownerHasSignedIn($owner)) {
+            return ['delivered' => false, 'channel' => 'whatsapp', 'reason' => 'The clinic owner has already signed in. They can use "Forgot password" on the sign-in page.'];
+        }
+
         return $this->handOver($trial, $lead, $clinic);
+    }
+
+    /**
+     * The setup link for a person to pass on themselves.
+     *
+     * Refused once the owner has signed in, and recorded on the deal.
+     *
+     * @return array{link: ?string, reason: ?string}
+     */
+    public function setupLinkToCopy(Trial $trial, User $actor): array
+    {
+        $lead = $trial->lead;
+        $owner = $trial->clinic ? $this->owner($trial->clinic) : null;
+
+        if (! $lead || ! $owner) {
+            return ['link' => null, 'reason' => 'This trial has no provisioned environment yet.'];
+        }
+
+        if ($this->handover->ownerHasSignedIn($owner)) {
+            return ['link' => null, 'reason' => 'The clinic owner has already signed in. They can use "Forgot password" on the sign-in page.'];
+        }
+
+        $link = $this->handover->setupLink($owner);
+
+        $lead->activities()->create([
+            'user_id' => $actor->id,
+            'type' => ActivityType::SystemUpdate,
+            'description' => "Setup link for {$owner->email} copied. Any earlier link no longer works.",
+            'properties' => ['trial_id' => $trial->id, 'automated' => true],
+        ]);
+
+        return ['link' => $link, 'reason' => null];
+    }
+
+    /** The one identity CRM created in this clinic. Not looked up by the deal's email, which can be edited. */
+    protected function owner(Clinic $clinic): ?User
+    {
+        $ownerId = ClinicMembership::withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('is_primary_owner', true)->value('user_id');
+
+        return $ownerId ? User::find($ownerId) : null;
     }
 
     /**
@@ -293,10 +340,10 @@ class TrialProvisioningService
 
     protected function handOver(Trial $trial, Lead $lead, Clinic $clinic): array
     {
-        $admin = $lead->email ? User::where('email', $lead->email)->first() : null;
+        $admin = $this->owner($clinic);
 
         if (! $admin) {
-            return ['delivered' => false, 'channel' => 'whatsapp', 'reason' => 'No initial admin identity on the deal.'];
+            return ['delivered' => false, 'channel' => 'whatsapp', 'reason' => 'This clinic has no owner account.'];
         }
 
         $result = $this->handover->send($lead, $admin, $clinic);

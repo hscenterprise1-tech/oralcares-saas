@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDownLeft, ArrowUpRight, ExternalLink, Route } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Dot, ExternalLink, Route } from 'lucide-react';
 import { MarketingShell } from '../components/MarketingShell';
 import {
   CrmPageHead,
@@ -62,6 +62,9 @@ const STATUS_TONE: Record<string, CrmStatusTone> = {
  * never matched anything the backend actually produces.
  */
 const INBOUND_TYPES = new Set(['whatsapp_msg_inbound', 'campaign_replied']);
+
+/* Only a message actually going out is "We sent"; everything else is just something that happened. */
+const OUTBOUND_TYPES = new Set(['whatsapp_msg_outbound', 'campaign_delivered']);
 
 const humanize = (value: string) => value.replace(/[_.]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -136,16 +139,17 @@ export default function CustomerJourneyView({ contact, timeline }: JourneyProps)
           <CrmEmpty icon={Route} title="Nothing yet" description="This contact has not been messaged and has not written in." />
         ) : (
           <ol className="space-y-2">
-            {timeline.map((event, index) => {
+            {[...timeline].reverse().map((event, index) => {
               const inbound = INBOUND_TYPES.has(event.type);
+              const outbound = OUTBOUND_TYPES.has(event.type);
 
               return (
                 <CrmItem
                   key={index}
                   as="li"
-                  icon={inbound ? ArrowDownLeft : ArrowUpRight}
-                  hue={inbound ? '#1F9D66' : '#2F6BE4'}
-                  kicker={`${inbound ? 'They wrote' : 'We sent'} · ${fullDate(event.timestamp)}`}
+                  icon={inbound ? ArrowDownLeft : outbound ? ArrowUpRight : Dot}
+                  hue={inbound ? '#1F9D66' : outbound ? '#2F6BE4' : '#7C6FE0'}
+                  kicker={`${inbound ? 'They wrote · ' : outbound ? 'We sent · ' : ''}${fullDate(event.timestamp)}`}
                   title={event.title}
                   meta={event.description ? <span className="whitespace-pre-wrap">{event.description}</span> : undefined}
                 />

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
 import { RotateCcw } from 'lucide-react';
-import { CrmModal, CrmButton, CrmFormField, CrmSelect, CrmTextarea } from '@/pages/Company/design';
+import { CrmActionBar, CrmModal, CrmButton, CrmFormField, CrmSelect, CrmTextarea } from '@/pages/Company/design';
 
 interface LeadReopenModalProps {
   isOpen: boolean;
@@ -67,7 +67,7 @@ export function LeadReopenModal({ isOpen, onClose, leadId, companyName }: LeadRe
           />
         </CrmFormField>
 
-        <div className="pt-3 border-t border-ovs-crm-border flex items-center justify-end gap-2">
+        <CrmActionBar inPopup>
           <CrmButton tone="ghost" size="sm" onClick={onClose}>
             Cancel
           </CrmButton>
@@ -81,7 +81,7 @@ export function LeadReopenModal({ isOpen, onClose, leadId, companyName }: LeadRe
           >
             Reopen deal
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

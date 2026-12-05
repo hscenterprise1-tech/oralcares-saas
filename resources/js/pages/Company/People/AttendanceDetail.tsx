@@ -132,6 +132,9 @@ export default function AttendanceDetail({ employee, summary, can }: Props) {
   /* Blank cells so the first row starts on the right weekday. */
   const lead = summary.days.length > 0 ? summary.days[0].day_of_week : 0;
 
+  /* Why time logged can be less than the days present suggest. */
+  const open = summary.days.filter((day) => day.check_in_at && !day.check_out_at).length;
+
   return (
     <PeopleShell title={`Attendance · ${employee.name}`}>
       <Head title={`${employee.name} · Attendance`} />
@@ -157,7 +160,7 @@ export default function AttendanceDetail({ employee, summary, can }: Props) {
           <span className="text-[12px] text-ovs-crm-text-muted">
             Measured in {summary.timezone}
             {/* Three of nine people carry no timezone of their own. */}
-            {employee.timezone_is_fallback && <> · from the application default</>}
+            {employee.timezone_is_fallback && <> · company default</>}
           </span>
           <CrmInput
             type="month"
@@ -171,14 +174,15 @@ export default function AttendanceDetail({ employee, summary, can }: Props) {
         </div>
       </div>
 
-      <CrmCard className="mb-4 p-6" step={1}>
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <CrmCard className="mb-4 px-5 py-4" step={1}>
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">{summary.label}</h2>
             <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
               {summary.counts.unrecorded ?? 0} day{(summary.counts.unrecorded ?? 0) === 1 ? '' : 's'} with nothing
               recorded
-              {!summary.calendar_configured && <> · working week not configured</>}
+              {!summary.calendar_configured && <> · working week not set</>}
+              {open > 0 && <> · {open} without check-out, so no time counted for them</>}
             </p>
           </div>
 
@@ -210,7 +214,7 @@ export default function AttendanceDetail({ employee, summary, can }: Props) {
               onClick={() => (can.manage && day.record_id ? openCorrection(day) : undefined)}
               disabled={!can.manage || !day.record_id}
               title={`${day.date} — ${day.status_label}${day.holiday ? ` (${day.holiday})` : ''}`}
-              className="group relative aspect-square rounded-[14px] border border-ovs-crm-border bg-ovs-crm-surface p-1.5 text-left transition enabled:hover:border-ovs-crm-accent/50 disabled:cursor-default"
+              className="group relative h-12 rounded-[12px] border border-ovs-crm-border bg-ovs-crm-surface p-1.5 text-left transition enabled:hover:border-ovs-crm-accent/50 disabled:cursor-default"
             >
               <span className="text-[11px] font-medium tabular-nums text-ovs-crm-text-secondary">
                 {Number(day.date.slice(-2))}

@@ -5,21 +5,16 @@ import {
   Building2,
   FileSignature,
   GaugeCircle,
-  RefreshCw,
-  Search,
   Sparkles,
 } from 'lucide-react';
 import {
-  CrmTabs,
-  CrmCard,
   CrmPageHead,
   CrmPageStat,
   CrmStatusPill,
   CrmButton,
-  CrmFormField,
-  CrmInput,
-  CrmSelect,
   CrmPagination,
+  CrmFilterBar,
+  type CrmFilterDef,
   CrmSection,
   CrmTable,
   healthTone,
@@ -126,7 +121,18 @@ export default function UsageWorkspace({ rows, paginator, filters, summary, owne
     });
   };
 
+  const [search, setSearch] = React.useState(filters.search ?? '');
+  const searchTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const onSearchChange = (value: string) => {
+    setSearch(value);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => apply({ search: value || undefined }), 350);
+  };
+
   const resetFilters = () => {
+    clearTimeout(searchTimer.current);
+    setSearch('');
     router.get(
       '/company/customer-success/usage',
       {},
@@ -144,6 +150,75 @@ export default function UsageWorkspace({ rows, paginator, filters, summary, owne
       filters.subscription_status ||
       filters.owner_id
   );
+
+  const filterDefs: CrmFilterDef[] = [
+    ...(owners.length > 0
+      ? [{
+          key: 'owner_id',
+          label: 'Owner',
+          value: String(filters.owner_id ?? ''),
+          emptyValue: '',
+          options: [{ value: '', label: 'Any owner' }, ...owners.map((o) => ({ value: String(o.id), label: o.name }))],
+        }]
+      : []),
+    {
+      key: 'sort',
+      label: 'Sort',
+      value: `${filters.sort_by ?? 'seat_utilization'}:${filters.direction ?? 'desc'}`,
+      emptyValue: 'seat_utilization:desc',
+      namedDefault: true,
+      options: [
+        { value: 'seat_utilization:desc', label: 'Most seats used' },
+        { value: 'seat_utilization:asc', label: 'Fewest seats used' },
+        { value: 'branch_utilization:desc', label: 'Most branches used' },
+        { value: 'health_score:asc', label: 'Weakest health first' },
+        { value: 'health_score:desc', label: 'Best health first' },
+        { value: 'account:asc', label: 'Name A–Z' },
+        { value: 'days_to_expiry:asc', label: 'Renewal soonest' },
+        { value: 'last_activity:desc', label: 'Recently active' },
+      ],
+    },
+    {
+      key: 'stage',
+      label: 'Stage',
+      value: filters.stage ?? '',
+      emptyValue: '',
+      advanced: true,
+      options: [
+        { value: '', label: 'Any stage' },
+        { value: 'onboarding', label: 'Onboarding' },
+        { value: 'live', label: 'Live' },
+        { value: 'churned', label: 'Churned' },
+      ],
+    },
+    {
+      key: 'subscription_status',
+      label: 'Subscription',
+      value: filters.subscription_status ?? '',
+      emptyValue: '',
+      advanced: true,
+      options: [
+        { value: '', label: 'Any subscription' },
+        { value: 'active', label: 'Active' },
+        { value: 'trialing', label: 'Trialing' },
+        { value: 'none', label: 'No subscription' },
+      ],
+    },
+    {
+      key: 'churn_risk',
+      label: 'Churn risk',
+      value: filters.churn_risk ?? '',
+      emptyValue: '',
+      advanced: true,
+      options: [
+        { value: '', label: 'Any risk' },
+        { value: 'low', label: 'Low' },
+        { value: 'medium', label: 'Medium' },
+        { value: 'high', label: 'High' },
+        { value: 'critical', label: 'Critical' },
+      ],
+    },
+  ];
 
   return (
     /*
@@ -187,147 +262,32 @@ export default function UsageWorkspace({ rows, paginator, filters, summary, owne
         }
       />
 
-      {/* ── 2. Capacity Worklist Horizon Tabs ─────────────────────────────────── */}
-      <CrmTabs
+      <CrmFilterBar
         className="mb-4"
-        value={activeTab}
-        onChange={(key) => apply({ type: key, flag: undefined })}
-        tabs={[
+        segments={[
           { key: 'all', label: 'All accounts', count: summary.total_accounts },
           { key: 'over_capacity', label: 'Over capacity', count: summary.over_capacity },
           { key: 'near_capacity', label: 'Near capacity', count: summary.near_capacity },
           { key: 'expansion', label: 'Room to grow', count: summary.expansion_opportunities },
         ]}
+        segmentValue={activeTab}
+        onSegmentChange={(key) => apply({ type: key, flag: undefined })}
+        searchValue={search}
+        onSearchChange={onSearchChange}
+        searchPlaceholder="Search account…"
+        filters={filterDefs}
+        onFilterChange={(key, value) => {
+          if (key === 'sort') {
+            const [sort_by, direction] = value.split(':');
+            apply({ sort_by, direction });
+          } else {
+            apply({ [key]: value || undefined });
+          }
+        }}
+        onClearAll={resetFilters}
+        resultCount={paginator.total ?? rows.length}
+        resultNoun="account"
       />
-
-      {/* ── 3. Filters Toolbar ──────────────────────────────────────────────── */}
-      <CrmCard className="mb-4 px-5 py-4">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <div className="col-span-2">
-            <CrmFormField label="Search">
-              <div className="relative">
-                <CrmInput
-                  type="search"
-                  placeholder="Search account, contact or clinic..."
-                  defaultValue={filters.search ?? ''}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      apply({ search: (e.target as HTMLInputElement).value || undefined });
-                    }
-                  }}
-                  className="pl-8 text-[12.5px]"
-                />
-                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ovs-crm-text-muted" />
-              </div>
-            </CrmFormField>
-          </div>
-
-          <div>
-            <CrmFormField label="Churn Risk">
-              <CrmSelect
-                value={filters.churn_risk ?? ''}
-                onChange={(e) => apply({ churn_risk: e.target.value || undefined })}
-              >
-                <option value="">All churn risks</option>
-                <option value="low">Low Risk</option>
-                <option value="medium">Medium Risk</option>
-                <option value="high">High Risk</option>
-                <option value="critical">Critical Risk</option>
-              </CrmSelect>
-            </CrmFormField>
-          </div>
-
-          <div>
-            <CrmFormField label="Sort By">
-              <CrmSelect
-                value={`${filters.sort_by ?? 'seat_utilization'}:${filters.direction ?? 'desc'}`}
-                onChange={(e) => {
-                  const [sort_by, direction] = e.target.value.split(':');
-                  apply({ sort_by, direction });
-                }}
-              >
-                <option value="seat_utilization:desc">Seat Util: High to Low</option>
-                <option value="seat_utilization:asc">Seat Util: Low to High</option>
-                <option value="branch_utilization:desc">Branch Util: High to Low</option>
-                <option value="health_score:asc">Health: At-Risk First</option>
-                <option value="health_score:desc">Health: High to Low</option>
-                <option value="account:asc">Account Name: A-Z</option>
-                <option value="days_to_expiry:asc">Renewal: Soonest First</option>
-                <option value="last_activity:desc">Recent Activity First</option>
-              </CrmSelect>
-            </CrmFormField>
-          </div>
-        </div>
-
-        {/* Extended filters row */}
-        <div className="mt-3 flex flex-wrap items-center justify-between border-t border-ovs-crm-border pt-3 text-[12px]">
-          {/* On a phone each is a line: its name at the left, its choice filling the rest. */}
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 max-sm:[&>div>select]:min-h-[38px] max-sm:[&>div>select]:w-[62%]">
-            {owners.length > 0 && (
-              <div className="flex items-center justify-between gap-1.5 sm:justify-start">
-                <span className="text-ovs-crm-text-muted">Owner:</span>
-                <select
-                  value={filters.owner_id ?? ''}
-                  onChange={(e) => apply({ owner_id: e.target.value || undefined })}
-                  className="rounded-md border border-ovs-crm-border bg-white px-2 py-1 text-[11.5px] text-ovs-crm-text-primary focus:outline-hidden"
-                >
-                  <option value="">All Owners</option>
-                  {owners.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between gap-1.5 sm:justify-start">
-              <span className="text-ovs-crm-text-muted">Subscription:</span>
-              <select
-                value={filters.subscription_status ?? ''}
-                onChange={(e) => apply({ subscription_status: e.target.value || undefined })}
-                className="rounded-md border border-ovs-crm-border bg-white px-2 py-1 text-[11.5px] text-ovs-crm-text-primary focus:outline-hidden"
-              >
-                <option value="">All Subscriptions</option>
-                <option value="active">Active Subscription</option>
-                <option value="trialing">Trialing</option>
-                <option value="none">No Subscription</option>
-              </select>
-            </div>
-
-            <div className="flex items-center justify-between gap-1.5 sm:justify-start">
-              <span className="text-ovs-crm-text-muted">Lifecycle Stage:</span>
-              <select
-                value={filters.stage ?? ''}
-                onChange={(e) => apply({ stage: e.target.value || undefined })}
-                className="rounded-md border border-ovs-crm-border bg-white px-2 py-1 text-[11.5px] text-ovs-crm-text-primary focus:outline-hidden"
-              >
-                <option value="">All Stages</option>
-                <option value="live">Live</option>
-                <option value="onboarding">Onboarding</option>
-                <option value="not_provisioned">Not Provisioned</option>
-                <option value="churned">Churned</option>
-              </select>
-            </div>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-medium text-ovs-crm-text-muted hover:bg-ovs-crm-surface-inset hover:text-ovs-crm-text-primary"
-              >
-                <RefreshCw className="h-3 w-3" />
-                Reset Filters
-              </button>
-            )}
-          </div>
-
-          <div className="text-ovs-crm-text-muted">
-            Showing <span className="font-semibold text-ovs-crm-text-primary tabular-nums">{rows.length}</span> of{' '}
-            <span className="font-semibold text-ovs-crm-text-primary tabular-nums">{paginator.total ?? rows.length}</span> accounts
-          </div>
-        </div>
-      </CrmCard>
 
       {/* ── 4. Main Operational Capacity Table ─────────────────────────────── */}
       <CrmSection
@@ -389,7 +349,7 @@ export default function UsageWorkspace({ rows, paginator, filters, summary, owne
                     {row.active_branches} / {row.purchased_branches || '—'}
                   </span>
                   {row.branch_utilization_pct !== null && (
-                    <CrmStatusPill tone={utilizationTone(row.branch_utilization_pct)}>
+                    <CrmStatusPill tone={row.purchased_branches === 1 && row.active_branches === 1 ? 'neutral' : utilizationTone(row.branch_utilization_pct)}>
                       {row.branch_utilization_pct}%
                     </CrmStatusPill>
                   )}

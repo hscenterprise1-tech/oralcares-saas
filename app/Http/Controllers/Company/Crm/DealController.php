@@ -308,7 +308,7 @@ class DealController extends Controller
              * other than where the loss was read.
              */
             'lostReasons' => collect(LostReason::cases())
-                ->map(fn (LostReason $r) => ['value' => $r->value, 'label' => Str::headline($r->value)])
+                ->map(fn (LostReason $r) => ['value' => $r->value, 'label' => $r->label()])
                 ->values()->all(),
             'can' => [
                 'bulk_assign' => CrmScope::isManager($user),

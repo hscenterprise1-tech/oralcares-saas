@@ -6,6 +6,8 @@ import {
   CrmPageStat,
   CrmSection,
   CrmEmpty,
+  CrmButton,
+  CrmModal,
   CrmStatusPill,
   CrmInput,
   CrmSelect,
@@ -13,7 +15,7 @@ import {
   CrmPagination,
   type CrmStatusTone,
 } from '@/pages/Company/design';
-import { ArrowDownLeft, ArrowUpRight, Search, ScrollText, AlertTriangle, Reply } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Search, ScrollText, AlertTriangle, Reply, SlidersHorizontal } from 'lucide-react';
 
 interface MessageRow {
   id: number;
@@ -26,7 +28,8 @@ interface MessageRow {
   at: string | null;
   delivered_at: string | null;
   read_at: string | null;
-  origin: 'campaign' | 'automation' | 'manual' | 'reply';
+  origin: 'campaign' | 'automation' | 'system' | 'manual' | 'reply';
+  phone: string | null;
   campaign_id: number | null;
   conversation_id: number;
   contact: {
@@ -63,6 +66,7 @@ const STATUS_TONE: Record<string, CrmStatusTone> = {
 const ORIGIN_LABEL: Record<MessageRow['origin'], string> = {
   campaign: 'Campaign',
   automation: 'Automation',
+  system: 'Sent automatically',
   manual: 'Sent by hand',
   reply: 'Their reply',
 };
@@ -85,6 +89,7 @@ const when = (iso: string | null) => {
 
 export default function MessageLog({ messages, summary, filters }: Props) {
   const [search, setSearch] = useState(filters.search);
+  const [choosing, setChoosing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const apply = (next: Partial<Props['filters']>) => {
@@ -104,6 +109,8 @@ export default function MessageLog({ messages, summary, filters }: Props) {
   };
 
   const filtered = filters.search || filters.direction !== 'all' || filters.status !== 'all' || filters.origin !== 'all' || filters.from || filters.to;
+
+  const chosen = [filters.direction !== 'all', filters.origin !== 'all', filters.status !== 'all', Boolean(filters.from || filters.to)].filter(Boolean).length;
 
   return (
     <MarketingShell title="Message Log">
@@ -126,9 +133,9 @@ export default function MessageLog({ messages, summary, filters }: Props) {
         title="Every message"
         description={`${messages.total.toLocaleString('en-IN')} message${messages.total === 1 ? '' : 's'} ${filtered ? 'matching' : 'in all'}`}
       >
-        {/* The filters sit in their own row, so they never push the section's icon onto a line by itself. */}
-        <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="relative sm:col-span-2 lg:col-span-2">
+        {/* One line: search, and the rest behind a button. */}
+        <div className="mb-4 flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ovs-crm-text-muted" aria-hidden="true" />
             <CrmInput
               type="search"
@@ -144,6 +151,25 @@ export default function MessageLog({ messages, summary, filters }: Props) {
               className="w-full pl-9"
             />
           </div>
+          <CrmButton icon={SlidersHorizontal} onClick={() => setChoosing(true)}>
+            {chosen > 0 ? `Filters (${chosen})` : 'Filters'}
+          </CrmButton>
+        </div>
+
+        <CrmModal
+          open={choosing}
+          onClose={() => setChoosing(false)}
+          title="Filter messages"
+          footer={
+            <>
+              <CrmButton onClick={() => apply({ direction: 'all', origin: 'all', status: 'all', from: '', to: '' })}>Clear</CrmButton>
+              <CrmButton tone="primary" onClick={() => setChoosing(false)}>
+                Done
+              </CrmButton>
+            </>
+          }
+        >
+          <div className="grid grid-cols-1 gap-2.5">
           <CrmSelect aria-label="Direction" value={filters.direction} onChange={(e) => apply({ direction: e.target.value })} className="w-full">
             <option value="all">Sent and received</option>
             <option value="outbound">Sent by us</option>
@@ -153,6 +179,7 @@ export default function MessageLog({ messages, summary, filters }: Props) {
             <option value="all">Any source</option>
             <option value="campaign">Campaigns</option>
             <option value="automation">Automations</option>
+            <option value="system">Sent automatically</option>
             <option value="manual">Sent by hand</option>
           </CrmSelect>
           <CrmSelect aria-label="Delivery status" value={filters.status} onChange={(e) => apply({ status: e.target.value })} className="w-full">
@@ -168,7 +195,8 @@ export default function MessageLog({ messages, summary, filters }: Props) {
             <span className="text-[12px] text-ovs-crm-text-muted">to</span>
             <CrmInput type="date" aria-label="To date" value={filters.to} onChange={(e) => apply({ to: e.target.value })} className="w-full" />
           </div>
-        </div>
+          </div>
+        </CrmModal>
 
         {messages.data.length === 0 ? (
           <CrmEmpty
@@ -215,7 +243,7 @@ function MessageItem({ m }: { m: MessageRow }) {
             </span>
           </Link>
         ) : (
-          <span className="text-[12.5px] text-ovs-crm-text-muted">Unknown number</span>
+          <span className="text-[12.5px] tabular-nums text-ovs-crm-text-secondary">{m.phone ?? 'Unknown number'}</span>
         )}
       </div>
 

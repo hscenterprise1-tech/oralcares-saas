@@ -34,7 +34,7 @@ interface Props {
 }
 
 export default function RolesWorkspace({ roles }: Props) {
-  const held = roles.reduce((sum, role) => sum + role.users_count, 0);
+  const used = roles.filter((role) => role.users_count > 0).length;
 
   return (
     <AdministrationShell title="Roles">
@@ -45,8 +45,8 @@ export default function RolesWorkspace({ roles }: Props) {
         stats={
           <>
             <CrmPageStat icon={ShieldCheck} value={roles.length} caption="Roles" />
-            <CrmPageStat icon={Users} value={held} caption="Given to people" />
-            <CrmPageStat icon={UserRoundPlus} value={roles.filter((role) => role.users_count === 0).length} caption="Not used yet" />
+            <CrmPageStat icon={Users} value={used} caption="Roles in use" />
+            <CrmPageStat icon={UserRoundPlus} value={roles.length - used} caption="Roles with nobody" />
           </>
         }
       />

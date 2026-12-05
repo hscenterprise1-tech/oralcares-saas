@@ -1,6 +1,7 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
 import {
+  CrmActionBar,
   CrmModal,
   CrmButton,
   CrmFormField,
@@ -142,12 +143,12 @@ export function TrialExtendModal({
           </p>
         )}
 
-        <div className="flex justify-end gap-2">
+        <CrmActionBar inPopup>
           <CrmButton type="button" tone="ghost" onClick={close}>Cancel</CrmButton>
           <CrmButton type="submit" tone="primary" disabled={processing}>
             {processing ? 'Extending…' : 'Extend trial'}
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

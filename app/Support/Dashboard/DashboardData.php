@@ -876,7 +876,7 @@ class DashboardData
     /** The UTC instant a clinic day begins, for comparing with stored timestamps. */
     private function dayStart(CarbonImmutable $day): string
     {
-        return CarbonImmutable::parse($day->toDateString(), ClinicClock::timezone())->startOfDay()->utc()->toDateTimeString();
+        return CarbonImmutable::parse($day->toDateString(), ClinicClock::timezone())->startOfDay()->setTimezone(config('app.timezone'))->toDateTimeString();
     }
 
     private function clinic(): Clinic

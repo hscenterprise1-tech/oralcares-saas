@@ -473,3 +473,55 @@ it('refuses a payslip reached through the wrong run', function () {
         ->get(route('company.people.payroll.payslip', [$other, $entry]))
         ->assertNotFound();
 });
+
+it('will not send a run with nobody in it for approval, or call it calculated', function () {
+    $period = draftPeriod();
+
+    $this->actingAs($this->operator)
+        ->post(route('company.people.payroll.transition', $period), ['status' => PayrollPeriodStatus::Calculated->value])
+        ->assertSessionHasErrors('status');
+
+    expect($period->fresh()->status)->toBe(PayrollPeriodStatus::Draft);
+});
+
+/* ─────────────────────────── salary components ─────────────────────────── */
+
+it('lets payroll staff add a salary component and switch it off, but not a reader', function () {
+    $details = ['name' => 'House rent allowance', 'type' => 'earning', 'calculation_type' => 'percentage_of_base'];
+
+    $this->actingAs($this->reader)->post(route('company.people.salary-components.store'), $details)->assertForbidden();
+
+    $this->actingAs($this->operator)->post(route('company.people.salary-components.store'), $details)->assertSessionHasNoErrors();
+    $this->actingAs($this->operator)->post(route('company.people.salary-components.store'), $details)->assertSessionHasErrors('name');
+
+    $component = CompensationComponent::sole();
+
+    $this->actingAs($this->reader)->patch(route('company.people.salary-components.update', $component), ['is_active' => false])->assertForbidden();
+    $this->actingAs($this->operator)->patch(route('company.people.salary-components.update', $component), ['is_active' => false])->assertSessionHasNoErrors();
+
+    expect($component->fresh()->is_active)->toBeFalse();
+});
+
+/* ──────────────────────────────── payslip PDF ──────────────────────────── */
+
+it('gives payroll readers the payslip PDF, and the employee their own only after approval', function () {
+    $employee = employeeWithPay(100000);
+    $period = draftPeriod();
+    $service = app(PayrollService::class);
+    $service->calculate($period, $this->admin);
+    $entry = $period->entries()->sole();
+    $owner = $employee->user;
+    $owner->update(['user_type' => UserType::CompanyUser]);
+
+    $this->actingAs($this->reader)
+        ->get(route('company.people.payroll.payslip.pdf', [$period, $entry]))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+
+    $this->actingAs($owner)->get(route('company.me.payslips.pdf', $entry))->assertNotFound();
+
+    $service->transition($period->fresh(), PayrollPeriodStatus::PendingApproval, $this->admin);
+    $service->transition($period->fresh(), PayrollPeriodStatus::Approved, $this->admin);
+
+    $this->actingAs($owner)->get(route('company.me.payslips.pdf', $entry))->assertOk();
+});

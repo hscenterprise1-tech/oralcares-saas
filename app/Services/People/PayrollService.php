@@ -231,6 +231,10 @@ class PayrollService
             );
         }
 
+        if (in_array($target, [PayrollPeriodStatus::Calculated, PayrollPeriodStatus::PendingApproval], true) && ! $period->entries()->exists()) {
+            throw new InvalidArgumentException('Calculate the run first: there is nobody in it yet.');
+        }
+
         $stamp = match ($target) {
             PayrollPeriodStatus::PendingApproval => ['submitted_at' => now(), 'submitted_by' => $actor?->id],
             PayrollPeriodStatus::Approved => ['approved_at' => now(), 'approved_by' => $actor?->id],

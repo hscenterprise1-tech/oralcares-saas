@@ -142,6 +142,7 @@ export type { CrmButtonProps } from './CrmControls';
 export { CrmDatePicker, CRM_DATE_PICKER_OVS_FIELD } from './CrmDatePicker';
 export type { CrmDatePickerProps } from './CrmDatePicker';
 export { CrmModal, CrmConfirm } from './CrmOverlay';
+export { CrmActionBar } from './CrmActionBar';
 
 // ── Filter panel — Marketing's pattern, now shared ───────────────────────────
 export {

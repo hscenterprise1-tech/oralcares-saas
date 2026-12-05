@@ -20,7 +20,7 @@ import {
 import { cn } from '@/lib/utils';
 import { BillModal, PayModal, type BillKind, type OrderRow, type PlanChoice } from '../components/Billing';
 import { CustomerSuccessShell } from '../components/CustomerSuccessShell';
-import { accountHref } from '../components/care';
+import { accountHref, money } from '../components/care';
 
 /*
  * Renewals: the paid contracts to renew, soonest first.
@@ -160,15 +160,15 @@ export default function Renewals({ periods = [], renewals = [], eligibleOwners =
                 aria-pressed={active}
                 onClick={() => choose(entry.key)}
                 className={cn(
-                  'flex min-w-0 flex-col rounded-[24px] p-4 text-left transition-shadow focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ovs-crm-ink/25',
+                  'flex min-w-0 flex-col rounded-[18px] p-3 text-left transition-shadow focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ovs-crm-ink/25',
                   active ? 'text-white shadow-ovs-crmCard' : 'shadow-ovs-crmPanel hover:shadow-ovs-crmCard',
                 )}
                 style={active ? { background: `linear-gradient(145deg, ${hue}, color-mix(in srgb, ${hue} 55%, #17123F))` } : washStyle(hue, 12)}
               >
-                <span className={cn('truncate text-[14px] font-semibold', ! active && 'text-ovs-crm-text-primary')}>{meta.title}</span>
-                <span className={cn('mt-2 text-[40px] font-light leading-none tracking-[-0.05em] tabular-nums', ! active && 'text-ovs-crm-text-primary')}>{entry.count}</span>
-                <span className="mt-2 truncate text-[12px] tabular-nums" style={active ? undefined : { color: inkOf(hue) }}>
-                  {entry.count === 0 ? 'No contracts' : `${inr(entry.mrr, { compact: true })} a month`}
+                <span className={cn('truncate text-[13px] font-semibold', ! active && 'text-ovs-crm-text-primary')}>{meta.title}</span>
+                <span className={cn('mt-1 text-[26px] font-light leading-none tracking-[-0.05em] tabular-nums', ! active && 'text-ovs-crm-text-primary')}>{entry.count}</span>
+                <span className="mt-1 truncate text-[12px] tabular-nums" style={active ? undefined : { color: inkOf(hue) }}>
+                  {entry.count === 0 ? 'No contracts' : `${money(entry.mrr)} a month`}
                 </span>
               </button>
             );

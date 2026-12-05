@@ -1,6 +1,7 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
 import {
+  CrmActionBar,
   CrmModal,
   CrmButton,
   CrmFormField,
@@ -66,12 +67,12 @@ export function TrialCancelModal({
           this does not record a loss or move the deal.
         </p>
 
-        <div className="flex justify-end gap-2">
+        <CrmActionBar inPopup>
           <CrmButton type="button" tone="ghost" onClick={close}>Keep trial</CrmButton>
           <CrmButton type="submit" tone="danger" disabled={processing || !data.reason.trim()}>
             {processing ? 'Cancelling…' : 'Cancel trial'}
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

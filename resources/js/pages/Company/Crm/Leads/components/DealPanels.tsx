@@ -390,7 +390,7 @@ const dateOf = (iso: string | null): string | null =>
 export function DealPathPanel({ path }: { path: DealPathStep[] }) {
   return (
     <CrmSection title="Journey so far" icon={Route} hue={toneHex('teal')} description="Each step, and the day it happened.">
-      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-6">
         {path.map((step, index) => {
           const hue =
             step.state === 'done' ? '#1F9D66' : step.state === 'current' ? '#2F6BE4' : step.state === 'stopped' ? '#D9534F' : '#9AA3B5';

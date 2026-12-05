@@ -110,7 +110,7 @@ export default function AudienceShow({ audience, campaigns, preview }: ShowProps
         }
       />
 
-      <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="mb-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         {/* ═══ What this is ═══════════════════════════════════════════ */}
         {/* Who this includes, read as a plain AND-chain. */}
         <CrmSection
@@ -173,6 +173,12 @@ export default function AudienceShow({ audience, campaigns, preview }: ShowProps
                 />
               ))}
             </ul>
+          )}
+
+          {audience.match_count > preview.length && preview.length > 0 && (
+            <p className="mt-2 text-[12.5px] text-ovs-crm-text-secondary">
+              and {(audience.match_count - preview.length).toLocaleString('en-IN')} more
+            </p>
           )}
 
           <CrmButton tone="primary" icon={ArrowRight} href={contactsUrl} className="mt-4">

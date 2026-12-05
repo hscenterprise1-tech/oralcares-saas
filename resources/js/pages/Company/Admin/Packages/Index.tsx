@@ -4,6 +4,7 @@ import {
   CrmPageStat,
   CrmCardIcon,
   inr,
+  humanize,
 } from '@/pages/Company/design';
 import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
@@ -23,6 +24,8 @@ const PACKAGE_ACCENTS = [
   { card: 'bg-gradient-to-br from-ovs-crm-accent-teal-soft to-white', dot: 'bg-ovs-crm-accent-teal' },
   { card: 'bg-gradient-to-br from-ovs-crm-accent-violet-soft to-white', dot: 'bg-ovs-crm-accent-violet' },
 ] as const;
+
+const MODULE_NAMES: Record<string, string> = { emr: 'Medical records', xray: 'X-ray', whatsapp: 'WhatsApp' };
 
 function formatINR(amount: number): string {
   return '₹' + amount.toLocaleString('en-IN');
@@ -150,16 +153,26 @@ export default function PackagesIndex({ packages = [], features = [], specialtyM
             </Button>
           </Card>
         ) : (
-          <div className="space-y-9">
+          <div className="grid grid-cols-1 items-stretch gap-x-5 gap-y-9 xl:grid-cols-3">
            {groups.map((group, groupIndex) => (
-            <section key={group.key} aria-labelledby={`specialty-${group.key}`}>
+            <section
+              key={group.key}
+              aria-labelledby={`specialty-${group.key}`}
+              className={cn('flex flex-col', group.items.length >= 3 ? 'xl:col-span-3' : group.items.length === 2 ? 'xl:col-span-2' : '')}
+            >
               <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: group.hue }} aria-hidden="true" />
                 <h2 id={`specialty-${group.key}`} className="text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">{group.label}</h2>
                 <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums" style={{ backgroundColor: `${group.hue}1A`, color: group.hue }}>{group.items.length}</span>
                 <p className="text-[12px] text-ovs-crm-text-muted">{group.note}</p>
               </div>
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div
+            className={cn(
+              'grid flex-1 grid-cols-1 gap-5',
+              group.items.length >= 2 && 'md:grid-cols-2',
+              group.items.length >= 3 && 'xl:grid-cols-3',
+            )}
+          >
             {group.items.map((pkg) => {
               const accent = PACKAGE_ACCENTS[groupIndex % PACKAGE_ACCENTS.length];
               return (
@@ -228,7 +241,7 @@ export default function PackagesIndex({ packages = [], features = [], specialtyM
                           key={key}
                           className="rounded-full bg-ovs-crm-surface-inset px-2 py-0.5 text-2xs text-ovs-crm-text-secondary"
                         >
-                          {key}
+                          {MODULE_NAMES[key] ?? humanize(key)}
                         </span>
                       ))}
                     </div>
@@ -241,7 +254,7 @@ export default function PackagesIndex({ packages = [], features = [], specialtyM
                     {pkg.specialty && <Badge variant="outline" size="compact">{pkg.specialty} only</Badge>}
                     {pkg.is_trial_available && <Badge variant="indigo" size="compact">Trial-eligible</Badge>}
                     {pkg.subscriptions_count > 0 && (
-                      <Badge variant="outline" size="compact">{pkg.subscriptions_count} subscriber(s)</Badge>
+                      <Badge variant="outline" size="compact">{pkg.subscriptions_count} {pkg.subscriptions_count === 1 ? 'subscriber' : 'subscribers'}</Badge>
                     )}
                   </div>
                 </Card>

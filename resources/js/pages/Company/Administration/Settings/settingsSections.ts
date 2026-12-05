@@ -134,7 +134,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       },
       {
         id: 'working-calendar',
-        label: 'Working Calendar',
+        label: 'Holidays & weekly off',
         description: 'The working week and company holidays.',
         href: '/company/people/working-calendar',
         permission: 'view-attendance',

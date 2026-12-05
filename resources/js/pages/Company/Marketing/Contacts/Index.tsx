@@ -331,7 +331,7 @@ export default function ContactsIndex({
       key: 'phone',
       header: 'Phone',
       width: '148px',
-      cell: (contact) => <span className="text-[12.5px] tabular-nums text-ovs-crm-text-secondary">{contact.phone}</span>,
+      cell: (contact) => <span className="whitespace-nowrap text-[12.5px] tabular-nums text-ovs-crm-text-secondary">{contact.phone}</span>,
     },
     {
       key: 'place',
@@ -341,7 +341,7 @@ export default function ContactsIndex({
       cell: (contact) => {
         const place = [contact.area, contact.city, contact.state].filter(Boolean).join(', ');
 
-        return <span className="block truncate text-[12.5px] text-ovs-crm-text-secondary">{place || '—'}</span>;
+        return <span title={place} className="block max-w-[130px] truncate text-[12.5px] text-ovs-crm-text-secondary">{place || '—'}</span>;
       },
     },
     {
@@ -383,9 +383,9 @@ export default function ContactsIndex({
               {batchLabel(contact.import_batch)}
             </Link>
           ) : (
-            <span className="block text-[12px] text-ovs-crm-text-secondary">By hand</span>
+            <span className="block whitespace-nowrap text-[12px] text-ovs-crm-text-secondary">By hand</span>
           )}
-          <p className="text-[11px] tabular-nums text-ovs-crm-text-muted">{shortDate(contact.created_at, timezone)}</p>
+          <p className="whitespace-nowrap text-[11px] tabular-nums text-ovs-crm-text-muted">{shortDate(contact.created_at, timezone)}</p>
         </div>
       ),
     },

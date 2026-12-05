@@ -20,7 +20,7 @@ import { AdministrationShell } from '@/pages/Company/design';
  * shown once, straight after, because they are stored only as digests.
  */
 
-interface Props {
+export interface TwoFactorProps {
   enabled: boolean;
   required: boolean;
   enforced: boolean;
@@ -29,11 +29,8 @@ interface Props {
   recoveryCodes: string[] | null;
 }
 
-export default function TwoFactor({ enabled, required, enforced, pending, recoveryCodesRemaining, recoveryCodes }: Props) {
-  const confirm = useForm({ code: '' });
-  const passwordForm = useForm({ password: '' });
-
-  const holdingAdmin = required && enforced && ! enabled;
+export default function TwoFactor(props: TwoFactorProps) {
+  const holdingAdmin = props.required && props.enforced && ! props.enabled;
 
   return (
     <AdministrationShell title="Security">
@@ -41,40 +38,51 @@ export default function TwoFactor({ enabled, required, enforced, pending, recove
 
       <CrmPageHead eyebrow="Your account" title="Two-factor sign-in" />
 
-      {holdingAdmin && (
-        <CrmCard className="mb-5 p-5">
-          <p className="text-[13.5px] text-ovs-crm-text-primary">
-            Your role requires two-factor authentication. Set it up below to continue to the rest of the portal.
-          </p>
-        </CrmCard>
-      )}
-
-      <div className="mx-auto max-w-[640px] space-y-5">
-        {recoveryCodes && (
-          <CrmCard className="p-6">
-            <h2 className="text-[15px] font-semibold text-ovs-crm-text-primary">Save your recovery codes</h2>
-            <p className="mt-1 text-[12.5px] text-ovs-crm-text-muted">
-              Each works once if you lose your phone. They are shown only now.
+      <div className="max-w-[640px] space-y-4">
+        {holdingAdmin && (
+          <CrmCard className="p-5">
+            <p className="text-[13.5px] text-ovs-crm-text-primary">
+              Your role requires two-factor authentication. Set it up below to continue to the rest of the portal.
             </p>
-            <ul className="mt-4 grid grid-cols-2 gap-2 font-mono text-[13px] text-ovs-crm-text-primary">
-              {recoveryCodes.map((code) => (
-                <li key={code} className="rounded-[12px] border border-ovs-crm-border px-3 py-2">{code}</li>
-              ))}
-            </ul>
           </CrmCard>
         )}
-
         <CrmCard className="p-6">
-          <div className="mb-4 flex items-start gap-3">
-            <div className="min-w-0 flex-1">
-              <h2 className="text-[15px] font-semibold text-ovs-crm-text-primary">Authenticator app</h2>
-              <p className="mt-0.5 text-[12.5px] text-ovs-crm-text-muted">
-                A 6-digit code from Google Authenticator, 1Password or any similar app, asked for after your password.
-              </p>
-            </div>
-            <CrmStatusPill tone={enabled ? 'good' : 'neutral'}>{enabled ? 'On' : 'Off'}</CrmStatusPill>
-            <CrmCardIcon icon={enabled ? ShieldCheck : ShieldAlert} hue="#7C6FE0" />
-          </div>
+          <TwoFactorSettings {...props} />
+        </CrmCard>
+      </div>
+    </AdministrationShell>
+  );
+}
+
+/** The setup steps themselves: a card on this page, a popup on Security. */
+export function TwoFactorSettings({ enabled, required, enforced, pending, recoveryCodesRemaining, recoveryCodes }: TwoFactorProps) {
+  const confirm = useForm({ code: '' });
+  const passwordForm = useForm({ password: '' });
+
+  return (
+    <div className="space-y-4">
+      {recoveryCodes && (
+        <div className="rounded-[18px] border border-ovs-crm-border p-4">
+          <h2 className="text-[14px] font-semibold text-ovs-crm-text-primary">Save your recovery codes</h2>
+          <p className="mt-1 text-[12.5px] text-ovs-crm-text-muted">Each works once if you lose your phone. They are shown only now.</p>
+          <ul className="mt-3 grid grid-cols-2 gap-2 font-mono text-[13px] text-ovs-crm-text-primary">
+            {recoveryCodes.map((code) => (
+              <li key={code} className="rounded-[12px] border border-ovs-crm-border px-3 py-2">{code}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="flex items-start gap-3">
+        <CrmCardIcon icon={enabled ? ShieldCheck : ShieldAlert} hue="#7C6FE0" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[14px] font-semibold text-ovs-crm-text-primary">Authenticator app</h2>
+          <p className="mt-0.5 text-[12.5px] text-ovs-crm-text-muted">
+            A 6-digit code from Google Authenticator, 1Password or any similar app, asked for after your password.
+          </p>
+        </div>
+        <CrmStatusPill tone={enabled ? 'good' : 'neutral'}>{enabled ? 'On' : 'Off'}</CrmStatusPill>
+      </div>
 
           {! enabled && ! pending && (
             <CrmButton tone="primary" onClick={() => router.post(route('company.two-factor.start'), {}, { preserveScroll: true })}>
@@ -161,8 +169,6 @@ export default function TwoFactor({ enabled, required, enforced, pending, recove
               </form>
             </div>
           )}
-        </CrmCard>
-      </div>
-    </AdministrationShell>
+    </div>
   );
 }

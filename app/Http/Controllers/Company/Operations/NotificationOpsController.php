@@ -34,6 +34,7 @@ class NotificationOpsController extends Controller
         $logs = NotificationLog::query()
             ->when($filters['channel'] ?? null, fn ($query, $channel) => $query->where('channel', $channel))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->latest()
             ->orderByDesc('id')
             ->limit(100)
             ->get();
@@ -47,6 +48,7 @@ class NotificationOpsController extends Controller
                 });
             })
             ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category))
+            ->latest()
             ->orderByDesc('id')
             ->limit(100)
             ->get();
@@ -60,13 +62,13 @@ class NotificationOpsController extends Controller
                 'priority' => $row->priority?->value ?? $row->priority,
                 'read' => $row->read_at !== null,
                 'archived' => $row->archived_at !== null,
-                'at' => $row->created_at?->format('d M Y, H:i'),
+                'at' => $row->created_at?->format('d M Y, g:i A'),
             ])->values(),
             'logs' => $logs->map(fn (NotificationLog $row) => [
                 'id' => $row->id,
                 'channel' => $row->channel?->value ?? $row->channel,
                 'status' => $row->status?->value ?? $row->status,
-                'at' => $row->created_at?->format('d M Y, H:i'),
+                'at' => $row->created_at?->format('d M Y, g:i A'),
             ])->values(),
             'filters' => $filters,
             'summary' => [

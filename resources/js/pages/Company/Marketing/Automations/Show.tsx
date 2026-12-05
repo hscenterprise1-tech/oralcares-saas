@@ -27,7 +27,7 @@ import {
   PlayCircle,
   Zap,
 } from 'lucide-react';
-import { triggerLabel, stepLabel, stepDetail, STEP_ICON, STEP_HUE, humanize } from './labels';
+import { triggerLabel, stepLabel, stepDetail, STEP_ICON, STEP_HUE, humanize, stopReasonLabel } from './labels';
 
 interface ContactItem {
   id: number;
@@ -142,7 +142,9 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
    */
   const live = automation.status === 'active';
   const finished = stats.completed + stats.stopped + stats.failed;
-  const successRate = finished > 0 ? (stats.completed / finished) * 100 : 0;
+  /* A stop is a condition saying no, so only a failure counts against the rule. */
+  const clean = stats.completed + stats.stopped;
+  const successRate = finished > 0 ? (clean / finished) * 100 : 0;
 
   const outcomes = [
     { label: 'Completed', count: stats.completed, hue: '#2FA96B', caption: 'Ran all the way through' },
@@ -167,11 +169,6 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
               chip={stats.failed > 0 ? `${stats.failed} failed` : undefined}
               chipHue="#EF5B39"
               caption="Times this rule has run"
-            />
-            <CrmPageStat
-              icon={CheckCircle2}
-              value={`${Math.round(successRate)}%`}
-              caption="Of finished runs completed"
             />
           </>
         }
@@ -260,7 +257,7 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
             bodyClassName="flex flex-col items-center gap-3"
           >
             <CrmRing
-              value={stats.completed}
+              value={clean}
               max={Math.max(finished, 1)}
               color="#1F9D66"
               size={156}
@@ -268,11 +265,11 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
               caption={
                 <>
                   <span className="text-[40px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary">{Math.round(successRate)}%</span>
-                  <span className="mt-1 text-[12px] text-ovs-crm-text-secondary">finished</span>
+                  <span className="mt-1 text-[12px] text-ovs-crm-text-secondary">without failing</span>
                 </>
               }
             />
-            <p className="text-[12.5px] text-ovs-crm-text-secondary">{stats.completed} of {finished}</p>
+            <p className="text-[12.5px] text-ovs-crm-text-secondary">{clean} of {finished} finished runs</p>
           </CrmSection>
 
           <CrmSection step={2} title="Every run" description="Grouped by how it ended" icon={PlayCircle} hue="#2F6BE4">
@@ -324,7 +321,7 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
                   execution.last_error
                     ? execution.last_error
                     : execution.stop_reason
-                      ? humanize(execution.stop_reason)
+                      ? stopReasonLabel(execution.stop_reason)
                       : execution.lead
                         ? 'Created a lead'
                         : shortDate(execution.started_at)

@@ -87,31 +87,34 @@ export function CalendarHeader({
   const searchOpen = searching || search !== '';
 
   return (
-    <header className="mb-4 flex flex-col gap-3.5 sm:mb-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-6 sm:gap-y-4">
+    <header className="mb-3.5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-6">
       <div className="min-w-0">
-        <div className="flex items-center justify-between gap-3 sm:justify-start sm:gap-4">
-          <h1 className="min-w-0 text-[38px] font-light leading-none tracking-[-0.045em] text-ovs-crm-text-primary sm:text-[60px]">
-            {formatDay(date, { month: 'long' })}
-            <span className="ml-1.5 text-[18px] tracking-[-0.02em] text-ovs-crm-text-muted sm:ml-2 sm:text-[26px]">{date.slice(0, 4)}</span>
-          </h1>
-          <div className="flex shrink-0 gap-1.5">
-            <button type="button" className={cn(ROUND, 'h-9 w-9')} aria-label={`Previous ${view}`} onClick={() => onStep(-1)}>
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button type="button" className={cn(ROUND, 'h-9 w-9')} aria-label={`Next ${view}`} onClick={() => onStep(1)}>
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-        <p className="mt-2 text-[13px] leading-[18px] text-ovs-crm-text-secondary sm:text-[13.5px]">{summary}</p>
+        <h1 className="min-w-0 text-[28px] font-light leading-[1.15] tracking-[-0.04em] text-ovs-crm-text-primary sm:text-[36px]">
+          {formatDay(date, { month: 'long' })} {date.slice(0, 4)}
+        </h1>
+        <p className="mt-1 text-[13px] leading-[18px] text-ovs-crm-text-secondary">{summary}</p>
       </div>
 
       {/* On a phone the three views take a whole row and the buttons the next. */}
       <div className="flex flex-wrap items-center gap-2">
+        <div className="flex h-[42px] shrink-0 items-center gap-0.5 rounded-full bg-white px-1 shadow-[0_1px_2px_rgba(16,24,40,.05),0_10px_24px_-12px_rgba(16,24,40,.2)]">
+          {([[-1, 'Previous', ChevronLeft], [1, 'Next', ChevronRight]] as const).map(([direction, label, Icon]) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={`${label} ${view}`}
+              onClick={() => onStep(direction)}
+              className="grid h-[34px] w-[34px] place-items-center rounded-full text-ovs-crm-text-primary hover:bg-ovs-crm-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30"
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+
         <CrmTabs<View>
-          className="mx-0 w-full px-0 sm:-mx-1 sm:w-auto sm:px-1 [&>div]:flex sm:[&>div]:inline-flex [&_button]:flex-1 [&_button]:justify-center [&_button]:py-2 sm:[&_button]:flex-none"
+          className="order-last !m-0 w-full !p-0 sm:order-none sm:w-auto [&>div]:flex sm:[&>div]:inline-flex [&_button]:flex-1 [&_button]:justify-center [&_button]:py-2 sm:[&_button]:flex-none"
           tabs={[
-            { key: 'day', label: 'Today' },
+            { key: 'day', label: 'Day' },
             { key: 'week', label: 'Week' },
             { key: 'month', label: 'Month' },
           ]}

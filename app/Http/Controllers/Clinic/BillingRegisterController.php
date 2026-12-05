@@ -58,7 +58,7 @@ class BillingRegisterController extends Controller
                     'method' => $row->method,
                     'reason' => $row->reason,
                     'recorded_by' => $row->recorded_by,
-                    'recorded_at' => CarbonImmutable::parse($row->created_at, 'UTC')->toIso8601String(),
+                    'recorded_at' => CarbonImmutable::parse($row->created_at, config('app.timezone'))->toIso8601String(),
                 ]),
             'totals' => $this->register->reversalTotals($rows),
             'filters' => $filters,

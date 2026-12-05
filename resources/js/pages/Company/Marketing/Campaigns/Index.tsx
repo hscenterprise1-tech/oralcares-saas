@@ -137,8 +137,9 @@ function RateCell({ value, hue }: { value: number | null; hue: string }) {
   }
 
   return (
-    <div className="ml-auto w-[68px]">
-      <p className="text-right text-[13px] font-medium tabular-nums text-ovs-crm-text-primary">{value}%</p>
+    /* Right-aligned in the table's column; on a phone card it starts under its label. */
+    <div className="w-[68px] lg:ml-auto">
+      <p className="text-[13px] font-medium tabular-nums text-ovs-crm-text-primary lg:text-right">{value}%</p>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: `${hue}26` }}>
         <div className="h-full rounded-full" style={{ width: `${value}%`, backgroundColor: hue }} />
       </div>
@@ -194,21 +195,21 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
     {
       key: 'status',
       header: 'Status',
-      width: '112px',
+      width: '108px',
       cell: (c) => <CrmStatusPill tone={CAMPAIGN_TONE[c.status] ?? 'neutral'}>{humanize(c.status)}</CrmStatusPill>,
     },
     {
       key: 'when',
       header: 'Date',
-      width: '150px',
+      width: '120px',
       hideOnMobile: true,
       cell: (c) => {
         const w = whenOf(c);
 
         return (
           <div>
-            <p className="text-[12.5px] text-ovs-crm-text-primary">{w.date}</p>
-            <p className="text-[11px] text-ovs-crm-text-muted">{w.label}</p>
+            <p className="whitespace-nowrap text-[12.5px] text-ovs-crm-text-primary">{w.date}</p>
+            <p className="whitespace-nowrap text-[11px] text-ovs-crm-text-muted">{w.label}</p>
           </div>
         );
       },
@@ -217,7 +218,7 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
       key: 'recipients',
       header: 'Recipients',
       align: 'right',
-      width: '96px',
+      width: '80px',
       cell: (c) =>
         c.stats.recipients > 0 ? (
           <span className="text-[13px] tabular-nums text-ovs-crm-text-primary">{c.stats.recipients.toLocaleString('en-IN')}</span>
@@ -229,7 +230,7 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
       key: 'delivered',
       header: 'Delivered',
       align: 'right',
-      width: '92px',
+      width: '72px',
       hideOnMobile: true,
       cell: (c) => <RateCell value={pct(c.stats.delivered, c.stats.sent)} hue="#3E93A3" />,
     },
@@ -237,7 +238,7 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
       key: 'read',
       header: 'Read',
       align: 'right',
-      width: '92px',
+      width: '72px',
       hideOnMobile: true,
       cell: (c) => <RateCell value={pct(c.stats.read, c.stats.delivered)} hue="#7C6FE0" />,
     },
@@ -245,14 +246,14 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
       key: 'replied',
       header: 'Replied',
       align: 'right',
-      width: '92px',
+      width: '72px',
       cell: (c) => <RateCell value={pct(c.stats.replied, c.stats.delivered)} hue="#2FA96B" />,
     },
     {
       key: 'cost',
       header: 'Est. cost',
       align: 'right',
-      width: '92px',
+      width: '72px',
       hideOnMobile: true,
       cell: (c) =>
         c.stats.cost > 0 ? (
@@ -270,7 +271,7 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
       key: 'leads',
       header: 'Leads',
       align: 'right',
-      width: '92px',
+      width: '72px',
       cell: (c) =>
         c.stats.leads > 0 ? (
           <div className="text-right">
@@ -373,17 +374,18 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
             ),
           }}
           emptyFiltered={{ title: 'Nothing matches these filters', description: 'Try another status or clear the search.' }}
+          actionsWidth="72px"
           rowActions={(c) => (
             <CrmButton
               size="sm"
               icon={Copy}
+              aria-label={`Duplicate ${c.name}`}
+              title="Duplicate"
               onClick={(e) => {
                 e.stopPropagation();
                 handleDuplicate(c.id);
               }}
-            >
-              Duplicate
-            </CrmButton>
+            />
           )}
         />
 

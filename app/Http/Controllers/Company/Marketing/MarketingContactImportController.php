@@ -131,7 +131,7 @@ class MarketingContactImportController extends Controller
         $request->validate([
             'rows' => 'required|array|min:1',
             'rows.*.name' => 'nullable|string',
-            'rows.*.phone' => 'required|string',
+            'rows.*.phone' => 'nullable|string',
             'rows.*.organization' => 'nullable|string',
             'rows.*.email' => 'nullable|string',
             'rows.*.designation' => 'nullable|string',

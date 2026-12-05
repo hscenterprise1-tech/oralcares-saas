@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\EmploymentStatus;
+use Carbon\CarbonInterface;
 use Database\Factories\CompanyEmployeeFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -150,15 +151,18 @@ class CompanyEmployee extends Model
         return $this->hasMany(CompanyLeaveBalance::class, 'employee_id');
     }
 
-    /**
-     * The timezone this employee's working day is measured in.
-     *
-     * Three of the nine people on record carry no timezone, so a fallback is
-     * needed rather than optional. It is the application's own timezone —
-     * the only one this system establishes — never an invented default.
-     */
+    /** The company works in India; the application itself keeps UTC. */
+    public const DEFAULT_TIMEZONE = 'Asia/Kolkata';
+
+    /** The calendar date in India of a moment the application recorded in UTC. */
+    public static function localDate(?CarbonInterface $at): ?string
+    {
+        return $at?->copy()->setTimezone(self::DEFAULT_TIMEZONE)->toDateString();
+    }
+
+    /** The timezone this employee's working day is measured in. */
     public function resolvedTimezone(): string
     {
-        return $this->timezone ?: (string) config('app.timezone', 'UTC');
+        return $this->timezone ?: self::DEFAULT_TIMEZONE;
     }
 }

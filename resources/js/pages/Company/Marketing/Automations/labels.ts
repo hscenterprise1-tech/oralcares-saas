@@ -236,6 +236,15 @@ export function stepDetail(step: Record<string, unknown>): string | null {
   }
 }
 
+const STOP_REASON_LABEL: Record<string, string> = {
+  condition_not_met: 'The condition did not match',
+  user_stop_step: 'Reached a stop step',
+  automation_not_active: 'The automation was switched off',
+  step_stopped: 'A step stopped it',
+};
+
+export const stopReasonLabel = (reason: string): string => STOP_REASON_LABEL[reason] ?? humanize(reason);
+
 /** Falls back to this only for a value with no label above — keeps "foo.bar_baz" readable rather than a raw enum string. */
 export const humanize = (value: string): string =>
   value

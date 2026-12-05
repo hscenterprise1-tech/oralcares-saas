@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Company\Operations;
 
 use App\Http\Controllers\Controller;
+use App\Models\CompanyEmployee;
 use App\Models\CompanyEmployeeActivity;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,6 +40,13 @@ class AuditController extends Controller
         'lead', 'organization', 'contact', 'clinic',
         'App\Models\Lead', 'App\Models\Organization', 'App\Models\Contact',
         'App\Models\CompanyQuotation', 'App\Models\Demo', 'App\Models\Trial', 'App\Models\CompanySubscription',
+    ];
+
+    /** What each kind of subject is called on screen. */
+    private const SUBJECT_LABELS = [
+        'lead' => 'Deal', 'organization' => 'Customer', 'contact' => 'Contact', 'clinic' => 'Clinic',
+        'Lead' => 'Deal', 'Organization' => 'Customer', 'Contact' => 'Contact', 'CompanyQuotation' => 'Quotation',
+        'Demo' => 'Demo', 'Trial' => 'Trial', 'CompanySubscription' => 'Subscription', 'company_employee' => 'Employee',
     ];
 
     public function index(Request $request): Response
@@ -122,17 +132,25 @@ class AuditController extends Controller
             )
             ->sortByDesc('at')
             ->take(200)
-            ->values()
-            ->map(fn (array $entry) => $entry + [
-                'at_label' => $entry['at'] ? date('d M Y, H:i', strtotime((string) $entry['at'])) : null,
-            ]);
+            ->values();
+
+        $names = $this->subjectNames($entries);
+
+        $entries = $entries->map(fn (array $entry) => $entry + [
+            'at_label' => $entry['at'] ? date('d M Y, g:i A', strtotime((string) $entry['at'])) : null,
+            'type_label' => $entry['type'] ? Str::headline($entry['type']) : null,
+            'subject_label' => $this->subjectLabel($entry['subject_type']),
+            'subject_name' => $names[$entry['subject_type']][$entry['subject_id']] ?? null,
+        ]);
 
         return Inertia::render('Company/Operations/AuditWorkspace', [
             'entries' => $entries,
             'filters' => $filters,
             'facets' => [
-                'types' => DB::table('activities')->whereIn('subject_type', self::COMPANY_SUBJECTS)->distinct()->orderBy('type')->pluck('type')->filter()->values(),
-                'subjects' => DB::table('activities')->whereIn('subject_type', self::COMPANY_SUBJECTS)->distinct()->orderBy('subject_type')->pluck('subject_type')->filter()->values(),
+                'types' => DB::table('activities')->whereIn('subject_type', self::COMPANY_SUBJECTS)->distinct()->orderBy('type')->pluck('type')->filter()->values()
+                    ->map(fn (string $type) => ['value' => $type, 'label' => Str::headline($type)]),
+                'subjects' => DB::table('activities')->whereIn('subject_type', self::COMPANY_SUBJECTS)->distinct()->orderBy('subject_type')->pluck('subject_type')->filter()->values()
+                    ->map(fn (string $type) => ['value' => $type, 'label' => $this->subjectLabel($type)]),
             ],
             'totals' => [
                 'activities' => DB::table('activities')->whereIn('subject_type', self::COMPANY_SUBJECTS)->count(),
@@ -140,5 +158,47 @@ class AuditController extends Controller
                 'showing' => $entries->count(),
             ],
         ]);
+    }
+
+    private function subjectLabel(?string $type): ?string
+    {
+        return $type === null ? null : self::SUBJECT_LABELS[class_basename($type)] ?? Str::headline(class_basename($type));
+    }
+
+    /**
+     * The business name behind each entry, one query per kind of subject.
+     *
+     * @param  Collection<int, array<string, mixed>>  $entries
+     * @return array<string, array<int, string>>
+     */
+    private function subjectNames(Collection $entries): array
+    {
+        return $entries->groupBy('subject_type')->map(function (Collection $group, string $type) {
+            $ids = $group->pluck('subject_id')->filter()->unique()->all();
+            $throughLead = fn (string $table) => DB::table($table)
+                ->join('leads', 'leads.id', '=', $table.'.lead_id')
+                ->whereIn($table.'.id', $ids)
+                ->pluck('leads.company_name', $table.'.id');
+
+            $names = match (self::SUBJECT_LABELS[class_basename($type)] ?? null) {
+                'Deal' => DB::table('leads')->whereIn('id', $ids)->pluck('company_name', 'id'),
+                'Customer' => DB::table('organizations')->whereIn('id', $ids)->pluck('name', 'id'),
+                'Clinic' => DB::table('clinics')->whereIn('id', $ids)->pluck('name', 'id'),
+                'Contact' => DB::table('contacts')->whereIn('id', $ids)->get()
+                    ->mapWithKeys(fn ($row) => [$row->id => trim($row->first_name.' '.$row->last_name)]),
+                'Quotation' => $throughLead('company_quotations'),
+                'Demo' => $throughLead('demos'),
+                'Trial' => $throughLead('trials'),
+                'Subscription' => DB::table('company_subscriptions')
+                    ->join('organizations', 'organizations.id', '=', 'company_subscriptions.organization_id')
+                    ->whereIn('company_subscriptions.id', $ids)
+                    ->pluck('organizations.name', 'company_subscriptions.id'),
+                'Employee' => CompanyEmployee::with('user:id,name')->whereIn('id', $ids)->get()
+                    ->mapWithKeys(fn (CompanyEmployee $row) => [$row->id => $row->user?->name ?? $row->employee_code]),
+                default => collect(),
+            };
+
+            return $names->all();
+        })->all();
     }
 }

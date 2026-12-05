@@ -1,6 +1,7 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
 import {
+  CrmActionBar,
   CrmModal,
   CrmButton,
   CrmFormField,
@@ -45,7 +46,7 @@ const COPY: Record<QuotationAction, {
     description: 'Clears the discount it carries. A rep cannot approve their own.',
     field: 'Approval note',
     hint: 'Why this discount is acceptable. Read later at renewal.',
-    placeholder: 'Volume commitment across three branches justifies the 12%.',
+    placeholder: 'Volume commitment across three branches justifies this discount.',
     submit: 'Approve',
     required: false,
     key: 'notes',
@@ -62,6 +63,14 @@ const COPY: Record<QuotationAction, {
   },
 };
 
+/** Approving a quotation with nothing off its price has no discount to talk about. */
+const APPROVE_AS_PRICED = {
+  ...COPY.approve,
+  description: 'Accepts it at the price shown. A rep cannot approve their own.',
+  hint: 'Optional. Read later at renewal.',
+  placeholder: 'Price and terms confirmed with the clinic.',
+};
+
 const ENDPOINT: Record<QuotationAction, string> = {
   send: 'company.crm.quotations.send',
   approve: 'company.crm.quotations.approve',
@@ -74,14 +83,17 @@ export function QuotationActionModal({
   kind,
   quotationId,
   company,
+  discount,
 }: {
   isOpen: boolean;
   onClose: () => void;
   kind: QuotationAction;
   quotationId: number;
   company: string;
+  /** Rupees off the quotation's price. */
+  discount: number;
 }) {
-  const copy = COPY[kind];
+  const copy = kind === 'approve' && ! (discount > 0) ? APPROVE_AS_PRICED : COPY[kind];
   const { data, setData, post, processing, errors, reset } = useForm<{ notes: string; reason: string }>({
     notes: '',
     reason: '',
@@ -135,12 +147,12 @@ export function QuotationActionModal({
           />
         </CrmFormField>
 
-        <div className="flex justify-end gap-2">
+        <CrmActionBar inPopup>
           <CrmButton type="button" tone="ghost" onClick={close}>Cancel</CrmButton>
           <CrmButton type="submit" tone={kind === 'reject' ? 'danger' : 'primary'} disabled={processing}>
             {processing ? 'Working…' : copy.submit}
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

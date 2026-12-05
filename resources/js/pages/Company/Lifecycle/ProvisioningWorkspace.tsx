@@ -8,11 +8,9 @@ import {
   CrmPageStat,
   CrmStatusPill,
   CrmButton,
-  CrmFormField,
-  CrmInput,
-  CrmSelect,
   CrmDataState,
   CrmPagination,
+  CrmFilterBar,
   CrmSection,
   CrmTable,
   lifecycleStageTone,
@@ -87,6 +85,10 @@ const STAGE_LABEL: Record<string, string> = {
   not_provisioned: 'Not provisioned',
 };
 
+/* "Completed" is the trial record being closed off; access can still be open. */
+const trialLabel = (status: string) =>
+  ({ active: 'Trial running', completed: 'Trial marked complete' })[status] ?? `Trial ${humanize(status).toLowerCase()}`;
+
 const STAGES = ['not_provisioned', 'onboarding', 'trialling', 'grace', 'live', 'lapsed'] as const;
 
 export default function ProvisioningWorkspace({ rows, paginator, filters, summary }: Props) {
@@ -96,6 +98,15 @@ export default function ProvisioningWorkspace({ rows, paginator, filters, summar
       { ...filters, ...changes },
       { preserveState: true, preserveScroll: true, replace: true },
     );
+
+  const [search, setSearch] = React.useState(filters.search ?? '');
+  const searchTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const onSearchChange = (value: string) => {
+    setSearch(value);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => apply({ search: value || undefined }), 350);
+  };
 
   const failing = rows.filter((row) => row.provisioning_error || row.last_provisioning?.status === 'failed');
 
@@ -153,37 +164,28 @@ export default function ProvisioningWorkspace({ rows, paginator, filters, summar
         </CrmCard>
       )}
 
-      <CrmCard className="crm-filters mb-3 flex flex-wrap items-end gap-3 px-5 py-3.5">
-        <div className="min-w-[220px] flex-1">
-          <CrmFormField label="Search">
-            <CrmInput
-              type="search"
-              placeholder="Account name"
-              defaultValue={filters.search ?? ''}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  apply({ search: (e.target as HTMLInputElement).value || undefined });
-                }
-              }}
-            />
-          </CrmFormField>
-        </div>
-
-        <div className="min-w-[190px]">
-          <CrmFormField label="Stage">
-            <CrmSelect value={filters.stage ?? ''} onChange={(e) => apply({ stage: e.target.value || undefined })}>
-              <option value="">Every stage</option>
-              {STAGES.map((stage) => (
-                <option key={stage} value={stage}>
-                  {STAGE_LABEL[stage]}
-                </option>
-              ))}
-            </CrmSelect>
-          </CrmFormField>
-        </div>
-
-        <CrmButton href="/company/customer-success/subscriptions">Subscriptions</CrmButton>
-      </CrmCard>
+      <CrmFilterBar
+        className="mb-4"
+        searchValue={search}
+        onSearchChange={onSearchChange}
+        searchPlaceholder="Search account…"
+        filters={[
+          {
+            key: 'stage',
+            label: 'Stage',
+            value: filters.stage ?? '',
+            emptyValue: '',
+            options: [{ value: '', label: 'Every stage' }, ...STAGES.map((stage) => ({ value: stage as string, label: STAGE_LABEL[stage] }))],
+          },
+        ]}
+        onFilterChange={(key, value) => apply({ [key]: value || undefined })}
+        onClearAll={() => {
+          clearTimeout(searchTimer.current);
+          setSearch('');
+          router.get('/company/customer-success/lifecycle', {}, { preserveState: true, preserveScroll: true, replace: true });
+        }}
+        actions={<CrmButton size="sm" href="/company/customer-success/subscriptions">Subscriptions</CrmButton>}
+      />
 
       <CrmSection
         flush
@@ -219,7 +221,7 @@ export default function ProvisioningWorkspace({ rows, paginator, filters, summar
                       : row.onboarding_status === 'completed'
                         ? 'Onboarding complete'
                         : `Onboarding: ${humanize(row.onboarding_step ?? row.onboarding_status)}`}
-                    {row.trial_status ? ` · trial ${humanize(row.trial_status)}` : ''}
+                    {row.trial_status ? ` · ${trialLabel(row.trial_status)}` : ''}
                   </span>
                 </span>
               ),

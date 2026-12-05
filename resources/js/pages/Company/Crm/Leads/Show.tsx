@@ -306,13 +306,14 @@ function StageRail({
 
   return (
     <div className="space-y-3">
-      <ol className="grid grid-cols-6 gap-1" aria-label="Where this deal is on its way to Won">
+      {/* On a phone each step is as wide as its own word, so "Contacted" is not cut; from sm up, six equal columns. */}
+      <ol className="flex gap-1 sm:grid sm:grid-cols-6" aria-label="Where this deal is on its way to Won">
         {STEPS.map((step, index) => {
           const current = index === currentStep;
           const done = currentStep >= 0 && index < currentStep;
 
           return (
-            <li key={step.key} className="min-w-0" aria-current={current ? 'step' : undefined}>
+            <li key={step.key} className={cn('min-w-0', index < STEPS.length - 1 ? 'flex-auto' : 'flex-none')} aria-current={current ? 'step' : undefined}>
               <div className="flex items-center">
                 <span
                   className={cn(
@@ -337,7 +338,7 @@ function StageRail({
                 {step.label}
               </p>
               {current && step.members.length > 1 && statusLabel !== step.label && (
-                <p className="truncate text-[9.5px] uppercase tracking-[0.06em] text-ovs-crm-text-muted">{statusLabel}</p>
+                <p className="w-0 min-w-full truncate text-[9.5px] uppercase tracking-[0.06em] text-ovs-crm-text-muted">{statusLabel}</p>
               )}
             </li>
           );
@@ -807,11 +808,11 @@ function DemoHero({
         <HeroBlock className="items-center text-center sm:w-[170px] sm:shrink-0">
           {dated ? (
             <>
-              <span className="text-[12px] font-semibold">{when.toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'UTC' })}</span>
-              <span className="mt-1 text-[58px] font-light leading-none tracking-[-0.05em] tabular-nums">{when.getUTCDate()}</span>
-              <span className="text-[13px]">{when.toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</span>
+              <span className="text-[12px] font-semibold">{when.toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' })}</span>
+              <span className="mt-1 text-[58px] font-light leading-none tracking-[-0.05em] tabular-nums">{when.toLocaleDateString('en-IN', { day: 'numeric', timeZone: 'Asia/Kolkata' })}</span>
+              <span className="text-[13px]">{when.toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}</span>
               <span className="mt-2.5 rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-[#3B2A8C] [text-shadow:none]">
-                {when.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })}
+                {when.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}
               </span>
             </>
           ) : (
@@ -1006,7 +1007,9 @@ function TrialHero({
           <CrmStatusPill tone={health.tone} className="!bg-white">{health.label}</CrmStatusPill>
         </div>
         <p className="mt-5 text-[40px] font-light leading-none tracking-[-0.05em] sm:text-[52px]">
-          {trial.days_remaining === null
+          {trial.setup_error
+            ? 'Not set up yet'
+            : trial.days_remaining === null
             ? 'No end date'
             : trial.days_remaining <= 0
               ? 'Ends today'
@@ -1068,7 +1071,7 @@ function TrialHero({
               </p>
             )}
             <CrmStatusPill tone={provisioning.credentials_sent ? 'good' : 'warn'}>
-              {provisioning.credentials_sent ? 'Admin credentials sent' : 'Credentials not yet sent'}
+              {provisioning.credentials_sent ? 'Setup link sent' : 'Setup link not sent'}
             </CrmStatusPill>
           </div>
         );
@@ -1117,7 +1120,7 @@ function TrialHero({
 
       {can.update && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          {!trial.pending_extension_request && (
+          {!trial.pending_extension_request && !trial.setup_error && (
             <CrmButton size="sm" icon={CalendarClock} onClick={() => onExtend(trial.id)}>
               {can.approve_trial_extension ? 'Extend trial' : 'Request extension'}
             </CrmButton>
@@ -2100,28 +2103,6 @@ function Attachments({ dealId, files, can }: { dealId: number; files: DealFile[]
         loading={removing}
       />
     </CrmCard>
-  );
-}
-
-/* ── Lost banner ────────────────────────────────────────────────────── */
-
-function LostBanner({ deal, canUpdate, onReopen }: { deal: Deal; canUpdate: boolean; onReopen: () => void }) {
-  return (
-    <CrmNotice
-      tone="bad"
-      icon={XCircle}
-      title={`Lost · ${deal.lost_reason ? deal.lost_reason.replace(/_/g, ' ') : 'No reason recorded'}`}
-      badges={deal.winback_scheduled_at ? <CrmStatusPill tone="info" className="!bg-white">Win-back {deal.winback_scheduled_at}</CrmStatusPill> : undefined}
-      actions={
-        canUpdate ? (
-          <CrmButton size="sm" tone="primary" icon={RotateCcw} onClick={onReopen}>
-            Reopen
-          </CrmButton>
-        ) : undefined
-      }
-    >
-      {[deal.lost_competitor ? `to ${deal.lost_competitor}` : null, deal.lost_at ? `on ${deal.lost_at}` : null].filter(Boolean).join(' · ') || undefined}
-    </CrmNotice>
   );
 }
 

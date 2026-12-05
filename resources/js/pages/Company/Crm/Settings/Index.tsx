@@ -34,7 +34,8 @@ export default function CrmSettingsIndex({ settings = null }: { settings?: CrmSe
     <CrmShell title="CRM Settings">
       <CrmPageHead eyebrow="CRM" title="CRM settings" description="How deals, quotations, trials and the automatic follow-ups behave." />
 
-      <CrmSection title="How the CRM works">
+      {/* Not clipped: the form's Save bar floats at the foot of the screen, which a clipping card would stop. */}
+      <CrmSection title="How the CRM works" className="!overflow-visible">
         {settings ? (
           <CrmSettingsForm settings={settings} />
         ) : (

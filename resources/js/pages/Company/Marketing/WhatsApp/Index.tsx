@@ -12,7 +12,6 @@ import {
   CrmSelect,
   CrmFormField,
   CrmEmpty,
-  CrmFacts,
   CrmItem,
   CrmNotice,
   CrmTile,
@@ -335,9 +334,14 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
                     </CrmStatusPill>
                   </div>
 
-                  <CrmFacts
-                    className="!grid-cols-2 sm:!grid-cols-3"
-                    items={[
+                  {! connected && (
+                    <p className="mb-3 text-[12.5px] text-ovs-crm-text-secondary">
+                      To connect: use <strong>Edit</strong> to add the access token from Meta, then press <strong>Test</strong>.
+                    </p>
+                  )}
+
+                  <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+                    {[
                       { label: 'Business account', value: account.business_account_id },
                       { label: 'Phone number ID', value: account.phone_number_id },
                       { label: 'Access token', value: account.masked_token || 'Not set' },
@@ -355,8 +359,13 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
                       },
                       { label: 'Last connected', value: shortDate(account.last_connected_at) },
                       { label: 'Last webhook', value: shortDate(account.last_webhook_at) },
-                    ].map((row) => ({ label: row.label, value: <span className="break-all tabular-nums">{row.value}</span> }))}
-                  />
+                    ].map((row) => (
+                      <div key={row.label} className="flex min-w-0 items-baseline justify-between gap-3 border-b border-ovs-crm-line py-1.5">
+                        <dt className="shrink-0 text-[12px] text-ovs-crm-text-muted">{row.label}</dt>
+                        <dd className="min-w-0 break-all text-right text-[12.5px] font-semibold tabular-nums text-ovs-crm-text-primary">{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
 
                   {mayManage && (
                     <div className="mt-4 flex flex-wrap items-center gap-1.5">

@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { router } from '@inertiajs/react';
 import { CrmModal } from '@/pages/Company/design/CrmOverlay';
 import { CrmButton as Button } from '@/pages/Company/design/CrmControls';
-import { CrmEmpty, CrmStatusPill, type CrmStatusTone } from '@/pages/Company/design';
+import { CrmActionBar, CrmEmpty, CrmStatusPill, type CrmStatusTone } from '@/pages/Company/design';
 import { Upload, FileSpreadsheet, Download, CheckCircle2, AlertTriangle, ArrowRight, Loader2 } from 'lucide-react';
 
 interface ContactImportModalProps {
@@ -137,7 +137,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
           if (pollRef.current) clearInterval(pollRef.current);
           setResultData(json.result);
           setStep('result');
-          router.reload({ only: ['contacts', 'metrics'] });
+          router.reload();
         } else if (json.status === 'failed') {
           if (pollRef.current) clearInterval(pollRef.current);
           setErrorMsg(json.error_message || 'Import failed while processing in the background.');
@@ -154,11 +154,8 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
     setIsProcessing(true);
     setErrorMsg(null);
 
-    // Only send rows worth importing — invalid rows and in-file duplicates are
-    // dropped client-side; existing/possible-duplicate rows are still sent so
-    // the user's review decision (they've seen the "already exists" flag) is respected.
-    const importableRows = previewData.rows.filter((r) => r.status !== 'INVALID' && r.status !== 'FILE_DUPLICATE');
-
+    // Every row is sent, including the ones that cannot be imported, so the
+    // batch keeps an honest count of what was in the file.
     try {
       const res = await fetch('/company/marketing/contacts/import/process', {
         method: 'POST',
@@ -168,7 +165,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
           Accept: 'application/json',
         },
         body: JSON.stringify({
-          rows: importableRows,
+          rows: previewData.rows,
           original_filename: file?.name,
           batch_name: batchName.trim(),
           consent_confirmed: consentConfirmed,
@@ -187,7 +184,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
       } else {
         setResultData(json.result);
         setStep('result');
-        router.reload({ only: ['contacts', 'metrics'] });
+        router.reload();
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Error executing import.');
@@ -285,7 +282,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
               </label>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ovs-crm-border pt-4">
+            <CrmActionBar inPopup>
               <Button type="button" size="sm" onClick={onClose}>
                 Cancel
               </Button>
@@ -298,7 +295,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
               >
                 {isProcessing ? 'Analyzing...' : 'Preview & Check Duplicates'} <ArrowRight className="w-4 h-4" />
               </Button>
-            </div>
+            </CrmActionBar>
           </div>
         )}
 
@@ -366,7 +363,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
                             {row.existing_contact ? (
                               <span>
                                 Already have <span className="font-semibold text-ovs-secondary">{row.existing_contact.name}</span>
-                                {row.existing_contact.added_on && <> — added on {row.existing_contact.added_on}</>}
+                                {row.existing_contact.added_on && <> — added on {new Date(`${row.existing_contact.added_on}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</>}
                               </span>
                             ) : (
                               row.error_message || ''
@@ -402,7 +399,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
               </label>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+            <CrmActionBar inPopup>
               <Button type="button" size="sm" onClick={() => setStep('upload')}>
                 Back
               </Button>
@@ -413,9 +410,9 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
                 onClick={handleProcess}
                 className="gap-1.5"
               >
-                {isProcessing ? 'Starting...' : `Import ${previewData.new_contacts} New Contacts`}
+                {isProcessing ? 'Starting...' : `Import ${previewData.new_contacts} New ${previewData.new_contacts === 1 ? 'Contact' : 'Contacts'}`}
               </Button>
-            </div>
+            </CrmActionBar>
           </div>
         )}
 
@@ -437,13 +434,14 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
               title="Import completed"
               description={
                 <>
-                  <span className="font-bold text-ovs-crm-text-primary">{resultData.imported_count}</span> new contacts added
+                  <span className="font-bold text-ovs-crm-text-primary">{resultData.imported_count}</span> new {resultData.imported_count === 1 ? 'contact' : 'contacts'} added
                   {resultData.duplicate_count > 0 && <> · {resultData.duplicate_count} skipped as duplicates</>}
+                  {resultData.invalid_count > 0 && <> · {resultData.invalid_count} could not be read</>}
                 </>
               }
             />
 
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ovs-crm-border pt-4">
+            <CrmActionBar inPopup>
               <Button
                 type="button"
                 size="sm"
@@ -454,7 +452,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
               >
                 Done
               </Button>
-            </div>
+            </CrmActionBar>
           </div>
         )}
     </CrmModal>

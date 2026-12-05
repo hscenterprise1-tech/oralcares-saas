@@ -20,7 +20,7 @@ class ClinicSettingsService
                 'phone' => '',
             ],
             'localization' => [
-                'timezone' => 'UTC',
+                'timezone' => 'Asia/Kolkata',
                 'currency' => 'USD',
                 'language' => 'en',
             ],

@@ -242,7 +242,7 @@ class ContactImportService
                 if ($status === 'INVALID') {
                     $invalidCount++;
                     $rowNumber++;
-                    $memberships[] = self::membershipRow($importId, null, $rowNumber, MarketingContactImportRow::OUTCOME_INVALID, $row, 'Marked invalid during preview');
+                    $memberships[] = self::membershipRow($importId, null, $rowNumber, MarketingContactImportRow::OUTCOME_INVALID, $row, $row['error_message'] ?? 'Marked invalid during preview');
 
                     continue;
                 }

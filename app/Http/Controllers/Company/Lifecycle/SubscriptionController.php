@@ -175,8 +175,16 @@ class SubscriptionController extends Controller
             'per_page' => $perPage,
         ];
 
-        // 1. Scoped customer accounts query strictly excluding provider organizations
-        $baseScoped = CrmScope::customerAccounts($user);
+        // 1. Scoped customer accounts query strictly excluding provider organizations.
+        // A record nothing was ever sold to has no usage, so it is not listed or counted.
+        $baseScoped = CrmScope::customerAccounts($user)->whereNotExists(fn ($unsold) => $unsold
+            ->from('customer_success_snapshots')
+            ->whereColumn('customer_success_snapshots.organization_id', 'organizations.id')
+            ->where('stage', 'not_provisioned')
+            ->where('has_subscription', false)
+            ->where('purchased_seats', 0)
+            ->where('purchased_branches', 0)
+            ->whereNull('seat_utilization_pct'));
 
         // 2. Compute aggregate summary metrics directly in SQL across scoped customers
         $summaryBase = (clone $baseScoped)
@@ -190,7 +198,7 @@ class SubscriptionController extends Controller
                           OR css.seat_utilization_pct > 100
                           OR css.branch_utilization_pct > 100
                          THEN 1 ELSE 0 END) as over_capacity,
-                SUM(CASE WHEN (css.seat_utilization_pct >= 80 OR css.branch_utilization_pct >= 80)
+                SUM(CASE WHEN (css.seat_utilization_pct >= 80 OR (css.branch_utilization_pct >= 80 AND css.purchased_branches > 1))
                           AND NOT ((COALESCE(css.used_seats,0) > COALESCE(css.purchased_seats,0) AND COALESCE(css.purchased_seats,0) > 0) OR (COALESCE(css.active_branches,0) > COALESCE(css.purchased_branches,0) AND COALESCE(css.purchased_branches,0) > 0) OR COALESCE(css.seat_utilization_pct,0) > 100 OR COALESCE(css.branch_utilization_pct,0) > 100)
                          THEN 1 ELSE 0 END) as near_capacity,
                 SUM(CASE WHEN css.expansion_opportunity = 1 THEN 1 ELSE 0 END) as expansion_opportunities,
@@ -235,7 +243,8 @@ class SubscriptionController extends Controller
                     ->orWhere('css.branch_utilization_pct', '>', 100);
             }),
             'near_capacity' => $query
-                ->where(fn ($q) => $q->where('css.seat_utilization_pct', '>=', 80)->orWhere('css.branch_utilization_pct', '>=', 80))
+                ->where(fn ($q) => $q->where('css.seat_utilization_pct', '>=', 80)
+                    ->orWhere(fn ($b) => $b->where('css.branch_utilization_pct', '>=', 80)->where('css.purchased_branches', '>', 1)))
                 ->whereRaw('NOT ((COALESCE(css.used_seats,0) > COALESCE(css.purchased_seats,0) AND COALESCE(css.purchased_seats,0) > 0) OR (COALESCE(css.active_branches,0) > COALESCE(css.purchased_branches,0) AND COALESCE(css.purchased_branches,0) > 0) OR COALESCE(css.seat_utilization_pct,0) > 100 OR COALESCE(css.branch_utilization_pct,0) > 100)'),
             'near_limit' => $query->where(function ($q) {
                 $q->where('css.seat_utilization_pct', '>=', 90)

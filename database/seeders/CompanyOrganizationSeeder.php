@@ -88,7 +88,7 @@ class CompanyOrganizationSeeder extends Seeder
                 ['code' => $deptData['code'].'-operations'],
                 [
                     'department_id' => $department->id,
-                    'name' => $deptData['name'].' Operations',
+                    'name' => $deptData['name'] === 'Operations' ? 'Operations Team' : $deptData['name'].' Operations',
                     'description' => 'Default operations team for '.$deptData['name'],
                     'status' => TeamStatus::Active,
                 ]

@@ -45,6 +45,9 @@ import { QuotationActionModal, type QuotationAction } from './components/Quotati
 import { QuotationDiscountModal } from './components/QuotationDiscountModal';
 import { RecordPaymentModal } from './components/RecordPaymentModal';
 
+/** `bank_transfer` is a column value; this is how it reads. */
+const sentence = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
+
 /** Labels for a package-derived line item — never shown for a custom one. */
 const ITEM_TYPE_LABEL: Partial<Record<QuotationItemType, string>> = {
   package_base: 'Package',
@@ -441,7 +444,7 @@ export default function CommercialShow({
                         icon={ReceiptIcon}
                         hue={p.receiptUrl ? '#1F9D66' : '#E8912D'}
                         title={inr(p.amount)}
-                        meta={[p.status, p.gateway ? (p.gateway === 'upi' ? 'UPI' : p.gateway.replace(/_/g, ' ')) : null, p.reference, writtenMoment(p.at)].filter(Boolean).join(' · ')}
+                        meta={[p.status === 'successful' ? 'Settled' : sentence(p.status), p.gateway ? (p.gateway === 'upi' ? 'UPI' : sentence(p.gateway)) : null, p.reference, writtenMoment(p.at)].filter(Boolean).join(' · ')}
                         badges={
                           /* Never present for a pending or failed payment. */
                           p.receiptUrl ? (
@@ -612,6 +615,7 @@ export default function CommercialShow({
           kind={action}
           quotationId={quotation.id}
           company={quotation.company}
+          discount={quotation.discount}
           onClose={() => setAction(null)}
         />
       )}

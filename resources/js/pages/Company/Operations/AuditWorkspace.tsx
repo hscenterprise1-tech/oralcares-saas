@@ -30,6 +30,11 @@ import { AdministrationShell } from '@/pages/Company/design';
 
 const HUE = { violet: '#7C6FE0', blue: '#2F6BE4' } as const;
 
+interface Facet {
+  value: string;
+  label: string;
+}
+
 interface Entry {
   id: string;
   source: string;
@@ -40,12 +45,15 @@ interface Entry {
   actor: string | null;
   at: string | null;
   at_label: string | null;
+  type_label: string | null;
+  subject_label: string | null;
+  subject_name: string | null;
 }
 
 interface Props {
   entries: Entry[];
   filters: Record<string, string | undefined>;
-  facets: { types: string[]; subjects: string[] };
+  facets: { types: Facet[]; subjects: Facet[] };
   totals: { activities: number; employee_events: number; showing: number };
 }
 
@@ -60,7 +68,7 @@ export default function AuditWorkspace({ entries, filters, facets, totals }: Pro
       <CrmPageHead
         eyebrow="Admin"
         title="Audit"
-        description="What happened, who did it, and when — from the records that already hold it"
+        description="What happened, who did it, and when"
         stats={
           <>
             <CrmPageStat icon={ScrollText} value={totals.activities} caption="Account events" />
@@ -74,9 +82,8 @@ export default function AuditWorkspace({ entries, filters, facets, totals }: Pro
         <CrmCardIcon icon={Lock} hue={HUE.violet} />
         <div>
           <p className="text-[13px] font-semibold text-ovs-crm-text-primary">This record cannot be edited</p>
-          {/* No write route exists behind this page at all. */}
           <p className="mt-0.5 text-[12px] text-ovs-crm-text-secondary">
-            There is no route to change or remove an entry. A history that can be corrected is not a history.
+            Nobody can change or remove an entry.
           </p>
         </div>
       </CrmCard>
@@ -112,8 +119,8 @@ export default function AuditWorkspace({ entries, filters, facets, totals }: Pro
             <CrmSelect value={filters.type ?? ''} onChange={(e) => apply({ type: e.target.value || undefined })}>
               <option value="">Any type</option>
               {facets.types.map((type) => (
-                <option key={type} value={type}>
-                  {type}
+                <option key={type.value} value={type.value}>
+                  {type.label}
                 </option>
               ))}
             </CrmSelect>
@@ -128,8 +135,8 @@ export default function AuditWorkspace({ entries, filters, facets, totals }: Pro
             >
               <option value="">Any subject</option>
               {facets.subjects.map((subject) => (
-                <option key={subject} value={subject}>
-                  {subject}
+                <option key={subject.value} value={subject.value}>
+                  {subject.label}
                 </option>
               ))}
             </CrmSelect>
@@ -155,7 +162,7 @@ export default function AuditWorkspace({ entries, filters, facets, totals }: Pro
               </span>
 
               <CrmStatusPill tone={entry.source === 'employee' ? 'info' : 'neutral'}>
-                {entry.type ?? entry.source}
+                {entry.type_label ?? entry.source}
               </CrmStatusPill>
 
               <span className="min-w-[200px] flex-1 text-[12.5px] text-ovs-crm-text-primary">
@@ -163,8 +170,14 @@ export default function AuditWorkspace({ entries, filters, facets, totals }: Pro
               </span>
 
               <span className="min-w-[140px] text-[11.5px] text-ovs-crm-text-muted">
-                {entry.subject_type}
-                {entry.subject_id ? ` #${entry.subject_id}` : ''}
+                {entry.subject_name ? (
+                  <>
+                    <span className="block font-semibold text-ovs-crm-text-secondary">{entry.subject_name}</span>
+                    {entry.subject_label}
+                  </>
+                ) : (
+                  [entry.subject_label, entry.subject_id && `#${entry.subject_id}`].filter(Boolean).join(' ')
+                )}
               </span>
 
               <span className="min-w-[110px] text-right text-[11.5px] text-ovs-crm-text-secondary">

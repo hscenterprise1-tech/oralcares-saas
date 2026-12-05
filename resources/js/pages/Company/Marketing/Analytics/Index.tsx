@@ -149,6 +149,16 @@ const STAGE_HUES = ['#C9CDD6', '#2F6BE4', '#3E93A3', '#E0B21E', '#F59245', '#2FA
 
 type DrillDownKey = 'campaign_id' | 'audience_id' | 'whatsapp_account_id';
 
+/** A count with its share beneath, so the two are read together. */
+function CountWithRate({ count, rate }: { count: number; rate: number }) {
+  return (
+    <div className="tabular-nums">
+      <p>{count.toLocaleString('en-IN')}</p>
+      <p className="text-[11px] text-ovs-crm-text-muted">{rate.toFixed(1)}%</p>
+    </div>
+  );
+}
+
 export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps) {
   const { kpis, funnel, campaign_performance = [], lead_attribution = [], safety_metrics, filter, daily = [] } = analytics;
 
@@ -277,41 +287,20 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
       key: 'delivered',
       header: 'Delivered',
       align: 'right',
-      cell: (row) => <span className="tabular-nums">{row.delivered.toLocaleString('en-IN')}</span>,
+      cell: (row) => <CountWithRate count={row.delivered} rate={row.delivery_rate} />,
     },
     {
       key: 'read',
       header: 'Read',
       align: 'right',
       hideOnMobile: true,
-      cell: (row) => <span className="tabular-nums">{row.read.toLocaleString('en-IN')}</span>,
+      cell: (row) => <CountWithRate count={row.read} rate={row.read_rate} />,
     },
     {
       key: 'replies',
       header: 'Replied',
       align: 'right',
-      cell: (row) => <span className="tabular-nums">{row.replies.toLocaleString('en-IN')}</span>,
-    },
-    {
-      key: 'delivery_rate',
-      header: 'Delivery',
-      align: 'right',
-      hideOnMobile: true,
-      cell: (row) => <span className="tabular-nums text-ovs-crm-text-muted">{row.delivery_rate.toFixed(1)}%</span>,
-    },
-    {
-      key: 'read_rate',
-      header: 'Read rate',
-      align: 'right',
-      hideOnMobile: true,
-      cell: (row) => <span className="tabular-nums text-ovs-crm-text-muted">{row.read_rate.toFixed(1)}%</span>,
-    },
-    {
-      key: 'reply_rate',
-      header: 'Reply rate',
-      align: 'right',
-      hideOnMobile: true,
-      cell: (row) => <span className="tabular-nums text-ovs-crm-text-muted">{row.reply_rate.toFixed(1)}%</span>,
+      cell: (row) => <CountWithRate count={row.replies} rate={row.reply_rate} />,
     },
     {
       key: 'leads',
@@ -476,7 +465,7 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
           title="The funnel"
           description={
             worstDrop && worstDrop.drop_off_rate > 0
-              ? `Most people leave at ${worstDrop.label.toLowerCase()} — ${Math.round(worstDrop.drop_off_rate)}% drop off there`
+              ? `Most people leave at the “${worstDrop.label}” step — ${Math.round(worstDrop.drop_off_rate)}% drop off there`
               : 'Not enough traffic yet to say where people leave'
           }
         >

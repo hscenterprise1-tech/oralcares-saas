@@ -208,8 +208,8 @@ export default function ImportBatchShow({
           title="Still to reach"
           description={
             statusSummary.never_contacted === 0
-              ? 'Everyone this file brought in has been messaged'
-              : `Of the ${statusSummary.total.toLocaleString('en-IN')} contacts this file added`
+              ? 'Everyone in this file has been messaged'
+              : `Of the ${statusSummary.total.toLocaleString('en-IN')} contacts in this file`
           }
         >
           <p className="mb-4 text-[48px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary sm:text-[56px]">
@@ -240,12 +240,11 @@ export default function ImportBatchShow({
             * Said plainly, because the two figures above genuinely differ and
             * the difference looks like an error otherwise.
             */}
-          {batch.imported_count !== batch.total_rows && (
+          {statusSummary.total > batch.imported_count && (
             <p className="mt-3 rounded-[16px] bg-white px-3 py-2.5 text-[12px] leading-[18px] text-ovs-crm-text-secondary ring-1 ring-ovs-crm-border/60">
-              These {statusSummary.total.toLocaleString('en-IN')} are the contacts this file
-              created. The {(batch.duplicate_count + batch.invalid_count).toLocaleString('en-IN')}{' '}
-              rows it skipped have no marketing state of their own — a duplicate row was already
-              somebody else&rsquo;s contact, and stays attributed to the batch that first added them.
+              {batch.imported_count.toLocaleString('en-IN')} added by this file and{' '}
+              {(statusSummary.total - batch.imported_count).toLocaleString('en-IN')} already on your list. Anyone who was
+              already there stays credited to the batch that first added them.
             </p>
           )}
         </CrmSection>

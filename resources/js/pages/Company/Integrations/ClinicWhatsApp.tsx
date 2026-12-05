@@ -125,7 +125,7 @@ export default function ClinicWhatsApp({ connections, requests, automations, web
         title="Clinic WhatsApp"
         description="The numbers clinics message their patients on. Clinics choose Common or their own number; OralCares sets up, activates and watches every number here. Patient messages never use the Marketing number."
         stats={
-          <>
+          connections.length + requests.length === 0 ? undefined : <>
             <CrmPageStat icon={MessageCircle} value={connections.length} caption="Numbers" />
             <CrmPageStat icon={CheckCircle2} value={connections.filter((c) => c.status === 'active').length} caption="Active" />
             <CrmPageStat icon={PauseCircle} value={requests.length} caption="Clinics waiting" />
@@ -135,12 +135,6 @@ export default function ClinicWhatsApp({ connections, requests, automations, web
       />
 
       {errors.whatsapp && <p role="alert" className="mb-4 rounded-2xl bg-rose-50 px-4 py-3 text-[13px] text-rose-800">{errors.whatsapp}</p>}
-
-      <CrmCard className="mb-5 p-5">
-        <h2 className="text-[13px] font-semibold text-ovs-crm-ink">Webhook for clinic numbers</h2>
-        <p className="mt-1 break-all font-mono text-[12.5px] text-ovs-crm-ink">{webhook_url}</p>
-        <p className="mt-1 text-[12px] text-ovs-crm-text-secondary">Set this as the callback URL of the Meta app that holds the clinic numbers, with the platform verify token or the number’s own.</p>
-      </CrmCard>
 
       {requests.length > 0 && (
         <section className="mb-6" aria-labelledby="requests">
@@ -161,7 +155,7 @@ export default function ClinicWhatsApp({ connections, requests, automations, web
 
       <section className="mb-6 space-y-3" aria-labelledby="common">
         <h2 id="common" className="text-[15px] font-semibold text-ovs-crm-ink">OralCares Common WhatsApp</h2>
-        {shared.length === 0 ? <CrmCard className="p-5 text-[13px] text-ovs-crm-text-secondary">No common number yet. Clinics in Common mode send nothing until one is active.</CrmCard> : shared.map(card)}
+        {shared.length === 0 ? <CrmCard className="px-4 py-3 text-[13px] text-ovs-crm-text-secondary">No common number yet. Clinics in Common mode send nothing until one is active.</CrmCard> : shared.map(card)}
       </section>
 
       <section className="space-y-3" aria-labelledby="owned">
@@ -169,8 +163,14 @@ export default function ClinicWhatsApp({ connections, requests, automations, web
           <h2 id="owned" className="text-[15px] font-semibold text-ovs-crm-ink">Clinics’ own numbers</h2>
           {can_manage && <CrmButton size="sm" icon={Plus} onClick={() => setDraft(blank('clinic_owned'))}>Add a clinic’s number</CrmButton>}
         </div>
-        {owned.length === 0 ? <CrmCard className="p-5 text-[13px] text-ovs-crm-text-secondary">No clinic has its own number yet.</CrmCard> : owned.map(card)}
+        {owned.length === 0 ? <CrmCard className="px-4 py-3 text-[13px] text-ovs-crm-text-secondary">No clinic has its own number yet.</CrmCard> : owned.map(card)}
       </section>
+
+      <details className="mt-6 text-[12.5px] text-ovs-crm-text-secondary">
+        <summary className="cursor-pointer font-semibold">Technical setup for Meta</summary>
+        <p className="mt-2 break-all font-mono text-ovs-crm-ink">{webhook_url}</p>
+        <p className="mt-1">Set this as the callback URL of the Meta app that holds the clinic numbers, with the platform verify token or the number’s own.</p>
+      </details>
 
       {draft && <ConnectionDialog draft={draft} onClose={() => setDraft(null)} />}
       {template && (

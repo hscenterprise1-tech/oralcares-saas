@@ -477,7 +477,7 @@ it('keeps the first arrival when somebody checks in twice', function () {
 
     Carbon::setTestNow();
 
-    expect(CompanyAttendanceRecord::sole()->check_in_at->format('H:i'))->toBe('03:00');
+    expect(CompanyAttendanceRecord::sole()->check_in_at->setTimezone('UTC')->format('H:i'))->toBe('03:00');
 });
 
 it('refuses a check-out with no check-in', function () {
@@ -513,15 +513,15 @@ it('dates the day in the employee own timezone, not the server', function () {
         ->and($record->timezone)->toBe('Pacific/Kiritimati');
 });
 
-it('falls back to the application timezone for an employee who has none', function () {
-    /* Three of the nine people on record carry no timezone of their own. */
+it('measures the day in India time for an employee who has no timezone', function () {
     $employee = hqEmployee(null, ['timezone' => null]);
 
-    expect($employee->resolvedTimezone())->toBe((string) config('app.timezone'));
-
+    Carbon::setTestNow(Carbon::parse('2026-09-07 20:00:00', 'UTC'));
     $record = app(AttendanceService::class)->checkIn($employee);
+    Carbon::setTestNow();
 
-    expect($record->timezone)->toBe((string) config('app.timezone'));
+    expect($record->timezone)->toBe('Asia/Kolkata')
+        ->and($record->work_date->toDateString())->toBe('2026-09-08');
 });
 
 /* ═══════════════════════════ correction audit ═══════════════════════════ */

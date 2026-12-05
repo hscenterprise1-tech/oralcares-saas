@@ -153,7 +153,10 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
             </CrmStatusPill>
           }
         >
-          <form onSubmit={handleSaveAccount} className="space-y-4">
+          <p className="mb-3 text-[12px] leading-[17px] text-ovs-crm-text-secondary">
+            Where to find these: both IDs are in Meta Business Suite under Business settings → Accounts. The token comes from your app at developers.facebook.com.
+          </p>
+          <form onSubmit={handleSaveAccount} className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
             <CrmFormField
               label="Instagram Business account ID"
               error={accountForm.errors.instagram_business_account_id}
@@ -207,7 +210,7 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
               type="submit"
               icon={CheckCircle2}
               loading={accountForm.processing}
-              className="mt-1"
+              className="justify-self-start sm:col-span-2"
             >
               Save connection
             </CrmButton>

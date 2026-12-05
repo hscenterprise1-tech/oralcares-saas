@@ -7,7 +7,6 @@ import {
   CalendarClock,
   ChevronsUpDown,
   CreditCard,
-  ExternalLink,
   FileSignature,
   Landmark,
   RefreshCw,
@@ -28,7 +27,6 @@ import {
   inr,
   humanize,
   statusTone,
-  utilizationTone,
   type CrmColumn,
   type CrmFilterDef,
   type PaginatorLink,
@@ -108,6 +106,7 @@ interface Props {
     expiring_30: number;
     expiring_60?: number;
     expiring_90: number;
+    trial: number;
     lapsed: number;
     mrr: number | null;
     arr?: number | null;
@@ -230,6 +229,7 @@ export default function SubscriptionsWorkspace({
     const days = row.days_to_expiry;
 
     if (days === null || days === undefined) return <span className="text-ovs-crm-text-muted">Open-ended</span>;
+    if (days < 0 && row.trial_ends_at) return <CrmStatusPill tone="warn">ended {Math.abs(days)}d ago</CrmStatusPill>;
     if (days < 0) return <CrmStatusPill tone="bad">{Math.abs(days)}d overdue</CrmStatusPill>;
     if (days <= 30) return <CrmStatusPill tone="warn">{days}d left</CrmStatusPill>;
     if (days <= 90) return <CrmStatusPill tone="info">{days}d left</CrmStatusPill>;
@@ -243,7 +243,7 @@ export default function SubscriptionsWorkspace({
       header: sortHeader('account', 'Account'),
       mobileLabel: 'Account',
       primary: true,
-      width: '24%',
+      width: '20%',
       cell: (row) => (
         <span className="block min-w-0">
           <span className="block truncate text-[13px] font-semibold text-ovs-crm-text-primary">
@@ -260,7 +260,7 @@ export default function SubscriptionsWorkspace({
       key: 'plan',
       header: sortHeader('plan', 'Plan'),
       mobileLabel: 'Plan',
-      width: '150px',
+      width: '110px',
       cell: (row) => (
         <span className="block">
           <span className="block truncate text-[12.5px] text-ovs-crm-text-primary">{row.plan ?? 'Custom'}</span>
@@ -274,14 +274,21 @@ export default function SubscriptionsWorkspace({
       key: 'status',
       header: sortHeader('status', 'Status'),
       mobileLabel: 'Status',
-      width: '120px',
-      cell: (row) => <CrmStatusPill tone={statusTone(row.status)}>{humanize(row.status)}</CrmStatusPill>,
+      width: '100px',
+      cell: (row) =>
+        row.status === 'active' && row.trial_ends_at ? (
+          <CrmStatusPill tone="info">{(row.days_to_expiry ?? 0) < 0 ? 'Trial ended' : 'Trial'}</CrmStatusPill>
+        ) : row.status === 'active' && (row.days_to_expiry ?? 0) < 0 ? (
+          <CrmStatusPill tone="bad">Lapsed</CrmStatusPill>
+        ) : (
+          <CrmStatusPill tone={statusTone(row.status)}>{humanize(row.status)}</CrmStatusPill>
+        ),
     },
     {
       key: 'value',
       header: sortHeader('mrr', 'Value'),
       mobileLabel: 'Value',
-      width: '150px',
+      width: '110px',
       cell: (row) =>
         row.mrr === null ? (
           /*
@@ -299,29 +306,10 @@ export default function SubscriptionsWorkspace({
         ),
     },
     {
-      key: 'capacity',
-      header: 'Capacity',
-      mobileLabel: 'Capacity',
-      width: '140px',
-      hideOnMobile: true,
-      cell: (row) => (
-        <span className="block">
-          <span className="block text-[12.5px] tabular-nums text-ovs-crm-text-primary">
-            {row.used_seats ?? 0} / {row.purchased_seats ?? row.max_users ?? '—'} seats
-          </span>
-          {row.seat_utilization_pct !== null && row.seat_utilization_pct !== undefined && (
-            <CrmStatusPill tone={utilizationTone(row.seat_utilization_pct)}>
-              {row.seat_utilization_pct}%
-            </CrmStatusPill>
-          )}
-        </span>
-      ),
-    },
-    {
       key: 'term',
       header: sortHeader('ends_at', 'Term'),
       mobileLabel: 'Term',
-      width: '150px',
+      width: '120px',
       cell: (row) => (
         <span className="block">
           <span className="block whitespace-nowrap text-[12.5px] tabular-nums text-ovs-crm-text-primary">{termDate(row.ends_at)}</span>
@@ -333,7 +321,7 @@ export default function SubscriptionsWorkspace({
       key: 'owner',
       header: 'Owner',
       mobileLabel: 'Owner',
-      width: '140px',
+      width: '120px',
       hideOnMobile: true,
       cell: (row) =>
         row.owner ? (
@@ -347,8 +335,8 @@ export default function SubscriptionsWorkspace({
   const windowSegments = [
     { key: 'all', label: 'All', count: summary.total },
     { key: 'active', label: 'Active', count: summary.active },
+    { key: 'trial', label: 'Trial', count: summary.trial },
     { key: 'expiring_30', label: 'Expiring 30d', count: summary.expiring_30 },
-    { key: 'expiring_60', label: 'Expiring 60d', count: summary.expiring_60 ?? 0 },
     { key: 'expiring_90', label: 'Expiring 90d', count: summary.expiring_90 },
     { key: 'expired', label: 'Lapsed', count: summary.lapsed },
     { key: 'cancelled', label: 'Cancelled', count: summary.by_status?.cancelled ?? 0 },
@@ -459,6 +447,7 @@ export default function SubscriptionsWorkspace({
           }
         >
           <CrmTable<SubscriptionRow>
+            actionsWidth="96px"
             columns={columns}
             rows={rows}
             rowKey={(row) => row.id}
@@ -466,15 +455,6 @@ export default function SubscriptionsWorkspace({
             isFiltered={isFiltered}
             rowActions={(row) => (
               <>
-                <CrmButton
-                  size="sm"
-                  tone="ghost"
-                  icon={ExternalLink}
-                  href={route('company.customer-success.subscriptions.show', row.id)}
-                  aria-label={`Open contract SUB-${row.id}`}
-                >
-                  Open
-                </CrmButton>
                 {can.viewAccounts && row.organization_id && (
                   <CrmButton
                     size="sm"
@@ -483,7 +463,7 @@ export default function SubscriptionsWorkspace({
                     href={`${route('company.customer-success.accounts.show', row.organization_id)}?tab=contract`}
                     aria-label={`Renew or change the contract of ${row.account ?? 'this account'}`}
                   >
-                    Renew or change
+                    Renew
                   </CrmButton>
                 )}
               </>

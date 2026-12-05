@@ -42,7 +42,7 @@ export function RecordAdvancePaymentModal({ isOpen, onClose, quotations }: Recor
     amount: quotation ? String(quotation.grand_total) : '',
     payment_method: 'bank_transfer',
     transaction_id: '',
-    payment_date: new Date().toISOString().slice(0, 10),
+    payment_date: new Date().toLocaleDateString('en-CA'),
   });
   const { data, setData, processing, errors, reset } = form;
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
 import { Check } from 'lucide-react';
-import { CrmButton, CrmFormField, CrmInput } from '@/pages/Company/design';
+import { CrmActionBar, CrmButton, CrmFormField, CrmInput } from '@/pages/Company/design';
 
 export interface CrmSettingsPayload {
   stale_lead_days: number | null;
@@ -251,12 +251,19 @@ export function CrmSettingsForm({ settings }: { settings: CrmSettingsPayload }) 
         </div>
       </div>
 
-      <div className="flex items-center gap-3 border-t border-ovs-crm-border-soft pt-5">
+      <CrmActionBar
+        note={
+          recentlySuccessful ? (
+            <span className="text-[13px] font-medium text-emerald-700" role="status">Saved</span>
+          ) : isDirty ? (
+            'Unsaved changes'
+          ) : undefined
+        }
+      >
         <CrmButton tone="primary" type="submit" icon={Check} loading={processing} disabled={! isDirty}>
           Save CRM settings
         </CrmButton>
-        {recentlySuccessful && <span className="text-[13px] font-medium text-emerald-700" role="status">Saved</span>}
-      </div>
+      </CrmActionBar>
     </form>
   );
 }

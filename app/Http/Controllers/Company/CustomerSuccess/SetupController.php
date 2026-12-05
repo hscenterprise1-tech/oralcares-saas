@@ -15,7 +15,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Customers who have been sold to and are not working yet.
+ * Clinics that have been sold to, or are trying the product, and are not working yet.
  *
  * The longest waiting come first: a clinic that paid and cannot use what it
  * paid for is the account most likely to be lost before it ever renews.
@@ -48,7 +48,7 @@ class SetupController extends Controller
         };
 
         $page = $query
-            ->with(['template.steps', 'organization.assignedUser:id,name', 'organization.snapshot.plan:id,name'])
+            ->with(['template.steps', 'organization.assignedUser:id,name', 'organization.snapshot.plan:id,name', 'organization.subscriptions:id,organization_id,trial_ends_at'])
             ->orderBy('id')
             ->paginate(24)
             ->withQueryString();
@@ -111,6 +111,8 @@ class SetupController extends Controller
             'owner' => $organization->assignedUser?->name,
             'plan' => $organization->snapshot?->plan?->name,
             'status' => $progress->status,
+            /* A contract still carrying a trial date has not been sold: converting it clears the date. */
+            'is_trial' => $organization->subscriptions->sortByDesc('id')->first()?->trial_ends_at !== null,
             'steps_total' => $steps->count(),
             'steps_done' => $done,
             'next_step' => $next?->label ?? ($progress->status === 'completed' ? null : str_replace('_', ' ', (string) $progress->current_step)),

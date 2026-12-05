@@ -122,7 +122,7 @@ class CheckoutController extends Controller
                     'refunded' => (float) $bill->refunded_amount,
                     'adjusted' => (float) $bill->adjusted_amount,
                     'outstanding' => (float) $bill->outstanding_balance,
-                    'issued_at' => $bill->issued_at ? CarbonImmutable::parse($bill->issued_at, 'UTC')->toIso8601String() : null,
+                    'issued_at' => $bill->issued_at ? CarbonImmutable::parse($bill->issued_at, config('app.timezone'))->toIso8601String() : null,
                 ]) : null,
             'totals' => $view === 'bills' ? $register->billTotals($bills) : [
                 'count' => (clone $collections)->count(),
@@ -146,7 +146,7 @@ class CheckoutController extends Controller
                     'method' => $payment->payment_method,
                     'reference' => $payment->transaction_reference,
                     'amount' => (float) $payment->amount,
-                    'paid_at' => $payment->paid_at ? CarbonImmutable::parse($payment->paid_at, 'UTC')->toIso8601String() : null,
+                    'paid_at' => $payment->paid_at ? CarbonImmutable::parse($payment->paid_at, config('app.timezone'))->toIso8601String() : null,
                 ]),
             'filters' => $filters,
             'statuses' => collect(BillingStatus::cases())->map(fn (BillingStatus $s) => ['value' => $s->value, 'label' => $s->label()])->values(),

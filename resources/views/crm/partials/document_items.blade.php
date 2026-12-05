@@ -28,7 +28,8 @@
     $hasDiscount = $rows->contains(fn ($row) => $row['discount'] > 0);
     $columns = $hasDiscount ? 6 : 5;
 @endphp
-<table class="items">
+{{-- `stack` and the data-labels are for a phone screen only; the PDF engine ignores both. --}}
+<table class="items stack">
     <thead>
         <tr>
             <th class="n">#</th>
@@ -54,12 +55,12 @@
                         <div class="item-desc">{!! Fmt::text($row['description']) !!}</div>
                     @endif
                 </td>
-                <td class="num">{{ Fmt::plain($row['quantity']) }}</td>
-                <td class="num">{{ Fmt::money($row['unit_price']) }}</td>
+                <td class="num" data-label="Qty">{{ Fmt::plain($row['quantity']) }}</td>
+                <td class="num" data-label="Rate (₹)">{{ Fmt::money($row['unit_price']) }}</td>
                 @if($hasDiscount)
-                    <td class="num">{{ $row['discount'] > 0 ? Fmt::money($row['discount']) : '-' }}</td>
+                    <td class="num" data-label="Discount (₹)">{{ $row['discount'] > 0 ? Fmt::money($row['discount']) : '-' }}</td>
                 @endif
-                <td class="num">{{ Fmt::money($row['total']) }}</td>
+                <td class="num" data-label="Amount (₹)">{{ Fmt::money($row['total']) }}</td>
             </tr>
         @empty
             <tr>

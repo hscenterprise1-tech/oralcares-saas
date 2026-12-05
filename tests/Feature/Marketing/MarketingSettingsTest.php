@@ -360,9 +360,9 @@ class MarketingSettingsTest extends TestCase
         try {
             $endsAt = app(MarketingSettingsService::class)->quietHoursEndsAt($this->orgA->id);
 
-            // 09:00 IST the following morning = 03:30 UTC on the 28th.
+            // 09:00 IST the following morning.
             $this->assertNotNull($endsAt);
-            $this->assertSame('2026-08-28 03:30:00', $endsAt->toDateTimeString());
+            $this->assertSame('2026-08-28 09:00:00', $endsAt->toDateTimeString());
         } finally {
             Carbon::setTestNow();
         }

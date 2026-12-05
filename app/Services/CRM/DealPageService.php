@@ -489,7 +489,8 @@ class DealPageService
                     'plan' => $t->plan,
                     'start_date' => $t->start_date?->format('d M Y'),
                     'end_date' => $t->end_date?->format('d M Y'),
-                    'days_remaining' => $t->end_date ? max(0, (int) now()->diffInDays($t->end_date, false)) : null,
+                    /* Whole calendar days, counted as the trial's own page counts them. */
+                    'days_remaining' => $t->end_date ? max(0, (int) now()->startOfDay()->diffInDays($t->end_date->copy()->startOfDay(), false)) : null,
                     'is_ending_soon' => $t->end_date ? now()->diffInDays($t->end_date, false) <= 3 : false,
                     'notes' => $t->notes,
                     /*
@@ -823,7 +824,7 @@ class DealPageService
     protected function lostReasons(): array
     {
         return collect(LostReason::cases())
-            ->map(fn ($r) => ['value' => $r->value, 'label' => Str::headline($r->value)])
+            ->map(fn ($r) => ['value' => $r->value, 'label' => $r->label()])
             ->values()
             ->all();
     }

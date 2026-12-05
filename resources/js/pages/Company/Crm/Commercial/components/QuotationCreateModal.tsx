@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import {
+  CrmActionBar,
   CrmModal,
   CrmButton,
   CrmFormField,
@@ -355,12 +356,12 @@ export function QuotationCreateModal({
           <CrmTextarea rows={2} value={terms} onChange={(e) => setTerms(e.target.value)} />
         </CrmFormField>
 
-        <div className="flex justify-end gap-2">
+        <CrmActionBar inPopup>
           <CrmButton type="button" tone="ghost" onClick={close}>Cancel</CrmButton>
           <CrmButton type="submit" tone="primary" disabled={processing || !leadId}>
             {processing ? 'Saving…' : 'Create draft'}
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

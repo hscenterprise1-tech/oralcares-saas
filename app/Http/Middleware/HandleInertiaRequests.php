@@ -3,10 +3,12 @@
 namespace App\Http\Middleware;
 
 use App\ClinicRole;
+use App\Models\CompanyAttendanceRecord;
 use App\Models\User;
 use App\Services\ClinicContext;
 use App\Services\Onboarding\OnboardingGate;
 use App\Services\OwnerMode\OwnerMode;
+use App\Services\People\AttendanceService;
 use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\ClinicActions;
 use App\Support\ClinicNavigation;
@@ -16,6 +18,7 @@ use App\Support\ClinicSearch;
 use App\Support\ClinicWorkspaces;
 use App\Support\CrmPermissions;
 use App\Support\CrmScope;
+use App\Support\PeopleScope;
 use App\UserType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -134,6 +137,8 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'crm' => $this->crmContext($request),
+            /* Drives the account menu's Check out. only Company staff have an HQ day. */
+            'myDay' => Inertia::optional(fn () => $this->myDay($request)),
             'clinic' => fn () => $this->clinicContext($request),
             'portalLinks' => fn () => $this->clinicPortalLinks($request),
             /*
@@ -160,6 +165,35 @@ class HandleInertiaRequests extends Middleware
                 'possible_duplicates' => fn () => $request->session()->get('possible_duplicates'),
             ],
         ]);
+    }
+
+    /**
+     * Whether the signed-in staff member has a day open to check out of.
+     *
+     * @return array{open: bool}|null
+     */
+    protected function myDay(Request $request): ?array
+    {
+        $user = $request->user();
+
+        if (! $user || ! $request->is('company', 'company/*')) {
+            return null;
+        }
+
+        $employee = PeopleScope::employeeFor($user);
+
+        if (! $employee) {
+            return null;
+        }
+
+        return [
+            'open' => CompanyAttendanceRecord::query()
+                ->where('employee_id', $employee->id)
+                ->whereDate('work_date', app(AttendanceService::class)->localDate($employee)->toDateString())
+                ->whereNotNull('check_in_at')
+                ->whereNull('check_out_at')
+                ->exists(),
+        ];
     }
 
     /**

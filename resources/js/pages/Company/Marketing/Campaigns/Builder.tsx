@@ -9,6 +9,7 @@ import {
 } from '@/pages/Company/design/CrmSelectPrimitives';
 import { MarketingShell } from '../components/MarketingShell';
 import {
+  CrmActionBar,
   CrmPageHead,
   CrmSection,
   CrmEmpty,
@@ -591,7 +592,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
               )}
             </CrmSection>
 
-            <div className="flex justify-end">
+            <CrmActionBar>
               <CrmButton
                 tone="primary"
                 icon={ChevronRight}
@@ -600,7 +601,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
               >
                 Next: write the message
               </CrmButton>
-            </div>
+            </CrmActionBar>
           </div>
         )}
 
@@ -682,14 +683,17 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
               />
             </CrmSection>
 
-            <div className="flex justify-between">
-              <CrmButton icon={ChevronLeft} onClick={() => goTo(1)}>
-                Back
-              </CrmButton>
+            <CrmActionBar
+              back={
+                <CrmButton icon={ChevronLeft} onClick={() => goTo(1)}>
+                  Back
+                </CrmButton>
+              }
+            >
               <CrmButton tone="primary" icon={ChevronRight} disabled={!form.data.template_id} onClick={() => goTo(3)}>
                 Next: choose when
               </CrmButton>
-            </div>
+            </CrmActionBar>
           </div>
         )}
 
@@ -789,25 +793,25 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
               )}
             </CrmSection>
 
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between [&>button]:justify-center">
-              <CrmButton icon={ChevronLeft} onClick={() => goTo(2)}>
-                Back
+            <CrmActionBar
+              back={
+                <CrmButton icon={ChevronLeft} onClick={() => goTo(2)}>
+                  Back
+                </CrmButton>
+              }
+            >
+              <CrmButton icon={Save} disabled={form.processing} onClick={() => handleFinalSubmit('save_draft')}>
+                Save draft
               </CrmButton>
-
-              <div className="flex items-center gap-2 [&>button]:flex-1 [&>button]:justify-center sm:[&>button]:flex-none">
-                <CrmButton icon={Save} disabled={form.processing} onClick={() => handleFinalSubmit('save_draft')}>
-                  Save draft
-                </CrmButton>
-                <CrmButton
-                  tone="primary"
-                  icon={Send}
-                  disabled={form.processing || (sendLater && ! form.data.scheduled_at)}
-                  onClick={() => setIsConfirmModalOpen(true)}
-                >
-                  {sendLater ? 'Schedule it' : 'Send now'}
-                </CrmButton>
-              </div>
-            </div>
+              <CrmButton
+                tone="primary"
+                icon={Send}
+                disabled={form.processing || (sendLater && ! form.data.scheduled_at)}
+                onClick={() => setIsConfirmModalOpen(true)}
+              >
+                {sendLater ? 'Schedule it' : 'Send now'}
+              </CrmButton>
+            </CrmActionBar>
           </div>
         )}
       </div>

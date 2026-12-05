@@ -71,6 +71,10 @@ class DealConversationService
             ]);
         }
 
+        if ($automation && isset($result['message'])) {
+            $result['message']->update(['payload' => array_merge((array) $result['message']->payload, ['automated' => true])]);
+        }
+
         $conversation = $this->conversationFor($lead, $account, $phone);
 
         /*

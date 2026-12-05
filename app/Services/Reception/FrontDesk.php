@@ -347,7 +347,7 @@ class FrontDesk
             ->whereIn('status', [BillingStatus::Pending->value, BillingStatus::PartiallyPaid->value])->where('outstanding_balance', '>', 0);
         $unpaid = (clone $open)->with(['patient' => fn ($q) => $q->withoutGlobalScopes()->select(self::PATIENT_COLUMNS)])
             ->latest('issued_at')->limit(self::PREVIEW)->get(['id', 'patient_id', 'encounter_id', 'billing_number', 'final_amount', 'outstanding_balance', 'issued_at']);
-        $start = CarbonImmutable::now(ClinicClock::timezone())->startOfDay()->utc();
+        $start = CarbonImmutable::now(ClinicClock::timezone())->startOfDay()->setTimezone(config('app.timezone'));
         $collected = ! $ledger ? null : DB::table('patient_billing_payments')->join('patient_billings', 'patient_billings.id', '=', 'patient_billing_payments.patient_billing_id')
             ->where('patient_billings.clinic_id', $clinic->id)->where('patient_billings.branch_id', $branch->id)
             ->where('patient_billing_payments.created_at', '>=', $start)

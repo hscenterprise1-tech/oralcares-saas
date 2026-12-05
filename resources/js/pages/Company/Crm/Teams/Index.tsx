@@ -3,8 +3,7 @@ import {
   CrmPageHead,
   CrmPageStat,
   CrmCard,
-  CrmValue,
-  CrmHairlineBar,
+  inr,
   CrmButton,
 } from '../components';
 import React, { useMemo, useState } from 'react';
@@ -47,16 +46,6 @@ const STRATEGY_OPTIONS = [
   { value: 'round_robin', label: 'Round-robin' },
   { value: 'territory', label: 'State-wise' },
 ];
-
-/**
- * How a team decides which rep gets the next lead. These are the values the
- * team form writes, so the split below is a real breakdown rather than a
- * guess at one.
- */
-const STRATEGY_SPLIT = [
-  { key: 'round_robin', label: 'Round robin', hue: '#2F6BE4', caption: 'Leads cycle through the members' },
-  { key: 'territory', label: 'State-wise', hue: '#3E93A3', caption: 'Routed by the lead’s state' },
-] as const;
 
 export default function TeamsIndex({
   teams = [],
@@ -157,7 +146,6 @@ export default function TeamsIndex({
     {
       key: 'strategy',
       header: 'Assignment',
-      hideOnMobile: true,
       cell: (team) => (
         <span className="inline-flex items-center gap-1.5 text-ovs-crm-text-secondary">
           {team.assignment_strategy === 'round_robin' ? (
@@ -183,7 +171,6 @@ export default function TeamsIndex({
       key: 'pipeline',
       header: 'Pipeline',
       align: 'right',
-      hideOnMobile: true,
       cell: (team) =>
         team.workload ? (
           <span className="tabular-nums text-ovs-crm-text-primary">
@@ -197,7 +184,6 @@ export default function TeamsIndex({
       key: 'overdue',
       header: 'Overdue',
       align: 'right',
-      hideOnMobile: true,
       cell: (team) =>
         team.workload ? (
           <span
@@ -224,9 +210,8 @@ export default function TeamsIndex({
     },
     {
       key: 'actions',
-      header: <span className="sr-only">Actions</span>,
+      header: '',
       align: 'right',
-      hideOnMobile: true,
       cell: (team) =>
         can.manage ? (
           <div className="flex items-center justify-end gap-1">
@@ -295,46 +280,16 @@ export default function TeamsIndex({
 
 
       <div className="space-y-4 pb-10">
-        {/*
-          * How leads reach a rep. The strip used to report four unrelated
-          * counts; the only one that told you anything actionable was
-          * "without manager", which is now in the masthead. What is left is
-          * the thing a sales lead actually adjusts: the split of assignment
-          * strategies across teams.
-          */}
-        <div
-          className={cn(
-            'grid grid-cols-1 gap-4 sm:grid-cols-2',
-            teams.length === 0 && 'hidden'
-          )}
-        >
-          {STRATEGY_SPLIT.map((strategy, index) => {
-            const count = teams.filter((team) => team.assignment_strategy === strategy.key).length;
-
-            return (
-              <CrmCard key={strategy.key} step={index}>
-                <div className="mb-3 flex items-start justify-between gap-2">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                    {strategy.label}
-                  </p>
-                  <span
-                    className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: strategy.hue }}
-                    aria-hidden="true"
-                  />
-                </div>
-                <CrmValue value={count} size="minor" />
-                <p className="mt-1.5 text-[11.5px] text-ovs-crm-text-muted">{strategy.caption}</p>
-                <CrmHairlineBar
-                  className="mt-3"
-                  value={count}
-                  max={Math.max(teams.length, 1)}
-                  color={strategy.hue}
-                />
-              </CrmCard>
-            );
-          })}
-        </div>
+        {teams.some((team) => team.is_active && team.member_count === 0) && (
+          <CrmCard className="px-4 py-3 text-[12.5px] text-ovs-crm-text-secondary">
+            <span className="font-semibold text-ovs-crm-text-primary">No members: </span>
+            {teams
+              .filter((team) => team.is_active && team.member_count === 0)
+              .map((team) => team.name)
+              .join(', ')}
+            . No lead is auto-assigned to {teams.filter((team) => team.is_active && team.member_count === 0).length === 1 ? 'it' : 'them'} until someone is added.
+          </CrmCard>
+        )}
 
         <CrmFilterBar
           searchValue={search}
@@ -347,8 +302,49 @@ export default function TeamsIndex({
           resultNoun="team"
         />
 
-        <CrmSection flush>
+        <CrmSection flush className="max-lg:!overflow-visible max-lg:!bg-transparent max-lg:!shadow-none" bodyClassName="max-lg:!px-0">
           <CrmTable
+            mobileCard={(team) => {
+              const cell = (key: string) => columns.find((column) => column.key === key)?.cell(team);
+
+              return (
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="break-words text-[14px] font-semibold text-ovs-crm-text-primary">{team.name}</span>
+                        {cell('status')}
+                      </p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] text-ovs-crm-text-secondary">
+                        <span>{team.manager?.name ?? 'No manager'}</span>
+                        <span aria-hidden="true">·</span>
+                        {cell('strategy')}
+                      </p>
+                    </div>
+                    <div className="shrink-0" onClick={(event) => event.stopPropagation()}>
+                      {cell('actions')}
+                    </div>
+                  </div>
+                  <dl className="grid grid-cols-4 gap-1.5">
+                    {(
+                      [
+                        ['Members', 'members'],
+                        ['Leads', 'open'],
+                        ['Pipeline', 'pipeline'],
+                        ['Overdue', 'overdue'],
+                      ] as const
+                    ).map(([name, key]) => (
+                      <div key={key} className="min-w-0 rounded-[12px] bg-white px-1 py-1.5 text-center">
+                        <dd className="truncate text-[13px] font-semibold tabular-nums">
+                          {key === 'pipeline' && team.workload ? inr(team.workload.open_pipeline_value, { compact: true }) : cell(key)}
+                        </dd>
+                        <dt className="text-[11px] text-ovs-crm-text-muted">{name}</dt>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              );
+            }}
             columns={columns}
             rows={visibleTeams}
             rowKey={(team) => team.id}

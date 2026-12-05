@@ -68,7 +68,7 @@ class TrialPageService
              * endpoint accepts have to be one list.
              */
             'lostReasons' => collect(LostReason::cases())
-                ->map(fn (LostReason $reason) => ['value' => $reason->value, 'label' => $reason->value])
+                ->map(fn (LostReason $reason) => ['value' => $reason->value, 'label' => $reason->label()])
                 ->values()
                 ->all(),
         ];
@@ -480,7 +480,7 @@ class TrialPageService
              * modal's dropdown and what the endpoint accepts cannot drift.
              */
             'lostReasons' => collect(LostReason::cases())
-                ->map(fn (LostReason $reason) => ['value' => $reason->value, 'label' => $reason->value])
+                ->map(fn (LostReason $reason) => ['value' => $reason->value, 'label' => $reason->label()])
                 ->values()
                 ->all(),
         ];

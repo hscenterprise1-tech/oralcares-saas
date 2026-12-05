@@ -150,6 +150,8 @@ class AccountSnapshotService
          */
         $mrr = $activeSub
             && $activeSub->status === SubscriptionStatus::Active
+            /* A trial has not been paid for: see CompanySubscription::scopeSold(). */
+            && $activeSub->trial_ends_at === null
             && $activeSub->mrr !== null
                 ? (float) $activeSub->mrr
                 : null;

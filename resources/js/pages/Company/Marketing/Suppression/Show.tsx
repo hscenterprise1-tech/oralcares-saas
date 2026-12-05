@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { MarketingShell } from '../components/MarketingShell';
+import { suppressionReason } from '../components/suppressionReason';
 import {
   CrmPageHead,
   CrmCard,
@@ -120,7 +121,7 @@ export default function ContactSuppressionDetail({ contact, logs }: ShowProps) {
             }
           >
             {contact.suppression_reason
-              ? `${humanize(contact.suppression_reason)}${contact.suppression_source ? ` · ${humanize(contact.suppression_source)}` : ''}`
+              ? `${suppressionReason(contact.suppression_reason)}${contact.suppression_source ? ` · ${humanize(contact.suppression_source)}` : ''}`
               : reachable
                 ? 'Nothing is holding messages back.'
                 : 'No reason was recorded.'}
@@ -185,7 +186,7 @@ export default function ContactSuppressionDetail({ contact, logs }: ShowProps) {
                     </CrmStatusPill>
                   </div>
 
-                  <p className="text-[14px] font-semibold text-ovs-crm-text-primary">{humanize(log.reason)}</p>
+                  <p className="text-[14px] font-semibold text-ovs-crm-text-primary">{suppressionReason(log.reason)}</p>
 
                   {log.notes && (
                     <p className="mt-0.5 text-[11.5px] leading-relaxed text-ovs-crm-text-secondary">

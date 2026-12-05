@@ -53,3 +53,12 @@ it('sets a character the built-in font cannot draw in a font that can', function
 it('keeps the line breaks of free text', function () {
     expect(DocumentFormat::lines("One\nTwo & three"))->toBe("One<br />\nTwo &amp; three");
 });
+
+it('starts each numbered point on its own line, and leaves other numbers where they are', function (string $text, string $written) {
+    expect(DocumentFormat::points($text))->toBe($written);
+})->with([
+    'typed as one paragraph' => ['1. Valid for 30 days. 2. Pay in advance; 3. No refunds.', "1. Valid for 30 days.<br />\n2. Pay in advance;<br />\n3. No refunds."],
+    'already on separate lines' => ["1. One.\n2. Two.", "1. One.<br />\n2. Two."],
+    'a number out of turn' => ['1. Covers release 5. 7. Not a point.', '1. Covers release 5. 7. Not a point.'],
+    'text that is not a numbered list' => ['Covers version 1. 2. Support is separate.', 'Covers version 1. 2. Support is separate.'],
+]);

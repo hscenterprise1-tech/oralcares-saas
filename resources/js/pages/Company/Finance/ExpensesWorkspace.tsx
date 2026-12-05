@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Receipt, AlertCircle, DollarSign, Search, Plus } from 'lucide-react';
 import { FinanceShell } from './components/FinanceShell';
 import {
@@ -45,6 +45,7 @@ interface ExpenseItem {
 }
 
 interface ExpensesWorkspaceProps {
+  vendors: Array<{ id: number; name: string }>;
   expenses: {
     data: ExpenseItem[];
     current_page: number;
@@ -66,7 +67,7 @@ interface ExpensesWorkspaceProps {
     paid: number;
     by_category: Record<string, number>;
   };
-  can: { manage: boolean; approve: boolean };
+  can: { manage: boolean; approve: boolean; self_approve: boolean };
 }
 
 /*
@@ -119,12 +120,14 @@ const shortDate = (iso: string | null | undefined) => {
     : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
 };
 
-export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can }: ExpensesWorkspaceProps) {
+export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can, vendors }: ExpensesWorkspaceProps) {
   const [search, setSearch] = useState(filters.search || '');
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [payFor, setPayFor] = useState<ExpenseItem | null>(null);
   const [paymentReference, setPaymentReference] = useState('');
+  /* Own claims are signed by someone else, unless there is nobody else to sign. */
+  const myId = (usePage().props as { auth?: { user?: { id: number } } }).auth?.user?.id;
 
   /*
    * Moving an expense along. Approving is a different authority from claiming,
@@ -138,8 +141,10 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can }: 
     description: '',
     category: 'software',
     amount: '',
-    expense_date: new Date().toISOString().split('T')[0],
+    expense_date: new Date().toLocaleDateString('en-CA'),
     notes: '',
+    vendor_id: '',
+    tax_amount: '',
   });
 
   const apply = (changes: Record<string, string | undefined>) => {
@@ -183,8 +188,10 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can }: 
           description: '',
           category: 'software',
           amount: '',
-          expense_date: new Date().toISOString().split('T')[0],
+          expense_date: new Date().toLocaleDateString('en-CA'),
           notes: '',
+          vendor_id: '',
+          tax_amount: '',
         });
       },
       onError: () => {
@@ -281,6 +288,9 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can }: 
                   <p className="truncate text-[11.5px] tabular-nums text-ovs-crm-text-muted">
                     {exp.expense_number} • {categoryLabel(exp.category)}
                   </p>
+                  {exp.approver && exp.approver.id === exp.submitter?.id && (
+                    <p className="text-[11.5px] text-ovs-crm-text-muted">Self-approved</p>
+                  )}
                   {/* The columns a phone has no room for, said in one line. */}
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-[11.5px] tabular-nums text-ovs-crm-text-secondary md:hidden">
                     {shortDate(exp.expense_date)}
@@ -324,7 +334,10 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can }: 
                 </span>
 
                 <span className="flex shrink-0 basis-full items-center justify-end gap-1.5 empty:hidden sm:basis-auto sm:empty:flex">
-                  {can.approve && (exp.status === 'submitted' || exp.status === 'pending') && (
+                  {can.approve && (exp.status === 'submitted' || exp.status === 'pending') && exp.submitter?.id === myId && !can.self_approve && (
+                    <span className="text-[11.5px] text-ovs-crm-text-muted">Yours: another approver signs</span>
+                  )}
+                  {can.approve && (exp.status === 'submitted' || exp.status === 'pending') && (exp.submitter?.id !== myId || can.self_approve) && (
                     <CrmButton size="sm" onClick={() => move(exp, 'approved')}>
                       Approve
                     </CrmButton>
@@ -428,6 +441,39 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can }: 
               onChange={(e) => setFormData({ ...formData, expense_date: e.target.value })}
               className="mt-1 w-full"
             />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11.5px] font-semibold text-ovs-crm-text-secondary">
+                Vendor
+              </label>
+              <CrmSelect
+                value={formData.vendor_id}
+                onChange={(e) => setFormData({ ...formData, vendor_id: e.target.value })}
+                className="mt-1 w-full"
+              >
+                <option value="">None</option>
+                {vendors.map((vendor) => (
+                  <option key={vendor.id} value={vendor.id}>
+                    {vendor.name}
+                  </option>
+                ))}
+              </CrmSelect>
+            </div>
+            <div>
+              <label className="block text-[11.5px] font-semibold text-ovs-crm-text-secondary">
+                GST inside it (₹)
+              </label>
+              <CrmInput
+                type="number"
+                step="0.01"
+                min="0"
+                value={formData.tax_amount}
+                onChange={(e) => setFormData({ ...formData, tax_amount: e.target.value })}
+                className="mt-1 w-full tabular-nums"
+              />
+            </div>
           </div>
 
           <div>

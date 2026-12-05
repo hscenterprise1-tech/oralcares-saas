@@ -27,7 +27,6 @@ class SettingsController extends Controller
         'Asia/Singapore' => 'Singapore',
         'Europe/London' => 'London',
         'America/New_York' => 'New York',
-        'UTC' => 'UTC',
     ];
 
     /**

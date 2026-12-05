@@ -187,7 +187,7 @@ export function CrmPageHead({
   const long = title.length > 24;
 
   return (
-    <div className={cn('mb-4 sm:mb-5', className)}>
+    <div className={cn('mb-3.5', className)}>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3.5">
         {/*
           * A floor and a basis, not a bare `flex-1`: `flex-1` alone let the title
@@ -207,15 +207,15 @@ export function CrmPageHead({
             <h1
               className={cn(
                 'break-words font-light tracking-[-0.045em] text-ovs-crm-text-primary',
-                long ? 'text-[28px] leading-[1.15] sm:text-[40px]' : 'text-[36px] leading-[1.1] sm:text-[48px] lg:text-[56px]'
+                long ? 'text-[24px] leading-[1.2] sm:text-[28px]' : 'text-[28px] leading-[1.15] sm:text-[36px]'
               )}
             >
               {title}
             </h1>
             {description && (
-              <p className="mt-2 max-w-[68ch] text-[13px] leading-[19px] text-ovs-crm-text-secondary sm:text-[13.5px]">{description}</p>
+              <p className="mt-1 max-w-[80ch] text-[13px] leading-[19px] text-ovs-crm-text-secondary sm:text-[13.5px]">{description}</p>
             )}
-            {meta && <div className="mt-2.5 flex flex-wrap items-center gap-2">{meta}</div>}
+            {meta && <div className="mt-2 flex flex-wrap items-center gap-2">{meta}</div>}
           </div>
         </div>
 
@@ -251,6 +251,17 @@ export function CrmStatDeck({ children, className }: { children: React.ReactNode
 
   if (count === 0) return null;
 
+  /* Three short figures share one line on a phone. A long one that cannot wrap keeps the wider layout. */
+  const three = count === 3 && items.every((item) => {
+    const value = (item.props as { value?: unknown }).value;
+
+    if (item.type !== CrmPageStat || (typeof value !== 'string' && typeof value !== 'number')) return false;
+
+    const text = String(value);
+
+    return text.length <= 16 && text.split(' ').every((word) => word.length <= 11);
+  });
+
   const grid =
     (
       {
@@ -264,10 +275,10 @@ export function CrmStatDeck({ children, className }: { children: React.ReactNode
     )[count] ?? 'sm:grid-cols-2 md:grid-cols-4';
 
   return (
-    <div className={cn('mt-4 grid auto-rows-fr grid-cols-1 gap-2 sm:gap-3.5', grid, className)}>
+    <div className={cn('mt-3 grid auto-rows-fr gap-2 sm:gap-3', count === 1 ? 'grid-cols-1' : three ? 'grid-cols-3' : 'grid-cols-2', grid, className)}>
       {items.map((child, index) => {
         const hero = index === 0;
-        const cell = 'min-w-0';
+        const cell = cn('min-w-0', ! three && count % 2 === 1 && count > 1 && index === count - 1 && 'max-sm:col-span-2');
 
         if (child.type === CrmPageStat) {
           const props = child.props as { hue?: string };
@@ -276,12 +287,15 @@ export function CrmStatDeck({ children, className }: { children: React.ReactNode
             variant: count === 1 ? 'banner' : hero ? 'hero' : 'card',
             hue: props.hue ?? STAT_HUES[index % STAT_HUES.length],
             className: cell,
+            tight: three,
+            /* Few figures make wide cards: name on the left, number on the right. */
+            wide: count <= 3 || (count === 4 && items.every((item) => String((item.props as { value?: unknown }).value ?? '').length <= 9)),
           });
         }
 
         /* Anything else a page puts among its figures sits on a card of its own. */
         return (
-          <div key={child.key ?? index} className={cn(cell, 'flex items-center rounded-[26px] bg-white p-4 shadow-ovs-crmPanel sm:p-5')}>
+          <div key={child.key ?? index} className={cn(cell, 'flex items-center rounded-[20px] bg-white p-3.5 shadow-ovs-crmPanel')}>
             {child}
           </div>
         );
@@ -301,20 +315,25 @@ export interface CrmPageStatProps {
   /** Set by the deck that holds it; a figure standing on its own stays inline. */
   variant?: 'inline' | 'card' | 'hero' | 'banner';
   className?: string;
+  /** Set by the deck when the card has width to spare. */
+  wide?: boolean;
+  /** Set by the deck when three cards share a phone's width. */
+  tight?: boolean;
 }
 
-/* A rupee total or a person's name needs a smaller cut than a count does. */
-const figureSize = (value: React.ReactNode) => {
+/* A rupee total or a person's name needs a smaller cut than a count does, and smaller again three to a phone. */
+const figureSize = (value: React.ReactNode, tight = false) => {
   const length = typeof value === 'string' || typeof value === 'number' ? String(value).length : 0;
 
-  if (length > 14) return 'text-[17px] leading-[22px] sm:text-[22px] sm:leading-[28px]';
-  if (length > 7) return 'text-[24px] leading-[28px] sm:text-[28px] sm:leading-[34px] xl:text-[34px] xl:leading-[40px]';
+  if (tight) {
+    return length > 8 ? 'text-[15px] leading-[20px] sm:text-[24px] sm:leading-[30px]' : length > 5 ? 'text-[18px] leading-[24px] sm:text-[26px] sm:leading-[30px]' : 'text-[22px] leading-[28px] sm:text-[26px] sm:leading-[30px]';
+  }
 
-  return 'text-[30px] leading-[1] sm:text-[40px] xl:text-[48px]';
+  return length > 14 ? 'text-[14px] leading-[20px] sm:text-[16px] sm:leading-[22px]' : length > 8 ? 'text-[19px] leading-[26px] sm:text-[26px] sm:leading-[30px]' : 'text-[24px] leading-[28px] sm:text-[26px] sm:leading-[30px]';
 };
 
 /** One headline figure: an icon, the value, an optional chip and what it counts. */
-export function CrmPageStat({ icon: Icon, value, chip, chipHue, caption, hue, variant = 'inline', className }: CrmPageStatProps) {
+export function CrmPageStat({ icon: Icon, value, chip, chipHue, caption, hue, variant = 'inline', className, wide = false, tight = false }: CrmPageStatProps) {
   /*
    * A figure with no hue used to render as a grey circle, and most pages name
    * none. The caption picks the colour, so the same figure is the same colour
@@ -325,8 +344,8 @@ export function CrmPageStat({ icon: Icon, value, chip, chipHue, caption, hue, va
 
   if (variant === 'banner') {
     return (
-      <div className={cn('crm-hero crm-rise flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[26px] p-4 sm:p-5', className)}>
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] bg-white/20">
+      <div className={cn('crm-hero crm-rise flex min-h-[72px] flex-wrap items-center gap-x-4 gap-y-1 rounded-[20px] px-3.5 py-3', className)}>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px] bg-white/20">
           <Icon className="h-5 w-5" aria-hidden="true" />
         </span>
         <span className={cn('min-w-0 break-words font-light tracking-[-0.045em] tabular-nums [text-shadow:0_1px_10px_rgba(25,12,60,.35)]', figureSize(value))}>{value}</span>
@@ -336,39 +355,37 @@ export function CrmPageStat({ icon: Icon, value, chip, chipHue, caption, hue, va
     );
   }
 
-  if (variant === 'hero') {
-    return (
-      <div className={cn('crm-hero crm-rise flex min-h-[68px] items-center gap-3 rounded-[22px] p-3.5 sm:min-h-[146px] sm:flex-col sm:items-stretch sm:justify-between sm:rounded-[26px] sm:p-5', className)}>
-        <div className="contents sm:flex sm:items-start sm:justify-between sm:gap-3">
-          <p className="order-2 min-w-0 flex-1 text-[13px] font-semibold leading-[17px] sm:order-none sm:flex-initial sm:rounded-[18px] sm:bg-black/20 sm:px-3 sm:py-1.5 sm:text-[11.5px] sm:leading-[16px] sm:backdrop-blur">{caption}</p>
-          <span className="order-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 sm:order-none sm:h-10 sm:w-10">
-            <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-          </span>
-        </div>
-        <div className="order-3 flex max-w-[58%] shrink-0 flex-col items-end gap-1 text-right [text-shadow:0_1px_10px_rgba(25,12,60,.35)] sm:order-none sm:max-w-none sm:flex-row sm:flex-wrap sm:items-end sm:gap-x-3 sm:text-left">
-          <span className={cn('min-w-0 break-words font-light tracking-[-0.045em] tabular-nums', figureSize(value))}>{value}</span>
-          {chip && <span className="mb-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#3B2A8C] [text-shadow:none]">{chip}</span>}
-        </div>
-      </div>
-    );
-  }
+  if (variant === 'hero' || variant === 'card') {
+    const hero = variant === 'hero';
 
-  if (variant === 'card') {
     return (
-      <div className={cn('crm-rise flex min-h-[68px] items-center gap-3 rounded-[22px] bg-white p-3.5 shadow-ovs-crmPanel sm:min-h-[146px] sm:flex-col sm:items-stretch sm:justify-between sm:gap-2.5 sm:rounded-[26px] sm:p-5', className)}>
-        <div className="contents sm:flex sm:items-start sm:justify-between sm:gap-2.5">
-          <p className="order-2 min-w-0 flex-1 text-[13px] font-medium leading-[17px] text-ovs-crm-text-secondary sm:order-none sm:flex-initial sm:text-[12.5px]">{caption}</p>
-          <span className="order-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px] text-white sm:order-none" style={tileStyle(tint)}>
-            <Icon className="h-4 w-4" aria-hidden="true" />
-          </span>
-        </div>
-        <div className="order-3 flex max-w-[58%] shrink-0 flex-col items-end gap-1 text-right sm:order-none sm:max-w-none sm:flex-row sm:flex-wrap sm:items-end sm:gap-x-2.5 sm:text-left">
-          <span className={cn('min-w-0 break-words font-light tracking-[-0.045em] tabular-nums text-ovs-crm-text-primary', figureSize(value))}>{value}</span>
-          {chip && (
-            <span className="mb-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-ovs-crm-text-primary" style={{ backgroundColor: `${chipHue ?? '#6B7488'}2E` }}>
-              {chip}
-            </span>
-          )}
+      <div
+        className={cn(
+          'crm-rise flex min-h-[64px] items-center gap-2.5 rounded-[18px] px-3 py-2.5 sm:min-h-[72px] sm:gap-3 sm:rounded-[20px] sm:px-3.5 sm:py-3',
+          tight && 'max-sm:px-2.5',
+          hero ? 'crm-hero' : 'bg-white shadow-ovs-crmPanel',
+          className
+        )}
+      >
+        <span
+          className={cn('hidden h-9 w-9 shrink-0 items-center justify-center rounded-[13px] sm:flex', hero ? 'bg-white/20' : 'text-white')}
+          style={hero ? undefined : tileStyle(tint)}
+        >
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <div className={cn('min-w-0 flex-1', wide && 'lg:flex lg:flex-row-reverse lg:items-center lg:justify-between lg:gap-3 lg:pr-1.5', hero && '[text-shadow:0_1px_10px_rgba(25,12,60,.35)]')}>
+          <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1', wide && 'lg:justify-end lg:text-right')}>
+            <span className={cn('min-w-0 break-words font-light tracking-[-0.04em] tabular-nums', figureSize(value, tight), ! hero && 'text-ovs-crm-text-primary')}>{value}</span>
+            {chip && (
+              <span
+                className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold [text-shadow:none]', hero ? 'bg-white text-[#3B2A8C]' : 'text-ovs-crm-text-primary')}
+                style={hero ? undefined : { backgroundColor: `${chipHue ?? '#6B7488'}2E` }}
+              >
+                {chip}
+              </span>
+            )}
+          </div>
+          <p className={cn('text-[12px] leading-[16px]', tight && 'max-sm:text-[11px] max-sm:leading-[14px]', wide && 'lg:min-w-0 lg:text-[13.5px] lg:leading-[18px]', hero ? 'font-semibold' : 'font-medium text-ovs-crm-text-secondary')}>{caption}</p>
         </div>
       </div>
     );

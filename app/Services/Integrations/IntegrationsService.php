@@ -54,8 +54,8 @@ class IntegrationsService
                     'verified_name' => $account->verified_name,
                     'status' => $account->status,
                     'connection_status' => $account->connection_status,
-                    'last_connected_at' => $account->last_connected_at?->toDateTimeString(),
-                    'last_webhook_at' => $lastWebhook?->toDateTimeString(),
+                    'last_connected_at' => $account->last_connected_at?->format('d M Y, g:i A'),
+                    'last_webhook_at' => $lastWebhook?->format('d M Y, g:i A'),
                     /* Whether the credentials are present — never what they are. */
                     'has_access_token' => $account->access_token_encrypted !== null,
                     'has_verify_token' => $account->webhook_verify_token_encrypted !== null,
@@ -115,7 +115,7 @@ class IntegrationsService
                 'error' => $event->error_message,
                 'signature' => $event->signature_result,
                 'account_id' => $event->whatsapp_account_id,
-                'at' => $event->created_at?->toDateTimeString(),
+                'at' => $event->created_at?->format('d M Y, g:i A'),
             ])
             ->all();
 
@@ -130,7 +130,7 @@ class IntegrationsService
                 'status' => $event->processing_status,
                 'signature' => $event->signature_result,
                 'account_id' => $event->whatsapp_account_id,
-                'at' => $event->created_at?->toDateTimeString(),
+                'at' => $event->created_at?->format('d M Y, g:i A'),
             ])
             ->all();
 
@@ -180,7 +180,7 @@ class IntegrationsService
                 'type' => $message->message_type,
                 'template' => $message->template_name,
                 'reason' => $message->failure_reason,
-                'at' => $message->failed_at?->toDateTimeString(),
+                'at' => $message->failed_at?->format('d M Y, g:i A'),
             ])
             ->all();
 

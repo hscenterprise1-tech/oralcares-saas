@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useForm } from '@inertiajs/react';
-import { CrmButton, CrmFormField, CrmInput, CrmModal } from '@/pages/Company/design';
+import { CrmActionBar, CrmButton, CrmFormField, CrmInput, CrmModal } from '@/pages/Company/design';
 import type { Deal } from '../deal';
 
 /**
@@ -106,7 +106,7 @@ export function DealAddressModal({
           </CrmFormField>
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
+        <CrmActionBar inPopup>
           <CrmButton type="button" onClick={onClose}>
             Cancel
           </CrmButton>
@@ -118,7 +118,7 @@ export function DealAddressModal({
           >
             Save address
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

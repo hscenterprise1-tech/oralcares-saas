@@ -28,8 +28,8 @@ export function SectionTitle({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pt-4">
-      <h2 className="text-[26px] font-light leading-[30px] tracking-[-0.04em] text-ovs-crm-text-primary sm:text-[30px] sm:leading-[34px]">
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pt-2">
+      <h2 className="text-[20px] font-light leading-[26px] tracking-[-0.03em] text-ovs-crm-text-primary">
         {lead && `${lead} `}
         <span className="font-semibold">{strong}</span>
         {trail && ` ${trail}`}
@@ -108,7 +108,7 @@ export function Poster({
       className={cn(
         /* A band on a phone, with the figure at the side; a poster from tablet up. */
         'crm-lift relative isolate grid min-w-0 grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-3 gap-y-2 overflow-hidden rounded-[24px] p-4 text-white sm:flex sm:flex-col sm:items-stretch sm:justify-between sm:gap-3 sm:rounded-[28px] sm:p-[18px]',
-        compact ? 'min-h-[112px] sm:min-h-[168px]' : 'min-h-[112px] sm:min-h-[212px]',
+        compact ? 'min-h-[96px] sm:min-h-[116px]' : 'min-h-[96px] sm:min-h-[140px]',
         'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ovs-crm-ink/25',
         className
       )}
@@ -131,14 +131,14 @@ export function Poster({
       <span
         className={cn(
           'col-start-2 row-span-2 row-start-1 block break-words text-right font-light leading-[0.95] tracking-[-0.05em] tabular-nums [text-shadow:0_4px_18px_rgba(30,10,60,.28)] sm:text-left',
-          long ? 'text-[34px] sm:text-[40px] xl:text-[50px]' : compact ? 'text-[46px] sm:text-[60px]' : 'text-[52px] sm:text-[64px] xl:text-[76px]'
+          long ? 'text-[26px] sm:text-[28px]' : 'text-[34px] sm:text-[38px]'
         )}
       >
         {value}
       </span>
 
       {/* A fixed floor, so the figures of neighbouring posters stand on one line. */}
-      <span className="col-start-1 row-start-2 block [text-shadow:0_1px_8px_rgba(30,10,60,.35)] sm:min-h-[66px]">
+      <span className="col-start-1 row-start-2 block [text-shadow:0_1px_8px_rgba(30,10,60,.35)] sm:min-h-[38px]">
         <span className={cn('text-[13px] font-semibold leading-[17px] sm:text-[14.5px] sm:leading-[19px]', note ? 'line-clamp-2' : 'line-clamp-3')}>{title}</span>
         {note && <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-[15px] sm:text-[12px]">{note}</span>}
       </span>

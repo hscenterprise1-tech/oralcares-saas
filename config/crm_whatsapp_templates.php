@@ -47,6 +47,16 @@ return [
         'buttons' => [],
     ],
 
+    'attendance_reminder' => [
+        'label' => 'Attendance reminder to staff',
+        'purpose' => 'Sent to a staff member who is expected at work and has not checked in.',
+        'category' => 'UTILITY',
+        'body' => 'Hello {{1}}, you have not checked in today. Office started at {{2}}. Please check in on OralCares or apply for leave.',
+        'variables' => ['Staff name', 'Office start time'],
+        'examples' => ['Asha', '9:30 AM'],
+        'buttons' => [],
+    ],
+
     'demo_feedback_request' => [
         'label' => 'Feedback request after a demo',
         'purpose' => 'Sent after a demo is completed. The client taps one of three buttons and the answer is saved on the deal.',

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\FiledUnderCompany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MarketingAudience extends Model
 {
-    use HasFactory, SoftDeletes;
+    use FiledUnderCompany, HasFactory, SoftDeletes;
 
     protected $fillable = [
         'organization_id',

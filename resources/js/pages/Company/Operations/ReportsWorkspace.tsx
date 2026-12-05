@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import {
   ArrowDownToLine,
   BarChart3,
   Briefcase,
   Building2,
+  CalendarRange,
   LifeBuoy,
   Receipt,
   TrendingUp,
@@ -12,14 +13,14 @@ import {
 } from 'lucide-react';
 import {
   CrmCard,
-  CrmCardIcon,
   CrmPageHead,
   CrmPageStat,
   CrmButton,
   CrmFormField,
   CrmInput,
+  CrmModal,
   CrmTile,
-  washStyle,
+  humanize,
 } from '@/pages/Company/design';
 import { AdministrationShell } from '@/pages/Company/design';
 
@@ -79,6 +80,12 @@ const compact = (value: number) => {
   return `₹${Math.round(value)}`;
 };
 
+/** Stored keys such as "cold_call" or "crm.sales_target_set", as words. */
+const plain = (key: string) =>
+  humanize(key.replace(/\./g, ' '))
+    .replace(/\bcrm\b/i, 'CRM')
+    .replace(/\bwhatsapp\b/i, 'WhatsApp');
+
 /** Null is a real answer here, and it says so. */
 const show = (value: number | null | undefined, format: (input: number) => string = String) =>
   value === null || value === undefined ? 'Not available' : format(value);
@@ -97,29 +104,29 @@ function Panel({
   const [lead, ...rest] = rows;
 
   return (
-    <CrmCard plain>
-      <div className="mb-3 flex items-center gap-3">
+    <CrmCard plain className="!p-3.5">
+      <div className="mb-2 flex items-center gap-2.5">
         <CrmTile icon={icon} hue={hue} />
-        <h2 className="min-w-0 flex-1 text-[17px] font-medium tracking-[-0.02em] text-ovs-crm-text-primary">{title}</h2>
+        <h2 className="min-w-0 flex-1 text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">{title}</h2>
       </div>
 
       {/* The first figure is the one the card is about; the rest sit under it. */}
       {lead && (
         <dl
-          className="rounded-[20px] px-4 py-3.5 text-white"
+          className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-[14px] px-3 py-2 text-white"
           style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${hue} 80%, #17123F), color-mix(in srgb, ${hue} 48%, #17123F))` }}
         >
           <dt className="text-[11.5px] font-semibold">{lead.label}</dt>
-          <dd className="mt-1.5 break-words text-[32px] font-light leading-none tracking-[-0.04em] tabular-nums">{lead.value}</dd>
+          <dd className="break-words text-[22px] font-light leading-none tracking-[-0.04em] tabular-nums">{lead.value}</dd>
         </dl>
       )}
 
       {rest.length > 0 && (
-        <dl className="mt-2 grid grid-cols-2 gap-2">
+        <dl className="mt-1.5 divide-y divide-black/5 px-1">
           {rest.map((row) => (
-            <div key={row.label} className="flex min-w-0 flex-col justify-between gap-1 rounded-[16px] px-3 py-2.5" style={washStyle(hue, row.muted ? 7 : 14)}>
-              <dt className="break-words text-[11.5px] leading-[15px] text-ovs-crm-text-secondary">{row.label}</dt>
-              <dd className="break-words text-[16px] font-semibold leading-[20px] tabular-nums text-ovs-crm-text-primary">{row.value}</dd>
+            <div key={row.label} className="flex min-w-0 items-baseline justify-between gap-3 py-1.5">
+              <dt className="min-w-0 break-words text-[12.5px] text-ovs-crm-text-secondary">{row.label}</dt>
+              <dd className="shrink-0 text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">{row.value}</dd>
             </div>
           ))}
         </dl>
@@ -136,6 +143,18 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
   const auditEvents = (audit.by_event ?? {}) as Record<string, number>;
   const percent = (value: number | null | undefined) => show(value, (input) => `${input}%`);
 
+  const [choosing, setChoosing] = useState(false);
+  const [range, setRange] = useState(filters);
+
+  const show_period = (query: Record<string, string>) =>
+    router.get('/company/reports', query, {
+      preserveState: true,
+      onSuccess: (page) => {
+        setRange((page.props as unknown as Props).filters);
+        setChoosing(false);
+      },
+    });
+
   const exportUrl = `/company/reports/export?from=${filters.from}&to=${filters.to}`;
 
   return (
@@ -145,7 +164,17 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
       <CrmPageHead
         eyebrow="Admin"
         title="Reports"
-        description={`${period.label} · ${period.days} day${period.days === 1 ? '' : 's'} · every figure read from the module that owns it`}
+        description={`${period.label} · ${period.days} day${period.days === 1 ? '' : 's'}`}
+        actions={
+          <>
+            <CrmButton icon={CalendarRange} onClick={() => setChoosing(true)}>
+              Change period
+            </CrmButton>
+            <CrmButton icon={ArrowDownToLine} href={exportUrl}>
+              Export CSV
+            </CrmButton>
+          </>
+        }
         stats={
           <>
             <CrmPageStat icon={TrendingUp} value={compact(revenue.collected ?? 0)} caption="Collected" />
@@ -155,43 +184,41 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         }
       />
 
-      <CrmCard className="crm-filters mb-4 flex flex-wrap items-end gap-3 px-5 py-3.5">
-        <div className="flex flex-wrap gap-2">
-          {presets.map((preset) => (
-            <CrmButton
-              key={preset.key}
-              size="sm"
-              onClick={() => router.get('/company/reports', { preset: preset.key }, { preserveState: true })}
-            >
-              {preset.label}
-            </CrmButton>
-          ))}
+      <CrmModal
+        open={choosing}
+        onClose={() => setChoosing(false)}
+        title="Choose the period"
+        footer={
+          <CrmButton tone="primary" type="submit" form="report-period">
+            Show
+          </CrmButton>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap gap-2">
+            {presets.map((preset) => (
+              <CrmButton key={preset.key} size="sm" onClick={() => show_period({ preset: preset.key })}>
+                {preset.label}
+              </CrmButton>
+            ))}
+          </div>
+          <form
+            id="report-period"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              show_period(range);
+            }}
+          >
+            <CrmFormField label="From">
+              <CrmInput type="date" required value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
+            </CrmFormField>
+            <CrmFormField label="To">
+              <CrmInput type="date" required min={range.from} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+            </CrmFormField>
+          </form>
         </div>
-
-        <div className="min-w-[150px]">
-          <CrmFormField label="From">
-            <CrmInput
-              type="date"
-              value={filters.from}
-              onChange={(e) => router.get('/company/reports', { ...filters, from: e.target.value }, { preserveState: true })}
-            />
-          </CrmFormField>
-        </div>
-
-        <div className="min-w-[150px]">
-          <CrmFormField label="To">
-            <CrmInput
-              type="date"
-              value={filters.to}
-              onChange={(e) => router.get('/company/reports', { ...filters, to: e.target.value }, { preserveState: true })}
-            />
-          </CrmFormField>
-        </div>
-
-        <CrmButton icon={ArrowDownToLine} href={exportUrl}>
-          Export CSV
-        </CrmButton>
-      </CrmCard>
+      </CrmModal>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Panel
@@ -199,11 +226,11 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
           title="Revenue"
           hue={HUE.green}
           rows={[
-            { label: 'Collected in window', value: inr(revenue.collected ?? 0) },
-            { label: 'Invoiced in window', value: inr(revenue.invoiced ?? 0) },
+            { label: 'Collected in this period', value: inr(revenue.collected ?? 0) },
+            { label: 'Invoiced in this period', value: inr(revenue.invoiced ?? 0) },
             { label: 'Payments', value: String(revenue.payment_count ?? 0), muted: true },
-            { label: 'Refunded in window', value: inr(revenue.refunded ?? 0), muted: true },
-            { label: 'Credit notes in window', value: inr(revenue.credit_notes ?? 0), muted: true },
+            { label: 'Refunded in this period', value: inr(revenue.refunded ?? 0), muted: true },
+            { label: 'Credit notes in this period', value: inr(revenue.credit_notes ?? 0), muted: true },
             { label: 'Outstanding now', value: inr(revenue.outstanding ?? 0) },
             { label: 'MRR now', value: show(revenue.mrr_now, inr) },
             { label: 'ARR now', value: show(revenue.arr_now, inr) },
@@ -238,7 +265,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
           rows={[
             { label: 'Accounts', value: String(customers.accounts ?? 0) },
             { label: 'Active subscriptions', value: String(customers.active_subscriptions ?? 0) },
-            { label: 'New in window', value: String(customers.new_subscriptions ?? 0) },
+            { label: 'New in this period', value: String(customers.new_subscriptions ?? 0) },
             { label: 'Expiring within 60 days', value: String(customers.expiring_soon ?? 0), muted: true },
           ]}
         />
@@ -248,11 +275,11 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
           title="Spend"
           hue={HUE.violet}
           rows={[
-            { label: 'Paid in window', value: inr((spend.expenses_paid as number) ?? 0) },
+            { label: 'Paid in this period', value: inr((spend.expenses_paid as number) ?? 0) },
             { label: 'Committed, all time', value: inr((spend.expenses_committed as number) ?? 0) },
             { label: 'Awaiting approval', value: inr((spend.awaiting_approval as number) ?? 0), muted: true },
             ...Object.entries(byCategory).map(([category, total]) => ({
-              label: category,
+              label: humanize(category),
               value: inr(total),
               muted: true,
             })),
@@ -266,7 +293,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
           rows={[
             { label: 'Headcount', value: String(people.headcount ?? 0) },
             { label: 'Active', value: String(people.active ?? 0) },
-            { label: 'Leave requests in window', value: String(people.leave_requests ?? 0) },
+            { label: 'Leave requests in this period', value: String(people.leave_requests ?? 0) },
             { label: 'Days approved', value: String(people.leave_days_approved ?? 0), muted: true },
             { label: 'Awaiting a decision', value: String(people.leave_pending ?? 0), muted: true },
           ]}
@@ -277,8 +304,8 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
           title="Support"
           hue={HUE.coral}
           rows={[
-            { label: 'Opened in window', value: String(support.opened ?? 0) },
-            { label: 'Resolved in window', value: String(support.resolved ?? 0) },
+            { label: 'Opened in this period', value: String(support.opened ?? 0) },
+            { label: 'Resolved in this period', value: String(support.resolved ?? 0) },
             { label: 'Open now', value: String(support.open_now ?? 0) },
             {
               label: 'Median time to resolve',
@@ -299,9 +326,9 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
             { label: 'Due in 90 days', value: String(renewals.due_90_days ?? 0), muted: true },
             { label: 'Monthly value due in 60 days', value: inr(renewals.mrr_due_60_days ?? 0) },
             { label: 'Renewal quotations raised', value: String(renewals.quotations_raised ?? 0) },
-            { label: 'Renewed in window', value: String(renewals.renewed_in_window ?? 0) },
-            { label: 'Lapsed in window', value: String(renewals.lapsed_in_window ?? 0) },
-            { label: 'Cancelled in window', value: String(renewals.cancelled_in_window ?? 0), muted: true },
+            { label: 'Renewed in this period', value: String(renewals.renewed_in_window ?? 0) },
+            { label: 'Lapsed in this period', value: String(renewals.lapsed_in_window ?? 0) },
+            { label: 'Cancelled in this period', value: String(renewals.cancelled_in_window ?? 0), muted: true },
           ]}
         />
 
@@ -312,8 +339,8 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
           rows={[
             { label: 'Active add-ons', value: String(add_ons.active ?? 0) },
             { label: 'Monthly value', value: inr((add_ons.active_value as number) ?? 0) },
-            { label: 'Sold in window', value: String(add_ons.sold_in_window ?? 0) },
-            { label: 'Removed in window', value: String(add_ons.removed_in_window ?? 0), muted: true },
+            { label: 'Sold in this period', value: String(add_ons.sold_in_window ?? 0) },
+            { label: 'Removed in this period', value: String(add_ons.removed_in_window ?? 0), muted: true },
             ...Object.entries(addOnTypes).map(([label, quantity]) => ({ label, value: String(quantity), muted: true })),
           ]}
         />
@@ -339,8 +366,8 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
           hue={HUE.blue}
           rows={
             Object.keys(lead_sources).length > 0
-              ? Object.entries(lead_sources).map(([label, value]) => ({ label, value }))
-              : [{ label: 'No leads created in this window', value: '—', muted: true }]
+              ? Object.entries(lead_sources).map(([label, value]) => ({ label: plain(label), value }))
+              : [{ label: 'No leads created in this period', value: '—', muted: true }]
           }
         />
 
@@ -351,7 +378,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
           rows={
             Object.keys(sales_team).length > 0
               ? Object.entries(sales_team).map(([label, value]) => ({ label, value }))
-              : [{ label: 'No assigned deals in this window', value: '—', muted: true }]
+              : [{ label: 'No assigned deals in this period', value: '—', muted: true }]
           }
         />
 
@@ -386,23 +413,10 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
           hue={HUE.coral}
           rows={[
             { label: 'Recorded actions', value: String(audit.entries ?? 0) },
-            ...Object.entries(auditEvents).map(([label, total]) => ({ label, value: String(total), muted: true })),
+            ...Object.entries(auditEvents).map(([label, total]) => ({ label: plain(label), value: String(total), muted: true })),
           ]}
         />
       </div>
-
-      <CrmCard className="mt-4 flex items-start gap-3 px-5 py-4">
-        <CrmCardIcon icon={BarChart3} hue={HUE.blue} />
-        <p className="text-[12px] text-ovs-crm-text-secondary">
-          {/*
-            Said plainly rather than left for somebody to discover: this report
-            has no margin, burn or runway because nothing in this system records
-            a cost of revenue to derive them from.
-          */}
-          Margin, burn and runway are absent on purpose — there is no cost-of-revenue recorded anywhere in this system to
-          derive them from, and an approximation would be worse than their absence.
-        </p>
-      </CrmCard>
     </AdministrationShell>
   );
 }

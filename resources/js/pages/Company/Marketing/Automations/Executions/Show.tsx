@@ -16,7 +16,7 @@ import {
   type CrmStatusTone,
 } from '@/pages/Company/design';
 import { Activity, Clock, ExternalLink, ListChecks, ListOrdered, UserRound } from 'lucide-react';
-import { humanize, stepLabel } from '../labels';
+import { humanize, stepLabel, stopReasonLabel } from '../labels';
 
 /**
  * One run, step by step.
@@ -75,12 +75,13 @@ const stamp = (iso: string | null) => {
 
   if (Number.isNaN(d.getTime())) return '—';
 
+  /* "pm" stays with its time, so a narrow card breaks after the date rather than before "pm". */
   return d.toLocaleString('en-IN', {
     day: 'numeric',
     month: 'short',
     hour: 'numeric',
     minute: '2-digit',
-  });
+  }).replace(/\s(am|pm)$/i, `${String.fromCharCode(160)}$1`);
 };
 
 export default function ExecutionShow({ execution }: { execution: ExecutionModel }) {
@@ -185,23 +186,30 @@ export default function ExecutionShow({ execution }: { execution: ExecutionModel
 
         <div className="lg:col-span-4">
           <CrmSection title="Who it ran for" icon={UserRound} hue="#2F6BE4">
+            {! execution.contact && ! execution.lead && (
+              <p className="mb-3 text-[12.5px] text-ovs-crm-text-secondary">No contact is attached to this run.</p>
+            )}
             <CrmFacts
               className="!grid-cols-1"
               items={[
-                { label: 'Contact', value: execution.contact?.name ?? '—', hint: execution.contact?.phone ?? undefined, hue: '#2F6BE4' },
-                { label: 'Organization', value: execution.contact?.organization ?? '—', hue: '#2A9DB0' },
-                {
-                  label: 'Lead created',
-                  value: execution.lead ? (
-                    <Link href={`/company/crm/leads/${execution.lead.id}`} className="underline underline-offset-2">
-                      {execution.lead.company_name}
-                    </Link>
-                  ) : (
-                    '—'
-                  ),
-                  hue: '#1F9D66',
-                },
-                ...(execution.stop_reason ? [{ label: 'Stopped because', value: humanize(execution.stop_reason), hue: '#E8912D' }] : []),
+                ...(execution.contact
+                  ? [
+                      { label: 'Contact', value: execution.contact.name, hint: execution.contact.phone ?? undefined, hue: '#2F6BE4' },
+                      { label: 'Organization', value: execution.contact.organization ?? '—', hue: '#2A9DB0' },
+                    ]
+                  : []),
+                ...(execution.lead
+                  ? [{
+                      label: 'Lead created',
+                      value: (
+                        <Link href={`/company/crm/leads/${execution.lead.id}`} className="underline underline-offset-2">
+                          {execution.lead.company_name}
+                        </Link>
+                      ),
+                      hue: '#1F9D66',
+                    }]
+                  : []),
+                ...(execution.stop_reason ? [{ label: 'Stopped because', value: stopReasonLabel(execution.stop_reason), hue: '#E8912D' }] : []),
                 ...(execution.next_run_at ? [{ label: 'Next step due', value: stamp(execution.next_run_at), hue: '#7C6FE0' }] : []),
               ]}
             />

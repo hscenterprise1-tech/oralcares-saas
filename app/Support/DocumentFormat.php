@@ -82,4 +82,25 @@ class DocumentFormat
     {
         return nl2br(self::text($value));
     }
+
+    /**
+     * Free text whose own numbering ("1. … 2. …") starts each point on its own
+     * line, even when it was typed as one paragraph. Only text that opens with
+     * "1." is touched, and only at the next number in turn after a full stop.
+     */
+    public static function points(?string $value): string
+    {
+        $value = (string) $value;
+
+        if (preg_match('/^\s*1\.\s/', $value) === 1) {
+            $number = 2;
+
+            do {
+                $value = preg_replace('/(?<=[.;])\s+(?='.$number.'\.\s)/', "\n", $value, 1, $found) ?? $value;
+                $number++;
+            } while ($found === 1);
+        }
+
+        return self::lines($value);
+    }
 }

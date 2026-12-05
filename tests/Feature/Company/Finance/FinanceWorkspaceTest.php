@@ -596,3 +596,35 @@ it('names who paid when there is no clinic yet, and finds them by that name', fu
             ->where('payments.data.0.method_label', 'Bank Transfer')
             ->where('methods.0.value', 'bank_transfer'));
 });
+
+it('leaves a clinic on trial out of recurring revenue', function () {
+    $account = Organization::factory()->customer()->create();
+    CompanySubscription::factory()->create(['organization_id' => $account->id, 'status' => SubscriptionStatus::Active, 'mrr' => 1500, 'trial_ends_at' => null]);
+    CompanySubscription::factory()->create(['organization_id' => Organization::factory()->customer()->create()->id, 'status' => SubscriptionStatus::Active, 'mrr' => 2500, 'trial_ends_at' => now()->addWeek()]);
+
+    $position = app(MrrService::class)->currentPosition();
+
+    expect($position['mrr'])->toBe(1500.0)
+        ->and($position['active_subscriptions'])->toBe(1)
+        ->and($position['active_clinics'])->toBe(1);
+});
+
+it('lets the company administrator approve their own claim only while nobody else can', function () {
+    $expense = expenseAt(ExpenseStatus::Submitted->value, 640, ['submitted_by' => $this->admin->id]);
+    $other = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+
+    $this->actingAs($this->admin)
+        ->post(route('company.finance.expenses.transition', $expense), ['status' => 'approved'])
+        ->assertSessionHasErrors('status');
+
+    expect($expense->fresh()->status)->toBe(ExpenseStatus::Submitted);
+
+    $other->delete();
+
+    $this->actingAs($this->admin)
+        ->post(route('company.finance.expenses.transition', $expense), ['status' => 'approved'])
+        ->assertSessionHasNoErrors();
+
+    expect($expense->fresh()->status)->toBe(ExpenseStatus::Approved)
+        ->and($expense->fresh()->approved_by)->toBe($this->admin->id);
+});

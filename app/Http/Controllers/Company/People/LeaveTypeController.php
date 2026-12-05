@@ -7,6 +7,7 @@ use App\LeaveBalanceEntryType;
 use App\Models\CompanyEmployee;
 use App\Models\CompanyLeaveType;
 use App\Services\People\LeaveBalanceService;
+use App\Services\People\PeopleAutomation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
@@ -44,6 +45,7 @@ class LeaveTypeController extends Controller
                 'name' => $type->name,
                 'description' => $type->description,
                 'is_paid' => $type->is_paid,
+                'days_per_year' => $type->days_per_year,
                 'requires_approval' => $type->requires_approval,
                 'allows_half_day' => $type->allows_half_day,
                 'is_active' => $type->is_active,
@@ -66,8 +68,25 @@ class LeaveTypeController extends Controller
         $validated = $this->validated($request);
 
         CompanyLeaveType::create($validated + ['created_by' => $request->user()?->id]);
+        app(PeopleAutomation::class)->grantYearlyLeave();
 
         return back()->with('success', "{$validated['name']} added.");
+    }
+
+    /** The three most companies start with, offered only while there are none. */
+    public function storeUsual(Request $request)
+    {
+        Gate::authorize('manage-leave');
+
+        abort_if(CompanyLeaveType::exists(), 422, 'Leave types already exist.');
+
+        foreach ([['casual', 'Casual leave', 12], ['sick', 'Sick leave', 12], ['earned', 'Earned leave', 15]] as $position => [$code, $name, $days]) {
+            CompanyLeaveType::create(['code' => $code, 'name' => $name, 'days_per_year' => $days, 'is_paid' => true, 'requires_approval' => true, 'allows_half_day' => true, 'is_active' => true, 'sort_order' => $position, 'created_by' => $request->user()->id]);
+        }
+
+        app(PeopleAutomation::class)->grantYearlyLeave();
+
+        return back()->with('success', 'Leave types added and this year’s days granted.');
     }
 
     public function update(Request $request, CompanyLeaveType $leaveType)
@@ -75,6 +94,7 @@ class LeaveTypeController extends Controller
         Gate::authorize('manage-leave');
 
         $leaveType->update($this->validated($request, $leaveType));
+        app(PeopleAutomation::class)->grantYearlyLeave();
 
         return back()->with('success', "{$leaveType->name} updated.");
     }
@@ -135,6 +155,7 @@ class LeaveTypeController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:255'],
             'is_paid' => ['boolean'],
+            'days_per_year' => ['nullable', 'numeric', 'min:0', 'max:365'],
             'requires_approval' => ['boolean'],
             'allows_half_day' => ['boolean'],
             'is_active' => ['boolean'],

@@ -208,7 +208,7 @@ class FinanceWorkspaceService
              * payment read "Unattributed" beside an invoice number that plainly
              * belonged to somebody.
              */
-            ->with(['clinic' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'name'), 'commercialInvoice:id,invoice_number,status'])
+            ->with(['clinic' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'name'), 'commercialInvoice:id,invoice_number,status,company_quotation_id', 'commercialInvoice.quotation' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'lead_id'), 'commercialInvoice.quotation.lead' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'company_name')])
             ->latest('paid_at')
             ->limit($limit)
             ->get()
@@ -218,7 +218,8 @@ class FinanceWorkspaceService
                 'method' => $payment->payment_method,
                 'reference' => $payment->transaction_reference,
                 'paid_at' => $payment->paid_at?->toDateString(),
-                'clinic' => $payment->clinic?->name,
+                /* Paid before the clinic is set up, the money is still known by the deal it came from. */
+                'clinic' => $payment->clinic?->name ?? $payment->commercialInvoice?->quotation?->lead?->company_name,
                 /*
                  * Null where the money was raised against a commercial document
                  * rather than an invoice. Shown as such rather than back-linked

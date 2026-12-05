@@ -943,12 +943,12 @@ class ClinicReports
 
     private function start(array $f): string
     {
-        return CarbonImmutable::parse($f['from'], ClinicClock::timezone())->startOfDay()->utc()->toDateTimeString();
+        return CarbonImmutable::parse($f['from'], ClinicClock::timezone())->startOfDay()->setTimezone(config('app.timezone'))->toDateTimeString();
     }
 
     private function end(array $f): string
     {
-        return CarbonImmutable::parse($f['to'], ClinicClock::timezone())->addDay()->startOfDay()->utc()->toDateTimeString();
+        return CarbonImmutable::parse($f['to'], ClinicClock::timezone())->addDay()->startOfDay()->setTimezone(config('app.timezone'))->toDateTimeString();
     }
 
     private function dayAfter(string $date): string
@@ -958,7 +958,7 @@ class ClinicReports
 
     private function localDate(mixed $instant): ?string
     {
-        return $instant ? ClinicClock::fromUtc(CarbonImmutable::parse((string) $instant, 'UTC'))->toDateString() : null;
+        return $instant ? ClinicClock::fromUtc(CarbonImmutable::parse((string) $instant, config('app.timezone')))->toDateString() : null;
     }
 
     /**

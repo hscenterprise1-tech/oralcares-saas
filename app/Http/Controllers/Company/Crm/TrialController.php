@@ -14,6 +14,7 @@ use App\Services\CRM\TrialService;
 use App\Services\LeadWorkspaceService;
 use App\Services\Provisioning\TrialProvisioningService;
 use App\TrialExtensionRequestStatus;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -166,7 +167,19 @@ class TrialController extends Controller
             return back()->withErrors(['handover' => $result['reason']]);
         }
 
-        return back()->with('success', 'Setup link sent to the client on WhatsApp.');
+        return back()->with('success', "Setup link sent to the client on {$result['channel']}.");
+    }
+
+    /**
+     * Hand the setup link to the salesperson to pass on, when nothing else reaches the client.
+     */
+    public function setupLink(Request $request, Trial $trial): JsonResponse
+    {
+        Gate::authorize('provision', $trial);
+
+        $result = $this->provisioning->setupLinkToCopy($trial, $request->user());
+
+        return response()->json($result, $result['link'] ? 200 : 422);
     }
 
     /**

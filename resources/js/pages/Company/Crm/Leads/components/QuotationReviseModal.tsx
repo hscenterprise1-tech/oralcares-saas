@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { CrmModal, CrmButton, CrmFormField, CrmInput, CrmSelect, CrmTextarea, inr } from '@/pages/Company/design';
+import { CrmActionBar, CrmModal, CrmButton, CrmFormField, CrmInput, CrmSelect, CrmTextarea, inr } from '@/pages/Company/design';
 import type { PlanSizing } from '../../Commercial/commercial';
 
 /*
@@ -160,12 +160,12 @@ export function QuotationReviseModal({
           <CrmTextarea rows={2} value={terms} onChange={(e) => setTerms(e.target.value)} />
         </CrmFormField>
 
-        <div className="flex justify-end gap-2">
+        <CrmActionBar inPopup>
           <CrmButton type="button" tone="ghost" onClick={close}>Cancel</CrmButton>
           <CrmButton type="submit" tone="primary" loading={processing} disabled={!packageId}>
             Save as new version
           </CrmButton>
-        </div>
+        </CrmActionBar>
       </form>
     </CrmModal>
   );

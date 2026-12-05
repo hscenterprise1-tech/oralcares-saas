@@ -97,13 +97,12 @@ export default function AudienceAnalyticsDetail({ audience, campaigns, summary }
             <CrmPageStat
               icon={Users}
               value={summary.total_recipients.toLocaleString('en-IN')}
-              caption="Messages this segment has received"
+              caption="Addressed by campaigns to this segment"
             />
           </>
         }
         actions={
           <>
-            <CrmButton href="/company/marketing/analytics">Analytics</CrmButton>
             <CrmButton
               tone="primary"
               icon={ExternalLink}

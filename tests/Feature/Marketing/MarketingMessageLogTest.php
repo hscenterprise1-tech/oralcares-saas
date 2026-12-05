@@ -131,3 +131,13 @@ test('a contact can be saved with only a clinic name and a number, and with ever
         ->and($contact->email)->toBe('shah@care.in')
         ->and($contact->interest_status)->toBe('new');
 });
+
+it('names a message the system sent as automatic, not sent by hand', function () {
+    ($this->makeMessage)('Dr Mine', $this->rep->id)->update(['payload' => ['automated' => true]]);
+
+    $this->actingAs($this->rep)->get(route('company.marketing.messages.index', ['origin' => 'system']))
+        ->assertInertia(fn ($page) => $page->has('messages.data', 1)->where('messages.data.0.origin', 'system'));
+
+    $this->actingAs($this->rep)->get(route('company.marketing.messages.index', ['origin' => 'manual']))
+        ->assertInertia(fn ($page) => $page->has('messages.data', 0));
+});

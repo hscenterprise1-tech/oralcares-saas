@@ -513,7 +513,8 @@ it('retains accounts without clinics in lifecycle and usage workspaces', functio
             ->where('summary.accounts', 1)
         );
 
-    // Appears in usage.index
+    // Appears in usage.index once something was sold to it
+    projectSnapshot($stuckOrg->id, ['purchased_seats' => 5]);
     $this->actingAs($this->reader)
         ->get(route('company.customer-success.usage.index'))
         ->assertOk()
@@ -658,4 +659,23 @@ it('provides backward-compatible 301 redirects from all legacy lifecycle and sub
         ->get(route('company.lifecycle.show', $org))
         ->assertStatus(301)
         ->assertRedirect("/company/customer-success/accounts/{$org->id}?tab=lifecycle");
+});
+
+it('leaves a trial price out of recorded MRR', function () {
+    accountWithSubscription(['mrr' => 1500]);
+    $trial = accountWithSubscription(['mrr' => 2500, 'trial_ends_at' => now()->addDays(5)]);
+
+    expect(app(AccountLifecycleService::class)->subscriptionSummary($this->admin)['mrr'])->toBe(1500.0)
+        ->and($trial->organization->snapshot()->value('mrr'))->toBeNull();
+});
+
+it('does not count a lapsed term as active or a trial as expiring', function () {
+    $this->freezeTime();
+    accountWithSubscription(['ends_at' => now()->addDays(10)]);
+    accountWithSubscription(['ends_at' => now()->subDays(10)]);
+    accountWithSubscription(['ends_at' => now()->addDays(10), 'trial_ends_at' => now()->addDays(5)]);
+
+    $summary = app(AccountLifecycleService::class)->subscriptionSummary($this->admin);
+
+    expect($summary)->toMatchArray(['total' => 3, 'active' => 1, 'trial' => 1, 'expiring_30' => 1, 'lapsed' => 1, 'mrr_unrecorded' => 1]);
 });

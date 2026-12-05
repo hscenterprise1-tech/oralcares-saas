@@ -550,10 +550,10 @@ export function CrmTabs<T extends string>({
   }, [value]);
 
   return (
-    <div ref={strip} className={cn('rail-scroll -mx-1 max-w-full px-1 sm:overflow-x-auto', className)}>
+    <div ref={strip} className={cn('rail-scroll -mx-1 max-w-full overflow-x-auto px-1', className)}>
       <div
         role="tablist"
-        className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-[22px] bg-white p-1 shadow-ovs-crmCard sm:max-w-none sm:flex-nowrap sm:rounded-full"
+        className="inline-flex flex-nowrap items-center gap-0.5 rounded-full bg-white p-1 shadow-ovs-crmCard [&_button]:whitespace-nowrap"
       >
         {tabs.map((tab) => {
           const active = tab.key === value;

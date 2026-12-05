@@ -390,7 +390,7 @@ function YourDay({ items, total, tasks }: { items: FocusItem[]; total: number; t
   return (
     <section aria-label="Your day" className="flex min-w-0 flex-col gap-4 rounded-[28px] bg-white p-3 shadow-ovs-crmPanel sm:flex-row sm:items-center">
       <span className="crm-hero grid shrink-0 place-items-center rounded-[22px] px-6 py-4 text-center">
-        <span className="text-[38px] font-light leading-none tracking-[-0.05em] tabular-nums">{total}</span>
+        <span className="text-[28px] font-light leading-none tracking-[-0.04em] tabular-nums">{total}</span>
         <span className="mt-1 text-[12px] font-semibold">in your day</span>
       </span>
       <div className="min-w-0 flex-1 px-2 sm:px-0">
@@ -933,7 +933,7 @@ export default function CrmOverview({
                         <p className="mt-2 w-full truncate text-[13px] font-semibold text-ovs-crm-text-primary">{rep.name}</p>
 
                         <Link href={`/company/crm/deals?assigned_user_id=${rep.user_id}&overdue_only=1`} className="mt-2 rounded-[14px] px-3 py-1 transition hover:bg-[#F6F7FC]">
-                          <span className={cn('block text-[42px] font-light leading-none tracking-[-0.05em] tabular-nums', rep.overdue_followups > 0 ? 'text-[#C62F36]' : 'text-[#12805A]')}>
+                          <span className={cn('block text-[30px] font-light leading-none tracking-[-0.04em] tabular-nums', rep.overdue_followups > 0 ? 'text-[#C62F36]' : 'text-[#12805A]')}>
                             {rep.overdue_followups}
                           </span>
                           <span className="text-[11.5px] text-ovs-crm-text-secondary">overdue</span>

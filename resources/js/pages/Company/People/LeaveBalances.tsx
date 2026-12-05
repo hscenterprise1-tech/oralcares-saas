@@ -1,11 +1,11 @@
 import React from 'react';
 import { Head, router } from '@inertiajs/react';
 import { Plus, Scale } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import {
   CrmPageHead,
   CrmCard,
   CrmCardIcon,
-  CrmPageStat,
   CrmStatusPill,
   CrmButton,
   CrmModal,
@@ -85,11 +85,6 @@ export default function LeaveBalances({ year, rows, types, can }: Props) {
     );
   };
 
-  const totalAvailable = rows.reduce(
-    (sum, row) => sum + row.balances.reduce((inner, balance) => inner + balance.available, 0),
-    0,
-  );
-
   return (
     <PeopleShell title="Leave balances">
       <Head title="Leave balances — OralCares" />
@@ -99,12 +94,6 @@ export default function LeaveBalances({ year, rows, types, can }: Props) {
         title="Balances"
         back={{ href: '/company/people/leave', label: 'Leave' }}
         description={`Calendar year ${year} · every movement is a recorded entry`}
-        stats={
-          <>
-            <CrmPageStat icon={Scale} value={rows.length} caption="People" />
-            <CrmPageStat icon={Scale} value={Math.round(totalAvailable * 10) / 10} caption="Days available" />
-          </>
-        }
       />
 
       <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
@@ -157,8 +146,9 @@ export default function LeaveBalances({ year, rows, types, can }: Props) {
               ) : (
                 <ul className="space-y-2.5 border-t border-ovs-crm-line pt-3">
                   {row.balances.map((balance) => (
-                    <li key={balance.leave_type_id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                      <span className="flex min-w-[150px] items-center gap-2">
+                    /* Phone: name and what is left on one line, the bar and the working under them. Desktop: one line of fixed columns. */
+                    <li key={balance.leave_type_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 lg:grid-cols-[170px_minmax(0,1fr)_220px_72px]">
+                      <span className="flex min-w-0 items-center gap-2">
                         <span
                           className="h-2 w-2 shrink-0 rounded-full"
                           style={{ background: balance.colour ?? HUE.violet }}
@@ -172,21 +162,20 @@ export default function LeaveBalances({ year, rows, types, can }: Props) {
                         value={Math.max(0, balance.used)}
                         max={Math.max(balance.entitled, balance.used, 1)}
                         color={balance.colour ?? HUE.violet}
-                        className="min-w-[100px] flex-1"
+                        className="order-3 col-span-2 lg:order-2 lg:col-span-1"
                       />
 
-                      <span className="min-w-[190px] text-right text-[11.5px] tabular-nums text-ovs-crm-text-muted">
+                      <span className="order-4 col-span-2 text-[11.5px] tabular-nums text-ovs-crm-text-muted lg:order-3 lg:col-span-1 lg:text-right">
                         {balance.carried_forward > 0 && <>carried {balance.carried_forward} · </>}
                         {balance.accrued > 0 && <>accrued {balance.accrued} · </>}
                         used {balance.used} of {balance.entitled}
                       </span>
 
                       <span
-                        className={
-                          balance.available < 0
-                            ? 'min-w-[72px] text-right text-[13px] font-semibold tabular-nums text-ovs-crm-accent-coral-text'
-                            : 'min-w-[72px] text-right text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary'
-                        }
+                        className={cn(
+                          'order-2 text-right text-[13px] font-semibold tabular-nums lg:order-4',
+                          balance.available < 0 ? 'text-ovs-crm-accent-coral-text' : 'text-ovs-crm-text-primary'
+                        )}
                       >
                         {/* Negative is shown, not prevented — no policy says it may not happen. */}
                         {balance.available} left

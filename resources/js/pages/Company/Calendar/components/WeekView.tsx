@@ -69,9 +69,9 @@ export function WeekView({
               onClick={() => onSelect(day)}
               aria-label={`Open ${longDay(day)}`}
               className={cn(
-                'flex w-[56px] shrink-0 flex-col items-center justify-center rounded-[18px] transition hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30 sm:w-[74px]',
+                'sticky top-2 flex w-[56px] shrink-0 flex-col items-center justify-center self-start rounded-[18px] transition hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30 sm:w-[74px]',
                 /* A free day takes half the height, so the busy ones are what the eye lands on. */
-                events.length > 0 ? 'py-2.5' : 'py-1',
+                events.length > 0 ? 'py-2.5' : 'self-stretch py-1',
                 isToday
                   ? 'bg-ovs-crm-ink text-white shadow-[0_12px_24px_-12px_rgba(14,17,22,.6)]'
                   : holiday

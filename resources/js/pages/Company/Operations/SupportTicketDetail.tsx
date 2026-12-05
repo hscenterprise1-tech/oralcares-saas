@@ -64,6 +64,7 @@ interface Props {
   events: Event[];
   allowedNext: Array<{ value: string; label: string }>;
   agents: Array<{ id: number; name: string }>;
+  replies: Array<{ id: number; title: string; body: string }>;
   can: { manage: boolean };
 }
 
@@ -90,7 +91,7 @@ const EVENT_LABEL: Record<string, string> = {
   assignment: 'Assignment changed',
 };
 
-export default function SupportTicketDetail({ ticket, events, allowedNext, agents, can }: Props) {
+export default function SupportTicketDetail({ ticket, events, allowedNext, agents, replies, can }: Props) {
   const [comment, setComment] = React.useState('');
   const [internal, setInternal] = React.useState('1');
   const [note, setNote] = React.useState('');
@@ -187,6 +188,27 @@ export default function SupportTicketDetail({ ticket, events, allowedNext, agent
 
             {can.manage && (
               <form onSubmit={addComment} className="mt-5 flex flex-col gap-3 border-t border-ovs-crm-line pt-4">
+                {replies.length > 0 && (
+                  <CrmFormField label="Use a ready reply">
+                    <CrmSelect
+                      value=""
+                      onChange={(e) => {
+                        const ready = replies.find((reply) => String(reply.id) === e.target.value);
+                        if (ready) {
+                          setComment((current) => (current ? `${current}\n${ready.body}` : ready.body));
+                        }
+                      }}
+                    >
+                      <option value="">Choose…</option>
+                      {replies.map((reply) => (
+                        <option key={reply.id} value={reply.id}>
+                          {reply.title}
+                        </option>
+                      ))}
+                    </CrmSelect>
+                  </CrmFormField>
+                )}
+
                 <CrmFormField label="Add to the ticket">
                   <CrmTextarea
                     rows={3}
@@ -199,11 +221,7 @@ export default function SupportTicketDetail({ ticket, events, allowedNext, agent
 
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="min-w-[200px] flex-1">
-                    <CrmFormField
-                      label="Visibility"
-                      /* Only a reply stops the first-response clock. */
-                      hint="A reply starts the customer's answer; an internal note does not."
-                    >
+                    <CrmFormField label="Visibility">
                       <CrmSelect value={internal} onChange={(e) => setInternal(e.target.value)}>
                         <option value="1">Internal note</option>
                         <option value="0">Reply to customer</option>
@@ -211,10 +229,20 @@ export default function SupportTicketDetail({ ticket, events, allowedNext, agent
                     </CrmFormField>
                   </div>
 
-                  <CrmButton tone="primary" type="submit" icon={MessageSquare}>
+                  {/* As tall as the select beside it, so the two sit on one line. */}
+                  <CrmButton tone="primary" type="submit" icon={MessageSquare} className="h-[46px]">
                     Add
                   </CrmButton>
                 </div>
+
+                {/* Below the row: inside the field it pushed the button off the select's line. Only a reply stops the first-response clock. */}
+                <p className="-mt-1 text-[12px] text-ovs-crm-text-muted">
+                  {internal === '1'
+                    ? 'Only the team sees a note.'
+                    : ticket.reporter_email
+                      ? `Will be emailed to ${ticket.reporter_email}.`
+                      : 'No customer email on this ticket, so nothing is sent.'}
+                </p>
               </form>
             )}
           </CrmCard>

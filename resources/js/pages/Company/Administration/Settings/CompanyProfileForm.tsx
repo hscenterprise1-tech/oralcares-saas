@@ -1,7 +1,7 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
 import { Check } from 'lucide-react';
-import { CrmButton, CrmFormField, CrmInput, CrmSelect, CrmTextarea } from '@/pages/Company/design';
+import { CrmActionBar, CrmButton, CrmFormField, CrmInput, CrmSelect, CrmTextarea } from '@/pages/Company/design';
 
 export interface CompanyProfile {
   name: string | null;
@@ -149,12 +149,19 @@ export function CompanyProfileForm({ company, timezones }: { company: CompanyPro
         </div>
       </div>
 
-      <div className="flex items-center gap-3 border-t border-ovs-crm-border-soft pt-5">
+      <CrmActionBar
+        note={
+          recentlySuccessful ? (
+            <span className="text-[13px] font-medium text-emerald-700" role="status">Saved</span>
+          ) : isDirty ? (
+            'Unsaved changes'
+          ) : undefined
+        }
+      >
         <CrmButton tone="primary" type="submit" icon={Check} loading={processing} disabled={! isDirty}>
           Save company profile
         </CrmButton>
-        {recentlySuccessful && <span className="text-[13px] font-medium text-emerald-700" role="status">Saved</span>}
-      </div>
+      </CrmActionBar>
     </form>
   );
 }

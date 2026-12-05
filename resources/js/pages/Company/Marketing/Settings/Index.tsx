@@ -5,6 +5,7 @@ import { MarketingShell } from '../components/MarketingShell';
 import { SettingsWorkspaceHead } from './SettingsWorkspace';
 import type { SettingsTabKey } from './SettingsTabs';
 import {
+  CrmActionBar,
   CrmSection,
   CrmButton,
   CrmNotice,
@@ -101,7 +102,7 @@ export default function MarketingSettingsIndex({
   const mayManage = hasPermission('manage-marketing-settings');
   const mayFreeze = hasPermission('emergency-marketing-killswitch');
 
-  const { data, setData, put, processing, errors } = useForm({
+  const { data, setData, setDefaults, put, processing, errors, isDirty, recentlySuccessful } = useForm({
     default_whatsapp_account_id: settings.default_whatsapp_account_id
       ? String(settings.default_whatsapp_account_id)
       : '',
@@ -134,7 +135,7 @@ export default function MarketingSettingsIndex({
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    put('/company/marketing/settings');
+    put('/company/marketing/settings', { preserveScroll: true, onSuccess: () => setDefaults() });
   };
 
   const handleToggleFreeze = () => {
@@ -175,24 +176,23 @@ export default function MarketingSettingsIndex({
         </CrmNotice>
       )}
 
-      <SettingsWorkspaceHead
-        title="Settings"
-        active={activeTab}
-        onSelectLocal={setActiveTab}
-        actions={
-          showSaveButton ? (
-            <CrmButton
-              tone="primary"
-              type="submit"
-              form="marketing-settings"
-              icon={CheckCircle2}
-              loading={processing}
-            >
-              Save settings
+      {connectionsSummary.whatsapp_connected === 0 && (
+        <CrmNotice
+          tone="bad"
+          icon={Ban}
+          className="crm-rise mb-3.5"
+          title="No WhatsApp number is connected"
+          actions={
+            <CrmButton tone="primary" href="/company/marketing/whatsapp">
+              Connect a number
             </CrmButton>
-          ) : undefined
-        }
-      />
+          }
+        >
+          Nothing can be sent or received until one is.
+        </CrmNotice>
+      )}
+
+      <SettingsWorkspaceHead title="Settings" active={activeTab} onSelectLocal={setActiveTab} />
 
       {! mayManage && activeTab !== 'safety' && (
         <CrmNotice tone="info" className="mb-3.5" title="You can read these settings">
@@ -667,6 +667,22 @@ export default function MarketingSettingsIndex({
           </div>
         )}
         </fieldset>
+
+        {showSaveButton && (
+          <CrmActionBar
+            note={
+              recentlySuccessful ? (
+                <span className="text-[13px] font-medium text-emerald-700" role="status">Saved</span>
+              ) : isDirty ? (
+                'Unsaved changes'
+              ) : undefined
+            }
+          >
+            <CrmButton tone="primary" type="submit" icon={CheckCircle2} loading={processing}>
+              Save settings
+            </CrmButton>
+          </CrmActionBar>
+        )}
       </form>
 
       {/* ═══ Safety ══════════════════════════════════════════════════════

@@ -32,6 +32,7 @@ class SecurityController extends Controller
         $search = $request->string('search')->toString() ?: null;
 
         return Inertia::render('Company/Security/SecurityWorkspace', [
+            'twoFactor' => fn () => app(TwoFactorController::class)->settings($request),
             'routes' => $this->review->routeAudit(),
             'roles' => $this->review->roles(),
             'permissions' => $this->review->permissionReconciliation(),

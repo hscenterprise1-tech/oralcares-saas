@@ -359,9 +359,9 @@ class MarketingAnalyticsTest extends TestCase
         try {
             $filter = new MarketingAnalyticsFilter(['period' => 'today'], $this->orgA);
 
-            // IST "today" (26th) is 2026-08-25 18:30:00 UTC through 2026-08-26 18:29:59 UTC.
-            expect($filter->startDate->toDateTimeString())->toBe('2026-08-25 18:30:00');
-            expect($filter->endDate->format('Y-m-d H:i'))->toBe('2026-08-26 18:29');
+            // IST "today" (26th), in the India time the app stores.
+            expect($filter->startDate->toDateTimeString())->toBe('2026-08-26 00:00:00');
+            expect($filter->endDate->format('Y-m-d H:i'))->toBe('2026-08-26 23:59');
 
             $analyticsService = app(MarketingAnalyticsService::class);
             // Baseline before R1/R2 exist — whatever the beforeEach fixture's
@@ -377,9 +377,9 @@ class MarketingAnalyticsTest extends TestCase
                 'phone' => '+919000000003',
                 'normalized_phone' => '919000000003',
                 'status' => 'delivered',
-                'delivered_at' => Carbon::create(2026, 8, 25, 10, 0, 0, 'UTC'),
-                'created_at' => Carbon::create(2026, 8, 25, 10, 0, 0, 'UTC'),
-                'updated_at' => Carbon::create(2026, 8, 25, 10, 0, 0, 'UTC'),
+                'delivered_at' => Carbon::create(2026, 8, 25, 10, 0, 0, 'UTC')->setTimezone(config('app.timezone')),
+                'created_at' => Carbon::create(2026, 8, 25, 10, 0, 0, 'UTC')->setTimezone(config('app.timezone')),
+                'updated_at' => Carbon::create(2026, 8, 25, 10, 0, 0, 'UTC')->setTimezone(config('app.timezone')),
             ]);
 
             // R2: 2026-08-26 05:00 UTC = IST 10:30 on the 26th — genuinely IST
@@ -390,9 +390,9 @@ class MarketingAnalyticsTest extends TestCase
                 'phone' => '+919000000004',
                 'normalized_phone' => '919000000004',
                 'status' => 'delivered',
-                'delivered_at' => Carbon::create(2026, 8, 26, 5, 0, 0, 'UTC'),
-                'created_at' => Carbon::create(2026, 8, 26, 5, 0, 0, 'UTC'),
-                'updated_at' => Carbon::create(2026, 8, 26, 5, 0, 0, 'UTC'),
+                'delivered_at' => Carbon::create(2026, 8, 26, 5, 0, 0, 'UTC')->setTimezone(config('app.timezone')),
+                'created_at' => Carbon::create(2026, 8, 26, 5, 0, 0, 'UTC')->setTimezone(config('app.timezone')),
+                'updated_at' => Carbon::create(2026, 8, 26, 5, 0, 0, 'UTC')->setTimezone(config('app.timezone')),
             ]);
 
             Cache::flush();
@@ -415,9 +415,9 @@ class MarketingAnalyticsTest extends TestCase
             'end_date' => '2026-08-25',
         ], $this->orgA);
 
-        // 2026-08-25 00:00 IST through 23:59:59 IST, converted to UTC.
-        expect($filter->startDate->toDateTimeString())->toBe('2026-08-24 18:30:00');
-        expect($filter->endDate->format('Y-m-d H:i'))->toBe('2026-08-25 18:29');
+        // 2026-08-25 00:00 IST through 23:59:59 IST.
+        expect($filter->startDate->toDateTimeString())->toBe('2026-08-25 00:00:00');
+        expect($filter->endDate->format('Y-m-d H:i'))->toBe('2026-08-25 23:59');
     }
 
     public function test_an_org_with_no_timezone_configured_falls_back_to_the_shared_business_timezone()
@@ -429,7 +429,7 @@ class MarketingAnalyticsTest extends TestCase
         try {
             $filter = new MarketingAnalyticsFilter(['period' => 'today'], $this->orgA);
 
-            expect($filter->startDate->toDateTimeString())->toBe('2026-08-25 18:30:00');
+            expect($filter->startDate->toDateTimeString())->toBe('2026-08-26 00:00:00');
         } finally {
             Carbon::setTestNow();
         }

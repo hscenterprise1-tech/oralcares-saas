@@ -286,3 +286,11 @@ it('offers only company people as holders of a company role', function () {
     $this->actingAs($admin)->get(route('company.people.roles.show', $role))
         ->assertInertia(fn ($page) => $page->where('assignableUsers', fn ($users) => collect($users)->pluck('id')->contains($rep->id) && ! collect($users)->pluck('id')->contains($clinicUser->id)));
 });
+
+it('names the people who are in no team', function () {
+    $employee = CompanyEmployee::factory()->create(['team_id' => null]);
+
+    $this->actingAs($this->admin)
+        ->get('/company/people/structure')
+        ->assertInertia(fn ($page) => $page->where('unplaced', fn ($rows) => collect($rows)->contains('id', $employee->id)));
+});

@@ -753,7 +753,7 @@ class LeadWorkspaceService
                 'plan' => $t->plan ?? 'Standard',
                 'start_date' => $t->start_date ? $t->start_date->format('d M Y') : '',
                 'end_date' => $t->end_date ? $t->end_date->format('d M Y') : '',
-                'days_remaining' => $t->end_date ? max(0, (int) now()->diffInDays($t->end_date, false)) : 0,
+                'days_remaining' => $t->end_date ? max(0, (int) now()->startOfDay()->diffInDays($t->end_date->copy()->startOfDay(), false)) : 0,
                 'is_ending_soon' => $t->end_date ? now()->diffInDays($t->end_date, false) <= 3 : false,
                 /*
                  * A distinct, tighter window from `is_ending_soon` (3 days):
@@ -3071,6 +3071,21 @@ class LeadWorkspaceService
      * @param  array{demos:int, first_demo_at:?string, pending_trials:int, overdue_followups:int}  $agenda
      * @return array{success:bool, error?:string}
      */
+    public function sendAttendanceReminder(User $staff, string $officeStart): array
+    {
+        if (! $staff->phone) {
+            return ['success' => false, 'error' => 'no_phone_on_file'];
+        }
+
+        return $this->sendCrmWhatsAppTemplate(
+            $staff->organization_id,
+            'attendance_reminder',
+            $staff->phone,
+            [$staff->name, $officeStart],
+            "attendance_reminder:{$staff->id}:".now()->format('Ymd')
+        );
+    }
+
     public function sendRepDailyAgenda(User $rep, array $agenda): array
     {
         $demos = (int) ($agenda['demos'] ?? 0);
@@ -3722,6 +3737,8 @@ class LeadWorkspaceService
         $duration = max(1, min($crmSettings->trialMaxDays($lead->organization_id), $duration));
         $endDate = Carbon::parse($trial->start_date ?? Carbon::today())->addDays($duration);
 
+        $this->adoptTrialPackage($lead, $plan);
+
         $trial->update([
             'company_plan_id' => $plan->id,
             'plan' => $plan->name,
@@ -3733,6 +3750,17 @@ class LeadWorkspaceService
         ]);
 
         return $trial;
+    }
+
+    /**
+     * A deal with no package yet takes the one being trialled, so it has a value.
+     * A package already chosen, by a person or a quotation, is left alone.
+     */
+    protected function adoptTrialPackage(Lead $lead, ?CompanyPlan $plan): void
+    {
+        if ($plan && ! $lead->selected_plan_id) {
+            $lead->update(['selected_plan_id' => $plan->id]);
+        }
     }
 
     /**
@@ -3815,6 +3843,8 @@ class LeadWorkspaceService
             'notes' => $data['notes'] ?? null,
             'onboarding_checklist' => $data['onboarding_checklist'] ?? $defaultChecklist,
         ]);
+
+        $this->adoptTrialPackage($lead, $companyPlan);
 
         // Employee notification
         if ($assignedUserId) {

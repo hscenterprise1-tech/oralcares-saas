@@ -1,10 +1,9 @@
 import React from 'react';
 import { Head, router } from '@inertiajs/react';
-import { AlertCircle, Bell, Inbox, Send, Settings2 } from 'lucide-react';
+import { AlertCircle, Bell, Inbox, Send } from 'lucide-react';
 import {
   CrmEmpty,
   CrmCard,
-  CrmCardIcon,
   CrmPageHead,
   CrmPageStat,
   CrmStatusPill,
@@ -14,6 +13,7 @@ import {
   CrmSelect,
   CrmHairlineBar,
   CrmDataState,
+  humanize,
 } from '@/pages/Company/design';
 import { AdministrationShell } from '@/pages/Company/design';
 
@@ -58,6 +58,10 @@ interface Props {
   preferencesUrl: string;
 }
 
+const CHANNELS: Record<string, string> = { in_app: 'In the app', email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp', push: 'Push' };
+const channelName = (channel: string | null) => (channel ? (CHANNELS[channel] ?? humanize(channel)) : 'Unknown');
+const categoryName = (category: string | null) => (category === 'crm' ? 'CRM' : category ? humanize(category) : 'Other');
+
 const STATUS_TONE: Record<string, 'good' | 'bad' | 'warn' | 'neutral'> = {
   sent: 'good',
   delivered: 'good',
@@ -94,6 +98,12 @@ export default function NotificationsWorkspace({
         eyebrow="Admin"
         title="Delivery log"
         description="Every message the platform has sent, and whether it arrived"
+        actions={
+          <>
+            <CrmButton href={inboxUrl}>My inbox</CrmButton>
+            <CrmButton href={preferencesUrl}>Preferences</CrmButton>
+          </>
+        }
         stats={
           <>
             <CrmPageStat icon={Bell} value={summary.total} caption="Notifications" />
@@ -103,27 +113,6 @@ export default function NotificationsWorkspace({
           </>
         }
       />
-
-      <CrmCard className="mb-4 flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-        <div className="flex items-start gap-3">
-          <CrmCardIcon icon={Settings2} hue={HUE.blue} />
-          <div>
-            <p className="text-[13px] font-semibold text-ovs-crm-text-primary">One notification system, two views</p>
-            {/* Nothing here duplicates the existing module — it reads it. */}
-            <p className="mt-0.5 text-[12px] text-ovs-crm-text-secondary">
-              This is the operational side. Your own inbox and delivery preferences live where they always have.
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <CrmButton size="sm" href={inboxUrl}>
-            My inbox
-          </CrmButton>
-          <CrmButton size="sm" href={preferencesUrl}>
-            Preferences
-          </CrmButton>
-        </div>
-      </CrmCard>
 
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <CrmCard className="p-6">
@@ -136,7 +125,7 @@ export default function NotificationsWorkspace({
               {Object.entries(byCategory).map(([category, total]) => (
                 <li key={category} className="flex items-center gap-3">
                   <span className="w-[130px] shrink-0 truncate text-[12.5px] text-ovs-crm-text-secondary">
-                    {category || 'uncategorised'}
+                    {categoryName(category)}
                   </span>
                   <CrmHairlineBar value={total} max={categoryMax} color={HUE.yellow} className="flex-1" />
                   <span className="w-[46px] shrink-0 text-right text-[12.5px] tabular-nums text-ovs-crm-text-primary">
@@ -158,7 +147,7 @@ export default function NotificationsWorkspace({
               {Object.entries(byChannel).map(([channel, total]) => (
                 <li key={channel} className="flex items-center gap-3">
                   <span className="w-[130px] shrink-0 truncate text-[12.5px] text-ovs-crm-text-secondary">
-                    {channel || 'unknown'}
+                    {channelName(channel)}
                   </span>
                   <CrmHairlineBar value={total} max={channelMax} color={HUE.green} className="flex-1" />
                   <span className="w-[46px] shrink-0 text-right text-[12.5px] tabular-nums text-ovs-crm-text-primary">
@@ -193,7 +182,7 @@ export default function NotificationsWorkspace({
               <option value="">Any category</option>
               {Object.keys(byCategory ?? {}).map((category) => (
                 <option key={category} value={category}>
-                  {category}
+                  {categoryName(category)}
                 </option>
               ))}
             </CrmSelect>
@@ -234,8 +223,8 @@ export default function NotificationsWorkspace({
                       {notification.archived && <CrmStatusPill tone="neutral">Archived</CrmStatusPill>}
                     </span>
                     <span className="mt-0.5 block text-[11.5px] text-ovs-crm-text-muted">
-                      {notification.category ?? 'uncategorised'}
-                      {notification.priority && <> · {notification.priority}</>}
+                      {categoryName(notification.category)}
+                      {notification.priority && notification.priority !== 'normal' && <> · {humanize(notification.priority)} priority</>}
                     </span>
                   </span>
 
@@ -249,7 +238,7 @@ export default function NotificationsWorkspace({
         </div>
 
         <CrmCard className="p-6">
-          <h2 className="mb-1 text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">Delivery log</h2>
+          <h2 className="mb-1 text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">Latest attempts</h2>
           <p className="mb-4 text-[11.5px] text-ovs-crm-text-muted">
             {summary.log_total} attempt{summary.log_total === 1 ? '' : 's'} recorded
           </p>
@@ -260,10 +249,10 @@ export default function NotificationsWorkspace({
             <ul className="space-y-2">
               {logs.slice(0, 12).map((log) => (
                 <li key={log.id} className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[12px] text-ovs-crm-text-secondary">{log.channel ?? 'unknown'}</span>
+                  <span className="text-[12px] text-ovs-crm-text-secondary">{channelName(log.channel)}</span>
                   <span className="flex items-center gap-2">
                     <CrmStatusPill tone={STATUS_TONE[String(log.status)] ?? 'neutral'}>
-                      {log.status ?? 'unknown'}
+                      {humanize(log.status ?? 'unknown')}
                     </CrmStatusPill>
                     <span className="text-[11px] tabular-nums text-ovs-crm-text-muted">{log.at}</span>
                   </span>

@@ -319,6 +319,8 @@ it('creates exactly one user, the initial admin, and no clinic staff', function 
 });
 
 it('records the handover attempt on the trial without storing a credential', function () {
+    /* A log mailer sends nothing, so WhatsApp is the only channel left here. */
+    config(['mail.default' => 'log']);
     $trial = trialFor(planFor('growth'));
 
     $result = app(TrialProvisioningService::class)->provision($trial);
@@ -338,6 +340,7 @@ it('provisions the environment even when the handover cannot be delivered', func
      * A wrong number must not cost the customer their environment — the link
      * can be re-sent, a rolled-back tenant cannot be un-rolled-back.
      */
+    config(['mail.default' => 'log']);
     $trial = trialFor(planFor('growth'));
     $trial->lead->update(['phone' => null]);
 
@@ -345,7 +348,7 @@ it('provisions the environment even when the handover cannot be delivered', func
 
     expect($result['provisioned'])->toBeTrue()
         ->and($result['handover']['delivered'])->toBeFalse()
-        ->and($result['handover']['reason'])->toContain('No WhatsApp number');
+        ->and($result['handover']['reason'])->toContain('Copy it');
 });
 
 it('writes an audit row for a successful run', function () {

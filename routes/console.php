@@ -12,13 +12,17 @@ use App\Jobs\NudgeUnansweredQuotationsJob;
 use App\Jobs\ProcessDueMarketingAutomationDelaysJob;
 use App\Jobs\ProcessDueWinBacksJob;
 use App\Jobs\ProcessTrialLifecycleRemindersJob;
+use App\Jobs\RaiseRecurringExpensesJob;
 use App\Jobs\RecalculateStaleLeadScoresJob;
+use App\Jobs\RunPeopleAutomationJob;
 use App\Jobs\SendCustomerDemoRemindersJob;
 use App\Jobs\SendDailyRepAgendaJob;
 use App\Jobs\SendDemoDayRemindersJob;
+use App\Jobs\SendHrRemindersJob;
 use App\Jobs\SendManagerDigestJob;
 use App\Jobs\TidyColdLeadsJob;
 use App\Jobs\TrialUsageSnapshotJob;
+use App\Services\People\AutoAttendance;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -39,7 +43,7 @@ Schedule::command('clinic:expire-deletion-requests')->dailyAt('02:30')->onOneSer
 /*
  * The rep's whole day, in one message, before they start it.
  *
- * 08:30 India time, explicitly — the application runs in UTC, so `dailyAt()`
+ * 08:30 India time, explicitly — stated here so `dailyAt()`
  * alone would have sent this in the middle of the afternoon. Half an hour after
  * the demo-day pass so the demos it counts are already confirmed for today.
  */
@@ -75,6 +79,14 @@ Schedule::job(new ProcessDueWinBacksJob)->dailyAt('08:30')->withoutOverlapping()
 Schedule::job(new ChaseUncontactedLeadsJob)->everyTenMinutes()->withoutOverlapping();
 Schedule::job(new NudgeUnansweredQuotationsJob)->dailyAt('10:00')->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::job(new SendManagerDigestJob)->dailyAt('09:00')->timezone('Asia/Kolkata')->withoutOverlapping();
+/* Staff papers about to run out, and candidate follow-ups due today. */
+Schedule::job(new SendHrRemindersJob)->dailyAt('09:15')->timezone('Asia/Kolkata')->withoutOverlapping();
+/* Bills that repeat are raised on their date, still to be approved. */
+/* Both are safe to repeat: a reminder goes once a day and a closed day stays closed. */
+Schedule::call(fn () => app(AutoAttendance::class)->remindMissing())->name('attendance:remind-missing')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::call(fn () => app(AutoAttendance::class)->closeOpenDays())->name('attendance:close-open-days')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::job(new RunPeopleAutomationJob)->dailyAt('06:30')->timezone('Asia/Kolkata')->withoutOverlapping();
+Schedule::job(new RaiseRecurringExpensesJob)->dailyAt('06:00')->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::job(new TidyColdLeadsJob)->dailyAt('03:30')->withoutOverlapping();
 
 /*

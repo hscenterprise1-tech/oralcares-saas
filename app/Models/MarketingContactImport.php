@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\FiledUnderCompany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 class MarketingContactImport extends Model
 {
-    use HasFactory;
+    use FiledUnderCompany, HasFactory;
 
     protected $fillable = [
         'organization_id',

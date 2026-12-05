@@ -98,6 +98,7 @@ class CustomerJourneyService
                     $invitation?->status === OwnerInvitationStatus::Expired && ! $signedIn => 'The link expired. Send it again.',
                     $invitation?->sent_at !== null => 'Sent '.$invitation->sent_at->format('d M Y').' to '.$invitation->email,
                     $signedIn => 'Owner already has access',
+                    $clinic !== null && ! $failed => 'Not sent yet',
                     default => 'Sent once the account is ready',
                 },
             ],

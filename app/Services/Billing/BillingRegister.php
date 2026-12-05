@@ -261,7 +261,7 @@ class BillingRegister
         $timezone = ClinicClock::timezone();
         $add = function (Builder $query, string $column, string $amount, string $into) use (&$days, $timezone): void {
             foreach ($query->select([$column.' as at', $amount.' as amount'])->cursor() as $row) {
-                $day = CarbonImmutable::parse($row->at, 'UTC')->setTimezone($timezone)->toDateString();
+                $day = CarbonImmutable::parse($row->at, config('app.timezone'))->setTimezone($timezone)->toDateString();
                 if (isset($days[$day])) {
                     $days[$day][$into] += (float) $row->amount;
                 }
@@ -292,7 +292,7 @@ class BillingRegister
     /** A record's day at the clinic, between two calendar days inclusive. */
     private function onDays(Builder $query, string $column, ?string $from, ?string $to): void
     {
-        $start = fn (string $day) => CarbonImmutable::parse($day, ClinicClock::timezone())->startOfDay()->utc()->toDateTimeString();
+        $start = fn (string $day) => CarbonImmutable::parse($day, ClinicClock::timezone())->startOfDay()->setTimezone(config('app.timezone'))->toDateTimeString();
         if ($from !== null) {
             $query->where($column, '>=', $start($from));
         }

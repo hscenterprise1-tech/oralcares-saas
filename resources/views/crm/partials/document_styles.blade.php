@@ -331,17 +331,40 @@
             .toolbar { display: none; }
             .sheet { width: auto; margin: 0; border-radius: 0; box-shadow: none; }
         }
-        @media (max-width: 640px) {
+        {{-- A phone reading the page, never the printer: A4 keeps the paper layout. --}}
+        @media screen and (max-width: 640px) {
             .page { padding: 0 16px; }
-            .foot { margin: 20px 16px 0; }
-            .mast td, .hero td, .split td { display: block; width: 100%; text-align: left; }
-            .mast td + td, .hero td + td, .split td + td { padding-top: 14px; }
+            .foot { margin: 20px 16px 0; height: auto; }
+            .foot div { width: auto; }
+
+            /* Only the layout tables stack. Direct children, so the sums inside the right-hand cell keep label and figure on one line. `!important` beats the inline widths. */
+            .mast > tbody > tr > td, .hero > table > tbody > tr > td, .split > tbody > tr > td { display: block; width: 100% !important; text-align: left; }
+            .mast > tbody > tr > td + td, .hero > table > tbody > tr > td + td, .split > tbody > tr > td + td { padding-top: 14px; }
             .hero .r, .mast .r { text-align: left; }
             .split .left { padding: 0; }
             .facts, .facts tbody, .facts tr { display: block; }
             .facts td { display: inline-block; width: 48%; box-sizing: border-box; border: 0; }
-            .position, .position tbody, .position tr, .position td { display: block; width: auto; }
-            .items { font-size: 8pt; }
+            .position, .position tbody, .position tr { display: block; }
+            .position { margin-bottom: 12px; }
+            .offer-amount { width: auto; padding-left: 12px; }
+            .position td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 14px; }
+            .position .pv { margin-top: 0; text-align: right; }
+            /* Steps are sentences, not a label and a figure: they read left to right at text size. */
+            .position.steps td { justify-content: flex-start; }
+            .position.steps .k { flex: none; white-space: nowrap; }
+            .position.steps .pv { font-size: 10pt; text-align: left; }
+
+            /* A six-column table cannot fit a phone, so each line reads as a small block of label and figure. */
+            .stack, .stack tbody, .stack tr, .stack td { display: block; }
+            .stack thead, .stack td.n { display: none; }
+            .stack tr { padding: 8px 0; border-bottom: 1px solid #E6E9F0; }
+            .stack td { padding: 1px 0; border: 0; overflow-wrap: anywhere; }
+            .stack td[data-label] { display: flex; justify-content: space-between; gap: 12px; text-align: right; }
+            .stack td[data-label]::before { content: attr(data-label); font-weight: normal; color: #6B7385; text-align: left; white-space: nowrap; }
+
+            .terms, .terms tbody, .terms tr, .terms td { display: block; }
+            .terms td.tl { width: auto; padding-bottom: 0; border-bottom: 0; font-weight: bold; }
+            .receipt-amount { font-size: 30pt; }
             .sign { float: none; }
         }
     @endunless

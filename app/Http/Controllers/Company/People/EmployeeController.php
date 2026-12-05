@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\CompanyEmployeeInvitationService;
 use App\Services\CompanyRoleService;
 use App\Services\EmployeeWorkspaceService;
+use App\Services\People\EmployeeDocumentService;
 use App\Support\Company\CompanyRoleCatalogue;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -58,9 +59,12 @@ class EmployeeController extends Controller
     {
         $payload = $this->workspaceService->getEmployeeDetailPayload($id);
         $mayAssign = Gate::allows('roles.manage');
+        $employee = Gate::allows('manage-employees') ? CompanyEmployee::find($id) : null;
 
         return Inertia::render('Company/People/EmployeeDetail', [
             ...$payload,
+            'documents' => $employee ? EmployeeDocumentService::rows($employee) : [],
+            'checklist' => $employee ? ChecklistController::rows($employee) : [],
             'assignableRoles' => $mayAssign ? $this->roleOptions() : [],
             'can' => [
                 'manage' => Gate::allows('manage-employees'),

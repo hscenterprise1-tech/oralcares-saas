@@ -88,6 +88,7 @@ class CompanyReportService
     {
         $due = fn (int $days) => CompanySubscription::query()
             ->heldByCustomers()
+            ->sold()
             ->where('status', SubscriptionStatus::Active->value)
             ->whereNull('canceled_at')
             ->whereBetween('ends_at', [now(), now()->addDays($days)]);
@@ -145,13 +146,20 @@ class CompanyReportService
 
         $rate = fn (int $part, int $whole) => $whole > 0 ? round($part / $whole * 100, 1) : null;
 
+        /*
+         * Counted in deals, not events: of those shown a demo, how many got a
+         * trial. Trials over demos passed 100% whenever a trial had no demo.
+         */
+        $demoed = (clone $demos)->where('status', 'completed')->distinct()->pluck('lead_id');
+        $demoedWithTrial = Trial::query()->whereIn('lead_id', $demoed)->distinct()->count('lead_id');
+
         return [
             'demos_scheduled' => (clone $demos)->count(),
             'demos_completed' => $completed,
             'demos_no_show' => (clone $demos)->where('status', 'no_show')->count(),
             'trials_started' => $started,
             'trials_won' => $won,
-            'demo_to_trial_pct' => $rate($started, $completed),
+            'demo_to_trial_pct' => $rate($demoedWithTrial, $demoed->count()),
             'trial_to_won_pct' => $rate($won, $started),
         ];
     }
@@ -293,12 +301,12 @@ class CompanyReportService
     /** @return array<string, mixed> */
     protected function customers(Carbon $from, Carbon $to): array
     {
-        $active = CompanySubscription::query()->heldByCustomers()->where('status', SubscriptionStatus::Active->value);
+        $active = CompanySubscription::query()->heldByCustomers()->sold()->where('status', SubscriptionStatus::Active->value);
 
         return [
             'accounts' => Organization::customerAccounts()->count(),
             'active_subscriptions' => (clone $active)->count(),
-            'new_subscriptions' => CompanySubscription::query()->heldByCustomers()->whereBetween('starts_at', [$from, $to])->count(),
+            'new_subscriptions' => CompanySubscription::query()->heldByCustomers()->sold()->whereBetween('starts_at', [$from, $to])->count(),
             'expiring_soon' => (clone $active)
                 ->whereBetween('ends_at', [now(), now()->addDays(60)])
                 ->count(),

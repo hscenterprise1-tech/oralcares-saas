@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Archive, CalendarRange, Coins, Plus, Wallet } from 'lucide-react';
+import { Archive, CalendarRange, Coins, ListPlus, Plus, Wallet } from 'lucide-react';
 import {
   CrmPageHead,
   CrmPageStat,
@@ -15,6 +15,7 @@ import {
   type CrmStatusTone,
 } from '@/pages/Company/design';
 import { PeopleShell } from './components/PeopleShell';
+import { SalaryComponentsModal, type SalaryComponent } from './components/SalaryComponentsModal';
 
 /**
  * Payroll runs.
@@ -50,6 +51,7 @@ interface Paginated<T> {
 
 interface Props {
   periods: Paginated<PeriodRow>;
+  components: SalaryComponent[];
   can: { manage: boolean; approve: boolean };
   legacy: { count: number; total_net: number };
 }
@@ -77,7 +79,8 @@ const window_ = (row: PeriodRow) => {
   return `${fmt(row.period_start)} – ${fmt(row.period_end)}`;
 };
 
-export default function PayrollWorkspace({ periods, can, legacy }: Props) {
+export default function PayrollWorkspace({ periods, components, can, legacy }: Props) {
+  const [componentsOpen, setComponentsOpen] = useState(false);
   const [form, setForm] = useState({ open: false, label: '', start: '', end: '' });
 
   const rows = periods.data ?? [];
@@ -106,9 +109,14 @@ export default function PayrollWorkspace({ periods, can, legacy }: Props) {
         }
         actions={
           can.manage ? (
-            <CrmButton tone="primary" icon={Plus} onClick={() => setForm({ ...form, open: true })}>
-              New run
-            </CrmButton>
+            <div className="flex flex-wrap items-center gap-2">
+              <CrmButton icon={ListPlus} onClick={() => setComponentsOpen(true)}>
+                Salary components
+              </CrmButton>
+              <CrmButton tone="primary" icon={Plus} onClick={() => setForm({ ...form, open: true })}>
+                New run
+              </CrmButton>
+            </div>
           ) : undefined
         }
       />
@@ -124,26 +132,22 @@ export default function PayrollWorkspace({ periods, can, legacy }: Props) {
         <div className="space-y-2">
           {rows.map((row) => (
             <Link key={row.id} href={`/company/people/payroll/${row.id}`} className="block">
-              <CrmCard className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 transition hover:border-ovs-crm-accent/40">
-                <span className="min-w-[200px] flex-1">
+              <CrmCard className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-3.5 transition hover:border-ovs-crm-accent/40">
+                <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-[13.5px] font-medium text-ovs-crm-text-primary">{row.label}</span>
                     <CrmStatusPill tone={STATUS_TONE[row.status] ?? 'neutral'}>{row.status_label}</CrmStatusPill>
                   </span>
-                  <span className="mt-0.5 block text-[11.5px] tabular-nums text-ovs-crm-text-muted">
+                  <span className="mt-0.5 block break-words text-[11.5px] tabular-nums text-ovs-crm-text-muted">
                     {row.code} · {window_(row)}
                   </span>
                 </span>
 
-                <span className="text-[12.5px] tabular-nums text-ovs-crm-text-secondary">
-                  {row.entry_count} {row.entry_count === 1 ? 'person' : 'people'}
-                </span>
-
-                <span className="min-w-[110px] text-right">
-                  <span className="block text-[13px] font-semibold tabular-nums text-ovs-crm-text-primary">
-                    {money(row.total_net)}
+                <span className="text-right tabular-nums">
+                  <span className="block text-[13px] font-semibold text-ovs-crm-text-primary">{money(row.total_net)}</span>
+                  <span className="block text-[11px] text-ovs-crm-text-muted">
+                    net · {row.entry_count} {row.entry_count === 1 ? 'person' : 'people'}
                   </span>
-                  <span className="block text-[11px] tabular-nums text-ovs-crm-text-muted">net</span>
                 </span>
               </CrmCard>
             </Link>
@@ -174,6 +178,8 @@ export default function PayrollWorkspace({ periods, can, legacy }: Props) {
           </span>
         </CrmCard>
       )}
+
+      <SalaryComponentsModal open={componentsOpen} onClose={() => setComponentsOpen(false)} components={components} />
 
       <CrmModal
         open={form.open}

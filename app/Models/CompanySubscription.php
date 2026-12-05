@@ -101,6 +101,17 @@ class CompanySubscription extends Model
     }
 
     /**
+     * Contracts that have been bought. One still carrying a trial date has not
+     * been paid for, so it is neither revenue nor a renewal to count.
+     *
+     * @param  Builder<CompanySubscription>  $query
+     */
+    public function scopeSold(Builder $query): void
+    {
+        $query->whereNull($this->qualifyColumn('trial_ends_at'));
+    }
+
+    /**
      * Get the organization tenant linked to this subscription.
      *
      * @return BelongsTo<Organization, $this>

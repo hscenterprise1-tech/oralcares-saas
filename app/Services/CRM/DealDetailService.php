@@ -121,7 +121,7 @@ class DealDetailService
                 ->map(fn ($message) => [
                     'id' => $message->id,
                     'direction' => $message->direction,
-                    'body' => $message->body,
+                    'body' => $message->safeBody(),
                     'status' => $message->status,
                     'at' => $message->created_at?->toISOString(),
                     'at_label' => $message->created_at?->diffForHumans() ?? '',

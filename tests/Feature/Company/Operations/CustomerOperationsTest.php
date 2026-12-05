@@ -392,5 +392,5 @@ it('keeps a clinic\'s patient records out of the company audit trail', function 
             ->has('entries', 1)
             ->where('entries.0.description', 'Deal moved to Won.')
             ->where('totals.activities', 1)
-            ->where('facets.subjects', fn ($subjects) => collect($subjects)->every(fn ($subject) => ! str_contains($subject, 'Patient') && ! str_contains($subject, 'Clinical'))));
+            ->where('facets.subjects', fn ($subjects) => collect($subjects)->every(fn ($subject) => ! str_contains($subject['value'], 'Patient') && ! str_contains($subject['value'], 'Clinical'))));
 });

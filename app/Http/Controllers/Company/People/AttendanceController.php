@@ -7,6 +7,7 @@ use App\AttendanceStatus;
 use App\Http\Controllers\Controller;
 use App\Models\CompanyAttendanceRecord;
 use App\Models\CompanyEmployee;
+use App\Models\CompanyOfficeHours;
 use App\Services\People\AttendanceService;
 use App\Services\People\WorkingCalendarService;
 use App\Support\PeopleScope;
@@ -50,9 +51,15 @@ class AttendanceController extends Controller
 
         $self = PeopleScope::employeeFor($request->user());
 
+        $hours = CompanyOfficeHours::current();
+
         return Inertia::render('Company/People/AttendanceOverview', [
             'summary' => $this->attendance->dailySummary($date),
-            'records' => $records->get()->map(fn (CompanyAttendanceRecord $record) => $this->row($record))->values(),
+            'records' => $records->get()->map(fn (CompanyAttendanceRecord $record) => $this->row($record) + [
+                'is_late' => $record->check_in_at !== null && $record->check_in_at->greaterThan(
+                    $hours->lateAfter($record->check_in_at->copy()->setTimezone($record->timezone ?: config('app.timezone')))
+                ),
+            ])->values(),
             'filters' => ['date' => $date->toDateString()],
             'me' => $self ? [
                 'employee_id' => $self->id,

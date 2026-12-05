@@ -16,7 +16,7 @@ import {
   CrmTextarea,
   type CrmStatusTone,
 } from '../components';
-import { CrmEmpty, CrmLine, CrmTile, washStyle, inkOf } from '@/pages/Company/design';
+import { CrmEmpty, CrmLine, CrmNotice, CrmTile, washStyle, inkOf } from '@/pages/Company/design';
 
 /** A labelled passage on its own wash. */
 function Note({ label, hue, children }: { label: string; hue: string; children: React.ReactNode }) {
@@ -110,6 +110,12 @@ export default function DemoShow({ demo }: { demo: Demo }) {
   const status = readStatus(demo.status);
   const isOpen = !['completed', 'no_show', 'cancelled'].includes(status);
 
+  /* Its time has passed and nobody has said what happened. */
+  const isOverdue =
+    isOpen &&
+    demo.scheduled_at !== null &&
+    new Date(demo.scheduled_at).getTime() + (demo.duration_minutes ?? 0) * 60_000 < Date.now();
+
   /*
    * Only the actions that genuinely take no input are posted bare.
    *
@@ -199,6 +205,12 @@ export default function DemoShow({ demo }: { demo: Demo }) {
             </div>
             <CrmStatusPill tone={STATUS_TONE[status] ?? 'neutral'} className="!bg-white [text-shadow:none]">{humanize(status)}</CrmStatusPill>
           </div>
+
+          {isOverdue && (
+            <CrmNotice tone="warn" icon={CalendarDays} className="mb-3" title="This demo’s time has passed">
+              Say what happened: Mark complete, No-show or Reschedule.
+            </CrmNotice>
+          )}
 
           {demo.meeting_link && (
             <a

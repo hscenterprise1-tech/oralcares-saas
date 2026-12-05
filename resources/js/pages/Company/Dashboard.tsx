@@ -93,15 +93,15 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
   return (
     /* No rail here: it listed each module's overview, which the header menu already does. */
     <CompanyShell title="Dashboard" rail={[]}>
-      <section className="crm-hero crm-rise mb-3.5 rounded-[26px] p-5 sm:p-7" aria-label="Welcome">
+      <section className="crm-hero crm-rise mb-3 rounded-[22px] px-5 py-3.5" aria-label="Welcome">
         <div className="[text-shadow:0_1px_10px_rgba(25,12,60,.3)]">
           <p className="inline-block rounded-full bg-black/20 px-3 py-1.5 text-[11.5px] font-semibold backdrop-blur [text-shadow:none]">
             {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
-          <h1 className="mt-3 break-words text-[32px] font-light leading-[1.1] tracking-[-0.045em] sm:text-[50px]">
+          <h1 className="mt-2 break-words text-[24px] font-light leading-[1.15] tracking-[-0.04em] sm:text-[30px]">
             {greeting()}, {firstName}
           </h1>
-          <p className="mt-2 max-w-[60ch] text-[14px] leading-relaxed sm:text-[15px]">
+          <p className="mt-1 max-w-[60ch] text-[13px] leading-relaxed">
             {waiting === 0 ? 'Nothing is waiting on you right now.' : `${count(waiting)} ${waiting === 1 ? 'thing needs' : 'things need'} your attention today.`}
           </p>
         </div>
@@ -117,14 +117,14 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
           <ul className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-3 xl:grid-cols-6">
             {pulse.departments.map((department) => (
               <li key={department.key} className="flex min-w-0">
-                <Link href={department.href} className="crm-lift flex w-full min-w-0 flex-col rounded-[22px] p-4" style={washStyle(TONE[department.tone], 12)}>
+                <Link href={department.href} className="crm-lift flex w-full min-w-0 flex-col rounded-[18px] p-3" style={washStyle(TONE[department.tone], 12)}>
                   <span className="flex items-center justify-between gap-2">
                     <span className="truncate text-[13px] font-semibold" style={{ color: inkOf(TONE[department.tone]) }}>{department.name}</span>
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TONE[department.tone] }} aria-hidden="true" />
                   </span>
-                  <span className="mt-2 truncate text-[30px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">{department.figure}</span>
+                  <span className="mt-1.5 truncate text-[24px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">{department.figure}</span>
                   <span className="mt-1 truncate text-[11.5px] text-ovs-crm-text-secondary">{department.caption}</span>
-                  <span className="mt-auto line-clamp-2 min-h-[32px] pt-2 text-[12px] font-medium leading-[16px]" style={{ color: inkOf(TONE[department.tone]) }}>{department.note}</span>
+                  <span className="mt-auto line-clamp-2 min-h-[32px] pt-1.5 text-[12px] font-medium leading-[16px]" style={{ color: inkOf(TONE[department.tone]) }}>{department.note}</span>
                 </Link>
               </li>
             ))}

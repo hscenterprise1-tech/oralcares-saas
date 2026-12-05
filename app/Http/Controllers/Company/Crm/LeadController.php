@@ -419,7 +419,7 @@ class LeadController extends Controller
             'is_disqualified' => $stages->isDisqualified($lead),
             'qualified_at' => $lead->qualified_at?->toISOString(),
             'lost_reasons' => collect(LostReason::cases())
-                ->map(fn (LostReason $r) => ['value' => $r->value, 'label' => $r->value])
+                ->map(fn (LostReason $r) => ['value' => $r->value, 'label' => $r->label()])
                 ->values()
                 ->all(),
         ];

@@ -88,7 +88,7 @@ class TrialService
         $metrics = $this->telemetry->capture($clinic, $clinic->organization, $now);
 
         $lastLoginAt = $metrics['last_login_at'] ?? null;
-        $lastLogin = $lastLoginAt ? Carbon::parse($lastLoginAt) : null;
+        $lastLogin = $lastLoginAt ? Carbon::parse($lastLoginAt)->setTimezone(config('app.timezone')) : null;
 
         $telemetry = [
             'patients' => (int) ($metrics['patients_count'] ?? 0),

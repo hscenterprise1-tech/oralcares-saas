@@ -2,6 +2,7 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CrmButton } from './CrmControls';
+import { CRM_ACTION_BAR } from './CrmActionBar';
 
 /**
  * Modals.
@@ -64,6 +65,17 @@ function Scrim({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** A document number is one word to the reader, so "INV-2627-00002" never breaks at a hyphen. */
+function keepNumbersWhole(title: string): React.ReactNode {
+  return title.split(/(\S*-\d\S*)/).map((part, index) =>
+    index % 2 ? (
+      <span key={index} className="whitespace-nowrap">{part}</span>
+    ) : (
+      part
+    )
+  );
+}
+
 function OverlayHead({
   title,
   description,
@@ -76,7 +88,7 @@ function OverlayHead({
   return (
     <div className="crm-pop-head flex items-start gap-3 px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
       <div className="min-w-0 flex-1">
-        <h2 className="break-words text-[22px] font-light leading-[1.2] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[26px]">{title}</h2>
+        <h2 className="break-words text-[22px] font-light leading-[1.2] tracking-[-0.03em] text-ovs-crm-text-primary sm:text-[26px]">{keepNumbersWhole(title)}</h2>
         {description && <p className="mt-1.5 text-[12.5px] leading-[18px] text-ovs-crm-text-secondary">{description}</p>}
       </div>
 
@@ -138,8 +150,8 @@ export function CrmModal({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-1 sm:px-6">{children}</div>
 
         {footer && (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ovs-crm-border/60 bg-[#FAFBFE] px-5 py-4 sm:px-6">
-            {footer}
+          <div className="px-3 pb-3 sm:px-4 sm:pb-4">
+            <div className={cn(CRM_ACTION_BAR, 'flex flex-wrap items-center justify-end gap-2')}>{footer}</div>
           </div>
         )}
       </div>

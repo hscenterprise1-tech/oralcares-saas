@@ -79,6 +79,7 @@ class MarketingCampaignRecipient extends Model
         if (in_array($this->status, ['sent', 'delivered', 'queued', 'pending'])) {
             $this->update([
                 'status' => 'read',
+                'delivered_at' => $this->delivered_at ?? now(),
                 'read_at' => now(),
             ]);
 
@@ -101,6 +102,8 @@ class MarketingCampaignRecipient extends Model
     {
         $this->update([
             'status' => 'replied',
+            'delivered_at' => $this->delivered_at ?? now(),
+            'read_at' => $this->read_at ?? now(),
             'replied_at' => now(),
         ]);
 

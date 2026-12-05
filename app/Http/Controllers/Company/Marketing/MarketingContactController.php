@@ -13,6 +13,7 @@ use App\Models\MarketingWhatsAppConversation;
 use App\Models\MarketingWhatsAppMessage;
 use App\Services\Marketing\ContactWorkspaceCounts;
 use App\Services\Marketing\MarketingContactMergeService;
+use App\Services\Marketing\MarketingSuppressionService;
 use App\Services\Marketing\PhoneNormalizer;
 use App\Services\Security\SecurityAudit;
 use Carbon\Carbon;
@@ -370,6 +371,8 @@ class MarketingContactController extends Controller
             'created_by_user_id' => $user?->id,
         ]);
 
+        app(MarketingSuppressionService::class)->recordFormStatusChange($contact, null, $user);
+
         if (! empty($validated['tags'])) {
             $tagIds = $this->syncTagNames($validated['tags'], $orgId);
             $contact->tags()->sync($tagIds);
@@ -455,7 +458,7 @@ class MarketingContactController extends Controller
             $events->push([
                 'id' => "message-{$message->id}",
                 'title' => 'They wrote back',
-                'description' => '“'.Str::limit((string) $message->body, 220).'”',
+                'description' => '“'.Str::limit((string) $message->safeBody(), 220).'”',
                 'user' => null,
                 'at' => $message->sent_at ?? $message->created_at,
                 'type' => 'reply',
@@ -542,6 +545,8 @@ class MarketingContactController extends Controller
         $validated = $request->validated();
         $normalizedPhone = PhoneNormalizer::normalize($validated['phone']);
 
+        $oldStatus = $contact->marketing_status;
+
         $contact->update([
             'name' => $this->displayName($validated),
             'phone' => trim($validated['phone']),
@@ -549,6 +554,8 @@ class MarketingContactController extends Controller
             ...$this->profileFields($validated),
             'marketing_status' => $validated['marketing_status'],
         ]);
+
+        app(MarketingSuppressionService::class)->recordFormStatusChange($contact, $oldStatus, $user);
 
         if (! empty($validated['interest_status']) && $validated['interest_status'] !== $contact->interest_status) {
             $contact->forceFill(['interest_status' => $validated['interest_status'], 'interest_changed_at' => now()])->save();

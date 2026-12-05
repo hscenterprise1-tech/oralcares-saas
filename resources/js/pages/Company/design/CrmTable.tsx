@@ -20,6 +20,8 @@ export interface CrmColumn<T> {
   /** The row's identity column — becomes the card title on mobile. */
   primary?: boolean;
   hideOnMobile?: boolean;
+  /** A sentence rather than a value: on the phone card it takes the full width and wraps. */
+  wide?: boolean;
   /**
    * The field label to use on the mobile card, when `header` is not plain text.
    *
@@ -67,6 +69,8 @@ export interface CrmTableProps<T> {
   onSelectionChange?: (keys: React.Key[]) => void;
   /** Row actions revealed on hover, rendered at the row's right edge. */
   rowActions?: (row: T) => React.ReactNode;
+  /** A CSS length, for a list whose rows have fewer than three buttons. */
+  actionsWidth?: string;
   /**
    * Kept so callers need no change. Every table now draws its rows as washed
    * lines, which give a dense list its edges without ruling it.
@@ -102,6 +106,7 @@ export function CrmTable<T>({
   selectedKeys = [],
   onSelectionChange,
   rowActions,
+  actionsWidth = '136px',
   footer,
   mobileCard,
   className,
@@ -191,7 +196,7 @@ export function CrmTable<T>({
               ))}
               {rowActions && (
                 /* Wide enough for three 32px buttons and their gaps, and fixed, so every row's actions end on the same edge. */
-                <th scope="col" className="w-[136px] min-w-[136px] px-4 pb-1" />
+                <th scope="col" style={{ width: actionsWidth, minWidth: actionsWidth }} className="px-4 pb-1" />
               )}
             </tr>
           </thead>
@@ -306,12 +311,15 @@ export function CrmTable<T>({
                 {mobileColumns
                   .filter((column) => column.key !== primaryColumn?.key && ! isActionColumn(column))
                   .map((column) => (
-                    <div key={column.key} className="min-w-0">
+                    <div key={column.key} className={cn('min-w-0', column.wide && 'col-span-2')}>
                       <dt className="text-[11.5px] text-ovs-crm-text-muted">
                         {column.mobileLabel ?? column.header}
                       </dt>
                       {/* A pill wraps rather than being cut: "Expansion Opportunity" lost its last letters. */}
-                      <dd className="truncate text-[13px] text-ovs-crm-text-primary [&_.rounded-full]:whitespace-normal [&_.text-right]:text-left">{column.cell(row)}</dd>
+                      <dd className={cn(
+                        'text-[13px] text-ovs-crm-text-primary [&_.rounded-full]:whitespace-normal [&_.text-right]:text-left',
+                        column.wide ? 'break-words' : 'truncate'
+                      )}>{column.cell(row)}</dd>
                     </div>
                   ))}
               </dl>

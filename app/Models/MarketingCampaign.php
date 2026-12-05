@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\FiledUnderCompany;
 use App\Traits\OrganizationScoped;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MarketingCampaign extends Model
 {
-    use HasFactory, OrganizationScoped, SoftDeletes;
+    use FiledUnderCompany, HasFactory, OrganizationScoped, SoftDeletes;
 
     protected $table = 'marketing_campaigns';
 

@@ -17,7 +17,7 @@ import {
   type CrmStatusTone,
 } from '@/pages/Company/design';
 import { Activity, AlertTriangle, ExternalLink, Loader } from 'lucide-react';
-import { humanize } from '../labels';
+import { humanize, stopReasonLabel } from '../labels';
 
 /**
  * Every automation run, in one place.
@@ -161,7 +161,7 @@ export default function ExecutionsIndex({ executions, automation, filters, stats
           <CrmAvatar name={row.contact?.name ?? 'Run'} size="sm" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-ovs-crm-text-primary">
-              {row.contact?.name ?? `Run #${row.id}`}
+              {row.contact?.name ?? `No contact · run #${row.id}`}
             </p>
             {row.contact?.organization && (
               <p className="truncate text-[11.5px] text-ovs-crm-text-muted">
@@ -178,6 +178,7 @@ export default function ExecutionsIndex({ executions, automation, filters, stats
         key: 'automation',
         header: 'Automation',
         width: '200px',
+        wide: true,
         cell: (row: ExecutionRow) => (
           row.automation ? (
             <Link
@@ -192,6 +193,7 @@ export default function ExecutionsIndex({ executions, automation, filters, stats
     {
       key: 'outcome',
       header: 'Outcome',
+      wide: true,
       cell: (row) => (
         /*
          * A failure's message is the entire reason to open this page, so it is
@@ -201,7 +203,7 @@ export default function ExecutionsIndex({ executions, automation, filters, stats
           {row.last_error
             ? <span className={toneClasses('coral').text}>{row.last_error}</span>
             : row.stop_reason
-              ? humanize(row.stop_reason)
+              ? stopReasonLabel(row.stop_reason)
               : row.lead
                 ? 'Created a lead'
                 : finishedIn(row) ?? '—'}
@@ -249,6 +251,10 @@ export default function ExecutionsIndex({ executions, automation, filters, stats
       <CrmPageHead
         eyebrow="Marketing"
         title={title}
+        back={{
+          href: automation ? `/company/marketing/automations/${automation.id}` : '/company/marketing/automations',
+          label: automation ? 'Automation' : 'Automations',
+        }}
         stats={
           <>
             <CrmPageStat icon={Activity} value={stats.total} caption="Runs recorded" />

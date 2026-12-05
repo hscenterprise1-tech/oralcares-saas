@@ -2,6 +2,7 @@
 
 use App\Jobs\ProcessMarketingContactImportJob;
 use App\Models\MarketingContact;
+use App\Models\MarketingContactImport;
 use App\Models\User;
 use App\UserType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -299,4 +300,22 @@ test('a small import batch is processed immediately and status is queryable', fu
     $statusResponse->assertOk()
         ->assertJsonPath('status', 'completed')
         ->assertJsonPath('result.imported_count', 1);
+});
+
+test('a row that cannot be read stays on the batch record', function () {
+    $csv = "name,phone\nReadable Doctor,919825012345\nBad Number,12\n";
+
+    $preview = $this->actingAs($this->user)->postJson(route('company.marketing.contacts.import.preview'), [
+        'file' => UploadedFile::fake()->createWithContent('list.csv', $csv),
+    ]);
+
+    $this->actingAs($this->user)->postJson(route('company.marketing.contacts.import.process'), [
+        'rows' => $preview->json('rows'),
+        'batch_name' => 'With a bad row',
+        'consent_confirmed' => true,
+    ])->assertOk();
+
+    $batch = MarketingContactImport::sole();
+
+    expect([$batch->total_rows, $batch->imported_count, $batch->invalid_count])->toBe([2, 1, 1]);
 });

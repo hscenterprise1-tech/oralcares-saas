@@ -1,5 +1,5 @@
 import React from 'react';
-import { Receipt } from 'lucide-react';
+import { Download, Receipt } from 'lucide-react';
 import {
   CrmPageHead,
   CrmCard,
@@ -45,6 +45,8 @@ interface Props {
   };
   earnings: Line[];
   deductions: Line[];
+  /** Set when somebody is reading their own payslip from My Space. */
+  own?: boolean;
 }
 
 const STATUS_TONE: Record<string, CrmStatusTone> = {
@@ -88,16 +90,25 @@ function LineList({ title, lines, total, totalLabel }: { title: string; lines: L
   );
 }
 
-export default function Payslip({ period, entry, earnings, deductions }: Props) {
+export default function Payslip({ period, entry, earnings, deductions, own = false }: Props) {
   return (
     <PeopleShell title={`Payslip · ${entry.employee_name}`}>
       <CrmPageHead
-        back={{ href: `/company/people/payroll/${period.id}`, label: 'Payroll run' }}
+        back={own ? { href: '/company/me', label: 'My Space' } : { href: `/company/people/payroll/${period.id}`, label: 'Payroll run' }}
         eyebrow={`Payslip · ${period.code}`}
         title={entry.employee_name}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <CrmStatusPill tone={STATUS_TONE[period.status] ?? 'neutral'}>{period.status_label}</CrmStatusPill>
+            <CrmButton
+              tone="primary"
+              icon={Download}
+              external
+              target="_blank"
+              href={own ? `/company/me/payslips/${entry.id}/pdf` : `/company/people/payroll/${period.id}/payslip/${entry.id}/pdf`}
+            >
+              PDF
+            </CrmButton>
           </div>
         }
       />

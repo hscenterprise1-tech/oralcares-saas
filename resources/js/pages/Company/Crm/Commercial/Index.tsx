@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { AlertTriangle, ArrowUpRight, Check, Plus, Search, Send, X } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Check, Clock, FileText, Plus, Wallet, Search, Send, X } from 'lucide-react';
 import {
   CrmShell,
   CrmPageHead,
+  CrmPageStat,
   CrmCard,
   CrmStatusPill,
   CrmButton,
@@ -130,26 +131,21 @@ export default function CommercialIndex({
         <CrmPageHead
           eyebrow="CRM"
           title="Commercials"
+          /* Agreed beside received: the gap is what a commercial team chases. */
+          stats={
+            <>
+              <CrmPageStat icon={FileText} hue="#7C6FE0" value={inr(money.proposed)} caption="Proposed" />
+              <CrmPageStat icon={Check} hue="#2F6BE4" value={inr(money.agreed)} caption="Agreed" />
+              <CrmPageStat icon={Wallet} hue="#1F9D66" value={inr(money.settled)} caption="Received" />
+              <CrmPageStat icon={Clock} hue={money.outstanding > 0 ? '#E8912D' : '#8A93AA'} value={inr(money.outstanding)} caption="Outstanding" />
+            </>
+          }
           actions={can.create ? (
             <CrmButton tone="primary" icon={Plus} onClick={() => setCreating(true)}>
               New quotation
             </CrmButton>
           ) : undefined}
         />
-
-        {/*
-          * The money, before the list. Agreed and settled are shown side by
-          * side on purpose — the gap between them is the number a commercial
-          * team actually chases.
-          */}
-        {/* A line each on a phone, all five across from tablet up. */}
-        <dl className="mb-4 mt-4 grid auto-rows-fr grid-cols-1 gap-2 md:grid-cols-5 md:gap-3">
-          <Tally label="Proposed" value={inr(money.proposed)} hue="#7C6FE0" />
-          <Tally label="Approved" value={inr(money.approved)} hue="#2F6BE4" />
-          <Tally label="Agreed" value={inr(money.agreed)} hue="#2A9DB0" />
-          <Tally label="Settled" value={inr(money.settled)} hue="#1F9D66" />
-          <Tally label="Outstanding" value={inr(money.outstanding)} hue={money.outstanding > 0 ? '#E8912D' : '#8A93AA'} />
-        </dl>
 
         {counts.needsAttention > 0 && (
           <p className="mb-5 flex items-start gap-2 rounded-2xl bg-ovs-crm-accent-coral-soft px-4 py-3 text-sm text-ovs-crm-accent-coral-text">
@@ -162,7 +158,7 @@ export default function CommercialIndex({
         )}
 
         {/* Search and the status views */}
-        <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="mb-5 mt-3 flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <label className="sr-only" htmlFor="commercial-search">Search commercials</label>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ovs-crm-text-secondary" aria-hidden="true" />
@@ -178,7 +174,7 @@ export default function CommercialIndex({
           {/* One line that scrolls, so nine views never stack into a block. */}
           <div className="rail-scroll -mx-1 flex max-w-full items-center gap-2 overflow-x-auto px-1 py-1">
             <ViewChip label="All" count={counts.total} active={status === null} onClick={() => setStatus(null)} />
-            {statuses.map((s) => (
+            {statuses.filter((s) => s.value === status || rows.some((r) => r.status === s.value)).map((s) => (
               <ViewChip
                 key={s.value}
                 label={s.label}
@@ -242,19 +238,11 @@ export default function CommercialIndex({
           kind={action.kind}
           quotationId={action.row.id}
           company={action.row.company}
+          discount={action.row.discount}
           onClose={() => setAction(null)}
         />
       )}
     </CrmShell>
-  );
-}
-
-function Tally({ label, value, hue }: { label: string; value: string; hue: string }) {
-  return (
-    <div className="flex min-w-0 items-center justify-between gap-3 rounded-[20px] px-4 py-3 md:flex-col md:items-start md:justify-between md:gap-2 md:px-3.5" style={washStyle(hue, 17)}>
-      <dt className="text-[11px] font-bold uppercase tracking-[0.07em]" style={{ color: inkOf(hue) }}>{label}</dt>
-      <dd className="min-w-0 truncate text-[22px] font-light leading-[26px] tracking-[-0.035em] tabular-nums text-ovs-crm-text-primary md:max-w-full md:text-[19px] lg:text-[24px] xl:text-[28px] xl:leading-[32px]">{value}</dd>
-    </div>
   );
 }
 
@@ -307,7 +295,10 @@ function CommercialRow({
             {row.company}
           </Link>
           <div className="flex flex-wrap items-center gap-1.5">
-            <CrmStatusPill tone={STATUS_TONE[row.status]}>{row.statusLabel}</CrmStatusPill>
+            {/* Once approved, the payment state below says it. */}
+            {! (row.status === 'approved' && row.settlement) && (
+              <CrmStatusPill tone={STATUS_TONE[row.status]}>{row.statusLabel}</CrmStatusPill>
+            )}
             {row.expiringSoon && (
               <span className="text-xs font-medium text-ovs-crm-accent-yellow-text">Expiring soon</span>
             )}

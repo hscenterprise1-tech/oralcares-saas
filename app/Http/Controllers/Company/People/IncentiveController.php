@@ -75,6 +75,11 @@ class IncentiveController extends Controller
                     'employee_code' => $e->employee_code,
                 ])
                 ->values(),
+            /* The deals this person may name, so one is picked and not typed as a number. */
+            'deals' => Gate::allows('manage-incentives')
+                ? CrmScope::leads($request->user())->latest('id')->limit(500)->get(['id', 'company_name'])
+                    ->map(fn ($lead) => ['id' => $lead->id, 'name' => $lead->company_name])->values()
+                : [],
             'totals' => [
                 'awarded' => (float) CompanyIncentive::sum('amount'),
                 'count' => CompanyIncentive::count(),

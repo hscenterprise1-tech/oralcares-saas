@@ -906,7 +906,8 @@ class AccountController extends Controller
                 $snapshot = $organization->snapshot;
                 $items = [];
 
-                if ($snapshot?->days_to_expiry !== null) {
+                /* A trial is not a contract: there is nothing to renew or to call expired. */
+                if ($snapshot?->days_to_expiry !== null && $snapshot->activeSubscription?->trial_ends_at === null) {
                     $days = (int) $snapshot->days_to_expiry;
 
                     if ($days < 0) {

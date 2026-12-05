@@ -964,7 +964,7 @@ export default function DealsIndex({
       primary: true,
       cell: (row) => (
         <div className="min-w-0 max-w-[190px] space-y-0.5">
-          <div className="flex min-w-0 items-start justify-between gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             <p className="min-w-0 truncate text-[13.5px] font-semibold text-ovs-crm-text-primary group-hover:text-ovs-crm-brand-text">
               {row.contact_name || row.company_name}
             </p>
@@ -973,11 +973,9 @@ export default function DealsIndex({
                 <CrmAvatar name={row.assigned_user.name} size="xs" />
               </span>
             ) : (
-              <span
-                title="Unowned"
-                className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-ovs-crm-accent-yellow"
-                aria-label="Unowned"
-              />
+              <span className="shrink-0 rounded-full bg-ovs-crm-accent-yellow/20 px-1.5 py-px text-[10.5px] font-semibold text-ovs-crm-accent-yellow-text">
+                Unowned
+              </span>
             )}
           </div>
 

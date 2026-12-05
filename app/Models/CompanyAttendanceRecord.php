@@ -33,6 +33,7 @@ class CompanyAttendanceRecord extends Model
     protected function casts(): array
     {
         return [
+            'last_seen_at' => 'datetime',
             'work_date' => 'date',
             'status' => AttendanceStatus::class,
             'source' => AttendanceSource::class,

@@ -402,10 +402,8 @@ export default function MarketingOverviewIndex({
                   hue={camp.status === 'completed' ? HUE.green : HUE.blue}
                   title={camp.name}
                   href={`/company/marketing/campaigns/${camp.id}`}
-                  meta={`${camp.delivered_count.toLocaleString('en-IN')} delivered`}
+                  meta={`${camp.sent_count.toLocaleString('en-IN')} of ${camp.recipients_count.toLocaleString('en-IN')} sent · ${camp.delivered_count.toLocaleString('en-IN')} delivered`}
                   badges={<CrmStatusPill tone={CAMPAIGN_TONE[camp.status] ?? 'neutral'} className="!bg-white">{humanize(camp.status)}</CrmStatusPill>}
-                  value={<>{camp.sent_count}<span className="text-[14px] text-ovs-crm-text-muted"> / {camp.recipients_count}</span></>}
-                  valueHint="sent"
                 >
                   <CrmHairlineBar
                     className="mt-2.5 !bg-white"

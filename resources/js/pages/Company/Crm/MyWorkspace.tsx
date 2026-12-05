@@ -45,7 +45,6 @@ import {
   Users,
   Check,
   X,
-  ShieldAlert,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -486,41 +485,22 @@ export default function MyWorkspace({
     return matchesSearch && matchesStage;
   });
 
-  /*
-   * Figures earn their place by being non-zero.
-   *
-   * On a clear morning this row read "0 / 0 / 0" across the most prominent
-   * line on the screen, repeating what the empty sections below already said.
-   */
+  /* Figures earn their place by being non-zero. Approvals has its own tab below. */
   const headStats = [
-    /*
-     * The cockpit's own four counters, always on — including at zero —
-     * because "how many calls are due" is what this row exists to answer,
-     * not a figure that only shows up on a busy day. Approvals is the one
-     * exception: it stays off this row entirely for anyone without approval
-     * authority, the same way "Leads assigned to you" stays off for someone
-     * with none — a count nobody here can act on is not information.
-     */
-    <CrmPageStat
-      key="calls-due"
-      icon={Phone}
-      hue="#2F6BE4"
-      value={totalUrgentFollowups}
-      chip={counts.overdue_followups > 0 ? `${counts.overdue_followups} overdue` : undefined}
-      chipHue="#EF5B39"
-      caption="Calls due today"
-    />,
-    <CrmPageStat key="demos-today" icon={Video} hue="#7C6FE0" value={demosToday} caption="Demos today" />,
-    <CrmPageStat
-      key="expiring-trials"
-      icon={AlertTriangle}
-      hue="#E0B21E"
-      value={expiringTrials48h}
-      chipHue={expiringTrials48h > 0 ? '#EF5B39' : undefined}
-      caption="Trials expiring in 48h"
-    />,
-    can_approve_extensions && (
-      <CrmPageStat key="approvals-pending" icon={ShieldAlert} hue="#EF5B39" value={pending_approvals.count} caption="Approvals pending" />
+    totalUrgentFollowups > 0 && (
+      <CrmPageStat
+        key="calls-due"
+        icon={Phone}
+        hue="#2F6BE4"
+        value={totalUrgentFollowups}
+        chip={counts.overdue_followups > 0 ? `${counts.overdue_followups} overdue` : undefined}
+        chipHue="#EF5B39"
+        caption="Calls due today"
+      />
+    ),
+    demosToday > 0 && <CrmPageStat key="demos-today" icon={Video} hue="#7C6FE0" value={demosToday} caption="Demos today" />,
+    expiringTrials48h > 0 && (
+      <CrmPageStat key="expiring-trials" icon={AlertTriangle} hue="#E0B21E" value={expiringTrials48h} caption="Trials expiring in 48h" />
     ),
     counts.total_assigned_leads > 0 && (
       <CrmPageStat key="leads" icon={Users} hue="#F59245" value={counts.total_assigned_leads} caption="Leads assigned to you" />
@@ -535,7 +515,7 @@ export default function MyWorkspace({
       <CrmPageHead
         eyebrow="CRM"
         title="My work"
-        stats={headStats.length > 0 ? <>{headStats}</> : undefined}
+        stats={headStats.length > 1 ? <>{headStats}</> : undefined}
         // Deals directly, not through the /company/crm/leads redirect.
         actions={
           <CrmButton icon={Users} href="/company/crm/deals">

@@ -89,6 +89,7 @@ function earnings(closed: number, target: number, bonus: number, commission: num
 export default function TargetsIndex({ month, monthLabel, previousMonth, nextMonth, rows, totals, reps, canSet }: Props) {
   const [editing, setEditing] = useState(false);
   const [single, setSingle] = useState(false);
+  const [explaining, setExplaining] = useState(false);
   const form = useForm({
     user_ids: [] as number[],
     month,
@@ -191,13 +192,9 @@ export default function TargetsIndex({ month, monthLabel, previousMonth, nextMon
         description={`What each rep should close in ${monthLabel}, and the incentive they earn for it.`}
         stats={
           <>
-            <CrmPageStat
-              icon={Target}
-              hue="#2F6BE4"
-              value={overall === null ? '—' : `${overall}%`}
-              caption={overall === null ? 'No revenue target set' : 'Of the revenue target closed'}
-            />
-            <CrmPageStat icon={Target} hue="#2FA96B" value={inr(totals.won_revenue)} caption={`${totals.won_deals} ${totals.won_deals === 1 ? 'deal' : 'deals'} won`} />
+            <CrmPageStat icon={Target} hue="#2F6BE4" value={totals.target_revenue > 0 ? inr(totals.target_revenue) : '—'} caption="Target" />
+            <CrmPageStat icon={Target} hue="#2FA96B" value={inr(totals.won_revenue)} chip={overall === null ? undefined : `${overall}%`} chipHue="#2FA96B" caption={`Closed · ${totals.won_deals} ${totals.won_deals === 1 ? 'deal' : 'deals'}`} />
+            <CrmPageStat icon={Target} hue="#E0A02E" value={inr(targetedForecast)} caption="Forecast" />
             <CrmPageStat
               icon={Wallet}
               hue="#7C6FE0"
@@ -208,6 +205,7 @@ export default function TargetsIndex({ month, monthLabel, previousMonth, nextMon
         }
         actions={
           <>
+            <CrmButton onClick={() => setExplaining(true)}>How it works</CrmButton>
             <CrmButton icon={ChevronLeft} onClick={() => go(previousMonth)} aria-label="Previous month" />
             <CrmButton onClick={() => go(nextMonth)} aria-label="Next month" icon={ChevronRight} />
             {canSet && (
@@ -224,12 +222,6 @@ export default function TargetsIndex({ month, monthLabel, previousMonth, nextMon
         }
       />
 
-      <div className="grid grid-cols-1 gap-2.5 pb-1 sm:grid-cols-3">
-        <Explain hue="#2F6BE4" title="1 · Set a target" body="A revenue figure and a number of deals for each rep, for one month. You can change it whenever you like." />
-        <Explain hue="#2FA96B" title="2 · Closed counts itself" body="A deal counts when it moves to Won during the month, at its yearly value. Nobody types it in." />
-        <Explain hue="#7C6FE0" title="3 · Incentive follows" body="A share of what they close, a bonus for reaching the target, and an extra share for going past it. All optional." />
-      </div>
-
       <CrmSection step={1} icon={Target} hue="#2F6BE4" title={monthLabel} description="Closed means moved to Won this month, at the deal's annual value.">
         {rows.length === 0 ? (
           <CrmEmpty
@@ -239,12 +231,6 @@ export default function TargetsIndex({ month, monthLabel, previousMonth, nextMon
           />
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-2.5 pb-4 sm:grid-cols-3">
-              <Summary hue="#2F6BE4" label="Target" value={totals.target_revenue > 0 ? inr(totals.target_revenue) : '—'} />
-              <Summary hue="#2FA96B" label="Closed" value={inr(totals.won_revenue)} />
-              <Summary hue="#7C6FE0" label="Forecast" value={inr(targetedForecast)} hint="Closed plus weighted pipeline, for people with a target" />
-            </div>
-
             <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
               {ordered.map((row) => (
                 <TargetRowItem
@@ -260,6 +246,15 @@ export default function TargetsIndex({ month, monthLabel, previousMonth, nextMon
           </>
         )}
       </CrmSection>
+
+      <CrmModal open={explaining} onClose={() => setExplaining(false)} title="How targets work">
+        <div className="space-y-2.5">
+          <Explain hue="#2F6BE4" title="1 · Set a target" body="A revenue figure and a number of deals for each rep, for one month. You can change it whenever you like." />
+          <Explain hue="#2FA96B" title="2 · Closed counts itself" body="A deal counts when it moves to Won during the month, at its yearly value. Nobody types it in." />
+          <Explain hue="#7C6FE0" title="3 · Incentive follows" body="A share of what they close, a bonus for reaching the target, and an extra share for going past it. All optional." />
+          <p className="text-[12px] text-ovs-crm-text-secondary">Forecast is what is closed plus the weighted pipeline, for people with a target.</p>
+        </div>
+      </CrmModal>
 
       <CrmModal
         open={editing}
@@ -388,16 +383,6 @@ function Earn({ label, value }: { label: string; value: number }) {
     <div className="min-w-0">
       <dt className="text-[11px] text-ovs-crm-text-secondary">{label}</dt>
       <dd className="text-[16px] font-semibold tabular-nums text-ovs-crm-text-primary">{inr(value)}</dd>
-    </div>
-  );
-}
-
-function Summary({ label, value, hint, hue }: { label: string; value: string; hint?: string; hue: string }) {
-  return (
-    <div className="min-w-0 rounded-[20px] px-4 py-3.5" style={washStyle(hue, 15)}>
-      <p className="text-[10.5px] font-bold uppercase tracking-[0.07em]" style={{ color: inkOf(hue) }}>{label}</p>
-      <p className="mt-1 break-words text-[30px] font-light leading-[34px] tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">{value}</p>
-      {hint && <p className="mt-0.5 text-[11.5px] leading-[15px] text-ovs-crm-text-secondary">{hint}</p>}
     </div>
   );
 }

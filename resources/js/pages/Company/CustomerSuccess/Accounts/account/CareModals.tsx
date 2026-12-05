@@ -1,7 +1,7 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
 import { Mail, MessageCircle, Phone, StickyNote, Users } from 'lucide-react';
-import { CrmButton, CrmDatePicker, CrmFormField, CrmInput, CrmModal, CrmSelect, CrmTextarea } from '@/pages/Company/design';
+import { CrmActionBar, CrmButton, CrmDatePicker, CrmFormField, CrmInput, CrmModal, CrmSelect, CrmTextarea } from '@/pages/Company/design';
 import { cn } from '@/lib/utils';
 import type { ActiveSubscription, Account } from './types';
 
@@ -33,6 +33,12 @@ export function ContactForm({ accountId, onSaved, footer }: { accountId: number;
     });
   };
 
+  const save = (
+    <CrmButton tone="primary" type="submit" loading={processing} disabled={! data.summary.trim()}>
+      Save to history
+    </CrmButton>
+  );
+
   return (
     <form onSubmit={submit} className="space-y-3">
       <div role="radiogroup" aria-label="How you were in touch" className="flex flex-wrap gap-1.5">
@@ -57,11 +63,11 @@ export function ContactForm({ accountId, onSaved, footer }: { accountId: number;
         <CrmTextarea value={data.summary} onChange={(e) => setData('summary', e.target.value)} rows={3} invalid={Boolean(errors.summary)} placeholder="Asked about adding a second branch in March…" />
       </CrmFormField>
       {errors.type && <p className="text-[12px] text-ovs-crm-danger-text">{errors.type}</p>}
-      <div className={cn('flex', footer ? 'justify-end' : 'justify-start')}>
-        <CrmButton tone="primary" type="submit" loading={processing} disabled={! data.summary.trim()}>
-          Save to history
-        </CrmButton>
-      </div>
+      {footer ? (
+        <CrmActionBar inPopup>{save}</CrmActionBar>
+      ) : (
+        <div className="flex justify-start">{save}</div>
+      )}
     </form>
   );
 }

@@ -27,7 +27,7 @@ class CompanyEmployeeFactory extends Factory
             'employment_status' => EmploymentStatus::Active,
             'joining_date' => fake()->date(),
             'profile_photo' => null,
-            'timezone' => fake()->timezone(),
+            'timezone' => 'Asia/Kolkata',
             'language' => fake()->languageCode(),
             'notes' => fake()->paragraph(),
         ];

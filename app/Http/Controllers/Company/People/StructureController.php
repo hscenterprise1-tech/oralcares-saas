@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Company\People;
 use App\DepartmentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\CompanyDepartment;
+use App\Models\CompanyEmployee;
 use App\Models\CompanyTeam;
 use App\TeamStatus;
 use Illuminate\Http\Request;
@@ -67,6 +68,10 @@ class StructureController extends Controller
 
         return Inertia::render('Company/People/StructureWorkspace', [
             'departments' => $departments,
+            /* Who is filed under no team: the reason "people placed" falls short of the staff list. */
+            'unplaced' => CompanyEmployee::query()->whereNull('team_id')->with('user:id,name')->orderBy('id')->get()
+                ->map(fn (CompanyEmployee $employee) => ['id' => $employee->id, 'name' => $employee->user?->name ?? $employee->employee_code])
+                ->values(),
             'can' => [
                 'manageDepartments' => Gate::allows('create', CompanyDepartment::class),
                 'manageTeams' => Gate::allows('create', CompanyTeam::class),

@@ -12,6 +12,7 @@ import {
   CrmAvatar,
   CrmBadge,
   CrmModal,
+  CrmStatusPill,
   CrmPagination,
   CrmEmpty,
   CrmItem,
@@ -263,7 +264,7 @@ const CHAT_GROUND: React.CSSProperties = {
   backgroundSize: '18px 18px',
 };
 
-const PANE = 'min-h-0 flex-col rounded-[26px] bg-white shadow-ovs-crmPanel';
+const PANE = 'min-h-0 flex-col rounded-[20px] bg-white shadow-ovs-crmPanel';
 
 export default function ConversationsWorkspace({
   conversations,
@@ -285,6 +286,7 @@ export default function ConversationsWorkspace({
   const [showCreateLeadModal, setShowCreateLeadModal] = useState(false);
   const [showLinkLeadModal, setShowLinkLeadModal] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   const [notes, setNotes] = useState<ConversationNote[]>([]);
   const noteForm = useForm({ body: '' });
 
@@ -555,8 +557,8 @@ export default function ConversationsWorkspace({
         actions={
           <ul className="flex flex-wrap gap-1 sm:gap-2" aria-label="Inbox at a glance">
             {figures.map((figure) => (
-              <li key={figure.label} className="flex items-center gap-1.5 rounded-full bg-white py-1 pl-1 pr-2.5 shadow-ovs-crmPanel sm:gap-2 sm:py-1.5 sm:pl-1.5 sm:pr-3.5">
-                <CrmTile icon={figure.icon} hue={figure.hue} size="sm" className="!h-7 !w-7 !rounded-full sm:!h-9 sm:!w-9" />
+              <li key={figure.label} className="flex items-center gap-1 rounded-full bg-white py-1 pl-1 pr-2 shadow-ovs-crmPanel sm:gap-2 sm:py-1.5 sm:pl-1.5 sm:pr-3.5">
+                <CrmTile icon={figure.icon} hue={figure.hue} size="sm" className="!h-6 !w-6 !rounded-full sm:!h-9 sm:!w-9" />
                 <span className="text-[19px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary sm:text-[22px]">{figure.value}</span>
                 <span className="text-[12px] text-ovs-crm-text-secondary">{figure.label}</span>
               </li>
@@ -567,8 +569,8 @@ export default function ConversationsWorkspace({
 
       <div
         className={cn(
-          'grid min-h-[520px] grid-cols-1 gap-3.5 [grid-template-rows:minmax(0,1fr)] md:grid-cols-[272px_minmax(0,1fr)] lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[330px_minmax(0,1fr)_300px]',
-          chatOpen ? 'h-[calc(100dvh-142px)] md:h-[calc(100dvh-248px)]' : 'h-[calc(100dvh-278px)] md:h-[calc(100dvh-248px)]'
+          'grid min-h-[520px] grid-cols-1 gap-3.5 [grid-template-rows:minmax(0,1fr)] md:grid-cols-[272px_minmax(0,1fr)] lg:grid-cols-[320px_minmax(0,1fr)]',
+          chatOpen ? 'h-[calc(100dvh-142px)] md:h-[calc(100dvh-196px)]' : 'h-[calc(100dvh-250px)] md:h-[calc(100dvh-196px)]'
         )}
       >
         {/* ═══ Threads ══════════════════════════════════════════════════ */}
@@ -586,7 +588,7 @@ export default function ConversationsWorkspace({
               />
             </label>
 
-            <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Show">
+            <div className="flex flex-wrap justify-between gap-1" role="group" aria-label="Show">
               {tabs.map((tab) => {
                 const on = activeFilter === tab.key;
 
@@ -597,14 +599,12 @@ export default function ConversationsWorkspace({
                     aria-pressed={on}
                     onClick={() => handleFilterChange(tab.key)}
                     className={cn(
-                      'flex min-w-0 flex-col items-center justify-center rounded-[18px] px-1 py-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30',
-                      on ? 'crm-hero' : 'crm-soft hover:shadow-ovs-crmCard'
+                      'flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[11.5px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30',
+                      on ? 'bg-ovs-crm-ink text-white' : 'crm-soft text-ovs-crm-text-secondary'
                     )}
                   >
-                    <span className="text-[22px] font-light leading-[24px] tracking-[-0.04em] tabular-nums">{tab.count}</span>
-                    <span className={cn('mt-0.5 max-w-full text-center text-[10.5px] font-semibold leading-[13px]', ! on && 'text-ovs-crm-text-secondary')}>
-                      {tab.label}
-                    </span>
+                    {tab.label}
+                    <span className="tabular-nums">{tab.count}</span>
                   </button>
                 );
               })}
@@ -655,13 +655,14 @@ export default function ConversationsWorkspace({
               />
             </div>
           ) : (
-            <ul className="rail-scroll min-h-0 flex-1 space-y-2 overflow-y-auto px-3.5 pb-3.5 pt-0.5">
+            <ul className="rail-scroll min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
               {conversations.data.map((conversation) => {
                 const active = activeConversation?.id === conversation.id;
                 const name = conversation.contact?.name || conversation.phone;
                 const mine = conversation.assigned_user_id === currentUserId;
                 const blocked = conversation.contact ? COMPLIANCE_BLOCKED_STATUSES.includes(conversation.contact.marketing_status) : false;
-                const hue = blocked ? '#E5484D' : mine ? '#8B5CF6' : conversation.assigned_user ? '#2F6BE4' : '#E8912D';
+                const unread = conversation.unread_count > 0;
+                const owner = mine ? 'Yours' : conversation.assigned_user ? conversation.assigned_user.name : 'Unclaimed';
 
                 return (
                   <li key={conversation.id}>
@@ -670,49 +671,30 @@ export default function ConversationsWorkspace({
                       onClick={() => handleSelectConversation(conversation.id)}
                       aria-current={active ? 'true' : undefined}
                       className={cn(
-                        'flex w-full items-start gap-3 rounded-[20px] p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30',
-                        active ? 'crm-hero' : 'hover:shadow-ovs-crmCard'
+                        'flex w-full items-center gap-2.5 rounded-[14px] px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30',
+                        ! active && 'hover:bg-ovs-crm-surface-inset'
                       )}
-                      style={active ? undefined : washStyle(hue, conversation.unread_count > 0 ? 18 : 10)}
+                      style={active ? washStyle('#8B5CF6', 18) : undefined}
                     >
-                      <CrmAvatar name={name} size="lg" ring />
+                      <CrmAvatar name={name} />
 
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-2">
-                          <span className="min-w-0 truncate text-[14px] font-semibold leading-[19px]">{name}</span>
-                          <span className={cn('shrink-0 text-[11px] tabular-nums', ! active && 'text-ovs-crm-text-secondary')}>
-                            {threadTime(conversation.last_message_at)}
-                          </span>
+                          <span className={cn('min-w-0 truncate text-[13.5px] leading-[18px] text-ovs-crm-text-primary', unread ? 'font-bold' : 'font-semibold')}>{name}</span>
+                          <span className="shrink-0 text-[11px] tabular-nums text-ovs-crm-text-secondary">{threadTime(conversation.last_message_at)}</span>
                         </span>
-                        <span className={cn('block truncate text-[12px] leading-[17px]', ! active && 'text-ovs-crm-text-secondary')}>
-                          {mine ? 'Yours' : conversation.assigned_user ? conversation.assigned_user.name : 'Unclaimed'}
-                          {conversation.whatsapp_account ? ` · ${conversation.whatsapp_account.display_name}` : ''}
-                        </span>
-
-                        {(conversation.campaign_context || conversation.crm_lead || blocked || conversation.unread_count > 0) && (
-                          <span className="mt-1.5 flex flex-wrap items-center gap-1.5 [text-shadow:none]">
-                            {conversation.unread_count > 0 && (
-                              <span className="rounded-full bg-ovs-crm-ink px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white">
-                                {conversation.unread_count} new
-                              </span>
-                            )}
-                            {conversation.campaign_context && (
-                              <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#5B3FBF]">
-                                <Megaphone className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                <span className="truncate">{conversation.campaign_context.name}</span>
-                              </span>
-                            )}
-                            {conversation.crm_lead && (
-                              <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0F6A44]">Already a lead</span>
-                            )}
-                            {blocked && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#A8221B]">
-                                <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                                Blocked
-                              </span>
-                            )}
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="min-w-0 truncate text-[12px] leading-[17px] text-ovs-crm-text-secondary">
+                            {blocked ? 'Blocked · ' : ''}
+                            {owner}
+                            {conversation.campaign_context ? ` · ${conversation.campaign_context.name}` : conversation.crm_lead ? ' · Lead' : ''}
                           </span>
-                        )}
+                          {unread && (
+                            <span className="shrink-0 rounded-full bg-ovs-crm-ink px-1.5 text-[11px] font-semibold leading-[17px] tabular-nums text-white">
+                              {conversation.unread_count}
+                            </span>
+                          )}
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -742,7 +724,7 @@ export default function ConversationsWorkspace({
         {activeConversation ? (
           <section aria-label={`Conversation with ${activeName}`} className={cn(PANE, 'crm-rise', chatOpen ? 'flex' : 'hidden md:flex')}>
             {/* Who, and who owns them */}
-            <div className="crm-record-head shrink-0 rounded-t-[26px] p-3.5 sm:p-4">
+            <div className="crm-record-head shrink-0 rounded-t-[20px] p-3">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -752,16 +734,23 @@ export default function ConversationsWorkspace({
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <CrmAvatar name={activeName} size="lg" ring />
-                <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-[17px] font-semibold leading-[22px] tracking-[-0.02em] text-ovs-crm-text-primary">
-                    {activeName}
-                  </h2>
-                  <p className="truncate text-[12px] tabular-nums text-ovs-crm-text-secondary">
-                    {activeConversation.phone}
-                    {contact?.organization && contact.organization.trim().toLowerCase() !== (contact.name ?? '').trim().toLowerCase() ? ` · ${contact.organization}` : ''}
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowProfile(true)}
+                  aria-haspopup="dialog"
+                  title="See who this is"
+                  className="-m-1 flex min-w-0 flex-1 items-center gap-3 rounded-[16px] p-1 text-left transition hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30"
+                >
+                  <CrmAvatar name={activeName} size="lg" ring />
+                  <span className="min-w-0 flex-1">
+                    <h2 className="truncate text-[16px] font-semibold leading-[21px] tracking-[-0.02em] text-ovs-crm-text-primary">{activeName}</h2>
+                    <span className="block truncate text-[12px] tabular-nums text-ovs-crm-text-secondary">
+                      {activeConversation.phone}
+                      {contact?.organization && contact.organization.trim().toLowerCase() !== (contact.name ?? '').trim().toLowerCase() ? ` · ${contact.organization}` : ''}
+                      {' · View profile'}
+                    </span>
+                  </span>
+                </button>
                 {activeLead ? (
                   <CrmButton size="sm" tone="primary" icon={ExternalLink} aria-label="Open lead" className="!h-9 !min-w-9" href={`/company/crm/leads/${activeLead.id}`}>
                     <span className="hidden sm:inline">Open lead</span>
@@ -774,7 +763,7 @@ export default function ConversationsWorkspace({
               </div>
 
               {/* One line on a phone, swiped sideways, so the messages keep their room. */}
-              <div className="rail-scroll mt-3 flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
+              <div className="rail-scroll mt-2 flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
                 {isMasterAdmin ? (
                   <CrmSelect
                     aria-label="Assign this conversation"
@@ -1051,36 +1040,24 @@ export default function ConversationsWorkspace({
           </section>
         )}
 
-        {/*
-          * Who this is, beside the thread, so a reply is written knowing whether
-          * they are a lead, which campaign reached them and who owns the thread.
-          * Hidden below xl, where the thread needs the width.
-          */}
+      </div>
+
+      <CrmModal open={showProfile && Boolean(activeConversation)} onClose={() => setShowProfile(false)} title="Contact">
         {activeConversation && (
-          <aside className="rail-scroll hidden min-h-0 flex-col gap-3 overflow-y-auto xl:flex" aria-label="About this contact">
-            <div className="crm-hero crm-rise flex shrink-0 flex-col items-center rounded-[26px] p-5 text-center">
+          <div className="space-y-2">
+            <div className="flex items-center gap-3 pb-1">
               <CrmAvatar name={activeName} size="xl" ring />
-              <h3 className="mt-3 break-words text-[20px] font-light leading-[26px] tracking-[-0.03em] [text-shadow:0_1px_10px_rgba(25,12,60,.35)]">
-                {contact?.name || 'Unknown contact'}
-              </h3>
-              <p className="text-[12.5px] tabular-nums [text-shadow:0_1px_8px_rgba(25,12,60,.35)]">{activeConversation.phone}</p>
+              <div className="min-w-0 flex-1">
+                <p className="break-words text-[18px] font-semibold leading-[23px] text-ovs-crm-text-primary">{contact?.name || 'Unknown contact'}</p>
+                <p className="text-[13px] tabular-nums text-ovs-crm-text-secondary">{activeConversation.phone}</p>
+              </div>
               {contact && (
-                <span
-                  className={cn(
-                    'mt-3 rounded-full bg-white px-3 py-1 text-[11.5px] font-semibold',
-                    contact.marketing_status === 'active' ? 'text-[#0F6A44]' : 'text-[#A8221B]'
-                  )}
-                >
-                  {contact.marketing_status === 'active'
-                    ? 'Can be messaged'
-                    : contact.marketing_status === 'opted_out'
-                      ? 'Opted out'
-                      : 'Suppressed'}
-                </span>
+                <CrmStatusPill tone={contact.marketing_status === 'active' ? 'good' : 'bad'}>
+                  {contact.marketing_status === 'active' ? 'Can be messaged' : contact.marketing_status === 'opted_out' ? 'Opted out' : 'Suppressed'}
+                </CrmStatusPill>
               )}
             </div>
 
-            <div className="shrink-0 space-y-2 rounded-[26px] bg-white p-3 shadow-ovs-crmPanel">
               {activeLead ? (
                 <CrmItem
                   compact
@@ -1132,10 +1109,9 @@ export default function ConversationsWorkspace({
                   Open the contact
                 </CrmButton>
               )}
-            </div>
-          </aside>
+          </div>
         )}
-      </div>
+      </CrmModal>
 
       {/* ═══ Create a lead ══════════════════════════════════════════════ */}
       <CrmModal

@@ -58,6 +58,7 @@ interface AttendanceRow {
   worked_minutes: number | null;
   timezone: string;
   source: string;
+  is_late: boolean;
   source_label: string;
   is_open: boolean;
 }
@@ -122,6 +123,13 @@ export default function AttendanceOverview({ summary, records, filters, me, can 
         eyebrow="People"
         title="Attendance"
         description={[summary.label, summary.holiday].filter(Boolean).join(' · ')}
+        actions={
+          can.manage ? (
+            <CrmButton icon={CalendarDays} href="/company/people/working-calendar">
+              Holidays &amp; weekly off
+            </CrmButton>
+          ) : undefined
+        }
         stats={
           <>
             <CrmPageStat icon={Users} value={summary.headcount} caption="People" />
@@ -251,6 +259,7 @@ export default function AttendanceOverview({ summary, records, filters, me, can 
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-[13.5px] font-medium text-ovs-crm-text-primary">{row.employee_name}</span>
                     <CrmStatusPill tone={STATUS_TONE[row.status] ?? 'neutral'}>{row.status_label}</CrmStatusPill>
+                    {row.is_late && <CrmStatusPill tone="warn">Late</CrmStatusPill>}
                     {row.is_open && <CrmStatusPill tone="good">In now</CrmStatusPill>}
                   </span>
                   <span className="mt-0.5 block text-[11.5px] text-ovs-crm-text-muted">

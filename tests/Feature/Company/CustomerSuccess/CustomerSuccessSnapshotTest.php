@@ -333,3 +333,16 @@ it('counts recurring revenue only from a running subscription, never an expired 
     expect($this->service->computeForOrganization($lapsed)['mrr'])->toBeNull()
         ->and($this->service->computeForOrganization($running)['mrr'])->toBe(25000.0);
 });
+
+it('counts a trial down to its trial end date, not to the end of its grace period', function () {
+    $organization = Organization::factory()->customer()->create();
+    $trial = CompanySubscription::factory()->create([
+        'organization_id' => $organization->id,
+        'status' => SubscriptionStatus::Active,
+        'trial_ends_at' => now()->addDays(2),
+        'ends_at' => now()->addDays(9),
+    ]);
+
+    expect($this->service->refresh($organization)->days_to_expiry)->toBe(2)
+        ->and(app(AccountLifecycleService::class)->subscriptionRow($trial->fresh())['days_to_expiry'])->toBe(2);
+});

@@ -8,6 +8,7 @@ use App\Models\CommercialInvoice;
 use App\Models\CommercialPayment;
 use App\Models\CompanyExpense;
 use App\Models\CompanyQuotation;
+use App\Models\CompanyVendor;
 use App\PaymentMethod;
 use App\Services\CommercialLedgerService;
 use App\Services\CompanyDocumentService;
@@ -15,6 +16,7 @@ use App\Services\Finance\CollectionsService;
 use App\Services\Finance\CommercialReversalService;
 use App\Services\Finance\ExpenseService;
 use App\Services\FinanceWorkspaceService;
+use App\Services\People\WorkplaceNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -232,9 +234,11 @@ class FinanceController extends Controller
         return Inertia::render(
             'Company/Finance/ExpensesWorkspace',
             $this->workspaceService->getExpensesPayload($filters) + [
+                'vendors' => CompanyVendor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
                 'can' => [
                     'manage' => Gate::allows('manage-expenses'),
                     'approve' => Gate::allows('approve-expenses'),
+                    'self_approve' => $this->expenses->maySelfApprove($request->user()),
                 ],
             ],
         );
@@ -253,6 +257,8 @@ class FinanceController extends Controller
             'amount' => 'required|numeric|min:0.01',
             'expense_date' => 'required|date',
             'notes' => 'nullable|string',
+            'vendor_id' => 'nullable|exists:company_vendors,id',
+            'tax_amount' => 'nullable|numeric|min:0|lte:amount',
         ]);
 
         $expense = $this->expenses->submit($validated, $request->user());
@@ -283,6 +289,15 @@ class FinanceController extends Controller
             $this->expenses->transition($expense, $target, $request->user(), $validated);
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['status' => $e->getMessage()]);
+        }
+
+        if ((int) $expense->submitted_by !== (int) $request->user()->id) {
+            app(WorkplaceNotifier::class)->send(
+                $expense->submitter,
+                'Your expense claim is '.strtolower($target->label()),
+                "{$expense->expense_number}: {$expense->description}.",
+                route('company.me.index'),
+            );
         }
 
         return back()->with('success', "Expense {$expense->expense_number} is now {$target->label()}.");

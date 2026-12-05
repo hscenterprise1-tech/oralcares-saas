@@ -9,6 +9,7 @@ import {
 } from '@/pages/Company/design/CrmSelectPrimitives';
 import { MarketingShell } from '../components/MarketingShell';
 import {
+  CrmActionBar,
   CrmPageHead,
   CrmCard,
   CrmSection,
@@ -233,27 +234,28 @@ export default function AudienceBuilder({
           {/* ── Left: identity + targeting rules ────────────────────────── */}
           <div className="space-y-4 lg:col-span-8">
             <CrmSection step={0} icon={Target} hue="#2F6BE4" title="Segment name" description="A segment is a saved list of contacts, e.g. “All dentists in Gujarat”">
+              <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
               <CrmInput
                 value={form.data.name}
                 onChange={(e) => form.setData('name', e.target.value)}
                 placeholder="e.g. Gujarat Untouched Clinics"
                 required
-                className="mb-3"
               />
-              {form.errors.name && <p className="mb-3 text-[11.5px] text-ovs-semantic-danger">{form.errors.name}</p>}
 
               <CrmTextarea
                 value={form.data.description}
                 onChange={(e) => form.setData('description', e.target.value)}
                 placeholder="Optional — what this Segment is for"
-                rows={2}
+                rows={1}
               />
+              </div>
+              {form.errors.name && <p className="mt-2 text-[11.5px] text-ovs-semantic-danger">{form.errors.name}</p>}
             </CrmSection>
 
             <CrmSection step={1} icon={SlidersHorizontal} hue="#7C6FE0" title="Targeting rules" description="Every rule you set has to be true">
 
               <Group icon={MapPin} label="Location" hue="#C2478C">
-                <div className="space-y-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <Select
                     value={rules.state || 'all'}
                     onValueChange={(v) => setRule({ state: v === 'all' ? undefined : v })}
@@ -457,20 +459,16 @@ export default function AudienceBuilder({
                 </div>
               )}
 
-              <div className="mt-4">
-                <CrmButton
-                  type="submit"
-                  tone="primary"
-                  icon={Save}
-                  disabled={form.processing || !form.data.name}
-                  className="w-full justify-center"
-                >
-                  {isEditing ? 'Save changes' : 'Create Segment'}
-                </CrmButton>
-              </div>
             </CrmCard>
           </div>
         </div>
+
+        <CrmActionBar note={form.data.name ? undefined : 'Give the segment a name to save it.'}>
+          <CrmButton href="/company/marketing/audiences">Cancel</CrmButton>
+          <CrmButton type="submit" tone="primary" icon={Save} disabled={form.processing || !form.data.name}>
+            {isEditing ? 'Save changes' : 'Create Segment'}
+          </CrmButton>
+        </CrmActionBar>
       </form>
     </MarketingShell>
   );

@@ -162,6 +162,45 @@ class MarketingSuppressionService
     }
 
     /**
+     * Put a status chosen on the contact form into the consent history, so who
+     * stopped (or allowed) messaging, and when, is never lost.
+     */
+    public function recordFormStatusChange(MarketingContact $contact, ?string $oldStatus, ?User $changedBy): void
+    {
+        $newStatus = $contact->marketing_status;
+
+        $organizationId = $contact->organization_id ?? $changedBy?->resolveOrganizationId();
+
+        /* The history is kept per company, so a record belonging to none has nowhere to go. */
+        if ($newStatus === ($oldStatus ?? 'active') || $organizationId === null) {
+            return;
+        }
+
+        $reason = match ($newStatus) {
+            'opted_out' => 'opted_out',
+            'suppressed' => 'manual_suppression',
+            default => 'manual_unsuppress',
+        };
+
+        $contact->update([
+            'suppression_reason' => $newStatus === 'active' ? null : $reason,
+            'suppression_source' => $newStatus === 'active' ? null : 'user_action',
+            'status_changed_at' => now(),
+        ]);
+
+        $this->logStatusChange(
+            contact: $contact,
+            oldStatus: $oldStatus,
+            newStatus: $newStatus,
+            reason: $reason,
+            source: 'user_action',
+            changedByUserId: $changedBy?->id,
+            notes: null,
+            organizationId: $organizationId
+        );
+    }
+
+    /**
      * Log a compliance status change entry to single audit log table.
      */
     protected function logStatusChange(
@@ -171,10 +210,11 @@ class MarketingSuppressionService
         string $reason,
         string $source,
         ?int $changedByUserId,
-        ?string $notes
+        ?string $notes,
+        ?int $organizationId = null
     ): MarketingContactSuppressionLog {
         return MarketingContactSuppressionLog::create([
-            'organization_id' => $contact->organization_id,
+            'organization_id' => $organizationId ?? $contact->organization_id,
             'contact_id' => $contact->id,
             'old_status' => $oldStatus,
             'new_status' => $newStatus,
@@ -192,14 +232,19 @@ class MarketingSuppressionService
     {
         $contacts = MarketingContact::query()->when($orgId, fn ($q) => $q->where('organization_id', $orgId));
 
+        /* Every suppressed contact falls in exactly one of the three, so the cards add up to the list. */
+        $suppressed = (clone $contacts)->where('marketing_status', 'suppressed');
+        $won = (clone $suppressed)->where('suppression_reason', 'lead_won')->count();
+        $badNumber = (clone $suppressed)->whereIn('suppression_reason', ['invalid_number', 'whatsapp_blocked'])->count();
+
         return [
             'total_contacts' => (clone $contacts)->count(),
             'active_contacts' => (clone $contacts)->where('marketing_status', 'active')->count(),
             'opted_out_contacts' => (clone $contacts)->where('marketing_status', 'opted_out')->count(),
             'suppressed_contacts' => (clone $contacts)->where('marketing_status', 'suppressed')->count(),
-            'lead_won_suppressions' => (clone $contacts)->where('suppression_reason', 'lead_won')->count(),
-            'manual_suppressions' => (clone $contacts)->where('suppression_reason', 'manual_suppression')->count(),
-            'invalid_blocked_contacts' => (clone $contacts)->whereIn('suppression_reason', ['invalid_number', 'whatsapp_blocked'])->count(),
+            'lead_won_suppressions' => $won,
+            'manual_suppressions' => (clone $suppressed)->count() - $won - $badNumber,
+            'invalid_blocked_contacts' => $badNumber,
         ];
     }
 }

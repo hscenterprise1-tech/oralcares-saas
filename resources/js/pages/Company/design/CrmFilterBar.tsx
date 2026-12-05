@@ -33,6 +33,8 @@ export interface CrmFilterDef {
   options: CrmFilterOption[];
   emptyValue?: string;
   advanced?: boolean;
+  /** List the unset option by its own label rather than the filter's — for a sort, whose default is a real choice. */
+  namedDefault?: boolean;
 }
 
 /**
@@ -161,7 +163,7 @@ function FilterSelect({
       <SelectContent>
         {filter.options.map((option) => (
           <SelectItem key={option.value} value={toSelectValue(option.value)}>
-            {option.value === emptyValue ? filter.label : option.label}
+            {option.value === emptyValue && !filter.namedDefault ? filter.label : option.label}
           </SelectItem>
         ))}
       </SelectContent>

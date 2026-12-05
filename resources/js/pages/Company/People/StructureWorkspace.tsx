@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Building2, Plus, Users } from 'lucide-react';
 import {
   CrmPageHead,
@@ -53,6 +53,7 @@ interface Department {
 
 interface Props {
   departments: Department[];
+  unplaced: Array<{ id: number; name: string }>;
   can: { manageDepartments: boolean; manageTeams: boolean };
 }
 
@@ -63,7 +64,7 @@ const STATUS_TONE: Record<string, CrmStatusTone> = {
 
 const label = (value: string) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : '—');
 
-export default function StructureWorkspace({ departments, can }: Props) {
+export default function StructureWorkspace({ departments, unplaced, can }: Props) {
   const [deptForm, setDeptForm] = useState<{
     open: boolean; id: number | null; name: string; code: string; description: string; status: string; sortOrder: string;
   }>({ open: false, id: null, name: '', code: '', description: '', status: 'active', sortOrder: '0' });
@@ -154,6 +155,17 @@ export default function StructureWorkspace({ departments, can }: Props) {
         }
       />
 
+      {unplaced.length > 0 && (
+        <CrmCard className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 text-[12.5px] text-ovs-crm-text-secondary">
+          <span className="font-semibold text-ovs-crm-text-primary">Not in any team:</span>
+          {unplaced.map((person) => (
+            <Link key={person.id} href={`/company/people/employees/${person.id}`} className="font-semibold underline underline-offset-2">
+              {person.name}
+            </Link>
+          ))}
+        </CrmCard>
+      )}
+
       {departments.length === 0 ? (
         <CrmDataState
           kind="empty"
@@ -162,14 +174,13 @@ export default function StructureWorkspace({ departments, can }: Props) {
           description="A department groups the teams people are assigned to."
         />
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {departments.map((department) => (
-            <CrmCard key={department.id} className="px-5 py-4">
+            <CrmCard key={department.id} className="flex flex-col px-4 py-3.5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-[14px] font-semibold text-ovs-crm-text-primary">{department.name}</h3>
-                    <span className="text-[11.5px] tabular-nums text-ovs-crm-text-muted">{department.code}</span>
                     <CrmStatusPill tone={STATUS_TONE[department.status] ?? 'neutral'}>
                       {label(department.status)}
                     </CrmStatusPill>
@@ -197,19 +208,18 @@ export default function StructureWorkspace({ departments, can }: Props) {
                 </div>
               </div>
 
-              <div className="mt-3 space-y-2 border-t border-ovs-crm-line pt-3">
+              <div className="mt-3 flex-1 space-y-2 border-t border-ovs-crm-line pt-3">
                 {department.teams.length === 0 ? (
                   <p className="text-[12.5px] text-ovs-crm-text-muted">No teams in this department yet.</p>
                 ) : (
                   department.teams.map((team) => (
                     <div
                       key={team.id}
-                      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[16px] crm-row px-4 py-2.5"
+                      className="flex items-center gap-x-3 rounded-[14px] crm-row px-3 py-2"
                     >
-                      <span className="min-w-[160px] flex-1">
+                      <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="text-[13px] font-medium text-ovs-crm-text-primary">{team.name}</span>
-                          <span className="text-[11px] tabular-nums text-ovs-crm-text-muted">{team.code}</span>
                           <CrmStatusPill tone={STATUS_TONE[team.status] ?? 'neutral'}>
                             {label(team.status)}
                           </CrmStatusPill>

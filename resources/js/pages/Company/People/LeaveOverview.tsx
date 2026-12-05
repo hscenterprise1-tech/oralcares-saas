@@ -303,9 +303,10 @@ export default function LeaveOverview({
             <CrmCardIcon icon={CalendarCheck} hue={HUE.violet} />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Three leave types sit side by side on a phone; four or more go two to a row. */}
+          <div className={myBalances.length === 3 ? 'grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-4' : 'grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4'}>
             {myBalances.map((balance) => (
-              <div key={balance.leave_type_id} className="rounded-[18px] bg-ovs-crm-surface-inset px-4 py-3">
+              <div key={balance.leave_type_id} className="min-w-0 rounded-[18px] bg-ovs-crm-surface-inset px-3 py-3 sm:px-4">
                 <span
                   className="block h-1.5 w-8 rounded-full"
                   style={{ background: balance.colour ?? HUE.violet }}

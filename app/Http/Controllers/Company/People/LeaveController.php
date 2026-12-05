@@ -9,6 +9,7 @@ use App\Models\CompanyLeaveRequest;
 use App\Models\CompanyLeaveType;
 use App\Services\People\LeaveBalanceService;
 use App\Services\People\LeaveRequestService;
+use App\Services\People\WorkplaceNotifier;
 use App\Support\PeopleScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -132,7 +133,7 @@ class LeaveController extends Controller
         abort_unless(PeopleScope::canView($request->user(), $employee, 'view-leave'), 403);
 
         try {
-            $this->requests->request(
+            $leave = $this->requests->request(
                 $employee,
                 CompanyLeaveType::findOrFail($validated['leave_type_id']),
                 Carbon::parse($validated['start_date']),
@@ -144,6 +145,8 @@ class LeaveController extends Controller
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['start_date' => $e->getMessage()]);
         }
+
+        app(WorkplaceNotifier::class)->leaveToDecide($leave, $request->user());
 
         return back()->with('success', 'Leave requested.');
     }
@@ -176,6 +179,13 @@ class LeaveController extends Controller
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['decision' => $e->getMessage()]);
         }
+
+        app(WorkplaceNotifier::class)->send(
+            $leave->employee->user,
+            "Your leave was {$validated['decision']}",
+            $leave->start_date->format('d M').' to '.$leave->end_date->format('d M').'.',
+            route('company.people.leave.index'),
+        );
 
         return back()->with('success', "Request {$validated['decision']}.");
     }

@@ -68,7 +68,7 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-700">Timezone</label>
                             <select x-model="preferences.timezone" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
-                                <option value="UTC">UTC</option>
+                                <option value="Asia/Kolkata">India (IST)</option>
                                 <option value="America/New_York">Eastern Time</option>
                                 <option value="America/Los_Angeles">Pacific Time</option>
                                 <option value="Asia/Kolkata">IST</option>
@@ -99,7 +99,7 @@
                     disabled_categories: [],
                     quiet_hours_start: '',
                     quiet_hours_end: '',
-                    timezone: 'UTC'
+                    timezone: 'Asia/Kolkata'
                 },
                 availableChannels: [
                     { id: 'email', name: 'Email', description: 'Receive an email for notifications.' },
@@ -124,7 +124,7 @@
                                     disabled_categories: data.disabled_categories || [],
                                     quiet_hours_start: data.quiet_hours_start ? data.quiet_hours_start.substring(0, 5) : '',
                                     quiet_hours_end: data.quiet_hours_end ? data.quiet_hours_end.substring(0, 5) : '',
-                                    timezone: data.timezone || 'UTC'
+                                    timezone: data.timezone || 'Asia/Kolkata'
                                 };
                             }
                         });

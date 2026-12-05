@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { router } from '@inertiajs/react';
-import { History, Plus, Wallet } from 'lucide-react';
+import { Link, router } from '@inertiajs/react';
+import { History, Plus, Wallet, X } from 'lucide-react';
 import {
   CrmPageHead,
   CrmPageStat,
@@ -83,6 +83,9 @@ export default function CompensationHistory({ employee, history, components, can
 
   const current = history.find((row) => row.is_current);
 
+  /* Closing throws the draft away, so a half-filled row never waits to block the next one. */
+  const close = () => setForm({ open: false, base: '', from: '', notes: '', lines: [] });
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     router.post(
@@ -95,7 +98,7 @@ export default function CompensationHistory({ employee, history, components, can
           .filter((line) => line.componentId && line.value !== '')
           .map((line) => ({ component_id: Number(line.componentId), value: Number(line.value) })),
       },
-      { preserveScroll: true, onSuccess: () => setForm({ open: false, base: '', from: '', notes: '', lines: [] }) },
+      { preserveScroll: true, onSuccess: close },
     );
   };
 
@@ -106,7 +109,7 @@ export default function CompensationHistory({ employee, history, components, can
         title={employee.name}
         back={{ href: `/company/people/employees/${employee.id}`, label: 'Employee' }}
         stats={
-          <>
+          history.length === 0 ? undefined : <>
             <CrmPageStat icon={Wallet} value={current ? money(current.base_salary) : '—'} caption="Base salary" />
             <CrmPageStat icon={History} value={history.length} caption="Arrangements on record" />
           </>
@@ -169,12 +172,12 @@ export default function CompensationHistory({ employee, history, components, can
 
       <CrmModal
         open={form.open}
-        onClose={() => setForm({ ...form, open: false })}
+        onClose={close}
         title="Record a compensation change"
         description="The arrangement in force is closed the day before this one starts. Nothing already calculated changes."
         footer={
           <>
-            <CrmButton onClick={() => setForm({ ...form, open: false })}>Cancel</CrmButton>
+            <CrmButton onClick={close}>Cancel</CrmButton>
             <CrmButton tone="primary" type="submit" form="compensation-form">
               Record
             </CrmButton>
@@ -199,22 +202,32 @@ export default function CompensationHistory({ employee, history, components, can
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <span className="text-[12px] font-medium text-ovs-crm-text-secondary">Components</span>
-              <CrmButton
-                size="sm"
-                icon={Plus}
-                onClick={() => setForm({ ...form, lines: [...form.lines, { componentId: '', value: '' }] })}
-              >
-                Add
-              </CrmButton>
+              {components.length > 0 && (
+                <CrmButton
+                  size="sm"
+                  icon={Plus}
+                  onClick={() => setForm({ ...form, lines: [...form.lines, { componentId: '', value: '' }] })}
+                >
+                  Add
+                </CrmButton>
+              )}
             </div>
 
-            {form.lines.length === 0 ? (
+            {components.length === 0 ? (
+              <p className="text-[11.5px] text-ovs-crm-text-muted">
+                No allowances or deductions are set up yet. Add them from{' '}
+                <Link href="/company/people/payroll" className="font-semibold text-ovs-crm-text-primary underline">
+                  Payroll → Salary components
+                </Link>
+                .
+              </p>
+            ) : form.lines.length === 0 ? (
               <p className="text-[11.5px] text-ovs-crm-text-muted">
                 Base salary alone is a complete arrangement. Add allowances or deductions only where the business has them.
               </p>
             ) : (
               form.lines.map((line, index) => (
-                <div key={index} className="grid grid-cols-[minmax(0,1fr)_120px] gap-2">
+                <div key={index} className="grid grid-cols-[minmax(0,1fr)_110px_auto] items-center gap-2">
                   <CrmSelect
                     required
                     value={line.componentId}
@@ -247,6 +260,15 @@ export default function CompensationHistory({ employee, history, components, can
                       })
                     }
                   />
+
+                  <button
+                    type="button"
+                    aria-label="Remove this component"
+                    onClick={() => setForm({ ...form, lines: form.lines.filter((_, i) => i !== index) })}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ovs-crm-text-muted hover:bg-ovs-crm-surface-sunken hover:text-ovs-crm-danger"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
                 </div>
               ))
             )}

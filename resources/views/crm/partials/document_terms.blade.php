@@ -24,7 +24,7 @@
         @foreach($terms as $label => $value)
             <tr>
                 <td class="tl">{{ $label }}</td>
-                <td>{!! Fmt::lines($value) !!}</td>
+                <td>{!! Fmt::points($value) !!}</td>
             </tr>
         @endforeach
     </table>

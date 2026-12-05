@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Company\People;
 
 use App\Http\Controllers\Controller;
 use App\Models\CompanyPayroll;
+use App\Models\CompensationComponent;
 use App\Models\PayrollEntry;
 use App\Models\PayrollPeriod;
 use App\PayrollPeriodStatus;
+use App\Services\CompanyDocumentService;
 use App\Services\People\PayrollService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -43,6 +45,19 @@ class PayrollController extends Controller
 
         return Inertia::render('Company/People/PayrollWorkspace', [
             'periods' => $periods,
+            'components' => CompensationComponent::query()
+                ->orderByDesc('is_active')
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get()
+                ->map(fn (CompensationComponent $component) => [
+                    'id' => $component->id,
+                    'name' => $component->name,
+                    'type' => $component->type->value,
+                    'calculation_type' => $component->calculation_type->value,
+                    'is_active' => $component->is_active,
+                ])
+                ->values(),
             'can' => [
                 'manage' => Gate::allows('manage-payroll'),
                 'approve' => Gate::allows('approve-payroll'),
@@ -127,6 +142,14 @@ class PayrollController extends Controller
             'earnings' => $this->lines($entry, 'earning'),
             'deductions' => $this->lines($entry, 'deduction'),
         ]);
+    }
+
+    public function payslipPdf(PayrollPeriod $period, PayrollEntry $entry, CompanyDocumentService $documents)
+    {
+        Gate::authorize('view-payroll');
+        abort_unless((int) $entry->period_id === (int) $period->id, 404);
+
+        return $documents->payslipPdf($entry);
     }
 
     public function store(Request $request)

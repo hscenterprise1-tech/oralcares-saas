@@ -24,7 +24,7 @@ class PasswordSetupMailable extends Mailable implements ShouldBeEncrypted, Shoul
     /**
      * Create a new message instance.
      */
-    public function __construct(User $user)
+    public function __construct(User $user, ?string $setupUrl = null)
     {
         $this->user = $user;
 
@@ -34,8 +34,10 @@ class PasswordSetupMailable extends Mailable implements ShouldBeEncrypted, Shoul
          * which anyone could rebuild from the user's id and email. Its 48-hour
          * signature was never checked, so it also never expired.
          */
-        $token = app(ClinicPasswordTokenService::class)->issue($user, ClinicPasswordTokenPurpose::Setup);
-        $this->setupUrl = route('clinic.password.setup', ['token' => $token]);
+        // A caller sending the same link another way passes it in, so one does not retire the other.
+        $this->setupUrl = $setupUrl ?? route('clinic.password.setup', [
+            'token' => app(ClinicPasswordTokenService::class)->issue($user, ClinicPasswordTokenPurpose::Setup),
+        ]);
 
         // The setup link is a bearer credential: encrypted in the queue
         // payload (and in `failed_jobs`), sent ahead of routine work.

@@ -139,6 +139,6 @@ class DayClosing
     {
         $start = CarbonImmutable::parse($date, ClinicClock::timezone())->startOfDay();
 
-        return [$start->utc(), $start->addDay()->utc()];
+        return [$start->setTimezone(config('app.timezone')), $start->addDay()->setTimezone(config('app.timezone'))];
     }
 }
