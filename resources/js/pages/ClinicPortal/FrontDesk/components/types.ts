@@ -21,6 +21,8 @@ export interface QueueRow {
   case: string | null;
   visit: { specialty_key: string | null; specialty: string | null; type_key: string | null; type: string | null; reason: string | null } | null;
   doctor: { id: number; name: string } | null;
+  /** Null when the clinic sets no floor: nothing is shown. */
+  floor?: string | null;
   /** Clinic wall-clock, `Y-m-d\TH:i:s`, no zone. */
   checked_in_at: string | null;
   called_at: string | null;
@@ -79,6 +81,7 @@ export interface DoctorRow {
   shift: string;
   shift_label: string;
   room: string | null;
+  floor?: string | null;
   waiting: number;
   with_patient: boolean;
   done: number;

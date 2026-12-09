@@ -117,7 +117,7 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
         size="md"
         icon={UserPlus}
         onClick={() => intake.open('new')}
-        className="!h-10 rounded-full px-5 text-[13.5px] font-semibold bg-[#1769AA] text-white shadow-[0_2px_6px_rgba(23,105,170,0.25)] hover:bg-[#135A93]"
+        className="!h-10 rounded-full px-5 text-[13.5px] font-semibold bg-[#4F46E5] text-white shadow-[0_2px_6px_rgba(23,105,170,0.25)] hover:bg-[#4338CA]"
       >
         New Patient
       </Button>
@@ -127,7 +127,7 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
         tone="primary"
         size="md"
         icon={UserPlus}
-        className="!h-10 rounded-full px-5 text-[13.5px] font-semibold bg-[#1769AA] text-white shadow-[0_2px_6px_rgba(23,105,170,0.25)] hover:bg-[#135A93]"
+        className="!h-10 rounded-full px-5 text-[13.5px] font-semibold bg-[#4F46E5] text-white shadow-[0_2px_6px_rgba(23,105,170,0.25)] hover:bg-[#4338CA]"
       >
         New Patient
       </ButtonLink>
@@ -210,14 +210,14 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
                 className={cn(
                   'inline-flex min-h-11 md:min-h-10 items-center gap-1.5 rounded-xl border px-3 text-[12.5px] font-semibold transition-all',
                   activeFilters > 0
-                    ? 'border-[#1769AA]/50 bg-[#E7F0FD] text-[#1769AA] shadow-xs font-bold'
-                    : 'border-[#D5DDE7] bg-white text-[#173B60] hover:border-[#1769AA]/50 hover:bg-[#F5F8FC]',
+                    ? 'border-[#4F46E5]/50 bg-[#E7F0FD] text-[#4F46E5] shadow-xs font-bold'
+                    : 'border-[#D5DDE7] bg-white text-[#1E1B4B] hover:border-[#4F46E5]/50 hover:bg-[#F5F8FC]',
                 )}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 <span>Filters</span>
                 {activeFilters > 0 && (
-                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#1769AA] px-1 text-[10.5px] font-bold text-white">
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#4F46E5] px-1 text-[10.5px] font-bold text-white">
                     {activeFilters}
                   </span>
                 )}
@@ -255,18 +255,18 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
               }}
               placeholder="Search by name, UHID or phone…"
               autoComplete="off"
-              className="h-10 w-full rounded-xl border border-[#D5DDE7] bg-[#F8FAFD] pl-10 pr-9 text-[13px] text-[#173B60] placeholder:text-[#8C9BAE] shadow-none transition-colors focus:border-[#1769AA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1769AA]/15"
+              className="h-10 w-full rounded-xl border border-[#D5DDE7] bg-[#F8FAFD] pl-10 pr-9 text-[13px] text-[#1E1B4B] placeholder:text-[#8C9BAE] shadow-none transition-colors focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/15"
             />
             {directory.loading ? (
               <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                <Loader2 className="h-4 w-4 animate-spin text-[#1769AA]" aria-hidden="true" />
+                <Loader2 className="h-4 w-4 animate-spin text-[#4F46E5]" aria-hidden="true" />
               </div>
             ) : directory.query !== '' ? (
               <button
                 type="button"
                 onClick={() => directory.search('')}
                 aria-label="Clear search"
-                className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-[#8C9BAE] hover:text-[#173B60]"
+                className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-[#8C9BAE] hover:text-[#1E1B4B]"
               >
                 <span className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-[#E8EEF5]">
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -288,8 +288,8 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
                 options={doctors.map((d) => ({ value: String(d.id), label: d.name }))}
                 onChange={(e) => directory.change({ practitioner_id: e.target.value })}
                 className={cn(
-                  '!h-10 rounded-xl border border-[#D5DDE7] bg-[#F8FAFD] text-[12.5px] text-[#173B60] transition-colors focus:border-[#1769AA] focus:bg-white',
-                  filters.practitioner_id && 'border-[#1769AA]/50 bg-[#E7F0FD] font-bold text-[#1769AA]',
+                  '!h-10 rounded-xl border border-[#D5DDE7] bg-[#F8FAFD] text-[12.5px] text-[#1E1B4B] transition-colors focus:border-[#4F46E5] focus:bg-white',
+                  filters.practitioner_id && 'border-[#4F46E5]/50 bg-[#E7F0FD] font-bold text-[#4F46E5]',
                 )}
               />
             </div>
@@ -308,8 +308,8 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
                 options={branches.map((b) => ({ value: String(b.id), label: b.name }))}
                 onChange={(e) => directory.change({ branch_id: e.target.value })}
                 className={cn(
-                  '!h-10 rounded-xl border border-[#D5DDE7] bg-[#F8FAFD] text-[12.5px] text-[#173B60] transition-colors focus:border-[#1769AA] focus:bg-white',
-                  filters.branch_id && 'border-[#1769AA]/50 bg-[#E7F0FD] font-bold text-[#1769AA]',
+                  '!h-10 rounded-xl border border-[#D5DDE7] bg-[#F8FAFD] text-[12.5px] text-[#1E1B4B] transition-colors focus:border-[#4F46E5] focus:bg-white',
+                  filters.branch_id && 'border-[#4F46E5]/50 bg-[#E7F0FD] font-bold text-[#4F46E5]',
                 )}
               />
             </div>
@@ -411,7 +411,7 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
             <button
               type="button"
               onClick={clearFilters}
-              className="ml-1 text-[12px] font-semibold text-[#1769AA] hover:underline"
+              className="ml-1 text-[12px] font-semibold text-[#4F46E5] hover:underline"
             >
               Reset all
             </button>
@@ -553,7 +553,7 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
             <h3 className="mb-2 text-[12px] font-bold uppercase tracking-wider text-[#64748B]">Date Ranges</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-[#E6EBF1] bg-[#F8FAFC] p-3 space-y-2">
-                <h4 className="text-[12.5px] font-semibold text-[#173B60]">Registration Date Range</h4>
+                <h4 className="text-[12.5px] font-semibold text-[#1E1B4B]">Registration Date Range</h4>
                 <div className="grid grid-cols-2 gap-2">
                   <Field label="From">
                     <Input
@@ -576,7 +576,7 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
               </div>
 
               <div className="rounded-xl border border-[#E6EBF1] bg-[#F8FAFC] p-3 space-y-2">
-                <h4 className="text-[12.5px] font-semibold text-[#173B60]">Last Visit Date Range</h4>
+                <h4 className="text-[12.5px] font-semibold text-[#1E1B4B]">Last Visit Date Range</h4>
                 <div className="grid grid-cols-2 gap-2">
                   <Field label="From">
                     <Input
@@ -611,22 +611,22 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
       >
         <header className="flex items-center justify-between border-b border-cx-line/80 bg-gradient-to-r from-[#F8FAFD] via-white to-[#F8FAFD] px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2.5">
-            <h2 id="patients-list-title" className="text-[14.5px] font-bold text-[#173B60]">
+            <h2 id="patients-list-title" className="text-[14.5px] font-bold text-[#1E1B4B]">
               Patients
             </h2>
-            <span className="inline-flex items-center rounded-full border border-blue-200/80 bg-blue-50/80 px-2.5 py-0.5 text-[11px] font-bold text-[#1769AA] shadow-2xs">
+            <span className="inline-flex items-center rounded-full border border-blue-200/80 bg-blue-50/80 px-2.5 py-0.5 text-[11px] font-bold text-[#4F46E5] shadow-2xs">
               {patients.data.length} {patients.data.length === 1 ? 'patient' : 'patients'}
               {patients.next_cursor || patients.prev_cursor ? ' on this page' : ''}
             </span>
           </div>
           <div className="flex items-center gap-2 text-[12px] font-medium text-[#5F6B7E]">
             <span className="hidden sm:inline">Sorted by:</span>
-            <span className="rounded-md border border-[#D5DDE7] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#173B60] shadow-2xs">
+            <span className="rounded-md border border-[#D5DDE7] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1E1B4B] shadow-2xs">
               Newest first
             </span>
           </div>
         </header>
-        {directory.loading && <span aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-0.5 bg-[#1769AA] motion-safe:animate-pulse" />}
+        {directory.loading && <span aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-0.5 bg-[#4F46E5] motion-safe:animate-pulse" />}
 
         <div aria-live="polite" aria-busy={directory.loading || undefined}>
           {directory.failed ? (
@@ -759,7 +759,7 @@ function Empty({
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#94A3B8] to-[#64748B] text-white shadow-[0_4px_10px_-6px_rgba(30,50,110,0.35)]">
           <SearchX className="h-5 w-5" strokeWidth={2} />
         </span>
-        <h3 className="mt-3 text-[14px] font-bold text-[#173B60]">
+        <h3 className="mt-3 text-[14px] font-bold text-[#1E1B4B]">
           {query ? `No patient matches “${query}”` : 'No patient matches these filters'}
         </h3>
         <p className="mt-1 max-w-[42ch] text-[12.5px] leading-relaxed text-[#5F6B7E]">
@@ -782,7 +782,7 @@ function Empty({
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#2CC6B4] to-[#0E9F87] text-white shadow-[0_4px_10px_-6px_rgba(14,159,135,0.4)]">
           <UsersRound className="h-5 w-5" strokeWidth={2} />
         </span>
-        <h3 className="mt-3 text-[14.5px] font-bold text-[#173B60]">
+        <h3 className="mt-3 text-[14.5px] font-bold text-[#1E1B4B]">
           Nobody has attended yet today
         </h3>
         <p className="mt-1 max-w-[40ch] text-[12.5px] leading-relaxed text-[#5F6B7E]">
@@ -805,7 +805,7 @@ function Empty({
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#9B7BF2] to-[#6B48DE] text-white shadow-[0_4px_10px_-6px_rgba(107,72,222,0.4)]">
           <UserRound className="h-5 w-5" strokeWidth={2} />
         </span>
-        <h3 className="mt-3 text-[14.5px] font-bold text-[#173B60]">
+        <h3 className="mt-3 text-[14.5px] font-bold text-[#1E1B4B]">
           No patients assigned to you yet
         </h3>
         <p className="mt-1 max-w-[40ch] text-[12.5px] leading-relaxed text-[#5F6B7E]">
@@ -827,7 +827,7 @@ function Empty({
       <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#4F9BF0] to-[#2B6FD8] text-white shadow-[0_4px_10px_-6px_rgba(43,111,216,0.4)]">
         <Users className="h-5 w-5" strokeWidth={2} />
       </span>
-      <h3 className="mt-3 text-[14.5px] font-bold text-[#173B60]">
+      <h3 className="mt-3 text-[14.5px] font-bold text-[#1E1B4B]">
         No patients registered yet
       </h3>
       <p className="mt-1 max-w-[40ch] text-[12.5px] leading-relaxed text-[#5F6B7E]">

@@ -17,7 +17,7 @@ interface VisitComplaintSectionProps {
 const OTHER = 'other';
 
 const PRIORITIES = [
-  { value: 'normal', label: 'Normal', color: 'border-[#DCE6F3] bg-slate-50/60 text-slate-700 hover:bg-slate-100/60' },
+  { value: 'normal', label: 'Normal', color: 'border-[#E2E4F6] bg-slate-50/60 text-slate-700 hover:bg-slate-100/60' },
   { value: 'urgent', label: 'Urgent', color: 'border-amber-200/90 bg-amber-50/60 text-amber-800 hover:bg-amber-100/60' },
   { value: 'emergency', label: 'Emergency', color: 'border-rose-200/90 bg-rose-50/60 text-rose-700 hover:bg-rose-100/60' },
 ];
@@ -104,10 +104,10 @@ export function VisitComplaintSection({
                     })
                   }
                   className={cn(
-                    'min-h-10 rounded-full border px-4 text-[13px] font-semibold motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/30',
+                    'min-h-10 rounded-full border px-4 text-[13px] font-semibold motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30',
                     active
                       ? 'border-[#0E9F87]/50 bg-cx-teal-bg text-cx-teal-ink'
-                      : 'border-[#DCE6F3] bg-white text-cx-text-2 hover:border-[#B9C6D8] hover:text-cx-nav-ink'
+                      : 'border-[#E2E4F6] bg-white text-cx-text-2 hover:border-[#B9C6D8] hover:text-cx-nav-ink'
                   )}
                 >
                   {spec.label}
@@ -136,7 +136,7 @@ export function VisitComplaintSection({
             'h-[50px] w-full rounded-xl border bg-white px-3.5 text-[13.5px] font-semibold text-cx-nav-ink transition-colors focus:bg-white focus:outline-none focus:ring-2',
             errors.visit_reason
               ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
-              : 'border-[#DCE6F3] hover:border-[#B9C6D8] focus:border-[#1769AA] focus:ring-[#1769AA]/20'
+              : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:ring-[#4F46E5]/20'
           )}
         >
           <option value="" disabled>
@@ -158,7 +158,7 @@ export function VisitComplaintSection({
               placeholder={isPhysio ? 'What brings the patient in (e.g. pain after a fall)' : 'What brings the patient in (e.g. pain on chewing)'}
               value={value.visit_reason}
               onChange={(e) => onChange({ visit_reason: e.target.value })}
-              className="h-[50px] w-full rounded-xl border border-[#DCE6F3] bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#1769AA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1769AA]/20 transition-colors"
+              className="h-[50px] w-full rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 transition-colors"
             />
           </div>
         )}
@@ -197,7 +197,7 @@ export function VisitComplaintSection({
                 'h-9.5 w-full rounded-xl border bg-white px-3 text-[13px] font-semibold text-cx-nav-ink transition-colors focus:bg-white focus:outline-none focus:ring-2',
                 errors.doctor_id
                   ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
-                  : 'border-[#DCE6F3] hover:border-[#B9C6D8] focus:border-[#1769AA] focus:ring-[#1769AA]/20'
+                  : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:ring-[#4F46E5]/20'
               )}
             >
               <option value="" disabled>

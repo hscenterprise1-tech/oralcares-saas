@@ -10,7 +10,9 @@ use App\Models\MrrSnapshot;
 use App\Models\PayrollPeriod;
 use App\PaymentMethod;
 use App\PayrollPeriodStatus;
+use App\Services\Finance\CollectionsService;
 use App\Services\Finance\MrrService;
+use App\Services\Finance\RevenueMetrics;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -89,7 +91,7 @@ class FinanceWorkspaceService
             'receivables' => $this->ageingPayload(),
             'lifetime' => [
                 'collected' => (float) CommercialPayment::sum(CommercialPayment::netExpression()),
-                'invoiced' => (float) CommercialInvoice::sum('final_amount'),
+                'invoiced' => (float) CommercialInvoice::query()->issued()->sum('final_amount'),
                 'expenses' => (float) CompanyExpense::committed()->sum('amount'),
             ],
             /*
@@ -201,6 +203,8 @@ class FinanceWorkspaceService
     protected function recentCollections(int $limit = 6): array
     {
         return CommercialPayment::query()
+            /* Money that came in: a voided payment and its cancelling row are not collections. */
+            ->inflows()
             /*
              * The clinic is read without its tenant scope. This is the company's
              * own book, across every customer, and the scope hid the name of
@@ -243,7 +247,7 @@ class FinanceWorkspaceService
     protected function invoicePositionPayload(): array
     {
         return [
-            'invoiced' => (float) CommercialInvoice::sum('final_amount'),
+            'invoiced' => (float) CommercialInvoice::query()->issued()->sum('final_amount'),
             'paid' => (float) CommercialInvoice::where('status', 'paid')->sum('final_amount'),
             'paid_count' => CommercialInvoice::where('status', 'paid')->count(),
             'open_count' => CommercialInvoice::whereNotIn('status', CommercialInvoice::NOT_RECEIVABLE)->count(),
@@ -300,8 +304,8 @@ class FinanceWorkspaceService
     /**
      * What customers owe, by how late it is.
      *
-     * Buckets are measured from `due_date` on invoices that are not paid.
-     * Invoices with no due date are counted separately rather than dropped —
+     * Every debt in {@see CollectionsService::outstanding()}, bucketed by its
+     * due date. One with no date is counted separately rather than dropped:
      * money that is owed with no date attached is still owed.
      *
      * @return array<string, mixed>
@@ -310,22 +314,20 @@ class FinanceWorkspaceService
     {
         $today = now()->startOfDay();
 
-        $open = CommercialInvoice::query()
-            ->whereNotIn('status', CommercialInvoice::NOT_RECEIVABLE)
-            ->get(['id', 'final_amount', 'due_date', 'status']);
+        $open = app(CollectionsService::class)->outstanding();
 
         $buckets = ['current' => 0.0, '1_30' => 0.0, '31_60' => 0.0, '61_90' => 0.0, 'over_90' => 0.0, 'undated' => 0.0];
 
-        foreach ($open as $invoice) {
-            $amount = (float) $invoice->final_amount;
+        foreach ($open as $debt) {
+            $amount = $debt['amount'];
 
-            if (! $invoice->due_date) {
+            if (! $debt['due_on']) {
                 $buckets['undated'] += $amount;
 
                 continue;
             }
 
-            $daysLate = (int) $today->diffInDays(Carbon::parse($invoice->due_date)->startOfDay(), false);
+            $daysLate = (int) $today->diffInDays(Carbon::parse($debt['due_on'])->startOfDay(), false);
 
             $bucket = match (true) {
                 $daysLate >= 0 => 'current',
@@ -419,7 +421,7 @@ class FinanceWorkspaceService
          */
         $invoices->getCollection()->each(function (CommercialInvoice $invoice) {
             $net = round((float) $invoice->payments->sum(fn ($p) => match ($p->payment_type) {
-                CommercialPayment::TYPE_REFUND => -(float) $p->amount,
+                CommercialPayment::TYPE_REFUND, CommercialPayment::TYPE_VOID => -(float) $p->amount,
                 CommercialPayment::TYPE_CREDIT_NOTE => 0.0,
                 default => (float) $p->amount,
             }), 2);
@@ -447,8 +449,10 @@ class FinanceWorkspaceService
             'invoices' => $invoices,
             'filters' => $filters,
             'kpi' => [
-                'total_invoiced' => (float) CommercialInvoice::sum('final_amount'),
-                'paid_amount' => (float) CommercialInvoice::where('status', 'paid')->sum('final_amount'),
+                'total_invoiced' => (float) CommercialInvoice::query()->issued()->sum('final_amount'),
+                /* Money actually received and still owed, the same figures Finance and Reports show. A part-paid invoice counts in both. */
+                'paid_amount' => app(RevenueMetrics::class)->collectedToDate(),
+                'outstanding_amount' => app(RevenueMetrics::class)->outstanding(),
                 'overdue_amount' => (float) CommercialInvoice::where('status', 'overdue')->sum('final_amount'),
                 'draft_count' => CommercialInvoice::where('status', 'draft')->count(),
             ],
@@ -466,6 +470,8 @@ class FinanceWorkspaceService
                 'clinic' => $this->unscopedName(),
                 'commercialInvoice:id,invoice_number',
                 'payment.lead' => $this->unscopedCompany(),
+                'reversal:id,reverses_id',
+                'reversed.payment.lead' => $this->unscopedCompany(),
             ])
             ->when($filters['search'] ?? null, fn (Builder $q, string $search) => $this->searchPayments($q, $search))
             ->when($filters['payment_method'] ?? null, fn (Builder $q, string $method) => $q->where('payment_method', $method))
@@ -475,9 +481,11 @@ class FinanceWorkspaceService
             ->withQueryString();
 
         $payments->getCollection()->each(function (CommercialPayment $payment) {
-            $payment->setAttribute('payer', $payment->clinic?->name ?? $payment->payment?->lead?->company_name);
+            $payment->setAttribute('payer', $payment->clinic?->name ?? ($payment->payment ?? $payment->reversed?->payment)?->lead?->company_name);
             $payment->setAttribute('method_label', $this->methodLabel((string) $payment->payment_method));
-            $payment->unsetRelation('payment');
+            $payment->setAttribute('is_voided', $payment->reversal !== null);
+            $payment->setAttribute('can_void', $payment->payment?->status === 'successful' && empty($payment->payment->metadata['gateway_payment_id']));
+            $payment->unsetRelation('payment')->unsetRelation('reversal')->unsetRelation('reversed');
         });
 
         return [

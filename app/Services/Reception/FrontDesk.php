@@ -464,6 +464,7 @@ class FrontDesk
                 'shift' => $entry['shift'],
                 'shift_label' => $entry['shift_label'],
                 'room' => $entry['room'],
+                'floor' => $entry['floor'],
                 'waiting' => (int) (($mine[QueueItemStatus::Waiting->value] ?? 0) + ($mine[QueueItemStatus::Called->value] ?? 0)),
                 'with_patient' => (int) ($mine[QueueItemStatus::InConsultation->value] ?? 0) > 0,
                 'done' => (int) ($mine[QueueItemStatus::Completed->value] ?? 0),
@@ -582,6 +583,8 @@ class FrontDesk
             'case' => $visit?->caseNumber ? CaseNumberFormatter::shortLabel($visit->caseNumber->sequence) : null,
             'visit' => $this->visitLabels->for($clinic, $visit),
             'doctor' => $item->doctor ? ['id' => $item->doctor->id, 'name' => $item->doctor->name] : null,
+            // Where the patient goes, when the clinic has set floors.
+            'floor' => $item->current_floor,
             'checked_in_at' => $item->checked_in_at?->format(QueueBoard::DATETIME),
             'called_at' => $item->called_at?->format(QueueBoard::DATETIME),
             'started_at' => $item->started_at?->format(QueueBoard::DATETIME),

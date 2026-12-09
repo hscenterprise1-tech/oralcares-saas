@@ -1,7 +1,5 @@
 <?php
 
-it('returns a successful response', function () {
-    $response = $this->get('/');
-
-    $response->assertStatus(200);
+it('sends the site root to the company sign-in', function () {
+    $this->get('/')->assertRedirect(route('company.login'));
 });

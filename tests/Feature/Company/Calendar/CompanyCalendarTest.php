@@ -367,3 +367,37 @@ it('keeps the same time the server recorded, with its own offset', function () {
     expect(substr($event['at'], 11, 5))->toBe('15:30')
         ->and($event['all_day'])->toBeFalse();
 });
+
+it('shows the day a trial loses access, only to people who may see trials', function () {
+    $reader = calendarUser(['view-tasks']);
+    $sales = calendarUser(['view-tasks', 'view-trials']);
+
+    $lead = Lead::factory()->create(['assigned_user_id' => $sales->id, 'company_name' => 'Grace Clinic']);
+    Trial::factory()->create([
+        'lead_id' => $lead->id,
+        'assigned_user_id' => $sales->id,
+        'status' => 'in_grace',
+        'end_date' => $this->now->copy()->subDay(),
+        'grace_ends_at' => $this->now->copy()->addDays(2),
+    ]);
+
+    expect(collect(calendarEvents($sales))->pluck('title')->all())->toContain('Trial access ends — Grace Clinic')
+        ->and(collect(calendarEvents($reader))->pluck('title')->all())->not->toContain('Trial access ends — Grace Clinic');
+});
+
+it('shows the day a customer\'s grace period ends, only to people who may see renewals', function () {
+    $reader = calendarUser(['view-tasks']);
+    $sales = calendarUser(['view-tasks', 'view-renewals']);
+
+    $customer = Organization::factory()->customer()->create(['assigned_user_id' => $sales->id, 'name' => 'Lapsing Dental']);
+    CompanySubscription::create([
+        'organization_id' => $customer->id,
+        'status' => SubscriptionStatus::Active,
+        'starts_at' => now()->subMonths(12),
+        'ends_at' => $this->now->copy()->subDays(5),
+        'grace_ends_at' => $this->now->copy()->addDays(2),
+    ]);
+
+    expect(collect(calendarEvents($sales))->pluck('title')->all())->toContain('Access ends — Lapsing Dental')
+        ->and(collect(calendarEvents($reader))->pluck('title')->all())->not->toContain('Access ends — Lapsing Dental');
+});

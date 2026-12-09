@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { cn } from '@/lib/utils';
+import { xsrfToken } from '@/lib/xsrf';
 import { CrmButton, CrmInput, CrmModal, CrmFormField, CrmTextarea, CrmEmpty, CrmTile } from '@/pages/Company/design';
 import { Pencil, Plus, Search, Trash2, Users, Zap } from 'lucide-react';
 
@@ -19,8 +20,6 @@ export function fillQuickReply(body: string, contactName: string | null | undefi
 
   return body.replace(/\{\{\s*name\s*\}\}/gi, first).replace(/\{\{\s*rep\s*\}\}/gi, (repName ?? '').split(/\s+/)[0] || 'the team');
 }
-
-const csrf = () => (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '';
 
 /**
  * Saved replies for the composer.
@@ -125,7 +124,7 @@ export function QuickReplies({
 
     void fetch(`/company/marketing/canned-replies/${reply.id}/used`, {
       method: 'POST',
-      headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() },
+      headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrfToken() },
     }).then(() => setReplies(null));
   };
 

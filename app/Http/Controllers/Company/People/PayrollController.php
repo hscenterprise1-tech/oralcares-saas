@@ -108,6 +108,8 @@ class PayrollController extends Controller
             'can' => [
                 'manage' => Gate::allows('manage-payroll'),
                 'approve' => Gate::allows('approve-payroll'),
+                /* Whoever prepared the run cannot approve it; paying is unaffected (see PayrollService::transition). */
+                'preparedByYou' => in_array($request->user()->id, array_filter([$period->created_by, $period->calculated_by, $period->submitted_by]), true),
             ],
         ]);
     }

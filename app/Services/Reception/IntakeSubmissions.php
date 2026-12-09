@@ -4,6 +4,7 @@ namespace App\Services\Reception;
 
 use App\Models\Clinic;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -29,11 +30,26 @@ use Throwable;
  * operation and the record it is for (`payment:12`), so a key reused on
  * another bill, by another user or in another clinic never replays this
  * result: in this clinic it is refused, elsewhere it is simply a new key.
+ *
+ * A claim left behind by a process that died. For money (`$atomic`) the
+ * work and the key's result commit in one transaction, so a claim with no
+ * result, whose owner has been silent for {@see self::STALE_AFTER_SECONDS},
+ * means nothing was committed under it. The same user's retry then takes
+ * the claim over, by a compare-and-swap on the claim's own timestamp (never a
+ * delete). Should the first process turn out to be alive after all, it must
+ * save its result under the timestamp it claimed with; that no longer
+ * matches, so its transaction is rolled back and only the retry's work
+ * stands. Other requests (registration, check-in) have no such guarantee,
+ * since their work and result are separate saves, and keep refusing a
+ * claim with no result: they are never repeated automatically.
  */
 class IntakeSubmissions
 {
     /** The `intake_submissions.action` column's width. */
     private const ACTION_LENGTH = 20;
+
+    /** How long a money claim may sit without a result before its owner is taken to be dead (beyond the lock wait and request time limits). */
+    public const STALE_AFTER_SECONDS = 300;
 
     /**
      * `$atomic` is for money: the work and the key's result are saved in one
@@ -52,23 +68,15 @@ class IntakeSubmissions
             return $handler();
         }
 
-        $row = $this->find($clinic, $key);
-        if ($row) {
-            return $this->replay($row, $user, $action);
+        $claim = $this->claim($clinic, $user, $key, $action, $atomic);
+        if (! isset($claim['id'])) {
+            return $this->replay($claim['row'], $user, $action);
         }
+        ['id' => $id, 'token' => $token] = $claim;
 
-        try {
-            $id = DB::table('intake_submissions')->insertGetId([
-                'clinic_id' => $clinic->id, 'user_id' => $user->id, 'idempotency_key' => $key, 'action' => $action,
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
-        } catch (UniqueConstraintViolationException) {
-            return $this->replay($this->find($clinic, $key), $user, $action);
-        }
-
-        $complete = function (JsonResponse $response) use ($id): void {
+        $complete = function (JsonResponse $response) use ($id, $token, $atomic): void {
             if ($response->getStatusCode() < 300) {
-                DB::table('intake_submissions')->where('id', $id)->update(['status' => $response->getStatusCode(), 'response' => $response->getContent(), 'updated_at' => now()]);
+                $this->save($id, $token, $response->getStatusCode(), $response->getContent(), $atomic);
             }
         };
 
@@ -81,13 +89,15 @@ class IntakeSubmissions
                     return $response;
                 })
                 : $handler();
+        } catch (IdempotencyClaimLost) {
+            return $this->replay($this->find($clinic, $key), $user, $action);
         } catch (Throwable $e) {
-            $this->release($id);
+            $this->release($id, $token);
             throw $e;
         }
 
         if ($response->getStatusCode() >= 300) {
-            $this->release($id);
+            $this->release($id, $token);
         } elseif (! $atomic) {
             $complete($response);
         }
@@ -112,27 +122,15 @@ class IntakeSubmissions
     {
         $this->assertAction($action);
 
-        $row = $this->find($clinic, $key);
-        if ($row) {
-            return $this->replayRedirect($row, $user, $action, $replayed);
+        $claim = $this->claim($clinic, $user, $key, $action, $atomic);
+        if (! isset($claim['id'])) {
+            return $this->replayRedirect($claim['row'], $user, $action, $replayed);
         }
+        ['id' => $id, 'token' => $token] = $claim;
 
-        try {
-            $id = DB::table('intake_submissions')->insertGetId([
-                'clinic_id' => $clinic->id, 'user_id' => $user->id, 'idempotency_key' => $key, 'action' => $action,
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
-        } catch (UniqueConstraintViolationException) {
-            return $this->replayRedirect($this->find($clinic, $key), $user, $action, $replayed);
-        }
-
-        $complete = function (RedirectResponse $response) use ($id, $succeeded): void {
+        $complete = function (RedirectResponse $response) use ($id, $token, $atomic, $succeeded): void {
             if ($succeeded()) {
-                DB::table('intake_submissions')->where('id', $id)->update([
-                    'status' => $response->getStatusCode(),
-                    'response' => json_encode(['redirect' => $response->getTargetUrl()]),
-                    'updated_at' => now(),
-                ]);
+                $this->save($id, $token, $response->getStatusCode(), json_encode(['redirect' => $response->getTargetUrl()]), $atomic);
             }
         };
 
@@ -145,13 +143,18 @@ class IntakeSubmissions
                     return $response;
                 })
                 : $handler();
+        } catch (IdempotencyClaimLost) {
+            // The rolled-back work may already have flashed its "saved" note; nothing was saved by this request.
+            session()->forget('success');
+
+            return $this->replayRedirect($this->find($clinic, $key), $user, $action, $replayed);
         } catch (Throwable $e) {
-            $this->release($id);
+            $this->release($id, $token);
             throw $e;
         }
 
         if (! $succeeded()) {
-            $this->release($id);
+            $this->release($id, $token);
         } elseif (! $atomic) {
             $complete($response);
         }
@@ -160,12 +163,88 @@ class IntakeSubmissions
     }
 
     /**
-     * Free a key whose work did not happen. A claim that already holds a
-     * result is kept: its work was saved, whatever failed after it.
+     * Claim the key. Either this request now holds the claim (`id`, and the
+     * `token` it must present to save a result), or it gets the existing
+     * claim's row (`row`, null if it has gone) to answer from.
+     *
+     * @return array{id: int, token: string}|array{row: ?object}
      */
-    private function release(int $id): void
+    private function claim(Clinic $clinic, User $user, string $key, string $action, bool $atomic): array
     {
-        DB::table('intake_submissions')->where('id', $id)->whereNull('status')->delete();
+        $row = $this->find($clinic, $key);
+        if ($row) {
+            return $this->takeOver($row, $user, $action, $atomic) ?? ['row' => $this->find($clinic, $key)];
+        }
+
+        $at = now();
+        try {
+            $id = DB::table('intake_submissions')->insertGetId([
+                'clinic_id' => $clinic->id, 'user_id' => $user->id, 'idempotency_key' => $key, 'action' => $action,
+                'created_at' => $at, 'updated_at' => $at,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return ['row' => $this->find($clinic, $key)];
+        }
+
+        return ['id' => $id, 'token' => $at->toDateTimeString()];
+    }
+
+    /**
+     * A money claim with no result, left by a request that has been silent
+     * for too long, taken over by the same user's retry of the same action.
+     * Never a delete: the claim row stays, its timestamp is swapped only if
+     * nobody else has touched it since it was read, and the previous owner
+     * can no longer save a result (see the class note).
+     *
+     * @return array{id: int, token: string}|null null when this is not a claim to take over
+     */
+    private function takeOver(object $row, User $user, string $action, bool $atomic): ?array
+    {
+        if (! $atomic || $row->status !== null || (int) $row->user_id !== $user->id || $row->action !== $action) {
+            return null;
+        }
+
+        if (CarbonImmutable::parse($row->updated_at)->greaterThan(now()->subSeconds(self::STALE_AFTER_SECONDS))) {
+            return null;
+        }
+
+        $token = now()->toDateTimeString();
+        $taken = DB::table('intake_submissions')->where('id', $row->id)->whereNull('status')->where('updated_at', $row->updated_at)
+            ->update(['updated_at' => $token]);
+
+        if ($taken !== 1) {
+            return null;
+        }
+
+        // The key and the action only: never the amount, the patient or anything the request carried.
+        Log::warning('A stale idempotency claim with no result was taken over by its retry.', ['clinic_id' => $row->clinic_id, 'action' => $row->action, 'claimed_at' => $row->updated_at]);
+
+        return ['id' => (int) $row->id, 'token' => $token];
+    }
+
+    /**
+     * Save the claim's result. A money request does this inside its own
+     * transaction and, if the claim is no longer the one it holds, rolls the
+     * whole request back rather than leave a second result for the same key.
+     */
+    private function save(int $id, string $token, int $status, string|false $response, bool $atomic): void
+    {
+        $saved = DB::table('intake_submissions')->where('id', $id)->whereNull('status')->where('updated_at', $token)
+            ->update(['status' => $status, 'response' => $response, 'updated_at' => now()]);
+
+        if ($saved !== 1 && $atomic) {
+            throw new IdempotencyClaimLost;
+        }
+    }
+
+    /**
+     * Free a key whose work did not happen. A claim that already holds a
+     * result is kept: its work was saved, whatever failed after it. A claim
+     * that has since been taken over is not this request's to free.
+     */
+    private function release(int $id, string $token): void
+    {
+        DB::table('intake_submissions')->where('id', $id)->whereNull('status')->where('updated_at', $token)->delete();
     }
 
     /**

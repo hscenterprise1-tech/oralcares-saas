@@ -6,6 +6,7 @@ use App\Models\CompanyQuotation;
 use App\Models\CrmSettings;
 use App\Models\Lead;
 use App\Models\MarketingWhatsAppAccount;
+use App\Models\MarketingWhatsAppTemplate;
 use App\Models\Organization;
 use App\Models\Task;
 use App\Models\User;
@@ -201,4 +202,42 @@ it('tells the managers how the day looks, and says nothing on a quiet day', func
 
     expect(($this->automation)()->sendManagerDigest())->toBe(1)
         ->and(EnterpriseNotification::query()->where('data->metadata->type', 'manager_digest')->exists())->toBeTrue();
+});
+
+it('sends the welcome through the approved template, so it reaches a client who never wrote to us', function () {
+    $account = ($this->connectWhatsApp)();
+    MarketingWhatsAppTemplate::create([
+        'organization_id' => $this->org->id,
+        'whatsapp_account_id' => $account->id,
+        'name' => 'lead_welcome',
+        'language' => 'en',
+        'category' => 'UTILITY',
+        'status' => 'approved',
+        'body' => 'Namaste {{1}}, thank you. {{2}} will call you shortly. {{3}}',
+        'variables' => ['1', '2', '3'],
+    ]);
+    $lead = ($this->lead)(['contact_name' => 'Dr. Sharma']);
+
+    expect(($this->automation)()->welcome($lead))->toBeTrue();
+
+    expect($lead->activities()->where('properties->template', 'lead_welcome')->count())->toBe(1);
+    expect($lead->activities()->where('properties->automation', 'welcome')->count())->toBeGreaterThanOrEqual(1);
+});
+
+it('keeps a template for every message the CRM sends by name', function () {
+    $defined = array_keys(config('crm_whatsapp_templates'));
+
+    foreach (['lead_welcome', 'quotation_nudge', 'quotation_shared', 'demo_reminder_client', 'demo_feedback_request',
+        'trial_created', 'trial_started', 'trial_extended', 'trial_ending_soon', 'trial_ending_tomorrow',
+        'trial_expired', 'trial_grace_started', 'trial_grace_ending', 'trial_lapsed'] as $name) {
+        expect($defined)->toContain($name);
+    }
+
+    /* Every body must use exactly as many {{n}} as it lists variables. */
+    foreach (config('crm_whatsapp_templates') as $key => $definition) {
+        preg_match_all('/\{\{(\d+)\}\}/', $definition['body'], $found);
+
+        expect(count(array_unique($found[1])))->toBe(count($definition['variables']), $key)
+            ->and(count($definition['examples']))->toBe(count($definition['variables']), $key);
+    }
 });

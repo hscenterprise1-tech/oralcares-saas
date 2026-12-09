@@ -137,6 +137,9 @@ export interface CheckInResult {
     case_number: string | null;
     case_short: string | null;
     doctor: string | null;
+    /** Where to send the patient; null when the clinic sets none. */
+    room?: string | null;
+    floor?: string | null;
     /** Whether this clinic shows queue positions. */
     queue: boolean;
     position: number | null;

@@ -50,7 +50,10 @@ export type ClinicPermission =
   | 'expense.manage'
   | 'expense.approve'
   | 'payroll.view'
-  | 'payroll.manage';
+  | 'payroll.manage'
+  | 'inventory.view'
+  | 'inventory.use'
+  | 'inventory.manage';
 
 export interface BranchSummary {
   id: number;
@@ -81,8 +84,11 @@ export interface NavDestination extends Omit<NavLink, 'href'> {
   /** Null when the destination has no backend yet. */
   href: string | null;
   /** `main` / `additional` are the sidebar's; `admin` is the account menu's. */
-  section: 'main' | 'additional' | 'admin';
+  section: 'main' | 'manage' | 'group' | 'util' | 'admin';
   section_label: string;
+  /** The destination this page is a tab of (`patients`, `team`), and the tab's own label. */
+  group: string | null;
+  tab: string;
   /** Whether its new frontend exists yet (`ClinicFrontend`); otherwise it is shown as coming soon. */
   available: boolean;
   /** No entry is an action any more; New Case / Repeat Case are the Dashboard's quick actions. */

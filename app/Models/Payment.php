@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use LogicException;
 
 class Payment extends Model
 {
@@ -14,7 +15,27 @@ class Payment extends Model
 
     protected $casts = [
         'metadata' => 'array',
+        'voided_at' => 'datetime',
     ];
+
+    /** What was received, and against what, is never rewritten once settled. */
+    private const FIXED_ONCE_SETTLED = ['amount', 'currency', 'lead_id', 'company_quotation_id', 'transaction_id'];
+
+    protected static function booted(): void
+    {
+        static::updating(function (Payment $payment) {
+            if (in_array($payment->getOriginal('status'), ['successful', 'voided'], true)
+                && $payment->isDirty(self::FIXED_ONCE_SETTLED)) {
+                throw new LogicException('A settled payment cannot be changed. Void it and record it again.');
+            }
+        });
+
+        static::deleting(function (Payment $payment) {
+            if (in_array($payment->status, ['successful', 'voided'], true)) {
+                throw new LogicException('A settled payment cannot be deleted. Void it instead.');
+            }
+        });
+    }
 
     public function lead()
     {

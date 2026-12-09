@@ -10,7 +10,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed(GeoMasterDataSeeder::class);
-    $this->tempDir = storage_path('framework/testing/geo');
+    $this->tempDir = storage_path('framework/testing/geo-'.uniqid('', true));
     if (! File::isDirectory($this->tempDir)) {
         File::makeDirectory($this->tempDir, 0755, true);
     }

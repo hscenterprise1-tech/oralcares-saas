@@ -73,7 +73,7 @@ export function PatientTable({
           <tr className="border-b border-[#E6EBF1] bg-[#F8FAFD]/90 text-[12px] font-semibold text-[#5F6B7E]">
             <th scope="col" className="w-[35%] border-b border-[#E6EBF1] py-3.5 pl-5 pr-3 whitespace-nowrap">
               <span className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#1769AA]" aria-hidden="true" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#4F46E5]" aria-hidden="true" />
                 Patient
               </span>
             </th>
@@ -123,7 +123,7 @@ export function PatientTable({
                 <td className="py-3.5 pl-5 pr-3 align-middle">
                   <PatientIdentity patient={patient} href={href} />
                 </td>
-                <td className="px-3 py-3.5 align-middle text-[13px] font-medium text-[#173B60] whitespace-nowrap">
+                <td className="px-3 py-3.5 align-middle text-[13px] font-medium text-[#1E1B4B] whitespace-nowrap">
                   <div className="flex items-center gap-2">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50/80 text-blue-600 ring-1 ring-inset ring-blue-200/60 shadow-2xs">
                       <Phone className="h-3.5 w-3.5" />
@@ -141,7 +141,7 @@ export function PatientTable({
                   <Progress patient={patient} />
                 </td>
                 <td className="py-3.5 pr-5 pl-1 align-middle text-right">
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#F8FAFD] text-[#8C9BAE] transition-all group-hover:bg-[#1769AA] group-hover:text-white group-hover:translate-x-0.5 shadow-2xs">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#F8FAFD] text-[#8C9BAE] transition-all group-hover:bg-[#4F46E5] group-hover:text-white group-hover:translate-x-0.5 shadow-2xs">
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </span>
                 </td>
@@ -168,7 +168,7 @@ export function PatientTable({
             >
               <div className="flex items-start justify-between gap-3">
                 <PatientIdentity patient={patient} href={href} />
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F8FAFD] text-[#8C9BAE] transition-all group-hover:bg-[#1769AA] group-hover:text-white group-hover:translate-x-0.5 shadow-2xs">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F8FAFD] text-[#8C9BAE] transition-all group-hover:bg-[#4F46E5] group-hover:text-white group-hover:translate-x-0.5 shadow-2xs">
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>
@@ -207,7 +207,7 @@ export function PatientTable({
             >
               <div className="flex items-start justify-between gap-2">
                 <PatientIdentity patient={patient} href={href} />
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F8FAFD] text-[#8C9BAE] transition-all group-hover:bg-[#1769AA] group-hover:text-white shadow-2xs">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F8FAFD] text-[#8C9BAE] transition-all group-hover:bg-[#4F46E5] group-hover:text-white shadow-2xs">
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>
@@ -253,14 +253,14 @@ function PatientIdentity({ patient, href }: { patient: DirectoryPatient; href: s
             <Link
               href={href}
               className={cn(
-                'min-w-0 truncate text-[15px] font-bold leading-snug text-[#173B60] transition-colors group-hover:text-[#1769AA]',
+                'min-w-0 truncate text-[15px] font-bold leading-snug text-[#1E1B4B] transition-colors group-hover:text-[#4F46E5]',
                 FOCUS_RING,
               )}
             >
               {patient.name}
             </Link>
           ) : (
-            <span className="min-w-0 truncate text-[15px] font-bold leading-snug text-[#173B60]">{patient.name}</span>
+            <span className="min-w-0 truncate text-[15px] font-bold leading-snug text-[#1E1B4B]">{patient.name}</span>
           )}
           {marker && (
             <span
@@ -294,7 +294,7 @@ function CaseType({ patient }: { patient: DirectoryPatient }) {
       {patient.active_case ? (
         // The case by what it is for; its internal case number is not a patient-facing identifier.
         <div className="min-w-0">
-          <p className="truncate text-[12px] font-semibold text-[#173B60]" title={patient.active_case.title}>
+          <p className="truncate text-[12px] font-semibold text-[#1E1B4B]" title={patient.active_case.title}>
             {patient.active_case.title}
           </p>
         </div>
@@ -363,7 +363,7 @@ function Clinician({ patient }: { patient: DirectoryPatient }) {
         <Stethoscope className="h-3.5 w-3.5" />
       </span>
       <div className="min-w-0">
-        <p className="truncate text-[13.5px] font-semibold text-[#173B60]">{patient.assigned_doctor.name}</p>
+        <p className="truncate text-[13.5px] font-semibold text-[#1E1B4B]">{patient.assigned_doctor.name}</p>
         {!patient.assigned_doctor.at_clinic && (
           <p className="text-[11px] font-medium text-amber-700">No longer at clinic</p>
         )}

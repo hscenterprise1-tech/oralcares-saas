@@ -301,7 +301,7 @@ export default function SecurityWorkspace({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[12.5px] font-medium text-ovs-crm-text-primary">{user.name}</span>
                       {/* The bypass, said out loud — an empty role list is not no access. */}
-                      {user.is_super_admin && <CrmStatusPill tone="good">Super admin · bypass</CrmStatusPill>}
+                      {user.is_super_admin && <CrmStatusPill tone="good">Full access (super admin)</CrmStatusPill>}
                       {user.inactive_assignments > 0 && (
                         <CrmStatusPill tone="warn">{user.inactive_assignments} branch-scoped</CrmStatusPill>
                       )}

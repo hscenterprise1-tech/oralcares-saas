@@ -10,6 +10,7 @@ use App\Services\ClinicContext;
 use App\UserType;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\Response;
@@ -114,6 +115,18 @@ class ResolveClinicContext
                     if ($candidates->count() === 1) {
                         $resolvedBranch = $candidates->first();
                         session([ClinicContext::SESSION_BRANCH_ID => $resolvedBranch->id]);
+                    } elseif (! $resolvedMembership->is_primary_owner) {
+                        // Staff hold their roles per branch, so without one they could do nothing: start them at
+                        // a branch they hold a role in, the main one first. Only the owner starts on all branches.
+                        $roleBranches = DB::table(config('permission.table_names.model_has_roles'))
+                            ->where('model_type', $user->getMorphClass())
+                            ->where(config('permission.column_names.model_morph_key'), $user->id)
+                            ->select(config('permission.column_names.team_foreign_key'));
+                        $resolvedBranch = (clone $branchQuery)->whereIn('branches.id', $roleBranches)
+                            ->orderByDesc('is_main')->orderBy('branches.id')->first();
+                        if ($resolvedBranch) {
+                            session([ClinicContext::SESSION_BRANCH_ID => $resolvedBranch->id]);
+                        }
                     }
                 }
 

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Services\Security\SecurityAudit;
 use App\UserType;
 use Database\Seeders\CrmRolePermissionSeeder;
 use Illuminate\Console\Command;
@@ -79,6 +80,7 @@ class AssignCrmRoleCommand extends Command
 
         $user->assignRole($role);
         $user->forgetCachedPermissions();
+        app(SecurityAudit::class)->record('company.role_assigned', $user, ['role' => $role->name, 'via' => 'crm:assign-role']);
 
         $granted = collect(CrmRolePermissionSeeder::ROLE_MAP[$roleName]);
 

@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
  */
 
 const CONTROL =
-  'w-full rounded-xl border border-[#DCE6F3] bg-white px-3 text-[13.5px] text-[#173B60] placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#1769AA] focus:outline-none focus:ring-2 focus:ring-[#1769AA]/20 disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] aria-[invalid=true]:border-[#B42318] aria-[invalid=true]:ring-[#B42318]/20 motion-safe:transition-[border-color,box-shadow]';
+  'w-full rounded-xl border border-[#E2E4F6] bg-white px-3 text-[13.5px] text-[#1E1B4B] placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] aria-[invalid=true]:border-[#B42318] aria-[invalid=true]:ring-[#B42318]/20 motion-safe:transition-[border-color,box-shadow]';
 
 export const inputClass = cn(CONTROL, 'h-11');
 export const selectClass = cn(CONTROL, 'h-11 pr-8');
@@ -42,7 +42,7 @@ export function Field({
 }) {
   return (
     <div className={cn('min-w-0', className)}>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-[12px] font-semibold text-[#173B60]">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-[12px] font-semibold text-[#1E1B4B]">
         {label}
         {required && (
           <span className="ml-0.5 text-[#B42318]" aria-hidden="true">
@@ -114,7 +114,7 @@ export const Select = forwardRef<
   );
 });
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA] focus-visible:ring-offset-2';
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2';
 
 /** A checkbox with its label; the whole row is the target. */
 export function Checkbox({
@@ -154,7 +154,7 @@ export function Checkbox({
           <Check className="h-3.5 w-3.5 text-white" aria-hidden="true" />
         </CheckboxPrimitive.Indicator>
       </CheckboxPrimitive.Root>
-      <label htmlFor={controlId} className="min-w-0 cursor-pointer select-none text-[13px] text-[#173B60]">
+      <label htmlFor={controlId} className="min-w-0 cursor-pointer select-none text-[13px] text-[#1E1B4B]">
         <span className="font-medium">{label}</span>
         {description && <span className="mt-0.5 block text-[12px] text-[#64748B]">{description}</span>}
       </label>
@@ -210,13 +210,13 @@ export function RadioGroup({
               disabled={option.disabled}
               className={cn(
                 'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#D5DDE7] bg-white',
-                'data-[state=checked]:border-[#1769AA] disabled:opacity-50',
+                'data-[state=checked]:border-[#4F46E5] disabled:opacity-50',
                 FOCUS,
               )}
             >
-              <RadioPrimitive.Indicator className="h-2.5 w-2.5 rounded-full bg-[#1769AA]" />
+              <RadioPrimitive.Indicator className="h-2.5 w-2.5 rounded-full bg-[#4F46E5]" />
             </RadioPrimitive.Item>
-            <label htmlFor={optionId} className="min-w-0 cursor-pointer select-none text-[13px] text-[#173B60]">
+            <label htmlFor={optionId} className="min-w-0 cursor-pointer select-none text-[13px] text-[#1E1B4B]">
               <span className="font-medium">{option.label}</span>
               {option.description && <span className="mt-0.5 block text-[12px] text-[#64748B]">{option.description}</span>}
             </label>
@@ -273,7 +273,7 @@ export function Switch({
 
   return (
     <div className="flex items-start justify-between gap-4">
-      <label htmlFor={controlId} className="min-w-0 cursor-pointer select-none text-[13px] text-[#173B60]">
+      <label htmlFor={controlId} className="min-w-0 cursor-pointer select-none text-[13px] text-[#1E1B4B]">
         <span className="font-medium">{label}</span>
         {description && <span className="mt-0.5 block text-[12px] text-[#64748B]">{description}</span>}
       </label>

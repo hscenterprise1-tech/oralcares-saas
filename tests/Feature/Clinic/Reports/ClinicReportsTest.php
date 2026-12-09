@@ -1,7 +1,10 @@
 <?php
 
+use App\BranchStatus;
 use App\ClinicRole;
+use App\Models\Branch;
 use App\Models\ClinicalEncounter;
+use App\Models\ClinicMembership;
 use App\Models\ClinicReportExport;
 use App\Models\CompanyFeature;
 use App\Models\CompanyPlan;
@@ -224,14 +227,14 @@ test('the two revenue reports need the billing permission', function () {
 });
 
 test('a member limited to one branch reads only that branch\'s figures, whatever branch they ask for', function () {
-    $other = \App\Models\Branch::factory()->create(['clinic_id' => $this->f->clinic->id, 'name' => 'Second Branch', 'status' => \App\BranchStatus::Active]);
+    $other = Branch::factory()->create(['clinic_id' => $this->f->clinic->id, 'name' => 'Second Branch', 'status' => BranchStatus::Active]);
     $patient = $this->f->patient('Branch', 'Wise');
     $billing = app(BillingService::class);
     $billing->createBill($this->f->clinic, $patient, $this->f->branch, [['description' => 'Main branch filling', 'quantity' => 1, 'unit_price' => 1000]]);
     $billing->createBill($this->f->clinic, $patient, $other, [['description' => 'Second branch crown', 'quantity' => 1, 'unit_price' => 5000]]);
 
     [$member, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
-    $membership = \App\Models\ClinicMembership::query()->where('user_id', $member->id)->firstOrFail();
+    $membership = ClinicMembership::query()->where('user_id', $member->id)->firstOrFail();
     $membership->forceFill(['has_all_branches_access' => false])->save();
     $membership->syncAssignedBranches(collect([$this->f->branch]));
     $as = fn () => $this->actingAs($member)->withSession($session);
@@ -247,4 +250,43 @@ test('a member limited to one branch reads only that branch\'s figures, whatever
 
     // The owner still sees the whole clinic.
     expect(collect(($this->report)('finance_by_service')['rows'])->pluck('service')->all())->toContain('Main branch filling', 'Second branch crown');
+});
+
+test('the patients report names the doctor who saw the patient and shows what was refunded', function () {
+    $patient = $this->f->patient('Seen', 'Refunded');
+    PatientVisit::query()->withoutGlobalScopes()->forceCreate([
+        'clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $patient->id, 'doctor_id' => $this->f->doctorB->id,
+        'visit_date' => '2026-10-15', 'visit_status' => 'completed', 'registration_type' => 'new',
+    ]);
+    $bill = app(BillingService::class)->createBill($this->f->clinic, $patient, $this->f->branch, [['description' => 'Filling', 'quantity' => 1, 'unit_price' => 1000]]);
+    app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Upi, 1000);
+    app(PaymentService::class)->recordRefund($bill->fresh(), 300, 'Not done');
+
+    $result = ($this->report)('patients_list');
+    $summary = collect($result['summary'])->pluck('value', 'label');
+
+    expect(collect($result['rows'])->keyBy('patient')['Seen Refunded'])->toMatchArray(['doctor' => $this->f->doctorB->name, 'billed' => 1000.0, 'paid' => 1000.0, 'refunded' => 300.0])
+        ->and($summary['Collected'])->toEqual(1000)
+        ->and($summary['Refunded'])->toEqual(300);
+});
+
+test('the patients report counts only the chosen branch\'s money for a patient seen at two branches', function () {
+    $other = Branch::factory()->create(['clinic_id' => $this->f->clinic->id, 'name' => 'Second Branch', 'status' => BranchStatus::Active]);
+    $patient = $this->f->patient('Both', 'Branches');
+    foreach ([[$this->f->branch, 1000], [$other, 5000]] as [$branch, $price]) {
+        PatientVisit::query()->withoutGlobalScopes()->forceCreate([
+            'clinic_id' => $this->f->clinic->id, 'branch_id' => $branch->id, 'patient_id' => $patient->id, 'doctor_id' => $this->f->doctorA->id,
+            'visit_date' => '2026-10-15', 'visit_status' => 'completed', 'registration_type' => 'new',
+        ]);
+        $bill = app(BillingService::class)->createBill($this->f->clinic, $patient, $branch, [['description' => 'Work', 'quantity' => 1, 'unit_price' => $price]]);
+        app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Upi, $price / 2);
+    }
+
+    $result = ($this->report)('patients_list', ['branch_id' => $this->f->branch->id]);
+    $summary = collect($result['summary'])->pluck('value', 'label');
+
+    expect($result['rows'][0])->toMatchArray(['billed' => 1000.0, 'paid' => 500.0, 'owed' => 500.0])
+        ->and($summary['Billed'])->toEqual(1000)
+        ->and($summary['Collected'])->toEqual(500)
+        ->and($summary['Still owed'])->toEqual(500);
 });

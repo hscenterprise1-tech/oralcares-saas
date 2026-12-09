@@ -9,6 +9,7 @@ use App\Models\Patient;
 use App\Models\User;
 use App\Services\Clinical\ClinicalContext;
 use App\Services\Patient\CaseNumberFormatter;
+use App\Services\QueueRoutingService;
 use App\Support\ClinicFrontend;
 
 /**
@@ -31,6 +32,8 @@ class IntakeOutcome
         $isTheDoctor = $item?->doctor && $item->doctor->user_id === $user->id;
         $profile = ClinicFrontend::available('clinic.patients.show') ? route('clinic.patients.show', $patient->id) : null;
 
+        $placement = $item ? app(QueueRoutingService::class)->placementFor($item) : null;
+
         return [
             'message' => $message,
             'patient' => ['id' => $patient->id, 'name' => $patient->full_name, 'uhid' => $patient->uhid, 'url' => $profile],
@@ -38,6 +41,9 @@ class IntakeOutcome
                 'case_number' => $item->patientVisit?->caseNumber?->case_number,
                 'case_short' => $sequence !== null ? CaseNumberFormatter::shortLabel($sequence) : null,
                 'doctor' => $item->doctor?->name,
+                // Where to send the patient; null when the clinic sets no room or floor.
+                'room' => $placement['room'],
+                'floor' => $item->current_floor,
                 'queue' => $queue,
                 'position' => $queue ? $item->position : null,
                 'priority' => ['value' => $item->priority->value, 'label' => $item->priority->label()],

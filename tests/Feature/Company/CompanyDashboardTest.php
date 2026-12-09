@@ -3,6 +3,7 @@
 use App\Models\Clinic;
 use App\Models\CommercialPayment;
 use App\Models\CompanyExpense;
+use App\Models\CustomerSuccessSnapshot;
 use App\Models\Lead;
 use App\Models\Organization;
 use App\Models\User;
@@ -124,4 +125,68 @@ it('sums the whole company up in one verdict, with a standing for each departmen
 
     dashboardFor($rep)->assertInertia(fn ($page) => $page
         ->where('dashboard.pulse.departments', fn ($departments) => collect($departments)->pluck('key')->all() === ['sales']));
+});
+
+it('counts a deal as won in the month it was won, not the month it was last edited', function () {
+    $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    $old = Lead::factory()->create(['organization_id' => $this->org->id, 'status' => 'won']);
+    Lead::query()->whereKey($old->id)->update(['stage_entered_at' => now()->subMonths(3), 'updated_at' => now()]);
+    Lead::factory()->create(['organization_id' => $this->org->id, 'status' => 'won', 'stage_entered_at' => now()]);
+
+    $this->actingAs($admin)->get(route('company.reports.index'))
+        ->assertInertia(fn ($page) => $page->where('report.pipeline.deals_won', 1));
+});
+
+it('says why the Customers tile is amber when the only flag is accounts still being set up', function () {
+    $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    $customer = Organization::factory()->create();
+    CustomerSuccessSnapshot::updateOrCreate(['organization_id' => $customer->id], [
+        'has_subscription' => true, 'stage' => 'onboarding', 'onboarding_status' => 'in_progress', 'computed_at' => now(),
+    ]);
+
+    dashboardFor($admin)->assertInertia(fn ($page) => $page
+        ->where('dashboard.pulse.departments', function ($departments) {
+            $customers = collect($departments)->firstWhere('key', 'customers');
+
+            return $customers['tone'] === 'watch' && $customers['note'] === '1 still being set up';
+        }));
+});
+
+it('sends the period before, so each headline figure can say up or down', function () {
+    $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    $clinic = Clinic::factory()->create();
+    CommercialPayment::create(['clinic_id' => $clinic->id, 'payment_type' => 'charge', 'amount' => 50000, 'paid_at' => now()->startOfMonth()->subSecond(), 'payment_method' => 'bank_transfer']);
+    Lead::factory()->count(2)->create(['organization_id' => $this->org->id, 'created_at' => now()->startOfMonth()->subDay()]);
+
+    dashboardFor($admin)->assertInertia(fn ($page) => $page
+        ->where('dashboard.previous.collected', 50000)
+        ->where('dashboard.previous.new_leads', 2)
+        ->has('dashboard.previous.net'));
+});
+
+it('works out the usual monthly spend from the last three full months', function () {
+    $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    dashboardExpense('paid', 30000, ['paid_at' => now()->startOfMonth()->subMonth()->addDay()]);
+    dashboardExpense('paid', 60000, ['paid_at' => now()->startOfMonth()->subMonths(2)->addDay()]);
+
+    dashboardFor($admin)->assertInertia(fn ($page) => $page->where('dashboard.finance.burn', 30000));
+});
+
+it('names who closed the most this month and keeps the target block even when none is set', function () {
+    $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    $rep = User::factory()->create(['user_type' => UserType::CompanyUser, 'organization_id' => $this->org->id, 'name' => 'Asha Rep']);
+    Lead::factory()->create(['organization_id' => $this->org->id, 'status' => 'won', 'assigned_user_id' => $rep->id, 'stage_entered_at' => now()]);
+
+    dashboardFor($admin)->assertInertia(fn ($page) => $page
+        ->where('dashboard.targets.has_targets', false)
+        ->where('dashboard.targets.top', fn ($top) => collect($top)->pluck('name')->contains('Asha Rep')));
+});
+
+it('shortens an amount the same way in every department line as on the cards', function () {
+    $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    $clinic = Clinic::factory()->create();
+    CommercialPayment::create(['clinic_id' => $clinic->id, 'payment_type' => 'charge', 'amount' => 20650, 'paid_at' => now(), 'payment_method' => 'bank_transfer']);
+
+    dashboardFor($admin)->assertInertia(fn ($page) => $page
+        ->where('dashboard.pulse.departments', fn ($departments) => collect($departments)->firstWhere('key', 'money')['figure'] === '₹20.7K'));
 });

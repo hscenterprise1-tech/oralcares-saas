@@ -12,6 +12,7 @@ use App\QuotationStatus;
 use App\Services\CommercialLedgerService;
 use App\Traits\OrganizationScoped;
 use App\UserType;
+use Carbon\CarbonInterface;
 use Database\Factories\LeadFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\Expression;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -515,6 +518,15 @@ class Lead extends Model
     }
 
     /**
+     * A deal's yearly value in SQL: the annual figure where one was written,
+     * otherwise twelve months of the monthly one.
+     */
+    public static function annualValueExpression(): Expression
+    {
+        return DB::raw('COALESCE(NULLIF(leads.expected_arr, 0), leads.expected_mrr * 12, 0)');
+    }
+
+    /**
      * @deprecated The agreement step no longer exists. Reads legacy rows only,
      * so historical deals closed under the old flow still answer truthfully.
      */
@@ -584,6 +596,17 @@ class Lead extends Model
     }
 
     /**
+     * Leads that moved into their current stage inside the window: when a won
+     * or lost deal was won or lost. Editing it later does not move it. Rows
+     * with no stage date fall back to their last edit.
+     */
+    public function scopeStageEnteredBetween(Builder $query, CarbonInterface $from, CarbonInterface $to): Builder
+    {
+        return $query->where(fn ($q) => $q->whereBetween('stage_entered_at', [$from, $to])
+            ->orWhere(fn ($inner) => $inner->whereNull('stage_entered_at')->whereBetween('updated_at', [$from, $to])));
+    }
+
+    /**
      * Leads that have sat in their current stage longer than the given number
      * of days. Terminal stages are excluded — a won or lost deal is finished,
      * not stalled.
@@ -642,6 +665,9 @@ class Lead extends Model
             'instagram' => 'Instagram',
             'facebook' => 'Facebook',
             'google_ads' => 'Google Ads',
+            'indiamart' => 'IndiaMART',
+            'justdial' => 'JustDial',
+            'email' => 'Email',
             'poster' => 'Poster / QR code',
             'whatsapp' => 'WhatsApp',
             'whatsapp_ad' => 'WhatsApp ad',

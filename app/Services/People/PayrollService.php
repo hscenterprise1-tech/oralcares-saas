@@ -235,6 +235,21 @@ class PayrollService
             throw new InvalidArgumentException('Calculate the run first: there is nobody in it yet.');
         }
 
+        /*
+         * Separation of duties: whoever created, calculated or submitted a run is its preparer, and a
+         * preparer cannot approve it. Applies to every user, Master Admin included, and is decided here
+         * so no route or button can skip it. Paying is a separate authority (`manage-payroll`, checked
+         * by the route) and may be exercised by the preparer once someone else has approved the run;
+         * the Approved → Locked → Paid order guarantees payment never happens without approval.
+         */
+        if ($target === PayrollPeriodStatus::Approved) {
+            $preparers = array_filter([$period->created_by, $period->calculated_by, $period->submitted_by]);
+
+            if ($actor !== null && in_array($actor->id, $preparers, true)) {
+                throw new InvalidArgumentException('You prepared this run, so someone else has to approve it.');
+            }
+        }
+
         $stamp = match ($target) {
             PayrollPeriodStatus::PendingApproval => ['submitted_at' => now(), 'submitted_by' => $actor?->id],
             PayrollPeriodStatus::Approved => ['approved_at' => now(), 'approved_by' => $actor?->id],

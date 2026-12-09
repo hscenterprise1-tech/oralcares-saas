@@ -51,6 +51,7 @@ use App\Services\ClinicContext;
 use App\Services\Dental\DentalConsultation;
 use App\Services\Dental\DentalRecord;
 use App\Services\Dental\DeskDental;
+use App\Services\DoctorOwnFees;
 use App\Services\Patient\CrossBranchClinicalAccess;
 use App\Services\Patient\Patient360\Patient360Access;
 use App\Services\Patient\PatientClinicalEntries;
@@ -141,6 +142,8 @@ class ConsultationController extends Controller
                     ->where('status', PatientFollowUp::DUE)->where('due_on', '<=', ClinicClock::now()->toDateString())->limit(1000)->count(),
                 'follow_ups_url' => route('clinic.follow-ups.index', ['tab' => 'overdue', 'mine' => '1']),
             ] : null,
+            // The doctor's own fees (`billing.view_own_fees`): what bills in their name come to, never the clinic's ledger.
+            'earnings' => $isDoctor && request()->user()->hasClinicPermission(ClinicPermission::BillingViewOwnFees) ? fn () => app(DoctorOwnFees::class)->for($clinic, $me) : null,
             // Results back for the orders they placed, waiting for their review.
             'results' => $isDoctor ? fn () => $today->resultsToReview($clinic, request()->user()) : null,
             'encounter_label' => $this->specialties->encounterLabel($this->specialties->forBranch($branch, $clinic)),
@@ -247,6 +250,7 @@ class ConsultationController extends Controller
             'encounter' => [
                 'id' => $encounter->id, 'number' => $encounter->encounter_number, 'started_at' => $encounter->started_at?->toIso8601String(),
                 'doctor' => $encounter->doctor?->name, 'branch' => $encounter->branch?->name, 'case_number' => $caseNumber,
+                'floor' => $this->floorOf($encounter),
             ],
             'patient' => [
                 'id' => $patient->id, 'name' => $patient->full_name, 'uhid' => $patient->uhid, 'age' => $patient->age, 'gender' => $patient->gender,
@@ -823,6 +827,7 @@ class ConsultationController extends Controller
                 'signature_intact' => $encounter->isFinalized() ? $this->workspace->signatureIsIntact($encounter) : null,
                 'doctor' => $encounter->doctor?->name,
                 'branch' => $encounter->branch?->name,
+                'floor' => $this->floorOf($encounter),
                 'lock_version' => $encounter->lock_version,
                 'last_autosaved_at' => $encounter->last_autosaved_at?->toIso8601String(),
                 'narrative' => $encounter->isFinalized() ? $this->workspace->effectiveNarrative($encounter) : collect(ClinicalEncounter::NARRATIVE)->mapWithKeys(fn ($f) => [$f => $encounter->getAttribute($f)])->all(),
@@ -1057,6 +1062,12 @@ class ConsultationController extends Controller
     /**
      * @return array<string, mixed>
      */
+    /** The floor the patient was sent to for this visit, from its queue entry. */
+    private function floorOf(ClinicalEncounter $encounter): ?string
+    {
+        return ClinicQueueItem::query()->withoutGlobalScopes()->where('encounter_id', $encounter->id)->whereNotNull('current_floor')->latest('id')->value('current_floor');
+    }
+
     private function listRow(ClinicalEncounter $encounter, bool $includePatient = true): array
     {
         return [

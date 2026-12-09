@@ -10,10 +10,12 @@ use App\LeadStatus;
 use App\LostReason;
 use App\Models\CompanyPlan;
 use App\Models\Lead;
+use App\Rules\IndianMobile;
 use App\Support\Specialty\PlanSpecialty;
 use App\UserType;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -24,7 +26,11 @@ class UpdateLeadRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()->user_type === UserType::MasterAdmin || $this->user()->user_type === UserType::CompanyUser;
+        $user = $this->user();
+        $lead = $this->route('lead');
+
+        return ($user->user_type === UserType::MasterAdmin || $user->user_type === UserType::CompanyUser)
+            && (! $lead instanceof Lead || Gate::forUser($user)->allows('update', $lead));
     }
 
     /**
@@ -40,6 +46,10 @@ class UpdateLeadRequest extends FormRequest
         if ($blank !== []) {
             $this->replace($this->except($blank));
         }
+
+        if (($mobile = IndianMobile::normalize($this->input('phone'))) !== null) {
+            $this->merge(['phone' => $mobile]);
+        }
     }
 
     /**
@@ -53,7 +63,7 @@ class UpdateLeadRequest extends FormRequest
             'company_name' => 'sometimes|required|string|max:255',
             'contact_name' => 'sometimes|required|string|max:255',
             'email' => 'sometimes|nullable|email|max:255',
-            'phone' => 'sometimes|nullable|string|max:255',
+            'phone' => ['sometimes', 'nullable', 'string', new IndianMobile],
             'status' => ['sometimes', 'required', Rule::enum(LeadStatus::class)],
             'priority' => ['sometimes', 'required', Rule::enum(LeadPriority::class)],
             'source' => ['sometimes', 'required', 'string', Rule::in(array_keys(Lead::sources()))],

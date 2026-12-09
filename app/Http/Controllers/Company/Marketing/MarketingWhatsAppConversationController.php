@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Company\Marketing;
 
 use App\ActivityType;
 use App\Http\Controllers\Controller;
+use App\LeadPriority;
 use App\Models\Lead;
 use App\Models\MarketingCampaignRecipient;
 use App\Models\MarketingContact;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Services\Marketing\WhatsAppConversationService;
 use App\Services\Marketing\WhatsAppLeadService;
 use App\Services\Marketing\WhatsAppMessageService;
+use App\Services\Security\SecurityAudit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -22,6 +24,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -140,7 +143,7 @@ class MarketingWhatsAppConversationController extends Controller
             ->when($orgId, fn ($q) => $q->where('organization_id', $orgId));
         $query = $this->visibleTo($query, $user);
         $query = $query
-            ->with(['contact.tags', 'whatsappAccount', 'crmLead', 'assignedUser'])
+            ->with(['contact.tags', 'whatsappAccount', 'crmLead:id,company_name,contact_name,phone,status,priority', 'assignedUser'])
             ->search($search);
 
         if ($accountId) {
@@ -193,7 +196,7 @@ class MarketingWhatsAppConversationController extends Controller
             $activeConversationQuery = MarketingWhatsAppConversation::query()
                 ->when($orgId, fn ($q) => $q->where('organization_id', $orgId));
             $activeConversation = $this->visibleTo($activeConversationQuery, $user)
-                ->with(['contact.tags', 'whatsappAccount', 'crmLead', 'assignedUser'])
+                ->with(['contact.tags', 'whatsappAccount', 'crmLead:id,company_name,contact_name,phone,status,priority', 'assignedUser'])
                 ->find($selectedId);
         }
 
@@ -244,7 +247,8 @@ class MarketingWhatsAppConversationController extends Controller
             'conversations' => $conversations,
             'activeConversation' => $activeConversation,
             'messages' => $messages,
-            'activeLead' => $activeLead,
+            /* Only what the handoff card shows; the deal itself belongs to the CRM. */
+            'activeLead' => $activeLead?->only(['id', 'company_name', 'contact_name', 'phone', 'status', 'priority']),
             'currentUserId' => $user?->id,
             'currentUserName' => $user?->name,
             /* Replies shared with the whole team change what every rep sends, so they need the settings permission. */
@@ -481,12 +485,18 @@ class MarketingWhatsAppConversationController extends Controller
             'company_name' => 'required|string|max:255',
             'contact_name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
-            'status' => 'nullable|string',
-            'priority' => 'nullable|string',
-            'marketing_campaign_id' => 'nullable|exists:marketing_campaigns,id',
+            /* A handoff opens a new deal; marketing never sets where it sits in the pipeline. */
+            'status' => ['nullable', Rule::in(['new'])],
+            'priority' => ['nullable', Rule::in(array_column(LeadPriority::cases(), 'value'))],
+            'marketing_campaign_id' => ['nullable', Rule::exists('marketing_campaigns', 'id')->where('organization_id', $orgId)],
         ]);
 
         $lead = $this->leadService->createLeadFromConversation($conversation, $validated, $user);
+
+        app(SecurityAudit::class)->record('marketing.handoff_lead_created', $lead, [
+            'conversation_id' => $conversation->id,
+            'lead_id' => $lead->id,
+        ]);
 
         return redirect()->route('company.marketing.conversations.index', [
             'conversation_id' => $conversation->id,
@@ -515,6 +525,11 @@ class MarketingWhatsAppConversationController extends Controller
             ->findOrFail($validated['lead_id']);
 
         $this->leadService->linkExistingLead($conversation, $lead, $user);
+
+        app(SecurityAudit::class)->record('marketing.handoff_lead_linked', $lead, [
+            'conversation_id' => $conversation->id,
+            'lead_id' => $lead->id,
+        ]);
 
         return redirect()->route('company.marketing.conversations.index', [
             'conversation_id' => $conversation->id,
@@ -648,11 +663,17 @@ class MarketingWhatsAppConversationController extends Controller
      */
     public function searchLeads(Request $request)
     {
-        $term = $request->input('q', '');
+        $term = trim((string) $request->input('q', ''));
         $user = $request->user();
+
+        /* Two letters would list half the book; the picker needs a real search term. */
+        if (mb_strlen($term) < 3) {
+            return response()->json(['data' => []]);
+        }
 
         $results = $this->leadService->searchLeads($term, $user?->organization_id);
 
-        return response()->json(['data' => $results]);
+        /* Marketing access is enough to link a conversation, so only what the picker shows leaves the server: never deal values or CRM fields. */
+        return response()->json(['data' => $results->map(fn (Lead $lead) => $lead->only(['id', 'company_name', 'contact_name', 'phone']))->values()]);
     }
 }

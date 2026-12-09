@@ -9,6 +9,7 @@ use App\Models\CompanySubscriptionAddon;
 use App\Models\License;
 use App\Models\Organization;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 
 /**
  * What a tenant may do, right now.
@@ -61,7 +62,50 @@ class EntitlementResolver
      */
     public function forClinic(Clinic $clinic): array
     {
-        return $this->fromSubscription(app(ClinicSubscriptionSelector::class)->forAccess($clinic), $clinic->organization);
+        $subscription = app(ClinicSubscriptionSelector::class)->forAccess($clinic);
+
+        if (! $subscription && $this->requiresSubscription($clinic)) {
+            return $this->withoutRequiredSubscription();
+        }
+
+        return $this->fromSubscription($subscription, $clinic->organization);
+    }
+
+    /**
+     * Whether a clinic with no subscription of its own is refused.
+     *
+     * Only a clinic created on or after `security.subscriptions.required_from`
+     * whose account holds no subscription either. Older clinics keep access
+     * until `subscriptions:backfill-legacy` gives them one, and a clinic added
+     * to a paying account is not cut off for lacking a row of its own. With no
+     * date configured, nobody is refused.
+     */
+    public function requiresSubscription(Clinic $clinic): bool
+    {
+        $from = config('security.subscriptions.required_from');
+
+        if (blank($from) || ! $clinic->created_at || $clinic->created_at->lt(Carbon::parse($from)->startOfDay())) {
+            return false;
+        }
+
+        return ! $clinic->organization_id
+            || ! CompanySubscription::query()->where('organization_id', $clinic->organization_id)->exists();
+    }
+
+    /**
+     * The picture for a clinic that must have a subscription and has none.
+     * It is reported as a subscription that grants nothing, so every consumer
+     * refuses it by the rule it already applies.
+     *
+     * @return array<string, mixed>
+     */
+    protected function withoutRequiredSubscription(): array
+    {
+        return [
+            ...$this->fromSubscription(null),
+            'has_subscription' => true,
+            'missing_subscription' => true,
+        ];
     }
 
     /**

@@ -78,9 +78,14 @@ export function OwnerBadge({ name }: { name: string }) {
 }
 
 /** The black circle that opens an entry's own page. */
-export function ArrowCircle({ href, label, onClick }: { href?: string | null; label: string; onClick?: () => void }) {
-  const className =
-    'grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ovs-crm-ink text-white transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30 focus-visible:ring-offset-2 sm:h-[34px] sm:w-[34px]';
+export function ArrowCircle({ href, label, onClick, tone = 'ink' }: { href?: string | null; label: string; onClick?: () => void; tone?: 'ink' | 'soft' | 'glass' }) {
+  /* "soft" and "glass" are for a circle sitting on a big card, where a solid black dot is too heavy. */
+  const look = {
+    ink: 'bg-ovs-crm-ink text-white',
+    soft: 'bg-ovs-crm-ink/[0.07] text-ovs-crm-text-primary hover:bg-ovs-crm-ink hover:text-white',
+    glass: 'bg-white/25 text-white backdrop-blur hover:bg-white/40',
+  }[tone];
+  const className = `grid h-8 w-8 shrink-0 place-items-center rounded-full ${look} transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30 focus-visible:ring-offset-2 sm:h-[34px] sm:w-[34px]`;
 
   if (href) {
     return (

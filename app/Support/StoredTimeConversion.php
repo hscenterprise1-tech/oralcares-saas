@@ -97,6 +97,12 @@ class StoredTimeConversion
         'deletion_requests.expires_at',
     ];
 
+    /** Stamped columns that can hold a moment still to come, so a value after the cut-over is not proof of India time. */
+    private const FUTURE_NAMES = [
+        'expires_at', 'scheduled_at', 'next_run_at', 'due_at', 'ends_at', 'trial_ends_at', 'grace_ends_at',
+        'starts_at', 'effective_from', 'effective_to', 'next_followup_at',
+    ];
+
     /** Column names the application stamps itself, wherever they appear. */
     private const STAMPED_NAMES = [
         'created_at', 'updated_at', 'deleted_at',
@@ -144,45 +150,36 @@ class StoredTimeConversion
     }
 
     /**
-     * Tables holding rows "created" later than UTC has reached: only code already on India
-     * time writes those, and moving them again would push them 5½ hours into the future.
+     * The cut-over rule. Every value is read against one instant, `$cutover`: the moment, in
+     * UTC, that code writing India time first saved to this database.
      *
-     * @return list<string>
-     */
-    public function tablesAlreadyOnIndiaTime(): array
-    {
-        $limit = CarbonImmutable::now('UTC')->addMinutes(5)->format('Y-m-d H:i:s');
-
-        return collect($this->dateTimeColumns())
-            ->filter(fn (array $columns, string $table) => in_array('created_at', $columns, true)
-                && self::ruleFor($table, 'created_at') === self::SHIFT
-                && DB::table($table)->where('created_at', '>', $limit)->exists())
-            ->keys()->all();
-    }
-
-    /**
-     * What a run would do, column by column, without changing anything.
+     * - A value at or before the cut-over was written by the UTC code: it moves.
+     * - A value after it, in a column the system stamps with "now", was written by the India
+     *   code: it stays. A UTC stamp can never be later than the cut-over.
+     * - A value after it in a column that can legitimately lie in the future (a due date, an
+     *   expiry, a next run) on a row created before the cut-over is AMBIGUOUS. It may be a UTC
+     *   value written for a future moment, or an India value written later. The data cannot say,
+     *   so the run is blocked until the operator states which reading to take.
+     * - Columns a person types, and columns written with the clinic clock, never move.
      *
-     * @return list<array{table: string, column: string, rule: string, move: int, stay: int}>
+     * @return list<array{table: string, column: string, rule: string, move: int, ambiguous: int, stay: int}>
      */
-    public function plan(): array
+    public function plan(CarbonImmutable $cutover): array
     {
         $databaseClock = $this->databaseClockMinutes();
+        $tables = $this->dateTimeColumns();
         $plan = [];
 
-        foreach ($this->dateTimeColumns() as $table => $columns) {
+        foreach ($tables as $table => $columns) {
             foreach ($columns as $column) {
                 $rule = self::ruleFor($table, $column);
                 $values = DB::table($table)->whereNotNull($column)->count();
+                [$shift, $ambiguous] = $this->conditions($table, $column, $rule, $cutover, $databaseClock, in_array('created_at', $columns, true));
 
-                $move = match (true) {
-                    $rule === self::SHIFT => $values,
-                    $rule === self::MIXED => DB::table($table)->whereNotNull($column)->whereRaw($this->stampedBySystem($column))->count(),
-                    $rule === self::DATABASE && $databaseClock === 0 => $values,
-                    default => 0,
-                };
+                $move = $shift === null ? 0 : DB::table($table)->whereNotNull($column)->whereRaw($shift)->count();
+                $unsure = $ambiguous === null ? 0 : DB::table($table)->whereNotNull($column)->whereRaw($ambiguous)->count();
 
-                $plan[] = ['table' => $table, 'column' => $column, 'rule' => $rule, 'move' => $move, 'stay' => $values - $move];
+                $plan[] = ['table' => $table, 'column' => $column, 'rule' => $rule, 'move' => $move, 'ambiguous' => $unsure, 'stay' => $values - $move - $unsure];
             }
         }
 
@@ -190,45 +187,124 @@ class StoredTimeConversion
     }
 
     /**
+     * A few real values and what they would become, the largest movers first.
+     *
+     * @param  list<array{table: string, column: string, rule: string, move: int, ambiguous: int, stay: int}>  $plan
+     * @return list<array{column: string, from: string, to: string}>
+     */
+    public function examples(array $plan, CarbonImmutable $cutover, int $limit = 5): array
+    {
+        $databaseClock = $this->databaseClockMinutes();
+        $tables = $this->dateTimeColumns();
+        $examples = [];
+
+        foreach (collect($plan)->where('move', '>', 0)->sortByDesc('move')->take($limit) as $row) {
+            [$shift] = $this->conditions($row['table'], $row['column'], $row['rule'], $cutover, $databaseClock, in_array('created_at', $tables[$row['table']], true));
+            $value = DB::table($row['table'])->whereNotNull($row['column'])->whereRaw($shift)->orderByDesc($row['column'])->value($row['column']);
+
+            if ($value !== null) {
+                $examples[] = [
+                    'column' => "{$row['table']}.{$row['column']}",
+                    'from' => (string) $value,
+                    'to' => CarbonImmutable::parse($value)->addMinutes(self::MINUTES)->format('Y-m-d H:i:s'),
+                ];
+            }
+        }
+
+        return $examples;
+    }
+
+    /**
+     * Unique indexes that include a time column the run would move. Moving every value in
+     * such a column by the same amount keeps equal values equal, but two rows that differed only
+     * by the value they hold on either side of the cut-over could now collide.
+     *
+     * @param  list<array{table: string, column: string, rule: string, move: int, ambiguous: int, stay: int}>  $plan
+     * @return list<string>
+     */
+    public function uniqueIndexesOnMovingColumns(array $plan): array
+    {
+        $moving = collect($plan)->filter(fn (array $row) => $row['move'] + $row['ambiguous'] > 0)
+            ->map(fn (array $row) => "{$row['table']}.{$row['column']}")->all();
+        $found = [];
+
+        foreach (collect($plan)->pluck('table')->unique() as $table) {
+            foreach (Schema::getIndexes($table) as $index) {
+                if (! ($index['unique'] ?? false)) {
+                    continue;
+                }
+
+                foreach ($index['columns'] as $column) {
+                    if (in_array("{$table}.{$column}", $moving, true)) {
+                        $found[] = "{$table}({$index['name']})";
+                        break;
+                    }
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Move the values, all or nothing, and record that it was done.
      *
-     * @return array{columns: int, values: int}
+     * @param  'keep'|'shift'|null  $ambiguous  What to do with values the cut-over cannot classify. Null refuses to run if there are any.
+     * @return array{columns: int, values: int, ambiguous: int}
      */
-    public function apply(): array
+    public function apply(CarbonImmutable $cutover, ?string $ambiguous = null): array
     {
-        return DB::transaction(function (): array {
+        return DB::transaction(function () use ($cutover, $ambiguous): array {
             if ($this->convertedAt()) {
                 throw new RuntimeException('The stored times have already been converted.');
             }
 
-            $moving = collect($this->plan())->filter(fn (array $row) => $row['move'] > 0);
+            $plan = collect($this->plan($cutover));
+            $unsure = (int) $plan->sum('ambiguous');
+
+            if ($unsure > 0 && ! in_array($ambiguous, ['keep', 'shift'], true)) {
+                throw new RuntimeException("{$unsure} values cannot be classified from the data. State --ambiguous=keep or --ambiguous=shift.");
+            }
+
+            $moving = $plan->filter(fn (array $row) => $row['move'] > 0 || ($ambiguous === 'shift' && $row['ambiguous'] > 0));
             $databaseClock = $this->databaseClockMinutes();
             $tables = $this->dateTimeColumns();
 
             foreach ($moving->pluck('table')->unique() as $table) {
                 $assignments = [];
+                $columns = $tables[$table];
 
-                foreach ($tables[$table] as $column) {
+                /*
+                 * `created_at` is assigned last. MySQL applies the SET list left to right, so a
+                 * later column that tests the row's creation time would otherwise see it already moved.
+                 */
+                usort($columns, fn (string $a, string $b) => ($a === 'created_at') <=> ($b === 'created_at'));
+
+                foreach ($columns as $column) {
                     $rule = self::ruleFor($table, $column);
                     $wrapped = $this->wrap($column);
+                    [$shift, $unclear] = $this->conditions($table, $column, $rule, $cutover, $databaseClock, in_array('created_at', $tables[$table], true));
+                    $when = $shift === null ? null : ($ambiguous === 'shift' && $unclear !== null ? "({$shift}) or ({$unclear})" : $shift);
 
                     /*
                      * Every date-time column of the row is assigned, the unmoved ones to
                      * themselves: MySQL otherwise re-stamps an ON UPDATE CURRENT_TIMESTAMP column.
                      */
-                    $assignments[$column] = DB::raw(match (true) {
-                        $rule === self::SHIFT, $rule === self::DATABASE && $databaseClock === 0 => $this->shifted($column),
-                        $rule === self::MIXED => "case when {$this->stampedBySystem($column)} then {$this->shifted($column)} else {$wrapped} end",
-                        default => $wrapped,
-                    });
+                    $assignments[$column] = DB::raw($when === null
+                        ? ($ambiguous === 'shift' && $unclear !== null ? "case when {$unclear} then {$this->shifted($column)} else {$wrapped} end" : $wrapped)
+                        : "case when {$when} then {$this->shifted($column)} else {$wrapped} end");
                 }
 
                 DB::table($table)->update($assignments);
             }
 
-            $summary = ['columns' => $moving->count(), 'values' => (int) $moving->sum('move')];
+            $summary = [
+                'columns' => $moving->count(),
+                'values' => (int) $moving->sum(fn (array $row) => $row['move'] + ($ambiguous === 'shift' ? $row['ambiguous'] : 0)),
+                'ambiguous' => $unsure,
+            ];
 
-            $this->audit->record(self::EVENT, context: $summary + ['minutes' => self::MINUTES]);
+            $this->audit->record(self::EVENT, context: $summary + ['minutes' => self::MINUTES, 'cutover_utc' => $cutover->format('Y-m-d H:i:s'), 'ambiguous_policy' => $ambiguous]);
 
             // The audit writer swallows its own failures, and without this entry a second run would move everything again.
             if (! $this->convertedAt()) {
@@ -237,6 +313,34 @@ class StoredTimeConversion
 
             return $summary;
         });
+    }
+
+    /**
+     * The two SQL conditions for one column: which values move, and which cannot be classified.
+     * Null means none. Values are matched against the cut-over written as UTC digits.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function conditions(string $table, string $column, string $rule, CarbonImmutable $cutover, int $databaseClock, bool $hasCreated): array
+    {
+        $wrapped = $this->wrap($column);
+        $at = $cutover->setTimezone('UTC')->format('Y-m-d H:i:s');
+        $before = "{$wrapped} <= '{$at}'";
+        $after = "{$wrapped} > '{$at}'";
+        $born = $this->wrap('created_at')." <= '{$at}'";
+        $mayLieAhead = $rule === self::MIXED
+            || in_array($column, self::FUTURE_NAMES, true)
+            || str_ends_with($column, '_due_at')
+            || str_ends_with($column, '_ends_at');
+
+        $unclear = $mayLieAhead && $hasCreated && $column !== 'created_at' ? "{$after} and {$born}" : null;
+
+        return match (true) {
+            $rule === self::SHIFT => [$before, $unclear],
+            $rule === self::MIXED => [$this->stampedBySystem($column)." and {$before}", $unclear === null ? null : $this->stampedBySystem($column)." and {$unclear}"],
+            $rule === self::DATABASE && $databaseClock === 0 => [$before, null],
+            default => [null, null],
+        };
     }
 
     /** How far the database's own clock is ahead of UTC, in minutes. */

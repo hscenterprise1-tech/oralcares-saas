@@ -23,6 +23,7 @@ import {
 } from '@/pages/Company/design';
 import { ArrowRight, MapPin, Save, Send, FileSpreadsheet, SlidersHorizontal, Tag as TagIcon, Target, Building2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { xsrfToken } from '@/lib/xsrf';
 import { LIFECYCLE } from '../Contacts/lifecycle';
 import { INTEREST_STAGES } from '../Contacts/ContactFilters';
 import type { ImportBatchForDropdown, MarketingTag } from '../Contacts/types';
@@ -181,7 +182,7 @@ export default function AudienceBuilder({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content || '',
+          'X-XSRF-TOKEN': xsrfToken(),
         },
         body: JSON.stringify({ rules: currentRules }),
       });
@@ -236,6 +237,7 @@ export default function AudienceBuilder({
             <CrmSection step={0} icon={Target} hue="#2F6BE4" title="Segment name" description="A segment is a saved list of contacts, e.g. “All dentists in Gujarat”">
               <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
               <CrmInput
+                aria-label="Segment name"
                 value={form.data.name}
                 onChange={(e) => form.setData('name', e.target.value)}
                 placeholder="e.g. Gujarat Untouched Clinics"
@@ -243,6 +245,7 @@ export default function AudienceBuilder({
               />
 
               <CrmTextarea
+                aria-label="What this segment is for"
                 value={form.data.description}
                 onChange={(e) => form.setData('description', e.target.value)}
                 placeholder="Optional — what this Segment is for"

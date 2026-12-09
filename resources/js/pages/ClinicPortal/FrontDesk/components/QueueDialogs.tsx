@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useClinic } from '@/clinic/context';
 import { Avatar, DsButton, DsDialog, FOCUS_RING, InlineNotice } from '@/clinic/ds';
-import { formatNumber } from '@/clinic/ui/visuals';
+import { floorLabel, formatNumber } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
 import { useIntakeConfig } from '@/pages/Clinic/Reception/intake/useIntakeConfig';
 import type { DoctorRow, QueueRow } from './types';
@@ -54,7 +54,7 @@ export function PriorityDialog({ row, action, onClose }: { row: QueueRow; action
               className={cn(
                 'flex min-h-11 items-center justify-between rounded-xl border px-3.5 text-left text-[14px] font-semibold',
                 FOCUS_RING,
-                choice === option.value ? 'border-[#1769AA] bg-[#EAF2FA] text-cx-text' : 'border-cx-line text-[#64748B] hover:border-cx-line-strong',
+                choice === option.value ? 'border-[#4F46E5] bg-[#EEF0FF] text-cx-text' : 'border-cx-line text-[#64748B] hover:border-cx-line-strong',
               )}
             >
               {option.label}
@@ -108,12 +108,12 @@ export function DoctorDialog({ row, doctors, action, onClose }: { row: QueueRow;
               role="radio"
               aria-checked={choice === doctor.id}
               onClick={() => setChoice(doctor.id)}
-              className={cn('flex w-full min-w-0 items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left', FOCUS_RING, choice === doctor.id ? 'border-[#1769AA] bg-[#EAF2FA]' : 'border-cx-line hover:border-cx-line-strong')}
+              className={cn('flex w-full min-w-0 items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left', FOCUS_RING, choice === doctor.id ? 'border-[#4F46E5] bg-[#EEF0FF]' : 'border-cx-line hover:border-cx-line-strong')}
             >
               <Avatar name={doctor.name} size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-semibold text-cx-text">{doctor.name}</span>
-                <span className="block truncate text-[12px] text-[#64748B]">{[doctor.practice, doctor.room].filter(Boolean).join(' · ') || doctor.shift_label}</span>
+                <span className="block truncate text-[12px] text-[#64748B]">{[doctor.practice, doctor.room, floorLabel(doctor.floor)].filter(Boolean).join(' · ') || doctor.shift_label}</span>
               </span>
               <span className="shrink-0 text-[12px] tabular-nums text-[#64748B]">{formatNumber(doctor.waiting)} waiting</span>
             </button>

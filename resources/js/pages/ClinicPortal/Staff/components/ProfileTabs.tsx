@@ -346,7 +346,7 @@ export function DocumentsTab({ p }: { p: Profile }) {
     <Card
       title="Documents"
       hint={summary.required > 0 ? `${summary.complete} of ${summary.required} required documents complete${summary.attention > 0 ? ` · ${summary.attention} need attention` : ''}` : 'No document is required for this role.'}
-      actions={<Link href={p.links.documentSettings} className="text-[13px] font-semibold text-[#1769AA] hover:underline">Change the checklist</Link>}
+      actions={<Link href={p.links.documentSettings} className="text-[13px] font-semibold text-[#4F46E5] hover:underline">Change the checklist</Link>}
     >
       <input ref={input} type="file" hidden accept={p.options.upload.mimes.map((m) => `.${m}`).join(',')} onChange={(e) => onFile(e.target.files?.[0])} />
       {p.documents.items.length === 0 ? (
@@ -379,7 +379,7 @@ export function DocumentsTab({ p }: { p: Profile }) {
 
 export function LeaveTab({ p }: { p: Profile }) {
   return (
-    <Card title="Leave" actions={<Link href={p.links.leave} className="text-[13px] font-semibold text-[#1769AA] hover:underline">Open leave</Link>}>
+    <Card title="Leave" actions={<Link href={p.links.leave} className="text-[13px] font-semibold text-[#4F46E5] hover:underline">Open leave</Link>}>
       {p.leave.length === 0 ? (
         <p className="text-[13px] text-cx-text-2">No leave recorded.</p>
       ) : (
@@ -398,7 +398,7 @@ export function LeaveTab({ p }: { p: Profile }) {
 
 export function AppointmentsTab({ p }: { p: Profile }) {
   return (
-    <Card title="Upcoming appointments" actions={p.can.appointments && <Link href={p.links.appointments} className="text-[13px] font-semibold text-[#1769AA] hover:underline">Open calendar</Link>}>
+    <Card title="Upcoming appointments" actions={p.can.appointments && <Link href={p.links.appointments} className="text-[13px] font-semibold text-[#4F46E5] hover:underline">Open calendar</Link>}>
       {p.appointments.length === 0 ? (
         <p className="text-[13px] text-cx-text-2">No upcoming appointments.</p>
       ) : (

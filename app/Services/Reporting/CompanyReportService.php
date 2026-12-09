@@ -5,7 +5,6 @@ namespace App\Services\Reporting;
 use App\ExpenseStatus;
 use App\LeaveRequestStatus;
 use App\Models\ClinicWhatsAppMessage;
-use App\Models\CommercialInvoice;
 use App\Models\CommercialPayment;
 use App\Models\CompanyEmployee;
 use App\Models\CompanyExpense;
@@ -21,10 +20,14 @@ use App\Models\Organization;
 use App\Models\SecurityAuditLog;
 use App\Models\SubscriptionEvent;
 use App\Models\Trial;
+use App\Models\User;
 use App\Services\Finance\MrrService;
+use App\Services\Finance\RevenueMetrics;
 use App\SubscriptionStatus;
+use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Company-wide reporting.
@@ -49,12 +52,85 @@ class CompanyReportService
     public function __construct(protected MrrService $mrr) {}
 
     /**
-     * Every domain, for one window.
+     * What opens each section: any one of its permissions. `view-reports` only
+     * opens the page; each figure still needs the right to its own module.
+     *
+     * @var array<string, list<string>>
+     */
+    public const SECTIONS = [
+        'revenue' => ['view-finance'],
+        'pipeline' => ['view-crm'],
+        'customers' => ['view-organizations', 'view-subscriptions'],
+        'spend' => ['view-expenses'],
+        'people' => ['view-employees'],
+        'support' => ['view-support'],
+        'renewals' => ['view-renewals', 'view-subscriptions'],
+        'add_ons' => ['view-subscriptions'],
+        'conversion' => ['view-crm'],
+        'lead_sources' => ['view-crm'],
+        'sales_team' => ['view-crm'],
+        'utilization' => ['view-subscriptions'],
+        'messaging' => ['view-marketing'],
+        'audit' => ['view-audit-logs'],
+    ];
+
+    /**
+     * Money inside a section that is not itself about money.
+     *
+     * @var array<string, string>
+     */
+    private const MONEY_METRICS = ['renewals' => 'mrr_due_60_days', 'add_ons' => 'active_value'];
+
+    /**
+     * One window, holding only what this reader may see. A section they may not
+     * is not computed, so it is in neither the page nor the export.
      *
      * @return array<string, mixed>
      */
-    public function build(Carbon $from, Carbon $to): array
+    public function buildFor(User $reader, Carbon $from, Carbon $to): array
     {
+        $allowed = fn (array $abilities) => collect($abilities)->contains(fn (string $ability) => Gate::forUser($reader)->allows($ability));
+        $report = $this->build($from, $to, array_keys(array_filter(self::SECTIONS, $allowed)));
+
+        if (! $allowed(self::SECTIONS['revenue'])) {
+            foreach (self::MONEY_METRICS as $section => $metric) {
+                unset($report[$section][$metric]);
+            }
+        }
+
+        return $report;
+    }
+
+    /**
+     * The asked-for domains, or every one. Anything shown to a person goes
+     * through `buildFor()`.
+     *
+     * @param  list<string>|null  $sections
+     * @return array<string, mixed>
+     */
+    public function build(Carbon $from, Carbon $to, ?array $sections = null): array
+    {
+        $builders = [
+            'revenue' => fn () => $this->revenue($from, $to),
+            'pipeline' => fn () => $this->pipeline($from, $to),
+            'customers' => fn () => $this->customers($from, $to),
+            'spend' => fn () => $this->spend($from, $to),
+            'people' => fn () => $this->people($from, $to),
+            'support' => fn () => $this->support($from, $to),
+            'renewals' => fn () => $this->renewals($from, $to),
+            'add_ons' => fn () => $this->addOns($from, $to),
+            'conversion' => fn () => $this->conversion($from, $to),
+            'lead_sources' => fn () => $this->leadSources($from, $to),
+            'sales_team' => fn () => $this->salesTeam($from, $to),
+            'utilization' => fn () => $this->utilization(),
+            'messaging' => fn () => $this->messaging($from, $to),
+            'audit' => fn () => $this->audit($from, $to),
+        ];
+
+        if ($sections !== null) {
+            $builders = array_intersect_key($builders, array_flip($sections));
+        }
+
         return [
             'window' => [
                 'from' => $from->toDateString(),
@@ -62,20 +138,7 @@ class CompanyReportService
                 'label' => $from->format('j M Y').' – '.$to->format('j M Y'),
                 'days' => (int) $from->diffInDays($to) + 1,
             ],
-            'revenue' => $this->revenue($from, $to),
-            'pipeline' => $this->pipeline($from, $to),
-            'customers' => $this->customers($from, $to),
-            'spend' => $this->spend($from, $to),
-            'people' => $this->people($from, $to),
-            'support' => $this->support($from, $to),
-            'renewals' => $this->renewals($from, $to),
-            'add_ons' => $this->addOns($from, $to),
-            'conversion' => $this->conversion($from, $to),
-            'lead_sources' => $this->leadSources($from, $to),
-            'sales_team' => $this->salesTeam($from, $to),
-            'utilization' => $this->utilization(),
-            'messaging' => $this->messaging($from, $to),
-            'audit' => $this->audit($from, $to),
+            ...array_map(fn (Closure $build) => $build(), $builders),
         ];
     }
 
@@ -265,14 +328,17 @@ class CompanyReportService
     {
         $position = $this->mrr->currentPosition();
 
+        $metrics = app(RevenueMetrics::class);
+
         return [
-            'collected' => (float) CommercialPayment::whereBetween('paid_at', [$from, $to])->sum(CommercialPayment::netExpression()),
-            'invoiced' => (float) CommercialInvoice::whereBetween('created_at', [$from, $to])->sum('final_amount'),
+            'booked_arr' => $metrics->bookedArr($from, $to),
+            'invoiced' => $metrics->invoiced($from, $to),
+            'collected' => $metrics->collected($from, $to),
             'payment_count' => CommercialPayment::inflows()->whereBetween('paid_at', [$from, $to])->count(),
             'refunded' => (float) CommercialPayment::where('payment_type', CommercialPayment::TYPE_REFUND)->whereBetween('paid_at', [$from, $to])->sum('amount'),
             'credit_notes' => (float) CommercialPayment::where('payment_type', CommercialPayment::TYPE_CREDIT_NOTE)->whereBetween('paid_at', [$from, $to])->sum('amount'),
             /* A position, like MRR: what is owed to us as of now, not within the window. */
-            'outstanding' => (float) CommercialInvoice::whereNotIn('status', CommercialInvoice::NOT_RECEIVABLE)->where('status', '!=', 'draft')->sum('final_amount'),
+            'outstanding' => $metrics->outstanding(),
             /*
              * MRR is a position, not a window figure — it is what the book is
              * worth now, and it comes from the values snapshotted on each
@@ -292,8 +358,8 @@ class CompanyReportService
 
         return [
             'deals_created' => (clone $created)->count(),
-            'deals_won' => Lead::query()->where('status', 'won')->whereBetween('updated_at', [$from, $to])->count(),
-            'deals_lost' => Lead::query()->where('status', 'lost')->whereBetween('updated_at', [$from, $to])->count(),
+            'deals_won' => Lead::query()->where('status', 'won')->stageEnteredBetween($from, $to)->count(),
+            'deals_lost' => Lead::query()->where('status', 'lost')->stageEnteredBetween($from, $to)->count(),
             'open_deals' => Lead::query()->whereNotIn('status', ['won', 'lost'])->count(),
         ];
     }
@@ -408,8 +474,8 @@ class CompanyReportService
     {
         $rows = [];
 
-        foreach (['revenue', 'pipeline', 'customers', 'spend', 'people', 'support', 'renewals', 'add_ons', 'conversion', 'lead_sources', 'sales_team', 'utilization', 'messaging', 'audit'] as $domain) {
-            foreach ($report[$domain] as $metric => $value) {
+        foreach (array_keys(self::SECTIONS) as $domain) {
+            foreach ($report[$domain] ?? [] as $metric => $value) {
                 if (is_iterable($value)) {
                     foreach ($value as $key => $inner) {
                         $rows[] = ['domain' => $domain, 'metric' => "{$metric}.{$key}", 'value' => (string) $inner];

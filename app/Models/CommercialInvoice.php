@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -42,6 +43,12 @@ class CommercialInvoice extends Model
         'issued_at',
         'paid_at',
     ];
+
+    /** Invoices that stand as issued: a draft was never sent, a cancelled or void one was withdrawn. */
+    public function scopeIssued(Builder $query): Builder
+    {
+        return $query->whereNotIn('status', ['draft', 'cancelled', 'void']);
+    }
 
     protected function casts(): array
     {

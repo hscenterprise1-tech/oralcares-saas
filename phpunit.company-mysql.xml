@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Company Finance race tests only, against the isolated database
+    `oralcares_company_finance_race` (see tests/ConcurrencyCompany/environment.php). It is not the
+    database the Clinic work uses for tests/Concurrency.
+    Run: vendor/bin/pest -c phpunit.company-mysql.xml
+    The everyday suite (phpunit.xml) stays on SQLite in memory and never includes this directory.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/ConcurrencyCompany/bootstrap.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Company MySQL races">
+            <directory>tests/ConcurrencyCompany</directory>
+        </testsuite>
+    </testsuites>
+    <groups>
+        <include>
+            <group>company-mysql-race</group>
+        </include>
+    </groups>
+</phpunit>

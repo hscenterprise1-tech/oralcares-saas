@@ -4,6 +4,11 @@ import {
   Building2,
   CalendarDays,
   CalendarHeart,
+  CalendarOff,
+  Boxes,
+  ClipboardList,
+  ClipboardPlus,
+  NotebookPen,
   Hourglass,
   LayoutGrid,
   LifeBuoy,
@@ -12,6 +17,7 @@ import {
   ShieldCheck,
   Users,
   UsersRound,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import type { ClinicContextProps, NavDestination } from '../../types';
@@ -30,6 +36,12 @@ const ICONS: Record<string, LucideIcon> = {
   shield: ShieldCheck,
   staff: UsersRound,
   branches: Building2,
+  notes: NotebookPen,
+  order: ClipboardPlus,
+  leave: CalendarOff,
+  wallet: Wallet,
+  services: ClipboardList,
+  inventory: Boxes,
   settings: Settings,
 };
 
@@ -70,7 +82,7 @@ export function framePlaces(clinic: ClinicContextProps, currentUrl: string): { w
 
   return {
     work: clinic.navigation.filter((d) => d.section === 'main').map(toPlace),
-    more: clinic.navigation.filter((d) => d.section === 'additional').map(toPlace),
+    more: clinic.navigation.filter((d) => d.section === 'manage').map(toPlace),
     admin: clinic.navigation.filter((d) => d.section === 'admin').map(toPlace),
   };
 }

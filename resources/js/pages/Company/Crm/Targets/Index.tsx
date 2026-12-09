@@ -222,7 +222,7 @@ export default function TargetsIndex({ month, monthLabel, previousMonth, nextMon
         }
       />
 
-      <CrmSection step={1} icon={Target} hue="#2F6BE4" title={monthLabel} description="Closed means moved to Won this month, at the deal's annual value.">
+      <CrmSection step={1} icon={Target} hue="#2F6BE4" title={monthLabel} description="Measured on Booked ARR: the annual value of deals moved to Won this month, not money invoiced or collected.">
         {rows.length === 0 ? (
           <CrmEmpty
             icon={Target}
@@ -251,7 +251,7 @@ export default function TargetsIndex({ month, monthLabel, previousMonth, nextMon
         <div className="space-y-2.5">
           <Explain hue="#2F6BE4" title="1 · Set a target" body="A revenue figure and a number of deals for each rep, for one month. You can change it whenever you like." />
           <Explain hue="#2FA96B" title="2 · Closed counts itself" body="A deal counts when it moves to Won during the month, at its yearly value. Nobody types it in." />
-          <Explain hue="#7C6FE0" title="3 · Incentive follows" body="A share of what they close, a bonus for reaching the target, and an extra share for going past it. All optional." />
+          <Explain hue="#7C6FE0" title="3 · Incentive follows" body="A share of their Booked ARR, a bonus for reaching the target, and an extra share for going past it. It does not wait for the money to be collected. All optional." />
           <p className="text-[12px] text-ovs-crm-text-secondary">Forecast is what is closed plus the weighted pipeline, for people with a target.</p>
         </div>
       </CrmModal>

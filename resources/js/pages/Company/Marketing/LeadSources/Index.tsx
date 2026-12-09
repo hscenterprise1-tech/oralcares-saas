@@ -226,6 +226,26 @@ Content-Type: application/json
   "source": "facebook"
 }`}
               </pre>
+              <p className="mb-1.5 mt-4 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
+                Addresses for marketplaces and ads — they post in their own format
+              </p>
+              <div className="space-y-2">
+                {[
+                  ['IndiaMART', 'indiamart', 'Paste in IndiaMART Lead Manager → Push API'],
+                  ['JustDial', 'justdial', 'Give JustDial as your lead-push URL'],
+                  ['Facebook / Instagram lead ads', 'meta', 'Zapier or Make step "Webhooks → POST"'],
+                  ['Enquiry emails', 'email', 'A mail-to-webhook step (Zapier, Make, Mailgun routes)'],
+                ].map(([label, channel, hint]) => (
+                  <div key={channel} className="flex flex-wrap items-center gap-2 rounded-[14px] bg-ovs-crm-ink/[0.04] px-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[12.5px] font-semibold text-ovs-crm-text-primary">{label}</p>
+                      <code className="block break-all text-[11.5px] text-ovs-crm-text-muted">{`${capture.url}/${channel}`}</code>
+                      <p className="text-[11px] text-ovs-crm-text-muted">{hint}</p>
+                    </div>
+                    <CopyButton text={`${capture.url}/${channel}`} />
+                  </div>
+                ))}
+              </div>
               <p className="mt-3 text-[11.5px] leading-relaxed text-ovs-crm-text-muted">
                 Send a phone number or an email. <code>source</code> can be one of: {capture.sources.join(', ')} — anything else is filed as a website enquiry.
                 The person is added to your contacts, and the lead is checked for duplicates and assigned like any other. Keep the address private: anyone who has it can post leads.

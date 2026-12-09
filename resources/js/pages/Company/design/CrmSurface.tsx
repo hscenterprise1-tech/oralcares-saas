@@ -242,8 +242,22 @@ export function CrmFigureCard({
   aside?: React.ReactNode;
   step?: number;
 }) {
+  const Icon = icon;
+
   return (
-    <CrmCard plain step={step} className="flex min-h-[104px] min-w-0 flex-col gap-1.5 !rounded-[20px] !p-3.5">
+    <div
+      className="crm-rise relative isolate flex min-h-[104px] min-w-0 flex-col gap-1.5 overflow-hidden rounded-[20px] p-3.5 shadow-[0_1px_0_rgba(31,41,90,.04),0_16px_34px_-24px_rgba(31,41,90,.4)]"
+      style={{
+        backgroundColor: '#FFFFFF',
+        backgroundImage: `linear-gradient(100deg, color-mix(in srgb, ${hue} 14%, #FFFFFF), color-mix(in srgb, ${hue} 3%, #FFFFFF) 90%)`,
+        animationDelay: step ? `${step * 60}ms` : undefined,
+      }}
+    >
+      <Icon
+        className="pointer-events-none absolute -bottom-3 -right-2 -z-10 h-16 w-16 opacity-[0.1] sm:-bottom-4 sm:-right-3 sm:h-20 sm:w-20"
+        style={{ color: hue }}
+        aria-hidden="true"
+      />
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 text-[12.5px] font-medium leading-[17px] text-ovs-crm-text-secondary">{label}</p>
         <CrmCardIcon icon={icon} hue={hue} />
@@ -271,7 +285,7 @@ export function CrmFigureCard({
         <p className="min-w-0 flex-1 basis-[84px] text-[11.5px] leading-[16px] text-ovs-crm-text-secondary">{hint}</p>
         {href ? <CrmOpenButton href={href} label={`Open ${label}`} className="!h-8 !w-8" /> : aside}
       </div>
-    </CrmCard>
+    </div>
   );
 }
 

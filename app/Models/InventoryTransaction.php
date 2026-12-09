@@ -20,6 +20,11 @@ class InventoryTransaction extends Model
         'reference_id',
         'reference_type',
         'created_by',
+        'created_by_user_id',
+        'vendor_id',
+        'unit_cost',
+        'invoice_reference',
+        'reason',
     ];
 
     protected function casts(): array
@@ -27,6 +32,7 @@ class InventoryTransaction extends Model
         return [
             'transaction_type' => InventoryTransactionType::class,
             'quantity' => 'decimal:2',
+            'unit_cost' => 'decimal:2',
         ];
     }
 
@@ -53,6 +59,16 @@ class InventoryTransaction extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(ClinicEmployee::class, 'created_by');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_user_id');
+    }
+
+    public function vendor(): BelongsTo
+    {
+        return $this->belongsTo(InventoryVendor::class, 'vendor_id');
     }
 
     public function reference(): MorphTo

@@ -304,6 +304,11 @@ class OwnerMode
         }
 
         if (! $this->isOwner()) {
+            // A Clinic Admin holds almost the owner's reach but no mode: they confirm their password instead.
+            if ($this->isClinicAdmin($user) && ! $this->adminConfirmed()) {
+                $refuse('admin_confirmation_stale', self::FRESH_REFUSAL, OwnerModeRequired::STALE);
+            }
+
             return;
         }
 
@@ -314,6 +319,66 @@ class OwnerMode
         if ($tier === self::FRESH && ! $this->freshlyVerified()) {
             $refuse('verification_stale', self::FRESH_REFUSAL, OwnerModeRequired::STALE);
         }
+    }
+
+    /** The session key of a Clinic Admin's password confirmation. */
+    public const ADMIN_SESSION_KEY = 'clinic_admin_confirmation';
+
+    /**
+     * Whether this login holds the Clinic Admin role at one of this clinic's branches, and is not the owner.
+     * Asked once per request and user.
+     */
+    public function isClinicAdmin(User $user): bool
+    {
+        if (! $this->clinicContext->hasClinic() || $this->isOwner()) {
+            return false;
+        }
+
+        $key = 'owner_mode.clinic_admin.'.$user->id;
+        $memo = request()->attributes->get($key);
+        if (is_bool($memo)) {
+            return $memo;
+        }
+
+        $assignments = config('permission.table_names.model_has_roles');
+        $roles = config('permission.table_names.roles');
+        $answer = DB::table($assignments)
+            ->join($roles, "{$roles}.id", '=', "{$assignments}.role_id")
+            ->where("{$assignments}.model_type", User::class)->where("{$assignments}.model_id", $user->id)
+            ->where("{$roles}.name", ClinicRole::ClinicAdmin->value)
+            ->whereIn("{$assignments}.branch_id", DB::table('branches')->where('clinic_id', $this->clinicContext->clinic()->id)->select('id'))
+            ->exists();
+
+        request()->attributes->set($key, $answer);
+
+        return $answer;
+    }
+
+    /**
+     * A Clinic Admin confirms their password (the same step-up an owner meets) so that sensitive actions may
+     * follow, for as long as Owner Mode's idle time. Held in the session, for this user in this clinic only.
+     */
+    public function confirmAdmin(): void
+    {
+        session([self::ADMIN_SESSION_KEY => [
+            'user_id' => auth()->id(),
+            'clinic_id' => $this->clinicContext->clinic()->id,
+            'verified_at' => CarbonImmutable::now()->getTimestamp(),
+        ]]);
+        session()->regenerate();
+
+        $this->audit->record('admin.confirmed', $this->clinicContext->membership(), ['idle_timeout_minutes' => $this->idleTimeoutMinutes()]);
+    }
+
+    /** Whether this Clinic Admin confirmed their password recently enough, in this clinic. */
+    public function adminConfirmed(): bool
+    {
+        $state = session(self::ADMIN_SESSION_KEY);
+
+        return is_array($state)
+            && ($state['user_id'] ?? null) === auth()->id()
+            && ($state['clinic_id'] ?? null) === $this->clinicContext->clinic()?->id
+            && CarbonImmutable::now()->getTimestamp() - (int) ($state['verified_at'] ?? 0) <= $this->idleTimeoutMinutes() * 60;
     }
 
     /**

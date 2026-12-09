@@ -8,6 +8,7 @@ use App\Models\ClinicEmployee;
 use App\Models\DailyCashClosing;
 use App\Models\PatientBilling;
 use App\Models\PatientBillingPayment;
+use App\PaymentMethod;
 use App\Services\PaymentService;
 use App\Services\Reception\ReceptionCheckIn;
 use Carbon\CarbonImmutable;
@@ -100,4 +101,69 @@ test('a payment recorded after the close is flagged, and a future or too-old day
 
     ($this->close)(['date' => '2026-10-16', 'counted_cash' => 0])->assertStatus(422);
     ($this->close)(['date' => '2026-10-01', 'counted_cash' => 0])->assertStatus(422);
+});
+
+test('a refund that names no method on a bill paid one way is returned by that way, and comes out of the day\'s cash', function () {
+    ($this->pay)('cash', 500);
+    ($this->pay)('cash', 300);
+
+    // The Refund dialog's default, "As it was paid": no method and no payment.
+    $refund = app(PaymentService::class)->recordRefund($this->bill->fresh(), 100, 'Returned');
+    $summary = ($this->day)()->json();
+
+    expect($refund->payment_method->value)->toBe('cash')
+        ->and(collect($summary['methods'])->pluck('net', 'method')->all())->toEqual(['cash' => 700])
+        ->and($summary['totals']['returned'])->toEqual(100);
+});
+
+test('a bill paid two ways cannot be refunded without saying how: nothing is assumed', function () {
+    ($this->pay)('cash', 500);
+    ($this->pay)('upi', 300);
+    $payments = app(PaymentService::class);
+
+    expect($payments->refundMethodRequired($this->bill->fresh()))->toBeTrue()
+        ->and(fn () => $payments->recordRefund($this->bill->fresh(), 100, 'Returned'))->toThrow(DomainException::class, 'paid in more than one way');
+    expect(DB::table('patient_billing_refunds')->count())->toBe(0)
+        ->and((float) $this->bill->fresh()->refunded_amount)->toEqual(0.0);
+
+    // Saying how, or naming the payment being returned, is enough.
+    $byUpi = $payments->recordRefund($this->bill->fresh(), 100, 'Returned', null, null, PaymentMethod::Upi);
+    $byPayment = $payments->recordRefund($this->bill->fresh(), 50, 'Returned', null, PatientBillingPayment::withoutGlobalScopes()->where('payment_method', 'cash')->sole());
+    $summary = ($this->day)()->json();
+
+    expect([$byUpi->payment_method->value, $byPayment->payment_method->value])->toBe(['upi', 'cash'])
+        ->and(collect($summary['methods'])->pluck('net', 'method')->all())->toEqual(['cash' => 450, 'upi' => 200]);
+});
+
+test('the refund route needs a method only when the bill was paid more than one way', function () {
+    ($this->pay)('cash', 500);
+    $owner = fn () => $this->actingAs($this->f->owner)->withSession(withOwnerMode($this->f->session));
+    $refund = fn (array $data) => $owner()->post(route('clinic.billing.refunds.store', $this->bill), ['amount' => 50, 'reason' => 'Returned', ...$data]);
+
+    $refund([])->assertSessionHasNoErrors();
+    expect(app(PaymentService::class)->refundMethodRequired($this->bill->fresh()))->toBeFalse();
+
+    ($this->pay)('upi', 300);
+    $refund([])->assertSessionHasErrors('checkout');
+    $refund(['method' => 'upi'])->assertSessionHasNoErrors();
+    expect(DB::table('patient_billing_refunds')->count())->toBe(2);
+});
+
+test('a refund recorded before methods were kept is counted by the one way the bill was paid, or listed apart when it was paid several ways', function () {
+    ($this->pay)('cash', 500);
+    $refund = app(PaymentService::class)->recordRefund($this->bill->fresh(), 100, 'Returned');
+    DB::table('patient_billing_refunds')->where('id', $refund->id)->update(['payment_method' => null]);
+
+    $single = ($this->day)()->json();
+    expect($single['totals']['returned'])->toEqual(100)->and($single['expected_cash'])->toEqual(400);
+
+    ($this->pay)('upi', 300);
+    $mixed = ($this->day)()->json();
+    $rows = collect($mixed['methods'])->keyBy('method');
+
+    // Nothing is guessed: the 100 stays in the day's returned total, on its own line, and cash is not reduced by it.
+    expect($mixed['totals']['returned'])->toEqual(100)
+        ->and($rows['unrecorded']['label'])->toBe('Method not recorded')
+        ->and($rows['unrecorded']['returned'])->toEqual(100)
+        ->and($mixed['expected_cash'])->toEqual(500);
 });

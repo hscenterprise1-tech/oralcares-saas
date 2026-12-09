@@ -166,6 +166,10 @@ class PaymentService
                 throw new DomainException('The refund is more than the amount collected on this bill.');
             }
 
+            // Cash must be counted out by the method it really went back by: "as it was paid" is only an answer when there was one way it was paid.
+            $returnedBy = $method ?? $payment?->payment_method ?? $this->soleMethodPaidBy($bill)
+                ?? throw new DomainException('This bill was paid in more than one way. Choose how the money is returned.');
+
             $refund = PatientBillingRefund::query()->create([
                 'patient_billing_id' => $bill->id,
                 'patient_billing_payment_id' => $payment?->id,
@@ -173,7 +177,7 @@ class PaymentService
                 'branch_id' => $bill->branch_id,
                 'refund_number' => $this->numbers->next(ClinicDocument::Refund, $clinic, $branch),
                 'amount' => $paise / 100,
-                'payment_method' => $method ?? $payment?->payment_method,
+                'payment_method' => $returnedBy,
                 'reason' => $reason,
                 'refunded_by' => $refunder?->id,
             ]);
@@ -234,6 +238,23 @@ class PaymentService
 
             return $adjustment;
         });
+    }
+
+    /**
+     * How the money on this bill was paid, when there was exactly one way; null when it was paid in several ways
+     * (or not at all), where no refund method can be assumed.
+     */
+    private function soleMethodPaidBy(PatientBilling $bill): ?PaymentMethod
+    {
+        $methods = PatientBillingPayment::query()->withoutGlobalScopes()->where('patient_billing_id', $bill->id)->where('status', 'successful')->distinct()->pluck('payment_method');
+
+        return $methods->count() === 1 ? $methods->first() : null;
+    }
+
+    /** Whether a refund on this bill must say how the money goes back: it was paid in more than one way. */
+    public function refundMethodRequired(PatientBilling $bill): bool
+    {
+        return PatientBillingPayment::query()->withoutGlobalScopes()->where('patient_billing_id', $bill->id)->where('status', 'successful')->distinct()->count('payment_method') > 1;
     }
 
     /**

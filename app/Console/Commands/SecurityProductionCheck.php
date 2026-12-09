@@ -97,6 +97,7 @@ class SecurityProductionCheck extends Command
         $this->check('both', $masterPassword === '' || (strlen($masterPassword) >= 16 && ! in_array(Str::lower($masterPassword), ['password', 'admin', 'changeme', 'secret'], true)), 'Master admin seed password is not weak', 'MASTER_ADMIN_PASSWORD is shorter than 16 characters or a known default');
         [$allSubscribed, $subscribedDetail] = $this->everyActiveClinicHasASubscription();
         $this->check('production', $allSubscribed, 'Every active clinic has a subscription', $subscribedDetail);
+        $this->check('production', filled(config('security.subscriptions.required_from')), 'New clinics need a subscription', 'CLINIC_SUBSCRIPTION_REQUIRED_FROM is not set: a new clinic with no subscription is unrestricted');
 
         $this->table(['Status', 'Required for', 'Check', 'Detail'], array_map(fn ($r) => [$r[0], $r[1], $r[2], $r[3]], $this->results));
 

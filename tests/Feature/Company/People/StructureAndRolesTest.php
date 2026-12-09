@@ -4,6 +4,7 @@ use App\DepartmentStatus;
 use App\Models\CompanyDepartment;
 use App\Models\CompanyEmployee;
 use App\Models\CompanyTeam;
+use App\Models\SecurityAuditLog;
 use App\Models\User;
 use App\TeamStatus;
 use App\UserType;
@@ -244,6 +245,35 @@ it('revokes a role from a user', function () {
     expect($target->fresh()->hasRole('Removable'))->toBeFalse();
 });
 
+it('records who gave and who removed a company role, once for each real change', function () {
+    $role = Role::findOrCreate('Recorded', 'web');
+    $target = User::factory()->create(['user_type' => UserType::CompanyUser]);
+
+    $this->actingAs($this->admin)->post(route('company.people.roles.assign', $role), ['user_id' => $target->id]);
+    $this->actingAs($this->admin)->post(route('company.people.roles.assign', $role), ['user_id' => $target->id]);
+    $this->actingAs($this->admin)->post(route('company.people.roles.revoke', $role), ['user_id' => $target->id]);
+    $this->actingAs($this->admin)->post(route('company.people.roles.revoke', $role), ['user_id' => $target->id]);
+
+    $entries = SecurityAuditLog::query()->whereIn('event', ['company.role_assigned', 'company.role_removed'])->orderBy('id')->get();
+
+    expect($entries->pluck('event')->all())->toBe(['company.role_assigned', 'company.role_removed'])
+        ->and($entries->pluck('actor_user_id')->unique()->all())->toBe([$this->admin->id])
+        ->and($entries->pluck('subject_id')->map(fn ($id) => (int) $id)->unique()->all())->toBe([$target->id])
+        ->and($entries->first()->context['role'])->toBe('Recorded');
+});
+
+it('refuses to give a company role to somebody who is not company staff', function () {
+    $role = Role::findOrCreate('Company Only', 'web');
+    $clinicUser = User::factory()->create(['user_type' => UserType::ClinicUser]);
+
+    $this->actingAs($this->admin)
+        ->post(route('company.people.roles.assign', $role), ['user_id' => $clinicUser->id])
+        ->assertSessionHasErrors(['user_id' => 'Only company staff can hold a company role.']);
+
+    $this->assertDatabaseMissing('spatie_model_has_roles', ['model_id' => $clinicUser->id, 'role_id' => $role->id]);
+    expect(SecurityAuditLog::where('event', 'company.role_assigned')->count())->toBe(0);
+});
+
 it('keeps the roles surface from a user without roles.manage', function () {
     $nobody = User::factory()->create(['user_type' => UserType::CompanyUser]);
 
@@ -293,4 +323,62 @@ it('names the people who are in no team', function () {
     $this->actingAs($this->admin)
         ->get('/company/people/structure')
         ->assertInertia(fn ($page) => $page->where('unplaced', fn ($rows) => collect($rows)->contains('id', $employee->id)));
+});
+
+/* ───────────────────────── who may grant authority ─────────────────────── */
+
+function systemAdmin(): User
+{
+    Permission::findOrCreate('roles.manage', 'web');
+    $user = User::factory()->create(['user_type' => UserType::CompanyUser]);
+    CompanyEmployee::factory()->create(['user_id' => $user->id]);
+    $user->givePermissionTo('roles.manage');
+
+    return $user;
+}
+
+it('lets only a master admin give or take Super Admin and CEO', function (string $name, string $action) {
+    $role = Role::findOrCreate($name, 'web');
+    $colleague = User::factory()->create(['user_type' => UserType::CompanyUser]);
+
+    $this->actingAs(systemAdmin())
+        ->postJson(route("company.people.roles.{$action}", $role), ['user_id' => $colleague->id])
+        ->assertForbidden();
+
+    expect(SecurityAuditLog::where('event', 'company.role_change_refused')->count())->toBe(1)
+        ->and(SecurityAuditLog::whereIn('event', ['company.role_assigned', 'company.role_removed'])->count())->toBe(0);
+})->with(['Super Admin', 'CEO'])->with(['assign', 'revoke']);
+
+it('blocks giving yourself a role', function () {
+    $role = Role::findOrCreate('Sales Executive', 'web');
+    $admin = systemAdmin();
+
+    $this->actingAs($admin)->post(route('company.people.roles.assign', $role), ['user_id' => $admin->id])->assertForbidden();
+
+    expect($admin->fresh()->hasRole('Sales Executive'))->toBeFalse();
+});
+
+it('lets a master admin give Super Admin, and records it', function () {
+    $role = Role::findOrCreate('Super Admin', 'web');
+    $colleague = User::factory()->create(['user_type' => UserType::CompanyUser]);
+
+    $this->actingAs($this->admin)
+        ->post(route('company.people.roles.assign', $role), ['user_id' => $colleague->id])
+        ->assertSessionHasNoErrors();
+
+    expect(SecurityAuditLog::where('event', 'company.role_assigned')->sole()->actor_user_id)->toBe($this->admin->id);
+});
+
+it('does not let a new employee be created as Super Admin by anyone else', function () {
+    $role = Role::findOrCreate('Super Admin', 'web');
+    $admin = systemAdmin();
+    Permission::findOrCreate('manage-employees', 'web');
+    $admin->givePermissionTo('manage-employees');
+
+    $this->actingAs($admin)->post(route('company.people.employees.store'), [
+        'name' => 'New Person', 'email' => 'new.person@example.test', 'designation' => 'Rep',
+        'department_id' => $this->department->id, 'joining_date' => now()->toDateString(), 'role_id' => $role->id,
+    ])->assertForbidden();
+
+    expect(User::where('email', 'new.person@example.test')->exists())->toBeFalse();
 });

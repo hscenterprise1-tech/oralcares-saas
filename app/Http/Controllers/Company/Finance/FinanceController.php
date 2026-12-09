@@ -9,6 +9,7 @@ use App\Models\CommercialPayment;
 use App\Models\CompanyExpense;
 use App\Models\CompanyQuotation;
 use App\Models\CompanyVendor;
+use App\Models\Payment;
 use App\PaymentMethod;
 use App\Services\CommercialLedgerService;
 use App\Services\CompanyDocumentService;
@@ -186,6 +187,7 @@ class FinanceController extends Controller
 
         return Inertia::render('Company/Finance/PaymentsWorkspace', $payload + [
             'due' => $due,
+            'can' => ['void' => Gate::allows('manage-refunds')],
             /* Opens on what needs doing; once nothing is owed, on what came in. */
             'view' => in_array($request->input('view'), ['due', 'received'], true)
                 ? $request->input('view')
@@ -209,10 +211,11 @@ class FinanceController extends Controller
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999'],
             'gateway' => ['required', Rule::enum(PaymentMethod::class)],
             'transaction_id' => ['nullable', 'string', 'max:120'],
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
         ]);
 
         try {
-            $this->collections->receive($quotation, (float) $validated['amount'], $validated['gateway'], $validated['transaction_id'] ?? null, $request->user());
+            $this->collections->receive($quotation, (float) $validated['amount'], $validated['gateway'], $validated['transaction_id'] ?? null, $request->user(), $validated['idempotency_key'] ?? null);
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['amount' => $e->getMessage()]);
         }
@@ -222,6 +225,26 @@ class FinanceController extends Controller
         return back()->with('success', $paid['state'] === CommercialLedgerService::PAID
             ? "Payment recorded. {$quotation->quotation_number} is paid in full and its invoice is raised."
             : "Payment recorded against {$quotation->quotation_number}. ₹".number_format(max(0, $paid['balance']), 2).' still to come.');
+    }
+
+    /**
+     * Take back a payment recorded in error. The record stays, marked void.
+     */
+    public function voidPayment(Request $request, Payment $payment)
+    {
+        Gate::authorize('manage-refunds');
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        try {
+            $this->reversals->void($payment, $validated['reason'], $request->user());
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['reason' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Payment of ₹'.number_format((float) $payment->amount, 2).' voided.');
     }
 
     /**

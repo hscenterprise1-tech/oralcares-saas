@@ -491,7 +491,17 @@ class MarketingCampaignController extends Controller
             ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
             ->findOrFail($id);
 
-        $campaign->update(['status' => 'paused']);
+        /*
+         * Only a campaign that is on its way out can be paused. Launch accepts a paused campaign, so
+         * pausing a cancelled or completed one used to be a way to send it to everyone again.
+         */
+        $paused = MarketingCampaign::query()->whereKey($campaign->id)
+            ->whereIn('status', ['scheduled', 'preparing', 'sending'])
+            ->update(['status' => 'paused']);
+
+        if (! $paused) {
+            return redirect()->back()->with('error', 'Only a scheduled or sending campaign can be paused.');
+        }
 
         return redirect()->back()->with('success', 'Campaign dispatch paused.');
     }

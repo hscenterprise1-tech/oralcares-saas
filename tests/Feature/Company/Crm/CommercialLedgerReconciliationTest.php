@@ -183,7 +183,7 @@ it('never double-counts revenue when a payment is saved repeatedly', function ()
 
     app(CommercialLedgerService::class)->recordPayment($payment);
     app(CommercialLedgerService::class)->recordPayment($payment->fresh());
-    $payment->update(['transaction_id' => 'retry-ref']);
+    $payment->update(['metadata' => ['retried' => true]]);
 
     expect(CommercialPayment::where('payment_id', $payment->id)->count())->toBe(1)
         ->and((float) CommercialPayment::sum('amount'))->toBe(118000.0);

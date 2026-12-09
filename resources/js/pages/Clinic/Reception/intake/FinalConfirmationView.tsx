@@ -2,6 +2,7 @@ import { ArrowRight, CheckCircle2, Clock, FileText, Printer, RotateCcw, ShieldCh
 import { cn } from '@/lib/utils';
 import { IconChip, type Tone } from './IconChip';
 import type { CheckInResult } from './types';
+import { floorLabel } from '@/clinic/ui/visuals';
 
 interface FinalConfirmationViewProps {
   result: CheckInResult;
@@ -84,7 +85,7 @@ export function FinalConfirmationView({ result, registered, onClose, onReset }: 
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Fact icon={Stethoscope} tone="blue" label={physio ? 'Therapist' : 'Doctor'} value={checkIn?.doctor || (physio ? 'Any therapist' : 'Next available doctor')} detail={checkIn?.context?.module?.label || null} />
+        <Fact icon={Stethoscope} tone="blue" label={physio ? 'Therapist' : 'Doctor'} value={checkIn?.doctor || (physio ? 'Any therapist' : 'Next available doctor')} detail={[checkIn?.context?.module?.label, checkIn?.room, floorLabel(checkIn?.floor)].filter(Boolean).join(' · ') || null} />
         <Fact icon={Clock} tone="teal" label="Status" value={physio ? 'Checked in, session to start' : 'Waiting'} detail={`Checked in at ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`} />
         <Fact icon={FileText} tone="violet" label="Bill" value={billing?.billing_number || 'No bill raised'} detail={billing ? `Total ₹${(billing.total || 0).toLocaleString('en-IN')}` : null} />
         <Fact icon={ShieldCheck} tone="mint" label="Payment" value={settlement.value} detail={settlement.detail} valueClassName={settlement.className} />
@@ -96,7 +97,7 @@ export function FinalConfirmationView({ result, registered, onClose, onReset }: 
             <button
               type="button"
               onClick={() => window.open(printUrl, '_blank', 'noopener,noreferrer')}
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#DCE6F3] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/30"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E2E4F6] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30"
             >
               <Printer className="h-4 w-4 text-cx-text-2" strokeWidth={1.75} aria-hidden="true" />
               {receipt ? 'Print receipt' : 'Print bill'}
@@ -108,7 +109,7 @@ export function FinalConfirmationView({ result, registered, onClose, onReset }: 
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-[#DCE6F3] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/30"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E2E4F6] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30"
           >
             <RotateCcw className="h-4 w-4 text-cx-text-2" strokeWidth={1.75} aria-hidden="true" />
             Next patient
@@ -116,7 +117,7 @@ export function FinalConfirmationView({ result, registered, onClose, onReset }: 
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#1769AA] px-5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#135A93] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/40 focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#4F46E5] px-5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#4338CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/40 focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
           >
             Done
             <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

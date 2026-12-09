@@ -195,7 +195,7 @@ it('deletes a template at Meta and every language of it locally', function () {
 it('lists every template the CRM sends by name, and which are missing', function () {
     $requirements = collect(app(CrmTemplateRequirements::class)->forAccount($this->account))->keyBy('key');
 
-    expect($requirements->keys()->all())->toBe(['demo_reminder_client', 'demo_reminder_rep', 'rep_daily_agenda', 'attendance_reminder', 'demo_feedback_request', 'quotation_shared'])
+    expect($requirements->keys()->all())->toBe(array_keys(config('crm_whatsapp_templates')))
         ->and($requirements->pluck('status')->unique()->all())->toBe(['missing']);
 });
 
@@ -227,7 +227,7 @@ it('gives the page the requirements and whether this user may write templates', 
     $this->actingAs($this->user)
         ->get(route('company.marketing.templates.index'))
         ->assertInertia(fn ($page) => $page
-            ->has('crmRequirements', 6)
+            ->has('crmRequirements', count(config('crm_whatsapp_templates')))
             ->where('can.manage', true)
             ->where('categories', ['MARKETING', 'UTILITY']));
 

@@ -236,7 +236,9 @@ class ClinicReports
             ->when($f['branch_id'], fn (Builder $q, $b) => $q->where('v.branch_id', $b))
             ->when($f['practitioner_id'], fn (Builder $q, $p) => $q->where('v.doctor_id', $p))
             ->when($f['specialty'], fn (Builder $q, $s) => $q->whereIn('v.clinic_specialty_id', DB::table('clinic_specialties')->select('id')->where('clinic_id', $clinic->id)->where('specialty_key', $s)));
-        $live = fn (Builder $bills) => $bills->where('b.clinic_id', $clinic->id)->where('b.status', '!=', BillingStatus::Cancelled->value);
+        // A branch chosen (or a member's only branch) limits the money too, not just who is listed.
+        $ofBranch = fn (Builder $bills) => $bills->when($f['branch_id'], fn (Builder $q, $b) => $q->where('b.branch_id', $b));
+        $live = fn (Builder $bills) => $ofBranch($bills->where('b.clinic_id', $clinic->id)->where('b.status', '!=', BillingStatus::Cancelled->value));
         $underWay = [PatientTreatment::PLANNED, PatientTreatment::IN_PROGRESS, PatientTreatment::PAUSED];
 
         $q = DB::table('patients as p')->where('p.clinic_id', $clinic->id)
@@ -279,7 +281,10 @@ class ClinicReports
         // Billed and collected as the revenue report counts them: bills by issue date, payments by when they were taken.
         $billed = (float) $live(DB::table('patient_billings as b'))->whereIn('b.patient_id', $ids)->tap($inPeriod('b.issued_at'))->sum('b.final_amount');
         $collected = (float) DB::table('patient_billing_payments as pay')->join('patient_billings as b', 'b.id', '=', 'pay.patient_billing_id')->where('pay.clinic_id', $clinic->id)
-            ->whereIn('b.patient_id', $ids)->tap($inPeriod('pay.paid_at'))->sum('pay.amount');
+            ->whereIn('b.patient_id', $ids)->tap($ofBranch)->tap($inPeriod('pay.paid_at'))->sum('pay.amount');
+        // Refunds beside what was collected, by when the money went back.
+        $refunds = fn () => $ofBranch(DB::table('patient_billing_refunds as ref')->join('patient_billings as b', 'b.id', '=', 'ref.patient_billing_id')->where('ref.clinic_id', $clinic->id))->tap($inPeriod('ref.created_at'));
+        $refunded = (float) $refunds()->whereIn('b.patient_id', $ids)->sum('ref.amount');
         $owed = (float) $live(DB::table('patient_billings as b'))->whereIn('b.patient_id', $ids)->sum('b.outstanding_balance');
 
         $rows = (clone $q)->leftJoin('clinic_employees as d', 'd.id', '=', 'p.current_practitioner_id')
@@ -291,17 +296,21 @@ class ClinicReports
         $treatmentRows = DB::table('patient_treatments')->where('clinic_id', $clinic->id)->whereIn('patient_id', $page)->orderByDesc('id')->get(['patient_id', 'title', 'status'])->groupBy('patient_id');
         $money = fn (Builder $query, string $column) => $query->whereIn('b.patient_id', $page)->groupBy('b.patient_id')->selectRaw("b.patient_id, sum({$column}) as n")->pluck('n', 'patient_id');
         $billedBy = $money($live(DB::table('patient_billings as b'))->tap($inPeriod('b.issued_at')), 'b.final_amount');
-        $paidBy = $money(DB::table('patient_billing_payments as pay')->join('patient_billings as b', 'b.id', '=', 'pay.patient_billing_id')->where('pay.clinic_id', $clinic->id)->tap($inPeriod('pay.paid_at')), 'pay.amount');
+        $paidBy = $money(DB::table('patient_billing_payments as pay')->join('patient_billings as b', 'b.id', '=', 'pay.patient_billing_id')->where('pay.clinic_id', $clinic->id)->tap($ofBranch)->tap($inPeriod('pay.paid_at')), 'pay.amount');
+        $refundedBy = $money($refunds(), 'ref.amount');
+        // Who saw them: the doctor of their latest visit in the period, else the doctor assigned to them.
+        $seenBy = $visits()->join('clinic_employees as vd', 'vd.id', '=', 'v.doctor_id')->whereIn('v.patient_id', $page)
+            ->orderByDesc('v.visit_date')->orderByDesc('v.id')->get(['v.patient_id', 'vd.name'])->unique('patient_id')->pluck('name', 'patient_id');
         $owedBy = $money($live(DB::table('patient_billings as b')), 'b.outstanding_balance');
 
         return $this->result(
             [['label' => 'Patients', 'value' => $total], ['label' => 'New', 'value' => $new], ['label' => 'Repeat', 'value' => $total - $new],
-                ['label' => 'Billed', 'value' => round($billed, 2), 'format' => 'money'], ['label' => 'Collected', 'value' => round($collected, 2), 'format' => 'money'], ['label' => 'Still owed', 'value' => round($owed, 2), 'format' => 'money']],
+                ['label' => 'Billed', 'value' => round($billed, 2), 'format' => 'money'], ['label' => 'Collected', 'value' => round($collected, 2), 'format' => 'money'], ['label' => 'Refunded', 'value' => round($refunded, 2), 'format' => 'money'], ['label' => 'Still owed', 'value' => round($owed, 2), 'format' => 'money']],
             [['key' => 'patient', 'label' => 'Patient'], ['key' => 'uhid', 'label' => 'UHID'], ['key' => 'age_gender', 'label' => 'Age / sex'], ['key' => 'phone', 'label' => 'Mobile'],
                 ['key' => 'type', 'label' => 'New / repeat'], ['key' => 'visits', 'label' => 'Visits', 'format' => 'number'], ['key' => 'last_visit', 'label' => 'Last visit', 'format' => 'date'],
                 ['key' => 'doctor', 'label' => 'Doctor'], ['key' => 'treatments', 'label' => 'Treatments'], ['key' => 'treatment_state', 'label' => 'Treatment state'],
-                ['key' => 'billed', 'label' => 'Billed', 'format' => 'money'], ['key' => 'paid', 'label' => 'Paid', 'format' => 'money'], ['key' => 'owed', 'label' => 'Balance', 'format' => 'money']],
-            $rows->map(function ($r) use ($visitFacts, $before, $treatmentRows, $billedBy, $paidBy, $owedBy, $underWay) {
+                ['key' => 'billed', 'label' => 'Billed', 'format' => 'money'], ['key' => 'paid', 'label' => 'Paid', 'format' => 'money'], ['key' => 'refunded', 'label' => 'Refunded', 'format' => 'money'], ['key' => 'owed', 'label' => 'Balance', 'format' => 'money']],
+            $rows->map(function ($r) use ($visitFacts, $seenBy, $before, $treatmentRows, $billedBy, $paidBy, $refundedBy, $owedBy, $underWay) {
                 $treatments = $treatmentRows->get($r->id, collect());
                 $open = $treatments->whereIn('status', $underWay)->count();
                 $done = $treatments->where('status', PatientTreatment::COMPLETED)->count();
@@ -310,10 +319,10 @@ class ClinicReports
                     'patient' => trim($r->first_name.' '.$r->last_name), 'uhid' => $r->uhid,
                     'age_gender' => trim(($r->age !== null ? $r->age.' y' : '').($r->gender ? ' · '.ucfirst((string) $r->gender) : ''), ' ·') ?: null,
                     'phone' => $r->phone, 'type' => isset($before[$r->id]) ? 'Repeat' : 'New',
-                    'visits' => (int) ($visitFacts[$r->id]->n ?? 0), 'last_visit' => $visitFacts[$r->id]->last_visit ?? null, 'doctor' => $r->doctor,
+                    'visits' => (int) ($visitFacts[$r->id]->n ?? 0), 'last_visit' => $visitFacts[$r->id]->last_visit ?? null, 'doctor' => $seenBy[$r->id] ?? $r->doctor,
                     'treatments' => $treatments->pluck('title')->unique()->take(3)->implode(', ') ?: null,
                     'treatment_state' => $treatments->isEmpty() ? 'None' : (collect([$open ? "{$open} under way" : null, $done ? "{$done} completed" : null])->filter()->implode(', ') ?: 'Stopped'),
-                    'billed' => round((float) ($billedBy[$r->id] ?? 0), 2), 'paid' => round((float) ($paidBy[$r->id] ?? 0), 2), 'owed' => round((float) ($owedBy[$r->id] ?? 0), 2),
+                    'billed' => round((float) ($billedBy[$r->id] ?? 0), 2), 'paid' => round((float) ($paidBy[$r->id] ?? 0), 2), 'refunded' => round((float) ($refundedBy[$r->id] ?? 0), 2), 'owed' => round((float) ($owedBy[$r->id] ?? 0), 2),
                 ];
             })->all(),
             $total > $limit,

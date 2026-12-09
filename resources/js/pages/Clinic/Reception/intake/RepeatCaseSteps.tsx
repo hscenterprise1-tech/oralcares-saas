@@ -25,7 +25,7 @@ const AVATAR_TONES = [
 ];
 
 const FIELD =
-  'h-[50px] w-full rounded-xl border border-[#DCE6F3] bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] transition-colors hover:border-[#B9C6D8] focus:border-[#1769AA] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1769AA]/20 disabled:opacity-60';
+  'h-[50px] w-full rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] transition-colors hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 disabled:opacity-60';
 
 const LABEL = 'mb-1.5 block text-[12px] font-semibold leading-none text-slate-700';
 
@@ -190,7 +190,7 @@ export function RepeatPatientSearch({
         id={listId}
         role="listbox"
         aria-label="Patients"
-        className="h-[min(420px,calc(100dvh-330px))] min-h-[220px] overflow-y-auto overscroll-contain rounded-2xl border border-[#DCE6F3] bg-white"
+        className="h-[min(420px,calc(100dvh-330px))] min-h-[220px] overflow-y-auto overscroll-contain rounded-2xl border border-[#E2E4F6] bg-white"
       >
         {rows.map((patient, index) => {
           const enabled = choosable(patient);
@@ -254,7 +254,7 @@ export function RepeatPatientSearch({
                 <button
                   type="button"
                   onClick={onRegisterNew}
-                  className="mt-1 inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#1769AA] px-4 text-[13px] font-semibold text-white shadow-xs transition-colors hover:bg-[#135A93] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/20"
+                  className="mt-1 inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#4F46E5] px-4 text-[13px] font-semibold text-white shadow-xs transition-colors hover:bg-[#4338CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/20"
                 >
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
                   Register as a new patient
@@ -371,7 +371,7 @@ export function RepeatCareChoice({ onChoose }: { onChoose: (stream: 'dental' | '
       type="button"
       onClick={() => onChoose(stream)}
       className={cn(
-        'group flex items-center gap-3.5 rounded-2xl border border-[#DCE6F3] bg-white p-4 text-left shadow-2xs transition-all hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 motion-safe:active:scale-[0.99]',
+        'group flex items-center gap-3.5 rounded-2xl border border-[#E2E4F6] bg-white p-4 text-left shadow-2xs transition-all hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 motion-safe:active:scale-[0.99]',
         tone === 'blue' ? 'hover:border-blue-300 hover:bg-blue-50/40 focus-visible:ring-blue-500/15' : 'hover:border-teal-300 hover:bg-teal-50/40 focus-visible:ring-teal-500/15',
       )}
     >
@@ -465,8 +465,8 @@ export function RepeatPhysioStep({
                     disabled={disabled}
                     onClick={() => onTreatment(item.id)}
                     className={cn(
-                      'min-h-9 rounded-full border px-3 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35',
-                      item.id === treatment.id ? 'border-transparent bg-[#6B48DE] text-white' : 'border-[#DCE6F3] bg-white text-cx-text-2 hover:border-[#B9C6D8]',
+                      'min-h-9 rounded-full border px-3 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35',
+                      item.id === treatment.id ? 'border-transparent bg-[#6B48DE] text-white' : 'border-[#E2E4F6] bg-white text-cx-text-2 hover:border-[#B9C6D8]',
                     )}
                   >
                     {item.title}

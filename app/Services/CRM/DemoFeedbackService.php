@@ -99,6 +99,10 @@ class DemoFeedbackService
             );
         }
 
+        if ($answer === 'needs_improvement') {
+            rescue(fn () => app(DealAlerts::class)->demoRatedLow($lead, $demo));
+        }
+
         return true;
     }
 }

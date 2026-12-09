@@ -35,6 +35,12 @@ return [
         ],
     ],
 
+    /*
+     * Fake WhatsApp and Instagram answers for development and tests. Ignored outside the `local`
+     * and `testing` environments: see App\Support\MetaSandbox.
+     */
+    'meta_sandbox' => env('META_SANDBOX', false),
+
     'meta_whatsapp' => [
         'api_version' => env('META_WHATSAPP_API_VERSION', 'v18.0'),
 

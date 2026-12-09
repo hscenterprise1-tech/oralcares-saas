@@ -8,7 +8,7 @@ import { Card } from '@/clinic/ui/Card';
 import { Checkbox, Field, Input, Select, Textarea } from '@/clinic/ui/controls';
 import { Modal } from '@/clinic/ui/Modal';
 import { Notice } from '@/clinic/ui/Notice';
-import { humanize } from '@/clinic/ui/visuals';
+import { floorLabel, humanize } from '@/clinic/ui/visuals';
 import { ClinicHttpError, requestJson } from '@/clinic/http';
 import { shortDate } from '../Patients/components/format';
 import { CarePanel, DentalPanel, PhysioAssessmentPanel } from './ClinicalPanels';
@@ -59,6 +59,7 @@ type Props = {
     signature_intact: boolean | null;
     doctor: string | null;
     branch: string | null;
+    floor?: string | null;
     lock_version: number;
     last_autosaved_at: string | null;
     narrative: Record<string, string | null>;
@@ -129,6 +130,7 @@ export default function ConsultationWorkspace(props: Props) {
                 [patient.age !== null ? `${patient.age} y` : null, patient.gender ? humanize(patient.gender) : null].filter(Boolean).join(' · '),
                 encounter.doctor,
                 encounter.branch,
+                floorLabel(encounter.floor),
                 shortDate(encounter.started_at),
               ]
                 .filter(Boolean)

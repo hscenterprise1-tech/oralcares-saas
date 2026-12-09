@@ -21,7 +21,7 @@ class GoalProgressService
     /** @var array<string, string> what can be counted, as the form names it */
     public const METRICS = [
         'deals_won' => 'Deals won',
-        'sales_value' => 'Sales value (₹ a year)',
+        'sales_value' => 'Booked ARR (₹ a year)',
         'demos_done' => 'Demos completed',
         'tasks_done' => 'Tasks finished',
         'tickets_resolved' => 'Support tickets resolved',
@@ -50,7 +50,7 @@ class GoalProgressService
 
         return (float) match ($goal->metric) {
             'deals_won' => $won()->count(),
-            'sales_value' => $won()->sum('expected_arr'),
+            'sales_value' => $won()->sum(Lead::annualValueExpression()),
             'demos_done' => Demo::query()->where('presenter_id', $employee->user_id)
                 ->where('status', DemoStatus::Completed)->whereBetween('scheduled_at', $window)->count(),
             'tasks_done' => CompanyWorkItem::query()->where('assignee_id', $employee->id)

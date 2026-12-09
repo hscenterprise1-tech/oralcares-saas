@@ -9,6 +9,7 @@ use App\Models\ClinicOperatingHour;
 use App\Models\Leave;
 use App\Models\PractitionerSchedule;
 use App\Services\Appointments\AppointmentSettingsService;
+use App\Services\Appointments\ClinicHolidays;
 use App\Services\Staff\PractitionerScheduleService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -34,6 +35,7 @@ class AppointmentConflictService
     public function __construct(
         protected PractitionerScheduleService $schedules,
         protected AppointmentSettingsService $settings,
+        protected ClinicHolidays $holidays,
     ) {}
 
     /**
@@ -56,8 +58,8 @@ class AppointmentConflictService
             return 'An appointment must start and end on the same day.';
         }
 
-        if (in_array($start->toDateString(), $settings['holidays'], true)) {
-            return 'The clinic is closed for a holiday on this day.';
+        if ($holiday = $this->holidays->on($branch->clinic, $branch, $start)) {
+            return $holiday === 'Holiday' ? 'The clinic is closed for a holiday on this day.' : "The clinic is closed on this day for {$holiday}.";
         }
 
         if ($reason = $this->checkOperatingHours($branch, $start, $end, $settings)) {

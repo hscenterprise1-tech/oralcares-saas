@@ -8,6 +8,8 @@ use App\Models\Branch;
 use App\Models\Clinic;
 use App\Models\ClinicMembership;
 use App\Models\CompanySubscription;
+use App\Models\CompanySubscriptionAddon;
+use App\Services\Provisioning\EntitlementResolver;
 use App\Services\Security\SecurityAudit;
 use App\SubscriptionStatus;
 use Illuminate\Console\Command;
@@ -39,7 +41,7 @@ class BackfillLegacySubscriptions extends Command
 
     protected $description = 'Give every active clinic an explicit subscription so plan limits apply to it';
 
-    public function handle(SecurityAudit $audit): int
+    public function handle(SecurityAudit $audit, EntitlementResolver $entitlements): int
     {
         $apply = (bool) $this->option('apply');
         $rows = [];
@@ -61,6 +63,13 @@ class BackfillLegacySubscriptions extends Command
             $siblingClinics = Clinic::query()->where('organization_id', $clinic->organization_id)->count();
 
             if ($orphans->count() === 1 && $siblingClinics === 1) {
+                // Linking a lapsed term would lock out a clinic that works today.
+                if (! $entitlements->fromSubscription($orphans->first())['grants_access']) {
+                    $rows[] = [$clinic->id, $clinic->name, 'SKIPPED', "Unlinked subscription #{$orphans->first()->id} has ended. Renew it or decide by hand."];
+
+                    continue;
+                }
+
                 $rows[] = [$clinic->id, $clinic->name, $apply ? 'LINKED' : 'would link', "Organization's unlinked subscription #{$orphans->first()->id}"];
 
                 if ($apply) {
@@ -88,6 +97,16 @@ class BackfillLegacySubscriptions extends Command
                         'max_doctors' => max(5, $members),
                         'max_branches' => max(1, $branches),
                         'storage_limit_gb' => 20,
+                    ]);
+
+                    // A clinic with no subscription may send WhatsApp today; the fallback modules do not include it.
+                    CompanySubscriptionAddon::create([
+                        'company_subscription_id' => $subscription->id,
+                        'addon_type' => 'module:whatsapp',
+                        'quantity' => 1,
+                        'price' => 0,
+                        'is_active' => true,
+                        'activated_at' => now(),
                     ]);
 
                     $audit->record('subscription.backfilled', $subscription, ['mode' => 'created_legacy'], ['clinic_id' => $clinic->id]);

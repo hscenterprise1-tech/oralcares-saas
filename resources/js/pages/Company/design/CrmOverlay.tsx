@@ -33,6 +33,36 @@ function useOverlayBehaviour(open: boolean, onClose: () => void) {
       if (event.key === 'Escape') {
         event.stopPropagation();
         onClose();
+        return;
+      }
+
+      // aria-modal promises that the page behind is out of reach. Keep Tab and
+      // Shift+Tab cycling inside the panel, and pull stray focus back in.
+      if (event.key === 'Tab' && panelRef.current) {
+        const focusable = Array.from(
+          panelRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((element) => element.getClientRects().length > 0);
+
+        if (focusable.length === 0) {
+          event.preventDefault();
+          panelRef.current.focus();
+          return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+        const outside = !panelRef.current.contains(active);
+
+        if (event.shiftKey && (active === first || active === panelRef.current || outside)) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (active === last || outside)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
 

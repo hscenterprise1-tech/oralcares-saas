@@ -9,6 +9,7 @@ import {
   inr,
 } from '@/pages/Company/design';
 import type { DealQuotation } from '../deal';
+import { idempotencyKey } from '@/lib/idempotencyKey';
 
 /*
  * The remedy for the one thing standing between a deal and Won.
@@ -45,6 +46,10 @@ export function RecordAdvancePaymentModal({ isOpen, onClose, quotations }: Recor
     payment_date: new Date().toLocaleDateString('en-CA'),
   });
   const { data, setData, processing, errors, reset } = form;
+  const [formKey, setFormKey] = React.useState(idempotencyKey);
+  React.useEffect(() => {
+    if (isOpen) setFormKey(idempotencyKey());
+  }, [isOpen]);
 
   const close = () => {
     reset();
@@ -86,6 +91,7 @@ export function RecordAdvancePaymentModal({ isOpen, onClose, quotations }: Recor
                 ...current,
                 status: 'successful',
                 gateway: current.payment_method,
+                idempotency_key: formKey,
               }));
               form.post(route('company.crm.quotations.payments.store', quotation.id), {
                 preserveScroll: true,

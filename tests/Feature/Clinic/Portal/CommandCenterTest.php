@@ -64,7 +64,7 @@ test('the Command Center shows the clinic pulse from real records, flags an over
         // A doctor with a long queue is raised in the decision inbox; there is no per-doctor list.
         ->and(($this->inbox)($sections)['doctor_overload']['count'])->toBe(1)
         // Only the Command Center's own blocks: no mixes, care activity or reporting.
-        ->and(array_diff(array_keys($sections), ['mine', 'today', 'money', 'spending', 'decisions', 'branches', 'people', 'security', 'activity']))->toBe([]);
+        ->and(array_diff(array_keys($sections), ['mine', 'today', 'schedule', 'money', 'dues', 'callbacks', 'spending', 'decisions', 'branches', 'stock', 'practice', 'doctors', 'closures', 'people', 'security', 'activity']))->toBe([]);
 });
 
 test('the decision inbox lists only real exceptions: long waits, no doctor, an overloaded doctor, packages ending, approvals, follow-ups due', function () {
@@ -131,4 +131,30 @@ test('the owner\'s money stays out of other roles\' homes', function () {
     // An administrator's Command Center has no owner-only block, locked or otherwise.
     $admin = ($this->sections)(fn () => $this->actingAs($adminUser)->withSession($adminSession));
     expect(array_intersect(array_keys($admin), OwnerCommandCenter::OWNER_SECTIONS))->toBe([]);
+});
+
+test('the practice, doctors and closures sections count real records for the owner', function () {
+    $this->t->actAsOwner();
+    $patient = $this->f->patient('New', 'This');
+    $patient->forceFill(['created_at' => now()->subDay()])->save();
+    DB::table('patient_follow_ups')->insert(['clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $patient->id, 'due_on' => '2026-10-01', 'status' => 'due', 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('clinic_holidays')->insert(['clinic_id' => $this->f->clinic->id, 'branch_id' => null, 'name' => 'Diwali', 'holiday_date' => '2026-10-20', 'repeats_yearly' => false, 'created_at' => now(), 'updated_at' => now()]);
+
+    $sections = ($this->sections)(fn () => $this->actingAs($this->f->owner)->withSession($this->f->session));
+
+    expect($sections['practice']['new_patients']['this_month'])->toBeGreaterThanOrEqual(1)
+        ->and($sections['practice']['follow_ups_overdue']['value'])->toBe(1)
+        ->and($sections['doctors']['rows'])->toBeArray()
+        ->and(collect($sections['closures']['items'])->pluck('name')->all())->toContain('Diwali')
+        // The plan carries no stock, so the section is not sent at all.
+        ->and($sections)->not->toHaveKey('stock');
+});
+
+test('the money section carries yesterday and last month so the owner can tell up from down', function () {
+    $this->t->actAsOwner();
+
+    $sections = ($this->sections)(fn () => $this->actingAs($this->f->owner)->withSession($this->f->session));
+
+    expect($sections['money']['compare'])->toHaveKeys(['today', 'month'])
+        ->and($sections['money']['compare']['today'])->toHaveKeys(['billed', 'collected']);
 });

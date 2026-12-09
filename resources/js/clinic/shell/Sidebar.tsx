@@ -9,7 +9,7 @@ import type { ClinicContextProps, NavDestination, OwnerSubscription, PortalLinks
 import { iconFor } from '../ui/visuals';
 import { BranchList } from './BranchSwitcher';
 
-const SIDEBAR_SECTIONS = ['main', 'additional'] as const;
+const SIDEBAR_SECTIONS = ['main', 'manage'] as const;
 
 /** The server's sidebar entries (`ClinicNavigation`) grouped by section, in order; `admin` belongs to the account menu. */
 function bySection(entries: NavDestination[]): { key: string; label: string; items: NavDestination[] }[] {
@@ -20,10 +20,10 @@ function bySection(entries: NavDestination[]): { key: string; label: string; ite
   }).filter((section) => section.items.length > 0);
 }
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-blue focus-visible:ring-offset-2 focus-visible:ring-offset-transparent';
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-blue focus-visible:ring-offset-2';
 
-/** The Reception dashboard's card: white, a hairline, and its soft navy shadow. */
-const CARD = 'bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_20px_-16px_rgba(23,59,96,0.35)] ring-1 ring-inset ring-[#DCE6F3]';
+/** The small card at the foot, on the panel's white. */
+const CARD = 'bg-[#F6F7FD] ring-1 ring-inset ring-[#E6E9F6]';
 
 /**
  * The portal's navigation (the approved design's sidebar): the OralCares
@@ -34,16 +34,13 @@ const CARD = 'bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_20px_-16px_rg
  * screen is not built yet is listed as coming soon instead of linking to a
  * placeholder. The list is the server's, and every route checks again.
  *
- * Its look follows the Command Center's: a white surface with the faintest
- * cyan wash at the top, the current page as one soft teal pill (its icon and
- * label in teal; no extra bar or weight), and the clinic as a quiet card at
- * the foot. `inDrawer` leaves room in the header for the drawer's close button.
+ * A plain white column with a hairline at its edge; the current page has a light blue wash. `compact` is the
+ * tablet's rail: the same destinations as icon over a short name.
+ * `inDrawer` leaves room in the header for the drawer's close button.
  *
- * The column scrolls as one only when the window is too short to hold it
- * (the list first, then the clinic), without a visible scrollbar; nothing is
- * ever hidden.
+ * The column scrolls as one only when the window is too short to hold it; nothing is ever hidden.
  */
-export function Sidebar({ clinic, links, currentUrl, onNavigate, inDrawer = false }: { clinic: ClinicContextProps; links: PortalLinks; currentUrl: string; onNavigate?: () => void; inDrawer?: boolean }) {
+export function Sidebar({ clinic, links, currentUrl, onNavigate, inDrawer = false, compact = false }: { clinic: ClinicContextProps; links: PortalLinks; currentUrl: string; onNavigate?: () => void; inDrawer?: boolean; compact?: boolean }) {
   const name = clinicDisplayName(clinic);
   const sections = bySection(clinic.navigation);
   // The branch being worked, from the server's active branch (its display name, else its name). With one branch,
@@ -59,23 +56,25 @@ export function Sidebar({ clinic, links, currentUrl, onNavigate, inDrawer = fals
       : null;
 
   return (
-    // The Reception dashboard's greeting wash (blue → lavender → mint), run down the column, so the navigation
-    // and the dashboard read as one surface; the current page is one of the dashboard's white cards.
-    <div className="flex h-full flex-col overflow-y-auto overscroll-contain border-r border-[#DCE6F3] bg-gradient-to-b from-[#EAF2FF] via-[#F3F1FE] to-[#EAF6F2] text-cx-nav-ink [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {/* The wordmark: type alone, no symbol; the header lines up with the top bar's 72px. */}
-      <div className={cn('flex h-[73px] shrink-0 flex-col justify-center border-b border-[#DCE6F3] px-6', inDrawer && 'pr-16')}>
-        <span className="text-[20px] font-semibold leading-none tracking-[-0.02em] text-cx-nav-ink">OralCares</span>
-        <span className="mt-1.5 truncate text-[11px] text-cx-text-3">Smarter Healthcare. Better Care.</span>
+    <div
+      className={cn(
+        'flex h-full flex-col overflow-y-auto overscroll-contain bg-white text-cx-nav-ink [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        !inDrawer && 'border-r border-cx-nav-line',
+      )}
+    >
+      {/* The wordmark: type alone, no symbol. */}
+      <div className={cn('flex h-16 shrink-0 items-center', compact ? 'justify-center px-1' : 'px-6', inDrawer && 'pr-16')}>
+        <span className={cn('font-bold leading-none tracking-[-0.02em] text-cx-nav-ink', compact ? 'text-[13px]' : 'text-[20px]')}>OralCares</span>
       </div>
 
-      <nav aria-label="Main" className="flex-1 px-3 pb-4 pt-3">
+      <nav aria-label="Main" className={cn('flex-1 pb-4', compact ? 'px-2' : 'px-3')}>
         {sections.map((section, index) => (
-          <div key={section.key} className={cn(index > 0 && 'mt-5')}>
-            <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-cx-nav-muted">{section.label}</p>
+          <div key={section.key} className={cn(index > 0 && (compact ? 'mt-3 border-t border-[#EDEFF8] pt-3' : 'mt-5'))}>
+            {!compact && <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#9AA0B8]">{section.label}</p>}
             <ul className="space-y-1">
               {section.items.map((item) => (
                 <li key={item.key}>
-                  <SidebarItem item={item} current={item.available && item.href !== null && isCurrent(item.href, currentUrl)} onNavigate={onNavigate} />
+                  <SidebarItem item={item} compact={compact} current={item.available && item.href !== null && isCurrent(item.href, currentUrl)} onNavigate={onNavigate} />
                 </li>
               ))}
             </ul>
@@ -84,33 +83,33 @@ export function Sidebar({ clinic, links, currentUrl, onNavigate, inDrawer = fals
       </nav>
 
       {/* The clinic being worked, from the server's clinic and branch context; the plan only when it needs the owner. */}
-      <ClinicIdentity
+      {!compact && <ClinicIdentity
         clinic={clinic}
         links={links}
         name={name}
         branchName={branchName}
         supportHref={clinic.navigation.find((item) => item.key === 'support' && item.available)?.href ?? null}
-      />
+      />}
     </div>
   );
 }
 
 /**
- * One destination, 40px tall, its 18px icon and label on one line. The
- * current page is a soft teal pill with its icon and label in teal; a page
- * not built yet is muted with a small "Soon" tag and is not a link.
+ * One destination: a line icon and its name (under the icon in the tablet's rail). A page not built yet is muted with
+ * a small "Soon" tag and is not a link.
  */
-function SidebarItem({ item, current, onNavigate }: { item: NavDestination; current: boolean; onNavigate?: () => void }) {
+function SidebarItem({ item, current, compact, onNavigate }: { item: NavDestination; current: boolean; compact: boolean; onNavigate?: () => void }) {
   const Icon = iconFor(item.icon);
-  const base = 'flex h-10 w-full items-center gap-3 rounded-md px-3 text-[14px] font-medium';
-  const icon = (className: string) => <Icon className={cn('h-[18px] w-[18px] shrink-0', className)} strokeWidth={1.75} aria-hidden="true" />;
+  const base = cn('flex w-full rounded-lg font-medium', compact ? 'min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-[10.5px]' : 'h-11 items-center gap-3 px-3 text-[14px]');
+  const tile = <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />;
+  const label = <span className={cn('min-w-0 truncate', compact ? 'max-w-full' : 'flex-1')}>{item.label}</span>;
 
   if (!item.available || item.href === null) {
     return (
-      <span aria-disabled="true" title={`${item.label}: coming soon`} className={cn(base, 'cursor-default text-cx-nav-muted opacity-75')}>
-        {icon('opacity-70')}
-        <span className="min-w-0 flex-1 truncate">{item.label}</span>
-        <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10.5px] font-medium text-cx-nav-muted ring-1 ring-inset ring-[#DCE6F3]">Soon</span>
+      <span aria-disabled="true" title={`${item.label}: coming soon`} className={cn(base, 'cursor-default text-cx-nav-muted opacity-60')}>
+        {tile}
+        {label}
+        {!compact && <span className="rounded-full bg-[#EEF0F8] px-2 py-0.5 text-[10.5px]">Soon</span>}
       </span>
     );
   }
@@ -120,15 +119,10 @@ function SidebarItem({ item, current, onNavigate }: { item: NavDestination; curr
       href={item.href}
       onClick={onNavigate}
       aria-current={current ? 'page' : undefined}
-      className={cn(
-        base,
-        FOCUS,
-        'motion-safe:transition-[background-color,color,box-shadow] motion-safe:duration-150',
-        current ? cn(CARD, 'font-semibold text-cx-nav-blue') : 'text-cx-nav-ink hover:bg-white/60',
-      )}
+      className={cn(base, FOCUS, 'motion-safe:transition-colors motion-safe:duration-150', current ? 'bg-[#EAF1FD] font-semibold text-[#1F52C4]' : 'text-[#2B2F4A] hover:bg-[#F5F6FA]')}
     >
-      {icon(current ? 'text-cx-nav-blue' : 'text-cx-nav-muted')}
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {tile}
+      {label}
     </Link>
   );
 }
@@ -226,7 +220,7 @@ function ClinicIdentity({
     <>
       {/* The clinic's own logo where it has one; otherwise a plain building mark on the dashboard's wash, never a medical symbol. */}
       <span
-        className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#EAF2FF] via-[#F3F1FE] to-[#E6F6F2] ring-1 ring-inset ring-[#DCE6F3] [@media(max-height:700px)]:h-9 [@media(max-height:700px)]:w-9"
+        className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#EEF0FF] via-[#F3F1FE] to-[#E6F6F2] ring-1 ring-inset ring-[#E2E4F6] [@media(max-height:700px)]:h-9 [@media(max-height:700px)]:w-9"
         aria-hidden="true"
       >
         {clinic.logo_url ? <img src={clinic.logo_url} alt="" className="h-full w-full bg-white object-contain p-1" /> : <Building2 className="h-5 w-5 text-cx-nav-blue" strokeWidth={1.75} />}

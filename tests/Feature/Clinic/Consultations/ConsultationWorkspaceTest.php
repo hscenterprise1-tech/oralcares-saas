@@ -351,7 +351,7 @@ test('a document is filed against a consultation only if it is that patient\'s',
     $stranger = app(EncounterWorkspace::class)->startForPatient($this->f->patient('Someone', 'Else'), $this->f->branch, $this->me);
     $upload = fn (int $encounterId) => $this->actingAs($this->f->owner)->withSession($this->f->session)
         ->post("/clinic/patients/{$this->patient->id}/documents", [
-            'document' => UploadedFile::fake()->create('opg.pdf', 100, 'application/pdf'), 'document_type' => 'xray', 'encounter_id' => $encounterId,
+            'document' => UploadedFile::fake()->create('opg.pdf', 100, 'application/pdf'), 'document_type' => 'medical_report', 'encounter_id' => $encounterId,
         ]);
 
     $upload($stranger->id)->assertNotFound();

@@ -34,7 +34,7 @@ export interface AppointmentItem {
   provider_on_leave: boolean;
   service: { id: number; name: string } | null;
   /** Assigned by the system, shown only after booking. */
-  resource: { name: string; type: string | null } | null;
+  resource: { name: string; type: string | null; floor?: string | null } | null;
   /** Clinic wall-clock time, no offset: `YYYY-MM-DDTHH:mm:ss`. */
   start: string;
   end: string;

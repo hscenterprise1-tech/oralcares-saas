@@ -287,6 +287,14 @@ export function CompanyShell({
        */}
       <Head title={`${title} — OralCares`} />
 
+      {/* First stop for a keyboard reader: skips the header controls straight to the page. */}
+      <a
+        href="#company-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-ovs-crm-ink focus:px-4 focus:py-2 focus:text-[13px] focus:text-white focus:outline-none focus:ring-2 focus:ring-white"
+      >
+        Skip to content
+      </a>
+
       {/*
         * z-40, above the z-30 that page-level sticky headers use.
         *
@@ -493,7 +501,7 @@ export function CompanyShell({
           <CrmToolRail currentPath={currentPath} onSearch={() => setCommandOpen(true)} rail={rail} settingsHref={settingsHref} />
         )}
 
-        <main className={cn('min-w-0 flex-1 px-4 pb-12 pt-7 sm:px-6', rail.length > 0 ? 'xl:pr-10' : 'xl:px-10')}>{children}</main>
+        <main id="company-main" tabIndex={-1} className={cn('min-w-0 flex-1 px-4 pb-12 pt-7 focus:outline-none sm:px-6', rail.length > 0 ? 'xl:pr-10' : 'xl:px-10')}>{children}</main>
       </div>
 
       <CrmCommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />

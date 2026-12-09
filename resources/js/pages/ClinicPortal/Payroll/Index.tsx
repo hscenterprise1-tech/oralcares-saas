@@ -196,7 +196,7 @@ function EntryCard({ entry, periodStatus, base, can, options }: { entry: Entry; 
 
   return (
     <li className={SURFACE}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1769AA]/35">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F46E5]/35">
         <PersonAvatar name={entry.employee ?? '?'} />
         <div className="min-w-0 flex-1 basis-48">
           <p className="truncate text-[14px] font-semibold text-cx-nav-ink">{entry.employee}</p>
@@ -248,7 +248,7 @@ function EntryCard({ entry, periodStatus, base, can, options }: { entry: Entry; 
           )}
 
           <div className="flex flex-wrap items-center gap-2 border-t border-cx-line/60 pt-4">
-            {entry.payslip_number && <a href={entry.payslip_url} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-[#1769AA] hover:bg-cx-slate-bg"><FileText className="h-4 w-4" aria-hidden="true" /> Payslip</a>}
+            {entry.payslip_number && <a href={entry.payslip_url} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-[#4F46E5] hover:bg-cx-slate-bg"><FileText className="h-4 w-4" aria-hidden="true" /> Payslip</a>}
             {entry.status === 'paid' && <span className="text-[12.5px] text-cx-text-3">Paid by {humanize(entry.payment_method)}{entry.paid_at ? ` on ${new Date(entry.paid_at).toLocaleDateString('en-IN')}` : ''}</span>}
             {can && !draft && entry.status !== 'paid' && <Button tone="primary" size="sm" onClick={() => setPaying(true)}>Mark paid</Button>}
           </div>

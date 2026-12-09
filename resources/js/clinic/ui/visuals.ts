@@ -270,6 +270,11 @@ export function statusTone(status: string | null | undefined): Tone {
   }
 }
 
+/** A floor as the clinic typed it; a bare number reads as "Floor 2". Null stays null, so nothing is shown. */
+export function floorLabel(floor: string | null | undefined): string | null {
+  return floor ? (/^\d+$/.test(floor) ? `Floor ${floor}` : floor) : null;
+}
+
 export function humanize(value: string | null | undefined): string {
   return value
     ? value

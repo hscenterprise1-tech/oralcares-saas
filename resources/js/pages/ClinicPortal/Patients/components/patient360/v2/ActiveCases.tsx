@@ -37,14 +37,14 @@ export function ActiveCases({ cases, selected, onSelect, onOpen }: { cases: Acti
               <div
                 className={cn(
                   'flex h-full flex-col rounded-2xl bg-white p-4 shadow-cx-card ring-1 ring-inset transition',
-                  isSelected ? cn('bg-gradient-to-br ring-[#1769AA]/30', look.wash) : 'ring-transparent',
+                  isSelected ? cn('bg-gradient-to-br ring-[#4F46E5]/30', look.wash) : 'ring-transparent',
                 )}
               >
                 <button
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => onSelect(isSelected ? null : item.id)}
-                  className="flex flex-1 items-start gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35"
+                  className="flex flex-1 items-start gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35"
                 >
                   <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-[12px]', look.tile)} aria-hidden="true">
                     <Icon className="h-5 w-5" strokeWidth={1.75} />
@@ -66,7 +66,7 @@ export function ActiveCases({ cases, selected, onSelect, onOpen }: { cases: Acti
                 <button
                   type="button"
                   onClick={() => onOpen(item.id)}
-                  className="mt-3 inline-flex items-center gap-1 self-start rounded-full text-[12.5px] font-semibold text-cx-primary hover:text-cx-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35"
+                  className="mt-3 inline-flex items-center gap-1 self-start rounded-full text-[12.5px] font-semibold text-cx-primary hover:text-cx-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35"
                 >
                   Open case <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>

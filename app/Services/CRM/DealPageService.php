@@ -335,6 +335,7 @@ class DealPageService
                 $hasSettledQuotation || ($lead->hasAcceptedAgreement() && $hasSuccessfulPayment),
                 $hasSuccessfulPayment
             ),
+            'provisioning_replacement' => $this->detail->provisioningReplacement($lead),
             'quotations' => $quotations
                 ->map(fn (CompanyQuotation $q) => [
                     'id' => $q->id,

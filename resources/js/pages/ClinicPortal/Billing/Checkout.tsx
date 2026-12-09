@@ -38,9 +38,9 @@ interface CheckoutProps {
   can: { bill: boolean; discount: boolean; collect: boolean };
 }
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35 focus-visible:ring-offset-1';
-const PRIMARY = cn('inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#1769AA] px-5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#135A93] disabled:opacity-60', FOCUS);
-const QUIET = cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DCE6F3] bg-white px-3.5 text-[12.5px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC]', FOCUS);
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35 focus-visible:ring-offset-1';
+const PRIMARY = cn('inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#4F46E5] px-5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#4338CA] disabled:opacity-60', FOCUS);
+const QUIET = cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E2E4F6] bg-white px-3.5 text-[12.5px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC]', FOCUS);
 const KIND: Record<Line['kind'], { label: string; tone: string }> = {
   consultation: { label: 'Consultation', tone: 'bg-cx-blue-bg text-cx-blue-ink' },
   procedure: { label: 'Procedure done', tone: 'bg-cx-teal-bg text-cx-teal-ink' },
@@ -204,7 +204,7 @@ function CheckoutPage({ encounter, patient, lines, package_covered: packageCover
                 {lines.map((line) => (
                   <li key={line.key}>
                     <label className="flex cursor-pointer items-start gap-3 py-2.5">
-                      <input type="checkbox" checked={chosen.includes(line.key)} onChange={() => toggle(line.key)} className="mt-1 h-4 w-4 rounded border-cx-line text-[#1769AA]" />
+                      <input type="checkbox" checked={chosen.includes(line.key)} onChange={() => toggle(line.key)} className="mt-1 h-4 w-4 rounded border-cx-line text-[#4F46E5]" />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13.5px] font-semibold text-cx-nav-ink [overflow-wrap:anywhere]">{line.description}</span>
                         <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-cx-text-2">

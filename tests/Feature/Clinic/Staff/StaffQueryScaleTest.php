@@ -74,6 +74,8 @@ it('builds the reception doctor roster with the same number of queries however m
     $monday = CarbonImmutable::parse('2026-09-28 10:00');
 
     ($this->addStaff)(3);
+    // One call first, so one-off costs (the clinic's specialties) are not counted.
+    app(DoctorRoster::class)->forBranch($this->clinic, $this->branch, $monday);
     $few = ($this->countQueries)(fn () => app(DoctorRoster::class)->forBranch($this->clinic, $this->branch, $monday));
 
     ($this->addStaff)(27);

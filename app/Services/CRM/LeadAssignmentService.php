@@ -3,6 +3,8 @@
 namespace App\Services\CRM;
 
 use App\LeadStatus;
+use App\LeaveDayPortion;
+use App\LeaveRequestStatus;
 use App\Models\Lead;
 use App\Models\Team;
 use App\Models\User;
@@ -202,6 +204,27 @@ class LeadAssignmentService
                     ->whereColumn("{$pivot}.{$morphKey}", 'users.id')
                     ->where("{$pivot}.model_type", (new User)->getMorphClass())
                     ->whereIn("{$roles}.name", self::SALES_ROLES);
+            })
+            /*
+             * Not somebody who is off today: a lead handed to a rep on approved leave sits
+             * untouched until they are back, which is exactly the wait this assignment exists to avoid.
+             */
+            ->whereNotExists(function ($query) {
+                /* A half day off counts only for the half that is happening now: first half before 1 pm. */
+                $half = now()->hour < 13 ? 'first_half' : 'second_half';
+
+                $query->selectRaw('1')
+                    ->from('company_leave_request_days as leave_days')
+                    ->join('company_leave_requests as leaves', 'leaves.id', '=', 'leave_days.leave_request_id')
+                    ->join('company_employees as employees', 'employees.id', '=', 'leaves.employee_id')
+                    ->whereColumn('employees.user_id', 'users.id')
+                    ->where('leaves.status', LeaveRequestStatus::Approved->value)
+                    ->whereDate('leave_days.leave_date', today())
+                    ->where(fn ($day) => $day
+                        ->where('leave_days.portion', LeaveDayPortion::Full->value)
+                        ->orWhere(fn ($part) => $part
+                            ->where('leave_days.portion', LeaveDayPortion::Half->value)
+                            ->where('leave_days.half_period', $half)));
             })
             ->orderBy('id')
             ->get(['id', 'name', 'email', 'organization_id', 'user_type'])

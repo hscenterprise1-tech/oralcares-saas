@@ -6,6 +6,7 @@ use App\ActivityType;
 use App\Models\CompanyQuotation;
 use App\QuotationStatus;
 use App\Services\CompanyDocumentService;
+use App\Services\CRM\DealAlerts;
 
 /**
  * What the client opens from the link in their email or WhatsApp.
@@ -57,5 +58,8 @@ class QuotationShareController extends Controller
             'description' => "The client opened quotation {$quotation->quotation_number}.",
             'properties' => ['quotation_id' => $quotation->id],
         ]);
+
+        /* A client reading the quote is the best moment to call; a failure here must never stop them seeing it. */
+        rescue(fn () => app(DealAlerts::class)->quotationOpened($quotation));
     }
 }

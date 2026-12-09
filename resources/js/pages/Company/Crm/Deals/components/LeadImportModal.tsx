@@ -1,5 +1,6 @@
 import React from 'react';
 import { router } from '@inertiajs/react';
+import { xsrfToken } from '@/lib/xsrf';
 import { CrmModal, CrmButton, CrmStatusPill, type CrmStatusTone } from '@/pages/Company/design';
 import { Upload, ArrowRight, Loader2, CheckCircle2, AlertTriangle, Users } from 'lucide-react';
 
@@ -50,10 +51,6 @@ const ROW_STATUS: Record<PreviewRow['status'], { label: string; tone: CrmStatusT
   invalid: { label: 'Cannot be imported', tone: 'bad' },
 };
 
-function csrfToken(): string {
-  return (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content || '';
-}
-
 export function LeadImportModal({ open, onClose }: LeadImportModalProps) {
   const [step, setStep] = React.useState<'upload' | 'preview' | 'processing' | 'result'>('upload');
   const [file, setFile] = React.useState<File | null>(null);
@@ -87,7 +84,7 @@ export function LeadImportModal({ open, onClose }: LeadImportModalProps) {
     try {
       const res = await fetch(route('company.crm.leads.import.preview'), {
         method: 'POST',
-        headers: { 'X-CSRF-TOKEN': csrfToken() },
+        headers: { 'X-XSRF-TOKEN': xsrfToken() },
         body: formData,
       });
 
@@ -108,7 +105,7 @@ export function LeadImportModal({ open, onClose }: LeadImportModalProps) {
     pollRef.current = setInterval(async () => {
       try {
         const res = await fetch(route('company.crm.leads.import.status', importId), {
-          headers: { 'X-CSRF-TOKEN': csrfToken() },
+          headers: { 'X-XSRF-TOKEN': xsrfToken() },
         });
         const json = await res.json();
 
@@ -139,7 +136,7 @@ export function LeadImportModal({ open, onClose }: LeadImportModalProps) {
       const res = await fetch(route('company.crm.leads.import.process'), {
         method: 'POST',
         headers: {
-          'X-CSRF-TOKEN': csrfToken(),
+          'X-XSRF-TOKEN': xsrfToken(),
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },

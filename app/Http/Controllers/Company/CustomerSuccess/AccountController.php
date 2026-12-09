@@ -37,6 +37,7 @@ use App\Services\Lifecycle\AccountLifecycleService;
 use App\Services\Onboarding\OwnerInvitationService;
 use App\SubscriptionStatus;
 use App\Support\CrmScope;
+use App\Support\Finance\ContractValueAccess;
 use App\Support\Specialty\PlanSpecialty;
 use App\TaskStatus;
 use App\UserType;
@@ -192,10 +193,13 @@ class AccountController extends Controller
         // Transform collection using snapshot data with zero per-row service calculations
         $states = app(CustomerStateService::class);
 
-        $transformedAccounts = $paginator->getCollection()->map(function (Organization $org) use ($states) {
+        $canSeeValue = ContractValueAccess::canSee($user);
+
+        $transformedAccounts = $paginator->getCollection()->map(function (Organization $org) use ($states, $canSeeValue) {
             $snapshot = $org->snapshot;
 
-            $mrrRaw = $snapshot?->mrr !== null ? (float) $snapshot->mrr : null;
+            /* What a customer pays is for Finance and Customer Success. Others get no figure at all, not a zero. */
+            $mrrRaw = $canSeeValue && $snapshot?->mrr !== null ? (float) $snapshot->mrr : null;
             $arrRaw = $mrrRaw !== null ? round($mrrRaw * 12, 2) : 0.0;
 
             return [
@@ -244,6 +248,7 @@ class AccountController extends Controller
 
         return Inertia::render('Company/CustomerSuccess/Accounts/Index', [
             'accounts' => $transformedAccounts,
+            'contractValueVisible' => $canSeeValue,
             /*
              * Two urls rather than a list of page numbers. There is no `total`
              * or `last_page` here because working either out means counting the
@@ -353,18 +358,19 @@ class AccountController extends Controller
             ]);
 
         $filename = 'customer_success_accounts_'.now()->format('Y_m_d_His').'.csv';
+        $withValue = ContractValueAccess::canSee($request->user());
 
-        return response()->streamDownload(function () use ($query) {
+        return response()->streamDownload(function () use ($query, $withValue) {
             $handle = fopen('php://output', 'w');
 
-            fputcsv($handle, [
+            fputcsv($handle, array_values(array_filter([
                 'Account ID', 'Account', 'Contact Person', 'Email', 'Mobile', 'City', 'State',
                 'Account Manager', 'Stage', 'Health Score', 'Churn Risk', 'Renewal Probability %',
-                'Plan', 'MRR (INR)', 'ARR (INR)', 'Renewal Date', 'Days To Expiry',
+                'Plan', $withValue ? 'MRR (INR)' : null, $withValue ? 'ARR (INR)' : null, 'Renewal Date', 'Days To Expiry',
                 'Purchased Seats', 'Used Seats', 'Seat Utilisation %', 'Onboarding Status', 'Created At',
-            ]);
+            ], fn ($heading) => $heading !== null)));
 
-            $query->chunk(500, function ($accounts) use ($handle) {
+            $query->chunk(500, function ($accounts) use ($handle, $withValue) {
                 foreach ($accounts as $account) {
                     /*
                      * Unrecorded MRR stays blank rather than becoming zero. A
@@ -387,8 +393,10 @@ class AccountController extends Controller
                         $account->css_churn_risk ?? ($account->churn_risk?->value ?? $account->churn_risk ?? ''),
                         $account->css_renewal_probability ?? $account->renewal_probability ?? '',
                         $account->snapshot?->plan?->name ?? '',
-                        $mrr !== null ? number_format($mrr, 2, '.', '') : '',
-                        $mrr !== null ? number_format($mrr * 12, 2, '.', '') : '',
+                        ...($withValue ? [
+                            $mrr !== null ? number_format($mrr, 2, '.', '') : '',
+                            $mrr !== null ? number_format($mrr * 12, 2, '.', '') : '',
+                        ] : []),
                         $account->css_ends_at ? Carbon::parse($account->css_ends_at)->format('Y-m-d') : '',
                         $account->css_days_to_expiry ?? '',
                         $account->css_purchased_seats ?? '',
@@ -651,7 +659,8 @@ class AccountController extends Controller
             'churn_risk' => 'css.churn_risk',
             'renewal_probability' => 'css.renewal_probability',
             'days_to_expiry' => 'css.days_to_expiry',
-            'mrr' => 'css.mrr',
+            /* Ordering by value would reveal it to someone who may not read it. */
+            'mrr' => ContractValueAccess::canSee($request->user()) ? 'css.mrr' : 'organizations.name',
             'seat_utilization_pct' => 'css.seat_utilization_pct',
             'stage' => 'css.stage',
             'created_at' => 'organizations.created_at',
@@ -758,9 +767,11 @@ class AccountController extends Controller
             ->first()
             ?? $organization->subscriptions()->with('plan')->latest('id')->first();
 
+        $canSeeValue = ContractValueAccess::canSee($request->user());
+
         $activeSubscription = null;
         if ($activeSubModel) {
-            $mrrRaw = $activeSubModel->mrr !== null ? (float) $activeSubModel->mrr : null;
+            $mrrRaw = $canSeeValue && $activeSubModel->mrr !== null ? (float) $activeSubModel->mrr : null;
             $arrRaw = $mrrRaw !== null ? round($mrrRaw * 12, 2) : 0.0;
             $statusVal = $activeSubModel->status instanceof \BackedEnum ? $activeSubModel->status->value : (string) $activeSubModel->status;
 
@@ -1058,9 +1069,14 @@ class AccountController extends Controller
                 ] : null;
             },
 
-            'subscriptions' => function () use ($organization) {
-                return $organization->subscriptions()->with(['plan', 'organization.assignedUser'])->get()->map(function ($sub) {
+            'subscriptions' => function () use ($organization, $canSeeValue) {
+                return $organization->subscriptions()->with(['plan', 'organization.assignedUser'])->get()->map(function ($sub) use ($canSeeValue) {
                     $dto = $this->subscriptionService->transform($sub);
+
+                    if (! $canSeeValue) {
+                        return [...$dto, 'mrr' => '—', 'arr' => '—', 'arrRaw' => null];
+                    }
+
                     if ($sub->mrr !== null) {
                         $mrrRaw = (float) $sub->mrr;
                         $arrRaw = round($mrrRaw * 12, 2);
@@ -1173,7 +1189,10 @@ class AccountController extends Controller
                 ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email])
                 ->values(),
 
-            'commercialDocuments' => fn () => CommercialDocument::query()
+            /* Amounts on the commercial record are contract value: hidden, with the lists, from roles that may not read it. */
+            'contractValueVisible' => $canSeeValue,
+
+            'commercialDocuments' => fn () => ! $canSeeValue ? [] : CommercialDocument::query()
                 ->whereHas('lead', fn ($q) => $q->where('customer_organization_id', $organization->id))
                 ->latest('id')
                 ->limit(50)
@@ -1188,7 +1207,7 @@ class AccountController extends Controller
                 ])
                 ->values(),
 
-            'quotations' => fn () => CompanyQuotation::query()
+            'quotations' => fn () => ! $canSeeValue ? [] : CompanyQuotation::query()
                 ->whereHas('lead', fn ($q) => $q->where('customer_organization_id', $organization->id))
                 ->latest('id')
                 ->limit(50)
@@ -1202,7 +1221,7 @@ class AccountController extends Controller
                 ])
                 ->values(),
 
-            'invoices' => fn () => CommercialInvoice::query()
+            'invoices' => fn () => ! $canSeeValue ? [] : CommercialInvoice::query()
                 ->whereIn('company_quotation_id', CompanyQuotation::query()
                     ->whereHas('lead', fn ($q) => $q->where('customer_organization_id', $organization->id))
                     ->select('id'))

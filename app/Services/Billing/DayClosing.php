@@ -41,9 +41,13 @@ class DayClosing
             ->where('paid_at', '>=', $from)->where('paid_at', '<', $to)
             ->selectRaw('payment_method, count(*) as count, coalesce(sum(amount), 0) as total')->groupBy('payment_method')->get()->keyBy('payment_method');
         // A refund returns money by the method it names, or else by the method the payment came in by.
-        $returned = DB::table('patient_billing_refunds as r')->leftJoin('patient_billing_payments as p', 'p.id', '=', 'r.patient_billing_payment_id')
+        // Refunds recorded before a method was always kept fall back to the one way the bill was paid; where it was paid
+        // several ways nothing is assumed, and the refund is listed apart as "Method not recorded".
+        $method = "coalesce(r.payment_method, p.payment_method, (select case when count(distinct lp.payment_method) = 1 then max(lp.payment_method) end from patient_billing_payments lp where lp.patient_billing_id = r.patient_billing_id and lp.status = 'successful'))";
+        $refunds = DB::table('patient_billing_refunds as r')->leftJoin('patient_billing_payments as p', 'p.id', '=', 'r.patient_billing_payment_id')
             ->where('r.clinic_id', $clinic->id)->where('r.branch_id', $branch->id)->where('r.created_at', '>=', $from)->where('r.created_at', '<', $to)
-            ->selectRaw('coalesce(r.payment_method, p.payment_method) as method, coalesce(sum(r.amount), 0) as total')->groupBy(DB::raw('coalesce(r.payment_method, p.payment_method)'))->get()->keyBy('method');
+            ->selectRaw($method.' as method, r.amount as amount');
+        $returned = DB::query()->fromSub($refunds, 'refunded')->selectRaw('method, coalesce(sum(amount), 0) as total')->groupBy('method')->get()->keyBy('method');
 
         $methods = collect(PaymentMethod::cases())->map(function (PaymentMethod $method) use ($received, $returned) {
             $in = round((float) ($received[$method->value]->total ?? 0), 2);
@@ -51,6 +55,11 @@ class DayClosing
 
             return ['method' => $method->value, 'label' => $method->label(), 'collected' => $in, 'returned' => $out, 'net' => round($in - $out, 2), 'count' => (int) ($received[$method->value]->count ?? 0)];
         })->filter(fn (array $row) => $row['collected'] > 0 || $row['returned'] > 0)->values()->all();
+
+        $unrecorded = round((float) ($returned->first(fn ($row) => $row->method === null)?->total ?? 0), 2);
+        if ($unrecorded > 0) {
+            $methods[] = ['method' => 'unrecorded', 'label' => 'Method not recorded', 'collected' => 0.0, 'returned' => $unrecorded, 'net' => -$unrecorded, 'count' => 0];
+        }
 
         $closing = DailyCashClosing::query()->withoutGlobalScopes()->where('branch_id', $branch->id)->whereDate('business_date', $date)->with('closer:id,name')->first();
         $after = $closing

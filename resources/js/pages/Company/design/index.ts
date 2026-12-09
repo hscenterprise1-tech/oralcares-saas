@@ -157,3 +157,6 @@ export { CrmDisclosure } from './CrmDisclosure';
 // ── Showpieces: each question on an overview drawn its own way ───────────────
 export { SectionTitle, Poster, POSTER_TONES, posterColumns, Skyline, Gauge, Blocks, Podium, DayRing } from './CrmShowpieces';
 export type { PosterTone, SkylinePoint, BlockItem, PodiumItem } from './CrmShowpieces';
+
+// ── Figure cards: one look for a number, on every page ───────────────────────
+export { CrmStatCard, CrmFactTile, CrmMiniTile, CrmTitledCard, CrmDelta, CrmStatTile, CrmInfoTile } from './CrmCards';

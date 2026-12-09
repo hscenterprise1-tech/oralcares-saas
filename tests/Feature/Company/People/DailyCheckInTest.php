@@ -52,8 +52,15 @@ it('does not check anyone in on a day they are not expected', function (Closure 
         'total_days' => 2,
         'status' => LeaveRequestStatus::Approved,
     ])],
-    'resigned' => [fn (CompanyEmployee $employee) => $employee->update(['employment_status' => 'resigned'])],
 ]);
+
+it('does not check in somebody who has resigned', function () {
+    $this->employee->update(['employment_status' => 'resigned']);
+
+    $this->actingAs($this->user)->get(route('company.people.attendance.index'))->assertRedirect(route('company.login'));
+
+    expect(CompanyAttendanceRecord::count())->toBe(0);
+});
 
 it('does not check anyone in for a background fetch', function () {
     $this->actingAs($this->user)->getJson(route('company.people.attendance.index'));

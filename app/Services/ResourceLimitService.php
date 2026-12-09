@@ -131,7 +131,17 @@ class ResourceLimitService
      */
     private function doctorsAmong(Builder $memberships, Clinic $clinic): Builder
     {
-        return $memberships->whereIn('clinic_memberships.user_id', $this->doctorRoleHolders($clinic)->select('model_id'));
+        // A doctor seat is taken by a Doctor role, and by the owner who works here as a doctor (an active
+        // practitioner profile), who holds no Doctor role of their own.
+        return $memberships->where(fn (Builder $query) => $query
+            ->whereIn('clinic_memberships.user_id', $this->doctorRoleHolders($clinic)->select('model_id'))
+            ->orWhere(fn (Builder $owner) => $owner->where('clinic_memberships.is_primary_owner', true)
+                ->whereExists(fn ($practitioner) => $practitioner->from('clinic_employees')
+                    ->join('doctor_profiles', 'doctor_profiles.clinic_employee_id', '=', 'clinic_employees.id')
+                    ->whereColumn('clinic_employees.clinic_id', 'clinic_memberships.clinic_id')
+                    ->whereColumn('clinic_employees.user_id', 'clinic_memberships.user_id')
+                    ->where('doctor_profiles.is_active', true)
+                    ->where('clinic_employees.status', EmploymentStatus::Active->value))));
     }
 
     /** Role assignments, at this clinic's branches, to a role that takes a doctor seat. */
@@ -151,9 +161,11 @@ class ResourceLimitService
      * clinic; the organisation scope must not hide one from the count the
      * plan's branch limit is enforced against.
      */
-    public function getCurrentBranchCount(Clinic $clinic): int
+    public function getCurrentBranchCount(Clinic $clinic, bool $lockingRead = false): int
     {
-        return Branch::withoutGlobalScope(OrganizationScope::class)->where('clinic_id', $clinic->id)->count();
+        return Branch::withoutGlobalScope(OrganizationScope::class)->where('clinic_id', $clinic->id)
+            ->when($lockingRead, fn (Builder $query) => $query->sharedLock())
+            ->count();
     }
 
     /**
@@ -368,7 +380,7 @@ class ResourceLimitService
      *
      * @throws ResourceLimitExceededException
      */
-    public function enforceBranchLimit(Clinic $clinic): void
+    public function enforceBranchLimit(Clinic $clinic, bool $lockingRead = false): void
     {
         $sub = $this->getActiveSubscription($clinic);
         if (! $sub) {
@@ -376,12 +388,26 @@ class ResourceLimitService
         }
 
         $limit = $this->getAllowedBranches($sub);
-        $usage = $this->getCurrentBranchCount($clinic);
+        $usage = $this->getCurrentBranchCount($clinic, $lockingRead);
 
         if ($usage >= $limit) {
             event(new LimitReached($clinic, 'branches', $limit, $usage));
             throw new ResourceLimitExceededException("Your plan allows up to {$limit} branches. Contact your account manager to add more.");
         }
+    }
+
+    /**
+     * The gate before a branch is added. Call it inside the transaction that
+     * creates the branch: it locks the clinic's row, so two requests for one
+     * clinic take turns and the second counts the branch the first committed.
+     *
+     * @throws ResourceLimitExceededException
+     */
+    public function assertBranchAvailable(Clinic $clinic): void
+    {
+        Clinic::query()->withoutGlobalScopes()->whereKey($clinic->id)->lockForUpdate()->first(['id']);
+
+        $this->enforceBranchLimit($clinic, lockingRead: true);
     }
 
     /**

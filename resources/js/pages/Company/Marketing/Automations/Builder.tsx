@@ -424,6 +424,7 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
                           </CrmSelect>
                           {!['exists', 'does_not_exist'].includes(rule.operator) && (
                             <CrmInput
+                              aria-label="Value to match"
                               value={rule.value}
                               onChange={(e) => handleUpdateRule(idx, ruleIdx, { value: e.target.value })}
                               placeholder="Value to match…"
@@ -508,6 +509,7 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
                     <div className="mt-3 flex items-center gap-2">
                       <span className="text-[12px] text-ovs-crm-text-secondary">Wait for</span>
                       <CrmInput
+                        aria-label="How long to wait"
                         type="number"
                         min={1}
                         value={step.duration || 1}
@@ -542,6 +544,7 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
                         updated[idx].title = e.target.value;
                         setSteps(updated);
                       }}
+                      aria-label="Task title"
                       placeholder="Task title…"
                       className="mt-3 h-9 w-72"
                     />
@@ -555,6 +558,7 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
                         updated[idx].tag_name = e.target.value;
                         setSteps(updated);
                       }}
+                      aria-label="Tag name to attach"
                       placeholder="Tag name to attach…"
                       className="mt-3 h-9 w-60"
                     />

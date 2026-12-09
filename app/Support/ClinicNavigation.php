@@ -40,7 +40,11 @@ class ClinicNavigation
     /** Sections, in order: `main` and `additional` are the sidebar's; `admin` is the account menu's. */
     public const SECTIONS = [
         'main' => 'Main',
-        'additional' => 'Additional',
+        'manage' => 'Manage',
+        // Pages that live as tabs inside another destination (Queue, Visits and Follow-ups under Patients): searchable, never in the sidebar.
+        'group' => 'Inside a destination',
+        // Reached from the top bar: the bell and Support.
+        'util' => 'Top bar',
         'admin' => 'Clinic administration',
     ];
 
@@ -49,25 +53,25 @@ class ClinicNavigation
      */
     public const DOMAINS = [
         [
-            'key' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'dashboard', 'section' => 'main', 'order' => 10,
+            'key' => 'dashboard', 'label' => 'Home', 'icon' => 'dashboard', 'section' => 'main', 'order' => 10,
             'route' => 'clinic.dashboard',
             'keywords' => ['home', 'overview', 'command center', 'today'],
         ],
         [
-            'key' => 'appointments', 'label' => 'Appointments', 'icon' => 'appointments', 'section' => 'main', 'order' => 20,
+            'key' => 'appointments', 'label' => 'Calendar', 'icon' => 'appointments', 'section' => 'main', 'order' => 20,
             'route' => 'clinic.appointments.index', 'requires' => self::CALENDAR,
-            'keywords' => ['calendar', 'schedule', 'booking'],
+            'keywords' => ['appointments', 'calendar', 'schedule', 'booking'],
         ],
         [
-            'key' => 'patients', 'label' => 'Patients', 'icon' => 'patients', 'section' => 'main', 'order' => 30,
+            'key' => 'patients', 'label' => 'Patients', 'icon' => 'patients', 'section' => 'main', 'order' => 30, 'group' => 'patients', 'tab' => 'Directory',
             'route' => 'clinic.patients.index',
             'requires' => ['permissions' => ['patient.view'], 'module' => 'patients'],
             'keywords' => ['directory', 'records', 'cases'],
         ],
         [
             // The front office's one queue destination (the Reception control center).
-            'key' => 'front_desk', 'label' => 'Queue', 'icon' => 'waiting', 'section' => 'main', 'order' => 40,
-            'route' => 'clinic.reception', 'requires' => ['workspace' => ['front_desk']],
+            'key' => 'front_desk', 'label' => 'Queue', 'icon' => 'waiting', 'section' => 'group', 'order' => 40, 'group' => 'patients',
+            'route' => 'clinic.reception', 'requires' => ['workspace' => ['front_desk'], 'module' => 'patients'],
             'keywords' => ['reception', 'front desk', 'waiting', 'check in'],
         ],
         [
@@ -83,26 +87,32 @@ class ClinicNavigation
         ],
         [
             // Every visit at the branch, newest first (`visit.view`).
-            'key' => 'visits', 'label' => 'Visits', 'icon' => 'notes', 'section' => 'additional', 'order' => 65,
-            'route' => 'clinic.visits.index', 'requires' => ['permissions' => ['visit.view']],
+            'key' => 'visits', 'label' => 'Visits', 'icon' => 'notes', 'section' => 'group', 'order' => 65, 'group' => 'patients',
+            'route' => 'clinic.visits.index', 'requires' => ['permissions' => ['visit.view'], 'module' => 'patients'],
             'keywords' => ['visit log', 'history', 'attended', 'check in'],
         ],
         [
+            // Stock on hand at the branch: low and expiring items, deliveries, use and corrections (plan capability `inventory`).
+            'key' => 'inventory', 'label' => 'Stock', 'icon' => 'inventory', 'section' => 'main', 'order' => 55,
+            'route' => 'clinic.inventory.index', 'requires' => ['permissions' => ['inventory.view'], 'capabilities' => ['inventory'], 'module' => 'inventory'],
+            'keywords' => ['stock', 'supplies', 'materials', 'low stock', 'expiry', 'consumables'],
+        ],
+        [
             // The follow-up worklist, on its route's own rule (`Patient360Access::canManageFollowUps`, patients module).
-            'key' => 'follow_ups', 'label' => 'Follow-ups', 'icon' => 'follow-ups', 'section' => 'additional', 'order' => 70,
+            'key' => 'follow_ups', 'label' => 'Follow-ups', 'icon' => 'follow-ups', 'section' => 'group', 'order' => 70, 'group' => 'patients',
             'route' => 'clinic.follow-ups.index',
             'requires' => ['permissions' => ['clinical.edit', 'appointment.create'], 'module' => 'patients'],
             'keywords' => ['recall', 'reminders', 'due'],
         ],
         [
             // Every member's own notifications at this clinic; the top bar's bell reads the same feed.
-            'key' => 'notifications', 'label' => 'Notifications', 'icon' => 'notifications', 'section' => 'additional', 'order' => 80,
+            'key' => 'notifications', 'label' => 'Notifications', 'icon' => 'notifications', 'section' => 'util', 'order' => 80,
             'route' => 'clinic.notifications.index',
             'keywords' => ['alerts', 'messages', 'inbox', 'updates'],
         ],
         [
             // The clinic's requests to OralCares support (`ClinicSupportController`): every member may ask.
-            'key' => 'support', 'label' => 'Support', 'icon' => 'support', 'section' => 'additional', 'order' => 90,
+            'key' => 'support', 'label' => 'Support', 'icon' => 'support', 'section' => 'util', 'order' => 90,
             'route' => 'clinic.support.index',
             'keywords' => ['help', 'ticket', 'contact', 'issue', 'problem'],
         ],
@@ -113,25 +123,25 @@ class ClinicNavigation
             'keywords' => ['deletion requests', 'void', 'merge'],
         ],
         [
-            'key' => 'staff', 'label' => 'Staff', 'icon' => 'staff', 'section' => 'admin', 'order' => 110,
+            'key' => 'staff', 'label' => 'Team', 'icon' => 'staff', 'section' => 'manage', 'order' => 110, 'group' => 'team', 'tab' => 'Staff',
             'route' => 'admin.employees.index', 'requires' => ['permissions' => ['staff.manage']],
             'keywords' => ['team', 'employees', 'doctors', 'invitations', 'shifts'],
         ],
         [
             // Time off: staff ask for their own, whoever approves decides.
-            'key' => 'leave', 'label' => 'Leave', 'icon' => 'leave', 'section' => 'admin', 'order' => 115,
+            'key' => 'leave', 'label' => 'Leave', 'icon' => 'leave', 'section' => 'admin', 'order' => 115, 'group' => 'team',
             'route' => 'clinic.leave.index', 'requires' => ['permissions' => ['leave.request', 'leave.approve']],
             'keywords' => ['time off', 'holiday', 'absence', 'sick', 'casual'],
         ],
         [
             // Salaries, monthly pay, advances and payslips (`payroll.view`).
-            'key' => 'payroll', 'label' => 'Payroll', 'icon' => 'wallet', 'section' => 'admin', 'order' => 118,
+            'key' => 'payroll', 'label' => 'Payroll', 'icon' => 'wallet', 'section' => 'admin', 'order' => 118, 'group' => 'team',
             'route' => 'clinic.payroll.index', 'requires' => ['permissions' => ['payroll.view']],
             'keywords' => ['salary', 'payslip', 'pay', 'advance', 'wages'],
         ],
         [
             // What each role may do at this clinic. Only the primary owner (the page checks).
-            'key' => 'roles', 'label' => 'Roles & permissions', 'icon' => 'shield', 'section' => 'admin', 'order' => 112,
+            'key' => 'roles', 'label' => 'Roles & permissions', 'icon' => 'shield', 'section' => 'admin', 'order' => 112, 'group' => 'team', 'tab' => 'Roles',
             'route' => 'admin.roles.index', 'requires' => ['permissions' => ['specialty.configure']],
             'keywords' => ['permissions', 'access', 'role', 'who can', 'rights'],
         ],
@@ -148,7 +158,7 @@ class ClinicNavigation
         ],
         [
             // Settings opens on General (name and logo, front desk, case numbers); the other settings pages are tabs beside it.
-            'key' => 'settings', 'label' => 'Settings', 'icon' => 'settings', 'section' => 'admin', 'order' => 130,
+            'key' => 'settings', 'label' => 'Settings', 'icon' => 'settings', 'section' => 'manage', 'order' => 130,
             'route' => 'admin.settings.index', 'requires' => ['permissions' => ['settings.manage']],
             'keywords' => ['preferences', 'configuration', 'patient form', 'registration fields', 'address', 'allergies', 'visit reasons', 'template'],
         ],
@@ -192,7 +202,7 @@ class ClinicNavigation
                 $domain = ['label' => 'My reports', 'requires' => ['workspace' => ['today']], 'keywords' => [...($domain['keywords'] ?? []), 'my work', 'my patients', 'my treatments']] + $domain;
             }
             if ($receptionHome && $domain['key'] === 'dashboard') {
-                $domain = ['route' => 'clinic.reception', 'requires' => ['workspace' => ['front_desk']], 'keywords' => [...($domain['keywords'] ?? []), 'reception', 'front desk', 'queue', 'waiting', 'check in']] + $domain;
+                $domain = ['route' => 'clinic.reception', 'group' => 'patients', 'tab' => 'Queue', 'requires' => ['workspace' => ['front_desk'], 'module' => 'patients'], 'keywords' => [...($domain['keywords'] ?? []), 'reception', 'front desk', 'queue', 'waiting', 'check in']] + $domain;
             }
             $route = $domain['route'] ?? null;
             $requires = $domain['requires'] ?? [];
@@ -212,6 +222,9 @@ class ClinicNavigation
                 'action' => null,
                 'available' => $route !== null && ClinicFrontend::available($route),
                 'keywords' => $domain['keywords'] ?? [],
+                // The destination this page is a tab of (Patients, Team, Settings), and the tab's own label.
+                'group' => $domain['group'] ?? null,
+                'tab' => $domain['tab'] ?? $domain['label'],
                 // Flat: kept for clients that read sub-areas.
                 'children' => [],
             ];

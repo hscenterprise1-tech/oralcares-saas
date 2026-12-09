@@ -10,10 +10,12 @@ use App\LeadStatus;
 use App\LostReason;
 use App\Models\CompanyPlan;
 use App\Models\Lead;
+use App\Rules\IndianMobile;
 use App\Support\Specialty\PlanSpecialty;
 use App\UserType;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -24,7 +26,14 @@ class StoreLeadRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()->user_type === UserType::MasterAdmin || $this->user()->user_type === UserType::CompanyUser;
+        $user = $this->user();
+
+        /*
+         * The permission is checked here, before any field is validated, so a user who may not
+         * create deals learns nothing about the fields or about which deals already exist.
+         */
+        return ($user->user_type === UserType::MasterAdmin || $user->user_type === UserType::CompanyUser)
+            && Gate::forUser($user)->allows('create', Lead::class);
     }
 
     /**
@@ -44,6 +53,10 @@ class StoreLeadRequest extends FormRequest
 
         if ($blank !== []) {
             $this->replace($this->except($blank));
+        }
+
+        if (($mobile = IndianMobile::normalize($this->input('phone'))) !== null) {
+            $this->merge(['phone' => $mobile]);
         }
     }
 
@@ -68,10 +81,11 @@ class StoreLeadRequest extends FormRequest
              */
             'company_name' => 'required|string|max:255',
             'contact_name' => 'required|string|max:255',
-            'phone' => 'required|string|max:255',
+            'phone' => ['required', 'string', new IndianMobile],
             'city' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
-            'status' => ['sometimes', 'required', Rule::enum(LeadStatus::class)],
+            /* Won is reached through a paid quotation, never typed in on the day the deal is created. */
+            'status' => ['sometimes', 'required', Rule::enum(LeadStatus::class), Rule::notIn([LeadStatus::Won->value])],
             'priority' => ['sometimes', 'required', Rule::enum(LeadPriority::class)],
             'source' => ['sometimes', 'required', 'string', Rule::in(array_keys(Lead::sources()))],
             'organization_type' => 'nullable|string|max:255',
@@ -186,6 +200,16 @@ class StoreLeadRequest extends FormRequest
             'branches.*.bed_count' => 'nullable|integer|min:0|max:10000',
             'branches.*.treatment_station_count' => 'nullable|integer|min:0|max:10000',
             'branches.*.operation_theatre_count' => 'nullable|integer|min:0|max:10000',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'status.not_in' => 'A new deal cannot start as Won. It is won once its quotation is approved and paid.',
         ];
     }
 

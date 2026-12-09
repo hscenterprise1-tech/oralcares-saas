@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Finance;
 
+use App\Models\CommercialInvoice;
+use App\Models\CommercialPayment;
 use App\Models\CompanyQuotation;
 use App\Models\Payment;
 use App\Models\SubscriptionOrder;
@@ -12,8 +14,9 @@ use App\PaymentMethod;
 use App\QuotationStatus;
 use App\Services\CustomerSuccess\SubscriptionOrderService;
 use App\SubscriptionOrderStatus;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 /**
@@ -84,8 +87,14 @@ class CollectionsService
      * Money received against a bill. A renewal, upgrade or add-on starts by
      * itself once its bill is paid in full.
      */
-    public function receive(CompanyQuotation $quotation, float $amount, string $method, ?string $reference, ?User $actor): Payment
+    public function receive(CompanyQuotation $quotation, float $amount, string $method, ?string $reference, ?User $actor, ?string $idempotencyKey = null): Payment
     {
+        $recorder = app(PaymentRecorder::class);
+
+        if ($repeat = $recorder->alreadyRecorded($quotation, $idempotencyKey)) {
+            return $repeat;
+        }
+
         if (! $this->owed()->whereKey($quotation->id)->exists()) {
             throw new InvalidArgumentException('Nothing is owed on this bill.');
         }
@@ -93,27 +102,60 @@ class CollectionsService
         $order = SubscriptionOrder::query()->where('company_quotation_id', $quotation->id)->where('status', SubscriptionOrderStatus::AwaitingPayment)->first();
 
         if ($order) {
-            return $this->orders->pay($order, $amount, $method, $reference, $actor);
+            return $this->orders->pay($order, $amount, $method, $reference, $actor, $idempotencyKey);
         }
 
-        return DB::transaction(fn () => Payment::create([
-            'lead_id' => $quotation->lead_id,
-            'company_quotation_id' => $quotation->id,
+        return $recorder->record($quotation, [
             'amount' => $amount,
-            'currency' => 'INR',
             'gateway' => $method,
             'payment_method' => PaymentMethod::tryFrom($method),
             'transaction_id' => $reference,
             'payment_date' => now()->toDateString(),
-            'status' => 'successful',
-            'recorded_by' => $actor?->id,
-        ]));
+        ], $actor, $idempotencyKey);
     }
 
     /**
-     * Agreed bills with no invoice yet: the invoice is raised the moment a bill
-     * is paid in full, so having none means money is still owed. A renewal
-     * raised overnight is still a draft and is owed all the same.
+     * Everything owed to the company, one entry per debt. The Dashboard, Finance,
+     * Reports and the Payments page all add up this list, so they cannot differ.
+     *
+     * Two kinds: an agreed bill not yet paid in full (less what has come in), and
+     * an unpaid invoice that no such bill stands behind.
+     *
+     * @return Collection<int, array{amount: float, due_on: ?CarbonInterface, raised_at: ?CarbonInterface}>
+     */
+    public function outstanding(): Collection
+    {
+        $bills = $this->owed()->get(['company_quotations.id', 'grand_total', 'valid_until', 'created_at']);
+
+        $received = Payment::query()->whereIn('company_quotation_id', $bills->pluck('id'))->where('status', 'successful')
+            ->groupBy('company_quotation_id')->selectRaw('company_quotation_id, SUM(amount) AS received')->pluck('received', 'company_quotation_id');
+
+        $fromBills = $bills->toBase()->map(fn (CompanyQuotation $bill) => [
+            'amount' => round((float) $bill->grand_total - (float) ($received[$bill->id] ?? 0), 2),
+            'due_on' => $bill->valid_until,
+            'raised_at' => $bill->created_at,
+        ]);
+
+        $fromInvoices = CommercialInvoice::query()
+            ->whereNotIn('status', [...CommercialInvoice::NOT_RECEIVABLE, 'draft'])
+            ->where(fn (Builder $query) => $query->whereNull('company_quotation_id')
+                ->orWhereNotIn('company_quotation_id', $bills->pluck('id')))
+            ->withSum('payments as net_paid', CommercialPayment::netExpression())
+            ->get()
+            ->toBase()
+            ->map(fn (CommercialInvoice $invoice) => [
+                'amount' => round((float) $invoice->final_amount - (float) $invoice->net_paid, 2),
+                'due_on' => $invoice->due_date,
+                'raised_at' => $invoice->created_at,
+            ]);
+
+        return $fromBills->concat($fromInvoices)->filter(fn (array $debt) => $debt['amount'] > 0.01)->values();
+    }
+
+    /**
+     * Agreed bills with money still to come: no invoice yet (one is raised the
+     * moment a bill is paid in full) or one reopened by a voided payment. A
+     * renewal raised overnight is still a draft and is owed all the same.
      *
      * @return Builder<CompanyQuotation>
      */
@@ -127,7 +169,9 @@ class CollectionsService
         return CompanyQuotation::query()
             ->where(fn (Builder $query) => $query->where('status', QuotationStatus::Approved)->orWhereIn('id', $waiting))
             ->whereNotIn('status', [QuotationStatus::Superseded, QuotationStatus::Rejected, QuotationStatus::Expired])
-            ->whereDoesntHave('invoice');
+            ->whereDoesntHave('invoice', fn (Builder $invoice) => $invoice->whereIn('status', CommercialInvoice::NOT_RECEIVABLE))
+            /* An overpaid bill owes nothing; it must not subtract from what others owe. */
+            ->whereRaw('grand_total - (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.company_quotation_id = company_quotations.id AND p.status = ? AND p.deleted_at IS NULL) > 0.01', ['successful']);
     }
 
     /**
@@ -135,21 +179,14 @@ class CollectionsService
      */
     protected function totals(): array
     {
-        $paid = '(SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.company_quotation_id = company_quotations.id AND p.status = ?)';
-        $today = now()->toDateString();
-
-        $row = $this->owed()
-            ->toBase()
-            ->selectRaw("COUNT(*) AS bills, COALESCE(SUM(grand_total - {$paid}), 0) AS amount", ['successful'])
-            ->selectRaw('SUM(CASE WHEN valid_until < ? THEN 1 ELSE 0 END) AS late', [$today])
-            ->selectRaw("COALESCE(SUM(CASE WHEN valid_until < ? THEN grand_total - {$paid} ELSE 0 END), 0) AS late_amount", [$today, 'successful'])
-            ->first();
+        $debts = $this->outstanding();
+        $late = $debts->filter(fn (array $debt) => $debt['due_on'] !== null && $debt['due_on']->toDateString() < now()->toDateString());
 
         return [
-            'count' => (int) ($row->bills ?? 0),
-            'amount' => round((float) ($row->amount ?? 0), 2),
-            'late' => (int) ($row->late ?? 0),
-            'late_amount' => round((float) ($row->late_amount ?? 0), 2),
+            'count' => $debts->count(),
+            'amount' => round((float) $debts->sum('amount'), 2),
+            'late' => $late->count(),
+            'late_amount' => round((float) $late->sum('amount'), 2),
         ];
     }
 }

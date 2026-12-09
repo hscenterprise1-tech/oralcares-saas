@@ -99,14 +99,14 @@ function Register(props: DirectoryProps) {
   return (
     <div className="space-y-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300">
       {/* The header in the front desk's treatment: the soft blue-lavender-mint card, the title, the action, and the search inside it. */}
-      <section aria-labelledby="register-title" className="rounded-3xl border border-[#DCE6F3] bg-gradient-to-br from-[#EAF2FF] via-[#F5F1FF] to-[#E6F6F2] px-4 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-28px_rgba(23,59,96,0.45)] sm:px-6">
+      <section aria-labelledby="register-title" className="rounded-3xl border border-[#E2E4F6] bg-gradient-to-br from-[#EEF0FF] via-[#F5F1FF] to-[#E6F6F2] px-4 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-28px_rgba(23,59,96,0.45)] sm:px-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#173B60] text-white shadow-[0_6px_14px_-8px_rgba(23,59,96,0.8)]">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1E1B4B] text-white shadow-[0_6px_14px_-8px_rgba(23,59,96,0.8)]">
               <Users className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <h1 id="register-title" className="text-[22px] font-bold leading-8 tracking-tight text-[#173B60] sm:text-[24px]">
+              <h1 id="register-title" className="text-[22px] font-bold leading-8 tracking-tight text-[#1E1B4B] sm:text-[24px]">
                 {heading.title}
               </h1>
               <p className="text-[14px] leading-[22px] text-[#475569]">{heading.line}</p>
@@ -144,7 +144,7 @@ function Register(props: DirectoryProps) {
             }}
             placeholder="Name, patient ID or mobile"
             autoComplete="off"
-            className="h-12 w-full rounded-xl border border-[#DCE6F3] bg-white pl-11 pr-12 text-[15px] text-[#173B60] shadow-[0_1px_2px_rgba(15,23,42,0.04)] placeholder:text-[#64748B] focus:border-[#1769AA] focus:outline-none focus:ring-2 focus:ring-[#1769AA]/25"
+            className="h-12 w-full rounded-xl border border-[#E2E4F6] bg-white pl-11 pr-12 text-[15px] text-[#1E1B4B] shadow-[0_1px_2px_rgba(15,23,42,0.04)] placeholder:text-[#64748B] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25"
           />
           {register.query !== '' && (
             <button type="button" onClick={() => register.search('')} aria-label="Clear search" className={cn('absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9]', FOCUS_RING)}>
@@ -173,7 +173,7 @@ function Register(props: DirectoryProps) {
                   className={cn(
                     'flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold motion-safe:transition-colors [@media(pointer:coarse)]:h-11',
                     FOCUS_RING,
-                    current ? 'bg-white text-[#173B60] shadow-[0_1px_3px_rgba(15,23,42,0.12)]' : 'text-[#64748B] hover:text-[#173B60]',
+                    current ? 'bg-white text-[#1E1B4B] shadow-[0_1px_3px_rgba(15,23,42,0.12)]' : 'text-[#64748B] hover:text-[#1E1B4B]',
                   )}
                 >
                   <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', TONE[LENS_TONE[lens.key]].solid)} />
@@ -201,7 +201,7 @@ function Register(props: DirectoryProps) {
                   className={cn(
                     'inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold motion-safe:transition-colors [@media(pointer:coarse)]:h-11',
                     FOCUS_RING,
-                    on ? cn('border-transparent', tone.soft, tone.ink) : 'border-[#D5DDE7] bg-white text-[#475569] hover:border-[#1769AA]/50',
+                    on ? cn('border-transparent', tone.soft, tone.ink) : 'border-[#D5DDE7] bg-white text-[#475569] hover:border-[#4F46E5]/50',
                   )}
                 >
                   {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -228,13 +228,13 @@ function Register(props: DirectoryProps) {
             className={cn(
               'inline-flex h-9 items-center rounded-full border px-3 text-[13px] font-semibold [@media(pointer:coarse)]:h-11',
               FOCUS_RING,
-              filters.active_care === '1' ? cn('border-transparent', TONE.green.soft, TONE.green.ink) : 'border-[#D5DDE7] bg-white text-[#475569] hover:border-[#1769AA]/50',
+              filters.active_care === '1' ? cn('border-transparent', TONE.green.soft, TONE.green.ink) : 'border-[#D5DDE7] bg-white text-[#475569] hover:border-[#4F46E5]/50',
             )}
           >
             In active care
           </button>
           {activeFilters > 0 && (
-            <button type="button" onClick={() => register.change({ specialty: '', branch_id: '', practitioner_id: '', active_care: '' })} className={cn('h-9 rounded-lg px-2 text-[13px] font-semibold text-[#1769AA] hover:bg-[#EAF2FA]', FOCUS_RING)}>
+            <button type="button" onClick={() => register.change({ specialty: '', branch_id: '', practitioner_id: '', active_care: '' })} className={cn('h-9 rounded-lg px-2 text-[13px] font-semibold text-[#4F46E5] hover:bg-[#EEF0FF]', FOCUS_RING)}>
               Clear filters
             </button>
           )}
@@ -246,11 +246,11 @@ function Register(props: DirectoryProps) {
         <section aria-labelledby="register-list-title" className="relative min-w-0 overflow-hidden rounded-2xl border border-[#E6EBF1] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_-22px_rgba(23,59,96,0.35)]">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6EBF1] bg-gradient-to-r from-[#F4F8FD] to-white px-4 py-3.5 sm:px-5">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#173B60] text-white shadow-[0_6px_14px_-8px_rgba(23,59,96,0.8)]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1E1B4B] text-white shadow-[0_6px_14px_-8px_rgba(23,59,96,0.8)]">
                 {filters.q ? <Search className="h-5 w-5" aria-hidden="true" /> : <Users className="h-5 w-5" aria-hidden="true" />}
               </span>
               <div className="min-w-0">
-                <h2 id="register-list-title" className="truncate text-[17px] font-semibold leading-6 text-[#173B60]">
+                <h2 id="register-list-title" className="truncate text-[17px] font-semibold leading-6 text-[#1E1B4B]">
                   {list.title}
                 </h2>
                 <p className="truncate text-[12.5px] leading-5 text-[#64748B]">{list.subtitle}</p>
@@ -262,7 +262,7 @@ function Register(props: DirectoryProps) {
               </Pill>
             )}
           </header>
-          {register.loading && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-[#1769AA] motion-safe:animate-pulse" />}
+          {register.loading && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-[#4F46E5] motion-safe:animate-pulse" />}
 
           <div aria-live="polite" aria-busy={register.loading || undefined}>
             {register.failed ? (
@@ -365,8 +365,8 @@ function ChipSelect({ label, value, options, anyLabel, onChange }: { label: stri
   return (
     <label
       className={cn(
-        'relative inline-flex h-9 items-center rounded-full border text-[13px] font-semibold focus-within:ring-2 focus-within:ring-[#1769AA] focus-within:ring-offset-2 [@media(pointer:coarse)]:h-11',
-        chosen ? cn('border-transparent', TONE.blue.soft, TONE.blue.ink) : 'border-[#D5DDE7] bg-white text-[#475569] hover:border-[#1769AA]/50',
+        'relative inline-flex h-9 items-center rounded-full border text-[13px] font-semibold focus-within:ring-2 focus-within:ring-[#4F46E5] focus-within:ring-offset-2 [@media(pointer:coarse)]:h-11',
+        chosen ? cn('border-transparent', TONE.blue.soft, TONE.blue.ink) : 'border-[#D5DDE7] bg-white text-[#475569] hover:border-[#4F46E5]/50',
       )}
     >
       <span className="pointer-events-none whitespace-nowrap pl-3 pr-1">{label}:</span>
@@ -412,12 +412,12 @@ function PatientLine({
   onOpen: () => void;
 }) {
   const care = row.care[0];
-  const when = todayLens && row.today ? <Pill tone={row.today.tone}>{row.today.label}</Pill> : <span className="text-[13px] tabular-nums text-[#173B60]">{row.lastActivity ?? 'No activity yet'}</span>;
+  const when = todayLens && row.today ? <Pill tone={row.today.tone}>{row.today.label}</Pill> : <span className="text-[13px] tabular-nums text-[#1E1B4B]">{row.lastActivity ?? 'No activity yet'}</span>;
 
   return (
     <li className="relative">
       {/* The selection shows only where the summary does (xl); below that a row simply opens the record. */}
-      {selected && <span aria-hidden="true" className="absolute inset-y-0 left-0 hidden w-[3px] bg-[#1769AA] xl:block" />}
+      {selected && <span aria-hidden="true" className="absolute inset-y-0 left-0 hidden w-[3px] bg-[#4F46E5] xl:block" />}
       <button
         type="button"
         data-row={row.id}
@@ -430,7 +430,7 @@ function PatientLine({
           }
         }}
         className={cn(
-          'grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1769AA] sm:px-5 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] lg:items-center lg:gap-4',
+          'grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F46E5] sm:px-5 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] lg:items-center lg:gap-4',
           selected ? 'hover:bg-[#F8FAFC] xl:bg-[#F5F9FF] xl:hover:bg-[#F5F9FF]' : 'hover:bg-[#F8FAFC]',
         )}
       >
@@ -438,7 +438,7 @@ function PatientLine({
           <Avatar name={row.name} />
           <span className="min-w-0">
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="truncate text-[14px] font-semibold text-[#173B60]">{row.name}</span>
+              <span className="truncate text-[14px] font-semibold text-[#1E1B4B]">{row.name}</span>
               {row.lifecycle && <Pill tone="slate">Merged</Pill>}
               {row.alerts > 0 && (
                 <Pill tone="rose" icon={ShieldAlert}>
@@ -496,7 +496,7 @@ function PatientSummary({ row, doctorWord, showSpecialty, canCheckIn, onCheckIn 
       <div className="flex items-start gap-3">
         <Avatar name={row.name} />
         <div className="min-w-0">
-          <p className="text-[16px] font-semibold leading-6 text-[#173B60] [overflow-wrap:anywhere]">{row.name}</p>
+          <p className="text-[16px] font-semibold leading-6 text-[#1E1B4B] [overflow-wrap:anywhere]">{row.name}</p>
           <p className="text-[12.5px] text-[#64748B]">{[row.uhid, row.facts].filter(Boolean).join(' · ') || 'No details recorded'}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {showSpecialty && row.specialties.map((specialty) => <SpecialtyPill key={specialty.key} specialty={specialty.key} label={specialty.label} />)}
@@ -574,7 +574,7 @@ function PatientSummary({ row, doctorWord, showSpecialty, canCheckIn, onCheckIn 
 
               return (
                 <li key={care.id}>
-                  <p className="truncate text-[13.5px] font-semibold text-[#173B60]">{care.title}</p>
+                  <p className="truncate text-[13.5px] font-semibold text-[#1E1B4B]">{care.title}</p>
                   <p className="text-[12.5px] tabular-nums text-[#475569]">{care.total ? `${care.done} of ${care.total} ${care.unit}` : `${care.done} ${care.unit} so far`}</p>
                   {share !== null && (
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#EEF2F6]" role="progressbar" aria-valuemin={0} aria-valuemax={care.total ?? 0} aria-valuenow={care.done} aria-label={`${care.title}: ${care.done} of ${care.total} ${care.unit}`}>
@@ -595,7 +595,7 @@ function SummaryFact({ label, children, className }: { label: string; children: 
   return (
     <div className={cn('min-w-0', className)}>
       <dt className="text-[12px] font-semibold text-[#64748B]">{label}</dt>
-      <dd className="mt-0.5 min-w-0 text-[13.5px] font-medium leading-5 text-[#173B60]">{children}</dd>
+      <dd className="mt-0.5 min-w-0 text-[13.5px] font-medium leading-5 text-[#1E1B4B]">{children}</dd>
     </div>
   );
 }

@@ -26,7 +26,7 @@ import { Timeline, WeekStrip } from './components/DayView';
 import { WeekView } from './components/WeekView';
 import { MonthView } from './components/MonthView';
 import { SidePanels, SideSkeleton } from './components/SidePanels';
-import { AddHolidayDialog, AddTaskDialog, EventDialog } from './components/Dialogs';
+import { AddHolidayDialog, AddTaskDialog, DayListDialog, EventDialog } from './components/Dialogs';
 
 /**
  * Company → Calendar
@@ -73,6 +73,7 @@ export default function CalendarIndex({ view, date, from, to, today, events, tru
   const [filterOpen, setFilterOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [opened, setOpened] = useState<CalendarEvent | null>(null);
+  const [listing, setListing] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ what: 'task' | 'holiday'; day: string } | null>(null);
 
   /* Whatever anyone adds appears by itself: each minute, and as soon as this window is looked at again. */
@@ -282,14 +283,14 @@ export default function CalendarIndex({ view, date, from, to, today, events, tru
           <div className="min-w-0 space-y-3.5">
             {view === 'day' && (
               <div className={card}>
-                <Timeline day={date} today={today} events={byDay.get(date) ?? []} weeklyOff={weeklyOff} filtered={filtered} onOpen={setOpened} onAddTask={addTask} />
+                <Timeline day={date} today={today} events={byDay.get(date) ?? []} weeklyOff={weeklyOff} filtered={filtered} onOpen={setOpened} onShowAll={() => setListing(date)} onAddTask={addTask} />
                 {legend}
               </div>
             )}
 
             {view === 'week' && (
               <div className={card}>
-                <WeekView days={days} byDay={byDay} today={today} weeklyOff={weeklyOff} onSelect={(day) => go(day, 'day')} onOpen={setOpened} onAddTask={addTaskOn} />
+                <WeekView days={days} byDay={byDay} today={today} weeklyOff={weeklyOff} onSelect={(day) => go(day, 'day')} onOpen={setOpened} onShowAll={setListing} onAddTask={addTaskOn} />
                 {legend}
               </div>
             )}
@@ -301,7 +302,7 @@ export default function CalendarIndex({ view, date, from, to, today, events, tru
                   {legend}
                 </div>
                 <div className={card}>
-                  <Timeline day={monthDay} today={today} events={byDay.get(monthDay) ?? []} weeklyOff={weeklyOff} filtered={filtered} onOpen={setOpened} onAddTask={addTaskOn ? () => addTaskOn(monthDay) : undefined} />
+                  <Timeline day={monthDay} today={today} events={byDay.get(monthDay) ?? []} weeklyOff={weeklyOff} filtered={filtered} onOpen={setOpened} onShowAll={() => setListing(monthDay)} onAddTask={addTaskOn ? () => addTaskOn(monthDay) : undefined} />
                 </div>
               </>
             )}
@@ -315,6 +316,7 @@ export default function CalendarIndex({ view, date, from, to, today, events, tru
         </div>
       </div>
 
+      <DayListDialog day={listing} events={listing ? (byDay.get(listing) ?? []) : []} onOpen={setOpened} onClose={() => setListing(null)} />
       <EventDialog event={dialogEvent} today={today} onClose={() => setOpened(null)} />
       {adding?.what === 'task' && <AddTaskDialog day={adding.day} me={me} assignees={assignees} onClose={() => setAdding(null)} />}
       {adding?.what === 'holiday' && <AddHolidayDialog day={adding.day} onClose={() => setAdding(null)} />}

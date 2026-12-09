@@ -11,6 +11,7 @@ use App\Models\Patient;
 use App\Models\User;
 use App\Services\ClinicContext;
 use App\Services\ClinicRoleAssignmentService;
+use App\Services\Patient\PatientBranchActivityRecorder;
 use App\Shared\Search\Models\SearchDocument;
 use App\UserType;
 use Illuminate\Support\Str;
@@ -166,3 +167,24 @@ it('never shows head office a clinic patient', function (UserType $type) {
     'company user' => UserType::CompanyUser,
     'master admin' => UserType::MasterAdmin,
 ]);
+
+it('shows a member limited to one branch only the patients seen at that branch', function () {
+    $organization = Organization::factory()->create();
+    [$clinic, $main] = searchIsolationClinic($organization, 'search-branches');
+    $east = Branch::factory()->create(['clinic_id' => $clinic->id, 'organization_id' => $organization->id, 'status' => BranchStatus::Active]);
+    $atMain = searchIsolationPatient($clinic, 'Asha Verma');
+    $atEast = searchIsolationPatient($clinic, 'Asha Kapoor');
+    foreach ([[$atMain, $main], [$atEast, $east]] as [$patient, $branch]) {
+        $patient->branchActivity()->withoutGlobalScopes()->delete();
+        app(PatientBranchActivityRecorder::class)->record($clinic->id, $patient->id, $branch->id, now(), 'registration');
+    }
+    $user = User::factory()->create(['user_type' => UserType::ClinicUser, 'organization_id' => $organization->id]);
+    $session = searchIsolationMember($user, $clinic, $east, ClinicRole::Receptionist);
+    $membership = ClinicMembership::withoutGlobalScopes()->where('user_id', $user->id)->firstOrFail();
+    $membership->forceFill(['has_all_branches_access' => false])->save();
+    $membership->assignBranch($east);
+
+    $response = $this->actingAs($user)->withSession($session)->getJson('/api/search?q=Asha');
+
+    expect(searchTitles($response))->toBe(['Asha Kapoor']);
+});

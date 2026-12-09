@@ -6,6 +6,7 @@ use App\Models\CompanyEmployee;
 use App\Models\CompanyPlan;
 use App\Models\CompanyQuotation;
 use App\Models\CompanySubscription;
+use App\Models\CustomerSuccessSnapshot;
 use App\Models\Lead;
 use App\Models\License;
 use App\Models\OnboardingProgress;
@@ -44,6 +45,24 @@ beforeEach(function () {
         'employee_code' => 'EMP-OPS01',
         'employment_status' => 'active',
     ]);
+});
+
+it('gives a newly won customer an account owner and a snapshot straight away', function () {
+    $lead = Lead::factory()->create([
+        'organization_id' => null,
+        'company_name' => 'Instant Record Dental',
+        'email' => 'instant@dentist.test',
+        'phone' => '+919876500001',
+        'assigned_user_id' => null,
+    ]);
+
+    app(CustomerProvisioningEngine::class)->provision($lead);
+
+    $organization = Organization::findOrFail($lead->fresh()->customer_organization_id);
+    $snapshot = CustomerSuccessSnapshot::where('organization_id', $organization->id)->sole();
+
+    expect($organization->assigned_user_id)->not->toBeNull()
+        ->and($snapshot->has_subscription)->toBeTrue();
 });
 
 it('automatically provisions organization, branch, license, subscription, and admin on lead won', function () {

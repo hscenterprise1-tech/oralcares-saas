@@ -85,6 +85,11 @@ enum ClinicPermission: string
     case PayrollView = 'payroll.view';
     case PayrollManage = 'payroll.manage';
 
+    // Stock: seeing it, recording what was used, and running it (items, receipts, corrections).
+    case InventoryView = 'inventory.view';
+    case InventoryUse = 'inventory.use';
+    case InventoryManage = 'inventory.manage';
+
     /**
      * Get all permission values.
      *
@@ -131,6 +136,7 @@ enum ClinicPermission: string
                 self::ConsentManage->value,
                 self::PatientMerge->value,
                 self::LeaveRequest->value,
+                self::InventoryView->value,
             ],
             'Practitioner' => [
                 self::PatientView->value,
@@ -153,6 +159,8 @@ enum ClinicPermission: string
                 self::PaymentCollect->value,
                 self::PackageSell->value,
                 self::LeaveRequest->value,
+                self::InventoryView->value,
+                self::InventoryUse->value,
             ],
             'Billing' => [
                 self::PatientView->value,

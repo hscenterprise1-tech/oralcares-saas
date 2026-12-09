@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\Payment;
 use App\Services\CommercialLedgerService;
+use App\Services\CRM\DealAlerts;
 use App\Services\CRM\DealAutopilot;
 use App\Services\CustomerSuccess\SubscriptionOrderService;
 
@@ -29,6 +30,8 @@ class PaymentObserver
             'type' => 'system_update',
             'description' => $desc,
         ]);
+
+        rescue(fn () => app(DealAlerts::class)->paymentReceived($payment));
     }
 
     /**
@@ -52,6 +55,8 @@ class PaymentObserver
                 'type' => 'system_update',
                 'description' => $desc,
             ]);
+
+            rescue(fn () => app(DealAlerts::class)->paymentReceived($payment));
         }
     }
 

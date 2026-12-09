@@ -280,7 +280,7 @@ export function PriorityField({ config, value, onChange, idPrefix }: { config: I
             type="button"
             aria-expanded={false}
             onClick={() => setShowMore(true)}
-            className="inline-flex min-h-9 items-center rounded-full px-2 text-[12.5px] font-semibold text-[#1769AA] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-cyan [@media(pointer:coarse)]:min-h-11"
+            className="inline-flex min-h-9 items-center rounded-full px-2 text-[12.5px] font-semibold text-[#4F46E5] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-cyan [@media(pointer:coarse)]:min-h-11"
           >
             More…
           </button>

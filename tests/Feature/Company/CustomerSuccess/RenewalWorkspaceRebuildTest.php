@@ -508,7 +508,8 @@ it('proves query count remains constant and bounded when dataset scales', functi
     // Even with 50 subscriptions and 25 rendered on page, total queries executed is bounded:
     // (session/auth + metrics aggregates + paginated query + count + eager loads + batch user count + batch branch count)
     // Old implementation without batching and with per-row entitlement checks would execute > 80 queries!
-    expect(count($queries))->toBeLessThanOrEqual(26);
+    // One of these is the portal's check that the signed-in person still works here.
+    expect(count($queries))->toBeLessThanOrEqual(27);
 });
 
 it('passes server-provided can permissions to the frontend', function () {
@@ -1021,6 +1022,6 @@ it('scales to 1,000+ subscriptions with constant bounded queries and zero N+1', 
             ->has('renewals', 25)
         );
 
-    // Query count remains strictly bounded (<= 25 queries) despite 1,000 subscriptions
-    expect(count($queries))->toBeLessThanOrEqual(26);
+    // Query count remains strictly bounded despite 1,000 subscriptions
+    expect(count($queries))->toBeLessThanOrEqual(27);
 });

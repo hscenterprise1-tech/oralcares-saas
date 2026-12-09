@@ -42,10 +42,10 @@ beforeEach(function () {
 test('the Owner/Admin home is the Command Center; money, people and security only for the owner', function () {
     $sections = fn ($as) => ($this->props)($as)['sections'];
     $states = fn (array $sections) => array_map(fn (array $section) => $section['state'], $sections);
-    $everything = ['today' => 'ready', 'money' => 'ready', 'spending' => 'ready', 'decisions' => 'ready', 'people' => 'ready', 'security' => 'ready', 'activity' => 'ready'];
+    $everything = ['today' => 'ready', 'schedule' => 'ready', 'money' => 'ready', 'dues' => 'ready', 'callbacks' => 'ready', 'spending' => 'ready','decisions' => 'ready', 'practice' => 'ready', 'doctors' => 'ready', 'closures' => 'ready', 'people' => 'ready', 'security' => 'ready', 'activity' => 'ready'];
 
     // The owner who does not treat patients has it all from sign-in, the same as with Owner Mode state.
-    expect(array_keys($sections(($this->as)(ClinicRole::ClinicAdmin))))->toBe(['today', 'spending', 'decisions'])
+    expect(array_keys($sections(($this->as)(ClinicRole::ClinicAdmin))))->toBe(['today', 'schedule', 'callbacks', 'spending', 'decisions', 'practice', 'doctors', 'closures'])
         ->and($states($sections($this->actingAs($this->f->owner)->withSession($this->f->session))))->toBe($everything)
         ->and($states($sections(($this->ownerMode)())))->toBe($everything)
         // Doctors today was removed from the dashboard; it is no widget of any role.

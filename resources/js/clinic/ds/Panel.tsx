@@ -6,7 +6,7 @@ import { TONE, type DsTone } from './tones';
 /** Each family's icon tile: the Owner Dashboard's gradient tiles (`CommandCenter/sections` IconChip), so a panel reads the same on every page. */
 const CHIP: Record<DsTone, string> = {
   blue: 'from-[#4F9BF0] to-[#2B6FD8]',
-  navy: 'from-[#3E5F86] to-[#173B60]',
+  navy: 'from-[#3E5F86] to-[#1E1B4B]',
   teal: 'from-[#2CC6B4] to-[#0E9F87]',
   amber: 'from-[#F7B451] to-[#E9821A]',
   rose: 'from-[#F58A94] to-[#E5484D]',

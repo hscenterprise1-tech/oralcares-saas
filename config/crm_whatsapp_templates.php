@@ -77,4 +77,120 @@ return [
         'buttons' => [],
     ],
 
+    'lead_welcome' => [
+        'label' => 'Welcome to a new enquiry',
+        'purpose' => 'Sent a moment after an enquiry arrives by itself. Says who will call, and asks for the clinic address when the deal has none.',
+        'category' => 'UTILITY',
+        'body' => 'Namaste {{1}}, thank you for your interest in OralCares. {{2}} will call you shortly. {{3}} Thank you.',
+        'variables' => ['Client name', 'Who will call', 'Next step (address request or a closing line)'],
+        'examples' => ['Dr. Sharma', 'Asha from our team', 'To plan your demo, please reply with your clinic address.'],
+        'buttons' => [],
+    ],
+
+    'quotation_nudge' => [
+        'label' => 'Reminder about an unanswered quotation',
+        'purpose' => 'Sent a few days after a quotation went out with no reply, with the link to open it again.',
+        'category' => 'UTILITY',
+        'body' => 'Namaste {{1}}, just checking you received our quotation {{2}}. You can review it here: {{3}} . Reply here if you would like to go ahead or have any questions.',
+        'variables' => ['Client name', 'Quotation number', 'Link to the quotation'],
+        'examples' => ['Dr. Sharma', 'QT-2026-0042', 'https://oralcares.example/q/abc123'],
+        'buttons' => [],
+    ],
+
+    /*
+    | The trial messages all fill the same two values, so their meaning stays the
+    | same whichever one is sent: {{1}} the client, {{2}} the date that matters
+    | for that message (when the trial ends, or when access ends).
+    */
+
+    'trial_created' => [
+        'label' => 'Trial scheduled',
+        'purpose' => 'Sent when a trial is set up for the client.',
+        'category' => 'UTILITY',
+        'body' => 'Hello {{1}}, your OralCares trial has been scheduled and runs until {{2}}. We will share your access details shortly.',
+        'variables' => ['Client name', 'Trial end date'],
+        'examples' => ['Dr. Sharma', '08 Dec 2026'],
+        'buttons' => [],
+    ],
+
+    'trial_started' => [
+        'label' => 'Trial is live',
+        'purpose' => 'Sent when the trial becomes active.',
+        'category' => 'UTILITY',
+        'body' => 'Hello {{1}}, your OralCares trial is now active until {{2}}. Your access details have been set up.',
+        'variables' => ['Client name', 'Trial end date'],
+        'examples' => ['Dr. Sharma', '08 Dec 2026'],
+        'buttons' => [],
+    ],
+
+    'trial_extended' => [
+        'label' => 'Trial extended',
+        'purpose' => 'Sent when a trial is given more time.',
+        'category' => 'UTILITY',
+        'body' => 'Hello {{1}}, your OralCares trial has been extended to {{2}}. Enjoy exploring the features.',
+        'variables' => ['Client name', 'New trial end date'],
+        'examples' => ['Dr. Sharma', '15 Dec 2026'],
+        'buttons' => [],
+    ],
+
+    'trial_ending_soon' => [
+        'label' => 'Trial ending soon',
+        'purpose' => 'Sent a few days before the trial ends, to offer a call about plans.',
+        'category' => 'UTILITY',
+        'body' => 'Hello {{1}}, your OralCares trial ends on {{2}}. Shall we set up a call to talk through plans?',
+        'variables' => ['Client name', 'Trial end date'],
+        'examples' => ['Dr. Sharma', '08 Dec 2026'],
+        'buttons' => [],
+    ],
+
+    'trial_ending_tomorrow' => [
+        'label' => 'Trial ends tomorrow',
+        'purpose' => 'Sent the day before the trial ends.',
+        'category' => 'UTILITY',
+        'body' => 'Hello {{1}}, your OralCares trial ends tomorrow ({{2}}). Reply to discuss plans or ask us anything.',
+        'variables' => ['Client name', 'Trial end date'],
+        'examples' => ['Dr. Sharma', '08 Dec 2026'],
+        'buttons' => [],
+    ],
+
+    'trial_expired' => [
+        'label' => 'Trial completed',
+        'purpose' => 'Sent when the trial period is over, to offer a quotation.',
+        'category' => 'UTILITY',
+        'body' => 'Hello {{1}}, your OralCares trial completed on {{2}}. We would be happy to prepare a plan quotation for your clinic.',
+        'variables' => ['Client name', 'Trial end date'],
+        'examples' => ['Dr. Sharma', '08 Dec 2026'],
+        'buttons' => [],
+    ],
+
+    'trial_grace_started' => [
+        'label' => 'Trial over, access continues',
+        'purpose' => 'Sent when the trial ends and the client still has full access for the grace period.',
+        'category' => 'UTILITY',
+        'body' => 'Hello {{1}}, your OralCares trial period ended on {{2}}, and you still have full access for 7 more days. Reply any time and we will help you choose a plan.',
+        'variables' => ['Client name', 'Trial end date'],
+        'examples' => ['Dr. Sharma', '08 Dec 2026'],
+        'buttons' => [],
+    ],
+
+    'trial_grace_ending' => [
+        'label' => 'Access ends tomorrow',
+        'purpose' => 'Sent the day before the grace period ends.',
+        'category' => 'UTILITY',
+        'body' => 'Hello {{1}}, your OralCares access ends tomorrow. Reply today and we will keep your clinic set up exactly as you have it. Trial ended on {{2}}.',
+        'variables' => ['Client name', 'Trial end date'],
+        'examples' => ['Dr. Sharma', '08 Dec 2026'],
+        'buttons' => [],
+    ],
+
+    'trial_lapsed' => [
+        'label' => 'Trial access has ended',
+        'purpose' => 'Sent once access has stopped. Reassures the client their setup is safe.',
+        'category' => 'UTILITY',
+        'body' => 'Hello {{1}}, your OralCares trial access (ended {{2}}) has now closed. Your clinic setup is safe — reply and we can restore access straight away.',
+        'variables' => ['Client name', 'Trial end date'],
+        'examples' => ['Dr. Sharma', '08 Dec 2026'],
+        'buttons' => [],
+    ],
+
 ];

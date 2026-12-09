@@ -16,6 +16,7 @@ use App\Services\CommercialLedgerService;
 use App\Services\CompanyDocumentService;
 use App\Services\CRM\CommercialPageService;
 use App\Services\CRM\PlanPricingService;
+use App\Services\Finance\PaymentRecorder;
 use App\Services\LeadWorkspaceService;
 use App\Services\Payments\Gateways\GatewayException;
 use App\Services\Payments\OnlinePaymentService;
@@ -419,22 +420,23 @@ class QuotationController extends Controller
             'gateway' => 'required|string|max:60',
             'payment_method' => ['nullable', Rule::enum(PaymentMethod::class)],
             'transaction_id' => 'nullable|string|max:120',
-            'payment_date' => 'nullable|date',
+            'payment_date' => 'nullable|date|before_or_equal:today',
             'status' => 'required|string|in:pending,successful,failed',
+            'idempotency_key' => 'nullable|string|max:64',
         ]);
 
-        Payment::create([
-            'lead_id' => $quotation->lead_id,
-            'company_quotation_id' => $quotation->id,
-            'amount' => $validated['amount'],
-            'currency' => 'INR',
-            'transaction_id' => $validated['transaction_id'] ?? null,
-            'gateway' => $validated['gateway'],
-            'payment_method' => $validated['payment_method'] ?? null,
-            'payment_date' => $validated['payment_date'] ?? null,
-            'status' => $validated['status'],
-            'recorded_by' => $request->user()?->id,
-        ]);
+        try {
+            app(PaymentRecorder::class)->record($quotation, [
+                'amount' => $validated['amount'],
+                'transaction_id' => $validated['transaction_id'] ?? null,
+                'gateway' => $validated['gateway'],
+                'payment_method' => $validated['payment_method'] ?? null,
+                'payment_date' => $validated['payment_date'] ?? null,
+                'status' => $validated['status'],
+            ], $request->user(), $validated['idempotency_key'] ?? null);
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['amount' => $e->getMessage()]);
+        }
 
         $reconciliation = app(CommercialLedgerService::class)->reconcile($quotation->fresh());
 
@@ -676,6 +678,16 @@ class QuotationController extends Controller
     public function destroy(CompanyQuotation $quotation)
     {
         Gate::authorize('delete', $quotation);
+
+        /*
+         * Money taken against a quotation (even money later voided) is a financial record: its payments,
+         * ledger rows and invoice all point here, so deleting it would orphan them. Void the payment
+         * and supersede the quotation instead.
+         */
+        if (Payment::query()->where('company_quotation_id', $quotation->id)->exists()
+            || CommercialInvoice::query()->where('company_quotation_id', $quotation->id)->exists()) {
+            return back()->withErrors(['quotation' => 'This quotation has payments or an invoice on record, so it cannot be deleted. Mark it superseded or cancelled instead.']);
+        }
 
         $quotation->items()->delete();
         $quotation->delete();

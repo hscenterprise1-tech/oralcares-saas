@@ -114,16 +114,19 @@ export function CrmButton({
    * nothing. `external` renders the anchor the browser already knows how to
    * follow.
    */
+  /* An icon-only link has no text to name it, so its label has to reach the anchor, as it does for the button below. */
+  const name = { 'aria-label': rest['aria-label'], title: rest.title };
+
   if (href && external) {
     return (
-      <a href={href} className={classes} target={target} rel={rel ?? (target === '_blank' ? 'noreferrer' : undefined)}>
+      <a href={href} className={classes} target={target} rel={rel ?? (target === '_blank' ? 'noreferrer' : undefined)} {...name}>
         {inner}
       </a>
     );
   }
 
   if (href) {
-    return <Link href={href} className={classes}>{inner}</Link>;
+    return <Link href={href} className={classes} {...name}>{inner}</Link>;
   }
 
   return (

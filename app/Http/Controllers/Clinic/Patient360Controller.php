@@ -323,6 +323,9 @@ class Patient360Controller extends Controller
             'clinical_order_item_id' => ['nullable', 'integer'],
         ]);
 
+        // X-ray records are a plan capability: a clinic whose plan lacks it cannot file them.
+        abort_if(($validated['document_type'] ?? null) === 'xray' && ! app(ClinicAccess::class)->allows(['capabilities' => ['xray']]), 403, 'X-ray records are not part of this clinic\'s plan.');
+
         $encounterId = null;
         if (! empty($validated['encounter_id'])) {
             $encounterId = ClinicalEncounter::query()->where('clinic_id', $clinic->id)->where('patient_id', $patient->id)

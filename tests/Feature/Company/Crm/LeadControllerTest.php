@@ -56,7 +56,7 @@ it('stores a new lead', function () {
         'company_name' => 'Test Company',
         'contact_name' => 'John Doe',
         'email' => 'john@test.com',
-        'phone' => '1234567890',
+        'phone' => '9876543210',
         'city' => 'Mumbai',
         'healthcare_specialties' => ['dental'],
         'status' => 'new',
@@ -78,7 +78,7 @@ it('stores a new lead with a partial address and flags it as incomplete', functi
     $data = [
         'company_name' => 'Partial Address Co',
         'contact_name' => 'John Doe',
-        'phone' => '1234567890',
+        'phone' => '9876543210',
         'source' => 'website',
         'city' => 'Mumbai',
         'healthcare_specialties' => ['dental'],
@@ -110,6 +110,23 @@ it('stores a new lead with a full address and flags it as complete', function ()
     $lead = Lead::where('company_name', 'Full Address Co')->firstOrFail();
 
     expect($lead->has_complete_address)->toBeTrue();
+});
+
+it('refuses to create a deal that is already won', function () {
+    $data = [
+        'company_name' => 'Already Won Co',
+        'contact_name' => 'John Doe',
+        'phone' => '9876543210',
+        'city' => 'Mumbai',
+        'healthcare_specialties' => ['dental'],
+        'source' => 'website',
+        'status' => 'won',
+    ];
+
+    post(route('company.crm.leads.store'), $data)
+        ->assertSessionHasErrors(['status' => 'A new deal cannot start as Won. It is won once its quotation is approved and paid.']);
+
+    $this->assertDatabaseMissing('leads', ['company_name' => 'Already Won Co']);
 });
 
 it('rejects a lead source outside the canonical list', function () {

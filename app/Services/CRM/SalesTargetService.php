@@ -8,6 +8,7 @@ use App\Models\SalesTarget;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -38,6 +39,8 @@ class SalesTargetService
     public function progress(int $organizationId, CarbonImmutable $month, ?array $onlyUserIds = null, array $alsoUserIds = []): Collection
     {
         $end = $month->endOfMonth();
+        /* Targets and incentives are measured on Booked ARR: see RevenueMetrics. */
+        $annual = Lead::annualValueExpression()->getValue(DB::connection()->getQueryGrammar());
 
         $targets = SalesTarget::query()
             ->where('organization_id', $organizationId)
@@ -49,10 +52,10 @@ class SalesTargetService
         $won = Lead::query()
             ->where('organization_id', $organizationId)
             ->where('status', LeadStatus::Won)
-            ->whereBetween('stage_entered_at', [$month, $end])
+            ->stageEnteredBetween($month, $end)
             ->whereNotNull('assigned_user_id')
             ->when($onlyUserIds !== null, fn ($q) => $q->whereIn('assigned_user_id', $onlyUserIds))
-            ->selectRaw('assigned_user_id, count(*) as deals, coalesce(sum(expected_arr), 0) as revenue')
+            ->selectRaw('assigned_user_id, count(*) as deals, coalesce(sum('.$annual.'), 0) as revenue')
             ->groupBy('assigned_user_id')
             ->get()
             ->keyBy('assigned_user_id');
@@ -62,7 +65,7 @@ class SalesTargetService
             ->whereNotIn('status', [LeadStatus::Won, LeadStatus::Lost])
             ->whereNotNull('assigned_user_id')
             ->when($onlyUserIds !== null, fn ($q) => $q->whereIn('assigned_user_id', $onlyUserIds))
-            ->selectRaw('assigned_user_id, coalesce(sum(expected_arr * probability_to_close / 100), 0) as weighted')
+            ->selectRaw('assigned_user_id, coalesce(sum('.$annual.' * probability_to_close / 100), 0) as weighted')
             ->groupBy('assigned_user_id')
             ->get()
             ->keyBy('assigned_user_id');

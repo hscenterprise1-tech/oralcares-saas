@@ -52,7 +52,8 @@ class ProvisionClinicFromDeal implements ShouldBeUnique, ShouldQueue
     {
         $run = ClinicProvisioningRun::find($this->runId);
 
-        if (! $run || $run->status === ProvisioningRunStatus::Succeeded) {
+        /* A cancelled run is finished: a job still queued for it ends here without touching anything. */
+        if (! $run || in_array($run->status, [ProvisioningRunStatus::Succeeded, ProvisioningRunStatus::Cancelled], true)) {
             return;
         }
 

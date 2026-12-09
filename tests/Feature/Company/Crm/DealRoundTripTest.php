@@ -361,7 +361,7 @@ it('keeps the contact record in step when the deal is renamed', function () {
 
     expect($contact->first_name)->toBe('Dr')
         ->and($contact->last_name)->toBe('Anita Rao-Mehta')
-        ->and($contact->phone)->toBe('+91 90000 99999')
+        ->and($contact->phone)->toBe('9000099999')
         /* Untouched, because this edit said nothing about them. */
         ->and($contact->whatsapp)->toBe('+91 90000 11111')
         ->and($contact->job_title)->toBe('Managing Director');

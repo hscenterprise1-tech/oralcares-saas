@@ -10,6 +10,7 @@ use App\UserType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\Permission\Models\Permission;
@@ -135,10 +136,12 @@ class RoleController extends Controller
             ],
             'matrix' => $matrix,
             'holders' => $holders,
+            'locked' => ! $this->companyRoles->mayChange(request()->user(), null, $role),
             /* Only people who work for the company: a clinic's staff are not handed HQ roles from here. */
             'assignableUsers' => User::query()
                 ->whereIn('user_type', [UserType::CompanyUser->value, UserType::MasterAdmin->value])
                 ->whereNotIn('id', $holders->pluck('id'))
+                ->when(! request()->user()->isMasterAdmin(), fn ($query) => $query->whereKeyNot(request()->user()->id))
                 ->orderBy('name')
                 ->limit(200)
                 ->get(['id', 'name', 'email'])
@@ -152,11 +155,15 @@ class RoleController extends Controller
         Gate::authorize('roles.manage');
         abort_if($this->companyRoles->isClinicRole($role), 404);
 
+        /* Removal stays open to anybody, so a role given to the wrong account before this rule can be taken back. */
         $validated = $request->validate([
-            'user_id' => ['required', 'exists:users,id'],
+            'user_id' => ['required', Rule::exists('users', 'id')->whereIn('user_type', [UserType::CompanyUser->value, UserType::MasterAdmin->value])],
+        ], [
+            'user_id.exists' => 'Only company staff can hold a company role.',
         ]);
 
         $user = User::findOrFail($validated['user_id']);
+        $this->companyRoles->authorizeChange($request->user(), $user, $role);
 
         $this->companyRoles->assign($user, $role);
 
@@ -173,6 +180,7 @@ class RoleController extends Controller
         ]);
 
         $user = User::findOrFail($validated['user_id']);
+        $this->companyRoles->authorizeChange($request->user(), $user, $role, removing: true);
 
         $this->companyRoles->revoke($user, $role);
 

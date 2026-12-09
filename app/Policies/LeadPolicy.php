@@ -43,7 +43,7 @@ class LeadPolicy
      */
     public function create(User $user): bool
     {
-        return $this->hasAnyCrmPermission($user, 'create leads', 'view-leads', 'view-crm');
+        return $this->hasCrmPermission($user, 'create leads');
     }
 
     /**

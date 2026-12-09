@@ -130,7 +130,7 @@ class CustomerProvisioningEngine
             }
         }
 
-        return DB::transaction(function () use ($lead, $defaultBranchName, $branchNameIsDefault, $intent) {
+        $org = DB::transaction(function () use ($lead, $defaultBranchName, $branchNameIsDefault, $intent) {
             // 1. Organization
             $org = Organization::create([
                 'name' => $lead->company_name ?: ($lead->contact_name.' Clinic'),

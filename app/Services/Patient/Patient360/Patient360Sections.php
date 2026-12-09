@@ -41,6 +41,7 @@ use App\Services\Patient\PatientCaseLifecycle;
 use App\Services\PaymentService;
 use App\Services\TemplateService;
 use App\Services\Treatment\TreatmentReadModel;
+use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\ClinicClock;
 use App\Support\ClinicFrontend;
 use App\Support\Specialty\SpecialtyRegistry;
@@ -596,6 +597,8 @@ class Patient360Sections
             ])->values(),
             // Only what this clinic accepts: the server refuses anything else.
             'payment_methods' => app(PaymentService::class)->methodOptions($this->clinicContext->clinic()),
+            // Paid in more than one way: a refund must say how the money goes back (`PaymentService::recordRefund`).
+            'refund_method_required' => app(PaymentService::class)->refundMethodRequired($bill),
             // The payment plan the patient agreed to, with where each instalment stands today.
             'instalments' => app(BillInstalments::class)->forBill($bill),
             'actions' => [
@@ -643,6 +646,8 @@ class Patient360Sections
                 'source' => $doc->clinicalOrderItem ? "Result: {$doc->clinicalOrderItem->item_name}" : ($doc->encounter ? "Consultation {$doc->encounter->encounter_number}" : 'Patient record'),
                 'file_type' => strtoupper($extension),
                 'size' => $doc->file_size_bytes,
+                'is_xray' => $doc->document_type === 'xray',
+                'teeth' => array_values(array_map('intval', (array) ($doc->tooth_numbers ?? []))),
                 'status' => $doc->isCleared() ? 'clean' : (string) $doc->scan_status,
                 'preview_url' => $doc->isCleared() && in_array($extension, ['pdf', 'jpg', 'jpeg', 'png', 'webp'], true)
                     ? route('clinic.patients.documents.download', [$patient->id, $doc->id, 'inline' => 1]) : null,
@@ -654,6 +659,7 @@ class Patient360Sections
             'upload' => $user->hasClinicPermission(ClinicPermission::DocumentsManage) ? [
                 'url' => route('clinic.patients.documents.store', $patient->id),
                 'types' => collect(self::DOCUMENT_TYPES)->except($this->policy->field($user, $patient, 'dental') ? [] : ['intraoral_photo'])
+                    ->except(app(ClinicAccess::class)->allows(['capabilities' => ['xray']]) ? [] : ['xray'])
                     ->except($clinicalDocs ? [] : $clinicalTypes)->map(fn (string $label, string $key) => ['value' => $key, 'label' => $label])->values()->all(),
                 'max_mb' => 10,
                 'accept' => '.pdf,.jpg,.jpeg,.png,.webp',

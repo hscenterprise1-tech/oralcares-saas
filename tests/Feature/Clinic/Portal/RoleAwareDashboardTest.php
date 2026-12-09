@@ -173,7 +173,7 @@ test('the sidebar lists only what the user may open, and says which destinations
         ->and($byKey['support']['available'])->toBeTrue()
         ->and($byKey['notifications']['available'])->toBeTrue()
         ->and($byKey)->not->toHaveKey('daily_closing')
-        ->and($byKey['staff']['section'])->toBe('admin')
+        ->and($byKey['staff']['section'])->toBe('manage')
         ->and($byKey['front_desk']['label'])->toBe('Queue')
         ->and($byKey['dashboard']['available'])->toBeTrue()
         ->and($byKey['appointments']['available'])->toBeTrue()
@@ -207,4 +207,15 @@ test('the Calendar, booking and check-in stay where they were', function () {
 
     $billing = ($this->member)(ClinicRole::BillingStaff);
     ($this->as)($billing)->get('/clinic/appointments')->assertForbidden();
+});
+
+test('a staff member who works at two branches signs in at one they hold a role in, not with no access', function () {
+    $second = Branch::factory()->create(['clinic_id' => $this->f->clinic->id, 'name' => 'Second Branch', 'status' => BranchStatus::Active]);
+    [$user, $session] = ($this->member)(ClinicRole::Receptionist);
+    unset($session[ClinicContext::SESSION_BRANCH_ID]);
+
+    $this->actingAs($user)->withSession($session)->get('/clinic/reception')->assertOk();
+
+    expect(session(ClinicContext::SESSION_BRANCH_ID))->toBe($this->f->branch->id)
+        ->and($second->id)->not->toBe($this->f->branch->id);
 });

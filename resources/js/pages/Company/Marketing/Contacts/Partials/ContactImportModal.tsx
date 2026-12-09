@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { router } from '@inertiajs/react';
+import { xsrfToken } from '@/lib/xsrf';
 import { CrmModal } from '@/pages/Company/design/CrmOverlay';
 import { CrmButton as Button } from '@/pages/Company/design/CrmControls';
 import { CrmActionBar, CrmEmpty, CrmStatusPill, type CrmStatusTone } from '@/pages/Company/design';
@@ -67,10 +68,6 @@ const ROW_STATUS: Record<PreviewRow['status'], { label: string; tone: CrmStatusT
   INVALID: { label: 'Cannot be imported', tone: 'bad' },
 };
 
-function csrfToken(): string {
-  return (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content || '';
-}
-
 export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
   const [step, setStep] = useState<'upload' | 'preview' | 'processing' | 'result'>('upload');
   const [file, setFile] = useState<File | null>(null);
@@ -107,7 +104,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
     try {
       const res = await fetch('/company/marketing/contacts/import/preview', {
         method: 'POST',
-        headers: { 'X-CSRF-TOKEN': csrfToken() },
+        headers: { 'X-XSRF-TOKEN': xsrfToken() },
         body: formData,
       });
 
@@ -129,7 +126,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
     pollRef.current = setInterval(async () => {
       try {
         const res = await fetch(`/company/marketing/contacts/import/status/${importId}`, {
-          headers: { 'X-CSRF-TOKEN': csrfToken() },
+          headers: { 'X-XSRF-TOKEN': xsrfToken() },
         });
         const json = await res.json();
 
@@ -160,7 +157,7 @@ export function ContactImportModal({ open, onClose }: ContactImportModalProps) {
       const res = await fetch('/company/marketing/contacts/import/process', {
         method: 'POST',
         headers: {
-          'X-CSRF-TOKEN': csrfToken(),
+          'X-XSRF-TOKEN': xsrfToken(),
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },

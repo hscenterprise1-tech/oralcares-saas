@@ -5,7 +5,6 @@ namespace App\Services\Dashboard;
 use App\ExpenseStatus;
 use App\LeadStatus;
 use App\LeaveRequestStatus;
-use App\Models\CommercialInvoice;
 use App\Models\CommercialPayment;
 use App\Models\CompanyEmployee;
 use App\Models\CompanyExpense;
@@ -25,6 +24,7 @@ use App\Services\CrmMetricsService;
 use App\Services\CustomerSuccess\CustomerStateService;
 use App\Services\Finance\CollectionsService;
 use App\Services\Finance\MrrService;
+use App\Services\Finance\RevenueMetrics;
 use App\Support\CrmScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
@@ -86,6 +86,7 @@ class CompanyDashboardService
             'collections' => $can('view-payments') ? $this->collections->due($user)['totals'] : null,
             'sales' => $this->sales($from, $to),
             'marketing' => $can('view-marketing') ? $this->marketing($from, $to) : null,
+            'previous' => $this->previous($can, $previousFrom, $previousTo),
         ];
 
         $data['pulse'] = $this->pulse($data);
@@ -104,7 +105,20 @@ class CompanyDashboardService
      */
     protected function pulse(array $d): array
     {
-        $money = fn (float $v): string => '₹'.($v >= 10000000 ? round($v / 10000000, 2).'Cr' : ($v >= 100000 ? round($v / 100000, 1).'L' : ($v >= 1000 ? round($v / 1000).'K' : (string) round($v))));
+        /* The same shortening the page uses for every other figure, so one amount never reads two ways. */
+        $trim = fn (float $figure, int $places): string => (string) preg_replace('/.?0+$/', '', number_format(round($figure, $places), $places, '.', ''));
+        $money = function (float $v) use ($trim): string {
+            $size = abs($v);
+            $sign = $v < 0 ? '-' : '';
+
+            return $sign.'₹'.match (true) {
+                $size >= 10000000 => $trim($size / 10000000, 2).'Cr',
+                $size >= 100000 => $trim($size / 100000, 1).'L',
+                $size >= 10000 => $trim($size / 1000, 1).'K',
+                $size >= 1000 => $trim($size / 1000, 2).'K',
+                default => (string) round($size),
+            };
+        };
         $rows = [];
 
         if ($d['finance'] || $d['collections']) {
@@ -116,11 +130,11 @@ class CompanyDashboardService
         $pipeline = collect($d['kpis'])->firstWhere('key', 'pipeline');
         $targets = $d['targets'] ?? null;
         $behind = $targets && $targets['has_targets'] && $targets['reps_on_track'] < $targets['reps_with_target'];
-        $rows[] = ['key' => 'sales', 'name' => 'Sales', 'figure' => $money((float) ($pipeline['value'] ?? 0)), 'caption' => 'open pipeline', 'tone' => $behind ? 'bad' : ($d['sales']['won'] === 0 ? 'watch' : 'good'), 'note' => $behind ? $targets['reps_on_track'].' of '.$targets['reps_with_target'].' people on target' : $d['sales']['won'].' won, '.$d['sales']['new_leads'].' new leads', 'href' => '/company/crm/overview'];
+        $rows[] = ['key' => 'sales', 'name' => 'Sales', 'figure' => $money((float) ($pipeline['value'] ?? 0)), 'caption' => 'weighted pipeline', 'tone' => $behind ? 'bad' : ($d['sales']['won'] === 0 ? 'watch' : 'good'), 'note' => $behind ? $targets['reps_on_track'].' of '.$targets['reps_with_target'].' people on target' : $d['sales']['won'].' won, '.$d['sales']['new_leads'].' new leads', 'href' => '/company/crm/overview'];
 
         if ($d['customers']) {
             $c = $d['customers'];
-            $rows[] = ['key' => 'customers', 'name' => 'Customers', 'figure' => (string) $c['accounts'], 'caption' => 'paying', 'tone' => $c['may_leave'] > 0 || $c['renewals_overdue'] > 0 ? 'bad' : ($c['renewals_due_30'] > 0 || $c['in_onboarding'] > 0 ? 'watch' : 'good'), 'note' => $c['may_leave'] > 0 ? $c['may_leave'].' may leave' : ($c['renewals_overdue'] > 0 ? $c['renewals_overdue'].' renewals overdue' : ($c['renewals_due_30'] > 0 ? $c['renewals_due_30'].' renew in 30 days' : 'All on track')), 'href' => '/company/customer-success'];
+            $rows[] = ['key' => 'customers', 'name' => 'Customers', 'figure' => (string) $c['accounts'], 'caption' => 'paying', 'tone' => $c['may_leave'] > 0 || $c['renewals_overdue'] > 0 ? 'bad' : ($c['renewals_due_30'] > 0 || $c['in_onboarding'] > 0 ? 'watch' : 'good'), 'note' => $c['may_leave'] > 0 ? $c['may_leave'].' may leave' : ($c['renewals_overdue'] > 0 ? $c['renewals_overdue'].' renewals overdue' : ($c['renewals_due_30'] > 0 ? $c['renewals_due_30'].' renew in 30 days' : ($c['in_onboarding'] > 0 ? $c['in_onboarding'].' still being set up' : 'All on track'))), 'href' => '/company/customer-success'];
         }
 
         if ($d['marketing']) {
@@ -315,25 +329,63 @@ class CompanyDashboardService
         })->all();
 
         $collected = $this->collected($from, $to);
-        $spent = (float) CompanyExpense::query()->where('status', ExpenseStatus::Paid->value)->whereBetween('paid_at', [$from, $to])->sum('amount');
+        $spent = $this->paidExpenses($from, $to);
+        $lastThreeMonths = collect(range(1, 3))->map(function (int $back) {
+            $start = CarbonImmutable::now()->startOfMonth()->subMonths($back);
 
-        $receivable = fn () => CommercialInvoice::query()->whereNotIn('status', CommercialInvoice::NOT_RECEIVABLE)->where('status', '!=', 'draft');
+            return $this->paidExpenses($start, $start->endOfMonth());
+        });
+
+        $debts = $this->collections->outstanding();
         $now = CarbonImmutable::now();
+        $owedBetween = fn (?CarbonImmutable $after, ?CarbonImmutable $upTo): float => round((float) $debts
+            ->filter(fn (array $debt) => ($after === null || $debt['raised_at']?->gt($after)) && ($upTo === null || $debt['raised_at']?->lte($upTo)))
+            ->sum('amount'), 2);
 
         return [
             'months' => $months,
             'collected' => $collected,
             'spent' => $spent,
             'net' => round($collected - $spent, 2),
-            'outstanding' => (float) $receivable()->sum('final_amount'),
+            /* What the company spends in an ordinary month: the average of the last three full months. */
+            'burn' => round((float) $lastThreeMonths->avg(), 2),
+            'outstanding' => round((float) $debts->sum('amount'), 2),
             /* How long what is owed has been owed: the part that is getting hard to collect is the last. */
             'ageing' => [
-                ['label' => 'Under 30 days', 'value' => (float) $receivable()->where('created_at', '>', $now->subDays(30))->sum('final_amount')],
-                ['label' => '30 to 60 days', 'value' => (float) $receivable()->whereBetween('created_at', [$now->subDays(60), $now->subDays(30)])->sum('final_amount')],
-                ['label' => 'Over 60 days', 'value' => (float) $receivable()->where('created_at', '<=', $now->subDays(60))->sum('final_amount')],
+                ['label' => 'Under 30 days', 'value' => $owedBetween($now->subDays(30), null)],
+                ['label' => '30 to 60 days', 'value' => $owedBetween($now->subDays(60), $now->subDays(30))],
+                ['label' => 'Over 60 days', 'value' => $owedBetween(null, $now->subDays(60))],
             ],
             'refunded' => (float) CommercialPayment::where('payment_type', CommercialPayment::TYPE_REFUND)->whereBetween('paid_at', [$from, $to])->sum('amount'),
         ];
+    }
+
+    protected function paidExpenses(CarbonImmutable $from, CarbonImmutable $to): float
+    {
+        return (float) CompanyExpense::query()->where('status', ExpenseStatus::Paid->value)->whereBetween('paid_at', [$from, $to])->sum('amount');
+    }
+
+    /**
+     * The same headline figures for the window one step back, so the page can say up or down.
+     *
+     * @return array<string, float|int>
+     */
+    protected function previous(callable $can, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $sales = $this->sales($from, $to);
+        $block = ['new_leads' => $sales['new_leads'], 'won' => $sales['won'], 'won_value' => (float) $sales['won_value']];
+
+        if ($can('view-finance')) {
+            $collected = $this->collected($from, $to);
+            $spent = $this->paidExpenses($from, $to);
+            $block += ['collected' => $collected, 'spent' => $spent, 'net' => round($collected - $spent, 2)];
+        }
+
+        if ($can('view-subscriptions')) {
+            $block['joined'] = CompanySubscription::query()->whereNull('trial_ends_at')->whereBetween('created_at', [$from, $to])->count();
+        }
+
+        return $block;
     }
 
     /**
@@ -352,8 +404,12 @@ class CompanyDashboardService
             ->whereIn('company_subscription_id', CompanySubscription::query()->whereNull('trial_ends_at')->select('id'))
             ->count();
 
+        $lastMonth = $this->mrr->history(6)->filter(fn ($snapshot) => $snapshot->period < CarbonImmutable::now()->format('Y-m'))->last();
+
         return [
             'mrr' => $position['mrr'],
+            /* Recurring revenue now, less what it was at the end of last month. */
+            'mrr_change' => $lastMonth ? round($position['mrr'] - (float) $lastMonth->mrr, 2) : null,
             'arr' => round($position['mrr'] * 12, 2),
             'arpu' => $position['arpu'],
             'growth_rate' => $this->mrr->growthRate(),
@@ -416,6 +472,10 @@ class CompanyDashboardService
             'forecast_revenue' => (float) $targeted->sum('forecast_revenue'),
             'reps_on_track' => $targeted->where('on_track', true)->count(),
             'reps_with_target' => $targeted->count(),
+            'top' => $rows->filter(fn ($row) => (float) $row['won_revenue'] > 0)->sortByDesc('won_revenue')->take(3)->map(fn ($row) => [
+                'name' => $row['name'],
+                'won' => (float) $row['won_revenue'],
+            ])->values()->all(),
             'behind' => $targeted->where('on_track', false)->sortBy('revenue_percent')->take(3)->map(fn ($row) => [
                 'name' => $row['name'],
                 'percent' => $row['revenue_percent'],
@@ -464,12 +524,12 @@ class CompanyDashboardService
      */
     protected function sales(CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $won = Lead::query()->where('status', LeadStatus::Won)->whereBetween('stage_entered_at', [$from, $to]);
+        $won = Lead::query()->where('status', LeadStatus::Won)->stageEnteredBetween($from, $to);
 
         return [
             'new_leads' => Lead::query()->whereBetween('created_at', [$from, $to])->count(),
             'won' => (clone $won)->count(),
-            'won_value' => round((float) (clone $won)->sum('expected_arr'), 2),
+            'won_value' => app(RevenueMetrics::class)->bookedArr($from, $to),
             'marketing_leads' => Lead::query()->whereNotNull('marketing_contact_id')->whereBetween('created_at', [$from, $to])->count(),
         ];
     }

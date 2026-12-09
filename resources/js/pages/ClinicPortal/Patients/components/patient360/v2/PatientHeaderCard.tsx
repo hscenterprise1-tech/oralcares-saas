@@ -182,7 +182,7 @@ export function PatientHeaderCard({
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 sm:justify-end [&>a]:min-w-0 [&>a]:flex-1 [&>button:not([aria-label='More actions'])]:flex-1 sm:[&>a]:flex-none sm:[&>button]:flex-none">{primary}</div>
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end [&>a]:flex-auto [&>a]:whitespace-nowrap [&>button:not([aria-label='More actions'])]:flex-auto [&>button]:whitespace-nowrap sm:[&>a]:flex-none sm:[&>button]:flex-none">{primary}</div>
         </div>
 
         <dl className="grid grid-cols-2 gap-2 px-4 pb-4 sm:gap-2.5 sm:px-7 sm:pb-5 xl:grid-cols-4">

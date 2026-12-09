@@ -69,7 +69,7 @@ interface Props {
   period: Period;
   entries: Entry[];
   allowedNext: Array<{ value: string; label: string }>;
-  can: { manage: boolean; approve: boolean };
+  can: { manage: boolean; approve: boolean; preparedByYou: boolean };
 }
 
 const STATUS_TONE: Record<string, CrmStatusTone> = {
@@ -119,7 +119,12 @@ export default function PayrollPeriodDetail({ period, entries, allowedNext, can 
    * Approving is a separate authority from running payroll, so the button is
    * gated separately too — the same split the server enforces.
    */
-  const canMove = (status: string) => (status === 'approved' ? can.approve : can.manage);
+  const canMove = (status: string) => {
+    // The person who prepared a run cannot approve it; paying only needs the payroll permission.
+    if (status === 'approved' && can.preparedByYou) return false;
+
+    return status === 'approved' ? can.approve : can.manage;
+  };
 
   return (
     <PeopleShell title={period.label}>
@@ -143,6 +148,10 @@ export default function PayrollPeriodDetail({ period, entries, allowedNext, can 
               <CrmButton icon={Calculator} onClick={() => router.post(`/company/people/payroll/${period.id}/calculate`, {}, { preserveScroll: true })}>
                 {period.entry_count > 0 ? 'Recalculate' : 'Calculate'}
               </CrmButton>
+            )}
+
+            {can.preparedByYou && period.status === 'pending_approval' && (
+              <span className="text-[12.5px] text-ovs-crm-text-secondary">You prepared this run, so someone else approves it.</span>
             )}
 
             {/* "Calculated" is what the Calculate button does, and an empty run has nothing to send. */}

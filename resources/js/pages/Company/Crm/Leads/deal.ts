@@ -267,6 +267,12 @@ export interface DealCommercial {
     is_relevant: boolean;
     requirements: { key: string; label: string; met: boolean; hint: string }[];
   };
+  /** Null unless the viewer may manage accounts and an earlier setup run was cancelled. */
+  provisioning_replacement: {
+    eligible: boolean;
+    reason: string | null;
+    runs: { id: number; status: string; at: string | null }[];
+  } | null;
   quotations: DealQuotation[];
   invoices: DealInvoice[];
   payments: DealPayment[];

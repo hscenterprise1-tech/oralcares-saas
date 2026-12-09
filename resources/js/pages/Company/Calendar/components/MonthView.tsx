@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
-import { holidayOf, longDay, parseDay, styleOf, timeOf, type CalendarEvent } from '../calendar';
+import { GROUPS, KINDS, holidayOf, longDay, parseDay, styleOf, timeOf, type CalendarEvent } from '../calendar';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -34,7 +34,7 @@ export function MonthView({
   return (
     <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
       {WEEKDAYS.map((name) => (
-        <div key={name} aria-hidden="true" className="pb-1 text-center text-[11px] font-semibold text-ovs-crm-text-muted">{name}</div>
+        <div key={name} aria-hidden="true" className="pb-1 text-center text-[11px] font-semibold text-ovs-crm-text-muted sm:pl-2.5 sm:text-left">{name}</div>
       ))}
 
       {days.map((day) => {
@@ -87,7 +87,7 @@ export function MonthView({
 
             {/* A phone shows a dot for each entry; the names are written under the grid. */}
             <span className="flex h-1.5 justify-center gap-[3px] sm:hidden" aria-hidden="true">
-              {events.slice(0, 3).map((event) => <span key={event.id} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: styleOf(event).dot }} />)}
+              {Array.from(new Set(events.map((event) => KINDS[event.kind].group))).map((group) => <span key={group} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: GROUPS[group].dot }} />)}
             </span>
 
             <div className={cn('hidden min-w-0 space-y-[3px] sm:block', outside && 'opacity-55')}>

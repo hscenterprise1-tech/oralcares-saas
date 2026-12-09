@@ -10,6 +10,7 @@ import {
   CrmSelect,
   inr,
 } from '@/pages/Company/design';
+import { idempotencyKey } from '@/lib/idempotencyKey';
 import type { Reconciliation } from '../commercial';
 
 /**
@@ -56,6 +57,7 @@ export function RecordPaymentModal({
   const [status, setStatus] = useState('successful');
   const [processing, setProcessing] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formKey, setFormKey] = useState(idempotencyKey);
 
   /*
    * Re-default the amount each time the form opens.
@@ -68,6 +70,7 @@ export function RecordPaymentModal({
   useEffect(() => {
     if (isOpen) {
       setAmount(Math.max(0, reconciliation.balance) || reconciliation.expected);
+      setFormKey(idempotencyKey());
       setErrors({});
     }
   }, [isOpen, reconciliation.balance, reconciliation.expected]);
@@ -94,7 +97,7 @@ export function RecordPaymentModal({
 
     router.post(
       route('company.crm.quotations.payments.store', quotationId),
-      { amount, gateway, transaction_id: reference, status },
+      { amount, gateway, transaction_id: reference, status, idempotency_key: formKey },
       {
         preserveScroll: true,
         onSuccess: close,
@@ -162,7 +165,7 @@ export function RecordPaymentModal({
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
                 This is <strong>{inr(Math.abs(balanceAfter))}</strong> more than the quotation asks for.
-                It will be recorded in full and flagged as overpaid — no invoice will be raised.
+                It cannot be recorded. Enter what is still owed.
               </span>
             </span>
           )}
@@ -176,7 +179,7 @@ export function RecordPaymentModal({
 
         <CrmActionBar inPopup>
           <CrmButton type="button" tone="ghost" onClick={close}>Cancel</CrmButton>
-          <CrmButton type="submit" tone="primary" disabled={processing || amount <= 0}>
+          <CrmButton type="submit" tone="primary" disabled={processing || amount <= 0 || outcome === 'over'}>
             {processing ? 'Recording…' : 'Record payment'}
           </CrmButton>
         </CrmActionBar>

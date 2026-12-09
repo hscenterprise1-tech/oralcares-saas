@@ -28,6 +28,9 @@ class CompanyRoleCatalogueSeeder extends Seeder
                 Permission::findOrCreate($permission, 'web');
             }
 
+            /* `DatabaseSeeder` mutes model events, so creating a permission does not drop the cache by itself. */
+            app(PermissionRegistrar::class)->forgetCachedPermissions();
+
             Role::findOrCreate($name, 'web')->syncPermissions($role['permissions']);
         }
 

@@ -110,9 +110,10 @@ class SubscriptionOrderController extends Controller
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999'],
             'gateway' => ['required', 'string', 'max:60'],
             'transaction_id' => ['nullable', 'string', 'max:120'],
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
         ]);
 
-        $this->attempt(fn () => $this->orders->pay($order, (float) $validated['amount'], $validated['gateway'], $validated['transaction_id'] ?? null, $request->user()));
+        $this->attempt(fn () => $this->orders->pay($order, (float) $validated['amount'], $validated['gateway'], $validated['transaction_id'] ?? null, $request->user(), $validated['idempotency_key'] ?? null));
 
         $message = $order->refresh()->status === SubscriptionOrderStatus::Applied
             ? 'Payment recorded. '.$order->type->label().' is now active.'

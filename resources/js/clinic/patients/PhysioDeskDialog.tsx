@@ -212,7 +212,7 @@ function SessionForm({ care, onStarted, onDone, onClose }: { care: PhysioCare; o
           );
         })}
         {care.start_url && (
-          <button type="button" onClick={() => setAdding(true)} className={cn('inline-flex items-center gap-1.5 self-start rounded-full px-2 py-1 text-[12.5px] font-semibold text-[#1769AA] hover:underline', FOCUS)}>
+          <button type="button" onClick={() => setAdding(true)} className={cn('inline-flex items-center gap-1.5 self-start rounded-full px-2 py-1 text-[12.5px] font-semibold text-[#4F46E5] hover:underline', FOCUS)}>
             <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Start another programme
           </button>
         )}

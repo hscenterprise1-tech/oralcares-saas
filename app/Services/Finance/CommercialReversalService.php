@@ -4,10 +4,16 @@ namespace App\Services\Finance;
 
 use App\Models\CommercialInvoice;
 use App\Models\CommercialPayment;
+use App\Models\CompanyQuotation;
+use App\Models\Lead;
 use App\Models\Organization;
+use App\Models\Payment;
 use App\Models\User;
+use App\Services\CommercialLedgerService;
 use App\Services\Numbering\CompanyInvoiceNumbers;
+use App\Services\Provisioning\ClinicProvisioning;
 use App\Services\Security\SecurityAudit;
+use DomainException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -32,6 +38,7 @@ class CommercialReversalService
     public function __construct(
         protected CompanyInvoiceNumbers $numbers,
         protected SecurityAudit $audit,
+        protected CommercialLedgerService $ledger,
     ) {}
 
     /**
@@ -127,6 +134,111 @@ class CommercialReversalService
 
             return $note;
         });
+    }
+
+    /**
+     * Take back a payment that was recorded in error.
+     *
+     * Nothing is deleted or rewritten: the payment is marked void with who and
+     * why, and the ledger gains a second row that cancels the first, dated the
+     * day of the correction. Money that really moved is refunded, not voided.
+     */
+    public function void(Payment $payment, string $reason, User $actor): Payment
+    {
+        $this->assertReason($reason);
+
+        return DB::transaction(function () use ($payment, $reason, $actor) {
+            $quotation = $payment->company_quotation_id
+                ? CompanyQuotation::query()->withoutGlobalScopes()->lockForUpdate()->find($payment->company_quotation_id)
+                : null;
+
+            $locked = Payment::query()->lockForUpdate()->findOrFail($payment->id);
+
+            if ($locked->status !== 'successful') {
+                throw new InvalidArgumentException('Only a settled payment that has not been voided can be voided.');
+            }
+
+            if (! empty($locked->metadata['gateway_payment_id'])) {
+                throw new InvalidArgumentException('This money came through the payment gateway. Refund it instead.');
+            }
+
+            $invoice = $quotation ? CommercialInvoice::query()->lockForUpdate()->where('company_quotation_id', $quotation->id)->first() : null;
+
+            if ($invoice && $invoice->payments()->whereIn('payment_type', [CommercialPayment::TYPE_REFUND, CommercialPayment::TYPE_CREDIT_NOTE])->exists()) {
+                throw new InvalidArgumentException('This invoice already has a refund or credit note, so its payments can no longer be voided.');
+            }
+
+            /*
+             * What the void means for the deal's clinic, decided in this same transaction. It may
+             * refuse (a clinic being built, or already built by this deal) or cancel a run that
+             * has built nothing. The deal itself stays Won and is never marked Lost.
+             */
+            $provisioning = 'none';
+
+            if ($quotation?->lead_id && ($lead = Lead::withoutGlobalScopes()->find($quotation->lead_id))) {
+                try {
+                    $provisioning = app(ClinicProvisioning::class)->settleForVoid($lead, $actor);
+                } catch (DomainException $e) {
+                    throw new InvalidArgumentException($e->getMessage());
+                }
+            }
+
+            $locked->forceFill([
+                'status' => 'voided',
+                'voided_at' => now(),
+                'voided_by' => $actor->id,
+                'void_reason' => $reason,
+                'reference_key' => null,
+            ])->save();
+
+            if ($entry = CommercialPayment::query()->where('payment_id', $locked->id)->first()) {
+                CommercialPayment::create([
+                    'clinic_id' => $entry->clinic_id,
+                    'commercial_invoice_id' => $entry->commercial_invoice_id,
+                    'reverses_id' => $entry->id,
+                    'amount' => $entry->amount,
+                    'payment_method' => $entry->payment_method,
+                    'payment_type' => CommercialPayment::TYPE_VOID,
+                    'transaction_reference' => $entry->transaction_reference,
+                    'reason' => $reason,
+                    'recorded_by' => $actor->id,
+                    'paid_at' => now(),
+                ]);
+            }
+
+            if ($quotation) {
+                $this->reopenOrRaiseInvoice($quotation, $invoice);
+            }
+
+            $this->audit->record('finance.payment_voided', $locked, [
+                'amount' => (float) $locked->amount,
+                'quotation' => $quotation?->quotation_number,
+                'reference' => $locked->transaction_id,
+                'reason' => $reason,
+                'provisioning' => $provisioning,
+            ]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * After a void the bill is either short again, so its invoice is owed, or it
+     * was paid twice and is now exactly paid, so it can be invoiced.
+     */
+    private function reopenOrRaiseInvoice(CompanyQuotation $quotation, ?CommercialInvoice $invoice): void
+    {
+        $state = $this->ledger->reconcile($quotation)['state'];
+
+        if ($state === CommercialLedgerService::PAID) {
+            $this->ledger->generateInvoice($quotation);
+
+            return;
+        }
+
+        if ($state !== CommercialLedgerService::OVERPAID) {
+            $invoice?->update(['status' => 'issued', 'paid_at' => null]);
+        }
     }
 
     /**

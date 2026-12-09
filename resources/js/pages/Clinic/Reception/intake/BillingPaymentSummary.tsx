@@ -31,7 +31,7 @@ const METHOD_ICONS: Record<string, typeof Banknote> = {
 
 /** The portal's own field (`clinic/ui/controls`): white, a hairline, the blue focus ring. */
 const FIELD =
-  'h-11 w-full rounded-xl border border-[#DCE6F3] bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] transition-[border-color,box-shadow] hover:border-[#B9C6D8] focus:border-[#1769AA] focus:outline-none focus:ring-2 focus:ring-[#1769AA]/20 disabled:bg-[#F1F5F9]';
+  'h-11 w-full rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] transition-[border-color,box-shadow] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 disabled:bg-[#F1F5F9]';
 
 const LABEL = 'mb-1.5 block text-[12px] font-semibold leading-none text-cx-text-2';
 
@@ -118,7 +118,7 @@ export function BillingPaymentSummary({ config, doctor, module, paymentState, on
                     onClick={choice.onSelect}
                     title={choice.title}
                     className={cn(
-                      'min-h-10 truncate rounded-full px-2 text-[13px] font-semibold motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/30 disabled:cursor-not-allowed disabled:opacity-45',
+                      'min-h-10 truncate rounded-full px-2 text-[13px] font-semibold motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30 disabled:cursor-not-allowed disabled:opacity-45',
                       selected ? (choice.mode === 'pay_later' ? 'bg-cx-amber-bg text-cx-amber-ink' : 'bg-cx-teal-bg text-cx-teal-ink') : 'text-cx-text-2 hover:text-cx-nav-ink',
                     )}
                   >
@@ -175,7 +175,7 @@ export function BillingPaymentSummary({ config, doctor, module, paymentState, on
                         disabled={disabled}
                         onClick={() => onChange({ method: meth.value })}
                         className={cn(
-                          'flex min-h-12 min-w-0 items-center gap-2.5 rounded-md bg-white px-3 py-2 text-left ring-1 ring-inset motion-safe:transition-[box-shadow,background-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/40 disabled:opacity-50',
+                          'flex min-h-12 min-w-0 items-center gap-2.5 rounded-md bg-white px-3 py-2 text-left ring-1 ring-inset motion-safe:transition-[box-shadow,background-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/40 disabled:opacity-50',
                           active ? 'bg-cx-teal-bg/60 ring-2 ring-[#0E9F87]/50' : 'ring-cx-line hover:ring-[#B9C6D8]',
                         )}
                       >

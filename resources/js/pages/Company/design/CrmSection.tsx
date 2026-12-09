@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CrmCard, CrmCardIcon, CrmOpenButton, CrmValue, tileStyle } from './CrmSurface';
+import { washStyle } from './CrmInner';
 import type { LucideIcon } from 'lucide-react';
 
 /**
@@ -342,50 +343,39 @@ export function CrmPageStat({ icon: Icon, value, chip, chipHue, caption, hue, va
   const tint =
     hue ?? STAT_HUES[[...caption].reduce((sum, char) => sum + char.charCodeAt(0), 0) % STAT_HUES.length];
 
-  if (variant === 'banner') {
-    return (
-      <div className={cn('crm-hero crm-rise flex min-h-[72px] flex-wrap items-center gap-x-4 gap-y-1 rounded-[20px] px-3.5 py-3', className)}>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px] bg-white/20">
-          <Icon className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <span className={cn('min-w-0 break-words font-light tracking-[-0.045em] tabular-nums [text-shadow:0_1px_10px_rgba(25,12,60,.35)]', figureSize(value))}>{value}</span>
-        <p className="min-w-0 flex-1 basis-[160px] text-[14px] font-semibold leading-[19px] [text-shadow:0_1px_8px_rgba(25,12,60,.35)]">{caption}</p>
-        {chip && <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#3B2A8C]">{chip}</span>}
-      </div>
-    );
-  }
-
-  if (variant === 'hero' || variant === 'card') {
-    const hero = variant === 'hero';
-
+  /*
+   * Every figure in a deck is the same card: the page's one tinted look, a
+   * faded mark of its icon behind the number. The first is no longer louder
+   * than the rest, so a row reads as figures and not as one hero and extras.
+   */
+  if (variant !== 'inline') {
     return (
       <div
         className={cn(
-          'crm-rise flex min-h-[64px] items-center gap-2.5 rounded-[18px] px-3 py-2.5 sm:min-h-[72px] sm:gap-3 sm:rounded-[20px] sm:px-3.5 sm:py-3',
+          'crm-rise relative isolate flex min-h-[64px] items-center gap-2.5 overflow-hidden rounded-[20px] px-3 py-2.5 shadow-[0_1px_0_rgba(31,41,90,.04),0_16px_34px_-24px_rgba(31,41,90,.4)] sm:min-h-[76px] sm:gap-3 sm:px-3.5 sm:py-3',
           tight && 'max-sm:px-2.5',
-          hero ? 'crm-hero' : 'bg-white shadow-ovs-crmPanel',
           className
         )}
+        style={washStyle(tint, 14)}
       >
-        <span
-          className={cn('hidden h-9 w-9 shrink-0 items-center justify-center rounded-[13px] sm:flex', hero ? 'bg-white/20' : 'text-white')}
-          style={hero ? undefined : tileStyle(tint)}
-        >
+        <Icon
+          className="pointer-events-none absolute -bottom-3 -right-2 -z-10 h-16 w-16 opacity-[0.1] sm:-bottom-4 sm:-right-3 sm:h-20 sm:w-20"
+          style={{ color: tint }}
+          aria-hidden="true"
+        />
+        <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-[13px] text-white sm:flex" style={tileStyle(tint)}>
           <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
-        <div className={cn('min-w-0 flex-1', wide && 'lg:flex lg:flex-row-reverse lg:items-center lg:justify-between lg:gap-3 lg:pr-1.5', hero && '[text-shadow:0_1px_10px_rgba(25,12,60,.35)]')}>
+        <div className={cn('min-w-0 flex-1', wide && 'lg:flex lg:flex-row-reverse lg:items-center lg:justify-between lg:gap-3 lg:pr-1.5')}>
           <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1', wide && 'lg:justify-end lg:text-right')}>
-            <span className={cn('min-w-0 break-words font-light tracking-[-0.04em] tabular-nums', figureSize(value, tight), ! hero && 'text-ovs-crm-text-primary')}>{value}</span>
+            <span className={cn('min-w-0 break-words font-light tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary', figureSize(value, tight))}>{value}</span>
             {chip && (
-              <span
-                className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold [text-shadow:none]', hero ? 'bg-white text-[#3B2A8C]' : 'text-ovs-crm-text-primary')}
-                style={hero ? undefined : { backgroundColor: `${chipHue ?? '#6B7488'}2E` }}
-              >
+              <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-ovs-crm-text-primary" style={{ backgroundColor: `${chipHue ?? '#6B7488'}2E` }}>
                 {chip}
               </span>
             )}
           </div>
-          <p className={cn('text-[12px] leading-[16px]', tight && 'max-sm:text-[11px] max-sm:leading-[14px]', wide && 'lg:min-w-0 lg:text-[13.5px] lg:leading-[18px]', hero ? 'font-semibold' : 'font-medium text-ovs-crm-text-secondary')}>{caption}</p>
+          <p className={cn('text-[12px] font-medium leading-[16px] text-ovs-crm-text-secondary', tight && 'max-sm:text-[11px] max-sm:leading-[14px]', wide && 'lg:min-w-0 lg:text-[13.5px] lg:leading-[18px]')}>{caption}</p>
         </div>
       </div>
     );

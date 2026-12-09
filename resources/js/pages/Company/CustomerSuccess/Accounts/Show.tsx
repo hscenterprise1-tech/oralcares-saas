@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { ArrowRight, CalendarPlus, MessageSquarePlus } from 'lucide-react';
+import { ArrowRight, CalendarClock, CalendarPlus, CreditCard, MessageSquare, MessageSquarePlus, Users } from 'lucide-react';
 import {
   CrmButton,
   CrmPageHead,
   CrmSelect,
+  CrmStatCard,
   CrmTabs,
   csToneHex,
   inkOf,
@@ -170,14 +171,18 @@ export default function Customer(props: AccountPageProps) {
 
         {/* ═══ The four things every conversation starts from ═══ */}
         {isCustomer && (
-          <dl className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-            <Figure
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <CrmStatCard
+              icon={CreditCard}
+              hue="#4B4FD8"
               label={activeSubscription?.planName ?? 'Plan'}
               value={value === null || value === undefined ? 'No value' : monthly(value).replace(' a month', '')}
               hint={value === null || value === undefined ? (can.manage && activeSubscription ? 'Record what they pay' : 'Not recorded') : 'a month'}
               onClick={can.manage && activeSubscription && (value === null || value === undefined) ? () => setDialog('value') : () => openTab('contract')}
             />
-            <Figure
+            <CrmStatCard
+              icon={CalendarClock}
+              hue="#2A9DB0"
               label="Contract"
               value={activeSubscription?.daysToRenewal !== null && activeSubscription?.daysToRenewal !== undefined ? `${Math.abs(activeSubscription.daysToRenewal)}d` : '—'}
               hint={
@@ -191,20 +196,24 @@ export default function Customer(props: AccountPageProps) {
               }
               onClick={() => openTab('contract')}
             />
-            <Figure
+            <CrmStatCard
+              icon={Users}
+              hue="#7C6FE0"
               label="Users"
               value={entitlements ? `${entitlements.used_seats}/${entitlements.purchased_seats || '—'}` : '—'}
               hint={entitlements ? `${entitlements.active_branches} of ${entitlements.purchased_branches || '—'} branches` : ''}
-              warn={Boolean(entitlements && ((entitlements.purchased_seats > 0 && entitlements.used_seats > entitlements.purchased_seats) || (entitlements.purchased_branches > 0 && entitlements.active_branches > entitlements.purchased_branches)))}
+              alert={Boolean(entitlements && ((entitlements.purchased_seats > 0 && entitlements.used_seats > entitlements.purchased_seats) || (entitlements.purchased_branches > 0 && entitlements.active_branches > entitlements.purchased_branches)))}
               onClick={() => openTab('contract')}
             />
-            <Figure
+            <CrmStatCard
+              icon={MessageSquare}
+              hue="#E8912D"
               label="Last contact"
               value={daysSinceContact === null ? 'Never' : daysSinceContact === 0 ? 'Today' : `${daysSinceContact}d`}
               hint={daysSinceContact === null ? 'Nobody has written one down' : daysSinceContact === 0 ? 'Spoken to today' : 'ago'}
               onClick={() => setDialog('contact')}
             />
-          </dl>
+          </div>
         )}
 
         <CrmTabs tabs={TABS} value={activeTab} onChange={openTab} />
@@ -266,15 +275,3 @@ export default function Customer(props: AccountPageProps) {
   );
 }
 
-/** One of the four figures at the top; pressing it opens what is behind it. */
-function Figure({ label, value, hint, warn = false, onClick }: { label: string; value: string; hint: React.ReactNode; warn?: boolean; onClick: () => void }) {
-  return (
-    <div className="min-w-0">
-      <button type="button" onClick={onClick} className="crm-lift flex h-full w-full min-w-0 flex-col rounded-[24px] bg-white p-4 text-left shadow-ovs-crmPanel">
-        <dt className="truncate text-[11.5px] font-semibold text-ovs-crm-text-secondary">{label}</dt>
-        <dd className={cn('mt-2 break-words text-[30px] font-light leading-none tracking-[-0.04em] tabular-nums sm:text-[36px]', warn ? 'text-ovs-crm-danger-text' : 'text-ovs-crm-text-primary')}>{value}</dd>
-        <dd className="mt-2 text-[12px] text-ovs-crm-text-secondary">{hint}</dd>
-      </button>
-    </div>
-  );
-}

@@ -120,7 +120,7 @@ function AutomationPage({ patient, whatsapp, links, settings_links }: Props) {
               disabled={!form.auto_no_show}
               value={form.no_show_after_minutes}
               onChange={(e) => setForm((current) => ({ ...current, no_show_after_minutes: Number(e.target.value) }))}
-              className="h-11 w-28 rounded-xl border border-[#DCE6F3] bg-white px-3 text-[14px] text-cx-nav-ink disabled:opacity-60"
+              className="h-11 w-28 rounded-xl border border-[#E2E4F6] bg-white px-3 text-[14px] text-cx-nav-ink disabled:opacity-60"
             />
             <span className="text-[13px] text-cx-text-2">minutes past the booked time</span>
           </div>
@@ -136,7 +136,7 @@ function AutomationPage({ patient, whatsapp, links, settings_links }: Props) {
                 role="radio"
                 aria-checked={form.recall_months === months}
                 onClick={() => setForm((current) => ({ ...current, recall_months: months }))}
-                className={cn('h-10 rounded-full border px-4 text-[13px] font-semibold transition-colors', FOCUS, form.recall_months === months ? 'border-transparent bg-[#1769AA] text-white' : 'border-[#DCE6F3] bg-white text-cx-text-2 hover:border-[#B9C6D8]')}
+                className={cn('h-10 rounded-full border px-4 text-[13px] font-semibold transition-colors', FOCUS, form.recall_months === months ? 'border-transparent bg-[#4F46E5] text-white' : 'border-[#E2E4F6] bg-white text-cx-text-2 hover:border-[#B9C6D8]')}
               >
                 {months === 0 ? 'Off' : `${months} months`}
               </button>

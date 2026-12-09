@@ -1,5 +1,6 @@
 <?php
 
+use App\AppointmentStatus;
 use App\BillingStatus;
 use App\BranchStatus;
 use App\ClinicRole;
@@ -9,6 +10,7 @@ use App\Models\ClinicExpense;
 use App\Models\ClinicMembership;
 use App\Models\CompanySubscription;
 use App\Models\Leave;
+use App\Models\PatientFollowUp;
 use App\PaymentMethod;
 use App\Services\BillingService;
 use App\Services\Business\ClinicExpenses;
@@ -140,7 +142,7 @@ test('collections by payment method add up to the collected figure, each matchin
     app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Upi, 1500);
     app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Upi, 250);
     // A refund is its own figure: it never comes off a method's collections.
-    ($this->asOwnerInOwnerMode)()->post("/clinic/billing/bills/{$bill->id}/refunds", ['amount' => 100, 'reason' => 'Overcharged'])->assertSessionHasNoErrors();
+    ($this->asOwnerInOwnerMode)()->post("/clinic/billing/bills/{$bill->id}/refunds", ['amount' => 100, 'reason' => 'Overcharged', 'method' => 'cash'])->assertSessionHasNoErrors();
 
     $today = ($this->sections)($this->asOwnerInOwnerMode)['money']['today'];
     $methods = collect($today['methods'])->keyBy('key');
@@ -328,4 +330,50 @@ test('a block that fails to load reports itself without taking the page down', f
     expect($sections['security'])->toBe(['state' => 'error'])
         ->and($sections['activity']['state'])->toBe('ready')
         ->and($sections['money']['state'])->toBe('ready');
+});
+
+test("today's patients are listed in time order with their doctor, cancelled bookings left out", function () {
+    $this->f->appointment($this->f->patient('Late', 'Slot'), $this->f->doctorA, CarbonImmutable::parse('2026-10-22 16:00', 'Asia/Kolkata'));
+    $this->f->appointment($this->f->patient('Early', 'Slot'), $this->f->doctorA, CarbonImmutable::parse('2026-10-22 09:00', 'Asia/Kolkata'), AppointmentStatus::Completed);
+    $this->f->appointment($this->f->patient('Not', 'Coming'), $this->f->doctorA, CarbonImmutable::parse('2026-10-22 11:00', 'Asia/Kolkata'), AppointmentStatus::Cancelled);
+
+    $sections = ($this->sections)($this->asOwnerInOwnerMode);
+
+    expect(array_column($sections['schedule']['rows'], 'patient'))->toBe(['Early Slot', 'Late Slot'])
+        ->and($sections['schedule']['total'])->toBe(2)
+        ->and($sections['schedule']['rows'][0])->toMatchArray(['time' => '9:00 AM', 'status' => 'completed', 'doctor' => $this->f->doctorA->name])
+        ->and($sections['doctors']['rows'][0])->toMatchArray(['id' => $this->f->doctorA->id, 'visits' => 1, 'today_visits' => 1]);
+});
+
+test('dues add each patient\'s open bills together, largest first, matching the Outstanding figure; an administrator gets none', function () {
+    $big = $this->f->patient('Owes', 'More', ['phone' => '9000000001']);
+    foreach ([1500, 500] as $price) {
+        app(BillingService::class)->createBill($this->f->clinic, $big, $this->f->branch, [['description' => 'Crown', 'quantity' => 1, 'unit_price' => $price]]);
+    }
+    app(BillingService::class)->createBill($this->f->clinic, $this->f->patient('Owes', 'Less'), $this->f->branch, [['description' => 'Scaling', 'quantity' => 1, 'unit_price' => 700]]);
+
+    $sections = ($this->sections)($this->asOwnerInOwnerMode);
+
+    expect($sections['dues']['rows'][0])->toMatchArray(['patient' => 'Owes More', 'phone' => '9000000001', 'due' => 2000, 'bills' => 2, 'days' => 0])
+        ->and($sections['dues']['patients'])->toBe(2)
+        ->and($sections['dues']['total'])->toEqual($sections['money']['outstanding']['value']);
+
+    [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    expect(($this->sections)(fn () => $this->actingAs($admin)->withSession($session)))->not->toHaveKey('dues');
+});
+
+test('the call list holds follow-ups due and recent missed visits, with phone numbers for the owner only', function () {
+    $patient = $this->f->patient('Missed', 'Visit', ['phone' => '9000000002']);
+    $this->f->appointment($patient, $this->f->doctorA, CarbonImmutable::parse('2026-10-20 10:00', 'Asia/Kolkata'), AppointmentStatus::NoShow);
+    PatientFollowUp::query()->create(['clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $patient->id, 'due_on' => '2026-10-21', 'reason' => 'Suture removal', 'status' => PatientFollowUp::DUE, 'priority' => 0]);
+
+    $calls = ($this->sections)($this->asOwnerInOwnerMode)['callbacks'];
+
+    expect($calls['follow_ups'])->toBe(1)->and($calls['missed'])->toBe(1)
+        ->and(array_column($calls['rows'], 'kind'))->toBe(['follow_up', 'missed'])
+        ->and(array_column($calls['rows'], 'phone'))->toBe(['9000000002', '9000000002']);
+
+    [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    $adminCalls = ($this->sections)(fn () => $this->actingAs($admin)->withSession($session))['callbacks'];
+    expect(array_filter(array_column($adminCalls['rows'], 'phone')))->toBe([]);
 });

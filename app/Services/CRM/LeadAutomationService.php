@@ -98,12 +98,41 @@ class LeadAutomationService
         $first = trim(explode(' ', trim((string) $lead->contact_name))[0] ?? '');
         $owner = $lead->assignedUser?->name;
 
-        $message = 'Namaste'.($first !== '' ? " {$first}" : '').', thank you for your interest in OralCares. '
-            .($owner ? "{$owner} from our team" : 'Our team')
-            .' will call you shortly.'
-            .($lead->has_complete_address ? '' : ' To plan your demo, please reply with your clinic address.');
+        $who = $owner ? "{$owner} from our team" : 'Our team';
+        $next = $lead->has_complete_address ? 'We look forward to speaking with you.' : 'To plan your demo, please reply with your clinic address.';
 
-        return $this->conversation->sendAutomated($lead, $message, 'lead_welcome', 'welcome');
+        $message = 'Namaste'.($first !== '' ? " {$first}" : '').', thank you for your interest in OralCares. '
+            ."{$who} will call you shortly. {$next}";
+
+        return $this->sendTemplateFirst($lead, 'lead_welcome', [$first !== '' ? $first : 'there', $who, $next], "lead:{$lead->id}:welcome", $message, 'welcome');
+    }
+
+    /**
+     * Send through the approved template, and only when there is none fall back to plain text.
+     *
+     * A first message to somebody who has never written to us must be a template: WhatsApp
+     * refuses free text outside the 24 hours after the client last wrote. Plain text stays as
+     * the fallback because it does work inside that window and an organisation may not have
+     * had the template approved yet.
+     *
+     * @param  list<string>  $variables
+     */
+    protected function sendTemplateFirst(Lead $lead, string $template, array $variables, string $idempotencyKey, string $plainText, string $automation): bool
+    {
+        $result = $this->workspace->sendCrmWhatsAppTemplate($lead->organization_id, $template, $lead->phone, $variables, $idempotencyKey);
+
+        if ($result['success'] ?? false) {
+            $lead->activities()->create([
+                'user_id' => null,
+                'type' => ActivityType::WhatsApp,
+                'description' => "WhatsApp sent — {$plainText}",
+                'properties' => ['template' => $template, 'automation' => $automation, 'automated' => true],
+            ]);
+
+            return true;
+        }
+
+        return $this->conversation->sendAutomated($lead, $plainText, $template, $automation);
     }
 
     /* ───────────────────────── Uncontacted leads ───────────────────────── */
@@ -288,11 +317,13 @@ class LeadAutomationService
             $url = URL::temporarySignedRoute('quotations.shared', now()->addDays(14), ['quotation' => $quotation->id]);
             $first = trim(explode(' ', trim((string) $lead->contact_name))[0] ?? '');
 
-            $sent = $this->conversation->sendAutomated(
+            $sent = $this->sendTemplateFirst(
                 $lead,
+                'quotation_nudge',
+                [$first !== '' ? $first : 'there', (string) $quotation->quotation_number, $url],
+                "lead:{$lead->id}:{$key}",
                 'Namaste'.($first !== '' ? " {$first}" : '').", just checking you received our quotation {$quotation->quotation_number}. "
                     ."You can review it here: {$url} — reply here if you would like to go ahead or have any questions.",
-                'quotation_nudge',
                 $key,
             );
         }
@@ -505,9 +536,9 @@ class LeadAutomationService
         $to = $from->copy()->endOfWeek();
 
         $won = Lead::query()->where('organization_id', $organizationId)
-            ->where('status', LeadStatus::Won->value)->whereBetween('updated_at', [$from, $to]);
+            ->where('status', LeadStatus::Won->value)->stageEnteredBetween($from, $to);
         $wonCount = (clone $won)->count();
-        $wonValue = (float) (clone $won)->sum('expected_arr');
+        $wonValue = (float) (clone $won)->sum(Lead::annualValueExpression());
 
         $lost = Lead::query()->where('organization_id', $organizationId)
             ->where('status', LeadStatus::Lost->value)->whereBetween('lost_at', [$from, $to])->count();

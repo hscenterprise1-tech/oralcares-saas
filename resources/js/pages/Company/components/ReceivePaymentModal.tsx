@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { IndianRupee } from 'lucide-react';
 import { CrmButton, CrmFormField, CrmInput, CrmModal, CrmSelect, inr } from '@/pages/Company/design';
+import { idempotencyKey } from '@/lib/idempotencyKey';
 
 /*
  * Money that has come in against one bill: how much, how, and its reference.
@@ -31,8 +32,10 @@ export function ReceivePaymentModal({ target, onClose }: { target: PayTarget | n
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [formKey, setFormKey] = useState(idempotencyKey);
 
   useEffect(() => {
+    setFormKey(idempotencyKey());
     setAmount(target?.balance !== null && target !== null ? String(target.balance) : '');
     setWay(PAYMENT_WAYS[0].value);
     setReference('');
@@ -47,7 +50,7 @@ export function ReceivePaymentModal({ target, onClose }: { target: PayTarget | n
 
     router.post(
       target.url,
-      { amount: Number(amount), gateway: way, transaction_id: reference || null },
+      { amount: Number(amount), gateway: way, transaction_id: reference || null, idempotency_key: formKey },
       {
         preserveScroll: true,
         onSuccess: onClose,

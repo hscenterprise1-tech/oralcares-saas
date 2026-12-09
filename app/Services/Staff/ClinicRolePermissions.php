@@ -34,7 +34,7 @@ class ClinicRolePermissions
     /** Shown with a warning: they touch money, other people's records or the clinic's setup. */
     public const SENSITIVE = [
         'refund.process', 'discount.apply', 'payroll.view', 'payroll.manage', 'expense.approve', 'expense.manage', 'patient.merge', 'staff.manage',
-        'branch.manage', 'settings.manage', 'catalog.manage', 'leave.approve', 'staff.documents.verify', 'clinical.cross_branch', 'billing.view',
+        'branch.manage', 'settings.manage', 'catalog.manage', 'inventory.manage', 'leave.approve', 'staff.documents.verify', 'clinical.cross_branch', 'billing.view',
     ];
 
     /**
@@ -82,6 +82,11 @@ class ClinicRolePermissions
             'reports.view' => ['See reports', 'The clinic\'s reports and summaries.'],
             'expense.manage' => ['Record expenses', 'Write down what the clinic spends.'],
             'expense.approve' => ['Approve expenses', 'Decide and pay expenses.'],
+        ]],
+        'stock' => ['label' => 'Stock', 'items' => [
+            'inventory.view' => ['See stock', 'Open the stock list, what is low or expiring, and the history.'],
+            'inventory.use' => ['Record stock used', 'Write down materials and supplies used up.'],
+            'inventory.manage' => ['Manage stock', 'Add items, receive deliveries and correct counts.'],
         ]],
         'team' => ['label' => 'Team, pay and leave', 'items' => [
             'staff.manage' => ['Manage staff', 'Add and edit staff and where they work.'],

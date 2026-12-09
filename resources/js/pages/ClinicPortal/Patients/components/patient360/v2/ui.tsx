@@ -34,10 +34,10 @@ export const SOFT: Record<Tone, string> = {
   slate: 'bg-cx-slate-bg text-cx-slate-ink',
 };
 
-export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35 focus-visible:ring-offset-1';
-export const BTN_PRIMARY = cn('inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#1769AA] px-4 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#135A93] disabled:opacity-60', FOCUS);
-export const BTN = cn('inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#DCE6F3] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] disabled:opacity-60', FOCUS);
-export const BTN_SM = cn('inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#DCE6F3] bg-white px-3 text-[12.5px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] disabled:opacity-60', FOCUS);
+export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35 focus-visible:ring-offset-1';
+export const BTN_PRIMARY = cn('inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#4F46E5] px-4 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#4338CA] disabled:opacity-60', FOCUS);
+export const BTN = cn('inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#E2E4F6] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] disabled:opacity-60', FOCUS);
+export const BTN_SM = cn('inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#E2E4F6] bg-white px-3 text-[12.5px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] disabled:opacity-60', FOCUS);
 
 export function IconTile({ icon: Icon, tone, size = 'md' }: { icon: LucideIcon; tone: Tone; size?: 'sm' | 'md' | 'lg' }) {
   return (
@@ -137,7 +137,7 @@ export function Card({
         )}
         {tall && cut && !expanded && (
           <div className="relative -mt-12 flex justify-center bg-gradient-to-t from-white via-white/95 to-white/0 pb-0.5 pt-10">
-            <button type="button" onClick={() => setExpanded(true)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DCE6F3] bg-white px-4 text-[12.5px] font-semibold text-[#1769AA] shadow-[0_4px_12px_-6px_rgba(30,50,110,0.3)] hover:border-[#B9C6D8]', FOCUS)}>
+            <button type="button" onClick={() => setExpanded(true)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E2E4F6] bg-white px-4 text-[12.5px] font-semibold text-[#4F46E5] shadow-[0_4px_12px_-6px_rgba(30,50,110,0.3)] hover:border-[#B9C6D8]', FOCUS)}>
               View more
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -249,7 +249,7 @@ export function Row({ icon, tone = 'slate', title, meta, aside, children, onOpen
   const look = cn('flex w-full items-start gap-3 rounded-2xl border border-[#EDF1F7] bg-[#FBFCFE] p-3 text-left', className);
 
   return onOpen ? (
-    <button type="button" onClick={onOpen} className={cn(look, 'transition-colors hover:border-[#CFE3F7] hover:bg-white', FOCUS)}>
+    <button type="button" onClick={onOpen} className={cn(look, 'transition-colors hover:border-[#D9DCF7] hover:bg-white', FOCUS)}>
       {body}
     </button>
   ) : (
@@ -285,7 +285,7 @@ export function Chips<T extends string>({ value, options, onChange, label }: { v
           type="button"
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
-          className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold transition-colors', FOCUS, value === option.value ? 'bg-[#1769AA] text-white' : 'bg-[#F1F5FA] text-cx-text-2 hover:text-cx-nav-ink')}
+          className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold transition-colors', FOCUS, value === option.value ? 'bg-[#4F46E5] text-white' : 'bg-[#F1F5FA] text-cx-text-2 hover:text-cx-nav-ink')}
         >
           {option.label}
           {option.count !== undefined && <span className={cn('tabular-nums', value === option.value ? 'text-white/80' : 'text-cx-text-3')}>{option.count}</span>}
@@ -313,7 +313,7 @@ export function FilterSelect({ value, options, onChange, label }: { value: strin
         aria-label={`${label}: ${current?.label ?? ''}`}
         className={cn(
           'inline-flex h-9 max-w-[200px] items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-semibold transition-colors',
-          filtered ? 'border-transparent bg-[#EAF2FC] text-[#1769AA]' : 'border-[#DCE6F3] bg-white text-cx-nav-ink hover:border-[#B9C6D8]',
+          filtered ? 'border-transparent bg-[#EAF2FC] text-[#4F46E5]' : 'border-[#E2E4F6] bg-white text-cx-nav-ink hover:border-[#B9C6D8]',
           FOCUS,
         )}
       >
@@ -328,9 +328,9 @@ export function FilterSelect({ value, options, onChange, label }: { value: strin
               <Menu.RadioItem
                 key={option.value}
                 value={option.value}
-                className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium text-cx-nav-ink outline-none data-[highlighted]:bg-[#F1F5FA] data-[state=checked]:font-semibold data-[state=checked]:text-[#1769AA]"
+                className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium text-cx-nav-ink outline-none data-[highlighted]:bg-[#F1F5FA] data-[state=checked]:font-semibold data-[state=checked]:text-[#4F46E5]"
               >
-                <span className={cn('h-2 w-2 shrink-0 rounded-full', index === 0 ? 'bg-[#1769AA]' : DOT[option.tone ?? 'slate'])} aria-hidden="true" />
+                <span className={cn('h-2 w-2 shrink-0 rounded-full', index === 0 ? 'bg-[#4F46E5]' : DOT[option.tone ?? 'slate'])} aria-hidden="true" />
                 <span className="flex-1 truncate">{option.label}</span>
                 <Menu.ItemIndicator>
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />

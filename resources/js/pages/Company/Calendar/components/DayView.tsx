@@ -54,8 +54,9 @@ export function WeekStrip({
           >
             <span className={cn('text-[11px] font-semibold', on ? 'text-[#C3C9D8]' : 'text-ovs-crm-text-muted')}>{formatDay(day, { weekday: 'short' })}</span>
             <span className="text-[22px] font-light leading-[26px] tracking-[-0.04em] sm:text-[28px] sm:leading-[32px]">{parseDay(day).getDate()}</span>
+            {/* One dot for each kind of thing on the day, never one for each entry, so a day with forty reads the same as a day with two. */}
             <span className="flex h-1.5 gap-[3px]" aria-hidden="true">
-              {events.slice(0, 3).map((event) => <span key={event.id} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: styleOf(event).dot }} />)}
+              {Array.from(new Set(events.map((event) => KINDS[event.kind].group))).map((group) => <span key={group} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: GROUPS[group].dot }} />)}
             </span>
           </button>
         );
@@ -133,6 +134,19 @@ function Entry({ event, today, onOpen }: { event: CalendarEvent; today: string; 
   );
 }
 
+/** Entries a day shows before the rest wait behind a button, so a day with forty does not make the page forty cards long. */
+export const DAY_LIMIT = 6;
+
+/** What is waiting behind the button, in words: "34 Leads, 1 Payment". */
+export const hiddenSummary = (events: CalendarEvent[]) =>
+  Array.from(
+    events.reduce((counts, event) => counts.set(event.kind, (counts.get(event.kind) ?? 0) + 1), new Map<CalendarEvent['kind'], number>()),
+  )
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([kind, count]) => `${count} ${count === 1 ? KINDS[kind].one : KINDS[kind].label}`)
+    .join(', ');
+
 /** The chosen day, hour by hour. */
 export function Timeline({
   day,
@@ -141,6 +155,7 @@ export function Timeline({
   weeklyOff,
   filtered,
   onOpen,
+  onShowAll,
   onAddTask,
 }: {
   day: string;
@@ -149,12 +164,16 @@ export function Timeline({
   weeklyOff: number[];
   filtered: boolean;
   onOpen: (event: CalendarEvent) => void;
+  /** Opens the whole day in a popup, for a day with more entries than the page shows. */
+  onShowAll: () => void;
   onAddTask?: () => void;
 }) {
   const now = new Date();
+  const shown = events.slice(0, DAY_LIMIT);
+  const hidden = events.slice(DAY_LIMIT);
   /* The line sits above the first timed entry still to come; after all of them, at the end. */
-  const nowAt = day === today ? events.findIndex((event) => !event.all_day && minutesUntil(event, now) >= 0) : -1;
-  const showNowLast = day === today && nowAt === -1 && events.some((event) => !event.all_day);
+  const nowAt = day === today ? shown.findIndex((event) => !event.all_day && minutesUntil(event, now) >= 0) : -1;
+  const showNowLast = day === today && nowAt === -1 && hidden.length === 0 && shown.some((event) => !event.all_day);
   const { time, half } = clock(now.getHours(), now.getMinutes());
 
   const nowLine = (
@@ -191,7 +210,7 @@ export function Timeline({
         </div>
       ) : (
         <ol>
-          {events.map((event, index) => (
+          {shown.map((event, index) => (
             <React.Fragment key={event.id}>
               {index === nowAt && nowLine}
               <Entry event={event} today={today} onOpen={onOpen} />
@@ -199,6 +218,18 @@ export function Timeline({
           ))}
           {showNowLast && nowLine}
         </ol>
+      )}
+
+      {hidden.length > 0 && (
+        <button
+          type="button"
+          onClick={onShowAll}
+          aria-haspopup="dialog"
+          className="mt-1 flex w-full flex-wrap items-center justify-center gap-x-2 rounded-[18px] bg-ovs-crm-surface-inset px-4 py-3 text-[13px] font-semibold text-ovs-crm-text-primary transition hover:bg-[#E9ECF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30"
+        >
+          See all {events.length}
+          <span className="text-[12px] font-medium text-ovs-crm-text-secondary">+{hidden.length} more · {hiddenSummary(hidden)}</span>
+        </button>
       )}
     </section>
   );

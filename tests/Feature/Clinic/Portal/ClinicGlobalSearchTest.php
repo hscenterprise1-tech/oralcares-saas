@@ -58,7 +58,7 @@ test('pages are the navigation\'s own: only what this member may open, and only 
     $billing = $this->f->memberWithRole(ClinicRole::BillingStaff);
     $titles = fn (array $groups) => array_column($groups['pages']['items'] ?? [], 'title');
 
-    expect($titles(($this->search)($reception, 'appoint')))->toBe(['Appointments'])
+    expect($titles(($this->search)($reception, 'appoint')))->toBe(['Calendar'])
         ->and($titles(($this->search)($billing, 'appoint')))->toBe([])
         ->and($titles(($this->search)($reception, 'support')))->toBe(['Support'])
         // Billing (the ledger) is built; billing staff and the desk (full billing since 2026-11-05) may open it.

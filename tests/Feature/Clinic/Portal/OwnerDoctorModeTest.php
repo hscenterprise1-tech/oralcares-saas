@@ -7,7 +7,9 @@ use App\PaymentMethod;
 use App\Services\BillingService;
 use App\Services\OwnerMode\OwnerMode;
 use App\Services\PaymentService;
+use App\Services\ResourceLimitService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\ReceptionFixture;
 
@@ -112,4 +114,24 @@ test('an owner who does not treat patients works across the clinic with no mode 
     }
 
     expect(session(OwnerMode::SESSION_KEY))->toBeNull();
+});
+
+test('a doctor-owner sees the fees of bills in their own name on Today, never another doctor\'s or the clinic\'s ledger', function () {
+    $mineBill = app(BillingService::class)->createBill($this->f->clinic, $this->mine, $this->f->branch, [['description' => 'Filling', 'quantity' => 1, 'unit_price' => 1200]]);
+    DB::table('patient_billings')->where('id', $mineBill->id)->update(['doctor_id' => $this->ownerAsDoctor->id]);
+    DB::table('patient_billings')->where('id', $this->bill->id)->update(['doctor_id' => $this->f->doctorA->id]);
+
+    ($this->asOwner)()->followingRedirects()->get('/clinic/dashboard')->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Today/Index', false)
+        ->where('earnings.today.billed', 1200)->where('earnings.today.bills', 1)->where('earnings.month.billed', 1200)->where('earnings.due', 1200));
+});
+
+test('the owner who works as a doctor takes a doctor seat; an owner who does not takes a staff seat', function () {
+    $limits = app(ResourceLimitService::class);
+    $clinic = $this->f->clinic;
+
+    // Dr. Owner is the owner and an active practitioner; Asha and Bala have no login, so no seat.
+    expect($limits->getCurrentDoctorCount($clinic))->toBe(1)->and($limits->getCurrentUserCount($clinic))->toBe(1);
+
+    $other = ReceptionFixture::make('owner-not-doctor');
+    expect($limits->getCurrentDoctorCount($other->clinic))->toBe(0)->and($limits->getCurrentUserCount($other->clinic))->toBe(1);
 });

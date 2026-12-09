@@ -101,7 +101,7 @@ export function Table<Row>({
                       <td
                         key={column.key}
                         className={cn(
-                          'border-b border-[#E6EBF1] bg-white px-4 py-3 align-middle text-[#173B60] group-hover:bg-[#F5F8FC]',
+                          'border-b border-[#E6EBF1] bg-white px-4 py-3 align-middle text-[#1E1B4B] group-hover:bg-[#F5F8FC]',
                           index === 0 && 'sticky left-0 z-[1]',
                           column.numeric && 'text-right tabular-nums',
                           column.hideBelow && HIDE[column.hideBelow],

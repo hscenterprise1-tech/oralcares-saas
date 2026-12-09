@@ -48,7 +48,7 @@ export function ContextPanel({
   onPickStatus: (status: StatusValue | null) => void;
 }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
+    <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-1">
       <div className="grid gap-4">
         {can.create && (
           <Card title="Quick actions">
@@ -56,7 +56,7 @@ export function ContextPanel({
               <button
                 type="button"
                 onClick={() => onBook({})}
-                className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#1769AA] px-3 py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#135A93] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clinic-brand-strong"
+                className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#4F46E5] px-3 py-2.5 text-[12.5px] font-semibold text-white hover:bg-[#4338CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clinic-brand-strong"
               >
                 <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" /> Book
               </button>

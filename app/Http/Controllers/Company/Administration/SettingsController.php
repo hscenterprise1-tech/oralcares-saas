@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Company\Administration;
 
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
+use App\UserType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -49,7 +50,14 @@ class SettingsController extends Controller
          * icon, which is the "menu offers, route refuses" failure the rest of this
          * navigation has been fixed to avoid.
          */
-        abort_unless($request->user() !== null, 403);
+        $user = $request->user();
+
+        /*
+         * "Any Company user" means any who holds at least one permission. An account with none
+         * (a role that grants nothing, or no role) has no module whose settings it could be
+         * reaching, so the directory is closed to it.
+         */
+        abort_unless($user !== null && ($user->user_type === UserType::MasterAdmin || $user->getAllPermissions()->isNotEmpty()), 403);
 
         /* CRM and Marketing keep their settings in their own module; old links land there. */
         $moved = ['crm' => 'company.crm.settings.index', 'marketing' => 'company.marketing.settings.index'];

@@ -3,13 +3,17 @@
 namespace App\Services\CRM;
 
 use App\LeadStatus;
+use App\Models\ClinicProvisioningRun;
 use App\Models\CommercialInvoice;
 use App\Models\Contact;
 use App\Models\CrmDocument;
 use App\Models\Lead;
 use App\Models\Task;
+use App\ProvisioningRunStatus;
+use App\Services\Provisioning\ClinicProvisioning;
 use App\TaskStatus;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * The sections the rebuilt Deal Detail adds.
@@ -69,6 +73,29 @@ class DealDetailService
             'deal_timeline' => $this->timeline($lead),
             'conversion' => $this->conversion($lead),
             'whatsapp' => $this->whatsApp($lead),
+        ];
+    }
+
+    /**
+     * The "start clinic setup again" card: present only for someone who manages customer accounts and
+     * only when the deal's earlier setup was cancelled, with the reason when it is not yet allowed.
+     *
+     * @return array{eligible: bool, reason: string|null, runs: list<array{id: int, status: string, at: string|null}>}|null
+     */
+    public function provisioningReplacement(Lead $lead): ?array
+    {
+        if (! Gate::allows('cs.accounts.manage')) {
+            return null;
+        }
+
+        $runs = ClinicProvisioningRun::query()->where('lead_id', $lead->id)->orderBy('id')->get();
+
+        if ($runs->isEmpty() || $runs->every(fn (ClinicProvisioningRun $run) => $run->status !== ProvisioningRunStatus::Cancelled)) {
+            return null;
+        }
+
+        return app(ClinicProvisioning::class)->replacementStatus($lead) + [
+            'runs' => $runs->map(fn (ClinicProvisioningRun $run) => ['id' => $run->id, 'status' => $run->status->value, 'at' => $run->updated_at?->toIso8601String()])->all(),
         ];
     }
 

@@ -3,13 +3,13 @@ import { Link } from '@inertiajs/react';
 import * as TabsPrimitive from '@radix-ui/react-tabs';
 import { cn } from '@/lib/utils';
 
-const LIST = 'flex max-w-full gap-1 overflow-x-auto rounded-full border border-cx-line bg-cx-surface p-1 [scrollbar-width:none]';
+const LIST = 'flex max-w-full gap-1 overflow-x-auto rounded-full border border-white/80 bg-white p-1 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_10px_24px_-16px_rgba(16,24,40,0.3)] [scrollbar-width:none]';
 const TAB = cn(
   'inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold text-cx-text-2',
   'hover:bg-cx-nav-hover hover:text-cx-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-cyan',
   '[@media(pointer:coarse)]:min-h-11',
 );
-const ACTIVE = 'bg-cx-nav-active text-cx-nav-ink';
+const ACTIVE = 'bg-[#1E1B4B] text-white shadow-[0_8px_18px_-8px_rgba(23,59,96,0.6)] hover:bg-[#1E1B4B] hover:text-white';
 
 function Count({ value }: { value?: number | null }) {
   if (value === undefined || value === null) {
@@ -40,7 +40,7 @@ export function Tabs({
     <TabsPrimitive.Root value={value} onValueChange={onValueChange} className={className}>
       <TabsPrimitive.List aria-label={label} className={LIST}>
         {tabs.map((tab) => (
-          <TabsPrimitive.Trigger key={tab.value} value={tab.value} className={cn(TAB, 'data-[state=active]:bg-cx-nav-active data-[state=active]:text-cx-nav-ink')}>
+          <TabsPrimitive.Trigger key={tab.value} value={tab.value} className={cn(TAB, 'data-[state=active]:bg-[#1E1B4B] data-[state=active]:text-white data-[state=active]:shadow-[0_8px_18px_-8px_rgba(23,59,96,0.6)]')}>
             {tab.label}
             <Count value={tab.count} />
           </TabsPrimitive.Trigger>

@@ -84,6 +84,7 @@ import { QuotationReviseModal } from './components/QuotationReviseModal';
 import { LeadCallModal } from './components/LeadCallModal';
 import { RecordAdvancePaymentModal } from './components/RecordAdvancePaymentModal';
 import { DealAddressModal } from './components/DealAddressModal';
+import { ReplaceProvisioningCard } from './components/ReplaceProvisioningCard';
 import { DealAboutPanel,DealOutcomePanel, DealPathPanel, DealTasksPanel } from './components/DealPanels';
 import type {
   Deal,
@@ -2267,6 +2268,10 @@ export default function DealDetail({
                     canUpdate={can.update}
                     onReopen={() => setWorkflow('reopen')}
                   />
+                )}
+
+                {commercial.provisioning_replacement && (
+                  <ReplaceProvisioningCard dealId={deal.id} replacement={commercial.provisioning_replacement} />
                 )}
 
                 <DealPathPanel path={journey.path} />

@@ -1,6 +1,9 @@
 <?php
 
 use App\ClinicRole;
+use App\Models\CompanyFeature;
+use App\Models\CompanyPlan;
+use App\Models\CompanySubscription;
 use App\Models\Prescription;
 use App\Services\Clinical\EncounterWorkspace;
 use App\Services\ClinicalOrderService;
@@ -40,6 +43,11 @@ test('sections link to the consultation screen, print and the order page', funct
 });
 
 test('the documents section offers uploading only to members who manage documents, with the types they may see', function () {
+    // X-ray is a plan capability: the type is offered only where the plan grants it.
+    $plan = CompanyPlan::factory()->create();
+    $plan->features()->sync(collect(['patients', 'xray'])->map(fn (string $key) => (CompanyFeature::where('key', $key)->first() ?? CompanyFeature::factory()->create(['key' => $key]))->id)->all());
+    CompanySubscription::factory()->create(['clinic_id' => $this->f->clinic->id, 'company_plan_id' => $plan->id]);
+
     $types = function (ClinicRole $role) {
         [$user, $session] = $this->f->memberWithRole($role);
 

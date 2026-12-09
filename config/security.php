@@ -110,6 +110,15 @@ return [
     'demo_seeding' => (bool) env('SEED_DEMO_DATA', false),
 
     /*
+    | Clinics created on or after this date (YYYY-MM-DD) need a subscription,
+    | their own or their account's. Set it to the day this goes live. Empty
+    | means a clinic without any subscription stays unrestricted.
+    */
+    'subscriptions' => [
+        'required_from' => env('CLINIC_SUBSCRIPTION_REQUIRED_FROM'),
+    ],
+
+    /*
     | Owner Mode: the clinic owner's privileged workspace, entered with a
     | password check and held in the session only. It ends after this many
     | minutes without a request, and then needs the password again.

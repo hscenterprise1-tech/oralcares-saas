@@ -321,7 +321,7 @@ export default function AppointmentsIndex(props: CalendarProps) {
         </Notice>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_300px]">
         <section aria-label="Calendar" className="min-w-0 overflow-hidden rounded-2xl border border-cx-line/80 bg-white shadow-cx-card">
           {isPhone && view !== 'month' ? (
             <div>

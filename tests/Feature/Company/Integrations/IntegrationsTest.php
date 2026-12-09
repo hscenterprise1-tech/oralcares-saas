@@ -358,3 +358,26 @@ it('mutates nothing when Integrations is opened', function () {
     expect(MarketingWhatsAppAccount::count())->toBe($before['accounts'])
         ->and(MarketingWhatsAppWebhookEvent::count())->toBe($before['events']);
 });
+
+it('refuses every webhook on production and staging while no app secret is configured', function (string $environment) {
+    config(['services.meta_whatsapp.app_secret' => null]);
+    app()->detectEnvironment(fn () => $environment);
+
+    $account = whatsappAccount();
+
+    $this->postJson('/webhooks/whatsapp', whatsappPayload($account->phone_number_id))->assertForbidden();
+
+    expect(MarketingWhatsAppWebhookEvent::count())->toBe(0);
+})->with(['production', 'staging']);
+
+it('refuses a wrongly signed webhook on production even with the secret set', function () {
+    config(['services.meta_whatsapp.app_secret' => 'the-app-secret']);
+    app()->detectEnvironment(fn () => 'production');
+
+    $account = whatsappAccount();
+    $payload = whatsappPayload($account->phone_number_id);
+
+    $this->postJson('/webhooks/whatsapp', $payload, ['X-Hub-Signature-256' => 'sha256=bad'])->assertForbidden();
+
+    expect(MarketingWhatsAppWebhookEvent::count())->toBe(0);
+});

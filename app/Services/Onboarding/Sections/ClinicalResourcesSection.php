@@ -20,6 +20,15 @@ class ClinicalResourcesSection extends AbstractSection
         return 'clinical_resources';
     }
 
+    /**
+     * A dental clinic need not set up chairs at all: it may skip the step or
+     * say none.
+     */
+    public function required(OnboardingContext $context): bool
+    {
+        return $context->option('resource.type') !== 'chair';
+    }
+
     public function title(OnboardingContext $context): string
     {
         return $context->option('resource.label', 'Treatment rooms');
@@ -45,12 +54,13 @@ class ClinicalResourcesSection extends AbstractSection
             'label' => $context->option('resource.label', 'Treatment rooms'),
             'singular' => $context->option('resource.singular', 'Room'),
             'max' => self::MAX,
+            'min' => $this->required($context) ? 1 : 0,
         ];
     }
 
     public function rules(OnboardingContext $context): array
     {
-        return ['count' => ['required', 'integer', 'min:1', 'max:'.self::MAX]];
+        return ['count' => ['required', 'integer', 'min:'.($this->required($context) ? 1 : 0), 'max:'.self::MAX]];
     }
 
     public function apply(OnboardingContext $context, array $data): void

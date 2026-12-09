@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { useLiveProps } from '@/clinic/live';
 import { IconChip, Panel, rise, type Tone } from '@/pages/ClinicPortal/CommandCenter/sections';
+import { floorLabel, formatMoney } from '@/clinic/ui/visuals';
 
 /*
  * The Doctor Dashboard (Today): the approved Option B layout
@@ -25,6 +26,7 @@ type QueueRow = {
   patient: { id: number; name: string; uhid: string | null; age: number | null; gender: string | null } | null;
   visit: { specialty: string | null; type: string | null; reason: string | null };
   doctor: string | null;
+  floor?: string | null;
   booked_for: string | null;
   checked_in_at: string | null;
   started_at: string | null;
@@ -55,15 +57,17 @@ interface TodayProps {
   today?: { waiting: QueueRow[]; in_consultation: QueueRow[]; completed: QueueRow[] };
   schedule: { date: string; today: string; appointments: Booking[] } | null;
   mine: { assigned: number; booked_today: number } | null;
+  /** The doctor's own fees: bills raised in their name. Null without `billing.view_own_fees`. */
+  earnings?: { currency: string; today: { billed: number; bills: number }; month: { billed: number; bills: number }; due: number } | null;
   /** Results back for orders this doctor placed, waiting for their review; null for non-practitioners. */
   results?: { total: number; rows: { id: number; test: string; category: string | null; patient: { name: string; uhid: string | null } | null; resulted_at: string | null; waiting_days: number | null; url: string }[] } | null;
   encounter_label: string;
   links: { self: string; call_next: string | null; calendar: string | null; follow_ups: string | null };
 }
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35 focus-visible:ring-offset-1';
-const PRIMARY = cn('inline-flex h-10 items-center gap-2 rounded-full bg-[#1769AA] px-4 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#135A93] disabled:opacity-60', FOCUS);
-const QUIET = cn('inline-flex h-10 items-center gap-2 rounded-full border border-[#DCE6F3] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC]', FOCUS);
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35 focus-visible:ring-offset-1';
+const PRIMARY = cn('inline-flex h-10 items-center gap-2 rounded-full bg-[#4F46E5] px-4 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#4338CA] disabled:opacity-60', FOCUS);
+const QUIET = cn('inline-flex h-10 items-center gap-2 rounded-full border border-[#E2E4F6] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC]', FOCUS);
 
 /** Queue and booking times are the clinic's wall clock with no offset: read the digits as they are. */
 function clock(value: string | null): string | null {
@@ -180,7 +184,7 @@ function QueueCard({ row, onStart, busy, featured = false }: { row: QueueRow; on
   const actionable = resumable || !!row.links.start;
 
   return (
-    <li className={cn('flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-cx-card sm:flex-row sm:items-start', featured && 'ring-1 ring-inset ring-[#CFE3F7]')}>
+    <li className={cn('flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-cx-card sm:flex-row sm:items-start', featured && 'ring-1 ring-inset ring-[#D9DCF7]')}>
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-gradient-to-br from-[#EAF3FD] to-[#E6E0FB] text-[14px] font-semibold text-cx-blue-ink" aria-hidden="true">
         {initials(name)}
       </span>
@@ -194,6 +198,7 @@ function QueueCard({ row, onStart, busy, featured = false }: { row: QueueRow; on
           {row.priority === 'urgent' && <span className="rounded-full bg-cx-amber-bg px-2 py-0.5 font-semibold text-cx-amber-ink">Urgent</span>}
           {row.visit.type && <span className="rounded-full bg-cx-slate-bg px-2 py-0.5 font-medium text-cx-slate-ink">{row.visit.type}</span>}
           <span className="rounded-full bg-cx-slate-bg px-2 py-0.5 font-medium text-cx-slate-ink">{row.booked_for ? `Booked ${clock(row.booked_for)}` : 'Walk-in'}</span>
+          {row.floor && <span className="rounded-full bg-cx-slate-bg px-2 py-0.5 font-medium text-cx-slate-ink">{floorLabel(row.floor)}</span>}
           {!row.doctor && <span className="rounded-full bg-cx-teal-bg px-2 py-0.5 font-medium text-cx-teal-ink">Any doctor</span>}
         </p>
         {row.visit.reason && <p className="text-[13px] text-cx-text [overflow-wrap:anywhere]">{row.visit.reason}</p>}
@@ -376,7 +381,7 @@ export default function TodayIndex(props: TodayProps) {
   );
 }
 
-function DoctorDashboard({ branch, is_doctor: isDoctor, doctor, today, schedule, mine, results, links }: TodayProps) {
+function DoctorDashboard({ branch, is_doctor: isDoctor, doctor, today, schedule, mine, earnings, results, links }: TodayProps) {
   // New arrivals and the desk's changes come in without a reload.
   useLiveProps(['today'], { pollMs: 30_000 });
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
@@ -439,6 +444,14 @@ function DoctorDashboard({ branch, is_doctor: isDoctor, doctor, today, schedule,
           <Figure tone="mint" icon={HeartPulse} label="Seen today" value={seen.length} detail={mine ? `${mine.booked_today} booked today` : undefined} />
           <Figure tone="blue" icon={FileText} label="Notes to finish" value={drafts.length} detail={drafts.length > 0 ? 'Sign before the end of the day' : 'All notes signed'} />
         </section>
+
+        {earnings && (
+          <section aria-label="Your fees" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Figure tone="mint" icon={FileText} label="Billed today" value={formatMoney(earnings.today.billed, earnings.currency)} detail={`${earnings.today.bills} ${earnings.today.bills === 1 ? 'bill' : 'bills'} in your name`} />
+            <Figure tone="blue" icon={FileText} label="Billed this month" value={formatMoney(earnings.month.billed, earnings.currency)} detail={`${earnings.month.bills} ${earnings.month.bills === 1 ? 'bill' : 'bills'} in your name`} />
+            <Figure tone="amber" icon={FileText} label="Still unpaid" value={formatMoney(earnings.due, earnings.currency)} detail="On your open bills" />
+          </section>
+        )}
 
         {current && (
           <Panel id="with-you" title="With you now" icon={Stethoscope} tone="violet">

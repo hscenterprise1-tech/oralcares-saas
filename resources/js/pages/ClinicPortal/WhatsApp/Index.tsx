@@ -121,7 +121,7 @@ function WhatsAppPage({ settings_links, status, settings, automations, summary, 
           <p className="text-[13px] text-cx-text-2">{status.label}{status.number ? ` · ${status.number}` : ''}</p>
           <Switch checked={enabled} onCheckedChange={setEnabled} label="Send patient messages on WhatsApp" description="When off, patients get nothing on WhatsApp." />
           <fieldset className="space-y-2.5">
-            <legend className="mb-1 text-[12px] font-semibold text-[#173B60]">Send from</legend>
+            <legend className="mb-1 text-[12px] font-semibold text-[#1E1B4B]">Send from</legend>
             <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-cx-nav-ink"><input type="radio" name="wa-mode" checked={mode === 'common'} onChange={() => setMode('common')} className="mt-1" /><span><span className="font-medium">OralCares common number</span><span className="block text-[12px] text-cx-text-3">Ready to use, shared by clinics.</span></span></label>
             <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-cx-nav-ink"><input type="radio" name="wa-mode" checked={mode === 'own'} onChange={() => setMode('own')} className="mt-1" /><span><span className="font-medium">Your clinic's own number</span><span className="block text-[12px] text-cx-text-3">OralCares sets it up for you.</span></span></label>
           </fieldset>
@@ -148,7 +148,7 @@ function WhatsAppPage({ settings_links, status, settings, automations, summary, 
                 <fieldset key={name}>
                   <legend className="mb-2 flex w-full items-center justify-between text-[12.5px] font-bold uppercase tracking-[0.06em] text-cx-nav-teal-strong">
                     {name}
-                    <button type="button" className="text-[12px] font-semibold normal-case tracking-normal text-[#1769AA] hover:underline" onClick={() => flip(rows.map((r) => r.key), !rows.every((r) => picked.has(r.key)))}>
+                    <button type="button" className="text-[12px] font-semibold normal-case tracking-normal text-[#4F46E5] hover:underline" onClick={() => flip(rows.map((r) => r.key), !rows.every((r) => picked.has(r.key)))}>
                       {rows.every((r) => picked.has(r.key)) ? 'Clear' : 'Select all'}
                     </button>
                   </legend>

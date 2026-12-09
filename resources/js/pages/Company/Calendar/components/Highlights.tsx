@@ -11,6 +11,9 @@ import { ArrowCircle, completeTask, relativeTime } from './EventCard';
 
 const FRAME = 'mb-3.5 grid grid-cols-2 gap-2.5 sm:gap-3.5 min-[900px]:grid-cols-[2fr_1fr_1fr]';
 
+/* Where the page has a side column (340px, as in Index), the last card is that wide too, so its edge is the side column's edge. */
+const FRAME_WITH_SIDE = cn(FRAME, 'min-[1080px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_340px]');
+
 const HERO_BUTTON =
   'inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-4 py-2.5 text-[12.5px] font-semibold text-[#4B2FA8] shadow-[0_10px_22px_-10px_rgba(40,10,90,.6)] transition hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
@@ -22,7 +25,7 @@ function Hero({ label, gradient, children }: { label: string; gradient: string; 
   return (
     <section
       aria-label={label}
-      className="relative col-span-2 flex min-h-[132px] min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-[20px] p-3.5 text-white shadow-[0_18px_40px_-20px_rgba(80,70,200,.7)] min-[900px]:col-span-1"
+      className="relative col-span-2 flex min-h-[170px] min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-[26px] p-4 text-white shadow-[0_18px_40px_-20px_rgba(80,70,200,.7)] sm:min-h-[184px] sm:p-5 min-[900px]:col-span-1"
       style={{ background: gradient }}
     >
       <span aria-hidden="true" className="absolute -right-16 -top-20 h-64 w-64 rounded-full" style={{ background: 'radial-gradient(circle, rgba(255,255,255,.4), transparent 65%)' }} />
@@ -51,23 +54,23 @@ function Stat({
   caption: string;
 }) {
   return (
-    <section aria-label={label} className={cn(SURFACE, 'flex min-w-0 flex-col gap-1.5 !rounded-[20px] p-3.5')}>
-      <div className="flex h-7 items-center justify-between gap-2">
+    <section aria-label={label} className={cn(SURFACE, 'flex min-w-0 flex-col gap-2 p-4 sm:p-5')}>
+      <div className="flex h-[34px] items-center justify-between gap-2">
         <h2 className="truncate text-[12.5px] font-medium text-ovs-crm-text-secondary">{label}</h2>
-        {action && <ArrowCircle label={action.label} onClick={action.run} />}
+        {action && <ArrowCircle label={action.label} onClick={action.run} tone="soft" />}
       </div>
-      <div className="flex h-[56px] items-end justify-between gap-2.5">
+      <div className="flex h-[56px] items-end justify-between gap-2.5 sm:h-[68px]">
         {value}
         {visual}
       </div>
-      <p className="min-h-[17px] text-[12px] leading-[17px] text-ovs-crm-text-secondary">{caption}</p>
+      <p className="min-h-[34px] text-[12px] leading-[17px] text-ovs-crm-text-secondary min-[900px]:min-h-[17px]">{caption}</p>
     </section>
   );
 }
 
 function Big({ children, small, tone = 'text-ovs-crm-text-primary' }: { children: React.ReactNode; small?: string; tone?: string }) {
   return (
-    <p className={cn('text-[34px] font-light leading-[0.9] tracking-[-0.05em] tabular-nums', tone)}>
+    <p className={cn('text-[44px] font-light leading-[0.9] tracking-[-0.05em] tabular-nums sm:text-[54px]', tone)}>
       {children}
       {small && <span className="ml-1 text-[18px] tracking-[-0.01em] text-ovs-crm-text-muted sm:text-[20px]">{small}</span>}
     </p>
@@ -78,7 +81,7 @@ function Ring({ share }: { share: number }) {
   const around = 2 * Math.PI * 27;
 
   return (
-    <svg viewBox="0 0 64 64" className="h-[52px] w-[52px] shrink-0" aria-hidden="true">
+    <svg viewBox="0 0 64 64" className="h-[50px] w-[50px] shrink-0 sm:h-[64px] sm:w-[64px]" aria-hidden="true">
       <defs>
         <linearGradient id="calendar-ring" x1="0" y1="0" x2="1" y2="1">
           <stop stopColor="#2FC4A8" />
@@ -166,17 +169,17 @@ export function DayHighlights({
   const done = toDo.filter((event) => event.done).length;
 
   return (
-    <div className={FRAME}>
+    <div className={FRAME_WITH_SIDE}>
       <Hero label="Next up" gradient="linear-gradient(118deg, #6E5CE6 0%, #A963DA 42%, #DE6E92 72%, #EE9456 100%)">
         <div className="relative flex items-center justify-between gap-3">
           <span className={GLASS}>{next ? `Next up · ${whenLabel(next, today)}` : 'Next up'}</span>
-          {next && <ArrowCircle label={`Details of ${next.title}`} onClick={() => onOpen(next)} />}
+          {next && <ArrowCircle label={`Details of ${next.title}`} onClick={() => onOpen(next)} tone="glass" />}
         </div>
 
         {next ? (
           <div className="relative flex flex-wrap items-end justify-between gap-3">
             <div className={cn('min-w-0 flex-1 basis-[220px]', SHADE)}>
-              <p className="text-[32px] font-light leading-none tracking-[-0.05em]">
+              <p className="text-[42px] font-light leading-none tracking-[-0.05em] sm:text-[54px]">
                 {next.all_day ? parseDay(next.at).getDate() : clockOf(next).time}
                 <span className="ml-1.5 text-[20px] tracking-[-0.01em]">{next.all_day ? formatDay(next.at, { month: 'short' }) : clockOf(next).half}</span>
               </p>
@@ -199,7 +202,7 @@ export function DayHighlights({
         ) : (
           <div className="relative flex flex-wrap items-end justify-between gap-3">
             <div className={SHADE}>
-              <p className="text-[28px] font-light leading-none tracking-[-0.04em]">All clear</p>
+              <p className="text-[38px] font-light leading-none tracking-[-0.04em] sm:text-[44px]">All clear</p>
               <p className="mt-2 text-[13px]">Nothing is ahead in the next 7 days.</p>
             </div>
             {onAddTask && (
@@ -230,7 +233,7 @@ export function DayHighlights({
           outlook.overdue_count === 0
             ? 'Nothing is slipping'
             : new Set(outlook.overdue_trend).size > 1
-              ? 'Trend over the last 14 days'
+              ? 'Growth over 14 days'
               : 'All older than 2 weeks'
         }
       />
@@ -261,7 +264,7 @@ export function PeriodHighlights({
     .filter((family) => family.count > 0);
 
   return (
-    <div className={FRAME}>
+    <div className={period === 'week' ? FRAME_WITH_SIDE : FRAME}>
       <Hero
         label={`This ${period}`}
         gradient={
@@ -282,7 +285,7 @@ export function PeriodHighlights({
         </div>
 
         <div className={cn('relative', SHADE)}>
-          <p className="text-[32px] font-light leading-none tracking-[-0.05em]">
+          <p className="text-[42px] font-light leading-none tracking-[-0.05em] sm:text-[54px]">
             {entries.length}
             <span className="ml-2 text-[18px] tracking-[-0.01em] sm:text-[20px]">{entries.length === 1 ? 'entry' : 'entries'}</span>
           </p>
@@ -316,10 +319,10 @@ export function PeriodHighlights({
 
 export function HighlightsSkeleton() {
   return (
-    <div className={cn(FRAME, 'animate-pulse')} aria-label="Loading highlights">
-      <div className="col-span-2 h-[132px] rounded-[26px] bg-[#E4DEFB] min-[900px]:col-span-1" />
-      <div className={cn(SURFACE, 'h-[132px]')} />
-      <div className={cn(SURFACE, 'h-[132px]')} />
+    <div className={cn(FRAME_WITH_SIDE, 'animate-pulse')} aria-label="Loading highlights">
+      <div className="col-span-2 h-[184px] rounded-[26px] bg-[#E4DEFB] min-[900px]:col-span-1" />
+      <div className={cn(SURFACE, 'h-[184px]')} />
+      <div className={cn(SURFACE, 'h-[184px]')} />
     </div>
   );
 }

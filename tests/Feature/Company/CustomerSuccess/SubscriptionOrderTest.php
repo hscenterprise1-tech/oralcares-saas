@@ -118,6 +118,21 @@ it('switches an add-on on when its bill is paid and adds it to the monthly figur
         ->and((float) $this->subscription->fresh()->mrr)->toBe(3598.0);
 });
 
+it('renews once, and refuses more than the renewal bill', function () {
+    $ends = $this->subscription->ends_at->copy();
+    $order = orders()->renewal($this->subscription, 12, $this->admin);
+    $total = (float) $order->quotation->grand_total;
+
+    expect(fn () => orders()->pay($order, $total + 1, 'cash', null, $this->admin))->toThrow(InvalidArgumentException::class);
+
+    orders()->pay($order, $total, 'cash', null, $this->admin, 'form-9');
+    orders()->pay($order->fresh(), $total, 'cash', null, $this->admin, 'form-9');
+
+    expect($order->quotation->payments()->count())->toBe(1)
+        ->and($this->subscription->fresh()->ends_at->toDateString())->toBe($ends->addMonths(12)->toDateString())
+        ->and(CommercialInvoice::count())->toBe(1);
+});
+
 it('moves the end date when a renewal is paid', function () {
     $ends = $this->subscription->ends_at->copy();
     $order = orders()->renewal($this->subscription, 12, $this->admin);
@@ -203,6 +218,31 @@ it('does not take a change for a customer the reader cannot reach', function () 
     $this->actingAs($outsider)
         ->post(route('company.customer-success.subscriptions.orders.store', $this->subscription), ['type' => 'renewal', 'months' => 1])
         ->assertForbidden();
+
+    expect(SubscriptionOrder::count())->toBe(0);
+});
+
+it('raises renewal bills for several contracts at once, and raising them again replaces the old bill rather than adding another', function () {
+    $url = route('company.customer-success.subscriptions.bill-renewals');
+
+    $this->actingAs($this->admin)->post($url, ['ids' => [$this->subscription->id], 'months' => 12])->assertSessionHasNoErrors()->assertSessionHas('success');
+    $first = SubscriptionOrder::sole();
+
+    $this->actingAs($this->admin)->post($url, ['ids' => [$this->subscription->id], 'months' => 1])->assertSessionHasNoErrors();
+
+    expect($first->fresh()->status)->toBe(SubscriptionOrderStatus::Cancelled)
+        ->and(SubscriptionOrder::where('status', '!=', SubscriptionOrderStatus::Cancelled->value)->count())->toBe(1);
+});
+
+it('refuses a bulk renewal without account authority and for contracts the reader cannot reach, and validates the request', function () {
+    $outsider = User::factory()->companyUser()->create(['organization_id' => $this->admin->organization_id]);
+    $url = route('company.customer-success.subscriptions.bill-renewals');
+
+    $this->actingAs($outsider)->post($url, ['ids' => [$this->subscription->id], 'months' => 1])->assertForbidden();
+
+    $this->actingAs($this->admin)->post($url, ['ids' => [], 'months' => 1])->assertSessionHasErrors('ids');
+    $this->actingAs($this->admin)->post($url, ['ids' => [$this->subscription->id], 'months' => 0])->assertSessionHasErrors('months');
+    $this->actingAs($this->admin)->post($url, ['ids' => [999999], 'months' => 1])->assertSessionHasErrors('order');
 
     expect(SubscriptionOrder::count())->toBe(0);
 });

@@ -30,7 +30,7 @@ class ReportController extends Controller
         [$from, $to] = $this->window($request);
 
         return inertia('Company/Operations/ReportsWorkspace', [
-            'report' => $this->reports->build($from, $to),
+            'report' => $this->reports->buildFor($request->user(), $from, $to),
             'filters' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
             'presets' => [
                 ['key' => 'this_month', 'label' => 'This month'],
@@ -53,7 +53,7 @@ class ReportController extends Controller
 
         [$from, $to] = $this->window($request);
 
-        $rows = $this->reports->toRows($this->reports->build($from, $to));
+        $rows = $this->reports->toRows($this->reports->buildFor($request->user(), $from, $to));
         $filename = "company-report-{$from->format('Ymd')}-{$to->format('Ymd')}.csv";
 
         return response()->streamDownload(function () use ($rows) {

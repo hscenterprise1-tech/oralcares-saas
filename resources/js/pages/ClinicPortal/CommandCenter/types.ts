@@ -73,6 +73,8 @@ export interface MoneySection {
   today: MoneyPeriod;
   month: MoneyPeriod;
   outstanding: MoneyCell;
+  /** Billed and collected over the period before (yesterday; last month's same days). */
+  compare?: { today: { billed: number; collected: number }; month: { billed: number; collected: number } };
   summary_href: string | null;
   trend: TrendDay[];
 }
@@ -93,6 +95,8 @@ export interface SpendingSection {
     href: string | null;
     categories: { name: string; total: number }[];
   };
+  /** Approved and paid expenses dated today. */
+  today?: { spent: number };
   to_decide: SpendingBucket;
   to_pay: SpendingBucket;
 }
@@ -178,7 +182,71 @@ export interface TrailSection {
   items: TrailItem[];
 }
 
+export interface StockSection {
+  state: 'ready';
+  items: number;
+  out: number;
+  low: number;
+  expiring_soon: number;
+  expired: number;
+  attention: { name: string; unit: string; on_hand: number; status: string; expiring: boolean; expired: boolean; branch: string | null }[];
+  href: string | null;
+}
+
+export interface PracticeSection {
+  state: 'ready';
+  new_patients: { this_month: number; last_month: number; href: string | null };
+  visits: { kept: number; missed: number; cancelled: number; missed_rate: number | null; href: string | null };
+  follow_ups_overdue: { value: number; href: string | null };
+}
+
+export interface DoctorsSection {
+  state: 'ready';
+  currency: string;
+  /** `billed` and `today_billed` are null for anyone but the owner. */
+  rows: { id: number; name: string; visits: number; today_visits: number; billed: number | null; today_billed: number | null }[];
+  href: string | null;
+}
+
+export interface ScheduleSection {
+  state: 'ready';
+  total: number;
+  rows: { id: number; time: string; patient: string; doctor: string | null; status: string; href: string | null }[];
+  href: string | null;
+}
+
+export interface DuesSection {
+  state: 'ready';
+  currency: string;
+  total: number;
+  patients: number;
+  rows: { id: number; patient: string; phone: string | null; due: number; bills: number; days: number | null; href: string | null }[];
+  href: string | null;
+}
+
+export interface CallbacksSection {
+  state: 'ready';
+  follow_ups: number;
+  missed: number;
+  rows: { key: string; patient: string; phone: string | null; kind: 'follow_up' | 'missed'; on: string; reason: string | null; href: string | null }[];
+  href: string | null;
+}
+
+export interface ClosuresSection {
+  state: 'ready';
+  items: { date: string; name: string }[];
+  total: number;
+  href: string | null;
+}
+
 export interface Sections {
+  schedule?: ScheduleSection | Failed;
+  dues?: DuesSection | Failed;
+  callbacks?: CallbacksSection | Failed;
+  stock?: StockSection | Failed;
+  practice?: PracticeSection | Failed;
+  doctors?: DoctorsSection | Failed;
+  closures?: ClosuresSection | Failed;
   mine?: MineSection | Failed;
   today?: TodaySection | Failed;
   money?: MoneySection | Failed;

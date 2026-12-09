@@ -59,7 +59,7 @@ class AppointmentPresenter
             'provider_name' => $appointment->practitioner?->name,
             'provider_on_leave' => isset($leaveDays[$appointment->practitioner_id.'|'.$appointment->scheduled_at?->toDateString()]),
             'service' => $appointment->service ? ['id' => $appointment->service->id, 'name' => $appointment->service->name] : null,
-            'resource' => $roomsEnabled && $appointment->room ? ['name' => $appointment->room->name, 'type' => $appointment->room->type] : null,
+            'resource' => $roomsEnabled && $appointment->room ? ['name' => $appointment->room->name, 'type' => $appointment->room->type, 'floor' => $appointment->room->floor] : null,
             'start' => $appointment->scheduled_at?->format('Y-m-d\TH:i:s'),
             'end' => $appointment->endsAt()?->format('Y-m-d\TH:i:s'),
             'duration_minutes' => $appointment->duration_minutes ?? 15,

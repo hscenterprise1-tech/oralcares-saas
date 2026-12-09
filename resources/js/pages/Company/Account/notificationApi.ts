@@ -1,16 +1,8 @@
 /**
  * The shared notification API, as the Company account pages call it.
- *
- * Laravel puts the CSRF token in the `XSRF-TOKEN` cookie on every web response;
- * sending it back as a header is how a same-origin `fetch` authenticates a write
- * without the page needing a `<meta>` tag of its own.
  */
 
-function xsrfToken(): string {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-
-  return match ? decodeURIComponent(match[1]) : '';
-}
+import { xsrfToken } from '@/lib/xsrf';
 
 export async function notificationApi<T = unknown>(
   url: string,

@@ -360,3 +360,55 @@ it('keeps the address a form or ad posts to the capture address', function () {
         ->and($lead->state)->toBe('Maharashtra')
         ->and($lead->has_complete_address)->toBeTrue();
 });
+
+it('takes an IndiaMART push in its own format, once however often it is retried', function () {
+    MarketingSettings::create(['organization_id' => $this->org->id, 'lead_capture_token' => 'tok-abc']);
+
+    $push = ['CODE' => 200, 'STATUS' => 'SUCCESS', 'RESPONSE' => [
+        'UNIQUE_QUERY_ID' => 'IM-1001',
+        'SENDER_NAME' => 'Dr. Rao',
+        'SENDER_COMPANY' => 'Rao Dental Care',
+        'SENDER_MOBILE' => '+91-9811133344',
+        'SENDER_EMAIL' => 'rao@dental.test',
+        'SENDER_CITY' => 'Hyderabad',
+        'QUERY_PRODUCT_NAME' => 'Clinic software',
+        'QUERY_MESSAGE' => 'Need pricing',
+    ]];
+
+    $this->postJson(route('webhooks.lead-capture.channel', ['token' => 'tok-abc', 'channel' => 'indiamart']), $push)->assertCreated();
+    $this->postJson(route('webhooks.lead-capture.channel', ['token' => 'tok-abc', 'channel' => 'indiamart']), $push)->assertOk()->assertJson(['duplicate' => true]);
+
+    $lead = Lead::where('company_name', 'Rao Dental Care')->firstOrFail();
+
+    expect(Lead::where('company_name', 'Rao Dental Care')->count())->toBe(1)
+        ->and($lead->source)->toBe('indiamart')
+        ->and($lead->contact_name)->toBe('Dr. Rao')
+        ->and($lead->followup_notes)->toContain('Clinic software');
+});
+
+it('takes a JustDial lead, a Meta lead-ad form and a forwarded enquiry email', function () {
+    MarketingSettings::create(['organization_id' => $this->org->id, 'lead_capture_token' => 'tok-abc']);
+    $post = fn (string $channel, array $body) => $this->postJson(route('webhooks.lead-capture.channel', ['token' => 'tok-abc', 'channel' => $channel]), $body);
+
+    $post('justdial', ['leadid' => 'JD-9', 'prefix' => 'Dr.', 'name' => 'Mehta', 'mobile' => '9811144455', 'category' => 'Dental software', 'city' => 'Surat'])->assertCreated();
+    $post('meta', ['field_data' => [
+        ['name' => 'full_name', 'values' => ['Anita Shah']],
+        ['name' => 'phone_number', 'values' => ['+919811166677']],
+        ['name' => 'email', 'values' => ['anita@shah.test']],
+    ], 'leadgen_id' => 'FB-5'])->assertCreated();
+    $post('email', ['from' => 'Kiran Joshi <kiran@joshi.test>', 'subject' => 'Demo please', 'text' => 'Call me on 98111 88899 about your software.'])->assertCreated();
+
+    expect(Lead::where('contact_name', 'Dr. Mehta')->value('source'))->toBe('justdial')
+        ->and(Lead::where('contact_name', 'Anita Shah')->value('source'))->toBe('facebook')
+        ->and(Lead::where('contact_name', 'Kiran Joshi')->first())
+        ->source->toBe('email')
+        ->phone->not->toBeNull();
+});
+
+it('refuses an unknown channel or token, and a provider lead with no way to reach the person', function () {
+    MarketingSettings::create(['organization_id' => $this->org->id, 'lead_capture_token' => 'tok-abc']);
+
+    $this->postJson('/webhooks/lead-capture/tok-abc/unknown', ['name' => 'X'])->assertNotFound();
+    $this->postJson(route('webhooks.lead-capture.channel', ['token' => 'wrong', 'channel' => 'indiamart']), ['SENDER_MOBILE' => '9811100000'])->assertNotFound();
+    $this->postJson(route('webhooks.lead-capture.channel', ['token' => 'tok-abc', 'channel' => 'indiamart']), ['SENDER_NAME' => 'No contact'])->assertStatus(422);
+});

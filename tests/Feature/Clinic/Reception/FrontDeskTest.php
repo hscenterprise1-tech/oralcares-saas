@@ -203,7 +203,7 @@ test('the desk reads a fixed number of queries however busy the day is, and send
 
     expect($many)->toBe($few)
         ->and(array_keys($desk['waiting'][0]))->toEqualCanonicalizing([
-            'id', 'status', 'priority', 'patient', 'source', 'case', 'visit', 'doctor', 'checked_in_at', 'called_at', 'started_at', 'completed_at',
+            'id', 'status', 'priority', 'patient', 'source', 'case', 'visit', 'doctor', 'floor', 'checked_in_at', 'called_at', 'started_at', 'completed_at',
             'wait_minutes', 'safety', 'safety_more', 'can_correct', 'links',
         ])
         ->and(array_keys($desk['waiting'][0]['patient']))->toBe(['id', 'name', 'uhid', 'age', 'gender']);

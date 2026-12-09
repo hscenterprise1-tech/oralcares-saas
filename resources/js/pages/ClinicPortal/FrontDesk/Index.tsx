@@ -349,7 +349,7 @@ function FrontDesk({ desk, billing, follow_ups, lab, intake, can, links }: Props
         {tiles}
       </section>
 
-      <div className={sidePanels > 0 ? 'grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]' : ''}>
+      <div className={sidePanels > 0 ? 'grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_340px]' : ''}>
         <div ref={queueRef} className="min-w-0 scroll-mt-20">
           <QueueBoard
             mode={mode}
@@ -366,7 +366,7 @@ function FrontDesk({ desk, billing, follow_ups, lab, intake, can, links }: Props
         </div>
 
         {sidePanels > 0 && (
-          <aside aria-label="More for the desk" className="grid min-w-0 content-start gap-4">
+          <aside aria-label="More for the desk" className="grid min-w-0 content-start gap-4 md:grid-cols-2 md:items-start 2xl:grid-cols-1">
             {/* Money first: the desk takes the payment as soon as a treatment ends. */}
             {billing && billing.can.collect && <PaymentsPanel billing={billing} onRows={onRows} />}
             <LabCasesPanel lab={lab} />

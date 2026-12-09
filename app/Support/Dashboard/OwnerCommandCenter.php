@@ -2,13 +2,21 @@
 
 namespace App\Support\Dashboard;
 
+use App\AppointmentStatus;
+use App\BillingStatus;
 use App\ClinicPermission;
 use App\EmploymentStatus;
+use App\Models\Appointment;
+use App\Models\Branch;
 use App\Models\Clinic;
+use App\Models\Patient;
+use App\Models\PatientFollowUp;
 use App\PaymentMethod;
+use App\Services\Appointments\ClinicHolidays;
 use App\Services\Billing\BillingRegister;
 use App\Services\Business\ClinicExpenses;
 use App\Services\ClinicContext;
+use App\Services\Inventory\ClinicInventory;
 use App\Services\PaymentService;
 use App\Services\ResourceLimitService;
 use App\Support\ClinicAccess\BranchReach;
@@ -29,6 +37,9 @@ use Throwable;
  *
  * It is built in sections:
  *  - today: the day's operations;
+ *  - schedule: today's patients, by time;
+ *  - dues: who still owes money (owner only);
+ *  - callbacks: follow-ups due and missed visits to ring;
  *  - money: billing for today and this month;
  *  - spending: expenses waiting on someone;
  *  - decisions;
@@ -52,7 +63,7 @@ use Throwable;
 class OwnerCommandCenter
 {
     /** Sections only the owner sees, with the owner's privileges in effect. */
-    public const OWNER_SECTIONS = ['money', 'people', 'security', 'activity'];
+    public const OWNER_SECTIONS = ['money', 'dues', 'people', 'security', 'activity'];
 
     /** How many clinic days the money trend covers, today included. */
     public const TREND_DAYS = 30;
@@ -89,7 +100,7 @@ class OwnerCommandCenter
         $this->routeParameters = $routeParameters;
         $sections = [];
 
-        foreach (['mine', 'today', 'money', 'spending', 'decisions', 'branches', 'people', 'security', 'activity'] as $name) {
+        foreach (['mine', 'today', 'schedule', 'money', 'dues', 'callbacks', 'spending', 'decisions', 'branches', 'stock', 'practice', 'doctors', 'closures', 'people', 'security', 'activity'] as $name) {
             if (in_array($name, self::OWNER_SECTIONS, true) && ! ($this->access->isOwner() && $this->access->ownerModeActive())) {
                 continue;
             }
@@ -157,6 +168,137 @@ class OwnerCommandCenter
         return $figures === [] ? null : ['state' => 'ready', 'figures' => $figures];
     }
 
+    /* ------------------------------------------------------------- schedule */
+
+    /**
+     * Today's patients in time order, with their doctor and where they are. Cancelled bookings are left out.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function schedule(): ?array
+    {
+        if (! $this->access->allows(['permissions' => ['appointment.view'], 'module' => 'appointments'])) {
+            return null;
+        }
+
+        $today = ClinicClock::today();
+        $query = Appointment::withoutGlobalScopes()->where('appointments.clinic_id', $this->clinic()->id)
+            ->whereBetween('scheduled_at', [$today->startOfDay(), $today->endOfDay()])
+            ->where('status', '!=', AppointmentStatus::Cancelled->value);
+        $this->reach(ClinicPermission::AppointmentView)->apply($query, 'appointments.branch_id', $this->context->branch()?->id);
+        $total = (clone $query)->count();
+        $rows = $query->with(['patient' => fn ($patient) => $patient->withoutGlobalScopes(), 'practitioner' => fn ($doctor) => $doctor->withoutGlobalScopes()])
+            ->orderBy('scheduled_at')->limit(50)->get();
+
+        return [
+            'state' => 'ready',
+            'total' => $total,
+            'rows' => $rows->map(fn (Appointment $appointment) => [
+                'id' => $appointment->id,
+                'time' => $appointment->scheduled_at->format('g:i A'),
+                'patient' => $appointment->patient?->name ?? 'Patient',
+                'doctor' => $appointment->practitioner?->name,
+                'status' => $appointment->status->value,
+                'href' => $this->link('clinic.patients.show', ['patient' => $appointment->patient_id]),
+            ])->values()->all(),
+            'href' => $this->link('clinic.appointments.index', ['view' => 'day']),
+        ];
+    }
+
+    /* ----------------------------------------------------------------- dues */
+
+    /**
+     * Who still owes money: open balances added up per patient, the largest first. The total is the
+     * Outstanding figure of the Billing list.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function dues(): ?array
+    {
+        if (! $this->access->allows(['permissions' => ['billing.view'], 'module' => 'billing'])) {
+            return null;
+        }
+
+        $branch = $this->context->branch()?->id;
+        $open = DB::table('patient_billings')->where('clinic_id', $this->clinic()->id)
+            ->whereIn('status', [BillingStatus::Pending->value, BillingStatus::PartiallyPaid->value])->where('outstanding_balance', '>', 0);
+        $this->register->reach(ClinicPermission::BillingView)->apply($open, 'branch_id', $branch);
+
+        $rows = (clone $open)->groupBy('patient_id')
+            ->selectRaw('patient_id, sum(outstanding_balance) as due, min(issued_at) as oldest, count(*) as bills')
+            ->orderByDesc('due')->limit(8)->get();
+        $patients = DB::table('patients')->where('clinic_id', $this->clinic()->id)->whereIn('id', $rows->pluck('patient_id'))->get(['id', 'name', 'phone'])->keyBy('id');
+        $today = ClinicClock::today();
+
+        return [
+            'state' => 'ready',
+            'currency' => (string) config('reception.currency', 'INR'),
+            'total' => round((float) (clone $open)->sum('outstanding_balance'), 2),
+            'patients' => (clone $open)->distinct()->count('patient_id'),
+            'rows' => $rows->map(fn (object $row) => [
+                'id' => (int) $row->patient_id,
+                'patient' => $patients[$row->patient_id]->name ?? 'Patient',
+                'phone' => $patients[$row->patient_id]->phone ?? null,
+                'due' => round((float) $row->due, 2),
+                'bills' => (int) $row->bills,
+                'days' => $row->oldest === null ? null : (int) CarbonImmutable::parse($row->oldest)->startOfDay()->diffInDays($today->startOfDay()),
+                'href' => $this->link('clinic.patients.show', ['patient' => $row->patient_id]),
+            ])->values()->all(),
+            'href' => $this->link('clinic.billing.index', array_filter(['branch' => $branch])),
+        ];
+    }
+
+    /* ------------------------------------------------------------ callbacks */
+
+    /**
+     * Whom to ring: follow-ups due by today and not yet booked, then the patients who did not turn up in the
+     * last 7 days. Phone numbers go to the owner only.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function callbacks(): ?array
+    {
+        // The follow-up widget's rule without its need for one active branch: the owner reads every branch at once.
+        $clinic = $this->clinic();
+        if (! $this->access->allows(['permissions' => DashboardWidgets::FOLLOW_UPS['permissions'], 'module' => DashboardWidgets::FOLLOW_UPS['module']])
+            || (! $this->access->isOwner() && $this->visibility->hides($clinic, $this->access->roles(), 'follow_ups_due'))) {
+            return null;
+        }
+
+        $branch = $this->context->branch()?->id;
+        $today = ClinicClock::today();
+        $reach = $this->reach(ClinicPermission::PatientView);
+
+        $due = PatientFollowUp::query()->where('clinic_id', $clinic->id)->where('status', PatientFollowUp::DUE)
+            ->whereDate('due_on', '<=', $today->toDateString());
+        $reach->apply($due, 'branch_id', $branch);
+        $missed = Appointment::withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('status', AppointmentStatus::NoShow->value)
+            ->whereBetween('scheduled_at', [$today->subDays(6)->startOfDay(), $today->endOfDay()]);
+        $reach->apply($missed, 'branch_id', $branch);
+
+        $rows = (clone $due)->orderBy('due_on')->limit(6)->get()
+            ->map(fn (PatientFollowUp $followUp) => ['key' => "follow-up-{$followUp->id}", 'patient_id' => $followUp->patient_id, 'kind' => 'follow_up', 'on' => $followUp->due_on->toDateString(), 'reason' => $followUp->reason])
+            ->toBase()
+            ->concat((clone $missed)->orderByDesc('scheduled_at')->limit(4)->get()
+                ->map(fn (Appointment $appointment) => ['key' => "missed-{$appointment->id}", 'patient_id' => $appointment->patient_id, 'kind' => 'missed', 'on' => $appointment->scheduled_at->toDateString(), 'reason' => null])
+                ->toBase());
+        $patients = DB::table('patients')->where('clinic_id', $clinic->id)->whereIn('id', $rows->pluck('patient_id'))->get(['id', 'name', 'phone'])->keyBy('id');
+        $withPhone = $this->access->isOwner() && $this->access->ownerModeActive();
+
+        return [
+            'state' => 'ready',
+            'follow_ups' => (clone $due)->count(),
+            'missed' => (clone $missed)->count(),
+            'rows' => $rows->map(fn (array $row) => [
+                ...$row,
+                'patient' => $patients[$row['patient_id']]->name ?? 'Patient',
+                'phone' => $withPhone ? ($patients[$row['patient_id']]->phone ?? null) : null,
+                'href' => $this->link('clinic.patients.show', ['patient' => $row['patient_id']]),
+            ])->values()->all(),
+            'href' => $this->link('clinic.follow-ups.index', ['tab' => 'overdue', 'mine' => '0']),
+        ];
+    }
+
     /* ---------------------------------------------------------------- money */
 
     /**
@@ -205,12 +347,21 @@ class OwnerCommandCenter
             ];
         };
         $month = $period($today->startOfMonth());
+        // The period before, over the same number of days, so the owner can tell up from down.
+        $totals = function (CarbonImmutable $from, CarbonImmutable $to) use ($clinic, $reach, $branch): array {
+            $figures = $this->register->summary($clinic->id, $reach, null, ['q' => '', 'status' => null, 'branch' => $branch, 'from' => $from->toDateString(), 'to' => $to->toDateString(), 'method' => null, 'type' => null])['figures'];
+
+            return ['billed' => $figures['billed'], 'collected' => $figures['collected']];
+        };
+        $lastStart = $today->startOfMonth()->subMonth();
+        $lastEnd = $lastStart->addDays(min($today->day, $lastStart->daysInMonth) - 1);
 
         return [
             'state' => 'ready',
             'currency' => (string) config('reception.currency', 'INR'),
             'today' => $period($today),
             'month' => $month,
+            'compare' => ['today' => $totals($today->subDay(), $today->subDay()), 'month' => $totals($lastStart, $lastEnd)],
             // A balance as of now, over every open bill however old.
             'outstanding' => [
                 'value' => $this->register->summary($clinic->id, $reach, null, ['q' => '', 'status' => null, 'branch' => $branch, 'from' => null, 'to' => null, 'method' => null, 'type' => null])['figures']['outstanding'],
@@ -262,6 +413,9 @@ class OwnerCommandCenter
             ->where('spent_on', '>=', $today->startOfMonth()->toDateString())->where('spent_on', '<', $today->addDay()->toDateString());
         $reach->apply($month, 'clinic_expenses.branch_id');
         $monthBy = (clone $month)->selectRaw('status, sum(amount) as total')->groupBy('status')->pluck('total', 'status');
+        $spentToday = DB::table('clinic_expenses')->where('clinic_id', $this->clinic()->id)->whereIn('status', ['approved', 'paid'])
+            ->where('spent_on', '>=', $today->toDateString())->where('spent_on', '<', $today->addDay()->toDateString());
+        $reach->apply($spentToday, 'clinic_expenses.branch_id');
         $categories = app(ClinicExpenses::class)->categories($this->clinic());
         $topCategories = (clone $month)->whereIn('status', ['approved', 'paid'])->selectRaw('category_id, sum(amount) as total')
             ->groupBy('category_id')->orderByDesc('total')->limit(3)->pluck('total', 'category_id');
@@ -269,6 +423,7 @@ class OwnerCommandCenter
         return [
             'state' => 'ready',
             'currency' => (string) config('reception.currency', 'INR'),
+            'today' => ['spent' => round((float) $spentToday->sum('amount'), 2)],
             'month' => [
                 'spent' => round((float) ($monthBy['approved'] ?? 0) + (float) ($monthBy['paid'] ?? 0), 2),
                 'paid' => round((float) ($monthBy['paid'] ?? 0), 2),
@@ -317,8 +472,166 @@ class OwnerCommandCenter
         return ['state' => 'ready', ...$this->data->source('branchActivity')];
     }
 
-    /* --------------------------------------------------------------- people */
+    /* ---------------------------------------------------------------- stock */
 
+    /**
+     * What has run out, runs low or is close to expiry, at the branch being worked or at every branch when the
+     * owner looks at all of them. Only where the plan carries stock and the member may see it.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function stock(): ?array
+    {
+        if (! $this->access->allows(['permissions' => ['inventory.view'], 'capabilities' => ['inventory'], 'module' => 'inventory'])) {
+            return null;
+        }
+
+        $clinic = $this->clinic();
+        $branches = $this->context->branch() ? collect([$this->context->branch()]) : Branch::query()->where('clinic_id', $clinic->id)->orderBy('name')->limit(20)->get();
+        $service = app(ClinicInventory::class);
+        $totals = ['out' => 0, 'low' => 0, 'expiring_soon' => 0, 'expired' => 0, 'items' => 0];
+        $worst = collect();
+
+        foreach ($branches as $branch) {
+            $items = $service->items($clinic, $branch);
+            $report = $service->report($clinic, $branch, $items);
+            foreach (array_keys($totals) as $key) {
+                $totals[$key] += $report[$key];
+            }
+            $worst = $worst->merge(collect($items)->filter(fn (array $row) => in_array($row['status'], ['out', 'low'], true) || $row['expiring_soon'] > 0 || $row['expired_quantity'] > 0)
+                ->map(fn (array $row) => ['name' => $row['name'], 'unit' => $row['unit'], 'on_hand' => $row['on_hand'], 'status' => $row['status'], 'expiring' => $row['expiring_soon'] > 0, 'expired' => $row['expired_quantity'] > 0, 'branch' => $branches->count() > 1 ? $branch->name : null]));
+        }
+
+        $rank = ['out' => 0, 'low' => 1, 'ok' => 2, 'inactive' => 3];
+
+        return [
+            'state' => 'ready',
+            ...$totals,
+            'attention' => $worst->sortBy(fn (array $row) => ($rank[$row['status']] ?? 2) * 10 + ($row['expired'] ? 0 : 1))->take(5)->values()->all(),
+            'href' => $this->link('clinic.inventory.index'),
+        ];
+    }
+
+    /* ------------------------------------------------------------- practice */
+
+    /**
+     * How the practice is doing this month: patients registered against last month, how many booked visits were
+     * kept or missed, and how many follow-ups are overdue. Clinic-wide records (patients) are counted for the clinic;
+     * bookings follow the branch being worked.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function practice(): ?array
+    {
+        if (! $this->access->allows(['permissions' => ['patient.view'], 'module' => 'patients'])) {
+            return null;
+        }
+
+        $clinic = $this->clinic();
+        $branch = $this->context->branch()?->id;
+        $today = ClinicClock::today();
+        $monthStart = $today->startOfMonth();
+        $lastStart = $monthStart->subMonth();
+        $lastSameDay = $lastStart->addDays(min($today->day, $lastStart->daysInMonth) - 1)->endOfDay();
+
+        $newThis = Patient::query()->where('clinic_id', $clinic->id)->where('created_at', '>=', $monthStart)->count();
+        $newLast = Patient::query()->where('clinic_id', $clinic->id)->whereBetween('created_at', [$lastStart, $lastSameDay])->count();
+
+        $bookings = Appointment::withoutGlobalScopes()->where('clinic_id', $clinic->id)->when($branch, fn ($query) => $query->where('branch_id', $branch))
+            ->whereBetween('scheduled_at', [$monthStart, $today->endOfDay()])
+            ->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+        $kept = (int) collect(['completed', 'arrived', 'checked_in', 'in_consultation'])->sum(fn (string $status) => $bookings[$status] ?? 0);
+        $missed = (int) ($bookings['no_show'] ?? 0);
+        $cancelled = (int) ($bookings['cancelled'] ?? 0);
+
+        $overdue = PatientFollowUp::query()->where('clinic_id', $clinic->id)->whereIn('status', [PatientFollowUp::DUE, PatientFollowUp::BOOKED])
+            ->whereDate('due_on', '<', $today->toDateString())->count();
+
+        return [
+            'state' => 'ready',
+            'new_patients' => ['this_month' => $newThis, 'last_month' => $newLast, 'href' => $this->link('clinic.patients.index')],
+            'visits' => [
+                'kept' => $kept,
+                'missed' => $missed,
+                'cancelled' => $cancelled,
+                'missed_rate' => $kept + $missed > 0 ? round($missed / ($kept + $missed) * 100) : null,
+                'href' => $this->link('clinic.appointments.index', ['view' => 'month']),
+            ],
+            'follow_ups_overdue' => ['value' => $overdue, 'href' => $this->link('clinic.follow-ups.index')],
+        ];
+    }
+
+    /* -------------------------------------------------------------- doctors */
+
+    /**
+     * Each practitioner's day and month: visits completed, and for the owner the value of the bills raised in
+     * their name. Most billed, then most visits, this month first.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function doctors(): ?array
+    {
+        if (! $this->access->allows(['permissions' => ['appointment.view'], 'module' => 'appointments'])) {
+            return null;
+        }
+
+        $clinic = $this->clinic();
+        $branch = $this->context->branch()?->id;
+        $today = ClinicClock::today();
+        $visits = fn (CarbonImmutable $from) => Appointment::withoutGlobalScopes()->where('clinic_id', $clinic->id)->when($branch, fn ($query) => $query->where('branch_id', $branch))
+            ->where('status', AppointmentStatus::Completed->value)->whereBetween('scheduled_at', [$from->startOfDay(), $today->endOfDay()])
+            ->whereNotNull('practitioner_id')->selectRaw('practitioner_id, count(*) as n')->groupBy('practitioner_id')->pluck('n', 'practitioner_id');
+        $seesMoney = $this->access->isOwner() && $this->access->ownerModeActive() && $this->access->allows(['permissions' => ['billing.view'], 'module' => 'billing']);
+        $billed = fn (CarbonImmutable $from) => ! $seesMoney ? collect() : $this->register
+            ->bills($clinic->id, $this->register->reach(ClinicPermission::BillingView), ['q' => '', 'status' => null, 'branch' => $branch, 'from' => $from->toDateString(), 'to' => $today->toDateString(), 'method' => null, 'type' => null])
+            ->where('patient_billings.status', '!=', BillingStatus::Cancelled->value)->whereNotNull('patient_billings.doctor_id')
+            ->selectRaw('patient_billings.doctor_id, sum(final_amount) as total')->groupBy('patient_billings.doctor_id')->pluck('total', 'doctor_id');
+
+        $monthVisits = $visits($today->startOfMonth());
+        $todayVisits = $visits($today);
+        $monthBilled = $billed($today->startOfMonth());
+        $todayBilled = $billed($today);
+        $ids = $monthVisits->keys()->merge($monthBilled->keys())->unique();
+        $names = DB::table('clinic_employees')->where('clinic_id', $clinic->id)->whereIn('id', $ids)->pluck('name', 'id');
+
+        return [
+            'state' => 'ready',
+            'currency' => (string) config('reception.currency', 'INR'),
+            'rows' => $ids->map(fn ($id) => [
+                'id' => (int) $id,
+                'name' => (string) ($names[$id] ?? 'Practitioner'),
+                'visits' => (int) ($monthVisits[$id] ?? 0),
+                'today_visits' => (int) ($todayVisits[$id] ?? 0),
+                'billed' => $seesMoney ? round((float) ($monthBilled[$id] ?? 0), 2) : null,
+                'today_billed' => $seesMoney ? round((float) ($todayBilled[$id] ?? 0), 2) : null,
+            ])->sortByDesc(fn (array $row) => [$row['billed'], $row['visits']])->take(6)->values()->all(),
+            'href' => $this->link('clinic.reports.index'),
+        ];
+    }
+
+    /* ------------------------------------------------------------- closures */
+
+    /** The clinic's closed days in the next 30 days: holidays, for this branch or all. @return array<string, mixed>|null */
+    protected function closures(): ?array
+    {
+        $clinic = $this->clinic();
+        $branch = $this->context->branch() ?? Branch::query()->where('clinic_id', $clinic->id)->orderBy('id')->first();
+        if ($branch === null) {
+            return null;
+        }
+        $today = ClinicClock::today();
+        $days = app(ClinicHolidays::class)->between($clinic, $branch, $today, $today->addDays(30));
+        ksort($days);
+
+        return [
+            'state' => 'ready',
+            'items' => collect($days)->map(fn (string $name, string $date) => ['date' => $date, 'name' => $name])->take(5)->values()->all(),
+            'total' => count($days),
+            'href' => $this->access->allows(['permissions' => ['settings.manage']]) ? $this->link('admin.holidays.index') : null,
+        ];
+    }
+
+    /* --------------------------------------------------------------- people */
     /**
      * Logins in use against the plan's limits, counted as `ResourceLimitService`
      * enforces them; branches; profiles without a login (never a seat); and who
@@ -413,6 +726,11 @@ class OwnerCommandCenter
         $clinic = $this->access->clinic();
 
         return $this->access->isOwner() || $clinic === null || ! $this->visibility->hides($clinic, $this->access->roles(), $widget);
+    }
+
+    private function reach(ClinicPermission $permission): BranchReach
+    {
+        return BranchReach::for($this->context->membership() ?? abort(403), auth()->user() ?? abort(403), $permission);
     }
 
     /** @param  array<string, mixed>  $query */

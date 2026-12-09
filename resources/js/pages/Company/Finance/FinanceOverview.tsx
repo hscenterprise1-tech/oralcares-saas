@@ -534,14 +534,14 @@ export default function FinanceOverview({
           <CardHead
             icon={FileText}
             title="Receivables"
-            hint={`${receivables.invoice_count} open invoice${receivables.invoice_count === 1 ? '' : 's'}, by how late they are`}
+            hint={`${receivables.invoice_count} open bill${receivables.invoice_count === 1 ? '' : 's'}, by how late they are`}
             hue={HUE.orange}
           />
 
           {receivables.total_outstanding === 0 ? (
             <div className="flex min-h-[180px] flex-col items-center justify-center gap-1.5 rounded-[20px] bg-ovs-crm-surface-inset">
               <p className="text-[13px] font-medium text-ovs-crm-text-primary">Nothing outstanding</p>
-              <p className="text-[12px] text-ovs-crm-text-muted">Every invoice raised has been settled.</p>
+              <p className="text-[12px] text-ovs-crm-text-muted">Every agreed bill has been paid.</p>
             </div>
           ) : (
             <>

@@ -46,3 +46,4 @@ Thumbs.db
 # Local-only developer scripts: browser checks with dev logins, data seeders.
 # Never committed or deployed.
 /.local/
+.env.concurrency.company

@@ -109,10 +109,11 @@ function formatDate(iso: string): string {
 export function ClinicalResourcesStep(form: StepFormProps) {
   const label = asString(form.meta.label) || 'Treatment rooms';
   const max = Number(form.meta.max ?? 50);
+  const min = Number(form.meta.min ?? 1);
 
   return (
     <div className="max-w-xs">
-      <NumberField form={form} name="count" label={`Number of ${label.toLowerCase()}`} required min={1} max={max} step={1} hint={`Between 1 and ${max}.`} />
+      <NumberField form={form} name="count" label={`Number of ${label.toLowerCase()}`} required min={min} max={max} step={1} hint={min === 0 ? `Optional: enter 0 or skip if you do not track them. Up to ${max}.` : `Between 1 and ${max}.`} />
     </div>
   );
 }

@@ -12,6 +12,7 @@ class ClinicRoom extends Model
         'name',
         'key',
         'type',
+        'floor',
         'is_active',
     ];
 

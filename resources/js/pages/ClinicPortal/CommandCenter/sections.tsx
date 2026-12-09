@@ -27,7 +27,7 @@ import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 import { ErrorState } from '@/clinic/ui/states';
 import { firstNameOf, formatMoney, formatNumber } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
-import type { BranchesSection, DecisionsSection, Figure, MineSection, MoneyPeriod, MoneySection, PeopleSection, SpendingSection, TrailSection, TrendDay } from './types';
+import type { ClosuresSection, DoctorsSection, PracticeSection, StockSection, BranchesSection, DecisionsSection, Figure, MineSection, MoneyPeriod, MoneySection, PeopleSection, SpendingSection, TrailSection, TrendDay } from './types';
 
 /**
  * The page's one surface: solid white, a hairline border and the portal's own
@@ -237,6 +237,17 @@ export function PeriodSwitch({ period, onChange }: { period: Period; onChange: (
   );
 }
 
+/** The gradient each figure card stands on, one per tone (the Company dashboard's posters). */
+const POSTER: Record<Tone, { from: string; via: string; to: string; glow: string }> = {
+  blue: { from: '#2E62D8', via: '#434FC8', to: '#6236B4', glow: '#434FC8' },
+  teal: { from: '#0F7A76', via: '#1868A8', to: '#3C4EBC', glow: '#1868A8' },
+  violet: { from: '#6750DC', via: '#4838C0', to: '#2A58C8', glow: '#4838C0' },
+  amber: { from: '#C96A10', via: '#C84A28', to: '#A82E62', glow: '#C84A28' },
+  rose: { from: '#DC3A40', via: '#C02C78', to: '#842A98', glow: '#C02C78' },
+  mint: { from: '#157A4E', via: '#0F7A76', to: '#1868A8', glow: '#0F7A76' },
+  slate: { from: '#475569', via: '#3B4A63', to: '#2B3550', glow: '#3B4A63' },
+};
+
 /** The collected share of what was billed, or null when nothing was billed (never a made-up 0%). */
 export function collectionRate(period: MoneyPeriod): number | null {
   return period.billed.value > 0 ? Math.round((period.collected.value / period.billed.value) * 100) : null;
@@ -283,12 +294,19 @@ export function KpiCard({
   style?: CSSProperties;
   className?: string;
 }) {
+  const colour = POSTER[tone];
+  const long = value.length > 7;
   const body = (
     <>
-      <span className={cn('pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br', TONES[tone].wash)} aria-hidden="true" />
+      <span aria-hidden="true" className="absolute -right-14 -top-14 -z-10 h-44 w-44 rounded-full border-[22px] border-white/[0.13]" />
+      <span
+        aria-hidden="true"
+        className="absolute bottom-0 right-0 -z-10 h-3/4 w-3/4 opacity-50 [mask-image:linear-gradient(135deg,transparent_40%,#000)]"
+        style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,.55) 1.2px, transparent 1.5px)', backgroundSize: '13px 13px' }}
+      />
       <span className="flex items-start justify-between gap-2">
-        <span className="min-w-0">
-          <span className={cn('block truncate text-[13px] font-medium leading-5', TONES[tone].ink)}>
+        <span className="min-w-0 rounded-[14px] bg-black/20 px-2.5 py-1.5 text-[11px] font-semibold leading-[14px] backdrop-blur">
+          <span className="block truncate">
             {shortLabel ? (
               <>
                 <span className="sm:hidden">{shortLabel}</span>
@@ -297,25 +315,34 @@ export function KpiCard({
             ) : (
               label
             )}
+            <span className="hidden font-normal opacity-80 sm:inline"> · {period}</span>
           </span>
-          <span className="block text-[12px] leading-4 text-cx-text-3">{period}</span>
         </span>
-        <IconChip icon={icon} tone={tone} size="sm" />
+        <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/20">
+          {(() => {
+            const Icon = icon;
+
+            return <Icon className="h-4 w-4" />;
+          })()}
+        </span>
       </span>
       {/* Two to a row on a phone, so the figure steps down a size there to keep a long amount on one line. */}
-      <span className="mt-3 block break-words text-[20px] font-semibold leading-7 tracking-[-0.02em] text-cx-nav-ink tabular-nums sm:text-[24px]">{value}</span>
-      <span className="mt-1 block min-h-4 text-[12px] leading-4 text-cx-text-2">{note}</span>
+      <span className={cn('mt-4 block break-words font-light leading-[0.95] tracking-[-0.05em] tabular-nums [text-shadow:0_4px_18px_rgba(30,10,60,.28)]', long ? 'text-[26px] sm:text-[30px]' : 'text-[32px] sm:text-[38px]')}>{value}</span>
+      <span className="mt-2 block min-h-4 text-[12px] leading-4 text-white/90 [text-shadow:0_1px_8px_rgba(30,10,60,.35)] [&_*]:!text-white/90">{note}</span>
       {href && (
-        <ArrowUpRight className={cn('absolute bottom-4 right-4 h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100', TONES[tone].ink)} aria-hidden="true" />
+        <span aria-hidden="true" className="absolute bottom-3.5 right-3.5 grid h-8 w-8 place-items-center rounded-full bg-white text-cx-nav-ink opacity-0 shadow-[0_10px_20px_-10px_rgba(0,0,0,.5)] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <ArrowUpRight className="h-4 w-4" />
+        </span>
       )}
     </>
   );
-  const classes = cn('group relative isolate flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/70 p-4 shadow-cx-card sm:p-5', className);
-  const lift = 'transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-cx-raised motion-reduce:transition-none motion-reduce:hover:translate-y-0';
+  const classes = cn('group relative isolate flex min-w-0 flex-col overflow-hidden rounded-[24px] p-4 text-white sm:rounded-[28px] sm:p-[18px]', className);
+  const lift = 'transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0';
+  style = { background: `linear-gradient(150deg, ${colour.from}, ${colour.via} 62%, ${colour.to})`, boxShadow: `0 22px 38px -24px ${colour.glow}`, ...style };
 
   if (onSelect) {
     return (
-      <button type="button" onClick={onSelect} aria-pressed={active} aria-label={`${description}: ${value}. Show the list`} className={cn(classes, 'text-left', lift, FOCUS, active && 'ring-2 ring-inset ring-cx-nav-ink/15')} style={style}>
+      <button type="button" onClick={onSelect} aria-pressed={active} aria-label={`${description}: ${value}. Show the list`} className={cn(classes, 'text-left', lift, FOCUS, active && 'ring-4 ring-cx-nav-ink/25')} style={style}>
         {body}
       </button>
     );
@@ -345,6 +372,10 @@ export function KpiRow({ money, period }: { money: MoneySection; period: Period 
   const bills = p.billed.count ?? null;
   const payments = (p.methods ?? []).reduce((sum, method) => sum + method.count, 0);
   const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
+  const against = period === 'today' ? 'yesterday' : 'last month';
+  const before = money.compare?.[period];
+  const billedDelta = deltaNote(p.billed.value, before?.billed, against);
+  const collectedDelta = deltaNote(p.collected.value, before?.collected, against);
 
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
@@ -356,7 +387,7 @@ export function KpiRow({ money, period }: { money: MoneySection; period: Period 
         period={PERIOD_LABEL[period]}
         description={`Billed ${when}`}
         value={formatMoney(p.billed.value, c)}
-        note={[bills !== null ? plural(bills, 'bill', 'bills') : 'Bills issued', p.discounts.value > 0 ? `${formatMoney(p.discounts.value, c)} discounts` : null].filter(Boolean).join(' · ')}
+        note={[billedDelta, bills !== null ? plural(bills, 'bill', 'bills') : 'Bills issued', p.discounts.value > 0 ? `${formatMoney(p.discounts.value, c)} discounts` : null].filter(Boolean).join(' · ')}
         href={p.billed.href}
       />
       <KpiCard
@@ -367,7 +398,7 @@ export function KpiRow({ money, period }: { money: MoneySection; period: Period 
         period={PERIOD_LABEL[period]}
         description={`Collected ${when}`}
         value={formatMoney(p.collected.value, c)}
-        note={p.net_collected.value !== p.collected.value ? `${formatMoney(p.net_collected.value, c)} after refunds` : payments > 0 ? plural(payments, 'payment', 'payments') : 'Payments received'}
+        note={[collectedDelta, p.net_collected.value !== p.collected.value ? `${formatMoney(p.net_collected.value, c)} after refunds` : payments > 0 ? plural(payments, 'payment', 'payments') : 'Payments received'].filter(Boolean).join(' · ')}
         href={p.collected.href}
       />
       <KpiCard
@@ -1383,5 +1414,240 @@ export function Welcome({
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2.5">{actions}</div>}
       </div>
     </header>
+  );
+}
+
+/* ------------------------------------------------- stock, practice, doctors */
+
+/** Stock that has run out, runs low or nears expiry, with the worst items named. */
+export function StockPanel({ stock }: { stock: StockSection }) {
+  const href = stock.href;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+        <ColourStat tone="rose" icon={AlertTriangle} label="Out" value={stock.out} href={href} />
+        <ColourStat tone="amber" icon={Layers} label="Low" value={stock.low} href={href} />
+        <ColourStat tone="violet" icon={Hourglass} label="Expiring" value={stock.expiring_soon} href={href} />
+        <ColourStat tone="slate" icon={ShieldAlert} label="Expired" value={stock.expired} href={href} />
+      </div>
+      {stock.attention.length === 0 ? (
+        <p className="text-[13px] text-cx-text-2">{stock.items === 0 ? 'No stock items yet.' : 'Everything is stocked and in date.'}</p>
+      ) : (
+        <ul className="divide-y divide-cx-line/60">
+          {stock.attention.map((row, index) => (
+            <li key={`${row.name}-${index}`} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+              <span className="min-w-0 truncate font-medium text-cx-nav-ink">
+                {row.name}
+                {row.branch && <span className="ml-1.5 font-normal text-cx-text-3">· {row.branch}</span>}
+              </span>
+              <span className={cn('shrink-0 tabular-nums', row.status === 'out' || row.expired ? 'text-cx-rose-ink' : 'text-cx-amber-ink')}>
+                {row.expired ? 'Expired stock' : row.status === 'out' ? 'Out' : row.status === 'low' ? `${formatNumber(row.on_hand)} ${row.unit} left` : 'Expiring soon'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {href && (
+        <Go href={href} label="Open Stock">
+          Open Stock
+        </Go>
+      )}
+    </div>
+  );
+}
+
+function PracticeTile({ label, value, note, href, tone }: { label: string; value: string; note?: string; href: string | null; tone: Tone }) {
+  const body = (
+    <>
+      <span className={cn('block text-[12.5px] font-medium', TONES[tone].ink)}>{label}</span>
+      <span className="mt-1 block text-[22px] font-semibold leading-7 text-cx-nav-ink tabular-nums">{value}</span>
+      {note && <span className="mt-0.5 block text-[12px] text-cx-text-2">{note}</span>}
+    </>
+  );
+  const cls = cn('block h-full rounded-md bg-gradient-to-br px-4 py-3.5', TONES[tone].wash);
+
+  return href ? (
+    <Link href={href} className={cn(cls, FOCUS)}>
+      {body}
+    </Link>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
+}
+
+/** How the practice is doing this month: new patients against last month, kept and missed visits, overdue follow-ups. */
+export function PracticePanel({ practice, stacked = false }: { practice: PracticeSection; stacked?: boolean }) {
+  const { new_patients: fresh, visits, follow_ups_overdue: overdue } = practice;
+  const change = fresh.last_month > 0 ? Math.round(((fresh.this_month - fresh.last_month) / fresh.last_month) * 100) : null;
+
+  return (
+    <div className={cn('grid gap-2.5', stacked ? 'sm:grid-cols-3 xl:grid-cols-1' : 'sm:grid-cols-3')}>
+      <PracticeTile tone="blue" label="New patients" value={formatNumber(fresh.this_month)} note={change === null ? 'This month' : `${change >= 0 ? '+' : ''}${change}% vs same days last month`} href={fresh.href} />
+      <PracticeTile
+        tone="teal"
+        label="Visits kept"
+        value={formatNumber(visits.kept)}
+        note={visits.missed > 0 || visits.cancelled > 0 ? `${visits.missed} missed${visits.missed_rate !== null ? ` (${visits.missed_rate}%)` : ''} · ${visits.cancelled} cancelled` : 'None missed'}
+        href={visits.href}
+      />
+      <PracticeTile tone={overdue.value > 0 ? 'rose' : 'mint'} label="Overdue follow-ups" value={formatNumber(overdue.value)} note={overdue.value > 0 ? 'Patients waiting to hear from you' : 'All caught up'} href={overdue.href} />
+    </div>
+  );
+}
+
+/** Completed visits per practitioner this month, on one scale. */
+export function DoctorsPanel({ doctors }: { doctors: DoctorsSection }) {
+  if (doctors.rows.length === 0) {
+    return <p className="text-[13px] text-cx-text-2">No completed visits yet this month.</p>;
+  }
+  const max = Math.max(1, ...doctors.rows.map((row) => row.visits));
+
+  return (
+    <ul className="space-y-3">
+      {doctors.rows.map((row) => (
+        <li key={row.id}>
+          <div className="flex items-baseline justify-between gap-3 text-[13px]">
+            <span className="min-w-0 truncate font-medium text-cx-nav-ink">{row.name}</span>
+            <span className="shrink-0 tabular-nums text-cx-text-2">{formatNumber(row.visits)} visits</span>
+          </div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-cx-slate-bg" aria-hidden="true">
+            <div className="h-full rounded-full bg-cx-primary" style={{ width: `${(row.visits / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The days the clinic is closed in the coming month. */
+export function ClosuresPanel({ closures }: { closures: ClosuresSection }) {
+  const label = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+
+  return (
+    <div className="space-y-3">
+      {closures.items.length === 0 ? (
+        <p className="text-[13px] text-cx-text-2">No closures in the next 30 days.</p>
+      ) : (
+        <ul className="divide-y divide-cx-line/60">
+          {closures.items.map((item) => (
+            <li key={item.date} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+              <span className="font-medium text-cx-nav-ink">{item.name}</span>
+              <span className="shrink-0 text-cx-text-2">{label(item.date)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {closures.href && (
+        <Go href={closures.href} label="Manage holidays">
+          Manage holidays
+        </Go>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------- strip and quiet list */
+
+/** How a figure moved against the period before: "▲ 12% vs yesterday". Nothing when there is nothing to compare with. */
+export function deltaNote(now: number, before: number | undefined, against: string): string | null {
+  if (before === undefined || (before === 0 && now === 0)) {
+    return null;
+  }
+  if (before === 0) {
+    return `New · nothing ${against}`;
+  }
+  const change = Math.round(((now - before) / before) * 100);
+
+  return `${change > 0 ? '▲' : change < 0 ? '▼' : '='} ${Math.abs(change)}% vs ${against}`;
+}
+
+/**
+ * What needs the owner today, as one row of chips straight under the greeting:
+ * each names the thing, carries its count and goes to where it is dealt with.
+ * With nothing waiting, a single quiet line says so.
+ */
+export function ActionStrip({ items }: { items: AttentionItem[] }) {
+  if (items.length === 0) {
+    return (
+      <div className={cn('flex items-center gap-3 rounded-2xl border border-cx-green-ink/15 bg-cx-green-bg px-5 py-3.5 text-[13.5px] font-medium text-cx-green-ink', rise(1).className)}>
+        <BadgeCheck className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        All clear. Nothing is waiting on you today.
+      </div>
+    );
+  }
+
+  return (
+    <section aria-label="Needs your attention" className={cn('space-y-2.5', rise(1).className)}>
+      <h2 id="attention-title" className="text-[13px] font-semibold uppercase tracking-wide text-cx-text-3">
+        Needs you today · {items.length}
+      </h2>
+      <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+        {items.map((item) => {
+          const urgent = item.tone === 'rose';
+          const inner = (
+            <>
+              <IconChip icon={item.icon} tone={item.tone} size="sm" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13.5px] font-semibold leading-5 text-cx-nav-ink">{item.primary}</span>
+                {item.secondary && <span className="block truncate text-[12px] leading-4 text-cx-text-2">{item.secondary}</span>}
+              </span>
+              {item.count !== undefined && <span className={cn('rounded-full px-2.5 py-0.5 text-[13px] font-semibold tabular-nums', TONES[item.tone].soft, TONES[item.tone].ink)}>{formatNumber(item.count)}</span>}
+              {item.href && <ChevronRight className="h-4 w-4 shrink-0 text-cx-text-3" aria-hidden="true" />}
+            </>
+          );
+          const cls = cn('flex min-h-[60px] items-center gap-3 rounded-2xl border bg-white px-4 py-2.5 shadow-cx-card', urgent ? 'border-cx-rose-ink/25' : 'border-cx-line/80');
+
+          return (
+            <li key={item.id}>
+              {item.href ? (
+                <Link href={item.href} className={cn(cls, 'transition-transform hover:-translate-y-0.5 motion-reduce:hover:translate-y-0', FOCUS)}>
+                  {inner}
+                </Link>
+              ) : (
+                <div className={cls}>{inner}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** The sections with nothing to show, folded into one card of one-line statements instead of a card each. */
+export function QuietList({ lines }: { lines: { id: string; icon: LucideIcon; text: string; href?: string | null }[] }) {
+  if (lines.length === 0) {
+    return null;
+  }
+
+  return (
+    <section aria-label="All quiet" className={cn(SURFACE, 'px-5 py-4')}>
+      <h2 className="text-[12px] font-semibold uppercase tracking-wide text-cx-text-3">All quiet</h2>
+      <ul className="mt-2 divide-y divide-cx-line/60">
+        {lines.map((line) => {
+          const Icon = line.icon;
+          const body = (
+            <>
+              <Icon className="h-4 w-4 shrink-0 text-cx-text-3" strokeWidth={1.75} aria-hidden="true" />
+              <span className="min-w-0 flex-1 text-[13px] text-cx-text-2">{line.text}</span>
+              {line.href && <ChevronRight className="h-4 w-4 shrink-0 text-cx-text-3" aria-hidden="true" />}
+            </>
+          );
+
+          return (
+            <li key={line.id}>
+              {line.href ? (
+                <Link href={line.href} className={cn('flex min-h-10 items-center gap-2.5 py-1.5', FOCUS)}>
+                  {body}
+                </Link>
+              ) : (
+                <div className="flex min-h-10 items-center gap-2.5 py-1.5">{body}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

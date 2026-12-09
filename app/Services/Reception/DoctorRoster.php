@@ -7,6 +7,7 @@ use App\Models\Clinic;
 use App\Models\ClinicEmployee;
 use App\Models\Leave;
 use App\Models\PractitionerSchedule;
+use App\Services\QueueRoutingService;
 use App\Services\Staff\PractitionerScheduleService;
 use App\Support\ClinicClock;
 use Carbon\CarbonImmutable;
@@ -25,23 +26,21 @@ use Illuminate\Support\Collection;
 class DoctorRoster
 {
     public function __construct(
-        protected PatientFlowConfigService $flowConfig,
         protected PractitionerScheduleService $schedules,
+        protected QueueRoutingService $routing,
     ) {}
 
     /**
-     * @return Collection<int, array{employee: ClinicEmployee, shift: string, shift_label: string, room: string|null}>
+     * @return Collection<int, array{employee: ClinicEmployee, shift: string, shift_label: string, room: string|null, floor: string|null}>
      */
     public function forBranch(Clinic $clinic, Branch $branch, ?CarbonImmutable $now = null): Collection
     {
         $now ??= ClinicClock::now();
-        $roomsEnabled = $this->flowConfig->roomsEnabled($clinic);
-
         $employees = ClinicEmployee::withoutGlobalScopes()
             ->where('clinic_id', $clinic->id)
             ->where('status', 'active')
             ->whereHas('practitionerProfile')
-            ->with(['practitionerProfile', 'branches:id', ...($roomsEnabled ? ['rooms'] : [])])
+            ->with(['practitionerProfile', 'branches:id'])
             ->orderBy('name')
             ->get()
             ->filter(fn (ClinicEmployee $employee) => $employee->branches->isEmpty() || $employee->branches->contains('id', $branch->id))
@@ -56,16 +55,16 @@ class DoctorRoster
 
         $windows = $this->schedules->windowsOn($clinic, $employees->pluck('id'), $now, $branch);
 
-        return $employees->map(function (ClinicEmployee $employee) use ($onLeave, $windows, $now, $roomsEnabled, $branch) {
+        $placements = $this->routing->placements($clinic, $branch, $employees->pluck('id'));
+
+        return $employees->map(function (ClinicEmployee $employee) use ($onLeave, $windows, $now, $placements) {
             [$shift, $label] = in_array($employee->id, $onLeave, true)
                 ? ['on_leave', 'On leave today']
                 : $this->shiftAt($windows->get($employee->id, collect()), $now);
 
-            $room = $roomsEnabled
-                ? $employee->rooms->first(fn ($room) => $room->is_active && (int) $room->branch_id === $branch->id)?->name
-                : null;
+            $placement = $placements->get($employee->id);
 
-            return ['employee' => $employee, 'shift' => $shift, 'shift_label' => $label, 'room' => $room];
+            return ['employee' => $employee, 'shift' => $shift, 'shift_label' => $label, 'room' => $placement['room'] ?? null, 'floor' => $placement['floor'] ?? null];
         });
     }
 

@@ -137,6 +137,7 @@ class QueueBoard
             'case_short' => $sequence ? CaseNumberFormatter::shortLabel($sequence) : null,
             'doctor' => $item->doctor ? ['id' => $item->doctor->id, 'name' => $item->doctor->name] : null,
             'room' => $room,
+            'floor' => $item->current_floor,
             'booked_for' => $item->appointment?->scheduled_at?->format(self::DATETIME),
             'checked_in_at' => $item->checked_in_at?->format(self::DATETIME),
             'called_at' => $item->called_at?->format(self::DATETIME),

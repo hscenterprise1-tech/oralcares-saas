@@ -38,7 +38,7 @@ export function AccountMenu({ user, clinic, links }: { user: AuthUser; clinic: C
           <span
             aria-hidden="true"
             className={cn(
-              'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#EAF2FF] via-[#F3F1FE] to-[#E6F6F2] text-[14px] font-semibold text-cx-nav-ink ring-1 ring-inset ring-[#DCE6F3]',
+              'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#EEF0FF] via-[#F3F1FE] to-[#E6F6F2] text-[14px] font-semibold text-cx-nav-ink ring-1 ring-inset ring-[#E2E4F6]',
               inOwnerMode && 'ring-2 ring-cx-nav-teal ring-offset-2 ring-offset-white',
             )}
           >

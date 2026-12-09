@@ -59,6 +59,7 @@ function Documents({ endpoint, governance }: { endpoint: string; governance: { r
   const [category, setCategory] = useState<string>('all');
   const [uploading, setUploading] = useState(false);
   const [removing, setRemoving] = useState<DocumentRow | null>(null);
+  const [viewing, setViewing] = useState<DocumentRow | null>(null);
   const state = useEndpoint<DocumentsPage>(endpoint, page > 1 ? { page } : undefined);
   const rows = (state.data?.data ?? []).filter((doc) => category === 'all' || doc.category === category);
   const categories = Array.from(new Set((state.data?.data ?? []).map((doc) => doc.category)));
@@ -115,6 +116,7 @@ function Documents({ endpoint, governance }: { endpoint: string; governance: { r
                   {(
                     [
                       ['Uploaded', [day(doc.date), sizeOf(doc.size)].filter(Boolean).join(' · ')],
+                      ['Teeth', (doc.teeth ?? []).join(', ')],
                       ['By', doc.uploaded_by],
                       ['Source', doc.source],
                     ] as const
@@ -128,7 +130,12 @@ function Documents({ endpoint, governance }: { endpoint: string; governance: { r
                     ))}
                 </dl>
                 <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#EDF1F7] pt-3">
-                  {doc.preview_url && (
+                  {doc.preview_url && image && (
+                    <button type="button" className={BTN_SM} onClick={() => setViewing(doc)}>
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" /> View
+                    </button>
+                  )}
+                  {doc.preview_url && !image && (
                     <a href={doc.preview_url} target="_blank" rel="noopener" className={BTN_SM}>
                       <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Preview
                     </a>
@@ -150,6 +157,7 @@ function Documents({ endpoint, governance }: { endpoint: string; governance: { r
         </ul>
       )}
       {state.data && <Pager page={state.data.meta.page} last={state.data.meta.last_page} onPage={setPage} busy={state.loading} />}
+      {viewing && <ImageViewer doc={viewing} onClose={() => setViewing(null)} />}
       {uploading && state.data?.upload && <UploadDialog upload={state.data.upload} onClose={() => setUploading(false)} onDone={() => { setUploading(false); void state.reload(); }} />}
       {removing && governance && removing.remove_mode && (
         <RemoveDocumentDialog doc={removing} mode={removing.remove_mode} governance={governance} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); void state.reload(); }} />
@@ -162,6 +170,7 @@ function UploadDialog({ upload, onClose, onDone }: { upload: NonNullable<Documen
   const [file, setFile] = useState<File | null>(null);
   const [type, setType] = useState(upload.types[0]?.value ?? 'other');
   const [title, setTitle] = useState('');
+  const [teeth, setTeeth] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
@@ -174,7 +183,13 @@ function UploadDialog({ upload, onClose, onDone }: { upload: NonNullable<Documen
 
       return;
     }
-    router.post(upload.url, { document: file, document_type: type, title: title.trim() || null } as never, {
+    const toothNumbers = teeth.split(/[\s,]+/).filter(Boolean).map(Number);
+    if (toothNumbers.some((n) => !Number.isInteger(n) || n < 11 || n > 85)) {
+      setProblem('Tooth numbers must be FDI numbers such as 16 or 46, separated by commas.');
+
+      return;
+    }
+    router.post(upload.url, { document: file, document_type: type, title: title.trim() || null, tooth_numbers: toothNumbers.length ? toothNumbers : undefined } as never, {
       preserveScroll: true,
       preserveState: true,
       forceFormData: true,
@@ -200,7 +215,7 @@ function UploadDialog({ upload, onClose, onDone }: { upload: NonNullable<Documen
       }
     >
       <div className="space-y-3">
-        <button type="button" onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-[#CFE3F7] bg-cx-blue-bg/40 px-4 py-6 text-center text-[13px] text-cx-text-2 hover:bg-cx-blue-bg/70">
+        <button type="button" onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-[#D9DCF7] bg-cx-blue-bg/40 px-4 py-6 text-center text-[13px] text-cx-text-2 hover:bg-cx-blue-bg/70">
           <Upload className="h-6 w-6 text-cx-blue-ink" aria-hidden="true" />
           <span className="font-semibold text-cx-nav-ink">{file ? file.name : 'Choose a file'}</span>
           <span className="text-[12px]">{file ? sizeOf(file.size) : upload.accept}</span>
@@ -214,7 +229,49 @@ function UploadDialog({ upload, onClose, onDone }: { upload: NonNullable<Documen
             <Input id="up-title" value={title} maxLength={255} onChange={(event) => setTitle(event.target.value)} />
           </Field>
         </div>
+        {(type === 'xray' || type === 'intraoral_photo') && (
+          <Field label="Teeth shown (optional)" htmlFor="up-teeth" hint="FDI numbers, e.g. 16, 46">
+            <Input id="up-teeth" value={teeth} maxLength={120} onChange={(event) => setTeeth(event.target.value)} />
+          </Field>
+        )}
         {problem && <p role="alert" className="text-[12.5px] font-medium text-cx-rose-ink">{problem}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+/** An image opened in the page: zoom, fit, download. It loads through the authenticated route, never a public link. */
+function ImageViewer({ doc, onClose }: { doc: DocumentRow; onClose: () => void }) {
+  const [zoom, setZoom] = useState(1);
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <Modal
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={doc.name}
+      description={[doc.category, day(doc.date), (doc.teeth ?? []).length ? `Teeth ${(doc.teeth ?? []).join(', ')}` : null, doc.source].filter(Boolean).join(' · ')}
+      size="xl"
+      footer={
+        <>
+          <Button tone="ghost" onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}>Zoom out</Button>
+          <Button tone="ghost" onClick={() => setZoom(1)}>Fit</Button>
+          <Button tone="ghost" onClick={() => setZoom((z) => Math.min(4, z + 0.25))}>Zoom in</Button>
+          {doc.download_url && (
+            <a href={doc.download_url} className={BTN_SM}>
+              Download
+            </a>
+          )}
+          <Button tone="primary" onClick={onClose}>Close</Button>
+        </>
+      }
+    >
+      <div className="max-h-[70vh] overflow-auto rounded-2xl bg-slate-900 p-2">
+        {failed ? (
+          <p role="alert" className="p-6 text-center text-[13px] text-white">This image could not be opened.</p>
+        ) : (
+          <img src={doc.preview_url ?? ''} alt={doc.name} onError={() => setFailed(true)} style={{ width: `${zoom * 100}%`, maxWidth: 'none' }} className="mx-auto block h-auto" />
+        )}
       </div>
     </Modal>
   );

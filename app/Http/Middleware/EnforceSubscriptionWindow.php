@@ -79,7 +79,9 @@ class EnforceSubscriptionWindow
      */
     protected function lockedOut(Request $request, array $entitlement): Response
     {
-        $message = 'Your access has ended. Contact your account manager to restore it — your clinic data is retained.';
+        $message = ($entitlement['missing_subscription'] ?? false)
+            ? 'No subscription is set up for this clinic. Contact your account manager.'
+            : 'Your access has ended. Contact your account manager to restore it — your clinic data is retained.';
 
         if ($request->expectsJson()) {
             return response()->json(['message' => $message, 'window' => $entitlement['window']], 402);

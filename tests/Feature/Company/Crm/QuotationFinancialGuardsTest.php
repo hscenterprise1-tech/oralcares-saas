@@ -81,10 +81,10 @@ it('revokes an existing approval when an item edit changes the grand total', fun
     ])->save();
 
     app(LeadWorkspaceService::class)->saveItemsAndCalculateTotals($this->quotation, [[
-                'title' => 'Repriced package',
-                'quantity' => 1,
-                'unit_price' => 150000,
-            ]]);
+        'title' => 'Repriced package',
+        'quantity' => 1,
+        'unit_price' => 150000,
+    ]]);
 
     $fresh = $this->quotation->fresh();
 
@@ -102,10 +102,10 @@ it('does not revoke an approval when an item edit leaves the grand total unchang
     ])->save();
 
     app(LeadWorkspaceService::class)->saveItemsAndCalculateTotals($this->quotation, [[
-                'title' => 'Same-priced replacement line',
-                'quantity' => 1,
-                'unit_price' => 100000,
-            ]]);
+        'title' => 'Same-priced replacement line',
+        'quantity' => 1,
+        'unit_price' => 100000,
+    ]]);
 
     $fresh = $this->quotation->fresh();
 

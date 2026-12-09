@@ -34,7 +34,7 @@ export default function PhysioSettings(props: Props) {
   );
 }
 
-const field = cn('h-10 w-full rounded-xl border border-[#DCE6F3] bg-white px-3 text-[13.5px] text-cx-nav-ink', FOCUS);
+const field = cn('h-10 w-full rounded-xl border border-[#E2E4F6] bg-white px-3 text-[13.5px] text-cx-nav-ink', FOCUS);
 const CARD = 'rounded-2xl border border-cx-line/80 bg-white p-5 shadow-cx-card sm:p-6';
 const TONES: [string, string][] = [
   ['#F1EDFD', '#6B48DE'],
@@ -212,7 +212,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
                                   const on = t.treatments.includes(tr.key);
 
                                   return (
-                                    <button key={tr.key} type="button" aria-pressed={on} onClick={() => setType({ treatments: on ? t.treatments.filter((k) => k !== tr.key) : [...t.treatments, tr.key] })} className={cn('h-7 rounded-full border px-2.5 text-[12px] font-semibold', FOCUS)} style={{ borderColor: on ? fg : '#DCE6F3', background: on ? fg : '#FFFFFF', color: on ? '#FFFFFF' : '#475569' }}>
+                                    <button key={tr.key} type="button" aria-pressed={on} onClick={() => setType({ treatments: on ? t.treatments.filter((k) => k !== tr.key) : [...t.treatments, tr.key] })} className={cn('h-7 rounded-full border px-2.5 text-[12px] font-semibold', FOCUS)} style={{ borderColor: on ? fg : '#E2E4F6', background: on ? fg : '#FFFFFF', color: on ? '#FFFFFF' : '#475569' }}>
                                       {tr.label}
                                     </button>
                                   );
@@ -223,7 +223,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
                           );
                         })}
                       </ul>
-                      <button type="button" onClick={() => setProblem(index, (x) => ({ ...x, types: [...x.types, { key: '', label: '', treatments: [], price: null }] }))} className={cn('mt-2 inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-3.5 text-[12.5px] font-semibold text-[#1769AA]', FOCUS)}>
+                      <button type="button" onClick={() => setProblem(index, (x) => ({ ...x, types: [...x.types, { key: '', label: '', treatments: [], price: null }] }))} className={cn('mt-2 inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-3.5 text-[12.5px] font-semibold text-[#4F46E5]', FOCUS)}>
                         <Plus className="h-4 w-4" aria-hidden="true" /> Add a session type
                       </button>
                     </div>
@@ -257,7 +257,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
                                   const on = pk.types.includes(t.key);
 
                                   return (
-                                    <button key={t.key} type="button" aria-pressed={on} onClick={() => setPackage({ types: on ? pk.types.filter((k) => k !== t.key) : [...pk.types, t.key] })} className={cn('h-7 rounded-full border px-2.5 text-[12px] font-semibold', FOCUS, on ? 'border-transparent bg-[#0E9F87] text-white' : 'border-[#DCE6F3] bg-white text-cx-text-2')}>
+                                    <button key={t.key} type="button" aria-pressed={on} onClick={() => setPackage({ types: on ? pk.types.filter((k) => k !== t.key) : [...pk.types, t.key] })} className={cn('h-7 rounded-full border px-2.5 text-[12px] font-semibold', FOCUS, on ? 'border-transparent bg-[#0E9F87] text-white' : 'border-[#E2E4F6] bg-white text-cx-text-2')}>
                                       {t.label}
                                     </button>
                                   );
@@ -281,7 +281,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
                           const on = (p.exercises ?? []).includes(e.key);
 
                           return (
-                            <button key={e.key} type="button" aria-pressed={on} onClick={() => setProblem(index, (x) => ({ ...x, exercises: on ? x.exercises.filter((k) => k !== e.key) : [...(x.exercises ?? []), e.key] }))} className={cn('h-7 rounded-full border px-2.5 text-[12px] font-semibold', FOCUS)} style={{ borderColor: on ? '#2B6FD8' : '#DCE6F3', background: on ? '#2B6FD8' : '#FFFFFF', color: on ? '#FFFFFF' : '#475569' }}>
+                            <button key={e.key} type="button" aria-pressed={on} onClick={() => setProblem(index, (x) => ({ ...x, exercises: on ? x.exercises.filter((k) => k !== e.key) : [...(x.exercises ?? []), e.key] }))} className={cn('h-7 rounded-full border px-2.5 text-[12px] font-semibold', FOCUS)} style={{ borderColor: on ? '#2B6FD8' : '#E2E4F6', background: on ? '#2B6FD8' : '#FFFFFF', color: on ? '#FFFFFF' : '#475569' }}>
                               {e.label}
                             </button>
                           );
@@ -330,7 +330,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
             setData((d) => ({ ...d, problems: [...d.problems, { key: '', label: '', sided: true, active: true, types: [{ key: 'full_treatment', label: 'Full treatment', treatments: [], price: null }], packages: [], diagnoses: [], exercises: [] }] }));
             setOpen(data.problems.length);
           }}
-          className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#1769AA]', FOCUS)}
+          className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#4F46E5]', FOCUS)}
         >
           <Plus className="h-4 w-4" aria-hidden="true" /> Add a problem
         </button>
@@ -358,7 +358,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => setData((d) => ({ ...d, addons: [...d.addons, { key: '', label: '', minutes: 15, price: 0, active: true }] }))} className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#1769AA]', FOCUS)}>
+          <button type="button" onClick={() => setData((d) => ({ ...d, addons: [...d.addons, { key: '', label: '', minutes: 15, price: 0, active: true }] }))} className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#4F46E5]', FOCUS)}>
             <Plus className="h-4 w-4" aria-hidden="true" /> Add an add-on
           </button>
         </section>
@@ -385,7 +385,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => setData((d) => ({ ...d, treatments: [...d.treatments, { key: '', label: '', minutes: 15, price: 0, active: true }] }))} className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#1769AA]', FOCUS)}>
+          <button type="button" onClick={() => setData((d) => ({ ...d, treatments: [...d.treatments, { key: '', label: '', minutes: 15, price: 0, active: true }] }))} className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#4F46E5]', FOCUS)}>
             <Plus className="h-4 w-4" aria-hidden="true" /> Add a treatment
           </button>
         </section>
@@ -428,7 +428,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
                   </label>
                   <div className="col-span-12 flex items-center justify-end gap-1 sm:col-span-3">
                     <Switch checked={e.active} onCheckedChange={(on) => setExercise(e.key, { active: on })} label="" />
-                    <button type="button" aria-expanded={expanded} onClick={() => setOpenExercise(expanded ? null : e.key)} className={cn('h-9 rounded-full px-3 text-[12.5px] font-semibold text-[#1769AA] hover:bg-white', FOCUS)}>{expanded ? 'Less' : 'More'}</button>
+                    <button type="button" aria-expanded={expanded} onClick={() => setOpenExercise(expanded ? null : e.key)} className={cn('h-9 rounded-full px-3 text-[12.5px] font-semibold text-[#4F46E5] hover:bg-white', FOCUS)}>{expanded ? 'Less' : 'More'}</button>
                     <button type="button" aria-label={`Remove ${e.label || 'exercise'}`} onClick={() => setData((d) => ({ ...d, exercises: d.exercises.filter((x) => x.key !== e.key), problems: d.problems.map((p) => ({ ...p, exercises: p.exercises.filter((k) => k !== e.key) })) }))} className={cn('grid h-9 w-9 place-items-center rounded-xl text-cx-text-2 hover:bg-cx-rose-bg hover:text-cx-rose-ink', FOCUS)}>
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -462,7 +462,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
             setData((d) => ({ ...d, exercises: [{ key, label: '', category: exerciseArea, description: null, instructions: null, precautions: null, level: null, equipment: null, sets: 3, reps: 10, hold: null, active: true }, ...d.exercises] }));
             setOpenExercise(key);
           }}
-          className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#1769AA]', FOCUS)}
+          className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#4F46E5]', FOCUS)}
         >
           <Plus className="h-4 w-4" aria-hidden="true" /> Add an exercise
         </button>

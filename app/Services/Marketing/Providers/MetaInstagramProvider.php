@@ -4,6 +4,7 @@ namespace App\Services\Marketing\Providers;
 
 use App\Contracts\InstagramProviderInterface;
 use App\Models\MarketingInstagramAccount;
+use App\Support\MetaSandbox;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -19,13 +20,23 @@ class MetaInstagramProvider implements InstagramProviderInterface
     {
         $token = $account->access_token;
 
-        return empty($token) || empty($account->instagram_business_account_id) || str_contains($token, 'test_token');
+        return MetaSandbox::enabled()
+            && (empty($token) || empty($account->instagram_business_account_id) || str_contains($token, 'test_token'));
+    }
+
+    private function isMissingCredentials(MarketingInstagramAccount $account): bool
+    {
+        return empty($account->access_token) || empty($account->instagram_business_account_id);
     }
 
     public function testConnection(MarketingInstagramAccount $account): bool
     {
         if ($this->isSandbox($account)) {
             return ! empty($account->access_token) && str_contains($account->access_token, 'test_token');
+        }
+
+        if ($this->isMissingCredentials($account)) {
+            return false;
         }
 
         try {
@@ -46,6 +57,10 @@ class MetaInstagramProvider implements InstagramProviderInterface
                 'success' => true,
                 'provider_media_id' => 'ig_sandbox_'.Str::random(16),
             ];
+        }
+
+        if ($this->isMissingCredentials($account)) {
+            return ['success' => false, 'error' => 'This Instagram account is not connected: its access token or account ID is missing.'];
         }
 
         try {

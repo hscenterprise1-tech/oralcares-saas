@@ -4,12 +4,15 @@ namespace App\Services\Marketing\Providers;
 
 use App\Contracts\WhatsAppCredentials;
 use App\Contracts\WhatsAppProviderInterface;
+use App\Support\MetaSandbox;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class MetaWhatsAppProvider implements WhatsAppProviderInterface
 {
+    private const NOT_CONNECTED = 'This WhatsApp number is not connected: its access token or account ID is missing.';
+
     /**
      * Get configurable API version from config or fallback.
      */
@@ -38,8 +41,7 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
         $token = $account->whatsAppAccessToken();
         $phoneNumberId = $account->whatsAppPhoneNumberId();
 
-        // Sandbox/Test mode fallback if credentials are test placeholders
-        if (empty($token) || empty($phoneNumberId) || str_contains($token, 'test_token')) {
+        if ($this->sandboxFor($token, $phoneNumberId)) {
             $fakeMessageId = 'wamid.HBgL'.Str::random(24);
 
             return [
@@ -48,6 +50,10 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
                 'status' => 'sent',
                 'payload' => ['fake' => true, 'body' => $messageBody],
             ];
+        }
+
+        if (empty($token) || empty($phoneNumberId)) {
+            return ['success' => false, 'error' => self::NOT_CONNECTED];
         }
 
         try {
@@ -122,8 +128,7 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
         $token = $account->whatsAppAccessToken();
         $phoneNumberId = $account->whatsAppPhoneNumberId();
 
-        // Sandbox/Test mode fallback if credentials are test placeholders
-        if (empty($token) || empty($phoneNumberId) || str_contains($token, 'test_token')) {
+        if ($this->sandboxFor($token, $phoneNumberId)) {
             $fakeMessageId = 'wamid.HBgL'.Str::random(24);
 
             return [
@@ -132,6 +137,10 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
                 'status' => 'sent',
                 'payload' => ['fake' => true, 'template' => $templateName],
             ];
+        }
+
+        if (empty($token) || empty($phoneNumberId)) {
+            return ['success' => false, 'error' => self::NOT_CONNECTED];
         }
 
         try {
@@ -205,7 +214,7 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
             return false;
         }
 
-        if (str_contains($token, 'test_token')) {
+        if ($this->sandboxFor($token, $phoneNumberId)) {
             return true;
         }
 
@@ -229,12 +238,16 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
         $phoneNumberId = $account->whatsAppPhoneNumberId();
         $kind = str_starts_with($mimeType, 'image/') ? 'image' : 'document';
 
-        if (empty($token) || empty($phoneNumberId) || str_contains($token, 'test_token')) {
+        if ($this->sandboxFor($token, $phoneNumberId)) {
             return [
                 'success' => true,
                 'provider_message_id' => 'wamid.HBgL'.Str::random(24),
                 'payload' => ['fake' => true, 'kind' => $kind, 'filename' => $filename],
             ];
+        }
+
+        if (empty($token) || empty($phoneNumberId)) {
+            return ['success' => false, 'error' => self::NOT_CONNECTED];
         }
 
         try {
@@ -290,7 +303,7 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
     {
         $token = $account->whatsAppAccessToken();
 
-        if (empty($token) || str_contains($token, 'test_token')) {
+        if (empty($token) || (MetaSandbox::enabled() && str_contains($token, 'test_token'))) {
             return null;
         }
 
@@ -332,7 +345,7 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
             return null;
         }
 
-        if (str_contains($token, 'test_token')) {
+        if ($this->sandboxFor($token, $phoneNumberId)) {
             return ['quality_rating' => 'GREEN', 'messaging_limit' => 1000, 'messaging_tier' => 'TIER_1K'];
         }
 
@@ -471,8 +484,7 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
         $token = $account->whatsAppAccessToken();
         $wabaId = $account->whatsAppBusinessAccountId();
 
-        // Test/Sandbox fallback
-        if (empty($token) || empty($wabaId) || str_contains($token, 'test_token')) {
+        if ($this->sandboxFor($token, $wabaId)) {
             return [
                 [
                     'id' => 'tmpl_101_intro',
@@ -503,6 +515,10 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
                     'variables' => ['1', '2'],
                 ],
             ];
+        }
+
+        if (empty($token) || empty($wabaId)) {
+            return [];
         }
 
         try {
@@ -582,8 +598,12 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
         $token = $account->whatsAppAccessToken();
         $wabaId = $account->whatsAppBusinessAccountId();
 
-        if (empty($token) || empty($wabaId) || str_contains($token, 'test_token')) {
+        if ($this->sandboxFor($token, $wabaId)) {
             return ['id' => 'sandbox_'.Str::lower(Str::random(12)), 'status' => 'approved'];
+        }
+
+        if (empty($token) || empty($wabaId)) {
+            throw new \RuntimeException(self::NOT_CONNECTED);
         }
 
         $components = [];
@@ -638,8 +658,12 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
         $token = $account->whatsAppAccessToken();
         $wabaId = $account->whatsAppBusinessAccountId();
 
-        if (empty($token) || empty($wabaId) || str_contains($token, 'test_token')) {
+        if ($this->sandboxFor($token, $wabaId)) {
             return true;
+        }
+
+        if (empty($token) || empty($wabaId)) {
+            return false;
         }
 
         $response = Http::withToken($token)->timeout(20)->delete(
@@ -648,5 +672,11 @@ class MetaWhatsAppProvider implements WhatsAppProviderInterface
         );
 
         return $response->successful();
+    }
+
+    /** Whether this call is answered by the sandbox: it is on, and the credentials are placeholders. */
+    private function sandboxFor(?string $token, ?string $id): bool
+    {
+        return MetaSandbox::enabled() && (empty($token) || empty($id) || str_contains($token, 'test_token'));
     }
 }

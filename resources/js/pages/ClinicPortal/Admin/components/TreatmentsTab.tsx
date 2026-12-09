@@ -211,7 +211,7 @@ export function TreatmentsTab(props: TreatmentsProps) {
         <ul className={cn(SURFACE, 'divide-y divide-cx-line/60')}>
           {shown.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-              <button type="button" onClick={() => setOpenId(row.id)} className="min-w-0 flex-1 basis-56 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35">
+              <button type="button" onClick={() => setOpenId(row.id)} className="min-w-0 flex-1 basis-56 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35">
                 <p className={cn('truncate text-[14px] font-semibold', row.is_active ? 'text-cx-nav-ink' : 'text-cx-text-3')}>{row.name}</p>
                 <p className="text-[12px] text-cx-text-3">
                   {row.code}
@@ -405,7 +405,7 @@ function EditorDialog({ id, specialties, treatment_types, charging_models, servi
           {detail.versions.length > 0 && (
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Versions">
               {detail.versions.map((v) => (
-                <button key={v.id} type="button" role="tab" aria-selected={v.id === selected} onClick={() => { setSelected(v.id); setForm(formFrom(v)); setError(null); }} className={cn('inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold', v.id === selected ? 'border-[#1769AA] bg-cx-blue-bg text-cx-blue-ink' : 'border-cx-line/80 text-cx-text-2 hover:bg-cx-slate-bg')}>
+                <button key={v.id} type="button" role="tab" aria-selected={v.id === selected} onClick={() => { setSelected(v.id); setForm(formFrom(v)); setError(null); }} className={cn('inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold', v.id === selected ? 'border-[#4F46E5] bg-cx-blue-bg text-cx-blue-ink' : 'border-cx-line/80 text-cx-text-2 hover:bg-cx-slate-bg')}>
                   Version {v.version}
                   <span className={cn('rounded-full px-2 py-0.5 text-[10.5px]', STATUS_TONE[v.status])}>{humanize(v.status)}</span>
                 </button>
@@ -432,7 +432,7 @@ function EditorDialog({ id, specialties, treatment_types, charging_models, servi
             </div>
             {specialty && specialty.targets.length > 0 && (
               <fieldset>
-                <legend className="mb-2 text-[12px] font-semibold text-[#173B60]">Done on</legend>
+                <legend className="mb-2 text-[12px] font-semibold text-[#1E1B4B]">Done on</legend>
                 <div className="flex flex-wrap gap-x-6 gap-y-2">
                   {specialty.targets.map((t) => <Checkbox key={t.key} checked={form.targets.includes(t.key)} onCheckedChange={(on) => set('targets', on ? [...form.targets, t.key] : form.targets.filter((k) => k !== t.key))} label={t.label} />)}
                 </div>
@@ -468,7 +468,7 @@ function EditorDialog({ id, specialties, treatment_types, charging_models, servi
                         <div className="flex items-end pb-2"><Checkbox checked={stage.is_optional} onCheckedChange={(on) => setStage(index, { is_optional: on })} label="Optional stage" /></div>
                       </div>
                       <div className="mt-3">
-                        <p className="mb-2 text-[12px] font-semibold text-[#173B60]">Services done in this stage{form.charging_model === 'per_procedure' ? ' (charged at their own prices)' : ''}</p>
+                        <p className="mb-2 text-[12px] font-semibold text-[#1E1B4B]">Services done in this stage{form.charging_model === 'per_procedure' ? ' (charged at their own prices)' : ''}</p>
                         <ul className="space-y-2">
                           {stage.procedures.map((p, pi) => (
                             <li key={pi} className="flex flex-wrap items-center gap-2">

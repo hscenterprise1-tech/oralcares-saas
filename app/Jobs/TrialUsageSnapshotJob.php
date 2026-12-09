@@ -4,7 +4,9 @@ namespace App\Jobs;
 
 use App\Models\Trial;
 use App\Models\TrialUsageSnapshot;
+use App\Services\CRM\DealAlerts;
 use App\Services\CRM\TrialLifecycleService;
+use App\Services\CRM\TrialService;
 use App\Services\Provisioning\TenantTelemetryService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -71,6 +73,12 @@ class TrialUsageSnapshotJob implements ShouldQueue
                     );
 
                     $captured++;
+
+                    $lastLogin = ($metrics['last_login_at'] ?? null) ? Carbon::parse($metrics['last_login_at']) : null;
+
+                    rescue(fn () => app(DealAlerts::class)->trialGoneQuiet($trial, [
+                        'is_inactive' => $lastLogin === null || $lastLogin->diffInHours($now) >= TrialService::INACTIVE_AFTER_HOURS,
+                    ]));
                 } catch (\Throwable $e) {
                     /*
                      * One tenant's measurement failing must not stop the rest.

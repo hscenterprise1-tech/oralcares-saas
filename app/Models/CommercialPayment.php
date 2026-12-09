@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
 
@@ -20,6 +21,7 @@ class CommercialPayment extends Model
         'clinic_id',
         'commercial_invoice_id',
         'payment_id',
+        'reverses_id',
         'amount',
         'payment_method',
         'payment_type',
@@ -31,6 +33,9 @@ class CommercialPayment extends Model
         'paid_at',
     ];
 
+    /** Cancels a payment that was recorded in error. */
+    public const TYPE_VOID = 'void';
+
     /**
      * What to sum to get money actually collected.
      *
@@ -41,13 +46,26 @@ class CommercialPayment extends Model
      */
     public static function netExpression(): Expression
     {
-        return DB::raw("CASE payment_type WHEN 'refund' THEN -amount WHEN 'credit_note' THEN 0 ELSE amount END");
+        return DB::raw("CASE payment_type WHEN 'refund' THEN -amount WHEN 'void' THEN -amount WHEN 'credit_note' THEN 0 ELSE amount END");
     }
 
-    /** Money coming in: everything except a reversal. */
+    /** Money coming in: everything except a reversal and a payment since voided. */
     public function scopeInflows(Builder $query): Builder
     {
-        return $query->whereNotIn('payment_type', [self::TYPE_REFUND, self::TYPE_CREDIT_NOTE]);
+        return $query->whereNotIn('payment_type', [self::TYPE_REFUND, self::TYPE_CREDIT_NOTE, self::TYPE_VOID])
+            ->whereDoesntHave('reversal');
+    }
+
+    /** The row this one voids, on a void entry. */
+    public function reversed(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reverses_id');
+    }
+
+    /** The row that voided this one, if it was voided. */
+    public function reversal(): HasOne
+    {
+        return $this->hasOne(self::class, 'reverses_id');
     }
 
     protected function casts(): array

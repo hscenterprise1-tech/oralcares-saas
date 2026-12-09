@@ -314,14 +314,20 @@ class AccountLifecycleService
             ])->values(),
             'payments' => $payments->map(fn (CommercialPayment $payment) => [
                 'id' => $payment->id,
-                'amount' => (float) $payment->amount,
+                /* Money handed back or voided reads as taken away, a credit note as no money. */
+                'amount' => match ($payment->payment_type) {
+                    CommercialPayment::TYPE_REFUND, CommercialPayment::TYPE_VOID => -(float) $payment->amount,
+                    CommercialPayment::TYPE_CREDIT_NOTE => 0.0,
+                    default => (float) $payment->amount,
+                },
                 'method' => $payment->payment_method,
                 'paid_at' => $payment->paid_at?->toDateString(),
                 /* Null where the money was raised against a commercial document. */
                 'invoice_number' => $payment->commercialInvoice?->invoice_number,
             ])->values(),
-            'invoiced' => (float) $invoices->sum('final_amount'),
-            'collected' => (float) $payments->sum('amount'),
+            /* Over every row, not just the latest 25 listed above. */
+            'invoiced' => (float) CommercialInvoice::query()->where('clinic_id', $clinicId)->issued()->sum('final_amount'),
+            'collected' => (float) CommercialPayment::query()->where('clinic_id', $clinicId)->sum(CommercialPayment::netExpression()),
         ];
     }
 

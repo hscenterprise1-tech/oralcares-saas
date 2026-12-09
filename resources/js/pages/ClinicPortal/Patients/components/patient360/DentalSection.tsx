@@ -555,7 +555,7 @@ function Plans({
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {plan.actions?.estimate_url && (
-                    <a href={plan.actions.estimate_url} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#DCE6F3] bg-white px-3 text-[12.5px] font-semibold text-cx-nav-ink hover:bg-[#F8FAFC]">
+                    <a href={plan.actions.estimate_url} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E2E4F6] bg-white px-3 text-[12.5px] font-semibold text-cx-nav-ink hover:bg-[#F8FAFC]">
                       <Printer className="h-3.5 w-3.5" aria-hidden="true" /> Estimate
                     </a>
                   )}

@@ -16,6 +16,7 @@ use App\PaymentMethod;
 use App\QuotationStatus;
 use App\Services\CommercialLedgerService;
 use App\Services\Finance\MrrService;
+use App\Services\Finance\PaymentRecorder;
 use App\Services\LeadWorkspaceService;
 use App\Services\Provisioning\EntitlementResolver;
 use App\Services\ResourceLimitService;
@@ -216,32 +217,32 @@ class SubscriptionOrderService
      * Money received against an order's bill. A part payment is kept on the
      * bill; the change applies once it is paid in full.
      */
-    public function pay(SubscriptionOrder $order, float $amount, string $gateway, ?string $reference = null, ?User $actor = null): Payment
+    public function pay(SubscriptionOrder $order, float $amount, string $gateway, ?string $reference = null, ?User $actor = null, ?string $idempotencyKey = null): Payment
     {
         $quotation = $order->quotation;
+        $recorder = app(PaymentRecorder::class);
+
+        if ($quotation && $repeat = $recorder->alreadyRecorded($quotation, $idempotencyKey)) {
+            return $repeat;
+        }
 
         if ($order->status !== SubscriptionOrderStatus::AwaitingPayment || ! $quotation) {
             throw new InvalidArgumentException('This bill is not waiting for payment.');
         }
 
-        return DB::transaction(function () use ($quotation, $amount, $gateway, $reference, $actor) {
+        return DB::transaction(function () use ($quotation, $amount, $gateway, $reference, $actor, $recorder, $idempotencyKey) {
             /* A renewal quotation raised overnight is still a draft; taking money for it approves it. */
             if ($quotation->status !== QuotationStatus::Approved) {
                 $quotation->forceFill(['status' => QuotationStatus::Approved, 'approved_at' => now()])->save();
             }
 
-            return Payment::create([
-                'lead_id' => $quotation->lead_id,
-                'company_quotation_id' => $quotation->id,
+            return $recorder->record($quotation, [
                 'amount' => $amount,
-                'currency' => 'INR',
                 'gateway' => $gateway,
                 'payment_method' => PaymentMethod::tryFrom($gateway),
                 'transaction_id' => $reference,
                 'payment_date' => now()->toDateString(),
-                'status' => 'successful',
-                'recorded_by' => $actor?->id,
-            ]);
+            ], $actor, $idempotencyKey);
         });
     }
 
@@ -256,7 +257,8 @@ class SubscriptionOrderService
             ->where('status', SubscriptionOrderStatus::AwaitingPayment)
             ->first();
 
-        if (! $waiting || $this->ledger->reconcile($quotation)['state'] !== CommercialLedgerService::PAID) {
+        /* Paid in full or more: an excess is a thing to correct, not a reason to withhold the renewal. */
+        if (! $waiting || ! in_array($this->ledger->reconcile($quotation)['state'], [CommercialLedgerService::PAID, CommercialLedgerService::OVERPAID], true)) {
             return null;
         }
 

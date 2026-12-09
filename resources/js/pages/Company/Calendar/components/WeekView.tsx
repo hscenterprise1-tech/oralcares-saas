@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { KINDS, formatDay, holidayOf, longDay, parseDay, styleOf, timeOf, type CalendarEvent } from '../calendar';
 import { KindTile, StatusPills } from './EventCard';
+import { DAY_LIMIT, hiddenSummary } from './DayView';
 
 function Card({ event, today, onOpen }: { event: CalendarEvent; today: string; onOpen: (event: CalendarEvent) => void }) {
   const style = styleOf(event);
@@ -44,6 +45,7 @@ export function WeekView({
   weeklyOff,
   onSelect,
   onOpen,
+  onShowAll,
   onAddTask,
 }: {
   days: string[];
@@ -52,6 +54,8 @@ export function WeekView({
   weeklyOff: number[];
   onSelect: (day: string) => void;
   onOpen: (event: CalendarEvent) => void;
+  /** Opens one day in a popup, for a day with more entries than the row shows. */
+  onShowAll: (day: string) => void;
   onAddTask?: (day: string) => void;
 }) {
   return (
@@ -89,11 +93,24 @@ export function WeekView({
 
             {events.length > 0 ? (
               <ul className="grid min-w-0 flex-1 grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3">
-                {events.map((event) => (
+                {events.slice(0, DAY_LIMIT).map((event) => (
                   <li key={event.id} className="min-w-0">
                     <Card event={event} today={today} onOpen={onOpen} />
                   </li>
                 ))}
+                {events.length > DAY_LIMIT && (
+                  <li className="min-w-0 md:col-span-2 2xl:col-span-3">
+                    <button
+                      type="button"
+                      onClick={() => onShowAll(day)}
+                      aria-haspopup="dialog"
+                      className="flex w-full flex-wrap items-center justify-center gap-x-2 rounded-[18px] bg-ovs-crm-surface-inset px-4 py-3 text-[13px] font-semibold text-ovs-crm-text-primary transition hover:bg-[#E9ECF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30"
+                    >
+                      See all {events.length}
+                      <span className="text-[12px] font-medium text-ovs-crm-text-secondary">+{events.length - DAY_LIMIT} more · {hiddenSummary(events.slice(DAY_LIMIT))}</span>
+                    </button>
+                  </li>
+                )}
               </ul>
             ) : (
               <div className="flex min-h-[48px] min-w-0 flex-1 items-center justify-between gap-2 rounded-[18px] border border-dashed border-[#DDE1EA] pl-4 pr-2">

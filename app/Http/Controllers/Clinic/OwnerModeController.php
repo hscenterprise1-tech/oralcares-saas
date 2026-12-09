@@ -29,6 +29,18 @@ class OwnerModeController extends Controller
     {
         $request->validate(['password' => ['required', 'string']]);
 
+        // A Clinic Admin confirms their password for sensitive actions; it opens no mode.
+        if ($this->ownerMode->isClinicAdmin($request->user())) {
+            if (! $verifier->verify($request->user(), $request->only('password'))) {
+                $this->audit->record('admin.verification_failed', $this->clinicContext->membership(), ['method' => $verifier->method()]);
+
+                throw ValidationException::withMessages(['password' => 'That password is not correct.']);
+            }
+            $this->ownerMode->confirmAdmin();
+
+            return back()->with('success', 'Password confirmed.');
+        }
+
         if (! $this->ownerMode->isOwner()) {
             $this->audit->record('owner_mode.refused', $this->clinicContext->membership(), ['reason' => 'not_owner']);
 

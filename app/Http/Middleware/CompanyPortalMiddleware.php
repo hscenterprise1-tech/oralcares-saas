@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\EmploymentStatus;
 use App\Services\Auth\CompanyTwoFactor;
 use App\UserType;
 use Closure;
@@ -40,7 +41,17 @@ class CompanyPortalMiddleware
             abort(403, 'Unauthorized action. Company portal access required.');
         }
 
-        // 4. Users whose role requires a second factor are held at its setup page until they have one.
+        // 4. A session, or "keep me signed in", does not outlast the job.
+        if ($user->user_type === UserType::CompanyUser
+            && in_array($user->companyEmployee?->employment_status?->value, EmploymentStatus::accessEnding(), true)) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('company.login');
+        }
+
+        // 5. Users whose role requires a second factor are held at its setup page until they have one.
         $twoFactor = app(CompanyTwoFactor::class);
 
         if ($twoFactor->enforcementOn()

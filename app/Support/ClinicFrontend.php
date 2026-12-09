@@ -58,6 +58,7 @@ class ClinicFrontend
         'admin.branches.index',
         'admin.departments.index',
         'admin.rooms.index',
+        'admin.holidays.index',
         'admin.settings.automation',
         'admin.settings.physio',
         'clinic.notifications.index',
@@ -69,6 +70,8 @@ class ClinicFrontend
         'clinic.billing.reversals',
         'clinic.billing.summary',
         'clinic.expenses.index',
+        // Stock: items on hand, deliveries, use, corrections and the movement history (plan capability `inventory`).
+        'clinic.inventory.index',
         // 'clinic.approvals.index' is held back until the aggregated decision
         // inbox (Owner Command Center Phase 1.6) is ready. Its route, page and
         // governance stay in place and authorize themselves on the server.

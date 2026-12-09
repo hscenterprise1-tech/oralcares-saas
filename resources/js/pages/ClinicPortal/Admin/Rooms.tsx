@@ -7,7 +7,7 @@ import { Field, Input, Select, Switch } from '@/clinic/ui/controls';
 import { Modal } from '@/clinic/ui/Modal';
 import { PageHeader } from '@/clinic/ui/PageHeader';
 import { EmptyState } from '@/clinic/ui/states';
-import { humanize } from '@/clinic/ui/visuals';
+import { floorLabel, humanize } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
 import { InfraTabs, keyOf, type InfraLinks } from './components/InfraTabs';
 
@@ -18,7 +18,17 @@ interface Room {
   name: string;
   key: string;
   type: string;
+  floor: string | null;
   is_active: boolean;
+}
+
+interface DoctorPlace {
+  id: number;
+  name: string;
+  branch_id: number;
+  floor: string | null;
+  room_id: number | null;
+  url: string;
 }
 
 /** `RoomController::index`: the server is the contract. */
@@ -26,6 +36,9 @@ interface Props {
   rooms: Room[];
   branches: { id: number; name: string }[];
   links: InfraLinks;
+  floorsOffered: boolean;
+  roomsEnabled: boolean;
+  doctors: DoctorPlace[];
 }
 
 const SURFACE = 'rounded-2xl border border-cx-line/80 bg-white shadow-cx-card';
@@ -47,7 +60,7 @@ export default function Rooms(props: Props) {
 }
 
 /** The chairs, beds and rooms at each branch. Appointments are given a free one automatically. */
-function RoomsPage({ rooms, branches, links }: Props) {
+function RoomsPage({ rooms, branches, links, floorsOffered, roomsEnabled, doctors }: Props) {
   const [editing, setEditing] = useState<Room | 'new' | null>(null);
   const [removing, setRemoving] = useState<Room | null>(null);
   const [branch, setBranch] = useState('');
@@ -65,6 +78,10 @@ function RoomsPage({ rooms, branches, links }: Props) {
       />
       <InfraTabs active="rooms" links={links} />
 
+      {rooms.length > 0 && !roomsEnabled && (
+        <p className="mb-4 rounded-xl bg-cx-amber-bg px-4 py-3 text-[13px] text-cx-amber-ink">Rooms are hidden from patient flow. Switch on rooms in Settings to show them and their floors at check-in.</p>
+      )}
+
       {branches.length > 1 && (
         <div className="mb-4 w-full sm:w-64">
           <Select aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)} options={[{ value: '', label: 'All branches' }, ...branches.map((b) => ({ value: String(b.id), label: b.name }))]} />
@@ -79,13 +96,13 @@ function RoomsPage({ rooms, branches, links }: Props) {
             <li key={room.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
               <div className="min-w-0 flex-1 basis-48">
                 <p className={cn('truncate text-[14px] font-semibold', room.is_active ? 'text-cx-nav-ink' : 'text-cx-text-3')}>{room.name}</p>
-                <p className="text-[12px] text-cx-text-3">{typeLabel(room.type)}{branches.length > 1 && room.branch_name ? ` · ${room.branch_name}` : ''}{room.is_active ? '' : ' · switched off'}</p>
+                <p className="text-[12px] text-cx-text-3">{typeLabel(room.type)}{room.floor ? ` · ${floorLabel(room.floor)}` : ''}{branches.length > 1 && room.branch_name ? ` · ${room.branch_name}` : ''}{room.is_active ? '' : ' · switched off'}</p>
               </div>
               <div className="flex items-center gap-1">
-                <button type="button" aria-label={`Edit ${room.name}`} onClick={() => setEditing(room)} className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35">
+                <button type="button" aria-label={`Edit ${room.name}`} onClick={() => setEditing(room)} className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35">
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <button type="button" aria-label={`Delete ${room.name}`} onClick={() => setRemoving(room)} className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-rose-bg hover:text-cx-rose-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35">
+                <button type="button" aria-label={`Delete ${room.name}`} onClick={() => setRemoving(room)} className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-rose-bg hover:text-cx-rose-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35">
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
@@ -94,7 +111,9 @@ function RoomsPage({ rooms, branches, links }: Props) {
         </ul>
       )}
 
-      {editing && <RoomDialog room={editing === 'new' ? null : editing} branches={branches} base={links.rooms} defaultBranch={branch} onClose={() => setEditing(null)} />}
+      {floorsOffered && doctors.length > 0 && <DoctorPlaces doctors={doctors.filter((d) => branch === '' || String(d.branch_id) === branch)} rooms={rooms} branches={branches} />}
+
+      {editing && <RoomDialog floorsOffered={floorsOffered} room={editing === 'new' ? null : editing} branches={branches} base={links.rooms} defaultBranch={branch} onClose={() => setEditing(null)} />}
       {removing && (
         <Modal
           open
@@ -116,18 +135,66 @@ function RoomsPage({ rooms, branches, links }: Props) {
   );
 }
 
-function RoomDialog({ room, branches, base, defaultBranch, onClose }: { room: Room | null; branches: Props['branches']; base: string; defaultBranch: string; onClose: () => void }) {
+/** Where each doctor sits. Optional: a floor alone is enough for a clinic without rooms. */
+function DoctorPlaces({ doctors, rooms, branches }: { doctors: DoctorPlace[]; rooms: Room[]; branches: Props['branches'] }) {
+  const floors = [...new Set([...rooms.map((r) => r.floor), ...doctors.map((d) => d.floor)].filter(Boolean) as string[])].sort();
+
+  return (
+    <section aria-labelledby="doctor-places" className="mt-6">
+      <h2 id="doctor-places" className="text-[15px] font-semibold text-cx-nav-ink">Where doctors sit</h2>
+      <p className="mb-3 text-[12.5px] text-cx-text-3">Optional. Patients are shown the room's floor, or the doctor's floor when there is no room.</p>
+      <datalist id="floor-names">{floors.map((name) => <option key={name} value={name} />)}</datalist>
+      <ul className={cn(SURFACE, 'divide-y divide-cx-line/60')}>
+        {doctors.map((doctor) => (
+          <DoctorPlaceRow key={`${doctor.id}:${doctor.branch_id}:${doctor.floor}:${doctor.room_id}`} doctor={doctor} rooms={rooms.filter((r) => r.is_active && r.branch_id === doctor.branch_id)} branch={branches.length > 1 ? branches.find((b) => b.id === doctor.branch_id)?.name : undefined} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function DoctorPlaceRow({ doctor, rooms, branch }: { doctor: DoctorPlace; rooms: Room[]; branch?: string }) {
+  const [floor, setFloor] = useState(doctor.floor ?? '');
+  const [roomId, setRoomId] = useState(String(doctor.room_id ?? ''));
+  const [busy, setBusy] = useState(false);
+  const dirty = floor.trim() !== (doctor.floor ?? '') || roomId !== String(doctor.room_id ?? '');
+  const id = `${doctor.id}-${doctor.branch_id}`;
+
+  const save = () =>
+    router.put(doctor.url, { branch_id: doctor.branch_id, floor: floor.trim() || null, ...(rooms.length ? { room_id: roomId ? Number(roomId) : null } : {}) }, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) });
+
+  return (
+    <li className="flex flex-wrap items-center gap-3 px-5 py-3">
+      <p className="min-w-0 flex-1 basis-40 truncate text-[14px] font-semibold text-cx-nav-ink">
+        {doctor.name}
+        {branch && <span className="ml-2 text-[12px] font-medium text-cx-text-3">{branch}</span>}
+      </p>
+      <div className="w-full sm:w-44">
+        <Input id={`floor-${id}`} aria-label={`Floor for ${doctor.name}`} list="floor-names" value={floor} maxLength={50} onChange={(e) => setFloor(e.target.value)} placeholder="Floor (optional)" />
+      </div>
+      {rooms.length > 0 && (
+        <div className="w-full sm:w-48">
+          <Select aria-label={`Room for ${doctor.name}`} value={roomId} onChange={(e) => setRoomId(e.target.value)} options={[{ value: '', label: 'No room' }, ...rooms.map((r) => ({ value: String(r.id), label: r.floor ? `${r.name} · ${floorLabel(r.floor)}` : r.name }))]} />
+        </div>
+      )}
+      <Button loading={busy} disabled={!dirty} onClick={save}>Save</Button>
+    </li>
+  );
+}
+
+function RoomDialog({ floorsOffered, room, branches, base, defaultBranch, onClose }: { floorsOffered: boolean; room: Room | null; branches: Props['branches']; base: string; defaultBranch: string; onClose: () => void }) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
   const [name, setName] = useState(room?.name ?? '');
   const [key, setKey] = useState(room?.key ?? '');
   const [type, setType] = useState(room?.type ?? 'chair');
+  const [floor, setFloor] = useState(room?.floor ?? '');
   const [branchId, setBranchId] = useState(String(room?.branch_id ?? (defaultBranch || branches[0]?.id || '')));
   const [active, setActive] = useState(room?.is_active ?? true);
   const [busy, setBusy] = useState(false);
   const types = TYPES.some(([k]) => k === type) ? TYPES : [...TYPES, [type, humanize(type)] as [string, string]];
 
   const submit = () => {
-    const data = { branch_id: Number(branchId), name: name.trim(), key: key.trim() || keyOf(name), type, is_active: active };
+    const data = { branch_id: Number(branchId), name: name.trim(), key: key.trim() || keyOf(name), type, floor: floor.trim() || null, is_active: active };
     const options = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose };
     if (room) router.put(`${base}/${room.id}`, data, options);
     else router.post(base, data, options);
@@ -149,6 +216,9 @@ function RoomDialog({ room, branches, base, defaultBranch, onClose }: { room: Ro
       <div className="space-y-4">
         <Field label="Name" htmlFor="rm-name" required error={errors.name}><Input id="rm-name" value={name} maxLength={255} onChange={(e) => setName(e.target.value)} placeholder="e.g. Chair 1" /></Field>
         <Field label="Kind" htmlFor="rm-type" error={errors.type}><Select id="rm-type" value={type} onChange={(e) => setType(e.target.value)} options={types.map(([value, label]) => ({ value, label }))} /></Field>
+        {floorsOffered && (
+          <Field label="Floor" htmlFor="rm-floor" error={errors.floor} hint="Optional, e.g. Ground floor or 2."><Input id="rm-floor" value={floor} maxLength={50} onChange={(e) => setFloor(e.target.value)} /></Field>
+        )}
         {branches.length > 1 && (
           <Field label="Branch" htmlFor="rm-branch" error={errors.branch_id}><Select id="rm-branch" value={branchId} onChange={(e) => setBranchId(e.target.value)} options={branches.map((b) => ({ value: String(b.id), label: b.name }))} /></Field>
         )}

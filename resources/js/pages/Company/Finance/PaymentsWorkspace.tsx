@@ -21,6 +21,7 @@ import {
   type PaginatorLink,
 } from '@/pages/Company/design';
 import { ReceivePaymentModal, type PayTarget } from '../components/ReceivePaymentModal';
+import { VoidPaymentModal, type VoidTarget } from './components/VoidPaymentModal';
 
 /*
  * Payments: the one home for money. "To collect" is every agreed bill not yet
@@ -48,6 +49,9 @@ interface PaymentItem {
   transaction_reference: string;
   amount: number;
   payment_type?: string;
+  payment_id: number | null;
+  is_voided: boolean;
+  can_void: boolean;
   payment_method: string;
   paid_at: string;
   payer: string | null;
@@ -69,6 +73,7 @@ interface Props {
   filters: { search?: string; payment_method?: string; month?: string };
   kpi: { total_collected: number; this_month: number; transactions_count: number };
   methods?: Array<{ value: string; label: string }>;
+  can?: { void: boolean };
 }
 
 const shortDate = (iso: string | null | undefined) => {
@@ -80,10 +85,11 @@ const shortDate = (iso: string | null | undefined) => {
 
 const GRID = 'grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4';
 
-export default function PaymentsWorkspace({ view, due, payments, filters = {}, kpi, methods = [] }: Props) {
+export default function PaymentsWorkspace({ view, due, payments, filters = {}, kpi, methods = [], can }: Props) {
   const [search, setSearch] = useState(filters.search ?? '');
   const [shown, setShown] = useState(view);
   const [paying, setPaying] = useState<PayTarget | null>(null);
+  const [voiding, setVoiding] = useState<VoidTarget | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => setShown(view), [view]);
@@ -237,13 +243,25 @@ export default function PaymentsWorkspace({ view, due, payments, filters = {}, k
                         </span>
                         <span className="block truncate text-[12px] leading-[16px] text-ovs-crm-text-secondary">{shortDate(payment.paid_at)}</span>
                       </div>
-                      <CrmStatusPill tone={payment.payment_type === 'refund' ? 'bad' : 'good'}>{payment.payment_type === 'refund' ? 'Refund' : 'In'}</CrmStatusPill>
+                      <CrmStatusPill tone={payment.payment_type === 'refund' || payment.payment_type === 'void' || payment.is_voided ? 'bad' : 'good'}>
+                        {payment.is_voided ? 'Voided' : payment.payment_type === 'void' ? 'Void entry' : payment.payment_type === 'refund' ? 'Refund' : 'In'}
+                      </CrmStatusPill>
                     </div>
                     <p className="mt-3 text-[28px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">{inr(Number(payment.amount))}</p>
                     <p className="mt-auto flex justify-between gap-2 pt-3 text-[12px] text-ovs-crm-text-secondary">
                       <span className="truncate">{payment.method_label}</span>
                       <span className="truncate tabular-nums">{payment.commercial_invoice?.invoice_number ?? payment.transaction_reference ?? 'No invoice'}</span>
                     </p>
+                    {can?.void && payment.can_void && payment.payment_id !== null && (
+                      <CrmButton
+                        size="sm"
+                        tone="ghost"
+                        className="mt-2 justify-center"
+                        onClick={() => setVoiding({ paymentId: payment.payment_id as number, payer: payment.payer ?? 'Payer not recorded', amount: Number(payment.amount) })}
+                      >
+                        Void
+                      </CrmButton>
+                    )}
                   </article>
                 </li>
               ))}
@@ -254,6 +272,7 @@ export default function PaymentsWorkspace({ view, due, payments, filters = {}, k
       </div>
 
       <ReceivePaymentModal target={paying} onClose={() => setPaying(null)} />
+      <VoidPaymentModal target={voiding} onClose={() => setVoiding(null)} />
     </FinanceShell>
   );
 }

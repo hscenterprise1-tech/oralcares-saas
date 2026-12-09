@@ -16,6 +16,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -60,12 +61,6 @@ class BranchController extends Controller
 
         $validated = $this->validateBranch($request);
 
-        try {
-            $limits->enforceBranchLimit($clinic);
-        } catch (ResourceLimitExceededException $e) {
-            return back()->with('error', $e->getMessage());
-        }
-
         $operatingHours = $validated['operating_hours'] ?? [];
         unset($validated['operating_hours']);
 
@@ -74,13 +69,21 @@ class BranchController extends Controller
 
         $validated['clinic_id'] = $clinic->id;
 
-        // If this branch is set as main, unset any other main branch —
-        // scoped to this clinic, never another tenant's.
-        if ($request->boolean('is_main')) {
-            Branch::where('clinic_id', $clinic->id)->where('is_main', true)->update(['is_main' => false]);
-        }
+        try {
+            $branch = DB::transaction(function () use ($request, $limits, $clinic, $validated): Branch {
+                $limits->assertBranchAvailable($clinic);
 
-        $branch = Branch::create($validated);
+                // If this branch is set as main, unset any other main branch —
+                // scoped to this clinic, never another tenant's.
+                if ($request->boolean('is_main')) {
+                    Branch::where('clinic_id', $clinic->id)->where('is_main', true)->update(['is_main' => false]);
+                }
+
+                return Branch::create($validated);
+            });
+        } catch (ResourceLimitExceededException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         // The logo needs the branch's own id for its storage path, so it's
         // stored right after create rather than folded into $validated.

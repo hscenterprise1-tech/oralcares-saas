@@ -33,6 +33,8 @@ interface BillDetail {
   payments: { id: number; receipt: string; amount: number; method: string | null; reference: string | null; date: string | null; receipt_url: string | null }[];
   refunds: { number: string; amount: number; reason: string | null; date: string | null }[];
   payment_methods: PaymentMethodOption[];
+  /** Paid in more than one way: the refund must name how the money goes back. */
+  refund_method_required?: boolean;
   instalments: InstalmentRow[];
   actions: { pay_url: string | null; instalments_url?: string | null; refund_url: string | null; adjust_url: string | null; print_url: string; owner_mode_needed?: boolean };
 }
@@ -222,6 +224,9 @@ function ActionForm({ bill, action, errors, busy, onCancel, submit }: {
     if (value > ceiling) {
       return `It can be at most ${formatMoney(ceiling)}.`;
     }
+    if (action === 'refund' && bill.refund_method_required && method === '') {
+      return 'Choose how the money is returned.';
+    }
     if (reason.trim() === '') {
       return 'Say why.';
     }
@@ -266,8 +271,8 @@ function ActionForm({ bill, action, errors, busy, onCancel, submit }: {
             <Input id="bill-action-amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} autoFocus />
           </Field>
           {action === 'refund' && bill.payment_methods.length > 0 && (
-            <Field label="Returned by" htmlFor="bill-action-method">
-              <Select id="bill-action-method" value={method} onChange={(event) => setMethod(event.target.value)} options={bill.payment_methods} placeholder="As it was paid" />
+            <Field label="Returned by" htmlFor="bill-action-method" required={bill.refund_method_required}>
+              <Select id="bill-action-method" value={method} onChange={(event) => setMethod(event.target.value)} options={bill.payment_methods} placeholder={bill.refund_method_required ? "Choose how it is returned" : "As it was paid"} />
             </Field>
           )}
           <Field label="Reason" htmlFor="bill-action-reason" required>

@@ -33,6 +33,8 @@ import {
   CrmNotice,
   CrmRing,
   CrmTile,
+  CrmStatTile,
+  CrmInfoTile,
   washStyle,
   inkOf,
 } from '@/pages/Company/design';
@@ -436,7 +438,7 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
       )}
 
       <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        <Fact label="Environment" hue={provisioning.isProvisioned ? '#1F9D66' : '#6B7488'}>
+        <CrmInfoTile label="Environment" hue={provisioning.isProvisioned ? '#1F9D66' : '#6B7488'}>
           {provisioning.isProvisioned ? (
             <span className="inline-flex items-center gap-1.5 text-ovs-crm-accent-green-text">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -445,21 +447,21 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
           ) : (
             <span className="text-ovs-crm-text-secondary">Not built yet</span>
           )}
-        </Fact>
+        </CrmInfoTile>
 
-        <Fact label="Clinic workspace" hue="#2A9DB0">
+        <CrmInfoTile label="Clinic workspace" hue="#2A9DB0">
           {provisioning.clinic ? (
             <span className="break-all tabular-nums text-[12.5px]">{provisioning.clinic.slug}</span>
           ) : '—'}
-        </Fact>
+        </CrmInfoTile>
 
-        <Fact label="Access window" hue={access.grantsAccess ? '#1F9D66' : '#E5484D'}>
+        <CrmInfoTile label="Access window" hue={access.grantsAccess ? '#1F9D66' : '#E5484D'}>
           <span className={access.grantsAccess ? '' : 'text-ovs-crm-accent-coral-text'}>
             {access.grantsAccess ? `Open · ${access.state}` : 'Closed'}
           </span>
-        </Fact>
+        </CrmInfoTile>
 
-        <Fact label="Handover" hue={provisioning.handover?.delivered ? '#1F9D66' : '#E8912D'}>
+        <CrmInfoTile label="Handover" hue={provisioning.handover?.delivered ? '#1F9D66' : '#E8912D'}>
           {provisioning.handover ? (
             provisioning.handover.delivered ? (
               <span className="inline-flex items-center gap-1.5 text-ovs-crm-accent-green-text">
@@ -472,17 +474,17 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
           ) : (
             <span className="text-ovs-crm-text-secondary">Not sent</span>
           )}
-        </Fact>
+        </CrmInfoTile>
 
-        <Fact label="Users" hue="#7C6FE0">
+        <CrmInfoTile label="Users" hue="#7C6FE0">
           {usage ? `${usage.users.active7d} active of ${usage.users.total}` : (
             <span className="text-ovs-crm-text-secondary">Not measured yet</span>
           )}
-        </Fact>
+        </CrmInfoTile>
 
-        <Fact label="Seats allowed" hue="#2F6BE4">
+        <CrmInfoTile label="Seats allowed" hue="#2F6BE4">
           {access.limits?.users ?? '—'}
-        </Fact>
+        </CrmInfoTile>
       </dl>
 
       {can.provision && provisioning.isProvisioned && (
@@ -570,14 +572,14 @@ function EngagementZone({ payload }: { payload: TrialPagePayload }) {
       aside={`Measured ${sinceThen(usage.capturedAt)}`}
     >
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Stat hue="#2F6BE4" label="Active users" value={`${usage.users.active7d}/${usage.users.total}`} note="last 7 days" />
-        <Stat hue="#7C6FE0" label="Logins" value={usage.users.logins7d} note="last 7 days" />
-        <Stat hue="#2A9DB0" label="Last login" value={sinceThen(usage.users.lastLoginAt)} />
-        <Stat hue="#C2478C" label="Branches" value={usage.branches} />
-        <Stat hue="#1F9D66" label="Patients" value={usage.records.patients} />
-        <Stat hue="#E8912D" label="Appointments" value={usage.records.appointments} note={`${usage.records.appointments7d} in last 7 days`} />
-        <Stat hue="#2F6BE4" label="Encounters" value={usage.records.encounters} />
-        <Stat hue="#7C6FE0" label="Invoices" value={usage.records.invoices} />
+        <CrmStatTile hue="#2F6BE4" label="Active users" value={`${usage.users.active7d}/${usage.users.total}`} note="last 7 days" />
+        <CrmStatTile hue="#7C6FE0" label="Logins" value={usage.users.logins7d} note="last 7 days" />
+        <CrmStatTile hue="#2A9DB0" label="Last login" value={sinceThen(usage.users.lastLoginAt)} />
+        <CrmStatTile hue="#C2478C" label="Branches" value={usage.branches} />
+        <CrmStatTile hue="#1F9D66" label="Patients" value={usage.records.patients} />
+        <CrmStatTile hue="#E8912D" label="Appointments" value={usage.records.appointments} note={`${usage.records.appointments7d} in last 7 days`} />
+        <CrmStatTile hue="#2F6BE4" label="Encounters" value={usage.records.encounters} />
+        <CrmStatTile hue="#7C6FE0" label="Invoices" value={usage.records.invoices} />
       </div>
 
       <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -755,8 +757,8 @@ function OutcomeZone({ payload }: { payload: TrialPagePayload }) {
 
       {trial.outcome && (
         <dl className="mb-3 grid gap-2.5">
-          <Fact label="Outcome" hue="#7C6FE0"><span className="inline-block first-letter:uppercase">{trial.outcome.replace(/_/g, ' ')}</span></Fact>
-          {trial.feedback && <Fact label="Feedback" hue="#2A9DB0">{trial.feedback}</Fact>}
+          <CrmInfoTile label="Outcome" hue="#7C6FE0"><span className="inline-block first-letter:uppercase">{trial.outcome.replace(/_/g, ' ')}</span></CrmInfoTile>
+          {trial.feedback && <CrmInfoTile label="Feedback" hue="#2A9DB0">{trial.feedback}</CrmInfoTile>}
         </dl>
       )}
 
@@ -845,21 +847,4 @@ function Zone({
   );
 }
 
-function Fact({ label, hue, children }: { label: string; hue: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0 rounded-[18px] px-3.5 py-3" style={washStyle(hue, 13)}>
-      <dt className="text-[10.5px] font-bold uppercase leading-[14px] tracking-[0.07em]" style={{ color: inkOf(hue) }}>{label}</dt>
-      <dd className="mt-1 break-words text-[13px] font-semibold leading-[18px] text-ovs-crm-text-primary">{children}</dd>
-    </div>
-  );
-}
 
-function Stat({ label, value, note, hue }: { label: string; value: React.ReactNode; note?: string; hue: string }) {
-  return (
-    <div className="flex min-w-0 flex-col rounded-[18px] p-3.5" style={washStyle(hue, 13)}>
-      <p className="text-[12px] font-medium leading-[16px] text-ovs-crm-text-secondary">{label}</p>
-      <p className="mt-auto break-words pt-2 text-[24px] font-light leading-[1.1] tracking-[-0.035em] tabular-nums text-ovs-crm-text-primary sm:text-[30px]">{value}</p>
-      {note && <p className="text-[11.5px] leading-[15px] text-ovs-crm-text-secondary">{note}</p>}
-    </div>
-  );
-}

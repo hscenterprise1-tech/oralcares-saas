@@ -310,7 +310,7 @@ it('resolves only the blocks a clinic administrator is eligible for, in order', 
     // not a practitioner, so no "Your patients".
     $sections = dynamicSections(dynamicMember(roles: [ClinicRole::ClinicAdmin]));
 
-    expect(array_keys($sections))->toBe(['today', 'spending', 'decisions'])
+    expect(array_keys($sections))->toBe(['today', 'schedule', 'callbacks', 'spending', 'decisions', 'practice', 'doctors', 'closures'])
         ->and(array_column($sections['today']['figures'], 'key'))->toBe(['patients_today', 'appointments_today', 'waiting_now', 'with_doctor_now']);
 });
 

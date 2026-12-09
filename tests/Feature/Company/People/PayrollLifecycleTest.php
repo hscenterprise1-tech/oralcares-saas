@@ -75,6 +75,7 @@ beforeEach(function () {
     payrollPermissions();
 
     $this->admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    $this->approver = User::factory()->create(['user_type' => UserType::MasterAdmin]);
 
     $this->reader = User::factory()->create(['user_type' => UserType::CompanyUser]);
     $this->reader->givePermissionTo('view-payroll');
@@ -292,16 +293,16 @@ it('walks the full lifecycle and records who moved it', function () {
 
     $service->calculate($period, $this->admin);
     $service->transition($period->fresh(), PayrollPeriodStatus::PendingApproval, $this->admin);
-    $service->transition($period->fresh(), PayrollPeriodStatus::Approved, $this->admin);
+    $service->transition($period->fresh(), PayrollPeriodStatus::Approved, $this->approver);
     $service->transition($period->fresh(), PayrollPeriodStatus::Locked, $this->admin);
-    $service->transition($period->fresh(), PayrollPeriodStatus::Paid, $this->admin, [
+    $service->transition($period->fresh(), PayrollPeriodStatus::Paid, $this->approver, [
         'payment_reference' => 'NEFT-2026-09',
     ]);
 
     $fresh = $period->fresh();
 
     expect($fresh->status)->toBe(PayrollPeriodStatus::Paid)
-        ->and($fresh->approved_by)->toBe($this->admin->id)
+        ->and($fresh->approved_by)->toBe($this->approver->id)
         ->and($fresh->locked_at)->not->toBeNull()
         ->and($fresh->paid_at)->not->toBeNull()
         ->and($fresh->payment_reference)->toBe('NEFT-2026-09');
@@ -310,7 +311,7 @@ it('walks the full lifecycle and records who moved it', function () {
 it('refuses a jump straight from draft to paid', function () {
     $period = draftPeriod();
 
-    expect(fn () => app(PayrollService::class)->transition($period, PayrollPeriodStatus::Paid, $this->admin))
+    expect(fn () => app(PayrollService::class)->transition($period, PayrollPeriodStatus::Paid, $this->approver))
         ->toThrow(InvalidArgumentException::class);
 
     expect($period->fresh()->status)->toBe(PayrollPeriodStatus::Draft);
@@ -335,7 +336,7 @@ it('refuses to recalculate a locked run', function () {
 
     $service->calculate($period, $this->admin);
     $service->transition($period->fresh(), PayrollPeriodStatus::PendingApproval, $this->admin);
-    $service->transition($period->fresh(), PayrollPeriodStatus::Approved, $this->admin);
+    $service->transition($period->fresh(), PayrollPeriodStatus::Approved, $this->approver);
     $locked = $service->transition($period->fresh(), PayrollPeriodStatus::Locked, $this->admin);
 
     expect(fn () => $service->calculate($locked, $this->admin))->toThrow(InvalidArgumentException::class);
@@ -521,7 +522,121 @@ it('gives payroll readers the payslip PDF, and the employee their own only after
     $this->actingAs($owner)->get(route('company.me.payslips.pdf', $entry))->assertNotFound();
 
     $service->transition($period->fresh(), PayrollPeriodStatus::PendingApproval, $this->admin);
-    $service->transition($period->fresh(), PayrollPeriodStatus::Approved, $this->admin);
+    $service->transition($period->fresh(), PayrollPeriodStatus::Approved, $this->approver);
 
     $this->actingAs($owner)->get(route('company.me.payslips.pdf', $entry))->assertOk();
+});
+
+/* ─────────────────────────── separation of duties ──────────────────────── */
+
+describe('separation of duties', function () {
+    beforeEach(function () {
+        $this->checker = User::factory()->create(['user_type' => UserType::CompanyUser]);
+        $this->checker->givePermissionTo(['view-payroll', 'manage-payroll', 'approve-payroll']);
+        $this->preparer = User::factory()->create(['user_type' => UserType::CompanyUser]);
+        $this->preparer->givePermissionTo(['view-payroll', 'manage-payroll', 'approve-payroll']);
+
+        employeeWithPay(100000);
+        $this->period = draftPeriod();
+        $this->actingAs($this->preparer)->post(route('company.people.payroll.calculate', $this->period));
+        $this->period->refresh();
+        $this->move = fn (User $by, PayrollPeriodStatus $to, array $extra = []) => $this->actingAs($by)
+            ->post(route('company.people.payroll.transition', $this->period), ['status' => $to->value] + $extra);
+    });
+
+    it('stops the preparer approving their own run, even holding the approval permission', function () {
+        ($this->move)($this->preparer, PayrollPeriodStatus::PendingApproval)->assertSessionHasNoErrors();
+
+        ($this->move)($this->preparer, PayrollPeriodStatus::Approved)->assertSessionHasErrors('status');
+
+        expect($this->period->fresh()->status)->toBe(PayrollPeriodStatus::PendingApproval)
+            ->and($this->period->fresh()->approved_by)->toBeNull();
+    });
+
+    it('stops a Master Admin who prepared the run approving it too', function () {
+        $this->actingAs($this->admin)->post(route('company.people.payroll.calculate', $this->period));
+        $period = PayrollPeriod::create(['code' => 'PR-OWN', 'label' => 'Own', 'period_start' => '2026-10-01', 'period_end' => '2026-10-31', 'status' => PayrollPeriodStatus::Draft, 'created_by' => $this->admin->id]);
+        app(PayrollService::class)->calculate($period, $this->admin);
+        $this->actingAs($this->admin)->post(route('company.people.payroll.transition', $period), ['status' => PayrollPeriodStatus::PendingApproval->value]);
+
+        $this->actingAs($this->admin)->post(route('company.people.payroll.transition', $period), ['status' => PayrollPeriodStatus::Approved->value])->assertSessionHasErrors('status');
+
+        expect($period->fresh()->status)->toBe(PayrollPeriodStatus::PendingApproval);
+    });
+
+    it('lets a different authorised user approve, then pay after the lock', function () {
+        ($this->move)($this->preparer, PayrollPeriodStatus::PendingApproval);
+        ($this->move)($this->checker, PayrollPeriodStatus::Approved)->assertSessionHasNoErrors();
+        ($this->move)($this->checker, PayrollPeriodStatus::Locked)->assertSessionHasNoErrors();
+        ($this->move)($this->checker, PayrollPeriodStatus::Paid, ['payment_reference' => 'NEFT-1'])->assertSessionHasNoErrors();
+
+        $fresh = $this->period->fresh();
+        expect($fresh->status)->toBe(PayrollPeriodStatus::Paid)
+            ->and($fresh->approved_by)->toBe($this->checker->id)
+            ->and($fresh->paid_by)->toBe($this->checker->id);
+    });
+
+    it('lets the preparer pay a run someone else approved, recording preparer, approver and payer separately', function () {
+        ($this->move)($this->preparer, PayrollPeriodStatus::PendingApproval);
+        ($this->move)($this->checker, PayrollPeriodStatus::Approved);
+        ($this->move)($this->checker, PayrollPeriodStatus::Locked);
+
+        ($this->move)($this->preparer, PayrollPeriodStatus::Paid, ['payment_reference' => 'NEFT-2'])->assertSessionHasNoErrors();
+
+        $fresh = $this->period->fresh();
+        expect($fresh->status)->toBe(PayrollPeriodStatus::Paid)
+            ->and($fresh->calculated_by)->toBe($this->preparer->id)
+            ->and($fresh->submitted_by)->toBe($this->preparer->id)
+            ->and($fresh->approved_by)->toBe($this->checker->id)
+            ->and($fresh->paid_by)->toBe($this->preparer->id)
+            ->and($fresh->submitted_at)->not->toBeNull()
+            ->and($fresh->approved_at)->not->toBeNull()
+            ->and($fresh->paid_at)->not->toBeNull();
+    });
+
+    it('rejects payment before approval, even from the preparer who may pay', function (PayrollPeriodStatus $stage) {
+        if ($stage === PayrollPeriodStatus::PendingApproval) {
+            ($this->move)($this->preparer, PayrollPeriodStatus::PendingApproval);
+        }
+
+        ($this->move)($this->preparer, PayrollPeriodStatus::Paid, ['payment_reference' => 'NEFT-3'])->assertSessionHasErrors('status');
+
+        expect($this->period->fresh()->status)->not->toBe(PayrollPeriodStatus::Paid)
+            ->and($this->period->fresh()->paid_by)->toBeNull();
+    })->with([PayrollPeriodStatus::Calculated, PayrollPeriodStatus::PendingApproval]);
+
+    it('rejects a second payment of a run that is already paid', function () {
+        ($this->move)($this->preparer, PayrollPeriodStatus::PendingApproval);
+        ($this->move)($this->checker, PayrollPeriodStatus::Approved);
+        ($this->move)($this->checker, PayrollPeriodStatus::Locked);
+        ($this->move)($this->preparer, PayrollPeriodStatus::Paid, ['payment_reference' => 'NEFT-4'])->assertSessionHasNoErrors();
+        $paidAt = $this->period->fresh()->paid_at;
+
+        ($this->move)($this->checker, PayrollPeriodStatus::Paid, ['payment_reference' => 'NEFT-DUP'])->assertSessionHasErrors('status');
+
+        $fresh = $this->period->fresh();
+        expect($fresh->payment_reference)->toBe('NEFT-4')
+            ->and($fresh->paid_by)->toBe($this->preparer->id)
+            ->and($fresh->paid_at->equalTo($paidAt))->toBeTrue();
+    });
+
+    it('refuses approval to someone without the approval permission, however separate they are', function () {
+        ($this->move)($this->preparer, PayrollPeriodStatus::PendingApproval);
+
+        ($this->move)($this->operator, PayrollPeriodStatus::Approved)->assertForbidden();
+
+        expect($this->period->fresh()->status)->toBe(PayrollPeriodStatus::PendingApproval);
+    });
+
+    it('refuses payment to someone with only the approval permission', function () {
+        $approverOnly = User::factory()->create(['user_type' => UserType::CompanyUser]);
+        $approverOnly->givePermissionTo(['view-payroll', 'approve-payroll']);
+        ($this->move)($this->preparer, PayrollPeriodStatus::PendingApproval);
+        ($this->move)($this->checker, PayrollPeriodStatus::Approved);
+        ($this->move)($this->checker, PayrollPeriodStatus::Locked);
+
+        ($this->move)($approverOnly, PayrollPeriodStatus::Paid)->assertForbidden();
+
+        expect($this->period->fresh()->status)->toBe(PayrollPeriodStatus::Locked);
+    });
 });

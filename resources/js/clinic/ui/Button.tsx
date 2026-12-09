@@ -9,10 +9,10 @@ type Size = 'sm' | 'md' | 'lg';
 
 const TONE: Record<Tone, string> = {
   // The approved intake's primary (New Case / Repeat Case): one blue across the portal, never black or navy.
-  primary: 'bg-[#1769AA] text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] hover:bg-[#135A93]',
+  primary: 'bg-[#4F46E5] text-white shadow-[0_10px_22px_-10px_rgba(23,105,170,0.7)] hover:bg-[#4338CA]',
   secondary:
-    'border border-[#D5DDE7] bg-white text-[#173B60] hover:border-[#1769AA]/50 hover:bg-[#F5F8FC]',
-  ghost: 'text-[#475569] hover:bg-[#EEF3F8] hover:text-[#173B60]',
+    'border border-[#E4E5F3] bg-white text-[#1E1B4B] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_10px_24px_-16px_rgba(16,24,40,0.28)] hover:border-[#4F46E5]/40 hover:bg-[#F5F8FC]',
+  ghost: 'text-[#475569] hover:bg-[#EEF3F8] hover:text-[#1E1B4B]',
   danger: 'bg-[#B42318] text-white hover:bg-[#9A1E14]',
 };
 
@@ -27,7 +27,7 @@ export function buttonClasses(tone: Tone = 'secondary', size: Size = 'md', class
   return cn(
     'inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold',
     'motion-safe:transition-[background-color,border-color,color,transform] motion-safe:duration-150 motion-safe:active:scale-[0.98]',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA] focus-visible:ring-offset-2 focus-visible:ring-offset-white',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 focus-visible:ring-offset-white',
     'disabled:pointer-events-none disabled:opacity-50',
     '[@media(pointer:coarse)]:min-h-11',
     TONE[tone],

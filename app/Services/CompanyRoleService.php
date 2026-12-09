@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\ClinicRole;
 use App\Models\User;
+use App\Services\Security\SecurityAudit;
 use App\Support\Company\CompanyRoleCatalogue;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -101,14 +102,71 @@ class CompanyRoleService
         return $this->assignments()->where('role_id', $role->id)->pluck('model_id');
     }
 
+    /** Roles only a master admin may give or take away. */
+    public const PROTECTED = ['Super Admin', 'CEO'];
+
+    /**
+     * Whether this person may give or take this role.
+     *
+     * A master admin may. Anybody else holding `roles.manage` may not touch a
+     * protected role, and may not give themselves any role at all. `$target` is
+     * null for an account that does not exist yet.
+     */
+    public function mayChange(User $actor, ?User $target, Role $role, bool $removing = false): bool
+    {
+        if ($actor->isMasterAdmin()) {
+            return true;
+        }
+
+        if (in_array($role->name, self::PROTECTED, true)) {
+            return false;
+        }
+
+        return $removing || $target === null || ! $target->is($actor);
+    }
+
+    /** Stop a role change this person may not make, and put the attempt on the record. */
+    public function authorizeChange(User $actor, ?User $target, Role $role, bool $removing = false): void
+    {
+        if ($this->mayChange($actor, $target, $role, $removing)) {
+            return;
+        }
+
+        app(SecurityAudit::class)->record('company.role_change_refused', $target ?? $actor, [
+            'role' => $role->name,
+            'change' => $removing ? 'remove' : 'assign',
+        ]);
+
+        abort(403, in_array($role->name, self::PROTECTED, true)
+            ? "Only a master admin can give or remove {$role->name}."
+            : 'You cannot give yourself a role.');
+    }
+
     public function assign(User $user, Role $role): void
     {
+        $held = $this->holds($user, $role);
+
         $this->inCompanyScope($user, fn () => $user->assignRole($role));
+
+        if (! $held) {
+            app(SecurityAudit::class)->record('company.role_assigned', $user, ['role' => $role->name]);
+        }
     }
 
     public function revoke(User $user, Role $role): void
     {
+        $held = $this->holds($user, $role);
+
         $this->inCompanyScope($user, fn () => $user->removeRole($role));
+
+        if ($held) {
+            app(SecurityAudit::class)->record('company.role_removed', $user, ['role' => $role->name]);
+        }
+    }
+
+    private function holds(User $user, Role $role): bool
+    {
+        return $this->assignments()->where('model_id', $user->id)->where('role_id', $role->id)->exists();
     }
 
     /** Role assignments to people, in the company's team. */

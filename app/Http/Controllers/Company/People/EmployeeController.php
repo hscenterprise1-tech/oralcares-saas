@@ -141,6 +141,7 @@ class EmployeeController extends Controller
 
         if ($role !== null) {
             Gate::authorize('roles.manage');
+            $this->companyRoles->authorizeChange($request->user(), null, $role);
         }
 
         $invite = (bool) ($validated['send_invite'] ?? false);
@@ -325,6 +326,7 @@ class EmployeeController extends Controller
         $catalogue = CompanyRoleCatalogue::roles();
 
         return $this->companyRoles->assignable()
+            ->filter(fn (Role $role) => $this->companyRoles->mayChange(request()->user(), null, $role))
             ->load('permissions:id,name')
             ->map(function (Role $role) use ($catalogue) {
                 $permissions = $role->permissions->pluck('name')->all();

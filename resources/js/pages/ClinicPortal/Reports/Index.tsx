@@ -200,7 +200,7 @@ function ReportsPage({ reports, scope, facets, report, filters, result, options,
                 className={cn(
                   'h-8 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors',
                   FOCUS,
-                  item.key === report ? 'border-transparent bg-[#1769AA] text-white' : 'border-[#DCE6F3] bg-white text-cx-text-2 hover:border-[#B9C6D8] hover:text-cx-nav-ink',
+                  item.key === report ? 'border-transparent bg-[#4F46E5] text-white' : 'border-[#E2E4F6] bg-white text-cx-text-2 hover:border-[#B9C6D8] hover:text-cx-nav-ink',
                 )}
               >
                 {item.label}
@@ -224,7 +224,7 @@ function ReportsPage({ reports, scope, facets, report, filters, result, options,
               />
             ))}
             {facetsOn > 0 && (
-              <button type="button" onClick={() => load(Object.fromEntries(facets.map((facet) => [facet.key, null])))} className={cn('ml-auto rounded-full px-2 py-1 text-[12px] font-semibold text-[#1769AA] hover:underline', FOCUS)}>
+              <button type="button" onClick={() => load(Object.fromEntries(facets.map((facet) => [facet.key, null])))} className={cn('ml-auto rounded-full px-2 py-1 text-[12px] font-semibold text-[#4F46E5] hover:underline', FOCUS)}>
                 Clear {facetsOn === 1 ? 'filter' : `${facetsOn} filters`}
               </button>
             )}
@@ -246,7 +246,7 @@ function ReportsPage({ reports, scope, facets, report, filters, result, options,
                         setCustom(false);
                         load({ from: range.from, to: range.to });
                       }}
-                      className={cn('h-7 rounded-full px-3 text-[12px] font-semibold transition-colors', FOCUS, activePreset === range.key && !custom ? 'bg-white text-[#1769AA] shadow-[0_1px_2px_rgba(15,23,42,0.12)]' : 'text-cx-text-2 hover:text-cx-nav-ink')}
+                      className={cn('h-7 rounded-full px-3 text-[12px] font-semibold transition-colors', FOCUS, activePreset === range.key && !custom ? 'bg-white text-[#4F46E5] shadow-[0_1px_2px_rgba(15,23,42,0.12)]' : 'text-cx-text-2 hover:text-cx-nav-ink')}
                     >
                       {range.label}
                     </button>
@@ -256,7 +256,7 @@ function ReportsPage({ reports, scope, facets, report, filters, result, options,
                     role="radio"
                     aria-checked={custom || activePreset === null}
                     onClick={() => setCustom(true)}
-                    className={cn('inline-flex h-7 items-center gap-1 rounded-full px-3 text-[12px] font-semibold transition-colors', FOCUS, custom || activePreset === null ? 'bg-white text-[#1769AA] shadow-[0_1px_2px_rgba(15,23,42,0.12)]' : 'text-cx-text-2 hover:text-cx-nav-ink')}
+                    className={cn('inline-flex h-7 items-center gap-1 rounded-full px-3 text-[12px] font-semibold transition-colors', FOCUS, custom || activePreset === null ? 'bg-white text-[#4F46E5] shadow-[0_1px_2px_rgba(15,23,42,0.12)]' : 'text-cx-text-2 hover:text-cx-nav-ink')}
                   >
                     <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" /> {activePreset === null && !custom ? shortRange(filters.from, filters.to) : 'Dates'}
                   </button>
@@ -269,10 +269,10 @@ function ReportsPage({ reports, scope, facets, report, filters, result, options,
                       load(dates);
                     }}
                   >
-                    <input type="date" aria-label="From" value={dates.from} max={dates.to} onChange={(e) => setDates({ ...dates, from: e.target.value })} className="h-8 rounded-full border border-[#DCE6F3] px-3 text-[12px] text-cx-nav-ink" />
+                    <input type="date" aria-label="From" value={dates.from} max={dates.to} onChange={(e) => setDates({ ...dates, from: e.target.value })} className="h-8 rounded-full border border-[#E2E4F6] px-3 text-[12px] text-cx-nav-ink" />
                     <span className="text-[12px] text-cx-text-2">to</span>
-                    <input type="date" aria-label="To" value={dates.to} min={dates.from} onChange={(e) => setDates({ ...dates, to: e.target.value })} className="h-8 rounded-full border border-[#DCE6F3] px-3 text-[12px] text-cx-nav-ink" />
-                    <button type="submit" className={cn(BTN_SM, 'h-8 border-transparent bg-[#1769AA] text-white hover:bg-[#135A93]')}>
+                    <input type="date" aria-label="To" value={dates.to} min={dates.from} onChange={(e) => setDates({ ...dates, to: e.target.value })} className="h-8 rounded-full border border-[#E2E4F6] px-3 text-[12px] text-cx-nav-ink" />
+                    <button type="submit" className={cn(BTN_SM, 'h-8 border-transparent bg-[#4F46E5] text-white hover:bg-[#4338CA]')}>
                       Show
                     </button>
                   </form>
@@ -367,10 +367,10 @@ function ReportPicker({ reports, current, onPick }: { reports: ReportItem[]; cur
               >
                 <IconTile icon={topicLook.icon} tone={topicLook.tone} size="sm" />
                 <span className="min-w-0 flex-1">
-                  <span className={cn('block text-[13.5px] font-semibold', selected ? 'text-[#1769AA]' : 'text-cx-nav-ink')}>{topic}</span>
+                  <span className={cn('block text-[13.5px] font-semibold', selected ? 'text-[#4F46E5]' : 'text-cx-nav-ink')}>{topic}</span>
                   <span className="block truncate text-[11.5px] text-cx-text-2">{TOPIC_BLURB[topic] ?? ''}</span>
                 </span>
-                {selected && <Check className="h-4 w-4 shrink-0 text-[#1769AA]" aria-hidden="true" />}
+                {selected && <Check className="h-4 w-4 shrink-0 text-[#4F46E5]" aria-hidden="true" />}
               </Menu.Item>
             );
           })}
@@ -449,7 +449,7 @@ function ReportResult({ result }: { result: Result | null }) {
             <label className="relative">
               <span className="sr-only">Search rows</span>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-cx-text-3" aria-hidden="true" />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search rows" className="h-8 w-48 rounded-full bg-[#F1F5F9] pl-8 pr-3 text-[12.5px] text-cx-nav-ink outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35" />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search rows" className="h-8 w-48 rounded-full bg-[#F1F5F9] pl-8 pr-3 text-[12.5px] text-cx-nav-ink outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35" />
             </label>
           )}
         </div>
@@ -467,7 +467,7 @@ function ReportResult({ result }: { result: Result | null }) {
 
                     return (
                       <th key={column.key} scope="col" aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'} className={cn('whitespace-nowrap px-3 py-2', numeric && 'text-right')}>
-                        <button type="button" onClick={() => toggleSort(column.key)} className={cn('inline-flex items-center gap-1 rounded hover:text-cx-nav-ink', FOCUS, sorted && 'text-[#1769AA]')}>
+                        <button type="button" onClick={() => toggleSort(column.key)} className={cn('inline-flex items-center gap-1 rounded hover:text-cx-nav-ink', FOCUS, sorted && 'text-[#4F46E5]')}>
                           {column.label}
                           <SortIcon className={cn('h-3 w-3', !sorted && 'opacity-40')} aria-hidden="true" />
                         </button>

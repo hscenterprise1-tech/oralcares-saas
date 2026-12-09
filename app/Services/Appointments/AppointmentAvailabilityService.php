@@ -76,6 +76,7 @@ class AppointmentAvailabilityService
         $settings = $this->settings->resolve($clinic);
         $hours = ClinicOperatingHour::where('branch_id', $branch->id)->get()->keyBy('day_of_week');
         $configured = $clinic->appointment_config !== null;
+        $holidays = app(ClinicHolidays::class)->between($clinic, $branch, $from, $to);
         $days = [];
 
         foreach ($this->dates($from, $to) as $date) {
@@ -83,7 +84,7 @@ class AppointmentAvailabilityService
             $row = $hours->get($date->dayOfWeek);
 
             $days[$key] = match (true) {
-                in_array($key, $settings['holidays'], true) => ['open' => false, 'reason' => 'Holiday', 'start' => $settings['day_start'], 'end' => $settings['day_end'], 'enforced' => true],
+                isset($holidays[$key]) => ['open' => false, 'reason' => $holidays[$key] === 'Holiday' ? 'Holiday' : "Holiday: {$holidays[$key]}", 'start' => $settings['day_start'], 'end' => $settings['day_end'], 'enforced' => true],
                 $row !== null && $row->is_closed => ['open' => false, 'reason' => 'Closed', 'start' => $settings['day_start'], 'end' => $settings['day_end'], 'enforced' => true],
                 $row !== null => ['open' => true, 'reason' => null, 'start' => substr($row->open_time, 0, 5), 'end' => substr($row->close_time, 0, 5), 'enforced' => true],
                 ! in_array($date->dayOfWeek, $settings['working_days'], true) => ['open' => false, 'reason' => 'Closed', 'start' => $settings['day_start'], 'end' => $settings['day_end'], 'enforced' => $configured],

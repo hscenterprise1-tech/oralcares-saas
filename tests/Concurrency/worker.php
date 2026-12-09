@@ -70,7 +70,9 @@ $request = Request::create(
 // The barrier: ready, then nothing until the parent says go.
 touch("{$barrier}/ready-{$workerId}");
 $deadline = microtime(true) + 90;
-while (! is_file("{$barrier}/go")) {
+// A 'late' worker waits for its own signal, given after the first group is in place.
+$goFile = "{$barrier}/go".(isset($spec['gate']) ? "-{$spec['gate']}" : '');
+while (! is_file($goFile)) {
     if (microtime(true) > $deadline) {
         $report(['error' => 'no go signal']);
         exit(4);

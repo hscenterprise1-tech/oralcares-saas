@@ -39,6 +39,7 @@ use App\Services\CRM\CrmSettingsService;
 use App\Services\CRM\DealActivityRecorder;
 use App\Services\CRM\DealConversationService;
 use App\Services\CRM\DealStageService;
+use App\Services\CRM\DealAlerts;
 use App\Services\CRM\DemoFeedbackService;
 use App\Services\CRM\GstCalculationService;
 use App\Services\CRM\LeadFollowupSyncService;
@@ -1786,6 +1787,9 @@ class LeadWorkspaceService
          * is unique per deal. With a sync queue the job still runs inline.
          */
         if ($targetStatus === LeadStatus::Won) {
+            /* The owner and the managers hear about the sale first; provisioning can take its time. */
+            rescue(fn () => app(DealAlerts::class)->dealWon($lead));
+
             try {
                 app(ClinicProvisioning::class)->requestForWonDeal($lead, $user);
             } catch (Throwable $e) {
@@ -3198,7 +3202,7 @@ class LeadWorkspaceService
     /**
      * @param  array<string, string>  $buttonPayloads  Quick-reply label => the payload that tap should return.
      */
-    protected function sendCrmWhatsAppTemplate(?int $organizationId, string $templateName, ?string $phone, array $textParams, string $idempotencyKey, array $buttonPayloads = []): array
+    public function sendCrmWhatsAppTemplate(?int $organizationId, string $templateName, ?string $phone, array $textParams, string $idempotencyKey, array $buttonPayloads = []): array
     {
         if (! $organizationId || ! $phone) {
             return ['success' => false, 'error' => 'missing_organization_or_phone'];

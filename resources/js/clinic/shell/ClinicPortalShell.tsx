@@ -6,9 +6,11 @@ import { clinicDisplayName, useClinicShared } from '../context';
 import { ToastViewport } from '../ui/Toast';
 import { PortalErrorBoundary } from './PortalErrorBoundary';
 import { Sidebar } from './Sidebar';
+import { TabDock } from './TabDock';
 import { IntakeProvider } from './IntakeContext';
 import { FlashNotices, OfflineBanner, PlanBanner } from './StatusBanners';
 import { TopBar } from './TopBar';
+import { GroupTabs } from './GroupTabs';
 
 /**
  * The Clinic Portal's application frame: a fixed text-only sidebar on
@@ -87,10 +89,12 @@ export function ClinicPortalShell({
         Skip to content
       </a>
       <IntakeProvider clinic={clinic}>
-      <div className="flex min-h-screen bg-cx-nav-canvas text-cx-text">
-        <aside
-          className="sticky top-0 hidden h-screen w-[240px] shrink-0 lg:block"
-        >
+      <div className="crm-ground flex min-h-screen text-cx-text">
+        {/* A rail of icons on a tablet, the full panel from a laptop up; a phone has the dock at its foot. */}
+        <aside className="sticky top-0 hidden h-screen w-[88px] shrink-0 md:block lg:hidden">
+          <Sidebar clinic={clinic} links={portalLinks} currentUrl={url} compact />
+        </aside>
+        <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 lg:block">
           <Sidebar clinic={clinic} links={portalLinks} currentUrl={url} />
         </aside>
 
@@ -111,7 +115,7 @@ export function ClinicPortalShell({
               {/* A 44px target, centred in the drawer's 73px header beside the wordmark (which leaves it room). */}
               <Dialog.Close
                 aria-label="Close navigation"
-                className="absolute right-3 top-[14px] flex h-11 w-11 items-center justify-center rounded-md text-cx-nav-muted transition-colors hover:bg-cx-nav-canvas hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-teal"
+                className="absolute right-3 top-[14px] flex h-11 w-11 items-center justify-center rounded-md text-cx-nav-muted transition-colors hover:bg-[#F4F5FC] hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-teal"
               >
                 <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
               </Dialog.Close>
@@ -123,11 +127,13 @@ export function ClinicPortalShell({
           <OfflineBanner />
           <PlanBanner window={subscriptionWindow} />
           <TopBar clinic={clinic} user={auth.user} links={portalLinks} currentUrl={url} onOpenMenu={() => setDrawerOpen(true)} />
-          <main id="main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-4 py-5 focus:outline-none sm:px-6 sm:py-6 lg:px-8">
+          <main id="main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 pb-24 pt-4 focus:outline-none sm:px-4 md:pb-6 lg:px-5">
             <FlashNotices flash={flash} />
+            <GroupTabs navigation={clinic.navigation} currentUrl={url} />
             <PortalErrorBoundary resetKey={url}>{children}</PortalErrorBoundary>
           </main>
         </div>
+        <TabDock navigation={clinic.navigation} currentUrl={url} onMore={() => setDrawerOpen(true)} />
       </div>
       </IntakeProvider>
       <ToastViewport />

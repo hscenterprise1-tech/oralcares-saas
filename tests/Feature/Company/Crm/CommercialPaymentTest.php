@@ -4,6 +4,7 @@ use App\Models\CommercialInvoice;
 use App\Models\CompanyQuotation;
 use App\Models\Lead;
 use App\Models\Organization;
+use App\Models\Payment;
 use App\Models\User;
 use App\QuotationStatus;
 use App\Services\CommercialLedgerService;
@@ -154,18 +155,16 @@ it('aggregates several payments rather than reading only the last', function () 
         ->and($reconciliation['state'])->toBe(CommercialLedgerService::PAID);
 });
 
-it('raises no invoice on an overpayment and flags it instead', function () {
+it('refuses a payment larger than what is owed', function () {
     $quotation = payableQuotation(['organization_id' => $this->organization->id]);
 
     $this->actingAs($this->finance)
         ->post(route('company.crm.quotations.payments.store', $quotation), [
             'amount' => 20000, 'gateway' => 'bank_transfer', 'status' => 'successful',
         ])
-        ->assertSessionHasNoErrors();
+        ->assertSessionHasErrors('amount');
 
-    expect(CommercialInvoice::count())->toBe(0)
-        ->and(app(CommercialLedgerService::class)->reconcile($quotation->fresh())['state'])
-        ->toBe(CommercialLedgerService::OVERPAID);
+    expect(Payment::count())->toBe(0);
 });
 
 it('raises no invoice for a quotation whose own totals do not add up', function () {

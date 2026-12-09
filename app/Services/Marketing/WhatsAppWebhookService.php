@@ -5,6 +5,7 @@ namespace App\Services\Marketing;
 use App\Models\MarketingCampaignRecipient;
 use App\Models\MarketingWhatsAppAccount;
 use App\Models\MarketingWhatsAppWebhookEvent;
+use App\Services\CRM\DealAlerts;
 use App\Services\CRM\DemoFeedbackService;
 use App\Services\CRM\LeadAddressReader;
 use Illuminate\Support\Facades\Log;
@@ -171,6 +172,11 @@ class WhatsAppWebhookService
                         // A reply carrying the clinic address fills it into the deal. Never allowed to fail the message itself.
                         if ($messageRecord && $messageRecord->conversation) {
                             rescue(fn () => app(LeadAddressReader::class)->readReply($messageRecord->conversation, $messageRecord->body));
+                        }
+
+                        // The deal's owner is told the client wrote back, so a reply is not left waiting in the inbox.
+                        if ($messageRecord && $messageRecord->conversation && ! $optedOut) {
+                            rescue(fn () => app(DealAlerts::class)->clientReplied($messageRecord->conversation, $messageRecord->body));
                         }
 
                         // A tap on the demo feedback buttons belongs to the CRM's demo, not to a campaign.

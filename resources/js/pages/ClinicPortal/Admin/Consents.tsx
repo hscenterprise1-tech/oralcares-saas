@@ -74,7 +74,7 @@ function ConsentsPage({ types, specialties, settings_links, links }: Props) {
               </div>
               <div className="flex items-center gap-2">
                 <Switch aria-label={`${type.label} switched ${type.active ? 'on' : 'off'}`} checked={type.active} disabled={busyId === type.id} onCheckedChange={(on) => toggle(type, on)} />
-                <button type="button" aria-label={`Edit ${type.label}`} onClick={() => setEditing(type)} className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35">
+                <button type="button" aria-label={`Edit ${type.label}`} onClick={() => setEditing(type)} className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35">
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>

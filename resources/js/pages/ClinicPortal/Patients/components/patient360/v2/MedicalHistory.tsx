@@ -59,13 +59,13 @@ export function MedicalHistoryLine({ context, onOpen }: { context: Patient360Con
         </span>
       ))}
       {context.medical_notes && (
-        <span className="inline-flex h-7 max-w-[260px] items-center gap-1.5 rounded-lg border border-[#DCE6F3] bg-white pl-1.5 pr-2 text-[11.5px] font-semibold text-cx-nav-ink" title={context.medical_notes}>
+        <span className="inline-flex h-7 max-w-[260px] items-center gap-1.5 rounded-lg border border-[#E2E4F6] bg-white pl-1.5 pr-2 text-[11.5px] font-semibold text-cx-nav-ink" title={context.medical_notes}>
           <NotebookPen className="h-3.5 w-3.5 shrink-0 text-cx-text-2" aria-hidden="true" />
           <span className="truncate">{context.medical_notes}</span>
         </span>
       )}
       {onOpen && (
-        <button type="button" onClick={onOpen} aria-label="Edit medical history" className="ml-auto inline-flex h-7 items-center gap-1 rounded-full px-2 text-[12px] font-semibold text-cx-primary hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35">
+        <button type="button" onClick={onOpen} aria-label="Edit medical history" className="ml-auto inline-flex h-7 items-center gap-1 rounded-full px-2 text-[12px] font-semibold text-cx-primary hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35">
           <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
         </button>
       )}
@@ -283,7 +283,7 @@ function ConditionsDialog({ editor, conditions, onClose }: { editor: ConditionEd
               type="button"
               aria-pressed={on}
               onClick={() => (item.key === 'other' ? setOtherOpen((value) => !value) : toggle(item.key))}
-              className={cn('flex min-h-11 items-center gap-2 rounded-xl border px-3 text-left text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]/35', on ? item.activeClass : 'border-cx-line bg-white text-cx-text-2 hover:border-[#B9C6D8]')}
+              className={cn('flex min-h-11 items-center gap-2 rounded-xl border px-3 text-left text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35', on ? item.activeClass : 'border-cx-line bg-white text-cx-text-2 hover:border-[#B9C6D8]')}
             >
               <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               {item.label}

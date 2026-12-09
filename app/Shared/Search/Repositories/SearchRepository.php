@@ -3,12 +3,16 @@
 namespace App\Shared\Search\Repositories;
 
 use App\ClinicPermission;
+use App\Models\Clinic;
 use App\Models\Patient;
 use App\Models\PatientBilling;
 use App\Models\User;
 use App\Services\ClinicContext;
+use App\Services\Patient\PatientBranchAccess;
+use App\Services\Provisioning\EntitlementResolver;
 use App\Shared\Search\Models\SearchDocument;
 use App\UserType;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +28,12 @@ class SearchRepository
     public const CLINIC_DOCUMENT_TYPES = [
         Patient::class => ClinicPermission::PatientSearch,
         PatientBilling::class => ClinicPermission::BillingView,
+    ];
+
+    /** @var array<class-string, string> The plan module each clinic document type belongs to. */
+    public const CLINIC_DOCUMENT_MODULES = [
+        Patient::class => 'patients',
+        PatientBilling::class => 'billing',
     ];
 
     /**
@@ -54,12 +64,13 @@ class SearchRepository
          */
         if ($this->isTenantUser($user)) {
             $clinic = app(ClinicContext::class)->clinic();
-            $types = $clinic ? $this->clinicTypesFor($user) : [];
+            $types = $clinic ? $this->typesInPlan($clinic, $this->clinicTypesFor($user)) : [];
 
             if ($types === []) {
                 $q->whereRaw('1 = 0');
             } else {
                 $q->where('clinic_id', $clinic->id)->whereIn('model_type', $types);
+                $this->limitToMemberBranches($q, $clinic);
             }
         } else {
             $q->whereNotIn('model_type', array_keys(self::CLINIC_DOCUMENT_TYPES));
@@ -106,6 +117,26 @@ class SearchRepository
     }
 
     /**
+     * A member limited to some branches finds only the patients seen there
+     * (`PatientBranchAccess`, as the patient list does) and the bills raised
+     * there. The index itself carries no branch.
+     */
+    protected function limitToMemberBranches(Builder $q, Clinic $clinic): void
+    {
+        $branches = app(PatientBranchAccess::class)->branchIds();
+
+        if ($branches === null) {
+            return;
+        }
+
+        $q->where(fn (Builder $allowed) => $allowed
+            ->where(fn (Builder $patients) => $patients->where('model_type', Patient::class)->whereIn('model_id', DB::table('patient_branch_activity')
+                ->select('patient_id')->where('clinic_id', $clinic->id)->whereIn('branch_id', $branches)))
+            ->orWhere(fn (Builder $bills) => $bills->where('model_type', PatientBilling::class)->whereIn('model_id', DB::table('patient_billings')
+                ->select('id')->where('clinic_id', $clinic->id)->whereIn('branch_id', $branches))));
+    }
+
+    /**
      * The search text as a FULLTEXT boolean-mode query: each word a prefix
      * match, with the boolean operators removed so typed input (an email's
      * `@`, a stray quote) can never become query syntax or a syntax error.
@@ -129,6 +160,31 @@ class SearchRepository
         return array_keys(array_filter(
             self::CLINIC_DOCUMENT_TYPES,
             fn (ClinicPermission $permission) => $user->hasClinicPermission($permission),
+        ));
+    }
+
+    /**
+     * The document types the clinic's plan still opens: none once access has
+     * ended, else those whose module it includes.
+     *
+     * @param  list<class-string>  $types
+     * @return list<class-string>
+     */
+    protected function typesInPlan(Clinic $clinic, array $types): array
+    {
+        $entitlement = app(EntitlementResolver::class)->forClinic($clinic);
+
+        if (! $entitlement['has_subscription']) {
+            return $types;
+        }
+
+        if (! $entitlement['grants_access']) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $types,
+            fn (string $type) => in_array(self::CLINIC_DOCUMENT_MODULES[$type], $entitlement['modules'], true),
         ));
     }
 

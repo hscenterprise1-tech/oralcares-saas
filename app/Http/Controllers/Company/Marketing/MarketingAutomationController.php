@@ -354,6 +354,19 @@ class MarketingAutomationController extends Controller
             ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
             ->findOrFail($id);
 
+        /*
+         * Resume undoes a pause and nothing else. It used to set any automation active — a draft that
+         * had never been validated, an archived one — which skipped the check Activate makes.
+         */
+        if ($automation->status !== 'paused') {
+            return redirect()->back()->with('error', 'Only a paused automation can be resumed.');
+        }
+
+        $errors = $this->validator->validate($automation->definition, $orgId);
+        if (! empty($errors)) {
+            return redirect()->back()->with('error', "Cannot resume: {$errors[0]}");
+        }
+
         $automation->update([
             'status' => 'active',
         ]);

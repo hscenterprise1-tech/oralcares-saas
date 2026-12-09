@@ -2,8 +2,9 @@ import React from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { ArrowUpRight, Check, Video } from 'lucide-react';
 import { CrmButton, CrmFormField, CrmInput, CrmModal, CrmSelect, CrmTextarea } from '@/pages/Company/design';
-import { KINDS, longDay, type CalendarEvent } from '../calendar';
-import { EventDetail, completeTask } from './EventCard';
+import { cn } from '@/lib/utils';
+import { KINDS, longDay, styleOf, timeOf, type CalendarEvent } from '../calendar';
+import { EventDetail, KindTile, OwnerBadge, completeTask } from './EventCard';
 
 export function EventDialog({ event, today, onClose }: { event: CalendarEvent | null; today: string; onClose: () => void }) {
   if (!event) return null;
@@ -31,6 +32,77 @@ export function EventDialog({ event, today, onClose }: { event: CalendarEvent | 
       }
     >
       <EventDetail event={event} today={today} />
+    </CrmModal>
+  );
+}
+
+/** Everything on one day, a kind at a time, for a day too full to write out on the page. Pressing a line opens that entry. */
+export function DayListDialog({
+  day,
+  events,
+  onOpen,
+  onClose,
+}: {
+  day: string | null;
+  events: CalendarEvent[];
+  onOpen: (event: CalendarEvent) => void;
+  onClose: () => void;
+}) {
+  if (!day) return null;
+
+  const kinds = Array.from(new Set(events.map((event) => event.kind)));
+
+  return (
+    <CrmModal
+      open
+      size="md"
+      onClose={onClose}
+      title={longDay(day)}
+      description={`${events.length} planned`}
+    >
+      <div className="space-y-4">
+        {kinds.map((kind) => {
+          const members = events.filter((event) => event.kind === kind);
+
+          return (
+            <section key={kind} aria-label={KINDS[kind].label}>
+              <h3 className="mb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.08em] text-ovs-crm-text-secondary">
+                {KINDS[kind].label}
+                <span className="tabular-nums">{members.length}</span>
+              </h3>
+              <ul className="space-y-1.5">
+                {members.map((event) => {
+                  const style = styleOf(event);
+
+                  return (
+                    <li key={event.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpen(event);
+                        }}
+                        className={cn(
+                          'flex w-full min-w-0 items-center gap-3 rounded-[16px] p-2.5 text-left transition hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30',
+                          event.done && 'opacity-60',
+                        )}
+                        style={{ background: `linear-gradient(100deg, ${style.soft}, #FFFFFF 95%)` }}
+                      >
+                        <KindTile event={event} small />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[11px] font-semibold leading-[15px]" style={{ color: style.ink }}>{timeOf(event)}</span>
+                          <span className={cn('block break-words text-[13px] font-semibold leading-[18px] text-ovs-crm-text-primary', event.done && 'line-through')}>{event.title}</span>
+                        </span>
+                        {event.owner && <OwnerBadge name={event.owner.name} />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     </CrmModal>
   );
 }

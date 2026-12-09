@@ -63,12 +63,12 @@ function NameCell({ patient, href, context }: { patient: DirectoryPatient; href:
           {href ? (
             <Link
               href={href}
-              className="truncate text-[14px] font-semibold text-[#173B60] hover:text-[#1769AA] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]"
+              className="truncate text-[14px] font-semibold text-[#1E1B4B] hover:text-[#4F46E5] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
             >
               {patient.name}
             </Link>
           ) : (
-            <span className="truncate text-[14px] font-semibold text-[#173B60]">{patient.name}</span>
+            <span className="truncate text-[14px] font-semibold text-[#1E1B4B]">{patient.name}</span>
           )}
           <LifecycleBadge status={patient.status} />
           {patient.critical_alerts > 0 && (
@@ -93,7 +93,7 @@ function DoctorCell({ patient }: { patient: DirectoryPatient }) {
 
   return (
     <div className="min-w-0 lg:max-w-44">
-      <p className="truncate font-medium text-[#173B60]">{patient.assigned_doctor.name}</p>
+      <p className="truncate font-medium text-[#1E1B4B]">{patient.assigned_doctor.name}</p>
       {!patient.assigned_doctor.at_clinic && <p className="text-[12px] text-[#9A5B00]">No longer at the clinic</p>}
     </div>
   );
@@ -113,7 +113,7 @@ function ActivityCell({ patient, view, showBranch, mode }: { patient: DirectoryP
 
   return (
     <div className="min-w-0">
-      <p className={cn('whitespace-nowrap', patient.last_activity_at ? 'text-[#173B60]' : 'text-[#64748B]')}>{lastSeen(patient.last_activity_at) ?? 'No activity yet'}</p>
+      <p className={cn('whitespace-nowrap', patient.last_activity_at ? 'text-[#1E1B4B]' : 'text-[#64748B]')}>{lastSeen(patient.last_activity_at) ?? 'No activity yet'}</p>
       {showBranch && patient.last_branch && (
         <p className="truncate text-[12px] text-[#64748B]">
           {patient.last_branch}
@@ -130,7 +130,7 @@ function CareCell({ patient }: { patient: DirectoryPatient }) {
   }
   return (
     <div className="min-w-0">
-      <p className="truncate font-medium text-[#173B60]">{careLabel(patient.active_care[0])}</p>
+      <p className="truncate font-medium text-[#1E1B4B]">{careLabel(patient.active_care[0])}</p>
       {patient.active_care.length > 1 && <p className="text-[12px] text-[#64748B]">+{patient.active_care.length - 1} more</p>}
     </div>
   );
@@ -169,7 +169,7 @@ export function DirectoryTable({
     {
       key: 'open',
       header: <span className="sr-only">Open</span>,
-      cell: (patient) => (profileHref(patient.id) ? <ChevronRight className="ml-auto h-4 w-4 text-[#94A3B8] group-hover:text-[#1769AA]" aria-hidden="true" /> : null),
+      cell: (patient) => (profileHref(patient.id) ? <ChevronRight className="ml-auto h-4 w-4 text-[#94A3B8] group-hover:text-[#4F46E5]" aria-hidden="true" /> : null),
       className: 'w-10',
     },
   ];

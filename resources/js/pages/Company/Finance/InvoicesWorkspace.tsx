@@ -73,6 +73,7 @@ interface InvoicesWorkspaceProps {
   kpi: {
     total_invoiced: number;
     paid_amount: number;
+    outstanding_amount: number;
     overdue_amount: number;
     draft_count: number;
   };
@@ -286,7 +287,7 @@ export default function InvoicesWorkspace({ invoices, filters = {}, kpi, can, re
             />
             <CrmPageStat
               icon={AlertCircle}
-              value={formatCurrency(kpi.overdue_amount)}
+              value={formatCurrency(kpi.outstanding_amount)}
               chip={kpi.overdue_amount > 0 ? 'Overdue' : undefined}
               chipHue="#EF5B39"
               caption="Pending collection"
@@ -335,7 +336,7 @@ export default function InvoicesWorkspace({ invoices, filters = {}, kpi, can, re
             {invoices.data.map((inv) => (
               <div
                 key={inv.id}
-                className="group flex cursor-pointer flex-wrap items-center gap-3 crm-row mt-1.5 rounded-[18px] px-3 py-3 transition-shadow first:mt-0 hover:shadow-ovs-crmCard sm:flex-nowrap"
+                className="group flex flex-wrap items-center gap-3 crm-row mt-1.5 rounded-[18px] px-3 py-3 transition-shadow first:mt-0 hover:shadow-ovs-crmCard sm:flex-nowrap"
               >
                 <CrmAvatar name={inv.payer ?? '?'} size="sm" />
 

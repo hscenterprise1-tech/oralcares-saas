@@ -742,6 +742,8 @@ export type DocumentRow = {
   source: string;
   file_type: string;
   size: number | null;
+  is_xray?: boolean;
+  teeth?: number[];
   status: string;
   preview_url: string | null;
   download_url: string | null;

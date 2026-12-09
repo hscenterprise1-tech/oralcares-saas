@@ -6,6 +6,7 @@ import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { BTN, BTN_PRIMARY, FOCUS, IconTile, Pill as Badge, type Tone } from '../Patients/components/patient360/v2/ui';
 import { CarePanel } from './ClinicalPanels';
 import { DentalSpecialty, type SpecialtyData } from './DentalSpecialty';
+import { floorLabel } from '@/clinic/ui/visuals';
 
 type Condition = { label: string; tone: string; surface: boolean; category: string | null };
 type Tooth = { tooth: number; status: string; surfaces: string[]; notes: string | null };
@@ -21,7 +22,7 @@ type RxTemplate = { key: string; label: string; lines: RxLine[] };
 
 /** `ConsultationController::renderDental` (`DentalConsultation::payload`): the server is the contract. */
 type Props = {
-  encounter: { id: number; number: string; started_at: string | null; doctor: string | null; branch: string | null; case_number: string | null };
+  encounter: { id: number; number: string; started_at: string | null; doctor: string | null; branch: string | null; case_number: string | null; floor?: string | null };
   patient: { id: number; name: string; uhid: string | null; age: number | null; gender: string | null };
   visit: { specialty: string | null; type: string | null; reason: string | null } | null;
   dental: {
@@ -80,7 +81,7 @@ const amountToday = (w: Work) => {
 const QUICK_NOTES = ['Canals located', 'Cleaning done', 'Dressing placed', 'Obturation done', 'Impression taken', 'Crown fitted', 'Pain settled', 'Patient comfortable'];
 
 const CARD = 'rounded-2xl border border-cx-line/80 bg-white shadow-cx-card';
-const FIELD = 'w-full rounded-xl border border-[#DCE6F3] bg-white px-3 text-[13.5px] text-[#1D2E4A] placeholder:text-[#94A3B8] focus:border-[#1769AA] focus:outline-none disabled:bg-[#F6F8FC]';
+const FIELD = 'w-full rounded-xl border border-[#E2E4F6] bg-white px-3 text-[13.5px] text-[#1D2E4A] placeholder:text-[#94A3B8] focus:border-[#4F46E5] focus:outline-none disabled:bg-[#F6F8FC]';
 const UPPER = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
 const LOWER = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const NAMES: Record<number, string> = { 1: 'central incisor', 2: 'lateral incisor', 3: 'canine', 4: 'first premolar', 5: 'second premolar', 6: 'first molar', 7: 'second molar', 8: 'wisdom tooth' };
@@ -370,6 +371,7 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
                 {patient.uhid && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 font-mono font-semibold text-cx-blue-ink">{patient.uhid}</span>}
                 {encounter.case_number && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 font-mono font-semibold text-[#5B3BC4]">Case {encounter.case_number}</span>}
                 {encounter.branch && <Badge tone="slate">{encounter.branch}</Badge>}
+                {encounter.floor && <Badge tone="slate">{floorLabel(encounter.floor)}</Badge>}
                 {dental.finished && <Badge tone="mint">Visit finished</Badge>}
                 {next && <span className="inline-flex items-center gap-1 text-cx-text-2"><CalendarCheck2 className="h-3.5 w-3.5" aria-hidden="true" /> Next {dayLabel(next.date)}, {time12(next.time)}</span>}
               </div>
@@ -450,7 +452,7 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
                 const on = complaintKeys.includes(c.key);
 
                 return (
-                  <button key={c.key} type="button" disabled={readOnly} aria-pressed={on} onClick={() => toggleComplaint(c.key)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-bold', FOCUS, on ? 'border-[#E9821A] bg-[#FFF3DC] text-[#9A4A06]' : 'border-[#DCE6F3] bg-white text-[#475569] hover:border-[#B9C6D8]')}>
+                  <button key={c.key} type="button" disabled={readOnly} aria-pressed={on} onClick={() => toggleComplaint(c.key)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-bold', FOCUS, on ? 'border-[#E9821A] bg-[#FFF3DC] text-[#9A4A06]' : 'border-[#E2E4F6] bg-white text-[#475569] hover:border-[#B9C6D8]')}>
                     {on && <Check className="h-3.5 w-3.5" aria-hidden="true" />} {c.label}
                   </button>
                 );
@@ -487,7 +489,7 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
                 <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
                 <input value={serviceQuery} onChange={(e) => setServiceQuery(e.target.value)} placeholder={selected ? `Add any service for tooth ${selected}…` : 'Add any service…'} aria-label="Add a service" className={cn(FIELD, 'h-10 pl-10')} />
                 {matches.length > 0 && (
-                  <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl border border-[#DCE6F3] bg-white shadow-cx-card">
+                  <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl border border-[#E2E4F6] bg-white shadow-cx-card">
                     {matches.map((s) => (
                       <li key={s.id}>
                         <button type="button" onClick={() => addService(s, selected)} className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-[13px] hover:bg-[#F6F8FC]">
@@ -532,19 +534,19 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
             </div>
             {showExam ? (
               <Labelled label="Examination"><textarea value={findingsText} onChange={(e) => setFindingsText(e.target.value)} disabled={readOnly} rows={2} className={cn(FIELD, 'mt-1 py-2.5')} /></Labelled>
-            ) : !readOnly && <button type="button" onClick={() => setShowExam(true)} className={cn('mt-2.5 inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-bold text-[#1769AA] hover:bg-[#F1F5F9]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add examination notes</button>}
+            ) : !readOnly && <button type="button" onClick={() => setShowExam(true)} className={cn('mt-2.5 inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-bold text-[#4F46E5] hover:bg-[#F1F5F9]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add examination notes</button>}
           </Panel>
 
           {dental.rx.can_prescribe && (
             <Panel icon={Pill} tone="teal" title="Prescription" detail="One tap adds the usual medicines. Read each line; change anything you need.">
               {dental.rx.issued ? (
-                <p className="text-[13px] text-cx-text-2">Prescription {dental.rx.issued.number} was issued with this visit. <a href={dental.rx.issued.print_url} target="_blank" rel="noreferrer" className="font-bold text-[#1769AA] underline">Print it</a></p>
+                <p className="text-[13px] text-cx-text-2">Prescription {dental.rx.issued.number} was issued with this visit. <a href={dental.rx.issued.print_url} target="_blank" rel="noreferrer" className="font-bold text-[#4F46E5] underline">Print it</a></p>
               ) : (
                 <>
                   {!readOnly && (
                     <div className="mb-3 flex flex-wrap gap-1.5">
-                      {dental.rx.templates.map((t) => <button key={t.key} type="button" onClick={() => addTemplate(t)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DCE6F3] bg-white px-3 text-[12.5px] font-bold text-[#475569] hover:border-[#B9C6D8]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />{t.label}</button>)}
-                      <button type="button" onClick={() => setRxLines((l) => [...l, { ...BLANK_LINE }])} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold text-[#1769AA] hover:bg-[#F1F5F9]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />Another medicine</button>
+                      {dental.rx.templates.map((t) => <button key={t.key} type="button" onClick={() => addTemplate(t)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E2E4F6] bg-white px-3 text-[12.5px] font-bold text-[#475569] hover:border-[#B9C6D8]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />{t.label}</button>)}
+                      <button type="button" onClick={() => setRxLines((l) => [...l, { ...BLANK_LINE }])} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold text-[#4F46E5] hover:bg-[#F1F5F9]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />Another medicine</button>
                     </div>
                   )}
                   {rxLines.length === 0 ? <p className="text-[13px] text-cx-text-2">No medicine. Nothing is prescribed unless you add one.</p> : (
@@ -585,16 +587,16 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Next visit in">
                   <span className="text-[12px] font-semibold text-cx-text-2">Next visit in</span>
                   {[[3, '3 days'], [7, '1 week'], [14, '2 weeks']].map(([days, label]) => (
-                    <button key={days} type="button" onClick={() => pickIn(Number(days))} className={cn('inline-flex h-9 items-center rounded-full border border-[#DCE6F3] bg-white px-3 text-[12.5px] font-bold text-[#475569] hover:border-[#B9C6D8]', FOCUS)}>{label}</button>
+                    <button key={days} type="button" onClick={() => pickIn(Number(days))} className={cn('inline-flex h-9 items-center rounded-full border border-[#E2E4F6] bg-white px-3 text-[12.5px] font-bold text-[#475569] hover:border-[#B9C6D8]', FOCUS)}>{label}</button>
                   ))}
                 </div>
               )}
               {book && (
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <Labelled label="Day"><select value={booking.date} onChange={(e) => setBooking({ ...booking, date: e.target.value, time: dental.booking.days.find((d) => d.date === e.target.value)?.times[0] ?? '' })} className="h-10 w-full rounded-full border border-[#DCE6F3] bg-white px-3 text-[13px]">{dental.booking.days.filter((d) => d.times.length > 0).map((d) => <option key={d.date} value={d.date}>{dayLabel(d.date)}</option>)}</select></Labelled>
-                  <Labelled label="Time"><select value={booking.time} onChange={(e) => setBooking({ ...booking, time: e.target.value })} className="h-10 w-full rounded-full border border-[#DCE6F3] bg-white px-3 text-[13px]">{times.map((t) => <option key={t} value={t}>{time12(t)}</option>)}</select></Labelled>
-                  <Labelled label="Visits"><select value={booking.count} onChange={(e) => setBooking({ ...booking, count: Number(e.target.value) })} className="h-10 w-full rounded-full border border-[#DCE6F3] bg-white px-3 text-[13px]">{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</select></Labelled>
-                  <Labelled label="Every"><select value={booking.step} onChange={(e) => setBooking({ ...booking, step: Number(e.target.value) })} className="h-10 w-full rounded-full border border-[#DCE6F3] bg-white px-3 text-[13px]">{[[3, '3 days'], [5, '5 days'], [7, 'week'], [14, '2 weeks'], [30, 'month']].map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select></Labelled>
+                  <Labelled label="Day"><select value={booking.date} onChange={(e) => setBooking({ ...booking, date: e.target.value, time: dental.booking.days.find((d) => d.date === e.target.value)?.times[0] ?? '' })} className="h-10 w-full rounded-full border border-[#E2E4F6] bg-white px-3 text-[13px]">{dental.booking.days.filter((d) => d.times.length > 0).map((d) => <option key={d.date} value={d.date}>{dayLabel(d.date)}</option>)}</select></Labelled>
+                  <Labelled label="Time"><select value={booking.time} onChange={(e) => setBooking({ ...booking, time: e.target.value })} className="h-10 w-full rounded-full border border-[#E2E4F6] bg-white px-3 text-[13px]">{times.map((t) => <option key={t} value={t}>{time12(t)}</option>)}</select></Labelled>
+                  <Labelled label="Visits"><select value={booking.count} onChange={(e) => setBooking({ ...booking, count: Number(e.target.value) })} className="h-10 w-full rounded-full border border-[#E2E4F6] bg-white px-3 text-[13px]">{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</select></Labelled>
+                  <Labelled label="Every"><select value={booking.step} onChange={(e) => setBooking({ ...booking, step: Number(e.target.value) })} className="h-10 w-full rounded-full border border-[#E2E4F6] bg-white px-3 text-[13px]">{[[3, '3 days'], [5, '5 days'], [7, 'week'], [14, '2 weeks'], [30, 'month']].map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select></Labelled>
                 </div>
               )}
               {!firstDay && <p className="mt-2 text-[12px] text-cx-text-3">No free time in the next three weeks: book from the calendar.</p>}
@@ -654,7 +656,7 @@ function SittingBlock({ w, readOnly, onPatch, lead = false }: { w: Work; readOnl
           const state = i < w.sittingsDone ? 'done' : i === w.sittingsDone ? 'today' : 'later';
 
           return (
-            <li key={i} className={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-bold', state === 'done' ? 'border-[#BDE7DF] bg-[#F4FBF9] text-[#0F6B64]' : state === 'today' ? 'border-[#1769AA] bg-[#EAF1FF] text-[#1D4ED8]' : 'border-[#E6EDF7] bg-white text-cx-text-3')}>
+            <li key={i} className={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-bold', state === 'done' ? 'border-[#BDE7DF] bg-[#F4FBF9] text-[#0F6B64]' : state === 'today' ? 'border-[#4F46E5] bg-[#EAF1FF] text-[#1D4ED8]' : 'border-[#E6EDF7] bg-white text-cx-text-3')}>
               {state === 'done' && <Check className="h-3 w-3" aria-hidden="true" />}{i + 1} · {w.stages[i] ?? `Sitting ${i + 1}`}{state === 'today' && ' · today'}
             </li>
           );
@@ -703,8 +705,8 @@ function ToothChart({ stateOf, conditions, selected, onSelect }: { stateOf: (too
 
           return (
             <button key={tooth} type="button" onClick={() => onSelect(tooth)} aria-pressed={on} aria-label={`Tooth ${tooth}, ${conditions[state]?.label ?? state}`} title={`${tooth} · ${conditions[state]?.label ?? state}`}
-              className={cn('flex h-11 flex-col items-center justify-center gap-0.5 rounded-xl border text-[12.5px] font-extrabold transition-colors', FOCUS, on && 'ring-2 ring-[#1769AA] ring-offset-1')}
-              style={{ background: t.bg, color: t.ink, borderColor: on ? '#1769AA' : `${t.solid}66` }}>
+              className={cn('flex h-11 flex-col items-center justify-center gap-0.5 rounded-xl border text-[12.5px] font-extrabold transition-colors', FOCUS, on && 'ring-2 ring-[#4F46E5] ring-offset-1')}
+              style={{ background: t.bg, color: t.ink, borderColor: on ? '#4F46E5' : `${t.solid}66` }}>
               {tooth}
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: t.solid }} />
             </button>
@@ -737,19 +739,19 @@ function ToothPanel({ tooth, state, surfaces, dental, readOnly, suggestions, alr
           const on = state === key;
 
           return (
-            <button key={key} type="button" disabled={readOnly} aria-pressed={on} onClick={() => onCondition(key)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-bold', FOCUS)} style={on ? { background: ct.bg, color: ct.ink, borderColor: ct.solid } : { background: '#fff', color: '#475569', borderColor: '#DCE6F3' }}>
+            <button key={key} type="button" disabled={readOnly} aria-pressed={on} onClick={() => onCondition(key)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-bold', FOCUS)} style={on ? { background: ct.bg, color: ct.ink, borderColor: ct.solid } : { background: '#fff', color: '#475569', borderColor: '#E2E4F6' }}>
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: ct.solid }} />{dental.conditions[key].label}
             </button>
           );
         })}
-        <button type="button" onClick={() => setShowAll((v) => !v)} className={cn('inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12.5px] font-bold text-[#1769AA]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />{showAll ? 'Fewer' : 'More'}</button>
+        <button type="button" onClick={() => setShowAll((v) => !v)} className={cn('inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12.5px] font-bold text-[#4F46E5]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />{showAll ? 'Fewer' : 'More'}</button>
       </div>
       {current?.surface && (
         <>
           <p className="mb-2 mt-3 text-[11px] font-semibold uppercase tracking-wide text-cx-text-3">Surfaces</p>
           <div className="flex gap-1.5">
             {Object.entries(dental.surfaces).map(([key, label]) => (
-              <button key={key} type="button" disabled={readOnly} aria-pressed={surfaces.includes(key)} title={label} onClick={() => onSurface(key)} className={cn('grid h-10 w-10 place-items-center rounded-full border text-[13px] font-extrabold', FOCUS, surfaces.includes(key) ? 'border-[#2B6FD8] bg-[#EAF1FF] text-[#1D4ED8]' : 'border-[#DCE6F3] bg-white text-[#475569]')}>{key}</button>
+              <button key={key} type="button" disabled={readOnly} aria-pressed={surfaces.includes(key)} title={label} onClick={() => onSurface(key)} className={cn('grid h-10 w-10 place-items-center rounded-full border text-[13px] font-extrabold', FOCUS, surfaces.includes(key) ? 'border-[#2B6FD8] bg-[#EAF1FF] text-[#1D4ED8]' : 'border-[#E2E4F6] bg-white text-[#475569]')}>{key}</button>
             ))}
           </div>
         </>

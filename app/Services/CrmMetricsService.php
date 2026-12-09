@@ -98,12 +98,12 @@ class CrmMetricsService
 
         $wonThisPeriod = (clone $this->leads($user))
             ->where('status', LeadStatus::Won)
-            ->whereBetween('updated_at', [$periodStart, $periodEnd])
+            ->stageEnteredBetween($periodStart, $periodEnd)
             ->count();
 
         $lostThisPeriod = (clone $this->leads($user))
             ->where('status', LeadStatus::Lost)
-            ->whereBetween('updated_at', [$periodStart, $periodEnd])
+            ->stageEnteredBetween($periodStart, $periodEnd)
             ->count();
 
         $demosToday = $this->demosTodaySplit($user);

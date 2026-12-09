@@ -11,7 +11,9 @@ use App\Models\Organization;
 use App\Models\Payment;
 use App\QuotationStatus;
 use App\Services\Numbering\CompanyInvoiceNumbers;
+use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -147,13 +149,16 @@ class CommercialLedgerService
              * and on every discount change), so this copies it rather than
              * recomputing it a second time from the seller/buyer state.
              */
-            return CommercialInvoice::updateOrCreate(
+            /* A refunded or credited invoice stays so; one already paid keeps its dates. */
+            $reversed = in_array($existing?->status, ['refunded', 'partially_refunded', 'credited'], true);
+
+            $invoice = CommercialInvoice::updateOrCreate(
                 /* Keyed on the quotation, so a re-run replaces rather than duplicates. */
                 ['company_quotation_id' => $quotation->id],
                 [
                     'clinic_id' => $this->resolveClinicIdForQuotation($quotation),
                     'invoice_number' => $invoiceNumber,
-                    'status' => 'paid',
+                    'status' => $reversed ? $existing->status : 'paid',
                     'amount' => $quotation->subtotal,
                     'tax_amount' => $quotation->tax,
                     'discount_amount' => $quotation->discount,
@@ -176,11 +181,33 @@ class CommercialLedgerService
                     'sgst_amount' => $quotation->sgst_amount ?? 0,
                     'igst_amount' => $quotation->igst_amount ?? 0,
                     'due_date' => $quotation->valid_until ?? now(),
-                    'issued_at' => now(),
-                    'paid_at' => now(),
+                    'issued_at' => $existing?->issued_at ?? now(),
+                    'paid_at' => $existing?->paid_at ?? now(),
                 ]
             );
+
+            $this->attributePayments($invoice, $quotation);
+
+            return $invoice;
         });
+    }
+
+    /**
+     * Put every part payment of a bill on its invoice.
+     *
+     * Part payments arrive before there is an invoice. Each payment names its
+     * quotation and a quotation has one invoice, so nothing here is guessed.
+     * Rows already on an invoice are left as they are.
+     */
+    protected function attributePayments(CommercialInvoice $invoice, CompanyQuotation $quotation): void
+    {
+        CommercialPayment::query()
+            ->whereNull('commercial_invoice_id')
+            ->whereIn('payment_id', Payment::query()
+                ->where('company_quotation_id', $quotation->id)
+                ->where('status', 'successful')
+                ->select('id'))
+            ->update(['commercial_invoice_id' => $invoice->id, 'clinic_id' => $invoice->clinic_id]);
     }
 
     /**
@@ -216,7 +243,8 @@ class CommercialLedgerService
                 ? ($this->generateInvoice($quotation) ?? CommercialInvoice::where('company_quotation_id', $quotation->id)->first())
                 : null;
 
-            $commercialPayment = CommercialPayment::updateOrCreate(
+            /* Written once. A re-run may place it on its invoice, never rewrite it. */
+            $commercialPayment = CommercialPayment::firstOrCreate(
                 ['payment_id' => $payment->id],
                 [
                     'clinic_id' => $invoice?->clinic_id ?? ($quotation ? $this->resolveClinicIdForQuotation($quotation) : null),
@@ -225,9 +253,13 @@ class CommercialLedgerService
                     'payment_method' => $payment->gateway ?? 'unknown',
                     'payment_type' => 'deal',
                     'transaction_reference' => $payment->transaction_id,
-                    'paid_at' => $payment->created_at ?? now(),
+                    'paid_at' => $this->receivedAt($payment),
                 ]
             );
+
+            if ($invoice && $commercialPayment->commercial_invoice_id === null) {
+                $commercialPayment->update(['commercial_invoice_id' => $invoice->id, 'clinic_id' => $invoice->clinic_id]);
+            }
 
             /*
              * A receipt is proof this specific payment succeeded, so it gets
@@ -241,6 +273,20 @@ class CommercialLedgerService
 
             return $commercialPayment;
         });
+    }
+
+    /**
+     * When the money came in: the date given for it, at the time it was typed.
+     * A backdated payment belongs to the month it arrived, not the month it was
+     * entered.
+     */
+    protected function receivedAt(Payment $payment): CarbonInterface
+    {
+        $entered = $payment->created_at ?? now();
+
+        return $payment->payment_date
+            ? Carbon::parse($payment->payment_date)->setTimeFrom($entered)
+            : $entered;
     }
 
     /**

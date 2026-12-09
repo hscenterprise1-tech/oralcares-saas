@@ -47,11 +47,13 @@ class LeadMergeController extends Controller
      */
     public function store(Request $request, Lead $lead, LeadMergeService $merger)
     {
+        /* Who may merge is settled before the body is read, so a refusal says nothing about the fields or the target. */
+        Gate::authorize('update', $lead);
+
         $validated = $request->validate(['merge_lead_id' => 'required|integer']);
 
         $duplicate = Lead::query()->where('organization_id', $lead->organization_id)->findOrFail($validated['merge_lead_id']);
 
-        Gate::authorize('update', $lead);
         Gate::authorize('update', $duplicate);
 
         $merger->merge($lead, $duplicate, $request->user());

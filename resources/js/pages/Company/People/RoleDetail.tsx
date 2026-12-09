@@ -45,6 +45,7 @@ interface Props {
   matrix: MatrixGroup[];
   holders: Holder[];
   assignableUsers: Array<{ id: number; name: string; email: string }>;
+  locked: boolean;
 }
 
 const VERBS = ['view', 'create', 'manage', 'update', 'delete', 'edit', 'approve', 'export', 'assign'];
@@ -62,7 +63,7 @@ const readable = (name: string) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-export default function RoleDetail({ role, matrix, holders, assignableUsers }: Props) {
+export default function RoleDetail({ role, matrix, holders, assignableUsers, locked }: Props) {
   const [assigning, setAssigning] = useState(false);
   const [userId, setUserId] = useState('');
   const [showAll, setShowAll] = useState(false);
@@ -103,9 +104,13 @@ export default function RoleDetail({ role, matrix, holders, assignableUsers }: P
           </>
         }
         actions={
-          <CrmButton tone="primary" icon={UserPlus} onClick={() => setAssigning(true)}>
-            Assign to someone
-          </CrmButton>
+          locked ? (
+            <CrmStatusPill tone="neutral">Only a master admin can give or remove this</CrmStatusPill>
+          ) : (
+            <CrmButton tone="primary" icon={UserPlus} onClick={() => setAssigning(true)}>
+              Assign to someone
+            </CrmButton>
+          )
         }
       />
 
@@ -129,9 +134,11 @@ export default function RoleDetail({ role, matrix, holders, assignableUsers }: P
                     {holder.email} · {holder.user_type.replace(/_/g, ' ')}
                   </span>
                 </span>
-                <CrmButton size="sm" icon={X} onClick={() => revoke(holder)}>
-                  Remove
-                </CrmButton>
+                {!locked && (
+                  <CrmButton size="sm" icon={X} onClick={() => revoke(holder)}>
+                    Remove
+                  </CrmButton>
+                )}
               </li>
             ))}
           </ul>

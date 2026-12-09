@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\QueueItemStatus;
+use App\Services\QueueRoutingService;
 use App\VisitPriority;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +28,24 @@ class ClinicQueueItem extends Model
         'current_floor',
         'current_department',
     ];
+
+    /**
+     * Every way a patient joins a queue or changes doctor stores their floor
+     * here, once. A floor given explicitly at creation is kept.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (self $item) {
+            if ($item->current_floor === null) {
+                app(QueueRoutingService::class)->place($item);
+            }
+        });
+        static::updated(function (self $item) {
+            if ($item->wasChanged(['doctor_id', 'appointment_id'])) {
+                app(QueueRoutingService::class)->place($item);
+            }
+        });
+    }
 
     protected function casts(): array
     {

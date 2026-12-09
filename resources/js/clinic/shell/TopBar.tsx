@@ -7,17 +7,12 @@ import type { AuthUser, ClinicContextProps, PortalLinks } from '../types';
 import { AccountMenu } from './AccountMenu';
 import { BranchSwitcher } from './BranchSwitcher';
 import { GlobalSearch } from './GlobalSearch';
+import { ModeChip } from './ModeChip';
 import { NotificationsMenu } from './NotificationsMenu';
 
-/**
- * The bar's round controls, as the Reception dashboard draws its secondary actions: a 44px white disc with the
- * dashboard's hairline and soft shadow, its blue on hover and for the focus ring.
- */
+/** The bar's controls: plain 44px icon buttons, a light wash on hover and its blue for the focus ring. */
 export const BAR_BUTTON =
-  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-cx-nav-muted shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-inset ring-[#DCE6F3] motion-safe:transition-[color,box-shadow,background-color] motion-safe:duration-150 hover:text-cx-nav-blue hover:shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_18px_-12px_rgba(23,59,96,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-blue';
-
-/** The dashboard's greeting wash (blue → lavender → mint), softened for a bar that sits over every page. */
-const BAR_SURFACE = 'border-b border-[#DCE6F3] bg-gradient-to-r from-[#EEF4FF]/95 via-[#F6F4FF]/95 to-[#EEF8F5]/95 supports-[backdrop-filter]:backdrop-blur-sm';
+  'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-cx-nav-muted motion-safe:transition-colors motion-safe:duration-150 hover:bg-[#F5F6FA] hover:text-cx-nav-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-blue';
 
 /**
  * The date and the time, as the reception sees them on the wall; to the
@@ -39,7 +34,7 @@ function LiveClock() {
   }
 
   return (
-    <div className="hidden shrink-0 text-right lg:block" aria-live="off">
+    <div className="hidden shrink-0 text-right xl:block" aria-live="off">
       <p className="text-[12px] leading-tight text-cx-text-3">{now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</p>
       <p className="mt-0.5 text-[14px] font-medium leading-tight tabular-nums text-cx-nav-ink">{now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</p>
     </div>
@@ -81,13 +76,13 @@ export function TopBar({ clinic, user, links, onOpenMenu, currentUrl }: { clinic
 
   return (
     <>
-      <header className={cn('sticky top-0 z-30', BAR_SURFACE)}>
-        <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-3 px-4 sm:px-6 lg:h-[72px] lg:gap-4 lg:px-8">
-          <button type="button" onClick={onOpenMenu} aria-label="Open navigation" aria-haspopup="dialog" className={cn(BAR_BUTTON, 'lg:hidden')}>
+      <header className="sticky top-0 z-30 border-b border-cx-nav-line bg-white">
+        <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:gap-4 lg:px-5">
+          <button type="button" onClick={onOpenMenu} aria-label="Open navigation" aria-haspopup="dialog" className={cn(BAR_BUTTON, 'md:hidden')}>
             <MenuIcon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
           </button>
           {/* Without the sidebar, the bar says where you are; a branch choice takes that place when there is one. */}
-          <span className={cn('shrink-0 text-[18px] font-semibold leading-none tracking-[-0.02em] text-cx-nav-ink lg:hidden', showsBranch && 'hidden')} aria-hidden="true">
+          <span className={cn('shrink-0 text-[18px] font-bold leading-none tracking-[-0.02em] text-cx-nav-ink md:hidden', showsBranch && 'hidden')} aria-hidden="true">
             OralCares
           </span>
           {showsBranch && (
@@ -98,8 +93,9 @@ export function TopBar({ clinic, user, links, onOpenMenu, currentUrl }: { clinic
           {/* The short hint ("Search patients and more…") never truncates; the field's label still names every target. */}
           <GlobalSearch compact className="hidden min-w-[200px] max-w-[560px] flex-1 md:block" />
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 lg:gap-3">
+            <ModeChip clinic={clinic} links={links} />
             <LiveClock />
-            <span className={cn(DIVIDER, 'mx-1 hidden lg:block')} aria-hidden="true" />
+            <span className={cn(DIVIDER, 'mx-1 hidden xl:block')} aria-hidden="true" />
             <div className="flex items-center gap-1">
               {support?.href && <SupportLink href={support.href} currentUrl={currentUrl} />}
               <NotificationsMenu links={links} />
@@ -110,7 +106,7 @@ export function TopBar({ clinic, user, links, onOpenMenu, currentUrl }: { clinic
         </div>
       </header>
       {/* Below md the search takes its own row rather than squeezing the bar; it scrolls with the page. */}
-      <div className={cn('px-4 py-2.5 sm:px-6 md:hidden', BAR_SURFACE)}>
+      <div className="px-3 pt-2 md:hidden">
         <GlobalSearch compact />
       </div>
     </>

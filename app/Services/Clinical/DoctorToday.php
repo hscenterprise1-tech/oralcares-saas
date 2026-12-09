@@ -218,6 +218,7 @@ class DoctorToday
             'case' => $visit?->caseNumber ? CaseNumberFormatter::shortLabel($visit->caseNumber->sequence) : null,
             'visit' => collect($this->visitLabels->for($clinic, $visit, $encounter?->specialty, $encounter?->chief_complaint))->except('type_key')->all(),
             'doctor' => ($item?->doctor ?? $encounter?->doctor)?->name,
+            'floor' => $item?->current_floor,
             // Queue times are the clinic's wall clock (see ClinicClock): sent without an offset, shown as they are.
             'booked_for' => $item?->appointment?->scheduled_at?->format(QueueBoard::DATETIME),
             'checked_in_at' => $item?->checked_in_at?->format(QueueBoard::DATETIME),

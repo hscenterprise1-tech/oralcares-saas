@@ -161,6 +161,10 @@ it('serves the expanded report and its export behind the reports permission', fu
     Permission::findOrCreate('view-reports', 'web');
     $reader = User::factory()->create(['user_type' => UserType::CompanyUser]);
     $reader->givePermissionTo('view-reports');
+    /* Opening Reports is one right; each section needs its own module's. */
+    foreach (['view-subscriptions', 'view-audit-logs'] as $name) {
+        $reader->givePermissionTo(Permission::findOrCreate($name, 'web'));
+    }
     $outsider = User::factory()->create(['user_type' => UserType::CompanyUser]);
 
     $this->actingAs($reader)->get(route('company.reports.index'))

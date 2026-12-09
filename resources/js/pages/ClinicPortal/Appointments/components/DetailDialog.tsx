@@ -10,6 +10,7 @@ import { humanize, initials, providerTone, statusStyle } from '../lib/status';
 import { personName, type AppointmentItem, type CalendarProps, type PatientRef, type StatusValue } from '../lib/types';
 import { Modal } from '@/clinic/ui/Modal';
 import { PatientPicker } from '@/clinic';
+import { floorLabel } from '@/clinic/ui/visuals';
 
 /**
  * One appointment: its facts, and only the actions this user may take on it
@@ -68,7 +69,7 @@ export function DetailDialog({
     ['Duration', `${appointment.duration_minutes} min`],
     ['Service', appointment.service?.name ?? 'General appointment'],
     ['Branch', props.branch.name],
-    ['Resource', appointment.resource ? `${appointment.resource.name}${appointment.resource.type ? ` · ${humanize(appointment.resource.type)}` : ''}` : null],
+    ['Resource', appointment.resource ? `${appointment.resource.name}${appointment.resource.type ? ` · ${humanize(appointment.resource.type)}` : ''}${appointment.resource.floor ? ` · ${floorLabel(appointment.resource.floor)}` : ''}` : null],
     ['Booked by', appointment.source],
     ['Reference', appointment.reference],
     ['Notes', appointment.notes],

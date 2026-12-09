@@ -200,6 +200,7 @@ class BusinessCalendarEvents
                 $what = match ($payment->payment_type) {
                     CommercialPayment::TYPE_REFUND => 'Refund paid',
                     CommercialPayment::TYPE_CREDIT_NOTE => 'Credit note',
+                    CommercialPayment::TYPE_VOID => 'Payment voided',
                     default => 'Payment received',
                 };
                 $method = (string) $payment->payment_method;

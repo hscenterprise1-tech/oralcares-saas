@@ -12,17 +12,15 @@ import {
   Users,
 } from 'lucide-react';
 import {
-  CrmCard,
   CrmPageHead,
   CrmPageStat,
   CrmButton,
   CrmFormField,
   CrmInput,
   CrmModal,
-  CrmTile,
   humanize,
 } from '@/pages/Company/design';
-import { AdministrationShell } from '@/pages/Company/design';
+import { AdministrationShell, CrmTitledCard, washStyle } from '@/pages/Company/design';
 
 /**
  * Operations → Reports
@@ -49,20 +47,20 @@ const HUE = {
 interface Props {
   report: {
     window: { from: string; to: string; label: string; days: number };
-    revenue: Record<string, number | null>;
-    pipeline: Record<string, number>;
-    customers: Record<string, number>;
-    spend: Record<string, unknown>;
-    people: Record<string, number>;
-    support: Record<string, number | null>;
-    renewals: Record<string, number>;
-    add_ons: Record<string, unknown>;
-    conversion: Record<string, number | null>;
-    lead_sources: Record<string, string>;
-    sales_team: Record<string, string>;
-    utilization: Record<string, number | null>;
-    messaging: Record<string, number>;
-    audit: Record<string, unknown>;
+    revenue?: Record<string, number | null>;
+    pipeline?: Record<string, number>;
+    customers?: Record<string, number>;
+    spend?: Record<string, unknown>;
+    people?: Record<string, number>;
+    support?: Record<string, number | null>;
+    renewals?: Record<string, number>;
+    add_ons?: Record<string, unknown>;
+    conversion?: Record<string, number | null>;
+    lead_sources?: Record<string, string>;
+    sales_team?: Record<string, string>;
+    utilization?: Record<string, number | null>;
+    messaging?: Record<string, number>;
+    audit?: Record<string, unknown>;
   };
   filters: { from: string; to: string };
   presets: Array<{ key: string; label: string }>;
@@ -95,29 +93,26 @@ function Panel({
   title,
   hue,
   rows,
+  when,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   hue: string;
   rows: Array<{ label: string; value: string; muted?: boolean }>;
+  /** The section's data; the server leaves out what this person may not see. */
+  when: unknown;
 }) {
   const [lead, ...rest] = rows;
 
-  return (
-    <CrmCard plain className="!p-3.5">
-      <div className="mb-2 flex items-center gap-2.5">
-        <CrmTile icon={icon} hue={hue} />
-        <h2 className="min-w-0 flex-1 text-[15px] font-semibold tracking-[-0.01em] text-ovs-crm-text-primary">{title}</h2>
-      </div>
+  if (!when) return null;
 
+  return (
+    <CrmTitledCard title={title} icon={icon as never} hue={hue}>
       {/* The first figure is the one the card is about; the rest sit under it. */}
       {lead && (
-        <dl
-          className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-[14px] px-3 py-2 text-white"
-          style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${hue} 80%, #17123F), color-mix(in srgb, ${hue} 48%, #17123F))` }}
-        >
-          <dt className="text-[11.5px] font-semibold">{lead.label}</dt>
-          <dd className="break-words text-[22px] font-light leading-none tracking-[-0.04em] tabular-nums">{lead.value}</dd>
+        <dl className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 rounded-[14px] px-3 py-2.5" style={washStyle(hue, 14)}>
+          <dt className="text-[11.5px] font-semibold text-ovs-crm-text-secondary">{lead.label}</dt>
+          <dd className="break-words text-[22px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">{lead.value}</dd>
         </dl>
       )}
 
@@ -131,12 +126,28 @@ function Panel({
           ))}
         </dl>
       )}
-    </CrmCard>
+    </CrmTitledCard>
   );
 }
 
 export default function ReportsWorkspace({ report, filters, presets }: Props) {
-  const { window: period, revenue, pipeline, customers, spend, people, support, renewals, add_ons, conversion, lead_sources, sales_team, utilization, messaging, audit } = report;
+  const { window: period } = report;
+  const {
+    revenue = {},
+    pipeline = {},
+    customers = {},
+    spend = {},
+    people = {},
+    support = {},
+    renewals = {},
+    add_ons = {},
+    conversion = {},
+    lead_sources = {},
+    sales_team = {},
+    utilization = {},
+    messaging = {},
+    audit = {},
+  } = report;
 
   const byCategory = (spend.by_category ?? {}) as Record<string, number>;
   const addOnTypes = (add_ons.by_type ?? {}) as Record<string, number>;
@@ -177,9 +188,9 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         }
         stats={
           <>
-            <CrmPageStat icon={TrendingUp} value={compact(revenue.collected ?? 0)} caption="Collected" />
-            <CrmPageStat icon={Receipt} value={compact((spend.expenses_paid as number) ?? 0)} caption="Spent" />
-            <CrmPageStat icon={Briefcase} value={pipeline.deals_won ?? 0} caption="Deals won" />
+            {report.revenue && <CrmPageStat icon={TrendingUp} value={compact(revenue.collected ?? 0)} caption="Collected" />}
+            {report.spend && <CrmPageStat icon={Receipt} value={compact((spend.expenses_paid as number) ?? 0)} caption="Spent" />}
+            {report.pipeline && <CrmPageStat icon={Briefcase} value={pipeline.deals_won ?? 0} caption="Deals won" />}
           </>
         }
       />
@@ -224,10 +235,12 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={TrendingUp}
           title="Revenue"
+          when={report.revenue}
           hue={HUE.green}
           rows={[
             { label: 'Collected in this period', value: inr(revenue.collected ?? 0) },
             { label: 'Invoiced in this period', value: inr(revenue.invoiced ?? 0) },
+            { label: 'Booked ARR in this period', value: inr(revenue.booked_arr ?? 0) },
             { label: 'Payments', value: String(revenue.payment_count ?? 0), muted: true },
             { label: 'Refunded in this period', value: inr(revenue.refunded ?? 0), muted: true },
             { label: 'Credit notes in this period', value: inr(revenue.credit_notes ?? 0), muted: true },
@@ -249,6 +262,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={Briefcase}
           title="Pipeline"
+          when={report.pipeline}
           hue={HUE.blue}
           rows={[
             { label: 'Deals created', value: String(pipeline.deals_created ?? 0) },
@@ -261,6 +275,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={Building2}
           title="Customers"
+          when={report.customers}
           hue={HUE.teal}
           rows={[
             { label: 'Accounts', value: String(customers.accounts ?? 0) },
@@ -273,6 +288,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={Receipt}
           title="Spend"
+          when={report.spend}
           hue={HUE.violet}
           rows={[
             { label: 'Paid in this period', value: inr((spend.expenses_paid as number) ?? 0) },
@@ -289,6 +305,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={Users}
           title="People"
+          when={report.people}
           hue={HUE.orange}
           rows={[
             { label: 'Headcount', value: String(people.headcount ?? 0) },
@@ -302,6 +319,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={LifeBuoy}
           title="Support"
+          when={report.support}
           hue={HUE.coral}
           rows={[
             { label: 'Opened in this period', value: String(support.opened ?? 0) },
@@ -319,12 +337,13 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={TrendingUp}
           title="Renewals"
+          when={report.renewals}
           hue={HUE.teal}
           rows={[
             { label: 'Due in 30 days', value: String(renewals.due_30_days ?? 0) },
             { label: 'Due in 60 days', value: String(renewals.due_60_days ?? 0) },
             { label: 'Due in 90 days', value: String(renewals.due_90_days ?? 0), muted: true },
-            { label: 'Monthly value due in 60 days', value: inr(renewals.mrr_due_60_days ?? 0) },
+            ...(renewals.mrr_due_60_days === undefined ? [] : [{ label: 'Monthly value due in 60 days', value: inr(renewals.mrr_due_60_days) }]),
             { label: 'Renewal quotations raised', value: String(renewals.quotations_raised ?? 0) },
             { label: 'Renewed in this period', value: String(renewals.renewed_in_window ?? 0) },
             { label: 'Lapsed in this period', value: String(renewals.lapsed_in_window ?? 0) },
@@ -335,10 +354,11 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={Receipt}
           title="Add-on sales"
+          when={report.add_ons}
           hue={HUE.violet}
           rows={[
             { label: 'Active add-ons', value: String(add_ons.active ?? 0) },
-            { label: 'Monthly value', value: inr((add_ons.active_value as number) ?? 0) },
+            ...(add_ons.active_value === undefined ? [] : [{ label: 'Monthly value', value: inr(add_ons.active_value as number) }]),
             { label: 'Sold in this period', value: String(add_ons.sold_in_window ?? 0) },
             { label: 'Removed in this period', value: String(add_ons.removed_in_window ?? 0), muted: true },
             ...Object.entries(addOnTypes).map(([label, quantity]) => ({ label, value: String(quantity), muted: true })),
@@ -348,6 +368,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={Briefcase}
           title="Demo and trial conversion"
+          when={report.conversion}
           hue={HUE.orange}
           rows={[
             { label: 'Demos scheduled', value: String(conversion.demos_scheduled ?? 0) },
@@ -363,6 +384,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={Briefcase}
           title="Lead sources"
+          when={report.lead_sources}
           hue={HUE.blue}
           rows={
             Object.keys(lead_sources).length > 0
@@ -374,6 +396,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={Users}
           title="Sales team"
+          when={report.sales_team}
           hue={HUE.green}
           rows={
             Object.keys(sales_team).length > 0
@@ -385,6 +408,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={Building2}
           title="License utilization"
+          when={report.utilization}
           hue={HUE.teal}
           rows={[
             { label: 'Accounts with a subscription', value: String(utilization.accounts ?? 0) },
@@ -398,6 +422,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={LifeBuoy}
           title="WhatsApp volume"
+          when={report.messaging}
           hue={HUE.green}
           rows={[
             { label: 'Company messages', value: String(messaging.company_messages ?? 0) },
@@ -410,6 +435,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         <Panel
           icon={BarChart3}
           title="Audit activity"
+          when={report.audit}
           hue={HUE.coral}
           rows={[
             { label: 'Recorded actions', value: String(audit.entries ?? 0) },

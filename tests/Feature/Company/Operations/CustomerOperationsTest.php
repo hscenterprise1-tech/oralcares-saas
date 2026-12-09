@@ -252,6 +252,11 @@ it('writes no CRM task when a ticket is opened', function () {
 /* ═══════════════════════════════ reports ════════════════════════════════ */
 
 it('builds a report from the modules that own each figure', function () {
+    /* Each section needs its own module's permission, on top of opening Reports. */
+    foreach (['view-finance', 'view-crm', 'view-organizations', 'view-expenses', 'view-employees'] as $name) {
+        $this->reader->givePermissionTo(Permission::findOrCreate($name, 'web'));
+    }
+
     $this->actingAs($this->reader)
         ->get(route('company.reports.index'))
         ->assertOk()
@@ -272,6 +277,8 @@ it('reports a figure it cannot compute as unavailable rather than zero', functio
      * No MRR is recorded on any subscription, and nothing has been resolved,
      * so both come back null — and the export says so in words.
      */
+    $this->reader->givePermissionTo(Permission::findOrCreate('view-finance', 'web'));
+
     $this->actingAs($this->reader)
         ->get(route('company.reports.index'))
         ->assertInertia(fn ($page) => $page

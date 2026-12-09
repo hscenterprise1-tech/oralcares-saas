@@ -128,7 +128,7 @@ function BrandingSection({ branding, invoiceBranding, links }: Props) {
           <Input id="gn-legal" value={legalName} maxLength={255} onChange={(e) => setLegalName(e.target.value)} />
         </Field>
         <div>
-          <p className="mb-1.5 text-[12px] font-semibold text-[#173B60]">Clinic logo</p>
+          <p className="mb-1.5 text-[12px] font-semibold text-[#1E1B4B]">Clinic logo</p>
           <div className="flex items-center gap-3">
             {branding.logo_url && <img src={branding.logo_url} alt="" className="h-12 w-12 rounded-lg border border-cx-line/80 object-contain" />}
             <input ref={logoInput} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} />
@@ -189,7 +189,7 @@ function CheckInSection({ intake, patientFlow, links }: Props) {
       </div>
       {f.priority && (
         <fieldset className="mt-5">
-          <legend className="mb-2 text-[12px] font-semibold text-[#173B60]">Priorities offered</legend>
+          <legend className="mb-2 text-[12px] font-semibold text-[#1E1B4B]">Priorities offered</legend>
           <div className="flex flex-wrap gap-x-6 gap-y-2">
             {intake.priorities.map((p) => <Checkbox key={p.value} checked={f.priorities.includes(p.value)} disabled={p.value === 'normal'} onCheckedChange={(on) => flip(p.value, on)} label={p.label} />)}
           </div>
@@ -226,7 +226,7 @@ function QuickCareSection({ intake, links }: Props) {
       </div>
       {f.alerts && (
         <fieldset className="mt-5">
-          <legend className="mb-2 text-[12px] font-semibold text-[#173B60]">Who may set an alert</legend>
+          <legend className="mb-2 text-[12px] font-semibold text-[#1E1B4B]">Who may set an alert</legend>
           <Checkbox checked={!limited} onCheckedChange={(any) => setF({ ...f, alert_roles: any ? null : [] })} label="Anyone on the team" />
           {limited && (
             <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 pl-8">
@@ -277,7 +277,7 @@ function BillingSection({ billing, links }: Props) {
         </Field>
       </div>
       <fieldset className="mt-5">
-        <legend className="mb-2 text-[12px] font-semibold text-[#173B60]">Payments accepted at the desk</legend>
+        <legend className="mb-2 text-[12px] font-semibold text-[#1E1B4B]">Payments accepted at the desk</legend>
         <div className="flex flex-wrap gap-x-6 gap-y-2">
           {billing.options.payment_methods.map((m) => <Checkbox key={m} checked={f.payment_methods.includes(m)} onCheckedChange={(on) => flip(m, on)} label={m === 'upi' ? 'UPI' : humanize(m)} />)}
         </div>

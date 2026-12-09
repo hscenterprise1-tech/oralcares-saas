@@ -178,6 +178,7 @@ function safeProductionSetup(): void
         'security.backup.encryption_key' => 'base64:'.base64_encode(random_bytes(32)),
         'security.backup.verify_connection' => 'restore_scratch',
         'logging.channels.security' => ['driver' => 'syslog'],
+        'security.subscriptions.required_from' => '2026-01-01',
     ]);
     // Stands in for an installed, configured S3 adapter on the private disk.
     Storage::fake('private');

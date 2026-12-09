@@ -28,6 +28,7 @@ import {
   CrmItem,
   CrmNotice,
   CrmRing,
+  CrmStatTile,
   washStyle,
   inr,
 } from '@/pages/Company/design';
@@ -421,17 +422,17 @@ export default function CommercialShow({
                       />
                     </div>
                   )}
-                  <dl className="grid w-full min-w-0 flex-1 grid-cols-2 gap-2.5">
-                    <Stat hue="#2F6BE4" label="Agreed" value={inr(reconciliation.expected)} />
-                    <Stat hue="#1F9D66" label="Settled" value={inr(reconciliation.settled)} />
-                    <Stat
+                  <div className="grid w-full min-w-0 flex-1 grid-cols-2 gap-2.5">
+                    <CrmStatTile hue="#2F6BE4" label="Agreed" value={inr(reconciliation.expected)} />
+                    <CrmStatTile hue="#1F9D66" label="Settled" value={inr(reconciliation.settled)} />
+                    <CrmStatTile
                       hue={reconciliation.balance < 0 ? '#E5484D' : '#E8912D'}
                       label={reconciliation.balance < 0 ? 'Overpaid by' : 'Outstanding'}
                       value={inr(Math.abs(reconciliation.balance))}
-                      tone={reconciliation.balance < 0 ? 'bad' : undefined}
+                      alert={reconciliation.balance < 0}
                     />
-                    <Stat hue="#7C6FE0" label="Payments" value={String(reconciliation.payments)} />
-                  </dl>
+                    <CrmStatTile hue="#7C6FE0" label="Payments" value={String(reconciliation.payments)} />
+                  </div>
                 </div>
 
                 {payments.length > 0 && (
@@ -672,16 +673,3 @@ function trimRate(rate: number): string {
   return Number(rate.toFixed(2)).toString();
 }
 
-function Stat({ label, value, tone, hue }: { label: string; value: string; tone?: 'bad'; hue: string }) {
-  return (
-    <div className="min-w-0 rounded-[18px] p-3.5" style={washStyle(hue, 13)}>
-      <dt className="text-[12px] font-medium text-ovs-crm-text-secondary">{label}</dt>
-      <dd className={`mt-1.5 break-words text-[23px] font-light leading-[1.15] tracking-[-0.035em] tabular-nums sm:text-[28px] ${
-        tone === 'bad' ? 'text-ovs-crm-accent-coral-text' : 'text-ovs-crm-text-primary'
-      }`}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}

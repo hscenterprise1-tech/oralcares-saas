@@ -72,7 +72,7 @@ export function BranchSwitcher({
         className={cn(
           'group inline-flex min-w-0 items-center gap-1.5 font-semibold focus-visible:outline-none focus-visible:ring-2',
           variant === 'bar'
-            ? 'h-11 max-w-[240px] shrink-0 gap-2.5 rounded-full border border-[#DCE6F3] bg-white px-3.5 text-[14px] text-cx-nav-ink shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:border-cx-nav-blue/40 focus-visible:ring-cx-nav-blue sm:min-w-[200px] sm:justify-between'
+            ? 'h-11 max-w-[240px] shrink-0 gap-2.5 rounded-full border border-[#E2E4F6] bg-white px-3.5 text-[14px] text-cx-nav-ink shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:border-cx-nav-blue/40 focus-visible:ring-cx-nav-blue sm:min-w-[200px] sm:justify-between lg:max-w-[180px] lg:min-w-0 xl:max-w-[240px] xl:min-w-[200px]'
             : 'h-11 w-full justify-between rounded-xl bg-clinic-inset px-3 text-[12.5px] text-clinic-ink focus-visible:ring-clinic-brand-strong',
           !clinic.active_branch && !canSeeAllBranches(clinic) && (variant === 'bar' ? 'border-cx-amber-ink/40 text-cx-amber-ink' : 'border-clinic-warning/40 text-clinic-warning'),
         )}

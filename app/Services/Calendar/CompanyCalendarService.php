@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\People\WorkingCalendarService;
 use App\Support\CrmScope;
 use App\TaskStatus;
+use App\TrialStatus;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -63,7 +64,9 @@ class CompanyCalendarService
             ->merge($this->tasks($user, $from, $to))
             ->merge(Gate::forUser($user)->allows('view-trials') ? $this->trials($user, $from, $to, 'end_date') : [])
             ->merge($everything && Gate::forUser($user)->allows('view-trials') ? $this->trials($user, $from, $to, 'start_date') : [])
+            ->merge($everything && Gate::forUser($user)->allows('view-trials') ? $this->trials($user, $from, $to, 'grace_ends_at') : [])
             ->merge(Gate::forUser($user)->allows('view-renewals') ? $this->renewals($user, $from, $to) : [])
+            ->merge(Gate::forUser($user)->allows('view-renewals') ? $this->graceEnds($user, $from, $to) : [])
             ->merge($everything ? $this->business->between($user, $from, $to) : []);
 
         $truncated = $events->groupBy('kind')->contains(fn (Collection $group) => $group->count() >= CalendarEvent::LIMIT);
@@ -268,23 +271,33 @@ class CompanyCalendarService
     }
 
     /**
-     * @param  'start_date'|'end_date'  $column
+     * @param  'start_date'|'end_date'|'grace_ends_at'  $column
      * @return Collection<int, array<string, mixed>>
      */
     private function trials(User $user, CarbonInterface $from, CarbonInterface $to, string $column): Collection
     {
+        /* Where the trial's access finally stops: still on screen only while the trial is unresolved. */
+        $graceEnding = $column === 'grace_ends_at';
         $starting = $column === 'start_date';
+        $label = $graceEnding ? 'Trial access ends — ' : ($starting ? 'Trial starts — ' : 'Trial ends — ');
 
-        return CrmScope::trials($user)
-            ->with(['lead:id,company_name', 'assignedUser:id,name'])
-            ->whereBetween($column, [$from->toDateString(), $to->toDateString()])
+        $query = CrmScope::trials($user)->with(['lead:id,company_name', 'assignedUser:id,name']);
+
+        if ($graceEnding) {
+            $query->whereIn('status', [TrialStatus::Active->value, TrialStatus::EndingSoon->value, TrialStatus::Extended->value, TrialStatus::InGrace->value, TrialStatus::Expired->value])
+                ->whereBetween($column, [$from->toDateString().' 00:00:00', $to->toDateString().' 23:59:59']);
+        } else {
+            $query->whereBetween($column, [$from->toDateString(), $to->toDateString()]);
+        }
+
+        return $query
             ->orderBy($column)
             ->limit(CalendarEvent::LIMIT)
             ->get()
             ->map(fn (Trial $trial) => CalendarEvent::make(
-                id: ($starting ? 'trial-start-' : 'trial-').$trial->id,
+                id: ($graceEnding ? 'trial-grace-' : ($starting ? 'trial-start-' : 'trial-')).$trial->id,
                 kind: 'trial',
-                title: ($starting ? 'Trial starts — ' : 'Trial ends — ').($trial->lead?->company_name ?? 'Trial'),
+                title: $label.($trial->lead?->company_name ?? 'Trial'),
                 at: $trial->{$column},
                 href: route('company.crm.trials.show', $trial),
                 detail: CalendarEvent::label($trial->status),
@@ -293,6 +306,35 @@ class CompanyCalendarService
                     $trial->assignedUser ? "Owner: {$trial->assignedUser->name}" : null,
                 ],
                 owner: $trial->assignedUser,
+            ));
+    }
+
+    /**
+     * The day a customer's grace period runs out and access stops, for contracts that are still unpaid.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function graceEnds(User $user, CarbonInterface $from, CarbonInterface $to): Collection
+    {
+        return CrmScope::subscriptions($user)
+            ->with(['organization:id,name', 'plan:id,name'])
+            ->whereIn('status', ['active', 'suspended', 'expired'])
+            ->whereNull('canceled_at')
+            ->whereBetween('grace_ends_at', [$from, $to])
+            ->orderBy('grace_ends_at')
+            ->limit(CalendarEvent::LIMIT)
+            ->get()
+            ->map(fn (CompanySubscription $subscription) => CalendarEvent::make(
+                id: "grace-{$subscription->id}",
+                kind: 'renewal',
+                title: 'Access ends — '.($subscription->organization?->name ?? 'Customer'),
+                at: $subscription->grace_ends_at,
+                href: $subscription->organization_id
+                    ? route('company.customer-success.accounts.show', ['organization' => $subscription->organization_id, 'tab' => 'contract'])
+                    : route('company.customer-success.renewals.index'),
+                detail: $subscription->plan?->name,
+                facts: [$subscription->plan?->name, 'Grace period ends'],
+                flag: $subscription->grace_ends_at->isPast() ? 'overdue' : null,
             ));
     }
 

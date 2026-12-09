@@ -82,7 +82,7 @@ function FollowUpBoard({ tab, mine, can_filter_mine: canFilterMine, counts, foll
                   role="radio"
                   aria-checked={mine === option.value}
                   onClick={() => visit({ mine: option.value })}
-                  className={cn('h-9 rounded-full px-4 text-[13px] font-semibold transition-colors', FOCUS, mine === option.value ? 'bg-[#1769AA] text-white' : 'text-cx-text-2 hover:text-cx-nav-ink')}
+                  className={cn('h-9 rounded-full px-4 text-[13px] font-semibold transition-colors', FOCUS, mine === option.value ? 'bg-[#4F46E5] text-white' : 'text-cx-text-2 hover:text-cx-nav-ink')}
                 >
                   {option.label}
                 </button>
@@ -107,12 +107,12 @@ function FollowUpBoard({ tab, mine, can_filter_mine: canFilterMine, counts, foll
               className={cn(
                 'flex items-center gap-3 rounded-2xl border bg-white p-3 text-left transition-colors',
                 FOCUS,
-                selected ? 'border-[#1769AA]/40 shadow-[0_8px_20px_-14px_rgba(23,105,170,0.6)]' : 'border-[#E6EBF1] hover:border-[#C9D3E1]',
+                selected ? 'border-[#4F46E5]/40 shadow-[0_8px_20px_-14px_rgba(23,105,170,0.6)]' : 'border-[#E6EBF1] hover:border-[#C9D3E1]',
               )}
             >
               <IconTile icon={item.icon} tone={item.tone} size="sm" />
               <span className="min-w-0">
-                <span className={cn('block text-[13px] font-semibold', selected ? 'text-[#1769AA]' : 'text-cx-nav-ink')}>{item.label}</span>
+                <span className={cn('block text-[13px] font-semibold', selected ? 'text-[#4F46E5]' : 'text-cx-nav-ink')}>{item.label}</span>
                 {count !== null && <span className="block text-[18px] font-semibold leading-6 tabular-nums text-cx-nav-ink">{count >= 1000 ? '999+' : count}</span>}
               </span>
             </button>
@@ -156,7 +156,7 @@ function FollowUpRow({ followUp, tab, onMove, onCancel }: { followUp: FollowUp; 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {followUp.patient ? (
-              <Link href={followUp.links.patient} className={cn('rounded text-[14.5px] font-semibold text-cx-nav-ink hover:text-[#1769AA] hover:underline', FOCUS)}>
+              <Link href={followUp.links.patient} className={cn('rounded text-[14.5px] font-semibold text-cx-nav-ink hover:text-[#4F46E5] hover:underline', FOCUS)}>
                 {followUp.patient.name}
               </Link>
             ) : (
@@ -175,7 +175,7 @@ function FollowUpRow({ followUp, tab, onMove, onCancel }: { followUp: FollowUp; 
               </span>
             )}
             {followUp.patient?.phone && (
-              <a href={`tel:${followUp.patient.phone}`} className="inline-flex items-center gap-1 hover:text-[#1769AA]">
+              <a href={`tel:${followUp.patient.phone}`} className="inline-flex items-center gap-1 hover:text-[#4F46E5]">
                 <Phone className="h-3 w-3" aria-hidden="true" /> {followUp.patient.phone}
               </a>
             )}
@@ -186,7 +186,7 @@ function FollowUpRow({ followUp, tab, onMove, onCancel }: { followUp: FollowUp; 
       {open && (
         <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
           {followUp.status !== 'booked' && (
-            <Link href={followUp.links.book} className={cn(BTN_SM, 'border-transparent bg-[#1769AA] text-white hover:bg-[#135A93] hover:text-white')}>
+            <Link href={followUp.links.book} className={cn(BTN_SM, 'border-transparent bg-[#4F46E5] text-white hover:bg-[#4338CA] hover:text-white')}>
               <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" /> Book
             </Link>
           )}
