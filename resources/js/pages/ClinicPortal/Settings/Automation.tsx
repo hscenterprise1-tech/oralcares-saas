@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { router } from '@inertiajs/react';
-import { BellRing, CalendarX2, MessageCircle, RotateCcw, Save, ShieldCheck, Smile } from 'lucide-react';
+import { Link, router } from '@inertiajs/react';
+import { ArrowRight, BellRing, CalendarX2, MessageCircle, RotateCcw, Save, Smile } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Switch } from '@/clinic/ui/controls';
-import { BTN_PRIMARY, FOCUS, IconTile, Pill, type Tone } from '../Patients/components/patient360/v2/ui';
+import { BTN_PRIMARY, FOCUS, IconTile, type Tone } from '../Patients/components/patient360/v2/ui';
 import { SettingsTabs, type SettingsLinks } from './SettingsTabs';
 
 type Props = {
@@ -27,8 +27,6 @@ export default function AutomationSettings(props: Props) {
   );
 }
 
-const GROUP_TONE: Tone[] = ['blue', 'teal', 'violet', 'amber', 'mint', 'rose'];
-
 function Panel({ icon, tone, title, caption, children }: { icon: typeof Smile; tone: Tone; title: string; caption: string; children: React.ReactNode }) {
   return (
     <section className="h-full rounded-2xl border border-cx-line/80 bg-white p-5 shadow-cx-card sm:p-6">
@@ -46,8 +44,8 @@ function Panel({ icon, tone, title, caption, children }: { icon: typeof Smile; t
 
 /**
  * The owner's automation settings: what runs by itself for patients and
- * which WhatsApp messages go out. One Save for the page; the server checks
- * the permission and every value again.
+ * staff. WhatsApp messages are chosen on the WhatsApp page; this one only
+ * says where that stands. One Save; the server checks every value again.
  */
 function AutomationPage({ patient, whatsapp, links, settings_links }: Props) {
   const initial = useMemo(
@@ -58,22 +56,13 @@ function AutomationPage({ patient, whatsapp, links, settings_links }: Props) {
       staff_alerts: patient.staff_alerts,
       morning_digest: patient.morning_digest,
       auto_assign_doctor: patient.auto_assign_doctor,
-      whatsapp_enabled: whatsapp.enabled,
-      require_opt_in: whatsapp.require_opt_in,
-      automations: whatsapp.automations.filter((item) => item.enabled).map((item) => item.key),
     }),
-    [patient, whatsapp],
+    [patient],
   );
   const [form, setForm] = useState(initial);
   const [saving, setSaving] = useState(false);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
-  const groups = useMemo(() => {
-    const map = new Map<string, Props['whatsapp']['automations']>();
-    whatsapp.automations.forEach((item) => map.set(item.group, [...(map.get(item.group) ?? []), item]));
-
-    return Array.from(map.entries());
-  }, [whatsapp.automations]);
-  const toggleMessage = (key: string, on: boolean) => setForm((current) => ({ ...current, automations: on ? [...current.automations, key] : current.automations.filter((item) => item !== key) }));
+  const messagesOn = whatsapp.automations.filter((item) => item.enabled).length;
 
   const save = () =>
     router.put(links.update, form as never, {
@@ -90,7 +79,7 @@ function AutomationPage({ patient, whatsapp, links, settings_links }: Props) {
         <div>
           <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-cx-teal-ink">Settings</p>
           <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#1D2E4A]">Automation & messages</h1>
-          <p className="text-[13px] text-cx-text-2">What the clinic does by itself for patients, and the WhatsApp messages they receive.</p>
+          <p className="text-[13px] text-cx-text-2">What the clinic does by itself for patients and staff.</p>
         </div>
         <div className="hidden items-center gap-2 lg:flex">
           {dirty && (
@@ -155,32 +144,18 @@ function AutomationPage({ patient, whatsapp, links, settings_links }: Props) {
         </Panel>
       </div>
 
+      {/* The messages themselves are chosen in one place, the WhatsApp page. */}
       <div className="mt-5">
-        <Panel icon={MessageCircle} tone="teal" title="WhatsApp messages" caption="Which messages patients receive. A message goes out only when WhatsApp is on and that message is ticked.">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-cx-teal-bg/40 p-4">
-            <Switch checked={form.whatsapp_enabled} onCheckedChange={(on) => setForm((current) => ({ ...current, whatsapp_enabled: on }))} label="Send WhatsApp messages" />
-            <Switch checked={form.require_opt_in} onCheckedChange={(on) => setForm((current) => ({ ...current, require_opt_in: on }))} label="Only to patients who agreed" />
-            <Pill tone={whatsapp.status.state === 'connected' ? 'mint' : 'amber'} className="ml-auto">
-              <ShieldCheck className="h-3 w-3" aria-hidden="true" /> {whatsapp.status.label}
-              {whatsapp.status.number ? ` · ${whatsapp.status.number}` : ''}
-            </Pill>
-          </div>
-          <div className={cn('mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3', !form.whatsapp_enabled && 'opacity-60')}>
-            {groups.map(([group, items], index) => (
-              <div key={group} className="rounded-2xl border border-[#EDF1F7] bg-[#FBFCFE] p-4">
-                <p className="mb-2 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-cx-text-2">
-                  <span className={cn('h-2 w-2 rounded-full', ['bg-[#2B6FD8]', 'bg-[#0E9F87]', 'bg-[#6B48DE]', 'bg-[#E9821A]', 'bg-[#12A877]', 'bg-[#E5484D]'][index % GROUP_TONE.length])} aria-hidden="true" />
-                  {group}
-                </p>
-                <ul className="space-y-2">
-                  {items.map((item) => (
-                    <li key={item.key}>
-                      <Switch checked={form.automations.includes(item.key)} disabled={!form.whatsapp_enabled} onCheckedChange={(on) => toggleMessage(item.key, on)} label={item.label} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+        <Panel icon={MessageCircle} tone="teal" title="WhatsApp messages" caption="Which messages patients receive is chosen on the WhatsApp page.">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[13px] text-cx-text-2">
+              {whatsapp.enabled ? `On · ${messagesOn} of ${whatsapp.automations.length} messages ticked` : 'WhatsApp messages are switched off'}
+            </p>
+            {settings_links.whatsapp && (
+              <Link href={settings_links.whatsapp} className={cn('inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E2E4F6] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink hover:border-[#B9C6D8]', FOCUS)}>
+                Choose messages <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
           </div>
         </Panel>
       </div>

@@ -754,6 +754,7 @@ const DECISION_LOOK: Record<string, { tone: Tone; icon: LucideIcon }> = {
   expenses_to_decide: { tone: 'amber', icon: CircleDollarSign },
   expenses_to_pay: { tone: 'blue', icon: Banknote },
   approvals: { tone: 'violet', icon: ShieldCheck },
+  leave_to_decide: { tone: 'teal', icon: CalendarCheck2 },
   payroll_to_finalise: { tone: 'violet', icon: Landmark },
   payslips_to_pay: { tone: 'blue', icon: Banknote },
   messages_failed: { tone: 'rose', icon: AlertTriangle },

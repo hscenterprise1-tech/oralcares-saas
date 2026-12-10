@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { KpiCard } from './../CommandCenter/sections';
 import { BTN_SM, DOT, FOCUS, FilterSelect, IconTile, Pill, day, money, type Tone } from '../Patients/components/patient360/v2/ui';
+import { ContactMobile } from '../Patients/components/patientVisuals';
 
 type Format = 'money' | 'number' | 'date';
 type ReportItem = { key: string; group: string; label: string; description: string; filters: string[] };
@@ -490,7 +491,10 @@ function ReportResult({ result }: { result: Result | null }) {
                   <tr key={index} className="hover:bg-[#FBFCFE]">
                     {result.columns.map((column) => (
                       <td key={column.key} className={cn('px-3 py-1.5 text-cx-nav-ink', NUMERIC.includes(column.format) && 'text-right tabular-nums')}>
-                        {column.key in peaks && Number(row[column.key] ?? 0) > 0 ? (
+                        {column.key === 'phone' && row[column.key] ? (
+                          // Masked on screen like every patient number; the export keeps it in full.
+                          <ContactMobile name={String(row.patient ?? 'patient')} phone={String(row[column.key])} />
+                        ) : column.key in peaks && Number(row[column.key] ?? 0) > 0 ? (
                           <span className="inline-flex items-center justify-end gap-2">
                             <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-[#EEF2F7] xl:block" aria-hidden="true">
                               <span className="block h-full rounded-full bg-[#12A877]" style={{ width: `${Math.round((Number(row[column.key]) / peaks[column.key]) * 100)}%` }} />

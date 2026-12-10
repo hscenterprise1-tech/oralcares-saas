@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { InfiniteScroll, Link, router } from '@inertiajs/react';
-import { AlarmClock, CalendarCheck2, CalendarClock, CalendarPlus, CheckCircle2, CircleSlash, History, Phone, UserRound, type LucideIcon } from 'lucide-react';
+import { AlarmClock, CalendarCheck2, CalendarClock, CalendarPlus, CheckCircle2, CircleSlash, History, UserRound, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
@@ -8,6 +8,7 @@ import { Field, Input } from '@/clinic/ui/controls';
 import { Modal } from '@/clinic/ui/Modal';
 import { PageHeader } from '@/clinic/ui/PageHeader';
 import { BTN_SM, FOCUS, IconTile, Pill, day, type Tone } from '../Patients/components/patient360/v2/ui';
+import { ContactMobile } from '../Patients/components/patientVisuals';
 
 type Tab = 'overdue' | 'today' | 'upcoming' | 'done';
 
@@ -174,11 +175,7 @@ function FollowUpRow({ followUp, tab, onMove, onCancel }: { followUp: FollowUp; 
                 <UserRound className="h-3 w-3" aria-hidden="true" /> {followUp.practitioner}
               </span>
             )}
-            {followUp.patient?.phone && (
-              <a href={`tel:${followUp.patient.phone}`} className="inline-flex items-center gap-1 hover:text-[#4F46E5]">
-                <Phone className="h-3 w-3" aria-hidden="true" /> {followUp.patient.phone}
-              </a>
-            )}
+            {followUp.patient?.phone && <ContactMobile name={followUp.patient.name} phone={followUp.patient.phone} />}
             {!open && followUp.due_on && <span>Due {day(followUp.due_on)}</span>}
           </p>
         </div>

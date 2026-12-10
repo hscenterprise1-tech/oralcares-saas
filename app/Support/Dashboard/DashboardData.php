@@ -7,12 +7,14 @@ use App\ClinicPermission;
 use App\EmploymentStatus;
 use App\Models\Clinic;
 use App\Models\ClinicEmployee;
+use App\Models\Leave;
 use App\Models\PatientVisit;
 use App\QueueItemStatus;
 use App\Services\Clinical\DoctorToday;
 use App\Services\ClinicContext;
 use App\Services\Reception\FrontDesk;
 use App\Services\ResourceLimitService;
+use App\Services\Staff\StaffDirectory;
 use App\Support\ClinicAccess\BranchReach;
 use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\ClinicClock;
@@ -367,6 +369,17 @@ class DashboardData
                 ->where('created_at', '>=', now()->subDays(7))->count();
             if ($failed > 0) {
                 $items[] = ['id' => 'messages_failed', 'primary' => 'Messages not delivered', 'secondary' => 'WhatsApp messages that failed in the last 7 days', 'count' => $failed, 'status' => 'overdue', 'href' => $this->link('clinic.whatsapp.index', ['status' => 'failed'])];
+            }
+        }
+
+        // Leave waiting on a decision, counted as the Leave list shows it to an approver.
+        $membership = $this->context->membership();
+        if ($membership !== null && $this->access->allows(['permissions' => ['leave.approve'], 'workspace' => ['command_center']])) {
+            $count = Leave::query()->where('clinic_id', $this->clinic()->id)->where('status', Leave::REQUESTED)
+                ->whereIn('employee_id', app(StaffDirectory::class)->visible($this->clinic(), $membership)->select('clinic_employees.id'))
+                ->count();
+            if ($count > 0) {
+                $items[] = ['id' => 'leave_to_decide', 'primary' => 'Leave to decide', 'secondary' => 'Staff waiting for an answer', 'count' => $count, 'status' => 'pending', 'href' => $this->link('clinic.leave.index', ['status' => Leave::REQUESTED])];
             }
         }
 

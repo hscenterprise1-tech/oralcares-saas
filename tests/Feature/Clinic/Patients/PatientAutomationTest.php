@@ -14,6 +14,7 @@ use App\Services\BillingService;
 use App\Services\Communication\PatientMessaging;
 use App\Services\Patient\FollowUps;
 use App\Services\Patient\PatientAutomation;
+use App\Services\WhatsApp\ClinicWhatsApp;
 use App\Support\ClinicClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
@@ -116,6 +117,12 @@ test('the owner sees and saves the automation settings; reception may not open t
     expect($clinic->appointment_config['auto_no_show'])->toBeFalse()
         ->and($clinic->appointment_config['no_show_after_minutes'])->toBe(45)
         ->and($this->automation->recallMonths($clinic))->toBe(12);
+
+    // The page no longer sends the WhatsApp choices (they live on the WhatsApp page): a save must leave them alone.
+    $asOwner()->put('/clinic/admin/settings/automation', ['auto_no_show' => true, 'no_show_after_minutes' => 30, 'recall_months' => 6])->assertSessionHasNoErrors();
+    $whatsApp = app(ClinicWhatsApp::class)->settings($this->f->clinic->fresh());
+    expect($whatsApp->enabled)->toBeTrue()
+        ->and($whatsApp->automationEnabled('appointment_reminder'))->toBeTrue();
 
     [$reception, $session] = $this->f->memberWithRole(ClinicRole::Receptionist);
     $this->actingAs($reception)->withSession($session)->get('/clinic/admin/settings/automation')->assertForbidden();

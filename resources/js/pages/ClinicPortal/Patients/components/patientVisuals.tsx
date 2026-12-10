@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Phone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { personInitials } from '@/clinic/ui/PersonAvatar';
 
@@ -72,6 +72,25 @@ export function Badge({ className, children }: { className: string; children: Re
     <span className={cn('inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-sm border px-2 text-[12px] font-semibold leading-4', className)}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
       {children}
+    </span>
+  );
+}
+
+/**
+ * A number the page already holds, shown by the same rule as everywhere else:
+ * masked until asked for, with a call button for ringing without reading it.
+ */
+export function ContactMobile({ name, phone }: { name: string; phone: string }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      <MaskedMobile name={name} phone={phone} lastDigits={phone.replace(/\D/g, '').slice(-4) || null} />
+      <a
+        href={`tel:${phone}`}
+        aria-label={`Call ${name}`}
+        className="relative z-10 -my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#EAF1FD] text-[#1F52C4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-cyan [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+      >
+        <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+      </a>
     </span>
   );
 }

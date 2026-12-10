@@ -1,14 +1,17 @@
 import { useMemo, type ReactNode } from 'react';
-import { CalendarCheck2, HandCoins, LineChart, PackageSearch, PhoneCall, Sparkles, Stethoscope } from 'lucide-react';
+import { CalendarCheck2, HandCoins, LineChart, PackageSearch, PhoneCall, ShieldCheck, Sparkles, Stethoscope, Wrench } from 'lucide-react';
 import { clinicDisplayName, useClinicShared } from '@/clinic/context';
 import { refreshLiveProps, useLiveProps } from '@/clinic/live';
 import { BranchSwitcher } from '@/clinic/shell/BranchSwitcher';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { PermissionState } from '@/clinic/ui/states';
 import { Canvas, FailedWidget, HUE_OF, LargeTitle, MineRow, NeedsYou, TrendBars, Widget, type NeedItem } from './ios';
-import { CallList, DoctorWork, DuesList, MonthFigures, ScheduleList, TodayMoney } from './owner';
+import { ActionList, CallList, DoctorWork, DuesList, MonthFigures, ScheduleList, TodayMoney } from './owner';
 import { decisionItems } from './sections';
-import type { CallbacksSection, DecisionsSection, DoctorsSection, DuesSection, Failed, MineSection, MoneySection, PracticeSection, ScheduleSection, Sections, SpendingSection, StockSection } from './types';
+import type { CallbacksSection, DecisionsSection, DoctorsSection, DuesSection, Failed, MineSection, MoneySection, PracticeSection, ScheduleSection, Sections, SetupSection, SpendingSection, StockSection } from './types';
+
+/** Decisions that are a yes or no from the owner: they get their own card near the top. */
+const APPROVALS = ['expenses_to_decide', 'leave_to_decide', 'approvals'];
 
 interface Props {
   sections: Sections;
@@ -27,8 +30,9 @@ function Heading({ children }: { children: ReactNode }) {
 }
 
 /**
- * The Owner Command Center: the home of whoever runs the clinic, in the order the owner reads it: today's money, who
- * owes money, today's patients, each doctor's work, whom to call, the month, and only then the alerts. System
+ * The Owner Command Center: the home of whoever runs the clinic, in the order the owner reads it: today's money, what
+ * waits for their approval and what is still to set up, who owes money, today's patients, each doctor's work, whom to
+ * call, the month, and only then the other alerts. System
  * matters (plan, seats, sign-in trail) are not shown here. The server sends only what this member may see
  * (`OwnerCommandCenter`); the page decides no access, and re-reads `sections` every 30 seconds while visible.
  */
@@ -49,6 +53,7 @@ export default function CommandCenter({ sections, scope }: Props) {
   const decisions = ready<DecisionsSection>(sections.decisions);
   const stock = ready<StockSection>(sections.stock);
   const mine = ready<MineSection>(sections.mine);
+  const setup = ready<SetupSection>(sections.setup);
 
   // Alerts: what waits on a decision (follow-ups have their own list above), then stock that has run out.
   const needs = useMemo<NeedItem[]>(() => {
@@ -61,6 +66,8 @@ export default function CommandCenter({ sections, scope }: Props) {
 
     return items.sort((a, b) => Number(b.hue === 'red') - Number(a.hue === 'red'));
   }, [decisions, callbacks, stock]);
+  const approvals = needs.filter((item) => APPROVALS.includes(item.id));
+  const alerts = needs.filter((item) => !APPROVALS.includes(item.id));
 
   const failed = (key: keyof Sections, title: string) => (sections[key] && (sections[key] as Failed).state === 'error' ? <FailedWidget title={title} onRetry={refreshLiveProps} /> : null);
 
@@ -95,6 +102,23 @@ export default function CommandCenter({ sections, scope }: Props) {
                 </section>
               )}
               {failed('money', "Today's money")}
+
+              {(approvals.length > 0 || setup) && (
+                // The greeting's "needs your attention" link lands here when there are no other alerts further down.
+                <div id={alerts.length === 0 ? 'attention-title' : undefined} className="grid items-start gap-5 xl:grid-cols-2 xl:gap-6">
+                  {approvals.length > 0 && (
+                    <Widget id="approvals" title="Waiting for your approval" icon={ShieldCheck} hue="purple" order={2}>
+                      <ActionList rows={approvals.map((item) => ({ id: item.id, title: item.primary, detail: item.secondary ?? undefined, count: item.count, href: item.href ?? null }))} />
+                    </Widget>
+                  )}
+                  {setup && (
+                    <Widget id="setup" title="Finish setting up" icon={Wrench} hue="orange" order={2}>
+                      <ActionList rows={setup.items} />
+                    </Widget>
+                  )}
+                </div>
+              )}
+              {failed('setup', 'Setup')}
 
               {(dues || schedule) && (
                 <div className="grid items-start gap-5 xl:grid-cols-2 xl:gap-6">
@@ -142,7 +166,7 @@ export default function CommandCenter({ sections, scope }: Props) {
               {failed('spending', 'Expenses')}
               {failed('practice', 'New patients')}
 
-              {(decisions || stock) && <NeedsYou items={needs} />}
+              {(decisions || stock) && (alerts.length > 0 || approvals.length === 0) && <NeedsYou items={alerts} />}
               {failed('decisions', 'Needs you today')}
               {failed('stock', 'Stock')}
             </>

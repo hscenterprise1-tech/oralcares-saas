@@ -507,9 +507,10 @@ class SettingsController extends Controller
             'staff_alerts' => ['sometimes', 'boolean'],
             'morning_digest' => ['sometimes', 'boolean'],
             'auto_assign_doctor' => ['sometimes', 'boolean'],
-            'whatsapp_enabled' => ['required', 'boolean'],
-            'require_opt_in' => ['required', 'boolean'],
-            'automations' => ['present', 'array', 'max:60'],
+            // The messages are chosen on the WhatsApp page; a save without them leaves them as they are.
+            'whatsapp_enabled' => ['sometimes', 'boolean'],
+            'require_opt_in' => ['required_with:whatsapp_enabled', 'boolean'],
+            'automations' => ['present_with:whatsapp_enabled', 'array', 'max:60'],
             'automations.*' => ['string', Rule::in(array_keys(ClinicWhatsApp::catalog()))],
         ]);
 
@@ -531,12 +532,14 @@ class SettingsController extends Controller
             ]);
         }
 
-        $whatsApp->configure($clinic, [
-            'enabled' => $data['whatsapp_enabled'],
-            'mode' => $whatsApp->settings($clinic)->mode ?? ClinicWhatsAppSettings::COMMON,
-            'require_opt_in' => $data['require_opt_in'],
-            'automations' => $data['automations'],
-        ], $request->user());
+        if (array_key_exists('whatsapp_enabled', $data)) {
+            $whatsApp->configure($clinic, [
+                'enabled' => $data['whatsapp_enabled'],
+                'mode' => $whatsApp->settings($clinic)->mode ?? ClinicWhatsAppSettings::COMMON,
+                'require_opt_in' => $data['require_opt_in'],
+                'automations' => $data['automations'],
+            ], $request->user());
+        }
 
         return back()->with('success', 'Automation settings saved.');
     }

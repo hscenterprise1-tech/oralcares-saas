@@ -56,7 +56,7 @@ beforeEach(function () {
 
 // ---------------------------------------------------------------- The page
 
-test('the owner sees every open request and may decide each; the menu entry waits for the full inbox', function () {
+test('the owner sees every open request, may decide each, and finds the page in the sidebar', function () {
     $props = ($this->page)($this->asOwner);
 
     expect($props['owner'])->toBeTrue()
@@ -68,9 +68,8 @@ test('the owner sees every open request and may decide each; the menu entry wait
         ->and($props['links']['approve'])->toBe('/clinic/approvals/__ID__/approve')
         ->and($props['links']['respond'])->toBe('/clinic/approvals/__ID__/respond');
 
-    // D1 (approved): not offered in the menu until the aggregated inbox (Phase 1.6); the page still answers, authorized on the server.
     $approvals = collect($props['clinic']['navigation'])->firstWhere('key', 'approvals');
-    expect($approvals)->toMatchArray(['available' => false, 'section' => 'admin', 'href' => '/clinic/approvals']);
+    expect($approvals)->toMatchArray(['available' => true, 'section' => 'manage', 'href' => '/clinic/approvals']);
 });
 
 test('a requester sees only their own requests, and may withdraw but not decide them', function () {

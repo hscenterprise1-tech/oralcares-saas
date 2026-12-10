@@ -239,7 +239,14 @@ export interface ClosuresSection {
   href: string | null;
 }
 
+/** What is still missing before the clinic works fully; sent to the owner only, and only when something is. */
+export interface SetupSection {
+  state: 'ready';
+  items: { id: string; title: string; detail: string; href: string | null }[];
+}
+
 export interface Sections {
+  setup?: SetupSection | Failed;
   schedule?: ScheduleSection | Failed;
   dues?: DuesSection | Failed;
   callbacks?: CallbacksSection | Failed;

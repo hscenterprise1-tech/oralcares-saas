@@ -118,7 +118,7 @@ class ClinicNavigation
         ],
         [
             // Owner-approved deletions; the audience that decides or answers them.
-            'key' => 'approvals', 'label' => 'Approvals', 'icon' => 'shield', 'section' => 'admin', 'order' => 100,
+            'key' => 'approvals', 'label' => 'Approvals', 'icon' => 'shield', 'section' => 'manage', 'order' => 100,
             'route' => 'clinic.approvals.index', 'requires' => ['workspace' => ['command_center']],
             'keywords' => ['deletion requests', 'void', 'merge'],
         ],
@@ -146,13 +146,13 @@ class ClinicNavigation
             'keywords' => ['permissions', 'access', 'role', 'who can', 'rights'],
         ],
         [
-            'key' => 'branches', 'label' => 'Branches', 'icon' => 'branches', 'section' => 'admin', 'order' => 120,
+            'key' => 'branches', 'label' => 'Branches', 'icon' => 'branches', 'section' => 'manage', 'order' => 120,
             'route' => 'admin.branches.index', 'requires' => ['permissions' => ['branch.manage']],
             'keywords' => ['locations', 'rooms'],
         ],
         [
             // The clinic's services and treatments: the owner switches on what the clinic offers and prices it.
-            'key' => 'services', 'label' => 'Services', 'icon' => 'services', 'section' => 'admin', 'order' => 125,
+            'key' => 'services', 'label' => 'Services', 'icon' => 'services', 'section' => 'manage', 'order' => 125,
             'route' => 'admin.catalog.index', 'requires' => ['permissions' => ['catalog.manage']],
             'keywords' => ['treatments', 'procedures', 'prices', 'price list', 'rate list', 'catalogue', 'rct', 'implant', 'braces'],
         ],

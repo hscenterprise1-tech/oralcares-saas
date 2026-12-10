@@ -4,11 +4,14 @@ namespace App\Support\Dashboard;
 
 use App\AppointmentStatus;
 use App\BillingStatus;
+use App\BranchStatus;
 use App\ClinicPermission;
 use App\EmploymentStatus;
 use App\Models\Appointment;
 use App\Models\Branch;
+use App\Models\CatalogPriceVersion;
 use App\Models\Clinic;
+use App\Models\ClinicalProcedure;
 use App\Models\Patient;
 use App\Models\PatientFollowUp;
 use App\PaymentMethod;
@@ -19,6 +22,7 @@ use App\Services\ClinicContext;
 use App\Services\Inventory\ClinicInventory;
 use App\Services\PaymentService;
 use App\Services\ResourceLimitService;
+use App\Services\WhatsApp\ClinicWhatsApp;
 use App\Support\ClinicAccess\BranchReach;
 use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\ClinicClock;
@@ -63,7 +67,7 @@ use Throwable;
 class OwnerCommandCenter
 {
     /** Sections only the owner sees, with the owner's privileges in effect. */
-    public const OWNER_SECTIONS = ['money', 'dues', 'people', 'security', 'activity'];
+    public const OWNER_SECTIONS = ['setup', 'money', 'dues', 'people', 'security', 'activity'];
 
     /** How many clinic days the money trend covers, today included. */
     public const TREND_DAYS = 30;
@@ -100,7 +104,7 @@ class OwnerCommandCenter
         $this->routeParameters = $routeParameters;
         $sections = [];
 
-        foreach (['mine', 'today', 'schedule', 'money', 'dues', 'callbacks', 'spending', 'decisions', 'branches', 'stock', 'practice', 'doctors', 'closures', 'people', 'security', 'activity'] as $name) {
+        foreach (['mine', 'setup', 'today', 'schedule', 'money', 'dues', 'callbacks', 'spending', 'decisions', 'branches', 'stock', 'practice', 'doctors', 'closures', 'people', 'security', 'activity'] as $name) {
             if (in_array($name, self::OWNER_SECTIONS, true) && ! ($this->access->isOwner() && $this->access->ownerModeActive())) {
                 continue;
             }
@@ -433,6 +437,55 @@ class OwnerCommandCenter
             'to_decide' => $byStatus('pending'),
             'to_pay' => $byStatus('approved'),
         ];
+    }
+
+    /* ---------------------------------------------------------------- setup */
+
+    /**
+     * What is still missing before the clinic works fully: services nobody can
+     * bill, branches patients cannot find, and WhatsApp not sending. Nothing
+     * missing, no section.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function setup(): ?array
+    {
+        $clinic = $this->clinic();
+        $items = [];
+        $now = now();
+
+        $unpriced = ClinicalProcedure::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)
+            ->where('is_active', true)->where('is_billable', true)
+            ->whereNotIn('id', CatalogPriceVersion::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)
+                ->whereNull('branch_id')->whereNotNull('clinical_procedure_id')->where('effective_from', '<=', $now)
+                ->where(fn ($query) => $query->whereNull('effective_to')->orWhere('effective_to', '>', $now))
+                ->select('clinical_procedure_id'))
+            ->count();
+        if ($unpriced > 0) {
+            $items[] = ['id' => 'prices', 'title' => $unpriced === 1 ? '1 service has no price' : "{$unpriced} services have no price", 'detail' => 'Reception cannot bill them', 'href' => $this->link('admin.catalog.index')];
+        }
+
+        $branches = Branch::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('status', BranchStatus::Active)
+            ->withCount('operatingHours')->get();
+        $noContact = $branches->filter(fn (Branch $branch) => blank($branch->address_line1) || blank($branch->phone));
+        if ($noContact->isNotEmpty()) {
+            $items[] = ['id' => 'branch_contact', 'title' => 'Address or phone missing', 'detail' => $noContact->pluck('name')->join(', '), 'href' => $this->link('admin.branches.index')];
+        }
+        $noHours = $branches->where('operating_hours_count', 0);
+        if ($noHours->isNotEmpty()) {
+            $items[] = ['id' => 'branch_hours', 'title' => 'Opening hours not set', 'detail' => $noHours->pluck('name')->join(', '), 'href' => $this->link('admin.branches.index')];
+        }
+
+        $whatsApp = app(ClinicWhatsApp::class);
+        if ($whatsApp->inPlan($clinic)) {
+            $settings = $whatsApp->settings($clinic);
+            $connected = $whatsApp->status($clinic, $settings)['state'] === 'connected';
+            if (! $settings->enabled || ! $connected) {
+                $items[] = ['id' => 'whatsapp', 'title' => 'WhatsApp is not sending', 'detail' => $connected ? 'Patient messages are switched off' : 'No WhatsApp number is connected yet', 'href' => $this->link('clinic.whatsapp.index')];
+            }
+        }
+
+        return $items === [] ? null : ['state' => 'ready', 'items' => $items];
     }
 
     /* ------------------------------------------------------------ decisions */

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
-import { ArrowDownRight, ArrowUpRight, HandCoins, Phone, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ChevronRight, HandCoins, Wallet, type LucideIcon } from 'lucide-react';
 import { formatMoney, formatNumber } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
+import { ContactMobile } from '../Patients/components/patientVisuals';
 import { COLOR, Figure, type Hue } from './ios';
 import { deltaNote } from './sections';
 import type { CallbacksSection, DoctorsSection, DuesSection, MoneySection, PracticeSection, ScheduleSection, SpendingSection } from './types';
@@ -21,16 +22,6 @@ function Name({ href, children }: { href: string | null; children: ReactNode }) 
   ) : (
     <span className={cls}>{children}</span>
   );
-}
-
-function Call({ phone, patient }: { phone: string | null; patient: string }) {
-  return phone ? (
-    <a href={`tel:${phone}`} aria-label={`Call ${patient} on ${phone}`} className={cn('inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#EAF1FD] px-3 text-[12.5px] font-semibold tabular-nums text-[#1F52C4]', FOCUS)}>
-      <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-      <span className="hidden sm:inline">{phone}</span>
-      <span className="sm:hidden">Call</span>
-    </a>
-  ) : null;
 }
 
 function Empty({ children }: { children: ReactNode }) {
@@ -68,6 +59,38 @@ export function TodayMoney({ money, spending }: { money: MoneySection; spending:
   );
 }
 
+/** Short rows that each open the page where the thing is done: approvals waiting, or setup still missing. */
+export function ActionList({ rows }: { rows: { id: string; title: string; detail?: string; count?: number; href: string | null }[] }) {
+  return (
+    <ul className="divide-y divide-black/[0.06]">
+      {rows.map((row) => {
+        const body = (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14.5px] font-semibold text-[#10132B]">{row.title}</span>
+              {row.detail && <span className="block truncate text-[12.5px] text-[#6E6E73]">{row.detail}</span>}
+            </span>
+            {row.count !== undefined && <span className="shrink-0 rounded-full bg-[#FFF1E2] px-2.5 py-1 text-[12.5px] font-semibold tabular-nums text-[#9A4708]">{formatNumber(row.count)}</span>}
+            {row.href && <ChevronRight className="h-4 w-4 shrink-0 text-[#9AA0B8]" aria-hidden="true" />}
+          </>
+        );
+
+        return (
+          <li key={row.id}>
+            {row.href ? (
+              <Link href={row.href} className={cn('flex min-h-12 items-center gap-3 py-2.5', FOCUS)}>
+                {body}
+              </Link>
+            ) : (
+              <div className="flex min-h-12 items-center gap-3 py-2.5">{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function DuesList({ dues }: { dues: DuesSection }) {
   if (dues.rows.length === 0) {
     return <Empty>No one owes the clinic money.</Empty>;
@@ -81,13 +104,18 @@ export function DuesList({ dues }: { dues: DuesSection }) {
       </p>
       <ul className="divide-y divide-black/[0.06]">
         {dues.rows.map((row) => (
-          <li key={row.id} className="flex items-center gap-3 py-2.5">
+          // On a phone the number takes its own line, so the name is never cut.
+          <li key={row.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 sm:flex-nowrap">
             <span className="min-w-0 flex-1">
               <Name href={row.href}>{row.patient}</Name>
               <span className="block truncate text-[12.5px] text-[#6E6E73]">{row.days === null || row.days === 0 ? 'Since today' : `${row.days} ${row.days === 1 ? 'day' : 'days'} old`}</span>
             </span>
             <span className="shrink-0 text-[14.5px] font-semibold tabular-nums text-[#10132B]">{formatMoney(row.due, dues.currency)}</span>
-            <Call phone={row.phone} patient={row.patient} />
+            {row.phone && (
+              <span className="flex w-full justify-end sm:w-auto">
+                <ContactMobile name={row.patient} phone={row.phone} />
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -196,14 +224,18 @@ export function CallList({ callbacks }: { callbacks: CallbacksSection }) {
       </p>
       <ul className="divide-y divide-black/[0.06]">
         {callbacks.rows.map((row) => (
-          <li key={row.key} className="flex items-center gap-3 py-2.5">
+          <li key={row.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 sm:flex-nowrap">
             <span className="min-w-0 flex-1">
               <Name href={row.href}>{row.patient}</Name>
               <span className={cn('block truncate text-[12.5px]', row.kind === 'missed' ? 'text-[#C0262D]' : 'text-[#6E6E73]')}>
                 {row.kind === 'missed' ? `Did not come on ${date(row.on)}` : `Follow-up due ${date(row.on)}${row.reason ? ` · ${row.reason}` : ''}`}
               </span>
             </span>
-            <Call phone={row.phone} patient={row.patient} />
+            {row.phone && (
+              <span className="flex w-full justify-end sm:w-auto">
+                <ContactMobile name={row.patient} phone={row.phone} />
+              </span>
+            )}
           </li>
         ))}
       </ul>

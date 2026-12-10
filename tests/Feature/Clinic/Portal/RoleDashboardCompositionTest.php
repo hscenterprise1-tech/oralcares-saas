@@ -42,7 +42,7 @@ beforeEach(function () {
 test('the Owner/Admin home is the Command Center; money, people and security only for the owner', function () {
     $sections = fn ($as) => ($this->props)($as)['sections'];
     $states = fn (array $sections) => array_map(fn (array $section) => $section['state'], $sections);
-    $everything = ['today' => 'ready', 'schedule' => 'ready', 'money' => 'ready', 'dues' => 'ready', 'callbacks' => 'ready', 'spending' => 'ready','decisions' => 'ready', 'practice' => 'ready', 'doctors' => 'ready', 'closures' => 'ready', 'people' => 'ready', 'security' => 'ready', 'activity' => 'ready'];
+    $everything = ['setup' => 'ready', 'today' => 'ready','schedule' => 'ready', 'money' => 'ready', 'dues' => 'ready', 'callbacks' => 'ready', 'spending' => 'ready','decisions' => 'ready', 'practice' => 'ready', 'doctors' => 'ready', 'closures' => 'ready', 'people' => 'ready', 'security' => 'ready', 'activity' => 'ready'];
 
     // The owner who does not treat patients has it all from sign-in, the same as with Owner Mode state.
     expect(array_keys($sections(($this->as)(ClinicRole::ClinicAdmin))))->toBe(['today', 'schedule', 'callbacks', 'spending', 'decisions', 'practice', 'doctors', 'closures'])

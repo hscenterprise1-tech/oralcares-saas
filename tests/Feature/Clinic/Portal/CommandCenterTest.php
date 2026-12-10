@@ -64,7 +64,7 @@ test('the Command Center shows the clinic pulse from real records, flags an over
         // A doctor with a long queue is raised in the decision inbox; there is no per-doctor list.
         ->and(($this->inbox)($sections)['doctor_overload']['count'])->toBe(1)
         // Only the Command Center's own blocks: no mixes, care activity or reporting.
-        ->and(array_diff(array_keys($sections), ['mine', 'today', 'schedule', 'money', 'dues', 'callbacks', 'spending', 'decisions', 'branches', 'stock', 'practice', 'doctors', 'closures', 'people', 'security', 'activity']))->toBe([]);
+        ->and(array_diff(array_keys($sections), ['mine', 'setup', 'today', 'schedule', 'money', 'dues', 'callbacks', 'spending', 'decisions', 'branches', 'stock', 'practice', 'doctors', 'closures', 'people', 'security', 'activity']))->toBe([]);
 });
 
 test('the decision inbox lists only real exceptions: long waits, no doctor, an overloaded doctor, packages ending, approvals, follow-ups due', function () {
@@ -89,8 +89,8 @@ test('the decision inbox lists only real exceptions: long waits, no doctor, an o
         // Follow-ups appear once.
         ->and($owner['follow_ups_due']['count'])->toBe(1)
         ->and($sections['decisions']['total'])->toBe($owner->sum('count'))
-        // Queue exceptions open the Front Desk, follow-ups their board; nothing links to a page that is not built (approvals).
-        ->and($owner->pluck('href')->filter()->unique()->values()->all())->toBe(['/clinic/reception', '/clinic/follow-ups?tab=overdue&mine=0']);
+        // Queue exceptions open the Front Desk, follow-ups their board, approvals the Approvals page.
+        ->and($owner->pluck('href')->filter()->unique()->values()->all())->toEqualCanonicalizing(['/clinic/reception', '/clinic/follow-ups?tab=overdue&mine=0', '/clinic/approvals']);
 
     // An administrator runs the clinic but does not decide the owner's approvals.
     [$adminUser, $adminSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
@@ -157,4 +157,18 @@ test('the money section carries yesterday and last month so the owner can tell u
 
     expect($sections['money']['compare'])->toHaveKeys(['today', 'month'])
         ->and($sections['money']['compare']['today'])->toHaveKeys(['billed', 'collected']);
+});
+
+test('the owner is told what is still to set up and which leave waits for a decision; an administrator sees no setup list', function () {
+    DB::table('leaves')->insert(['clinic_id' => $this->f->clinic->id, 'employee_id' => $this->f->doctorA->id, 'leave_type' => 'casual', 'status' => 'requested', 'start_date' => '2026-10-12', 'end_date' => '2026-10-12', 'created_at' => now(), 'updated_at' => now()]);
+
+    $sections = ($this->sections)(fn () => $this->actingAs($this->f->owner)->withSession($this->f->session));
+    $setup = collect($sections['setup']['items'])->keyBy('id');
+
+    expect($setup->keys()->all())->toContain('branch_hours', 'whatsapp')
+        ->and($setup['whatsapp']['href'])->toBe('/clinic/whatsapp')
+        ->and(($this->inbox)($sections)['leave_to_decide']['count'])->toBe(1);
+
+    [$adminUser, $adminSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    expect(($this->sections)(fn () => $this->actingAs($adminUser)->withSession($adminSession)))->not->toHaveKey('setup');
 });
