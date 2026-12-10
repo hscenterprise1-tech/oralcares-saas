@@ -32,6 +32,10 @@ class DatabaseSeeder extends Seeder
             CompanyRBACSeeder::class,
             GeoMasterDataSeeder::class,
 
+            /* Pick-lists a new install needs: clinic specialties and patient allergies. */
+            HealthcareSpecialtyMasterSeeder::class,
+            AllergyMasterSeeder::class,
+
             /*
              * The onboarding sequences. Idempotent, and needed before any
              * customer is provisioned — an account whose clinic type has no

@@ -11,10 +11,21 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('clinical_encounters', function (Blueprint $table) {
-            // Drop existing FKs using column arrays (compatible with MySQL and SQLite)
-            $table->dropForeign(['patient_id']);
-            $table->dropForeign(['patient_visit_id']);
+        /*
+         * Drop whichever keys these two columns really have. The visit key is
+         * named `clinical_encounters_patient_visit_fk`, so asking for it by the
+         * default name stopped every fresh install here.
+         */
+        $existing = array_filter(
+            Schema::getForeignKeys('clinical_encounters'),
+            fn (array $key): bool => in_array($key['columns'], [['patient_id'], ['patient_visit_id']], true),
+        );
+
+        Schema::table('clinical_encounters', function (Blueprint $table) use ($existing) {
+            foreach ($existing as $key) {
+                // SQLite keys have no name and are dropped by their columns.
+                $table->dropForeign($key['name'] ?? $key['columns']);
+            }
 
             // Re-add with ON DELETE RESTRICT
             $table->foreign('patient_id', 'clinical_encounters_patient_id_foreign')
