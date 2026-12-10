@@ -104,7 +104,7 @@ export function VisitComplaintSection({
                     })
                   }
                   className={cn(
-                    'min-h-10 rounded-full border px-4 text-[13px] font-semibold motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30',
+                    'min-h-10 rounded-full border px-4 text-[13px] font-semibold motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/30',
                     active
                       ? 'border-[#0E9F87]/50 bg-cx-teal-bg text-cx-teal-ink'
                       : 'border-[#E2E4F6] bg-white text-cx-text-2 hover:border-[#B9C6D8] hover:text-cx-nav-ink'
@@ -136,7 +136,7 @@ export function VisitComplaintSection({
             'h-[50px] w-full rounded-xl border bg-white px-3.5 text-[13.5px] font-semibold text-cx-nav-ink transition-colors focus:bg-white focus:outline-none focus:ring-2',
             errors.visit_reason
               ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
-              : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:ring-[#4F46E5]/20'
+              : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#0B7A75] focus:ring-[#0B7A75]/20'
           )}
         >
           <option value="" disabled>
@@ -158,7 +158,7 @@ export function VisitComplaintSection({
               placeholder={isPhysio ? 'What brings the patient in (e.g. pain after a fall)' : 'What brings the patient in (e.g. pain on chewing)'}
               value={value.visit_reason}
               onChange={(e) => onChange({ visit_reason: e.target.value })}
-              className="h-[50px] w-full rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 transition-colors"
+              className="h-[50px] w-full rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#0B7A75] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B7A75]/20 transition-colors"
             />
           </div>
         )}
@@ -197,7 +197,7 @@ export function VisitComplaintSection({
                 'h-9.5 w-full rounded-xl border bg-white px-3 text-[13px] font-semibold text-cx-nav-ink transition-colors focus:bg-white focus:outline-none focus:ring-2',
                 errors.doctor_id
                   ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
-                  : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:ring-[#4F46E5]/20'
+                  : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#0B7A75] focus:ring-[#0B7A75]/20'
               )}
             >
               <option value="" disabled>

@@ -162,7 +162,7 @@ function LeavePage({ leaves, affected, focus, filters, staff, me, leaveTypes, ca
           size="lg"
           title={`Appointments affected by ${focused.employee.name}'s leave`}
           description="These stay booked. Move or cancel each one yourself."
-          footer={can.manageAppointments ? <Link href={links.appointments} className="inline-flex h-10 items-center rounded-xl bg-[#4F46E5] px-4 text-[13.5px] font-semibold text-white">Open calendar</Link> : undefined}
+          footer={can.manageAppointments ? <Link href={links.appointments} className="inline-flex h-10 items-center rounded-xl bg-[#0B7A75] px-4 text-[13.5px] font-semibold text-white">Open calendar</Link> : undefined}
         >
           {affected.length === 0 ? (
             <p className="text-[13px] text-cx-text-2">None are booked.</p>

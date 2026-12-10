@@ -237,17 +237,6 @@ export function PeriodSwitch({ period, onChange }: { period: Period; onChange: (
   );
 }
 
-/** The gradient each figure card stands on, one per tone (the Company dashboard's posters). */
-const POSTER: Record<Tone, { from: string; via: string; to: string; glow: string }> = {
-  blue: { from: '#2E62D8', via: '#434FC8', to: '#6236B4', glow: '#434FC8' },
-  teal: { from: '#0F7A76', via: '#1868A8', to: '#3C4EBC', glow: '#1868A8' },
-  violet: { from: '#6750DC', via: '#4838C0', to: '#2A58C8', glow: '#4838C0' },
-  amber: { from: '#C96A10', via: '#C84A28', to: '#A82E62', glow: '#C84A28' },
-  rose: { from: '#DC3A40', via: '#C02C78', to: '#842A98', glow: '#C02C78' },
-  mint: { from: '#157A4E', via: '#0F7A76', to: '#1868A8', glow: '#0F7A76' },
-  slate: { from: '#475569', via: '#3B4A63', to: '#2B3550', glow: '#3B4A63' },
-};
-
 /** The collected share of what was billed, or null when nothing was billed (never a made-up 0%). */
 export function collectionRate(period: MoneyPeriod): number | null {
   return period.billed.value > 0 ? Math.round((period.collected.value / period.billed.value) * 100) : null;
@@ -255,12 +244,11 @@ export function collectionRate(period: MoneyPeriod): number | null {
 
 /**
  * One money figure on its own soft pastel wash, labelled in its colour:
- * blue billed, teal collected, amber still due, rose given back. The four
- * share one anatomy, so their parts line up across the row: the label with
- * the period it covers beneath it (a 36px block beside the 32px icon), the
- * figure, then one line of detail. `shortLabel` stands in on a phone, where
- * two cards share a row and the full label would wrap and push its figure
- * below its neighbour's.
+ * blue billed, teal collected, amber still due, rose given back — the same
+ * card the owner's Home uses. The four share one anatomy, so their parts line
+ * up across the row: the icon beside the label and the period it covers, the
+ * figure, then a line of detail. `shortLabel` stands in on a phone, where two
+ * cards share a row and the full label would wrap.
  */
 export function KpiCard({
   tone,
@@ -294,19 +282,13 @@ export function KpiCard({
   style?: CSSProperties;
   className?: string;
 }) {
-  const colour = POSTER[tone];
-  const long = value.length > 7;
+  const long = value.length > 8;
   const body = (
     <>
-      <span aria-hidden="true" className="absolute -right-14 -top-14 -z-10 h-44 w-44 rounded-full border-[22px] border-white/[0.13]" />
-      <span
-        aria-hidden="true"
-        className="absolute bottom-0 right-0 -z-10 h-3/4 w-3/4 opacity-50 [mask-image:linear-gradient(135deg,transparent_40%,#000)]"
-        style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,.55) 1.2px, transparent 1.5px)', backgroundSize: '13px 13px' }}
-      />
-      <span className="flex items-start justify-between gap-2">
-        <span className="min-w-0 rounded-[14px] bg-black/20 px-2.5 py-1.5 text-[11px] font-semibold leading-[14px] backdrop-blur">
-          <span className="block truncate">
+      <span className="flex items-start gap-2.5">
+        <IconChip icon={icon} tone={tone} size="sm" />
+        <span className="min-w-0">
+          <span className={cn('block text-[12.5px] font-semibold leading-4', TONES[tone].ink)}>
             {shortLabel ? (
               <>
                 <span className="sm:hidden">{shortLabel}</span>
@@ -315,30 +297,18 @@ export function KpiCard({
             ) : (
               label
             )}
-            <span className="hidden font-normal opacity-80 sm:inline"> · {period}</span>
           </span>
+          <span className="block text-[11.5px] leading-4 text-cx-text-2">{period}</span>
         </span>
-        <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/20">
-          {(() => {
-            const Icon = icon;
-
-            return <Icon className="h-4 w-4" />;
-          })()}
-        </span>
+        {href && <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-cx-text-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />}
       </span>
-      {/* Two to a row on a phone, so the figure steps down a size there to keep a long amount on one line. */}
-      <span className={cn('mt-4 block break-words font-light leading-[0.95] tracking-[-0.05em] tabular-nums [text-shadow:0_4px_18px_rgba(30,10,60,.28)]', long ? 'text-[26px] sm:text-[30px]' : 'text-[32px] sm:text-[38px]')}>{value}</span>
-      <span className="mt-2 block min-h-4 text-[12px] leading-4 text-white/90 [text-shadow:0_1px_8px_rgba(30,10,60,.35)] [&_*]:!text-white/90">{note}</span>
-      {href && (
-        <span aria-hidden="true" className="absolute bottom-3.5 right-3.5 grid h-8 w-8 place-items-center rounded-full bg-white text-cx-nav-ink opacity-0 shadow-[0_10px_20px_-10px_rgba(0,0,0,.5)] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-          <ArrowUpRight className="h-4 w-4" />
-        </span>
-      )}
+      {/* An amount never breaks across two lines: a long one steps down a size instead. */}
+      <span className={cn('mt-2.5 block whitespace-nowrap font-semibold leading-tight tracking-tight text-cx-text tabular-nums', long ? 'text-[20px] sm:text-[22px]' : 'text-[24px] sm:text-[27px]')}>{value}</span>
+      {note ? <span className="mt-1 block text-[12px] leading-4 text-cx-text-2">{note}</span> : null}
     </>
   );
-  const classes = cn('group relative isolate flex min-w-0 flex-col overflow-hidden rounded-[24px] p-4 text-white sm:rounded-[28px] sm:p-[18px]', className);
+  const classes = cn('group relative flex min-w-0 flex-col rounded-2xl border border-white bg-gradient-to-br p-3.5 shadow-cx-card sm:p-4', TONES[tone].wash, className);
   const lift = 'transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0';
-  style = { background: `linear-gradient(150deg, ${colour.from}, ${colour.via} 62%, ${colour.to})`, boxShadow: `0 22px 38px -24px ${colour.glow}`, ...style };
 
   if (onSelect) {
     return (

@@ -94,10 +94,10 @@ export function DayClosingDialog({ url, currency, onClose }: { url: string; curr
         </>
       }
     >
-      <div className="space-y-4 text-[13.5px] text-[#1E1B4B]">
+      <div className="space-y-4 text-[13.5px] text-[#07364F]">
         <label className="block text-[12px] font-semibold uppercase tracking-wide text-[#64748B]">
           Day
-          <select value={date} onChange={(event) => setDate(event.target.value)} disabled={busy} className="mt-1 block h-10 w-full rounded-xl border border-[#D5DDE7] bg-white px-3 text-[14px] normal-case tracking-normal text-[#1E1B4B]">
+          <select value={date} onChange={(event) => setDate(event.target.value)} disabled={busy} className="mt-1 block h-10 w-full rounded-xl border border-[#D5DDE7] bg-white px-3 text-[14px] normal-case tracking-normal text-[#07364F]">
             {DAYS.map((day, index) => (
               <option key={day} value={day}>{index === 0 ? `Today · ${dayName(day)}` : dayName(day)}</option>
             ))}
@@ -164,7 +164,7 @@ export function DayClosingDialog({ url, currency, onClose }: { url: string; curr
                 </p>
                 <label className="block text-[12px] font-semibold uppercase tracking-wide text-[#64748B]">
                   Cash counted
-                  <input inputMode="decimal" value={counted} onChange={(event) => setCounted(event.target.value)} disabled={busy} className="mt-1 block h-11 w-full rounded-xl border border-[#D5DDE7] bg-white px-3 text-[15px] normal-case tracking-normal text-[#1E1B4B]" />
+                  <input inputMode="decimal" value={counted} onChange={(event) => setCounted(event.target.value)} disabled={busy} className="mt-1 block h-11 w-full rounded-xl border border-[#D5DDE7] bg-white px-3 text-[15px] normal-case tracking-normal text-[#07364F]" />
                 </label>
                 {difference !== null && (
                   <p className={difference === 0 ? 'font-semibold text-[#1E6F51]' : 'font-semibold text-[#B42318]'}>
@@ -174,7 +174,7 @@ export function DayClosingDialog({ url, currency, onClose }: { url: string; curr
                 {difference !== null && difference !== 0 && (
                   <label className="block text-[12px] font-semibold uppercase tracking-wide text-[#64748B]">
                     Why does it differ?
-                    <textarea rows={2} maxLength={500} value={notes} onChange={(event) => setNotes(event.target.value)} disabled={busy} className="mt-1 block w-full rounded-xl border border-[#D5DDE7] bg-white px-3 py-2 text-[14px] normal-case tracking-normal text-[#1E1B4B]" />
+                    <textarea rows={2} maxLength={500} value={notes} onChange={(event) => setNotes(event.target.value)} disabled={busy} className="mt-1 block w-full rounded-xl border border-[#D5DDE7] bg-white px-3 py-2 text-[14px] normal-case tracking-normal text-[#07364F]" />
                   </label>
                 )}
                 {problem && <InlineNotice tone="rose">{problem}</InlineNotice>}

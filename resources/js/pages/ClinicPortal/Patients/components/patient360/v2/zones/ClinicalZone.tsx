@@ -298,8 +298,8 @@ function DentalView({ endpoint }: { endpoint: string }) {
                 aria-pressed={tooth === number}
                 aria-label={`Tooth ${number}${style ? `: ${style.label}` : ""}`}
                 className={cn(
-                    "flex h-12 flex-col items-center justify-center rounded-[12px] border-2 text-[12px] font-bold tabular-nums transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/40",
-                    tooth === number && "ring-2 ring-[#4F46E5]/50",
+                    "flex h-12 flex-col items-center justify-center rounded-[12px] border-2 text-[12px] font-bold tabular-nums transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/40",
+                    tooth === number && "ring-2 ring-[#0B7A75]/50",
                 )}
                 style={{
                     background: style?.fill ?? "#FFFFFF",
@@ -1547,9 +1547,9 @@ export function ClinicalZone({
                                 aria-selected={view === key}
                                 onClick={() => setView(key)}
                                 className={cn(
-                                    "inline-flex h-11 shrink-0 items-center gap-2 rounded-2xl px-4 text-[13.5px] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35",
+                                    "inline-flex h-11 shrink-0 items-center gap-2 rounded-2xl px-4 text-[13.5px] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35",
                                     view === key
-                                        ? "bg-white text-cx-nav-ink ring-2 ring-[#4F46E5]/25"
+                                        ? "bg-white text-cx-nav-ink ring-2 ring-[#0B7A75]/25"
                                         : "bg-white/70 text-cx-text-2 hover:bg-white",
                                 )}
                             >

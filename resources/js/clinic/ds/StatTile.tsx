@@ -33,7 +33,7 @@ export function StatTile({
           <Icon className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
         </span>
       </span>
-      <span key={value} className="-mt-1 block text-[30px] font-bold leading-9 tracking-tight text-[#1E1B4B] tabular-nums motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-300">
+      <span key={value} className="-mt-1 block text-[30px] font-bold leading-9 tracking-tight text-[#07364F] tabular-nums motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-300">
         {value}
       </span>
       <span className={cn('mt-0.5 block min-h-5 text-[12.5px] font-medium leading-5', TONE[tone].ink)}>{caption}</span>

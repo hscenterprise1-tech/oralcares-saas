@@ -164,7 +164,7 @@ export function QueueBoard({
                 className={cn(
                   'flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold motion-safe:transition-colors [@media(pointer:coarse)]:h-11',
                   FOCUS_RING,
-                  selected ? 'bg-white text-[#1E1B4B] shadow-[0_1px_3px_rgba(15,23,42,0.12)]' : 'text-[#64748B] hover:text-[#1E1B4B]',
+                  selected ? 'bg-white text-[#07364F] shadow-[0_1px_3px_rgba(15,23,42,0.12)]' : 'text-[#64748B] hover:text-[#07364F]',
                 )}
               >
                 <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', TONE[item.tone].solid)} />
@@ -199,7 +199,7 @@ export function QueueBoard({
             <span className={cn('mb-3 flex h-12 w-12 items-center justify-center rounded-2xl', TONE[current.tone].soft, TONE[current.tone].ink)}>
               <current.icon className="h-6 w-6" strokeWidth={1.9} aria-hidden="true" />
             </span>
-            <p className="text-[15px] font-semibold text-[#1E1B4B]">{current.empty.title}</p>
+            <p className="text-[15px] font-semibold text-[#07364F]">{current.empty.title}</p>
             <p className="mt-1 max-w-[46ch] text-[13.5px] leading-[22px] text-[#64748B]">{current.empty.body}</p>
           </div>
         ) : (
@@ -233,7 +233,7 @@ export function QueueBoard({
 
       {href && size > 0 && (
         <footer className="border-t border-[#E6EBF1] px-5 py-2.5">
-          <Link href={href} className={cn('inline-flex h-9 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-[#4F46E5] hover:bg-[#EEF0FF]', FOCUS_RING)}>
+          <Link href={href} className={cn('inline-flex h-9 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-[#0B7A75] hover:bg-[#E8F5F4]', FOCUS_RING)}>
             {booked ? 'Open the calendar' : count(current.key) > size ? `See all ${formatNumber(count(current.key))} ${current.label.toLowerCase()}` : `Open the ${current.label.toLowerCase()} list`}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
@@ -313,7 +313,7 @@ function QueueRowView({
   const identity = [row.patient?.uhid, [age, row.patient?.gender ? humanize(row.patient.gender) : null].filter(Boolean).join(' · ') || null].filter(Boolean).join(' · ');
   const reason = [row.visit?.type, row.visit?.reason].filter(Boolean).join(' · ');
   const minutes = row.wait_minutes ?? 0;
-  const waitClass = minutes >= longWaitMinutes ? 'text-[#B42318]' : minutes >= longWaitMinutes / 2 ? 'text-[#A35A06]' : 'text-[#1E1B4B]';
+  const waitClass = minutes >= longWaitMinutes ? 'text-[#B42318]' : minutes >= longWaitMinutes / 2 ? 'text-[#A35A06]' : 'text-[#07364F]';
   // A physio-only desk keeps no wait: the time is when the patient was checked in.
   const waits = inQueue && !mode.physioOnly;
   const time = waits ? (row.wait_minutes !== null ? waitLabel(row.wait_minutes) : null) : clockTime(inQueue ? row.checked_in_at : (row.completed_at ?? row.started_at));
@@ -388,7 +388,7 @@ function QueueRowView({
       <div className={ROW_GRID}>
         <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto">
           {position !== null && (
-            <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md bg-[#E8EEF5] px-1 text-[12px] font-bold tabular-nums text-[#1E1B4B]" aria-label={`Position ${position}`}>
+            <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md bg-[#E8EEF5] px-1 text-[12px] font-bold tabular-nums text-[#07364F]" aria-label={`Position ${position}`}>
               {position}
             </span>
           )}
@@ -396,11 +396,11 @@ function QueueRowView({
           <div className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
               {row.links.patient ? (
-                <Link href={row.links.patient} className={cn('rounded text-[14px] font-semibold leading-5 text-[#1E1B4B] hover:text-[#4F46E5] hover:underline', FOCUS_RING)}>
+                <Link href={row.links.patient} className={cn('rounded text-[14px] font-semibold leading-5 text-[#07364F] hover:text-[#0B7A75] hover:underline', FOCUS_RING)}>
                   {name}
                 </Link>
               ) : (
-                <span className="text-[14px] font-semibold leading-5 text-[#1E1B4B]">{name}</span>
+                <span className="text-[14px] font-semibold leading-5 text-[#07364F]">{name}</span>
               )}
               {row.case && <span className="text-[12px] font-medium tabular-nums text-[#64748B]">{row.case}</span>}
               {floorLabel(row.floor) && <span className={cn('rounded-md px-1.5 py-px text-[11px] font-bold', TONE.slate.soft, TONE.slate.ink)}>{floorLabel(row.floor)}</span>}
@@ -424,7 +424,7 @@ function QueueRowView({
           </div>
         </div>
 
-        <span className={cn('text-[13.5px] font-semibold tabular-nums sm:text-right', time ? (waits ? waitClass : 'text-[#1E1B4B]') : 'text-[#94A3B8]')}>{time ?? '—'}</span>
+        <span className={cn('text-[13.5px] font-semibold tabular-nums sm:text-right', time ? (waits ? waitClass : 'text-[#07364F]') : 'text-[#94A3B8]')}>{time ?? '—'}</span>
         <span className="flex flex-col items-start">
           <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold', TONE[status.tone].soft, TONE[status.tone].ink)}>
             <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', TONE[status.tone].solid)} />
@@ -484,13 +484,13 @@ function BookingRowView({ row, onRegister, onCheckedIn }: { row: BookingRow; onR
           <Avatar name={name} />
           <div className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              <span className="text-[14px] font-semibold leading-5 text-[#1E1B4B]">{name}</span>
+              <span className="text-[14px] font-semibold leading-5 text-[#07364F]">{name}</span>
               {row.patient?.uhid && <span className="text-[12px] font-medium tabular-nums text-[#64748B]">{row.patient.uhid}</span>}
             </div>
             <p className={cn('truncate text-[12.5px] leading-5', row.patient ? 'text-[#64748B]' : 'text-[#A35A06]')}>{about}</p>
           </div>
         </div>
-        <span className="text-[13.5px] font-semibold tabular-nums text-[#1E1B4B] sm:text-right">{clockTime(row.scheduled_at) ?? '—'}</span>
+        <span className="text-[13.5px] font-semibold tabular-nums text-[#07364F] sm:text-right">{clockTime(row.scheduled_at) ?? '—'}</span>
         <span className="flex">
           <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold', late ? cn(TONE.amber.soft, TONE.amber.ink) : cn(TONE.blue.soft, TONE.blue.ink))}>
             <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', late ? TONE.amber.solid : TONE.blue.solid)} />

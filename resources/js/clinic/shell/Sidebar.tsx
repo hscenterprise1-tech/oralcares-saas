@@ -20,10 +20,10 @@ function bySection(entries: NavDestination[]): { key: string; label: string; ite
   }).filter((section) => section.items.length > 0);
 }
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-blue focus-visible:ring-offset-2';
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5A4] focus-visible:ring-offset-2';
 
-/** The small card at the foot, on the panel's white. */
-const CARD = 'bg-[#F6F7FD] ring-1 ring-inset ring-[#E6E9F6]';
+/** The small card at the foot, a soft teal-to-blue wash on the white panel. */
+const CARD = 'bg-gradient-to-br from-[#ECFEFF] to-[#EFF6FF] ring-1 ring-inset ring-[#D5EAF2]';
 
 /**
  * The portal's navigation (the approved design's sidebar): the OralCares
@@ -34,8 +34,8 @@ const CARD = 'bg-[#F6F7FD] ring-1 ring-inset ring-[#E6E9F6]';
  * screen is not built yet is listed as coming soon instead of linking to a
  * placeholder. The list is the server's, and every route checks again.
  *
- * A plain white column with a hairline at its edge; the current page has a light blue wash. `compact` is the
- * tablet's rail: the same destinations as icon over a short name.
+ * A clean white column; the current page is a pill in the Home banner's teal-to-blue. `compact` is the tablet's
+ * rail: the same destinations as icon over a short name.
  * `inDrawer` leaves room in the header for the drawer's close button.
  *
  * The column scrolls as one only when the window is too short to hold it; nothing is ever hidden.
@@ -57,20 +57,17 @@ export function Sidebar({ clinic, links, currentUrl, onNavigate, inDrawer = fals
 
   return (
     <div
-      className={cn(
-        'flex h-full flex-col overflow-y-auto overscroll-contain bg-white text-cx-nav-ink [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-        !inDrawer && 'border-r border-cx-nav-line',
-      )}
+      className={cn('flex h-full flex-col overflow-y-auto overscroll-contain bg-white text-cx-nav-ink [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', !inDrawer && 'border-r border-[#E6EDF3]')}
     >
       {/* The wordmark: type alone, no symbol. */}
       <div className={cn('flex h-16 shrink-0 items-center', compact ? 'justify-center px-1' : 'px-6', inDrawer && 'pr-16')}>
-        <span className={cn('font-bold leading-none tracking-[-0.02em] text-cx-nav-ink', compact ? 'text-[13px]' : 'text-[20px]')}>OralCares</span>
+        <span className={cn('font-bold leading-none tracking-[-0.02em] text-[#0F766E]', compact ? 'text-[13px]' : 'text-[21px]')}>OralCares</span>
       </div>
 
       <nav aria-label="Main" className={cn('flex-1 pb-4', compact ? 'px-2' : 'px-3')}>
         {sections.map((section, index) => (
-          <div key={section.key} className={cn(index > 0 && (compact ? 'mt-3 border-t border-[#EDEFF8] pt-3' : 'mt-5'))}>
-            {!compact && <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#9AA0B8]">{section.label}</p>}
+          <div key={section.key} className={cn(index > 0 && (compact ? 'mt-3 border-t border-[#EAF0F5] pt-3' : 'mt-5'))}>
+            {!compact && <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8A97A8]">{section.label}</p>}
             <ul className="space-y-1">
               {section.items.map((item) => (
                 <li key={item.key}>
@@ -100,7 +97,7 @@ export function Sidebar({ clinic, links, currentUrl, onNavigate, inDrawer = fals
  */
 function SidebarItem({ item, current, compact, onNavigate }: { item: NavDestination; current: boolean; compact: boolean; onNavigate?: () => void }) {
   const Icon = iconFor(item.icon);
-  const base = cn('flex w-full rounded-lg font-medium', compact ? 'min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-[10.5px]' : 'h-11 items-center gap-3 px-3 text-[14px]');
+  const base = cn('flex w-full rounded-xl font-medium', compact ?'min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-[10.5px]' : 'h-11 items-center gap-3 px-3 text-[14px]');
   const tile = <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />;
   const label = <span className={cn('min-w-0 truncate', compact ? 'max-w-full' : 'flex-1')}>{item.label}</span>;
 
@@ -109,7 +106,7 @@ function SidebarItem({ item, current, compact, onNavigate }: { item: NavDestinat
       <span aria-disabled="true" title={`${item.label}: coming soon`} className={cn(base, 'cursor-default text-cx-nav-muted opacity-60')}>
         {tile}
         {label}
-        {!compact && <span className="rounded-full bg-[#EEF0F8] px-2 py-0.5 text-[10.5px]">Soon</span>}
+        {!compact && <span className="rounded-full bg-[#EEF2F7] px-2 py-0.5 text-[10.5px]">Soon</span>}
       </span>
     );
   }
@@ -119,7 +116,7 @@ function SidebarItem({ item, current, compact, onNavigate }: { item: NavDestinat
       href={item.href}
       onClick={onNavigate}
       aria-current={current ? 'page' : undefined}
-      className={cn(base, FOCUS, 'motion-safe:transition-colors motion-safe:duration-150', current ? 'bg-[#EAF1FD] font-semibold text-[#1F52C4]' : 'text-[#2B2F4A] hover:bg-[#F5F6FA]')}
+      className={cn(base, FOCUS, 'motion-safe:transition-colors motion-safe:duration-150', current ? 'bg-gradient-to-r from-[#0F766E] to-[#0891B2] font-semibold text-white shadow-[0_12px_20px_-12px_#0891B2]' : 'text-[#334155] hover:bg-[#F0F9FA] hover:text-[#0F766E]')}
     >
       {tile}
       {label}
@@ -220,7 +217,7 @@ function ClinicIdentity({
     <>
       {/* The clinic's own logo where it has one; otherwise a plain building mark on the dashboard's wash, never a medical symbol. */}
       <span
-        className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#EEF0FF] via-[#F3F1FE] to-[#E6F6F2] ring-1 ring-inset ring-[#E2E4F6] [@media(max-height:700px)]:h-9 [@media(max-height:700px)]:w-9"
+        className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#E8F5F4] via-[#F3F1FE] to-[#E6F6F2] ring-1 ring-inset ring-[#E2E4F6] [@media(max-height:700px)]:h-9 [@media(max-height:700px)]:w-9"
         aria-hidden="true"
       >
         {clinic.logo_url ? <img src={clinic.logo_url} alt="" className="h-full w-full bg-white object-contain p-1" /> : <Building2 className="h-5 w-5 text-cx-nav-blue" strokeWidth={1.75} />}

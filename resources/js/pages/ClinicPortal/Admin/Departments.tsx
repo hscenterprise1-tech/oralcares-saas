@@ -60,10 +60,10 @@ function DepartmentsPage({ departments, links }: Props) {
                 <p className="text-[12px] text-cx-text-3">{department.key}{department.is_active ? '' : ' · switched off'}</p>
               </div>
               <div className="flex items-center gap-1">
-                <button type="button" aria-label={`Edit ${department.name}`} onClick={() => setEditing(department)} className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35">
+                <button type="button" aria-label={`Edit ${department.name}`} onClick={() => setEditing(department)} className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35">
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <button type="button" aria-label={`Delete ${department.name}`} onClick={() => setRemoving(department)} className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-rose-bg hover:text-cx-rose-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35">
+                <button type="button" aria-label={`Delete ${department.name}`} onClick={() => setRemoving(department)} className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-rose-bg hover:text-cx-rose-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35">
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>

@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 
 /* Tint and text pairs that pass WCAG AA; a person keeps the same one on every screen. */
-const PALETTE = ['bg-[#EEF0FF] text-[#4F46E5]', 'bg-[#E8EEF5] text-[#1E1B4B]', 'bg-[#E6F4F1] text-[#0F6B64]', 'bg-[#EEF1F6] text-[#3B4F6B]'] as const;
+const PALETTE = ['bg-[#E8F5F4] text-[#0B7A75]', 'bg-[#E8EEF5] text-[#07364F]', 'bg-[#E6F4F1] text-[#0F6B64]', 'bg-[#EEF1F6] text-[#3B4F6B]'] as const;
 
 const TITLES = new Set(['dr', 'mr', 'mrs', 'ms', 'miss', 'prof']);
 

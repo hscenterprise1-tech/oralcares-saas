@@ -97,7 +97,7 @@ export function FinalConfirmationView({ result, registered, onClose, onReset }: 
             <button
               type="button"
               onClick={() => window.open(printUrl, '_blank', 'noopener,noreferrer')}
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E2E4F6] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E2E4F6] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/30"
             >
               <Printer className="h-4 w-4 text-cx-text-2" strokeWidth={1.75} aria-hidden="true" />
               {receipt ? 'Print receipt' : 'Print bill'}
@@ -109,7 +109,7 @@ export function FinalConfirmationView({ result, registered, onClose, onReset }: 
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E2E4F6] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E2E4F6] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/30"
           >
             <RotateCcw className="h-4 w-4 text-cx-text-2" strokeWidth={1.75} aria-hidden="true" />
             Next patient
@@ -117,7 +117,7 @@ export function FinalConfirmationView({ result, registered, onClose, onReset }: 
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#4F46E5] px-5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#4338CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/40 focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0B7A75] px-5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#085F5B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/40 focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
           >
             Done
             <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

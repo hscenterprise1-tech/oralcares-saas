@@ -58,7 +58,7 @@ function VisitsPage({ visits, filters, links }: Props) {
 
       <div className={cn(SURFACE, 'mb-4 flex flex-wrap items-end gap-3 p-4')}>
         <label className="block">
-          <span className="mb-1.5 block text-[12px] font-semibold text-[#1E1B4B]">Day</span>
+          <span className="mb-1.5 block text-[12px] font-semibold text-[#07364F]">Day</span>
           <Input type="date" value={filters.date ?? ''} onChange={(event) => go(event.target.value || null)} className="w-44" />
         </label>
         {filters.date && <Button onClick={() => go(null)}>Show all days</Button>}
@@ -70,7 +70,7 @@ function VisitsPage({ visits, filters, links }: Props) {
         <ul className={cn(SURFACE, 'divide-y divide-cx-line/60')}>
           {visits.data.map((visit) => (
             <li key={visit.id}>
-              <Link href={links.patient.replace('__ID__', String(visit.patient_id))} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 hover:bg-cx-slate-bg/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F46E5]/35">
+              <Link href={links.patient.replace('__ID__', String(visit.patient_id))} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 hover:bg-cx-slate-bg/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0B7A75]/35">
                 <PersonAvatar name={visit.patient_name} />
                 <div className="min-w-0 flex-1 basis-48">
                   <p className="truncate text-[14px] font-semibold text-cx-nav-ink">{visit.patient_name}</p>

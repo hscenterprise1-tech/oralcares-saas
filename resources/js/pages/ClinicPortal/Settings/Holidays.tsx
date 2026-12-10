@@ -87,7 +87,7 @@ function HolidaysPage({ settings_links, holidays, legacy, branches, today, links
         type="button"
         aria-label={`Remove ${holiday.name}`}
         onClick={() => setRemoving(holiday)}
-        className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-rose-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35"
+        className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-rose-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35"
       >
         <Trash2 className="h-4 w-4" aria-hidden="true" />
       </button>

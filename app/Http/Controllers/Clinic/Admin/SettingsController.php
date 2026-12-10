@@ -10,6 +10,7 @@ use App\Models\Clinic;
 use App\Models\ClinicSettingAudit;
 use App\Models\ClinicWhatsAppSettings;
 use App\Services\Appointments\AppointmentSettingsService;
+use App\Services\Business\ClinicOwnerAlerts;
 use App\Services\Clinical\ClinicalCatalogue;
 use App\Services\ClinicContext;
 use App\Services\Onboarding\Sections\BillingReceptionSection;
@@ -386,6 +387,8 @@ class SettingsController extends Controller
                 'recall_choices' => self::RECALL_MONTHS,
                 'staff_alerts' => app(ClinicWorkAlerts::class)->enabled($clinic),
                 'morning_digest' => (bool) ($clinic->communication_config['morning_digest'] ?? true),
+                'day_summary' => app(ClinicOwnerAlerts::class)->daySummaryEnabled($clinic),
+                'stock_alerts' => app(ClinicOwnerAlerts::class)->stockAlertsEnabled($clinic),
                 'auto_assign_doctor' => $automation->assignsFirstDoctor($clinic),
             ],
             'whatsapp' => [
@@ -506,6 +509,8 @@ class SettingsController extends Controller
             'recall_months' => ['required', 'integer', Rule::in(self::RECALL_MONTHS)],
             'staff_alerts' => ['sometimes', 'boolean'],
             'morning_digest' => ['sometimes', 'boolean'],
+            'day_summary' => ['sometimes', 'boolean'],
+            'stock_alerts' => ['sometimes', 'boolean'],
             'auto_assign_doctor' => ['sometimes', 'boolean'],
             // The messages are chosen on the WhatsApp page; a save without them leaves them as they are.
             'whatsapp_enabled' => ['sometimes', 'boolean'],
@@ -522,6 +527,8 @@ class SettingsController extends Controller
             'recall_months' => $data['recall_months'],
             'staff_alerts' => array_key_exists('staff_alerts', $data) ? (bool) $data['staff_alerts'] : null,
             'morning_digest' => array_key_exists('morning_digest', $data) ? (bool) $data['morning_digest'] : null,
+            'day_summary' => array_key_exists('day_summary', $data) ? (bool) $data['day_summary'] : null,
+            'stock_alerts' => array_key_exists('stock_alerts', $data) ? (bool) $data['stock_alerts'] : null,
             'auto_assign_doctor' => array_key_exists('auto_assign_doctor', $data) ? (bool) $data['auto_assign_doctor'] : null,
         ], fn ($value, string $key) => $value !== null && ($before[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH);
         if ($changed !== []) {

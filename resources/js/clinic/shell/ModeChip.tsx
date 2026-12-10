@@ -40,7 +40,7 @@ export function ModeChip({ clinic, links }: { clinic: ClinicContextProps; links:
           {minutesLeft !== null && <span className="hidden tabular-nums text-white/70 sm:inline">· {minutesLeft} min</span>}
         </button>
       ) : (
-        <button type="button" onClick={() => setVerifying(true)} title="Enter Owner Mode" className={cn(cls, 'bg-[#EAF1FD] text-[#1F52C4] hover:bg-[#DCE8FB]')}>
+        <button type="button" onClick={() => setVerifying(true)} title="Enter Owner Mode" className={cn(cls, 'bg-[#E3F3F1] text-[#0A6C75] hover:bg-[#DCE8FB]')}>
           <Stethoscope className="h-4 w-4" aria-hidden="true" />
           <span>Doctor Mode</span>
         </button>

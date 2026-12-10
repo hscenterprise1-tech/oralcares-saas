@@ -172,7 +172,7 @@ const STEPS: Record<string, number> = { daily: 1, alternate: 2, thrice_weekly: 2
 const COURSE_TONES: [string, string][] = [
   ['#F1EDFD', '#6B48DE'],
   ['#FDF3E7', '#E9821A'],
-  ['#EAF1FD', '#2B6FD8'],
+  ['#E3F3F1', '#2B6FD8'],
   ['#E6F6F3', '#0E9F87'],
   ['#FDECEC', '#E5484D'],
 ];
@@ -491,7 +491,7 @@ function PhysioPage({ encounter, patient, visit, physio, can_edit: canEdit, link
         })}
 
         {!readOnly && physio.courses.length > 0 && (
-          <button type="button" onClick={() => setWizard({ mode: 'new' })} className={cn('flex h-14 items-center justify-center gap-2 rounded-[22px] border-2 border-dashed border-[#C9D3E1] bg-white/60 text-[14px] font-bold text-[#4F46E5] hover:bg-white', FOCUS)}>
+          <button type="button" onClick={() => setWizard({ mode: 'new' })} className={cn('flex h-14 items-center justify-center gap-2 rounded-[22px] border-2 border-dashed border-[#C9D3E1] bg-white/60 text-[14px] font-bold text-[#0B7A75] hover:bg-white', FOCUS)}>
             <Plus className="h-4 w-4" aria-hidden="true" /> Another problem
           </button>
         )}
@@ -729,7 +729,7 @@ function PhysioPage({ encounter, patient, visit, physio, can_edit: canEdit, link
                               <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-bold', p.bill.due > 0 ? 'bg-cx-rose-bg text-cx-rose-ink' : 'bg-cx-teal-bg text-cx-teal-ink')}>
                                 {p.bill.due > 0 ? `${rupee(p.bill.due)} due` : `${rupee(p.bill.paid)} paid`}
                               </span>
-                              <a href={p.bill.print} target="_blank" rel="noopener" className={cn('rounded font-bold text-[#4F46E5]', FOCUS)}>Invoice {p.bill.number}</a>
+                              <a href={p.bill.print} target="_blank" rel="noopener" className={cn('rounded font-bold text-[#0B7A75]', FOCUS)}>Invoice {p.bill.number}</a>
                             </span>
                           )}
                         </li>
@@ -1169,7 +1169,7 @@ function SessionCard({
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <span className="text-[11.5px] font-bold uppercase tracking-[0.05em] text-cx-text-2">Given today</span>
-              <button type="button" onClick={() => onPatch((cur) => ({ editing: !cur.editing }))} className={cn('inline-flex items-center gap-1 rounded-full px-2 text-[12px] font-bold text-[#4F46E5]', FOCUS)}>
+              <button type="button" onClick={() => onPatch((cur) => ({ editing: !cur.editing }))} className={cn('inline-flex items-center gap-1 rounded-full px-2 text-[12px] font-bold text-[#0B7A75]', FOCUS)}>
                 <Pencil className="h-3 w-3" aria-hidden="true" /> {r.editing ? 'Done' : 'Different today'}
               </button>
             </div>
@@ -1250,7 +1250,7 @@ function SessionCard({
             <div>
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="text-[11.5px] font-bold uppercase tracking-[0.05em] text-cx-text-2">Exercises · as prescribed unless tapped</span>
-                {sheetUrl && <a href={sheetUrl} target="_blank" rel="noopener" className={cn('rounded text-[12px] font-bold text-[#4F46E5]', FOCUS)}>Print sheet</a>}
+                {sheetUrl && <a href={sheetUrl} target="_blank" rel="noopener" className={cn('rounded text-[12px] font-bold text-[#0B7A75]', FOCUS)}>Print sheet</a>}
               </div>
               <ul className="divide-y divide-[#EEF2F7] overflow-hidden rounded-[14px] border border-[#EEF2F7]">
                 {c.exercises.map((e) => {
@@ -1340,7 +1340,7 @@ function SessionCard({
               {r.noteOpen ? (
                 <input aria-label="Note for this session" autoFocus value={r.note} maxLength={1000} placeholder="Optional" onChange={(e) => onPatch({ note: e.target.value })} className={cn('h-10 w-full rounded-xl border border-[#E2E4F6] bg-white px-3 text-[13.5px]', FOCUS)} />
               ) : (
-                <button type="button" onClick={() => onPatch({ noteOpen: true })} className={cn('h-10 w-full rounded-xl border border-dashed border-[#C9D3E1] text-[12.5px] font-bold text-[#4F46E5]', FOCUS)}>+ Add a note</button>
+                <button type="button" onClick={() => onPatch({ noteOpen: true })} className={cn('h-10 w-full rounded-xl border border-dashed border-[#C9D3E1] text-[12.5px] font-bold text-[#0B7A75]', FOCUS)}>+ Add a note</button>
               )}
             </div>
           </div>
@@ -1413,7 +1413,7 @@ function BookingCard({
               ))}
               {physio.booking.upcoming.length > 8 && <span className="px-1 py-1 text-[12px] font-semibold text-cx-teal-ink">+{physio.booking.upcoming.length - 8} more</span>}
             </div>
-            <Link href={calendar} className={cn('mt-2 inline-block rounded text-[12px] font-bold text-[#4F46E5]', FOCUS)}>Move or cancel one in the calendar →</Link>
+            <Link href={calendar} className={cn('mt-2 inline-block rounded text-[12px] font-bold text-[#0B7A75]', FOCUS)}>Move or cancel one in the calendar →</Link>
           </div>
         )}
 
@@ -1745,7 +1745,7 @@ function ComingVisitsCard({ upcoming, followUps, toBook, calendar, today }: { up
           ))}
         </ul>
       )}
-      <Link href={calendar} className={cn('mt-3 inline-block rounded text-[12px] font-bold text-[#4F46E5]', FOCUS)}>Open the calendar →</Link>
+      <Link href={calendar} className={cn('mt-3 inline-block rounded text-[12px] font-bold text-[#0B7A75]', FOCUS)}>Open the calendar →</Link>
     </section>
   );
 }
@@ -1981,7 +1981,7 @@ function PlanWizard({
               {typing ? (
                 <input aria-label="Another diagnosis" autoFocus value={diagnoses.includes(form.diagnosis) ? '' : form.diagnosis} maxLength={255} placeholder="Type the diagnosis" onChange={(e) => set({ diagnosis: e.target.value })} className={cn('h-9 min-w-[200px] flex-1 rounded-full border border-[#E2E4F6] px-3.5 text-[13px]', FOCUS)} />
               ) : (
-                <button type="button" onClick={() => setTyping(true)} className={cn('h-9 rounded-full border border-dashed border-[#C9D3E1] px-3.5 text-[12.5px] font-bold text-[#4F46E5]', FOCUS)}>+ Other</button>
+                <button type="button" onClick={() => setTyping(true)} className={cn('h-9 rounded-full border border-dashed border-[#C9D3E1] px-3.5 text-[12.5px] font-bold text-[#0B7A75]', FOCUS)}>+ Other</button>
               )}
             </div>
           </div>
@@ -2040,7 +2040,7 @@ function PlanWizard({
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <span className="text-[12.5px] font-bold text-[#475569]">Exercises · home and in the clinic</span>
-              <button type="button" onClick={() => setAdding((a) => !a)} className={cn('rounded-full px-2 text-[12.5px] font-bold text-[#4F46E5]', FOCUS)}>{adding ? 'Done' : '+ Add exercise'}</button>
+              <button type="button" onClick={() => setAdding((a) => !a)} className={cn('rounded-full px-2 text-[12.5px] font-bold text-[#0B7A75]', FOCUS)}>{adding ? 'Done' : '+ Add exercise'}</button>
             </div>
             {form.exercises.length === 0 && !adding && <p className="rounded-xl bg-[#F7F8FC] px-3 py-2.5 text-[12.5px] text-cx-text-2">No exercises. Tap “+ Add exercise” to pick from your clinic’s library.</p>}
             <ul className="space-y-1.5">
@@ -2048,7 +2048,7 @@ function PlanWizard({
                 const item = library.find((x) => x.key === e.key);
 
                 return (
-                  <li key={e.key} className="flex flex-wrap items-center gap-2 rounded-[14px] bg-[#EAF1FD] px-3 py-2 text-[13px]">
+                  <li key={e.key} className="flex flex-wrap items-center gap-2 rounded-[14px] bg-[#E3F3F1] px-3 py-2 text-[13px]">
                     <span className="min-w-[140px] flex-1 font-bold text-[#1D2E4A]">{item?.label ?? e.key}</span>
                     <span className="flex items-center gap-1 font-semibold text-[#1D2E4A]">
                       <button type="button" aria-label={`${item?.label}: fewer sets`} onClick={() => setExercise(index, { sets: Math.max(1, (e.sets ?? 1) - 1) })} className={cn('grid h-7 w-7 place-items-center rounded-full bg-white font-bold', FOCUS)}>−</button>
@@ -2081,7 +2081,7 @@ function PlanWizard({
                 </div>
                 <div className="mt-2 flex max-h-44 flex-wrap gap-1.5 overflow-y-auto">
                   {offered.map((x) => (
-                    <button key={x.key} type="button" onClick={() => setForm((f) => ({ ...f, exercises: [...f.exercises, { key: x.key, sets: x.sets, reps: x.reps, hold: x.hold, per_day: 2 }] }))} className={cn('h-8 rounded-full border border-[#C9D7F0] bg-white px-3 text-[12.5px] font-semibold text-[#1D2E4A] hover:bg-[#EAF1FD]', FOCUS)}>
+                    <button key={x.key} type="button" onClick={() => setForm((f) => ({ ...f, exercises: [...f.exercises, { key: x.key, sets: x.sets, reps: x.reps, hold: x.hold, per_day: 2 }] }))} className={cn('h-8 rounded-full border border-[#C9D7F0] bg-white px-3 text-[12.5px] font-semibold text-[#1D2E4A] hover:bg-[#E3F3F1]', FOCUS)}>
                       + {x.label}
                     </button>
                   ))}
@@ -2095,7 +2095,7 @@ function PlanWizard({
             <div>
               <div className="mb-1.5 text-[12.5px] font-bold text-[#475569]">Payment</div>
               <div className="flex flex-col gap-2">
-                <button type="button" aria-pressed={form.package === null} onClick={() => set({ package: null })} className={cn('flex items-center justify-between rounded-2xl border-2 px-3 py-2.5 text-left', FOCUS)} style={{ borderColor: form.package === null ? '#4F46E5' : '#E6EBF1', background: form.package === null ? '#EEF4FF' : '#FFFFFF' }}>
+                <button type="button" aria-pressed={form.package === null} onClick={() => set({ package: null })} className={cn('flex items-center justify-between rounded-2xl border-2 px-3 py-2.5 text-left', FOCUS)} style={{ borderColor: form.package === null ? '#0B7A75' : '#E6EBF1', background: form.package === null ? '#EEF4FF' : '#FFFFFF' }}>
                   <span className="text-[14px] font-bold text-[#1D2E4A]">{course?.package ? `Keep ${course.package.name}` : 'Pay per visit'}</span>
                   {!course?.package && <span className="text-[14px] font-bold text-[#1D2E4A]">{priceLabel(chosenType?.price ?? 0)} a visit</span>}
                 </button>

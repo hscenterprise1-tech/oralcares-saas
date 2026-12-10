@@ -10,9 +10,9 @@ import { GlobalSearch } from './GlobalSearch';
 import { ModeChip } from './ModeChip';
 import { NotificationsMenu } from './NotificationsMenu';
 
-/** The bar's controls: plain 44px icon buttons, a light wash on hover and its blue for the focus ring. */
+/** The bar's controls: plain 44px icon buttons, a light teal wash on hover and for the focus ring. */
 export const BAR_BUTTON =
-  'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-cx-nav-muted motion-safe:transition-colors motion-safe:duration-150 hover:bg-[#F5F6FA] hover:text-cx-nav-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-blue';
+  'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-cx-nav-muted motion-safe:transition-colors motion-safe:duration-150 hover:bg-[#F0F9FA] hover:text-cx-nav-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-blue';
 
 /**
  * The date and the time, as the reception sees them on the wall; to the
@@ -46,13 +46,13 @@ function SupportLink({ href, currentUrl }: { href: string; currentUrl: string })
   const current = isCurrent(href, currentUrl);
 
   return (
-    <Link href={href} aria-label="Support" title="Support" aria-current={current ? 'page' : undefined} className={cn(BAR_BUTTON, current && 'text-cx-nav-blue ring-cx-nav-blue/40')}>
+    <Link href={href} aria-label="Support" title="Support" aria-current={current ? 'page' : undefined} className={cn(BAR_BUTTON, current && 'bg-[#F0F9FA] text-cx-nav-blue')}>
       <LifeBuoy className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
     </Link>
   );
 }
 
-const DIVIDER = 'h-8 w-px shrink-0 bg-cx-nav-line/80';
+const DIVIDER = 'h-8 w-px shrink-0 bg-cx-nav-line';
 
 /**
  * The portal's context bar (the approved design's top navigation), left to
@@ -76,13 +76,13 @@ export function TopBar({ clinic, user, links, onOpenMenu, currentUrl }: { clinic
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-cx-nav-line bg-white">
+      <header className="sticky top-0 z-30 border-b border-[#E6EDF3] bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:gap-4 lg:px-5">
           <button type="button" onClick={onOpenMenu} aria-label="Open navigation" aria-haspopup="dialog" className={cn(BAR_BUTTON, 'md:hidden')}>
             <MenuIcon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
           </button>
           {/* Without the sidebar, the bar says where you are; a branch choice takes that place when there is one. */}
-          <span className={cn('shrink-0 text-[18px] font-bold leading-none tracking-[-0.02em] text-cx-nav-ink md:hidden', showsBranch && 'hidden')} aria-hidden="true">
+          <span className={cn('shrink-0 text-[18px] font-bold leading-none tracking-[-0.02em] text-[#0F766E] md:hidden', showsBranch && 'hidden')} aria-hidden="true">
             OralCares
           </span>
           {showsBranch && (

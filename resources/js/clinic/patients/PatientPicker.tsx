@@ -73,7 +73,7 @@ export function PatientPicker({
     return (
       <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-[#E2E4F6] bg-[#F5F8FC] px-3 py-2">
         <span className="min-w-0">
-          <span className="block truncate text-[13px] font-bold text-[#1E1B4B]">{value.name}</span>
+          <span className="block truncate text-[13px] font-bold text-[#07364F]">{value.name}</span>
           <span className="block truncate text-[11.5px] text-[#64748B]">
             {[value.uhid, value.phone].filter(Boolean).join(' · ')}
           </span>
@@ -83,7 +83,7 @@ export function PatientPicker({
             type="button"
             onClick={() => onChange(null)}
             aria-label="Choose a different patient"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#64748B] hover:bg-white hover:text-[#1E1B4B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] sm:h-8 sm:w-8"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#64748B] hover:bg-white hover:text-[#07364F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75] sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -121,10 +121,10 @@ export function PatientPicker({
                   setQuery('');
                   setHits([]);
                 }}
-                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left hover:bg-[#EEF0FF] focus-visible:bg-[#EEF0FF] focus-visible:outline-none"
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left hover:bg-[#E8F5F4] focus-visible:bg-[#E8F5F4] focus-visible:outline-none"
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-semibold text-[#1E1B4B]">{hit.name}</span>
+                  <span className="block truncate text-[13px] font-semibold text-[#07364F]">{hit.name}</span>
                   <span className="block truncate text-[11.5px] text-[#64748B]">
                     {[hit.uhid, hit.phone, hit.age !== null ? `${hit.age} y` : null].filter(Boolean).join(' · ')}
                   </span>

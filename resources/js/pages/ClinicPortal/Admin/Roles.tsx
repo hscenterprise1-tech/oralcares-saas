@@ -151,7 +151,7 @@ function RolesPage({ roles, areas, custom_roles, templates, links }: Props) {
                   <p className="text-[13px] font-semibold normal-case tracking-normal text-cx-nav-ink">{role.name}</p>
                   <p className="text-[11px] font-normal normal-case tracking-normal text-cx-text-3">{role.seat === 'doctor' ? 'Doctor seat' : 'Staff seat'}</p>
                   {role.changes > 0 && (
-                    <button type="button" onClick={() => setResetting(role.name)} className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-semibold normal-case tracking-normal text-[#4F46E5] hover:underline">
+                    <button type="button" onClick={() => setResetting(role.name)} className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-semibold normal-case tracking-normal text-[#0B7A75] hover:underline">
                       <RotateCcw className="h-3 w-3" aria-hidden="true" /> Reset ({role.changes})
                     </button>
                   )}

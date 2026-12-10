@@ -151,7 +151,7 @@ function EndoSection({ data }: { data: SpecialtyData }) {
                 <ol className="mt-3 flex gap-1" aria-label="Stages">
                   {Object.entries(ENDO_STAGES).map(([key, label], i) => (
                     <li key={key} className="flex-1" title={label}>
-                      <div className={cn('h-1.5 rounded-full', i <= index ? (r.status === 'completed' ? 'bg-[#0E9F87]' : 'bg-[#4F46E5]') : 'bg-cx-line')} />
+                      <div className={cn('h-1.5 rounded-full', i <= index ? (r.status === 'completed' ? 'bg-[#0E9F87]' : 'bg-[#0B7A75]') : 'bg-cx-line')} />
                       <p className={cn('mt-1 hidden text-[10.5px] sm:block', i === index ? 'font-semibold text-cx-nav-ink' : 'text-cx-text-3')}>{label}</p>
                     </li>
                   ))}
@@ -217,7 +217,7 @@ function EndoDialog({ record, data, onClose }: { record: Endo | null; data: Spec
 
         <fieldset disabled={completed} className="space-y-5">
           <div>
-            <div className="mb-2 flex items-center justify-between"><p className="text-[12px] font-semibold text-[#1E1B4B]">Canals</p>{canals.length < 6 && <Button size="sm" onClick={() => setCanals([...canals, { name: '', working_length: '', reference: '', master_file: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add canal</Button>}</div>
+            <div className="mb-2 flex items-center justify-between"><p className="text-[12px] font-semibold text-[#07364F]">Canals</p>{canals.length < 6 && <Button size="sm" onClick={() => setCanals([...canals, { name: '', working_length: '', reference: '', master_file: '' }])}><Plus className="h-4 w-4" aria-hidden="true" /> Add canal</Button>}</div>
             {canals.length === 0 ? <p className="text-[12.5px] text-cx-text-3">No canal recorded yet.</p> : (
               <ul className="space-y-2">
                 {canals.map((c, i) => (
@@ -365,7 +365,7 @@ function OrthoSection({ data }: { data: SpecialtyData }) {
             <div className="flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 text-[14px] font-semibold text-cx-nav-ink">{appliance(c.appliance)} · {humanize(c.arches)} arch{c.arches === 'both' ? 'es' : ''}</p><Chip value={c.status} /></div>
             <ol className="mt-3 flex gap-1" aria-label="Phases">
               {phases.map((p, i) => (
-                <li key={p} className="flex-1" title={humanize(p)}><div className={cn('h-1.5 rounded-full', i <= phases.indexOf(c.phase) ? 'bg-[#4F46E5]' : 'bg-cx-line')} /><p className={cn('mt-1 hidden text-[10.5px] sm:block', p === c.phase ? 'font-semibold text-cx-nav-ink' : 'text-cx-text-3')}>{humanize(p)}</p></li>
+                <li key={p} className="flex-1" title={humanize(p)}><div className={cn('h-1.5 rounded-full', i <= phases.indexOf(c.phase) ? 'bg-[#0B7A75]' : 'bg-cx-line')} /><p className={cn('mt-1 hidden text-[10.5px] sm:block', p === c.phase ? 'font-semibold text-cx-nav-ink' : 'text-cx-text-3')}>{humanize(p)}</p></li>
               ))}
             </ol>
             <div className="mt-3 space-y-0.5">

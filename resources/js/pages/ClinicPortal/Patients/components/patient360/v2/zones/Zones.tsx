@@ -125,7 +125,7 @@ export function ClinicalZone({ props, sections, preferred }: ZoneProps & { prefe
                 role="tab"
                 aria-selected={view === key}
                 onClick={() => setView(key)}
-                className={cn('inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35', view === key ? 'bg-cx-blue-bg text-cx-blue-ink' : 'text-cx-text-2 hover:text-cx-nav-ink')}
+                className={cn('inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35', view === key ? 'bg-cx-blue-bg text-cx-blue-ink' : 'text-cx-text-2 hover:text-cx-nav-ink')}
               >
                 <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 {look.label}

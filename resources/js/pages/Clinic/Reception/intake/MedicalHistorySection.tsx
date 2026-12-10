@@ -223,13 +223,13 @@ export function MedicalHistorySection({
                   addOtherCondition();
                 }
               }}
-              className="h-11 min-w-0 flex-1 rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 transition-colors"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#0B7A75] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B7A75]/20 transition-colors"
             />
             <button
               type="button"
               disabled={disabled || !otherInput.trim()}
               onClick={addOtherCondition}
-              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-cx-violet-bg px-4 text-[13px] font-semibold text-cx-violet-ink transition-colors hover:bg-[#E4DCFD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30 disabled:opacity-40"
+              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-cx-violet-bg px-4 text-[13px] font-semibold text-cx-violet-ink transition-colors hover:bg-[#E4DCFD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/30 disabled:opacity-40"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Add</span>
@@ -271,7 +271,7 @@ export function MedicalHistorySection({
           placeholder="Precautions or ongoing health details"
           value={data.notes || ''}
           onChange={(e) => onChange({ notes: e.target.value })}
-          className="w-full resize-none rounded-xl border border-[#E2E4F6] bg-white px-3.5 py-2.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 transition-colors"
+          className="w-full resize-none rounded-xl border border-[#E2E4F6] bg-white px-3.5 py-2.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#0B7A75] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B7A75]/20 transition-colors"
         />
       </div>
     </div>

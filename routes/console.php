@@ -192,6 +192,9 @@ Schedule::command('clinic:morning-digest')->dailyAt('08:30')->timezone(config('r
  */
 Schedule::command('clinic:staff-alerts')->dailyAt('19:30')->timezone(config('reception.timezone', 'Asia/Kolkata'))->withoutOverlapping();
 
+/* The owner's evening: what the clinic took in today, and stock that needs attention. */
+Schedule::command('clinic:owner-alerts')->dailyAt('21:00')->timezone(config('reception.timezone', 'Asia/Kolkata'))->withoutOverlapping();
+
 /*
  * Queue health (config/observability.php). `queue:monitor` raises QueueBusy
  * when a named queue backs up past its threshold, which the performance log

@@ -214,7 +214,7 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
                         type="button"
                         aria-label={`Edit ${service.name}`}
                         onClick={() => setEditing(service)}
-                        className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35"
+                        className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35"
                       >
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -426,7 +426,7 @@ function LibraryDialog({ items, url, onClose, onSaved }: { items: LibraryItem[];
             <fieldset key={name}>
               <legend className="mb-2 flex w-full items-center justify-between text-[12.5px] font-bold uppercase tracking-[0.06em] text-cx-nav-teal-strong">
                 {name}
-                <button type="button" className="text-[12px] font-semibold normal-case tracking-normal text-[#4F46E5] hover:underline" onClick={() => flip(rows.map((r) => r.code), !all)}>
+                <button type="button" className="text-[12px] font-semibold normal-case tracking-normal text-[#0B7A75] hover:underline" onClick={() => flip(rows.map((r) => r.code), !all)}>
                   {all ? 'Clear' : 'Select all'}
                 </button>
               </legend>

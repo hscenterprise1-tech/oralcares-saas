@@ -89,7 +89,7 @@ export function ClinicPortalShell({
         Skip to content
       </a>
       <IntakeProvider clinic={clinic}>
-      <div className="crm-ground flex min-h-screen text-cx-text">
+      <div className="flex min-h-screen bg-[#F4F8FB] bg-[radial-gradient(60rem_30rem_at_100%_0%,#E0F7F6,transparent),radial-gradient(50rem_30rem_at_0%_40%,#EAF1FF,transparent)] bg-fixed text-cx-text">
         {/* A rail of icons on a tablet, the full panel from a laptop up; a phone has the dock at its foot. */}
         <aside className="sticky top-0 hidden h-screen w-[88px] shrink-0 md:block lg:hidden">
           <Sidebar clinic={clinic} links={portalLinks} currentUrl={url} compact />
@@ -115,7 +115,7 @@ export function ClinicPortalShell({
               {/* A 44px target, centred in the drawer's 73px header beside the wordmark (which leaves it room). */}
               <Dialog.Close
                 aria-label="Close navigation"
-                className="absolute right-3 top-[14px] flex h-11 w-11 items-center justify-center rounded-md text-cx-nav-muted transition-colors hover:bg-[#F4F5FC] hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-teal"
+                className="absolute right-3 top-[14px] flex h-11 w-11 items-center justify-center rounded-md text-cx-nav-muted transition-colors hover:bg-[#F0F9FA] hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-teal"
               >
                 <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
               </Dialog.Close>

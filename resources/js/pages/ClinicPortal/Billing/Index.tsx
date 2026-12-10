@@ -131,7 +131,7 @@ export default function BillingIndex({ view, bills, collections, totals, ready, 
                   <span className="font-semibold text-cx-text">{row.patient ?? 'Patient'}</span>
                   <span className="text-cx-text-2">{[row.uhid, row.doctor, row.number].filter(Boolean).map((part) => ` · ${part}`).join('')}</span>
                 </span>
-                <Link href={row.url} className="inline-flex h-9 items-center rounded-full bg-[#4F46E5] px-4 text-[12.5px] font-semibold text-white hover:bg-[#4338CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/40">
+                <Link href={row.url} className="inline-flex h-9 items-center rounded-full bg-[#0B7A75] px-4 text-[12.5px] font-semibold text-white hover:bg-[#085F5B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/40">
                   Checkout
                 </Link>
               </li>

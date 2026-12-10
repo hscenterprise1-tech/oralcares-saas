@@ -81,7 +81,7 @@ const amountToday = (w: Work) => {
 const QUICK_NOTES = ['Canals located', 'Cleaning done', 'Dressing placed', 'Obturation done', 'Impression taken', 'Crown fitted', 'Pain settled', 'Patient comfortable'];
 
 const CARD = 'rounded-2xl border border-cx-line/80 bg-white shadow-cx-card';
-const FIELD = 'w-full rounded-xl border border-[#E2E4F6] bg-white px-3 text-[13.5px] text-[#1D2E4A] placeholder:text-[#94A3B8] focus:border-[#4F46E5] focus:outline-none disabled:bg-[#F6F8FC]';
+const FIELD = 'w-full rounded-xl border border-[#E2E4F6] bg-white px-3 text-[13.5px] text-[#1D2E4A] placeholder:text-[#94A3B8] focus:border-[#0B7A75] focus:outline-none disabled:bg-[#F6F8FC]';
 const UPPER = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
 const LOWER = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const NAMES: Record<number, string> = { 1: 'central incisor', 2: 'lateral incisor', 3: 'canine', 4: 'first premolar', 5: 'second premolar', 6: 'first molar', 7: 'second molar', 8: 'wisdom tooth' };
@@ -534,19 +534,19 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
             </div>
             {showExam ? (
               <Labelled label="Examination"><textarea value={findingsText} onChange={(e) => setFindingsText(e.target.value)} disabled={readOnly} rows={2} className={cn(FIELD, 'mt-1 py-2.5')} /></Labelled>
-            ) : !readOnly && <button type="button" onClick={() => setShowExam(true)} className={cn('mt-2.5 inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-bold text-[#4F46E5] hover:bg-[#F1F5F9]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add examination notes</button>}
+            ) : !readOnly && <button type="button" onClick={() => setShowExam(true)} className={cn('mt-2.5 inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-bold text-[#0B7A75] hover:bg-[#F1F5F9]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add examination notes</button>}
           </Panel>
 
           {dental.rx.can_prescribe && (
             <Panel icon={Pill} tone="teal" title="Prescription" detail="One tap adds the usual medicines. Read each line; change anything you need.">
               {dental.rx.issued ? (
-                <p className="text-[13px] text-cx-text-2">Prescription {dental.rx.issued.number} was issued with this visit. <a href={dental.rx.issued.print_url} target="_blank" rel="noreferrer" className="font-bold text-[#4F46E5] underline">Print it</a></p>
+                <p className="text-[13px] text-cx-text-2">Prescription {dental.rx.issued.number} was issued with this visit. <a href={dental.rx.issued.print_url} target="_blank" rel="noreferrer" className="font-bold text-[#0B7A75] underline">Print it</a></p>
               ) : (
                 <>
                   {!readOnly && (
                     <div className="mb-3 flex flex-wrap gap-1.5">
                       {dental.rx.templates.map((t) => <button key={t.key} type="button" onClick={() => addTemplate(t)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E2E4F6] bg-white px-3 text-[12.5px] font-bold text-[#475569] hover:border-[#B9C6D8]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />{t.label}</button>)}
-                      <button type="button" onClick={() => setRxLines((l) => [...l, { ...BLANK_LINE }])} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold text-[#4F46E5] hover:bg-[#F1F5F9]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />Another medicine</button>
+                      <button type="button" onClick={() => setRxLines((l) => [...l, { ...BLANK_LINE }])} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold text-[#0B7A75] hover:bg-[#F1F5F9]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />Another medicine</button>
                     </div>
                   )}
                   {rxLines.length === 0 ? <p className="text-[13px] text-cx-text-2">No medicine. Nothing is prescribed unless you add one.</p> : (
@@ -656,7 +656,7 @@ function SittingBlock({ w, readOnly, onPatch, lead = false }: { w: Work; readOnl
           const state = i < w.sittingsDone ? 'done' : i === w.sittingsDone ? 'today' : 'later';
 
           return (
-            <li key={i} className={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-bold', state === 'done' ? 'border-[#BDE7DF] bg-[#F4FBF9] text-[#0F6B64]' : state === 'today' ? 'border-[#4F46E5] bg-[#EAF1FF] text-[#1D4ED8]' : 'border-[#E6EDF7] bg-white text-cx-text-3')}>
+            <li key={i} className={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-bold', state === 'done' ? 'border-[#BDE7DF] bg-[#F4FBF9] text-[#0F6B64]' : state === 'today' ? 'border-[#0B7A75] bg-[#EAF1FF] text-[#1D4ED8]' : 'border-[#E6EDF7] bg-white text-cx-text-3')}>
               {state === 'done' && <Check className="h-3 w-3" aria-hidden="true" />}{i + 1} · {w.stages[i] ?? `Sitting ${i + 1}`}{state === 'today' && ' · today'}
             </li>
           );
@@ -705,8 +705,8 @@ function ToothChart({ stateOf, conditions, selected, onSelect }: { stateOf: (too
 
           return (
             <button key={tooth} type="button" onClick={() => onSelect(tooth)} aria-pressed={on} aria-label={`Tooth ${tooth}, ${conditions[state]?.label ?? state}`} title={`${tooth} · ${conditions[state]?.label ?? state}`}
-              className={cn('flex h-11 flex-col items-center justify-center gap-0.5 rounded-xl border text-[12.5px] font-extrabold transition-colors', FOCUS, on && 'ring-2 ring-[#4F46E5] ring-offset-1')}
-              style={{ background: t.bg, color: t.ink, borderColor: on ? '#4F46E5' : `${t.solid}66` }}>
+              className={cn('flex h-11 flex-col items-center justify-center gap-0.5 rounded-xl border text-[12.5px] font-extrabold transition-colors', FOCUS, on && 'ring-2 ring-[#0B7A75] ring-offset-1')}
+              style={{ background: t.bg, color: t.ink, borderColor: on ? '#0B7A75' : `${t.solid}66` }}>
               {tooth}
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: t.solid }} />
             </button>
@@ -744,7 +744,7 @@ function ToothPanel({ tooth, state, surfaces, dental, readOnly, suggestions, alr
             </button>
           );
         })}
-        <button type="button" onClick={() => setShowAll((v) => !v)} className={cn('inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12.5px] font-bold text-[#4F46E5]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />{showAll ? 'Fewer' : 'More'}</button>
+        <button type="button" onClick={() => setShowAll((v) => !v)} className={cn('inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12.5px] font-bold text-[#0B7A75]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" />{showAll ? 'Fewer' : 'More'}</button>
       </div>
       {current?.surface && (
         <>

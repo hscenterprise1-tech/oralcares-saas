@@ -30,15 +30,16 @@ import type { BranchesSection, ClosuresSection, DoctorsSection, MoneyPeriod, Mon
  */
 
 export const COLOR = {
-  blue: '#2F6BE4',
-  indigo: '#4F5BD5',
-  purple: '#7C6FE0',
-  pink: '#C2478C',
-  red: '#E8593C',
-  orange: '#E0932E',
-  green: '#2FA96B',
-  teal: '#2A9DB0',
-  gray: '#7A8199',
+  // Each subject has its own bright colour, so a card is found by its colour before its title is read.
+  blue: '#3B82F6',
+  indigo: '#6366F1',
+  purple: '#8B5CF6',
+  pink: '#EC4899',
+  red: '#F43F5E',
+  orange: '#F59E0B',
+  green: '#10B981',
+  teal: '#0EA5A4',
+  gray: '#64748B',
 } as const;
 
 /** A card washed in a subject's colour, fading to white, and that colour deepened for small text on it. */
@@ -54,7 +55,7 @@ const POSTER = {
   purple: ['#6750DC', '#4838C0', '#2A58C8'],
   orange: ['#C96A10', '#C84A28', '#A82E62'],
   teal: ['#0F7A76', '#1868A8', '#3C4EBC'],
-  blue: ['#2E62D8', '#434FC8', '#6236B4'],
+  blue: ['#0B5C73', '#0B6B7A', '#0F8A83'],
   green: ['#157A4E', '#0F7A76', '#1868A8'],
 } as const;
 const posterStyle = (tone: keyof typeof POSTER): CSSProperties => ({
@@ -187,7 +188,7 @@ export function Widget({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id ? `${id}-title` : undefined} className={cn('min-w-0 p-5', WIDGET, rise(order).className, className)} style={rise(order).style}>
+    <section aria-labelledby={id ? `${id}-title` : undefined} className={cn('flex h-full min-w-0 flex-col p-5', WIDGET, rise(order).className, className)} style={rise(order).style}>
       <header className="mb-4 flex min-h-8 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           {icon && <AppIcon icon={icon} hue={hue} size={28} />}
@@ -197,7 +198,8 @@ export function Widget({
         </div>
         {aside}
       </header>
-      {children}
+      {/* Cards in a row share one height; the content gets all of it, so a shorter list spreads out instead of leaving a blank foot. */}
+      <div className="flex flex-1 flex-col">{children}</div>
     </section>
   );
 }
@@ -458,8 +460,16 @@ export function TrendBars({ money }: { money: MoneySection }) {
   const billed = days.reduce((sum, day) => sum + day.billed, 0);
   const collected = days.reduce((sum, day) => sum + day.collected, 0);
   const label = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  const bar = (value: number, from: string, to: string) => (
-    <span className="w-full max-w-[14px] rounded-full" style={{ height: value > 0 ? `${Math.max(4, (value / max) * 100)}%` : '4px', background: value > 0 ? `linear-gradient(to top, ${from}, ${to})` : 'rgba(0,0,0,0.08)' }} />
+  // Over a week there is room to write each amount on its bar; over a month the bars show the shape and hovering tells.
+  const bar = (value: number, from: string, to: string, ink: string) => (
+    <span className="flex h-full flex-1 flex-col items-center justify-end gap-1" style={{ maxWidth: range === 7 ? 44 : 14 }}>
+      {range === 7 && value > 0 && (
+        <span className="hidden whitespace-nowrap text-[11.5px] font-bold tabular-nums sm:block" style={{ color: ink }}>
+          {compact(value, money.currency)}
+        </span>
+      )}
+      <span className="w-full max-w-[18px] rounded-full" style={{ height: value > 0 ? `${Math.max(3, (value / max) * 82)}%` : '4px', background: value > 0 ? `linear-gradient(to top, ${from}, ${to})` : 'rgba(0,0,0,0.08)' }} />
+    </span>
   );
 
   return (
@@ -468,13 +478,13 @@ export function TrendBars({ money }: { money: MoneySection }) {
         <div className="flex gap-7">
           <div>
             <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-[#6E6E73]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#0A84FF]" /> Billed
+              <span className="h-2.5 w-2.5 rounded-full bg-[#3B82F6]" /> Bills made
             </p>
             <p className={cn('text-[24px] font-bold tracking-[-0.03em] tabular-nums', INK)}>{formatMoney(billed, money.currency)}</p>
           </div>
           <div>
             <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-[#6E6E73]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#30D158]" /> Collected
+              <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" /> Money received
             </p>
             <p className={cn('text-[24px] font-bold tracking-[-0.03em] tabular-nums', INK)}>{formatMoney(collected, money.currency)}</p>
           </div>
@@ -490,15 +500,11 @@ export function TrendBars({ money }: { money: MoneySection }) {
         />
       </div>
       <div className="relative mt-5">
-        <div aria-hidden="true" className="absolute inset-x-0 top-0 flex items-center gap-2 text-[11px] text-[#AEAEB2]">
-          <span>{compact(max, money.currency)}</span>
-          <span className="h-px flex-1 bg-black/[0.06]" />
-        </div>
-        <div className="flex h-44 items-end gap-1 pt-5 sm:gap-1.5" role="img" aria-label={`Billed ${formatMoney(billed, money.currency)} and collected ${formatMoney(collected, money.currency)} over ${range} days`}>
+        <div className="flex h-52 items-end gap-1 border-b border-black/[0.08] sm:gap-1.5" role="img" aria-label={`Billed ${formatMoney(billed, money.currency)} and collected ${formatMoney(collected, money.currency)} over ${range} days`}>
           {days.map((day) => (
             <div key={day.date} title={`${label(day.date)} · billed ${formatMoney(day.billed, money.currency)} · collected ${formatMoney(day.collected, money.currency)}`} className="flex h-full flex-1 items-end justify-center gap-[3px]">
-              {bar(day.billed, '#0A84FF', '#7CC0FF')}
-              {bar(day.collected, '#30D158', '#8CE6A6')}
+              {bar(day.billed, '#3B82F6', '#93C5FD', '#1D4ED8')}
+              {bar(day.collected, '#10B981', '#6EE7B7', '#047857')}
             </div>
           ))}
         </div>

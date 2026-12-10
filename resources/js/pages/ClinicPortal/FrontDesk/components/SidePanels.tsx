@@ -19,7 +19,7 @@ import type { BookingRow, Desk, DeskBilling, DeskFollowUps, DeskLab, DoctorRow, 
 
 function MoreLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className={cn('inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-[#4F46E5] hover:bg-[#EEF0FF]', FOCUS_RING)}>
+    <Link href={href} className={cn('inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-[#0B7A75] hover:bg-[#E8F5F4]', FOCUS_RING)}>
       {children}
       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
     </Link>
@@ -32,11 +32,11 @@ function PersonLine({ name, href, detail, aside }: { name: string; href?: string
       <Avatar name={name} size="sm" />
       <div className="min-w-0 flex-1">
         {href ? (
-          <Link href={href} className={cn('block rounded text-[14px] font-semibold leading-5 text-[#1E1B4B] hover:text-[#4F46E5] hover:underline', FOCUS_RING)}>
+          <Link href={href} className={cn('block rounded text-[14px] font-semibold leading-5 text-[#07364F] hover:text-[#0B7A75] hover:underline', FOCUS_RING)}>
             {name}
           </Link>
         ) : (
-          <p className="text-[14px] font-semibold leading-5 text-[#1E1B4B]">{name}</p>
+          <p className="text-[14px] font-semibold leading-5 text-[#07364F]">{name}</p>
         )}
         <p className="break-words text-[12.5px] leading-5 text-[#64748B]">{detail}</p>
       </div>
@@ -82,7 +82,7 @@ export function AttentionPanel({ attention, mode, onShowLane }: { attention: Des
             <div key={group.key}>
               <GroupHeading
                 action={
-                  <button type="button" onClick={() => onShowLane(group.lane)} className={cn('rounded px-1.5 text-[12.5px] font-semibold text-[#4F46E5] hover:underline', FOCUS_RING)}>
+                  <button type="button" onClick={() => onShowLane(group.lane)} className={cn('rounded px-1.5 text-[12.5px] font-semibold text-[#0B7A75] hover:underline', FOCUS_RING)}>
                     Show
                   </button>
                 }
@@ -277,7 +277,7 @@ export function FollowUpsFailed({ onRetry }: { onRetry: () => void }) {
     <Panel title="Follow-ups due" icon={CalendarHeart} tone="amber">
       <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#475569]">
         <span>Follow-ups could not be loaded.</span>
-        <button type="button" onClick={onRetry} className={cn('rounded-lg px-2 py-1 text-[13px] font-semibold text-[#4F46E5] hover:bg-[#EEF0FF]', FOCUS_RING)}>
+        <button type="button" onClick={onRetry} className={cn('rounded-lg px-2 py-1 text-[13px] font-semibold text-[#0B7A75] hover:bg-[#E8F5F4]', FOCUS_RING)}>
           Try again
         </button>
       </div>

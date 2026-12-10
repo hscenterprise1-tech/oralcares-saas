@@ -18,7 +18,7 @@ const FACT_STYLES = {
   blue: {
     card: 'border border-cx-line/80 bg-[#F8FAFD] rounded-xl p-3 shadow-none',
     iconBg: 'bg-gradient-to-br from-[#1E78C8] to-[#125898] text-white shadow-sm',
-    label: 'text-[#4F46E5]',
+    label: 'text-[#0B7A75]',
   },
   teal: {
     card: 'border border-cx-line/80 bg-[#F8FAFD] rounded-xl p-3 shadow-none',
@@ -40,9 +40,9 @@ const FACT_STYLES = {
 
 /** Buttons matching Owner Dashboard: solid primary blue, hairline secondary. */
 const PRIMARY =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#4F46E5] px-4 text-[13.5px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] hover:bg-[#4338CA] active:scale-[0.98] transition-all';
+  'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#0B7A75] px-4 text-[13.5px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] hover:bg-[#085F5B] active:scale-[0.98] transition-all';
 const SECONDARY =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#D5DDE7] bg-white px-3.5 text-[13.5px] font-semibold text-[#1E1B4B] hover:border-[#4F46E5]/50 hover:bg-[#F5F8FC] active:scale-[0.98] transition-all';
+  'inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#D5DDE7] bg-white px-3.5 text-[13.5px] font-semibold text-[#07364F] hover:border-[#0B7A75]/50 hover:bg-[#F5F8FC] active:scale-[0.98] transition-all';
 
 /**
  * Patient 360's header, in the clinical-workspace layout: the way back and

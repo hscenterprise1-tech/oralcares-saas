@@ -46,7 +46,7 @@ export function ZoneBar({
                 aria-current={current ? 'page' : undefined}
                 onClick={() => onSelect(zone.key)}
                 className={cn(
-                  'flex h-12 w-full items-center gap-2.5 whitespace-nowrap rounded-[14px] px-3 text-left text-[13.5px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35',
+                  'flex h-12 w-full items-center gap-2.5 whitespace-nowrap rounded-[14px] px-3 text-left text-[13.5px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35',
                   current ? 'bg-white text-cx-nav-ink shadow-cx-card' : 'text-[#5F6B7E] hover:bg-white/80 hover:text-cx-nav-ink',
                 )}
               >
@@ -66,7 +66,7 @@ export function ZoneBar({
         <p className="mt-1.5 flex items-center gap-2 px-2 pb-0.5 text-[12px] text-cx-text-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-cx-violet-bg px-2.5 py-0.5 font-semibold text-cx-violet-ink">
             Case: {selectedCase.title}
-            <button type="button" onClick={onClearCase} aria-label="Clear the selected case" className="rounded-full hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35">
+            <button type="button" onClick={onClearCase} aria-label="Clear the selected case" className="rounded-full hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35">
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </span>

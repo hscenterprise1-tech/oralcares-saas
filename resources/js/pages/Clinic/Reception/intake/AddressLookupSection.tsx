@@ -137,7 +137,7 @@ export function AddressLookupSection({
       'placeholder:text-[#64748B] focus:bg-white focus:outline-none focus:ring-2',
       errors[errorKey as keyof AddressData]
         ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
-        : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:ring-[#4F46E5]/20'
+        : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#0B7A75] focus:ring-[#0B7A75]/20'
     );
 
   return (

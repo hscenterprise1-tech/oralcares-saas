@@ -3,14 +3,14 @@
  * keeps one family everywhere it appears: patients blue, waiting amber,
  * with the doctor / in session violet, completed mint, scheduling cyan,
  * attention coral. Dental takes clinical blue and Physio teal. Structure
- * stays navy (#1E1B4B) and secondary text slate (#64748B). Arbitrary-value
+ * stays navy (#07364F) and secondary text slate (#64748B). Arbitrary-value
  * classes keep the palette out of the shared Tailwind config.
  */
 export type DsTone = 'blue' | 'navy' | 'teal' | 'amber' | 'rose' | 'green' | 'slate' | 'violet' | 'cyan' | 'coral';
 
 export const TONE: Record<DsTone, { soft: string; ink: string; solid: string; wash: string; ring: string }> = {
-  blue: { soft: 'bg-[#E7F0FD]', ink: 'text-[#1D5FB8]', solid: 'bg-[#4F46E5]', wash: 'from-[#EEF4FF]', ring: 'ring-[#4F46E5]/30' },
-  navy: { soft: 'bg-[#E8EEF5]', ink: 'text-[#1E1B4B]', solid: 'bg-[#1E1B4B]', wash: 'from-[#F0F4F9]', ring: 'ring-[#1E1B4B]/25' },
+  blue: { soft: 'bg-[#E7F0FD]', ink: 'text-[#1D5FB8]', solid: 'bg-[#0B7A75]', wash: 'from-[#EEF4FF]', ring: 'ring-[#0B7A75]/30' },
+  navy: { soft: 'bg-[#E8EEF5]', ink: 'text-[#07364F]', solid: 'bg-[#07364F]', wash: 'from-[#F0F4F9]', ring: 'ring-[#07364F]/25' },
   teal: { soft: 'bg-[#E0F4F0]', ink: 'text-[#0F6B5F]', solid: 'bg-[#14917F]', wash: 'from-[#EBF8F5]', ring: 'ring-[#14917F]/30' },
   amber: { soft: 'bg-[#FFF1DC]', ink: 'text-[#A35A06]', solid: 'bg-[#E08A12]', wash: 'from-[#FFF7EB]', ring: 'ring-[#E08A12]/35' },
   rose: { soft: 'bg-[#FDECEC]', ink: 'text-[#B42318]', solid: 'bg-[#B42318]', wash: 'from-[#FEF4F4]', ring: 'ring-[#B42318]/30' },
@@ -44,4 +44,4 @@ export function isDental(key: string): boolean {
   return key === 'dental' || key === 'orthodontics' || key.startsWith('dental');
 }
 
-export const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 focus-visible:ring-offset-white';
+export const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75] focus-visible:ring-offset-2 focus-visible:ring-offset-white';

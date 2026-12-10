@@ -65,7 +65,7 @@ function Bar({ steps, current }: { steps: string[]; current: number }) {
     <ol className="mt-3 flex gap-1" aria-label="Progress">
       {steps.map((s, i) => (
         <li key={s} className="flex-1" title={ENDO_LABEL[s] ?? humanize(s)}>
-          <div className={cn('h-1.5 rounded-full', i <= current ? 'bg-[#4F46E5]' : 'bg-cx-line')} />
+          <div className={cn('h-1.5 rounded-full', i <= current ? 'bg-[#0B7A75]' : 'bg-cx-line')} />
           <p className={cn('mt-1 hidden text-[10.5px] sm:block', i === current ? 'font-semibold text-cx-nav-ink' : 'text-cx-text-3')}>{ENDO_LABEL[s] ?? humanize(s)}</p>
         </li>
       ))}
@@ -76,7 +76,7 @@ function Bar({ steps, current }: { steps: string[]; current: number }) {
 /** Root canal, implants and braces as the patient's record (read here; they are written in a visit). */
 export function SpecialtyPanels({ endodontic, implants, orthodontic, visitUrl }: { endodontic?: EndoRecord[]; implants?: ImplantRecordRow[]; orthodontic?: OrthoCaseRow | null; visitUrl: string | null }) {
   const hint = visitUrl ? undefined : 'Written in a dental visit.';
-  const open = visitUrl ? <Link href={visitUrl} className="text-[13px] font-semibold text-[#4F46E5] hover:underline">Record in today's visit</Link> : undefined;
+  const open = visitUrl ? <Link href={visitUrl} className="text-[13px] font-semibold text-[#0B7A75] hover:underline">Record in today's visit</Link> : undefined;
 
   return (
     <>

@@ -701,7 +701,7 @@ export function FeeSummary({ config, doctor, module, noun, needsDoctor }: { conf
   return (
     // A soft highlight: amber when it is charged at check-in, blue when it is billed after the visit.
     <div className={cn('inline-flex min-w-0 items-center gap-2.5 rounded-xl py-1 pl-1 pr-3 ring-1 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200', atCheckIn ? 'bg-[#FFF8EB] ring-[#F5DFB3]' : 'bg-[#F3F8FD] ring-[#D7E6F5]')}>
-      <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg', atCheckIn ? 'bg-[#FFEBC2] text-[#92400E]' : 'bg-[#E3EEFA] text-[#4F46E5]')} aria-hidden="true">
+      <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg', atCheckIn ? 'bg-[#FFEBC2] text-[#92400E]' : 'bg-[#E3EEFA] text-[#0B7A75]')} aria-hidden="true">
         <IndianRupee className="h-4 w-4" />
       </span>
       <div className="min-w-0 leading-tight">

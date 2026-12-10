@@ -54,7 +54,7 @@ export function PriorityDialog({ row, action, onClose }: { row: QueueRow; action
               className={cn(
                 'flex min-h-11 items-center justify-between rounded-xl border px-3.5 text-left text-[14px] font-semibold',
                 FOCUS_RING,
-                choice === option.value ? 'border-[#4F46E5] bg-[#EEF0FF] text-cx-text' : 'border-cx-line text-[#64748B] hover:border-cx-line-strong',
+                choice === option.value ? 'border-[#0B7A75] bg-[#E8F5F4] text-cx-text' : 'border-cx-line text-[#64748B] hover:border-cx-line-strong',
               )}
             >
               {option.label}
@@ -108,7 +108,7 @@ export function DoctorDialog({ row, doctors, action, onClose }: { row: QueueRow;
               role="radio"
               aria-checked={choice === doctor.id}
               onClick={() => setChoice(doctor.id)}
-              className={cn('flex w-full min-w-0 items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left', FOCUS_RING, choice === doctor.id ? 'border-[#4F46E5] bg-[#EEF0FF]' : 'border-cx-line hover:border-cx-line-strong')}
+              className={cn('flex w-full min-w-0 items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left', FOCUS_RING, choice === doctor.id ? 'border-[#0B7A75] bg-[#E8F5F4]' : 'border-cx-line hover:border-cx-line-strong')}
             >
               <Avatar name={doctor.name} size="sm" />
               <span className="min-w-0 flex-1">

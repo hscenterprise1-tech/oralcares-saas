@@ -25,7 +25,7 @@ const TONE_STYLES: Record<
 > = {
   blue: {
     iconBg: 'bg-gradient-to-br from-[#1E78C8] to-[#125898] text-white',
-    badgeStyle: 'bg-[#E7F0FD] text-[#4F46E5] border-[#BFDBFE]',
+    badgeStyle: 'bg-[#E7F0FD] text-[#0B7A75] border-[#BFDBFE]',
   },
   teal: {
     iconBg: 'bg-gradient-to-br from-[#179B9B] to-[#0E6C79] text-white',
@@ -83,7 +83,7 @@ export function SectionCard({
             <div className="flex items-center gap-2">
               <h2
                 id={`${sectionId}-heading`}
-                className="text-[16px] font-semibold leading-6 text-[#1E1B4B]"
+                className="text-[16px] font-semibold leading-6 text-[#07364F]"
               >
                 {title}
               </h2>

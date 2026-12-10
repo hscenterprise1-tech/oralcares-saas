@@ -28,7 +28,7 @@ export function PageHeader({
       <section
         aria-label={typeof title === 'string' ? title : 'Page header'}
         className={cn(
-          'mb-5 rounded-3xl border border-[#E2E4F6] bg-gradient-to-br from-[#EEF0FF] via-[#F5F1FF] to-[#E6F6F2] px-4 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-28px_rgba(23,59,96,0.45)] sm:px-6',
+          'mb-5 rounded-3xl border border-[#E2E4F6] bg-gradient-to-br from-[#E8F5F4] via-[#F5F1FF] to-[#E6F6F2] px-4 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-28px_rgba(23,59,96,0.45)] sm:px-6',
           className,
         )}
       >
@@ -41,7 +41,7 @@ export function PageHeader({
             )}
             <div className="min-w-0">
               {eyebrow && <div className="mb-1">{eyebrow}</div>}
-              <h1 className="text-[22px] font-bold leading-8 tracking-tight text-[#1E1B4B] sm:text-[24px]">
+              <h1 className="text-[22px] font-bold leading-8 tracking-tight text-[#07364F] sm:text-[24px]">
                 {title}
               </h1>
               {description && <p className="text-[14px] leading-[22px] text-[#475569]">{description}</p>}
@@ -62,7 +62,7 @@ export function PageHeader({
     >
       <div className="flex min-w-0 items-center gap-3.5">
         {Icon && (
-          <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#2E62D8] to-[#6236B4] text-white shadow-[0_14px_26px_-12px_rgba(67,79,200,0.7)]">
+          <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#0B5C73] to-[#0F8A83] text-white shadow-[0_14px_26px_-12px_rgba(67,79,200,0.7)]">
             <Icon className="h-5 w-5" strokeWidth={1.9} />
           </span>
         )}
@@ -73,7 +73,7 @@ export function PageHeader({
         </div>
       </div>
       {actions && <div className="relative flex shrink-0 flex-wrap items-center gap-2.5">{actions}</div>}
-      <span aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full border-[20px] border-[#2E62D8]/[0.06]" />
+      <span aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full border-[20px] border-[#0B5C73]/[0.06]" />
     </header>
   );
 }

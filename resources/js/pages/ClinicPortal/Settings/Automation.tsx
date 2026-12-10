@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { ArrowRight, BellRing, CalendarX2, MessageCircle, RotateCcw, Save, Smile } from 'lucide-react';
+import { ArrowRight, BellRing, CalendarX2, MessageCircle, Moon, RotateCcw, Save, Smile } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Switch } from '@/clinic/ui/controls';
@@ -8,7 +8,7 @@ import { BTN_PRIMARY, FOCUS, IconTile, type Tone } from '../Patients/components/
 import { SettingsTabs, type SettingsLinks } from './SettingsTabs';
 
 type Props = {
-  patient: { auto_no_show: boolean; no_show_after_minutes: number; recall_months: number; recall_choices: number[]; staff_alerts: boolean; morning_digest: boolean; auto_assign_doctor: boolean };
+  patient: { auto_no_show: boolean; no_show_after_minutes: number; recall_months: number; recall_choices: number[]; staff_alerts: boolean; morning_digest: boolean; day_summary: boolean; stock_alerts: boolean; auto_assign_doctor: boolean };
   whatsapp: {
     enabled: boolean;
     require_opt_in: boolean;
@@ -55,6 +55,8 @@ function AutomationPage({ patient, whatsapp, links, settings_links }: Props) {
       recall_months: patient.recall_months,
       staff_alerts: patient.staff_alerts,
       morning_digest: patient.morning_digest,
+      day_summary: patient.day_summary,
+      stock_alerts: patient.stock_alerts,
       auto_assign_doctor: patient.auto_assign_doctor,
     }),
     [patient],
@@ -125,7 +127,7 @@ function AutomationPage({ patient, whatsapp, links, settings_links }: Props) {
                 role="radio"
                 aria-checked={form.recall_months === months}
                 onClick={() => setForm((current) => ({ ...current, recall_months: months }))}
-                className={cn('h-10 rounded-full border px-4 text-[13px] font-semibold transition-colors', FOCUS, form.recall_months === months ? 'border-transparent bg-[#4F46E5] text-white' : 'border-[#E2E4F6] bg-white text-cx-text-2 hover:border-[#B9C6D8]')}
+                className={cn('h-10 rounded-full border px-4 text-[13px] font-semibold transition-colors', FOCUS, form.recall_months === months ? 'border-transparent bg-[#0B7A75] text-white' : 'border-[#E2E4F6] bg-white text-cx-text-2 hover:border-[#B9C6D8]')}
               >
                 {months === 0 ? 'Off' : `${months} months`}
               </button>
@@ -140,6 +142,15 @@ function AutomationPage({ patient, whatsapp, links, settings_links }: Props) {
             <Switch checked={form.staff_alerts} onCheckedChange={(on) => setForm((current) => ({ ...current, staff_alerts: on }))} label="Evening reminders of open work" />
             <Switch checked={form.morning_digest} onCheckedChange={(on) => setForm((current) => ({ ...current, morning_digest: on }))} label="Morning summary — each doctor's day, and bookings, money owed and cases to close for the owner" />
             <Switch checked={form.auto_assign_doctor} onCheckedChange={(on) => setForm((current) => ({ ...current, auto_assign_doctor: on }))} label="Assign a patient with no doctor to the doctor of their first consultation — after that, only that doctor can write in their record" />
+          </div>
+        </Panel>
+      </div>
+
+      <div className="mt-5">
+        <Panel icon={Moon} tone="amber" title="Your evening update" caption="Sent to the owner at 9 pm, in the bell at the top of the portal.">
+          <div className="space-y-3">
+            <Switch checked={form.day_summary} onCheckedChange={(on) => setForm((current) => ({ ...current, day_summary: on }))} label="Today's money — collected, spent, what is left, patients seen and tomorrow's bookings" />
+            <Switch checked={form.stock_alerts} onCheckedChange={(on) => setForm((current) => ({ ...current, stock_alerts: on }))} label="Stock alerts — items finished, running low, expired or expiring soon (once a week unless something changes)" />
           </div>
         </Panel>
       </div>

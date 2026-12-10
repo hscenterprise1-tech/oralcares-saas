@@ -121,7 +121,7 @@ function StaffPage({ employees, counts, staffTypes, links }: Props) {
         <ul className={cn(SURFACE, 'divide-y divide-cx-line/60')}>
           {shown.map((row) => (
             <li key={row.id}>
-              <Link href={href(row.id)} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 hover:bg-cx-slate-bg/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F46E5]/35">
+              <Link href={href(row.id)} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 hover:bg-cx-slate-bg/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0B7A75]/35">
                 {row.photo_url ? (
                   <img src={row.photo_url} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
                 ) : (

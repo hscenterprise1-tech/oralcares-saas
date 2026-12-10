@@ -822,7 +822,7 @@ export function ReceptionIntakeDialog({
           type="button"
           disabled={submitting || !visit.doctor_id}
           onClick={() => handleSubmit()}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-2.5 text-[13.5px] font-semibold text-white shadow-xs hover:bg-[#4338CA] transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#0B7A75] px-5 py-2.5 text-[13.5px] font-semibold text-white shadow-xs hover:bg-[#085F5B] transition-colors disabled:opacity-50"
         >
           {submitting ? (
             <span className="flex items-center gap-1.5">
@@ -871,7 +871,7 @@ export function ReceptionIntakeDialog({
           type="button"
           disabled={submitting || !visit.doctor_id || multiSpecialtyChoiceNeeded}
           onClick={() => handleSubmit()}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-2.5 text-[13.5px] font-semibold text-white shadow-xs hover:bg-[#4338CA] transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#0B7A75] px-5 py-2.5 text-[13.5px] font-semibold text-white shadow-xs hover:bg-[#085F5B] transition-colors disabled:opacity-50"
         >
           {submitting ? (
             <>
@@ -916,7 +916,7 @@ export function ReceptionIntakeDialog({
           type="button"
           disabled={submitting}
           onClick={handleProceedToBilling}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] px-5 py-2.5 text-[13.5px] font-semibold text-white shadow-xs hover:bg-[#4338CA] transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B7A75] px-5 py-2.5 text-[13.5px] font-semibold text-white shadow-xs hover:bg-[#085F5B] transition-colors"
         >
           <span>{physioVisit ? 'Next: therapist & check-in' : 'Proceed to Billing & Check-in'}</span>
           <ArrowRight className="h-4 w-4" />
@@ -1166,7 +1166,7 @@ export function ReceptionIntakeDialog({
                         'h-10 w-full rounded-xl border bg-white px-3 text-[13px] font-semibold text-cx-nav-ink transition-colors focus:bg-white focus:outline-none focus:ring-2',
                         visitErrors.doctor_id
                           ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
-                          : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:ring-[#4F46E5]/20'
+                          : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#0B7A75] focus:ring-[#0B7A75]/20'
                       )}
                     >
                       <option value="" disabled>
@@ -1269,7 +1269,7 @@ export function ReceptionIntakeDialog({
                             'h-[50px] w-full rounded-xl border bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] focus:bg-white focus:outline-none focus:ring-2',
                             patientErrors.first_name
                               ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
-                              : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:ring-[#4F46E5]/20'
+                              : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#0B7A75] focus:ring-[#0B7A75]/20'
                           )}
                         />
                         {patientErrors.first_name && (
@@ -1291,7 +1291,7 @@ export function ReceptionIntakeDialog({
                           onChange={(e) =>
                             setFormData((prev) => ({ ...prev, middle_name: e.target.value }))
                           }
-                          className="h-[50px] w-full rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
+                          className="h-[50px] w-full rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#0B7A75] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B7A75]/20"
                         />
                       </div>
 
@@ -1312,7 +1312,7 @@ export function ReceptionIntakeDialog({
                             'h-[50px] w-full rounded-xl border bg-white px-3.5 text-[13.5px] text-cx-nav-ink placeholder:text-[#64748B] focus:bg-white focus:outline-none focus:ring-2',
                             patientErrors.last_name
                               ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
-                              : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#4F46E5] focus:ring-[#4F46E5]/20'
+                              : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus:border-[#0B7A75] focus:ring-[#0B7A75]/20'
                           )}
                         />
                         {patientErrors.last_name && (
@@ -1335,10 +1335,10 @@ export function ReceptionIntakeDialog({
                             'flex h-[50px] w-full items-center rounded-xl border bg-white px-3.5 transition-colors focus-within:bg-white focus-within:ring-2',
                             patientErrors.phone
                               ? 'border-rose-400 focus-within:border-rose-500 focus-within:ring-rose-500/15'
-                              : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus-within:border-[#4F46E5] focus-within:ring-[#4F46E5]/20'
+                              : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus-within:border-[#0B7A75] focus-within:ring-[#0B7A75]/20'
                           )}
                         >
-                          <span className="shrink-0 text-[13.5px] font-semibold text-[#1E1B4B] select-none mr-2.5 leading-none">
+                          <span className="shrink-0 text-[13.5px] font-semibold text-[#07364F] select-none mr-2.5 leading-none">
                             +91
                           </span>
                           <input
@@ -1352,7 +1352,7 @@ export function ReceptionIntakeDialog({
                               const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
                               setFormData((prev) => ({ ...prev, phone: digits }));
                             }}
-                            className="h-full w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13.5px] font-semibold text-[#1E1B4B] placeholder:text-[#64748B] focus:outline-none focus:ring-0 leading-none"
+                            className="h-full w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13.5px] font-semibold text-[#07364F] placeholder:text-[#64748B] focus:outline-none focus:ring-0 leading-none"
                           />
                         </div>
                         {patientErrors.phone && (
@@ -1376,7 +1376,7 @@ export function ReceptionIntakeDialog({
                               disabled={submitting}
                               onClick={() => setFormData((prev) => ({ ...prev, gender: g }))}
                               className={cn(
-                                'flex h-full w-full items-center justify-center rounded-full text-[13px] font-semibold capitalize motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30',
+                                'flex h-full w-full items-center justify-center rounded-full text-[13px] font-semibold capitalize motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/30',
                                 formData.gender === g
                                   ? 'bg-cx-teal-bg text-cx-teal-ink'
                                   : 'text-cx-text-2 hover:text-cx-nav-ink'
@@ -1424,10 +1424,10 @@ export function ReceptionIntakeDialog({
                                 }
                               }}
                               className={cn(
-                                'h-[50px] w-full rounded-xl border bg-white px-3.5 text-[13.5px] font-semibold text-[#1E1B4B] transition-colors hover:border-[#B9C6D8] focus:bg-white focus:outline-none focus:ring-2',
+                                'h-[50px] w-full rounded-xl border bg-white px-3.5 text-[13.5px] font-semibold text-[#07364F] transition-colors hover:border-[#B9C6D8] focus:bg-white focus:outline-none focus:ring-2',
                                 patientErrors.date_of_birth
                                   ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
-                                  : 'border-[#E2E4F6] focus:border-[#4F46E5] focus:ring-[#4F46E5]/20'
+                                  : 'border-[#E2E4F6] focus:border-[#0B7A75] focus:ring-[#0B7A75]/20'
                               )}
                             />
                             {patientErrors.date_of_birth && (
@@ -1470,7 +1470,7 @@ export function ReceptionIntakeDialog({
                                 'flex h-[50px] w-full items-center rounded-xl border bg-white px-3.5 transition-colors focus-within:bg-white focus-within:ring-2',
                                 patientErrors.age
                                   ? 'border-rose-400 focus-within:border-rose-500 focus-within:ring-rose-500/15'
-                                  : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus-within:border-[#4F46E5] focus-within:ring-[#4F46E5]/20'
+                                  : 'border-[#E2E4F6] hover:border-[#B9C6D8] focus-within:border-[#0B7A75] focus-within:ring-[#0B7A75]/20'
                               )}
                             >
                                 <input
@@ -1491,7 +1491,7 @@ export function ReceptionIntakeDialog({
                                       });
                                     }
                                   }}
-                                  className="h-full w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13.5px] font-semibold text-[#1E1B4B] placeholder:text-[#64748B] focus:outline-none focus:ring-0 leading-none"
+                                  className="h-full w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13.5px] font-semibold text-[#07364F] placeholder:text-[#64748B] focus:outline-none focus:ring-0 leading-none"
                                 />
                                 <span className="shrink-0 text-[12px] font-medium text-slate-400 select-none ml-1.5 leading-none">
                                   Yrs
@@ -1515,7 +1515,7 @@ export function ReceptionIntakeDialog({
                                       const val = e.target.value.replace(/\D/g, '').slice(0, 2);
                                       setFormData((prev) => ({ ...prev, age_months: val }));
                                     }}
-                                    className="w-12 h-6 rounded border border-[#E2E4F6] bg-white px-1 text-[11px] font-semibold text-[#1E1B4B] text-center"
+                                    className="w-12 h-6 rounded border border-[#E2E4F6] bg-white px-1 text-[11px] font-semibold text-[#07364F] text-center"
                                   />
                                 </div>
                               )}
@@ -1529,7 +1529,7 @@ export function ReceptionIntakeDialog({
                                 tabIndex={-1}
                                 placeholder=""
                                 value={calculatedAge !== null ? String(calculatedAge.years) : ''}
-                                className="h-full w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13.5px] font-semibold text-[#1E1B4B] placeholder:text-[#64748B] focus:outline-none focus:ring-0 leading-none cursor-default"
+                                className="h-full w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13.5px] font-semibold text-[#07364F] placeholder:text-[#64748B] focus:outline-none focus:ring-0 leading-none cursor-default"
                               />
                               {calculatedAge !== null && (
                                 <span className="shrink-0 text-[12px] font-semibold text-slate-400 select-none ml-1 leading-none">
@@ -1555,7 +1555,7 @@ export function ReceptionIntakeDialog({
                         onChange={(e) =>
                           setFormData((prev) => ({ ...prev, email: e.target.value }))
                         }
-                        className="h-[50px] w-full rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-[#1E1B4B] hover:border-[#B9C6D8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
+                        className="h-[50px] w-full rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-[#07364F] hover:border-[#B9C6D8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B7A75]/20"
                       />
                     </div>
 
@@ -1630,7 +1630,7 @@ export function ReceptionIntakeDialog({
                                   confirmed: e.target.checked,
                                 }))
                               }
-                              className="rounded border-amber-300 text-blue-600 focus:ring-[#4F46E5] h-3.5 w-3.5"
+                              className="rounded border-amber-300 text-blue-600 focus:ring-[#0B7A75] h-3.5 w-3.5"
                             />
                             <span>Confirm this is a different individual (Audited Override)</span>
                           </label>

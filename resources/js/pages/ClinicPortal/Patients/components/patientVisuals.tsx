@@ -87,7 +87,7 @@ export function ContactMobile({ name, phone }: { name: string; phone: string }) 
       <a
         href={`tel:${phone}`}
         aria-label={`Call ${name}`}
-        className="relative z-10 -my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#EAF1FD] text-[#1F52C4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-cyan [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+        className="relative z-10 -my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E3F3F1] text-[#0A6C75] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-cyan [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
       >
         <Phone className="h-3.5 w-3.5" aria-hidden="true" />
       </a>

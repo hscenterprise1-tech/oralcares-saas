@@ -9,7 +9,7 @@ const TAB = cn(
   'hover:bg-cx-nav-hover hover:text-cx-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-cyan',
   '[@media(pointer:coarse)]:min-h-11',
 );
-const ACTIVE = 'bg-[#1E1B4B] text-white shadow-[0_8px_18px_-8px_rgba(23,59,96,0.6)] hover:bg-[#1E1B4B] hover:text-white';
+const ACTIVE = 'bg-[#07364F] text-white shadow-[0_8px_18px_-8px_rgba(23,59,96,0.6)] hover:bg-[#07364F] hover:text-white';
 
 function Count({ value }: { value?: number | null }) {
   if (value === undefined || value === null) {
@@ -40,7 +40,7 @@ export function Tabs({
     <TabsPrimitive.Root value={value} onValueChange={onValueChange} className={className}>
       <TabsPrimitive.List aria-label={label} className={LIST}>
         {tabs.map((tab) => (
-          <TabsPrimitive.Trigger key={tab.value} value={tab.value} className={cn(TAB, 'data-[state=active]:bg-[#1E1B4B] data-[state=active]:text-white data-[state=active]:shadow-[0_8px_18px_-8px_rgba(23,59,96,0.6)]')}>
+          <TabsPrimitive.Trigger key={tab.value} value={tab.value} className={cn(TAB, 'data-[state=active]:bg-[#07364F] data-[state=active]:text-white data-[state=active]:shadow-[0_8px_18px_-8px_rgba(23,59,96,0.6)]')}>
             {tab.label}
             <Count value={tab.count} />
           </TabsPrimitive.Trigger>

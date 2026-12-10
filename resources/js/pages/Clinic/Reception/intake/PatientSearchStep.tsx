@@ -191,7 +191,7 @@ export function PatientSearchStep({
                 isActive ? 'border-[#14917F]/60 bg-[#F0FAF8] shadow-[0_6px_16px_-12px_rgba(15,107,95,0.7)]' : 'border-[#E6EBF2] bg-white hover:border-[#C9D6E4]',
               )}
             >
-              <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[12.5px] font-bold', isActive ? 'bg-[#14917F] text-white' : 'bg-[#EEF3FA] text-[#4F46E5]')} aria-hidden="true">
+              <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[12.5px] font-bold', isActive ? 'bg-[#14917F] text-white' : 'bg-[#EEF3FA] text-[#0B7A75]')} aria-hidden="true">
                 {initials}
               </span>
               <div className="min-w-0 flex-1">

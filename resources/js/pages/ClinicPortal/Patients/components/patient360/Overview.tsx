@@ -230,7 +230,7 @@ function WhiteCard({ title, icon: Icon, tone, aside, footer, children }: { title
       className="flex h-full min-w-0 flex-col rounded-2xl border border-cx-line/80 bg-white p-5 shadow-cx-card"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 id={id} className="flex min-w-0 items-center gap-2.5 text-[16px] font-semibold leading-6 text-[#1E1B4B]">
+        <h2 id={id} className="flex min-w-0 items-center gap-2.5 text-[16px] font-semibold leading-6 text-[#07364F]">
           <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-[10px] shadow-sm', styles.iconBg)} aria-hidden="true">
             <Icon className="h-4 w-4" strokeWidth={1.75} />
           </span>

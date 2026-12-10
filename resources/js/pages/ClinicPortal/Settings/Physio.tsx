@@ -39,7 +39,7 @@ const CARD = 'rounded-2xl border border-cx-line/80 bg-white p-5 shadow-cx-card s
 const TONES: [string, string][] = [
   ['#F1EDFD', '#6B48DE'],
   ['#FDF3E7', '#E9821A'],
-  ['#EAF1FD', '#2B6FD8'],
+  ['#E3F3F1', '#2B6FD8'],
   ['#E6F6F3', '#0E9F87'],
   ['#FDECEC', '#E5484D'],
 ];
@@ -223,7 +223,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
                           );
                         })}
                       </ul>
-                      <button type="button" onClick={() => setProblem(index, (x) => ({ ...x, types: [...x.types, { key: '', label: '', treatments: [], price: null }] }))} className={cn('mt-2 inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-3.5 text-[12.5px] font-semibold text-[#4F46E5]', FOCUS)}>
+                      <button type="button" onClick={() => setProblem(index, (x) => ({ ...x, types: [...x.types, { key: '', label: '', treatments: [], price: null }] }))} className={cn('mt-2 inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-3.5 text-[12.5px] font-semibold text-[#0B7A75]', FOCUS)}>
                         <Plus className="h-4 w-4" aria-hidden="true" /> Add a session type
                       </button>
                     </div>
@@ -330,7 +330,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
             setData((d) => ({ ...d, problems: [...d.problems, { key: '', label: '', sided: true, active: true, types: [{ key: 'full_treatment', label: 'Full treatment', treatments: [], price: null }], packages: [], diagnoses: [], exercises: [] }] }));
             setOpen(data.problems.length);
           }}
-          className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#4F46E5]', FOCUS)}
+          className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#0B7A75]', FOCUS)}
         >
           <Plus className="h-4 w-4" aria-hidden="true" /> Add a problem
         </button>
@@ -358,7 +358,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => setData((d) => ({ ...d, addons: [...d.addons, { key: '', label: '', minutes: 15, price: 0, active: true }] }))} className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#4F46E5]', FOCUS)}>
+          <button type="button" onClick={() => setData((d) => ({ ...d, addons: [...d.addons, { key: '', label: '', minutes: 15, price: 0, active: true }] }))} className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#0B7A75]', FOCUS)}>
             <Plus className="h-4 w-4" aria-hidden="true" /> Add an add-on
           </button>
         </section>
@@ -385,7 +385,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => setData((d) => ({ ...d, treatments: [...d.treatments, { key: '', label: '', minutes: 15, price: 0, active: true }] }))} className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#4F46E5]', FOCUS)}>
+          <button type="button" onClick={() => setData((d) => ({ ...d, treatments: [...d.treatments, { key: '', label: '', minutes: 15, price: 0, active: true }] }))} className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#0B7A75]', FOCUS)}>
             <Plus className="h-4 w-4" aria-hidden="true" /> Add a treatment
           </button>
         </section>
@@ -428,7 +428,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
                   </label>
                   <div className="col-span-12 flex items-center justify-end gap-1 sm:col-span-3">
                     <Switch checked={e.active} onCheckedChange={(on) => setExercise(e.key, { active: on })} label="" />
-                    <button type="button" aria-expanded={expanded} onClick={() => setOpenExercise(expanded ? null : e.key)} className={cn('h-9 rounded-full px-3 text-[12.5px] font-semibold text-[#4F46E5] hover:bg-white', FOCUS)}>{expanded ? 'Less' : 'More'}</button>
+                    <button type="button" aria-expanded={expanded} onClick={() => setOpenExercise(expanded ? null : e.key)} className={cn('h-9 rounded-full px-3 text-[12.5px] font-semibold text-[#0B7A75] hover:bg-white', FOCUS)}>{expanded ? 'Less' : 'More'}</button>
                     <button type="button" aria-label={`Remove ${e.label || 'exercise'}`} onClick={() => setData((d) => ({ ...d, exercises: d.exercises.filter((x) => x.key !== e.key), problems: d.problems.map((p) => ({ ...p, exercises: p.exercises.filter((k) => k !== e.key) })) }))} className={cn('grid h-9 w-9 place-items-center rounded-xl text-cx-text-2 hover:bg-cx-rose-bg hover:text-cx-rose-ink', FOCUS)}>
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -462,7 +462,7 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
             setData((d) => ({ ...d, exercises: [{ key, label: '', category: exerciseArea, description: null, instructions: null, precautions: null, level: null, equipment: null, sets: 3, reps: 10, hold: null, active: true }, ...d.exercises] }));
             setOpenExercise(key);
           }}
-          className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#4F46E5]', FOCUS)}
+          className={cn('mt-3 inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-[#C9D3E1] px-4 text-[13px] font-semibold text-[#0B7A75]', FOCUS)}
         >
           <Plus className="h-4 w-4" aria-hidden="true" /> Add an exercise
         </button>

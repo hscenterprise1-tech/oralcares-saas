@@ -9,10 +9,10 @@ type Size = 'sm' | 'md' | 'lg';
 
 const TONE: Record<Tone, string> = {
   // The approved intake's primary (New Case / Repeat Case): one blue across the portal, never black or navy.
-  primary: 'bg-[#4F46E5] text-white shadow-[0_10px_22px_-10px_rgba(23,105,170,0.7)] hover:bg-[#4338CA]',
+  primary: 'bg-[#0B7A75] text-white shadow-[0_10px_22px_-10px_rgba(23,105,170,0.7)] hover:bg-[#085F5B]',
   secondary:
-    'border border-[#E4E5F3] bg-white text-[#1E1B4B] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_10px_24px_-16px_rgba(16,24,40,0.28)] hover:border-[#4F46E5]/40 hover:bg-[#F5F8FC]',
-  ghost: 'text-[#475569] hover:bg-[#EEF3F8] hover:text-[#1E1B4B]',
+    'border border-[#E4E5F3] bg-white text-[#07364F] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_10px_24px_-16px_rgba(16,24,40,0.28)] hover:border-[#0B7A75]/40 hover:bg-[#F5F8FC]',
+  ghost: 'text-[#475569] hover:bg-[#EEF3F8] hover:text-[#07364F]',
   danger: 'bg-[#B42318] text-white hover:bg-[#9A1E14]',
 };
 
@@ -27,7 +27,7 @@ export function buttonClasses(tone: Tone = 'secondary', size: Size = 'md', class
   return cn(
     'inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold',
     'motion-safe:transition-[background-color,border-color,color,transform] motion-safe:duration-150 motion-safe:active:scale-[0.98]',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 focus-visible:ring-offset-white',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75] focus-visible:ring-offset-2 focus-visible:ring-offset-white',
     'disabled:pointer-events-none disabled:opacity-50',
     '[@media(pointer:coarse)]:min-h-11',
     TONE[tone],

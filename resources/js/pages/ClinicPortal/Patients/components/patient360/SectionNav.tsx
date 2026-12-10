@@ -31,8 +31,8 @@ export function SectionNav({ sections, active, onSelect }: { sections: Patient36
                   'inline-flex h-8 items-center whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition-colors [@media(pointer:coarse)]:h-10',
                   FOCUS_RING,
                   current
-                    ? 'bg-[#E7F0FD] text-[#4F46E5] shadow-xs'
-                    : 'text-[#5F6B7E] hover:text-[#1E1B4B]',
+                    ? 'bg-[#E7F0FD] text-[#0B7A75] shadow-xs'
+                    : 'text-[#5F6B7E] hover:text-[#07364F]',
                 )}
               >
                 {section.label}

@@ -32,13 +32,13 @@ export function AccountMenu({ user, clinic, links }: { user: AuthUser; clinic: C
       <Menu.Root>
         <Menu.Trigger
           aria-label={inOwnerMode ? `Account: ${user.name}, Owner Mode on` : `Account: ${user.name}`}
-          className="group flex items-center gap-3 rounded-full py-1 pl-1 pr-1.5 text-left transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-blue data-[state=open]:bg-white/70 md:pr-3"
+          className="group flex items-center gap-3 rounded-full py-1 pl-1 pr-1.5 text-left transition-colors hover:bg-[#F0F9FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-blue data-[state=open]:bg-[#F0F9FA] md:pr-3"
         >
           {/* The dashboard's greeting wash (blue to mint) with ink initials, rather than a heavy dark disc. */}
           <span
             aria-hidden="true"
             className={cn(
-              'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#EEF0FF] via-[#F3F1FE] to-[#E6F6F2] text-[14px] font-semibold text-cx-nav-ink ring-1 ring-inset ring-[#E2E4F6]',
+              'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E8F5F4] via-[#F3F1FE] to-[#E6F6F2] text-[14px] font-semibold text-cx-nav-ink ring-1 ring-inset ring-[#E2E4F6]',
               inOwnerMode && 'ring-2 ring-cx-nav-teal ring-offset-2 ring-offset-white',
             )}
           >
@@ -48,7 +48,7 @@ export function AccountMenu({ user, clinic, links }: { user: AuthUser; clinic: C
             <span className="block max-w-[150px] truncate text-[13.5px] font-semibold text-cx-nav-ink">{user.name}</span>
             <span className="block max-w-[150px] truncate text-[12px] text-cx-text-3">{roleLabel(clinic)}</span>
           </span>
-          <ChevronDown className="hidden h-4 w-4 text-cx-text-3 transition-transform group-data-[state=open]:rotate-180 xl:block" strokeWidth={1.75} aria-hidden="true" />
+          <ChevronDown className="hidden h-4 w-4 text-cx-text-3 transition-transformgroup-data-[state=open]:rotate-180 xl:block" strokeWidth={1.75} aria-hidden="true" />
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content

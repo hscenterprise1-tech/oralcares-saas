@@ -65,8 +65,8 @@ interface TodayProps {
   links: { self: string; call_next: string | null; calendar: string | null; follow_ups: string | null };
 }
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/35 focus-visible:ring-offset-1';
-const PRIMARY = cn('inline-flex h-10 items-center gap-2 rounded-full bg-[#4F46E5] px-4 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#4338CA] disabled:opacity-60', FOCUS);
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35 focus-visible:ring-offset-1';
+const PRIMARY = cn('inline-flex h-10 items-center gap-2 rounded-full bg-[#0B7A75] px-4 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#085F5B] disabled:opacity-60', FOCUS);
 const QUIET = cn('inline-flex h-10 items-center gap-2 rounded-full border border-[#E2E4F6] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC]', FOCUS);
 
 /** Queue and booking times are the clinic's wall clock with no offset: read the digits as they are. */

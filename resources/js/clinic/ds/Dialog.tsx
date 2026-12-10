@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { DsButton } from './Button';
 import { FOCUS_RING } from './tones';
 
-const OVERLAY = 'fixed inset-0 z-50 bg-[#1E1B4B]/35 backdrop-blur-[2px] motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0';
+const OVERLAY = 'fixed inset-0 z-50 bg-[#07364F]/35 backdrop-blur-[2px] motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0';
 const PANEL = cn(
   'fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-3xl border border-cx-line bg-cx-surface shadow-cx-raised focus:outline-none',
   'motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-[0.97] motion-safe:data-[state=open]:duration-200',

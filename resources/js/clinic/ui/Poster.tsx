@@ -6,7 +6,7 @@ export type PosterTone = 'blue' | 'teal' | 'violet' | 'amber' | 'rose' | 'green'
 
 /** One gradient per kind of figure: blue = scheduling/money, teal = in progress, violet = clinical, amber = waiting/due, rose = urgent, green = done. */
 export const POSTER_COLOURS: Record<PosterTone, { from: string; via: string; to: string; glow: string }> = {
-  blue: { from: '#2E62D8', via: '#434FC8', to: '#6236B4', glow: '#434FC8' },
+  blue: { from: '#0B5C73', via: '#0B6B7A', to: '#0F8A83', glow: '#0B6B7A' },
   teal: { from: '#0F7A76', via: '#1868A8', to: '#3C4EBC', glow: '#1868A8' },
   violet: { from: '#6750DC', via: '#4838C0', to: '#2A58C8', glow: '#4838C0' },
   amber: { from: '#C96A10', via: '#C84A28', to: '#A82E62', glow: '#C84A28' },
@@ -69,7 +69,7 @@ export function Poster({
   const classes = cn('relative isolate flex min-w-0 flex-col overflow-hidden rounded-[24px] p-4 text-left text-white sm:rounded-[28px] sm:p-[18px]', className);
 
   return onClick ? (
-    <button type="button" disabled={disabled} onClick={onClick} aria-pressed={pressed} style={style} className={cn(classes, 'transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1E1B4B]/25 disabled:hover:translate-y-0', pressed && 'ring-4 ring-[#1E1B4B]/25')}>
+    <button type="button" disabled={disabled} onClick={onClick} aria-pressed={pressed} style={style} className={cn(classes, 'transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#07364F]/25 disabled:hover:translate-y-0', pressed && 'ring-4 ring-[#07364F]/25')}>
       {body}
     </button>
   ) : (

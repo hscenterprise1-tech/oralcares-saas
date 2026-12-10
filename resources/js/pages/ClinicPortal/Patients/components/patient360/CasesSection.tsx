@@ -81,7 +81,7 @@ export function ActiveCasesBar({ cases, onOpen }: { cases: ActiveCase[]; onOpen:
             key={item.id}
             type="button"
             onClick={() => onOpen(item.id)}
-            className="flex min-w-[240px] max-w-[340px] shrink-0 items-start gap-3 rounded-2xl bg-white p-3.5 text-left shadow-cx-card ring-1 ring-inset ring-transparent transition hover:ring-[#D9DCF7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/40"
+            className="flex min-w-[240px] max-w-[340px] shrink-0 items-start gap-3 rounded-2xl bg-white p-3.5 text-left shadow-cx-card ring-1 ring-inset ring-transparent transition hover:ring-[#D9DCF7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/40"
           >
             <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-[10px]', MODULE_TONE[item.module] ?? MODULE_TONE.general)} aria-hidden="true">
               <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
@@ -138,7 +138,7 @@ function CaseCard({ row, focused, onStep }: { row: CaseRow; focused: boolean; on
   const Icon = MODULE_ICON[row.module] ?? Stethoscope;
 
   return (
-    <Card as="article" id={`case-${row.id}`} className={cn('p-4', focused && 'ring-2 ring-[#4F46E5]/30')}>
+    <Card as="article" id={`case-${row.id}`} className={cn('p-4', focused && 'ring-2 ring-[#0B7A75]/30')}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-[12px]', MODULE_TONE[row.module] ?? MODULE_TONE.general)} aria-hidden="true">

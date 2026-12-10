@@ -35,6 +35,12 @@ final class BranchReach
         public readonly bool $includesClinicWide,
     ) {}
 
+    /** Every branch and the clinic-wide records, for work no member is signed in for (scheduled summaries). */
+    public static function wholeClinic(): self
+    {
+        return new self(null, true);
+    }
+
     public static function for(ClinicMembership $membership, User $user, ClinicPermission $permission): self
     {
         if ($membership->is_primary_owner) {
