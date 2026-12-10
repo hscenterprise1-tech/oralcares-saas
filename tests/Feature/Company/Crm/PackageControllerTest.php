@@ -1,8 +1,11 @@
 <?php
 
 use App\Models\CompanyPlan;
+use App\Models\CompanyQuotation;
 use App\Models\CompanySubscription;
+use App\Models\Lead;
 use App\Models\Organization;
+use App\Models\Trial;
 use App\Models\User;
 
 use function Pest\Laravel\actingAs;
@@ -95,6 +98,21 @@ it('refuses to delete a package that has active subscriptions', function () {
 
     expect(CompanyPlan::find($plan->id))->not->toBeNull();
 });
+
+it('refuses to delete a package that a sale already points at', function (Closure $use) {
+    $plan = CompanyPlan::factory()->create();
+    $record = $use($plan);
+    $column = $record instanceof Lead ? 'selected_plan_id' : 'company_plan_id';
+
+    delete(route('company.admin.packages.destroy', $plan))->assertSessionHas('error');
+
+    expect(CompanyPlan::find($plan->id))->not->toBeNull()
+        ->and($record->fresh()->{$column})->toBe($plan->id);
+})->with([
+    'a deal' => [fn (CompanyPlan $plan) => Lead::factory()->create(['selected_plan_id' => $plan->id])],
+    'a trial' => [fn (CompanyPlan $plan) => Trial::factory()->create(['company_plan_id' => $plan->id])],
+    'a quotation' => [fn (CompanyPlan $plan) => CompanyQuotation::factory()->create(['company_plan_id' => $plan->id])],
+]);
 
 it('refuses a package that allows more doctors than total logins', function () {
     post(route('company.admin.packages.store'), [

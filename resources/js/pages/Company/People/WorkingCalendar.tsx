@@ -13,6 +13,7 @@ import {
   CrmInput,
   CrmSelect,
   CrmDataState,
+  useCrmConfirm,
 } from '@/pages/Company/design';
 import { PeopleShell } from './components/PeopleShell';
 
@@ -64,6 +65,7 @@ export default function WorkingCalendar({ year, years, pattern, configured, holi
   );
 
   const [dirty, setDirty] = React.useState(false);
+  const { confirm, dialog } = useCrmConfirm();
   const [holidayForm, setHolidayForm] = React.useState({ open: false, date: '', name: '', description: '', optional: '0' });
 
   const toggle = (day: number) => {
@@ -266,7 +268,13 @@ export default function WorkingCalendar({ year, years, pattern, configured, holi
                   size="sm"
                   icon={Trash2}
                   onClick={() =>
-                    router.delete(`/company/people/working-calendar/holidays/${holiday.id}`, { preserveScroll: true })
+                    confirm({
+                      title: 'Remove this holiday?',
+                      description: `${holiday.name} becomes a normal working day again.`,
+                      confirmLabel: 'Remove',
+                      destructive: true,
+                      onConfirm: () => router.delete(`/company/people/working-calendar/holidays/${holiday.id}`, { preserveScroll: true }),
+                    })
                   }
                 >
                   Remove
@@ -331,6 +339,7 @@ export default function WorkingCalendar({ year, years, pattern, configured, holi
           </CrmFormField>
         </form>
       </CrmModal>
+      {dialog}
     </PeopleShell>
   );
 }

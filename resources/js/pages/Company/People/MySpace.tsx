@@ -13,6 +13,7 @@ import {
   CrmTextarea,
   humanize,
   inr,
+  useCrmConfirm,
 } from '@/pages/Company/design';
 import { PeopleShell } from './components/PeopleShell';
 import { ChecklistCard, DocumentsCard, FieldError, type ChecklistRow, type StaffDocumentRow } from './components/RecordSections';
@@ -102,7 +103,16 @@ export default function MySpace({ person, hasRecord, today, leave, leaveRequests
     });
   };
 
-  const cancelLeave = (id: number) => router.post(`/company/people/leave/${id}/cancel`, {}, { preserveScroll: true });
+  const { confirm, dialog } = useCrmConfirm();
+
+  const cancelLeave = (row: Props['leaveRequests'][number]) =>
+    confirm({
+      title: 'Cancel this leave?',
+      description: `${row.type}, ${employeeDate(row.start_date)}. To take it later you will have to ask again.`,
+      confirmLabel: 'Cancel leave',
+      destructive: true,
+      onConfirm: () => router.post(`/company/people/leave/${row.id}/cancel`, {}, { preserveScroll: true }),
+    });
 
   const clock = (action: 'in' | 'out') => router.post('/company/people/attendance/clock', { action }, { preserveScroll: true });
 
@@ -192,7 +202,7 @@ export default function MySpace({ person, hasRecord, today, leave, leaveRequests
                     </span>
                     <CrmStatusPill tone={row.status === 'approved' ? 'good' : row.status === 'pending' ? 'warn' : 'neutral'}>{row.status_label}</CrmStatusPill>
                     {row.can_cancel && (
-                      <button type="button" onClick={() => cancelLeave(row.id)} className="text-[12.5px] font-semibold text-[#2F6BE4]">
+                      <button type="button" onClick={() => cancelLeave(row)} className="text-[12.5px] font-semibold text-[#2F6BE4]">
                         Cancel
                       </button>
                     )}
@@ -400,6 +410,7 @@ export default function MySpace({ person, hasRecord, today, leave, leaveRequests
           </CrmFormField>
         </form>
       </CrmModal>
+      {dialog}
     </PeopleShell>
   );
 }

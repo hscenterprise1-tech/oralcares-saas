@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { router } from '@inertiajs/react';
 import { cn } from '@/lib/utils';
 import { xsrfToken } from '@/lib/xsrf';
-import { CrmButton, CrmInput, CrmModal, CrmFormField, CrmTextarea, CrmEmpty, CrmTile } from '@/pages/Company/design';
+import { CrmButton, CrmInput, CrmModal, CrmFormField, CrmTextarea, CrmEmpty, CrmTile, useCrmConfirm } from '@/pages/Company/design';
 import { Pencil, Plus, Search, Trash2, Users, Zap } from 'lucide-react';
 
 export interface QuickReply {
@@ -53,6 +53,7 @@ export function QuickReplies({
   const [editing, setEditing] = useState<QuickReply | null>(null);
   const [draft, setDraft] = useState({ title: '', body: '', shared: false });
   const root = useRef<HTMLDivElement>(null);
+  const { confirm, dialog } = useCrmConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -182,9 +183,14 @@ export function QuickReplies({
     }
   };
 
-  const remove = (reply: QuickReply) => {
-    router.delete(`/company/marketing/canned-replies/${reply.id}`, { preserveScroll: true, preserveState: true, onSuccess: afterChange });
-  };
+  const remove = (reply: QuickReply) =>
+    confirm({
+      title: 'Remove this quick reply?',
+      description: reply.shared ? `“${reply.title}” is removed for the whole team.` : `“${reply.title}” will be deleted.`,
+      confirmLabel: 'Remove',
+      destructive: true,
+      onConfirm: () => router.delete(`/company/marketing/canned-replies/${reply.id}`, { preserveScroll: true, preserveState: true, onSuccess: afterChange }),
+    });
 
   return (
     <div ref={root} className="relative">
@@ -372,6 +378,7 @@ export function QuickReplies({
           )}
         </ul>
       </CrmModal>
+      {dialog}
     </div>
   );
 }

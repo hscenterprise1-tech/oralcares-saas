@@ -16,6 +16,7 @@ import {
   CrmTextarea,
   CrmDataState,
   CrmPagination,
+  useCrmConfirm,
   type CrmStatusTone,
 } from '@/pages/Company/design';
 import { PeopleShell } from './components/PeopleShell';
@@ -132,6 +133,16 @@ export default function LeaveOverview({
 
   const [deciding, setDeciding] = React.useState<LeaveRow | null>(null);
   const [note, setNote] = React.useState('');
+  const { confirm, dialog } = useCrmConfirm();
+
+  const cancel = (row: LeaveRow) =>
+    confirm({
+      title: 'Cancel this leave?',
+      description: `${row.employee_name} · ${range(row.start_date ?? '', row.end_date ?? '')}. It cannot be switched back on; they would have to apply again.`,
+      confirmLabel: 'Cancel leave',
+      destructive: true,
+      onConfirm: () => router.post(`/company/people/leave/${row.id}/cancel`, {}, { preserveScroll: true }),
+    });
 
   const rows = requests.data ?? [];
 
@@ -370,7 +381,7 @@ export default function LeaveOverview({
                 {(row.status === 'pending' || row.status === 'approved') && can.manage && (
                   <CrmButton
                     size="sm"
-                    onClick={() => router.post(`/company/people/leave/${row.id}/cancel`, {}, { preserveScroll: true })}
+                    onClick={() => cancel(row)}
                   >
                     Cancel
                   </CrmButton>
@@ -493,6 +504,7 @@ export default function LeaveOverview({
           <CrmTextarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
         </CrmFormField>
       </CrmModal>
+      {dialog}
     </PeopleShell>
   );
 }

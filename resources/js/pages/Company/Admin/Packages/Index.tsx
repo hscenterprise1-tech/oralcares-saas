@@ -73,7 +73,7 @@ export default function PackagesIndex({ packages = [], features = [], specialtyM
     confirm({
       title: `Remove ${pkg.name}?`,
       description:
-        'Leads, trials and quotations that already reference this plan keep it. New records will no longer be able to select it. This cannot be undone.',
+        'Only a plan that no deal, trial, quotation or contract uses can be removed. Otherwise switch it off instead. This cannot be undone.',
       confirmLabel: 'Remove plan',
       destructive: true,
       onConfirm: () =>

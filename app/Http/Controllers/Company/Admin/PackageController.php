@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\CompanyFeature;
 use App\Models\CompanyPackageAddon;
 use App\Models\CompanyPlan;
+use App\Models\CompanyQuotation;
+use App\Models\Lead;
+use App\Models\SubscriptionOrder;
 use App\Support\Specialty\PlanSpecialty;
 use App\Support\Specialty\PracticeAreas;
 use Illuminate\Http\Request;
@@ -129,6 +132,14 @@ class PackageController extends Controller
 
         if ($package->subscriptions()->exists()) {
             return back()->with('error', 'Cannot delete a package with active subscriptions. Deactivate it instead.');
+        }
+
+        /* The database would blank the plan on every sale that points at it. */
+        if ($package->trials()->withoutGlobalScopes()->exists()
+            || CompanyQuotation::query()->withoutGlobalScopes()->where('company_plan_id', $package->id)->exists()
+            || SubscriptionOrder::query()->withoutGlobalScopes()->where('company_plan_id', $package->id)->exists()
+            || Lead::query()->where('selected_plan_id', $package->id)->exists()) {
+            return back()->with('error', 'Deals, trials or quotations already use this package. Switch it off instead, so they keep it.');
         }
 
         $package->delete();
