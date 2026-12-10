@@ -511,3 +511,20 @@ it('writes no history for a list that was empty and still is', function () {
 
     expect($activity)->toBeNull();
 });
+
+it('keeps what a popup does not show about a site, and still clears what it sends empty', function () {
+    $this->actingAs($this->user)->post(route('company.crm.leads.store'), everyField());
+    $lead = Lead::sole();
+    $lead->branches()->update(['address' => '12 College Road', 'email' => 'desk@sunrise.test', 'bed_count' => 12]);
+    $site = $lead->branches()->orderBy('position')->first();
+
+    $this->actingAs($this->user)->put(route('company.crm.leads.update', $lead), [
+        'branches' => [['id' => $site->id, 'name' => $site->name, 'bed_count' => null]],
+    ])->assertSessionHasNoErrors();
+
+    $saved = $lead->branches()->sole();
+
+    expect($saved->address)->toBe('12 College Road')
+        ->and($saved->email)->toBe('desk@sunrise.test')
+        ->and($saved->bed_count)->toBeNull();
+});

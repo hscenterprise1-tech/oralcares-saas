@@ -2546,11 +2546,18 @@ class LeadWorkspaceService
             return;
         }
 
+        $saved = $lead->branches()->get()->keyBy('id');
+
         // `delete()`, not `forceDelete()` — LeadBranch is no longer soft-deleted.
         $lead->branches()->delete();
 
+        /*
+         * Every site is written afresh, so what a form did not send is carried
+         * over from the site it names. A field sent empty is still cleared.
+         */
         $rows = collect($branches)
             ->filter(fn ($branch) => filled($branch['name'] ?? null))
+            ->map(fn (array $branch) => array_merge($saved->get((int) ($branch['id'] ?? 0))?->getAttributes() ?? [], $branch))
             ->values();
 
         if ($rows->isEmpty()) {

@@ -155,6 +155,7 @@ class UpdateLeadRequest extends FormRequest
             'contact.decision_role' => ['nullable', Rule::enum(ContactRole::class)],
 
             'branches' => 'nullable|array|max:50',
+            'branches.*.id' => 'nullable|integer',
             'branches.*.name' => 'required_with:branches|string|max:255',
             'branches.*.is_main' => 'nullable|boolean',
             'branches.*.address' => 'nullable|string|max:255',

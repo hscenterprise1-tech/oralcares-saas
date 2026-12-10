@@ -3100,6 +3100,8 @@ function DiscoveryModal({
     };
 
     const branches = deal.branches.map((branch) => ({
+      /* Naming the site keeps whatever this popup does not show, such as its address. */
+      id: branch.id,
       name: branch.name,
       is_main: branch.is_main,
       area: branch.area,

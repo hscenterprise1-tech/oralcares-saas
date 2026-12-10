@@ -33,14 +33,17 @@ beforeEach(function () {
 });
 
 it('edits a package add-on only for someone who manages packages', function () {
-    $addon = CompanyPackageAddon::factory()->create(['name' => 'Extra seats', 'price' => 100]);
+    $addon = CompanyPackageAddon::factory()->create(['name' => 'Extra seats', 'price' => 100, 'sort_order' => 3]);
     $payload = ['name' => 'Extra seats Plus', 'price' => 250, 'pricing_basis' => 'per_user', 'is_active' => true];
 
     $this->actingAs($this->nobody)->put(route('company.admin.addons.update', $addon), $payload)->assertForbidden();
     expect($addon->fresh()->name)->toBe('Extra seats');
 
     $this->actingAs($this->admin)->put(route('company.admin.addons.update', $addon), $payload)->assertSessionHasNoErrors();
-    expect($addon->fresh()->name)->toBe('Extra seats Plus')->and((float) $addon->fresh()->price)->toBe(250.0);
+    expect($addon->fresh()->name)->toBe('Extra seats Plus')
+        ->and((float) $addon->fresh()->price)->toBe(250.0)
+        /* The popup sends no order, so the saved one stays. */
+        ->and($addon->fresh()->sort_order)->toBe(3);
 });
 
 it('rejects an add-on price that is negative', function () {

@@ -232,3 +232,29 @@ it('refuses access to a task with no resolvable tenant, even with the right perm
         ])
         ->assertForbidden();
 });
+
+/* ── Editing ──────────────────────────────────────────────────────────── */
+
+it('keeps the time of day when the form sends back only a date', function (string $day, string $expected) {
+    $task = Task::create([
+        'title' => 'Demo call',
+        'status' => TaskStatus::Pending,
+        'due_at' => '2026-12-11 11:00:00',
+        'assigned_user_id' => $this->repA->id,
+    ]);
+
+    $this->actingAs($this->managerA)
+        ->put(route('company.crm.tasks.update', $task), [
+            'title' => 'Demo call with the owner',
+            'status' => 'pending',
+            'type' => 'to_do',
+            'priority' => 'medium',
+            'due_at' => $day,
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($task->fresh()->due_at->format('Y-m-d H:i'))->toBe($expected);
+})->with([
+    'same day' => ['2026-12-11', '2026-12-11 11:00'],
+    'moved to another day' => ['2026-12-14', '2026-12-14 11:00'],
+]);

@@ -64,7 +64,10 @@ class AddonController extends Controller
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:10000'],
         ]);
 
-        $data['sort_order'] ??= 0;
+        /* The popup has no order field, so an edit leaves the saved order alone. A new add-on takes the column's default. */
+        if (($data['sort_order'] ?? null) === null) {
+            unset($data['sort_order']);
+        }
 
         return $data;
     }

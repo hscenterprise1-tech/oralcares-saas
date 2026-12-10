@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\CRM\DealActivityRecorder;
 use App\TaskStatus;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -67,6 +68,11 @@ class TaskController extends Controller
         ]);
 
         $this->assertSameTenant($request->user(), $validated);
+
+        /* The form picks a day only, so the time the task already had is kept. */
+        if ($task->due_at && preg_match('/^\d{4}-\d{2}-\d{2}$/', $validated['due_at'])) {
+            $validated['due_at'] = Carbon::parse($validated['due_at'])->setTimeFrom($task->due_at);
+        }
 
         $task->update($validated);
 
