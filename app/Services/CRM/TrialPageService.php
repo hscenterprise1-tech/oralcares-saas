@@ -284,18 +284,20 @@ class TrialPageService
         }
 
         $provision = Gate::forUser($user)->allows('provision', $trial);
+        /* A won deal's clinic is paying: its access is run from the customer account now. */
+        $sold = $trial->lead?->status === LeadStatus::Won;
 
         return [
             'update' => Gate::forUser($user)->allows('update', $trial),
             'provision' => $provision,
             /* Extending and cancelling move a live tenant's access window. */
-            'extend' => $provision,
-            'cancel' => $provision,
+            'extend' => $provision && ! $sold,
+            'cancel' => $provision && ! $sold,
             'complete' => Gate::forUser($user)->allows('complete', $trial),
             'delete' => Gate::forUser($user)->allows('delete', $trial),
             'convert' => $this->canConvert($user, $trial),
             // Once, and only while the evaluation is still open.
-            'markLost' => $provision && $trial->lost_at === null,
+            'markLost' => $provision && ! $sold && $trial->lost_at === null,
             /*
              * Re-measuring is a read of the customer's own tenant, so it takes
              * the read permission — and only means anything once there is an
@@ -570,14 +572,16 @@ class TrialPageService
             ] : null,
 
             'can' => [
-                'extend' => $user ? Gate::forUser($user)->allows('provision', $trial) : false,
+                'extend' => $user && $trial->lead?->status !== LeadStatus::Won
+                    ? Gate::forUser($user)->allows('provision', $trial)
+                    : false,
                 'convert' => $user ? $this->canConvert($user, $trial) : false,
                 /*
                  * Same permission as extend — both end or alter a customer's
                  * evaluation — but refused outright once it is already lost, so
                  * the button disappears rather than silently doing nothing.
                  */
-                'markLost' => $user && $trial->lost_at === null
+                'markLost' => $user && $trial->lost_at === null && $trial->lead?->status !== LeadStatus::Won
                     ? Gate::forUser($user)->allows('provision', $trial)
                     : false,
             ],

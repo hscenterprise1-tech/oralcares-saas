@@ -616,7 +616,8 @@ export default function CrmOverview({
               <CrmGradientCard
                 eyebrow="Needs a person"
                 headline={`${worst.count} `}
-                emphasis={worst.title.toLowerCase()}
+                /* "1 demos without a link" reads as a mistake. */
+                emphasis={(worst.count === 1 ? worst.title.replace(/\b(follow-up|deal|demo|trial|quotation)s\b/i, '$1') : worst.title).toLowerCase()}
                 href={worst.link}
                 label="Open them"
                 tone={worst.severity === 'high' ? 'urgent' : 'calm'}

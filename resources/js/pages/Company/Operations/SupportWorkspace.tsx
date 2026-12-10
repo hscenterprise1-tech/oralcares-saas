@@ -113,6 +113,7 @@ export default function SupportWorkspace({
   );
 
   const rows = tickets.data ?? [];
+  const filtered = Object.values(filters).some(Boolean);
 
   const apply = (changes: Record<string, string | undefined>) =>
     router.get(
@@ -253,8 +254,8 @@ export default function SupportWorkspace({
         <CrmDataState
           kind="empty"
           icon={LifeBuoy}
-          title="Nothing in the queue"
-          description="A ticket names the customer, what went wrong and how urgent it is, and keeps its whole history."
+          title={filtered ? 'No ticket matches' : 'Nothing in the queue'}
+          description={filtered ? 'Try another search or filter.' : 'A ticket names the customer, what went wrong and how urgent it is, and keeps its whole history.'}
         />
       ) : (
         <div className="space-y-2">

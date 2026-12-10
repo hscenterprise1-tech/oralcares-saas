@@ -211,6 +211,11 @@ class TrialLifecycleService
             throw new InvalidArgumentException('A '.$trial->status->label().' trial cannot be extended.');
         }
 
+        /* Extending writes the trial's dates onto the subscription, which would cut a paid term short. */
+        if ($this->leadIsWon($trial)) {
+            throw new InvalidArgumentException('This deal has been won — change the term from the customer account, not the trial.');
+        }
+
         $additionalDays = max(1, min(60, $additionalDays));
 
         // The "longest a trial can run" setting counts extensions too.

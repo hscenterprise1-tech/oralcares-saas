@@ -468,6 +468,41 @@ it('refuses to cancel the trial of a won deal', function () {
         ->toThrow(InvalidArgumentException::class, 'deal has been won');
 });
 
+it('refuses to extend the trial of a won deal, so the paid term is not cut short', function () {
+    $trial = runningTrial();
+
+    app(CustomerProvisioningEngine::class)->provision(
+        $trial->lead->fresh(),
+        'Main Branch',
+        ProvisioningIntent::sale(),
+    );
+
+    $subscription = CompanySubscription::where('organization_id', $trial->customer_organization_id)->latest('id')->first();
+    $paidUntil = $subscription->ends_at?->toDateTimeString();
+
+    expect(fn () => app(TrialLifecycleService::class)->extend($trial->fresh(), 7, 'One more week.'))
+        ->toThrow(InvalidArgumentException::class, 'deal has been won')
+        ->and($subscription->fresh()->ends_at?->toDateTimeString())->toBe($paidUntil);
+});
+
+it('offers no trial buttons that would undo a sale once the deal is won', function () {
+    $trial = runningTrial();
+    $admin = User::factory()->masterAdmin()->create();
+
+    app(CustomerProvisioningEngine::class)->provision(
+        $trial->lead->fresh(),
+        'Main Branch',
+        ProvisioningIntent::sale(),
+    );
+
+    $this->actingAs($admin)
+        ->get(route('company.crm.trials.show', $trial))
+        ->assertInertia(fn ($page) => $page
+            ->where('can.extend', false)
+            ->where('can.cancel', false)
+            ->where('can.markLost', false));
+});
+
 it('does not drag a won deal back out of won when its trial is completed', function () {
     /*
      * `completeTrial()` fell back to moving the lead to TrialActive, so

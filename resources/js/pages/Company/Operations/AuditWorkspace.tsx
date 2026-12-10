@@ -61,6 +61,8 @@ export default function AuditWorkspace({ entries, filters, facets, totals }: Pro
   const apply = (changes: Record<string, string | undefined>) =>
     router.get('/company/audit', { ...filters, ...changes }, { preserveState: true, preserveScroll: true, replace: true });
 
+  const filtered = Object.values(filters).some(Boolean);
+
   return (
     <AdministrationShell title="Audit">
       <Head title="Audit — OralCares" />
@@ -150,8 +152,8 @@ export default function AuditWorkspace({ entries, filters, facets, totals }: Pro
         <CrmDataState
           kind="empty"
           icon={ScrollText}
-          title="Nothing recorded here yet"
-          description="Entries appear as work happens across accounts, deals and the employee directory."
+          title={filtered ? 'No entry matches' : 'Nothing recorded here yet'}
+          description={filtered ? 'Try another search, or press Clear.' : 'Entries appear as work happens across accounts, deals and the employee directory.'}
         />
       ) : (
         <div className="space-y-2">
