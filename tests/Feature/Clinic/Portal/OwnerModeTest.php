@@ -112,12 +112,13 @@ it('never offers or grants Owner Mode to a staff member who is not the owner', f
     actAsOwnerModeMember($member, $this->branch)->followingRedirects()->get('/clinic/dashboard')
         ->assertInertia(fn (AssertableInertia $page) => $page->where('clinic.owner_mode.available', false));
 
-    actAsOwnerModeMember($member, $this->branch)->post('/clinic/owner-mode', ['password' => 'correct-horse'])
-        ->assertForbidden();
+    // A Clinic Admin's password is confirmed for their sensitive actions and opens no mode; a doctor is refused.
+    $post = actAsOwnerModeMember($member, $this->branch)->post('/clinic/owner-mode', ['password' => 'correct-horse']);
+    $role === ClinicRole::ClinicAdmin ? $post->assertSessionHasNoErrors() : $post->assertForbidden();
 
     $this->get('/clinic/__owner-only')->assertForbidden();
     expect(session(OwnerMode::SESSION_KEY))->toBeNull()
-        ->and(ownerModeEvents())->toBe(['owner_mode.refused']);
+        ->and(ownerModeEvents())->toBe($role === ClinicRole::ClinicAdmin ? [] : ['owner_mode.refused']);
 })->with([
     'clinic admin' => ClinicRole::ClinicAdmin,
     'doctor' => ClinicRole::Doctor,

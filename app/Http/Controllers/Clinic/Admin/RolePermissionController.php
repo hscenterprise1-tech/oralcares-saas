@@ -7,6 +7,7 @@ use App\ClinicRole;
 use App\Http\Controllers\Controller;
 use App\Services\ClinicContext;
 use App\Services\OwnerMode\OwnerMode;
+use App\Services\Staff\ClinicCustomAccess;
 use App\Services\Staff\ClinicRolePermissions;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -37,7 +38,9 @@ class RolePermissionController extends Controller
         $this->assertOwner();
 
         return Inertia::render('ClinicPortal/Admin/Roles', $this->permissions->matrix($clinic) + [
-            'links' => ['base' => route('admin.roles.index')],
+            'custom_roles' => app(ClinicCustomAccess::class)->rolesFor($clinic),
+            'templates' => app(ClinicCustomAccess::class)->templates(),
+            'links' => ['base' => route('admin.roles.index'), 'custom' => route('admin.roles.custom.store'), 'people' => route('admin.access.index'), 'history' => route('admin.access-history.index'), 'preview' => route('admin.access-preview')],
         ]);
     }
 

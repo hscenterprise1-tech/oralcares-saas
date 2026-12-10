@@ -74,3 +74,11 @@ it('drops a search index job whose record was deleted before it ran', function (
 
     expect(SearchDocument::where('model_type', Patient::class)->where('model_id', $patient->id)->exists())->toBeFalse();
 });
+
+it('has the local worker listen to every queue, so mail on `critical` is actually sent', function () {
+    $script = collect(json_decode(file_get_contents(base_path('composer.json')), true)['scripts']['dev'])->implode(' ');
+
+    preg_match('/queue:listen[^"]*--queue=([a-z,]+)/', $script, $match);
+
+    expect(explode(',', $match[1] ?? ''))->toContain(...array_values(config('queue.queues')));
+});

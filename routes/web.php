@@ -7,19 +7,21 @@ use App\Http\Controllers\Auth\ClinicPasswordSetupController;
 use App\Http\Controllers\Auth\CompanyInvitationController;
 use App\Http\Controllers\Auth\CompanyLoginController;
 use App\Http\Controllers\Auth\CompanyTwoFactorChallengeController;
+use App\Http\Controllers\Clinic\Admin\AccessHistoryController as ClinicAdminAccessHistoryController;
 use App\Http\Controllers\Clinic\Admin\BranchController as ClinicAdminBranchController;
 use App\Http\Controllers\Clinic\Admin\CatalogPageController as ClinicAdminCatalogPageController;
 use App\Http\Controllers\Clinic\Admin\ConsentTypeController;
+use App\Http\Controllers\Clinic\Admin\CustomAccessController as ClinicAdminCustomAccessController;
 use App\Http\Controllers\Clinic\Admin\DepartmentController as ClinicAdminDepartmentController;
 use App\Http\Controllers\Clinic\Admin\EmployeeController as ClinicAdminEmployeeController;
 use App\Http\Controllers\Clinic\Admin\EmployeeInvitationController as ClinicAdminEmployeeInvitationController;
+use App\Http\Controllers\Clinic\Admin\HolidayController;
 use App\Http\Controllers\Clinic\Admin\PricingController as ClinicAdminPricingController;
 use App\Http\Controllers\Clinic\Admin\ProcedureCatalogController as ClinicAdminProcedureCatalogController;
 use App\Http\Controllers\Clinic\Admin\RolePermissionController as ClinicAdminRolePermissionController;
 use App\Http\Controllers\Clinic\Admin\RoomController as ClinicAdminRoomController;
 use App\Http\Controllers\Clinic\Admin\SettingsController as ClinicAdminSettingsController;
 use App\Http\Controllers\Clinic\Admin\SpecialtyController as ClinicAdminSpecialtyController;
-use App\Http\Controllers\Clinic\Admin\HolidayController;
 use App\Http\Controllers\Clinic\Admin\StaffDocumentController;
 use App\Http\Controllers\Clinic\Admin\StaffProfileController;
 use App\Http\Controllers\Clinic\Admin\TreatmentCatalogController as ClinicAdminTreatmentCatalogController;
@@ -78,6 +80,7 @@ use App\Http\Controllers\Company\Crm\CrmSettingsController;
 use App\Http\Controllers\Company\Crm\CrmTaskController;
 use App\Http\Controllers\Company\Crm\DealContactController;
 use App\Http\Controllers\Company\Crm\DealController;
+use App\Http\Controllers\Company\Crm\DealProvisioningController;
 use App\Http\Controllers\Company\Crm\DemoController;
 use App\Http\Controllers\Company\Crm\LeadActivityController;
 use App\Http\Controllers\Company\Crm\LeadController;
@@ -1057,7 +1060,7 @@ $companyRoutes = function () {
             Route::post('leads/{lead}/communications', [LeadController::class, 'logCommunication'])->name('leads.communications');
             Route::post('leads/{lead}/whatsapp', [LeadController::class, 'sendWhatsApp'])->name('leads.whatsapp');
             /* Start clinic setup again for a deal whose earlier setup was cancelled. Always a new run, always explicit. */
-            Route::post('leads/{lead}/provisioning/replace', [\App\Http\Controllers\Company\Crm\DealProvisioningController::class, 'replace'])
+            Route::post('leads/{lead}/provisioning/replace', [DealProvisioningController::class, 'replace'])
                 ->middleware(['can:cs.accounts.manage', 'throttle:10,1'])
                 ->name('leads.provisioning.replace');
             Route::post('leads/{lead}/email', [LeadEmailController::class, 'store'])->name('leads.email.store');
@@ -2202,6 +2205,19 @@ $clinicRoutes = function () {
             Route::get('roles', [ClinicAdminRolePermissionController::class, 'index'])->name('roles.index');
             Route::put('roles/{role}/permissions', [ClinicAdminRolePermissionController::class, 'update'])->name('roles.permissions.update');
             Route::post('roles/{role}/reset', [ClinicAdminRolePermissionController::class, 'reset'])->name('roles.reset');
+
+            // Roles the owner makes for this clinic, who holds which, and one login's own choices (same rule: owner only, Owner Mode).
+            Route::post('roles/custom', [ClinicAdminCustomAccessController::class, 'store'])->name('roles.custom.store');
+            Route::put('roles/custom/{role}/permissions', [ClinicAdminCustomAccessController::class, 'setPermission'])->whereNumber('role')->name('roles.custom.permissions');
+            Route::delete('roles/custom/{role}', [ClinicAdminCustomAccessController::class, 'destroy'])->whereNumber('role')->name('roles.custom.destroy');
+            Route::get('access', [ClinicAdminCustomAccessController::class, 'people'])->name('access.index');
+            Route::put('access/{membership}/roles', [ClinicAdminCustomAccessController::class, 'assign'])->whereNumber('membership')->name('access.roles');
+            Route::put('access/{membership}/permissions', [ClinicAdminCustomAccessController::class, 'setOverride'])->whereNumber('membership')->name('access.permissions');
+
+            // Who changed access and undoing it, and who a change would touch before it is made.
+            Route::get('access-history', [ClinicAdminAccessHistoryController::class, 'index'])->name('access-history.index');
+            Route::post('access-history/{entry}/undo', [ClinicAdminAccessHistoryController::class, 'undo'])->whereNumber('entry')->name('access-history.undo');
+            Route::get('access-preview', [ClinicAdminAccessHistoryController::class, 'preview'])->name('access-preview');
 
             // Specialties (T6): readable by catalog managers; changed only by the owner, in Owner Mode.
             Route::get('specialties', [ClinicAdminSpecialtyController::class, 'index'])

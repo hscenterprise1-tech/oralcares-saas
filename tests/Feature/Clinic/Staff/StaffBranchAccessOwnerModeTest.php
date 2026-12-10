@@ -76,9 +76,9 @@ test('another clinic\'s branch is refused even in Owner Mode, and nothing change
 
 test('a clinic administrator keeps changing branches on their own permission, only where they work', function () {
     [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
-    $asAdmin = fn () => $this->actingAs($admin)->withSession($session);
+    $asAdmin = fn () => $this->actingAs($admin)->withSession(withAdminConfirmed($session));
 
-    // No new restriction for staff: the administrator needs no Owner Mode.
+    // The administrator needs no Owner Mode, only their password confirmed.
     ($this->update)($asAdmin(), [$this->f->branch->id, $this->east->id])->assertSessionHasNoErrors();
     expect(($this->branches)())->toBe(collect([$this->f->branch->id, $this->east->id])->sort()->values()->all());
 

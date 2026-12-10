@@ -355,11 +355,8 @@ class ClinicAccess
             return ClinicPermission::values();
         }
 
-        $granted = $user->getAllPermissions()->pluck('name')->all();
-        if ($isOwner) {
-            $granted = [...$granted, ...OwnerMode::doctorModePermissions()];
-        }
-
-        return array_values(array_intersect(ClinicPermission::values(), $granted));
+        // Asked of `hasClinicPermission`, so the menu shows what a click would allow: the standard roles,
+        // the owner's changes to them, custom roles, and the owner's choice for this login.
+        return array_values(array_filter(ClinicPermission::values(), fn (string $permission) => $user->hasClinicPermission($permission)));
     }
 }

@@ -404,6 +404,24 @@ function unownedLead(array $attributes = []): Lead
 }
 
 /**
+ * A clinic session in which a Clinic Admin has confirmed their password, as `OwnerMode::confirmAdmin()` leaves it,
+ * for tests of sensitive actions an administrator takes. `$confirmedMinutesAgo` ages that confirmation.
+ *
+ * @param  array<string, int>  $session  a clinic session (membership and branch ids)
+ * @return array<string, mixed>
+ */
+function withAdminConfirmed(array $session, int $confirmedMinutesAgo = 0): array
+{
+    $membership = ClinicMembership::query()->withoutGlobalScopes()->findOrFail($session[ClinicContext::SESSION_CLINIC_MEMBERSHIP_ID]);
+
+    return $session + [OwnerMode::ADMIN_SESSION_KEY => [
+        'user_id' => $membership->user_id,
+        'clinic_id' => $membership->clinic_id,
+        'verified_at' => now()->getTimestamp() - $confirmedMinutesAgo * 60,
+    ]];
+}
+
+/**
  * A clinic session with Owner Mode on, as `OwnerMode::activate()` leaves it,
  * for tests of actions that need it. `$verifiedMinutesAgo` ages the owner's
  * last password confirmation (T2 actions need it fresh).

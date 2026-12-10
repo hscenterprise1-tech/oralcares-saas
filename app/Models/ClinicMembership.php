@@ -64,6 +64,16 @@ class ClinicMembership extends Model
     }
 
     /**
+     * The roles this clinic's owner made that this login holds (`ClinicCustomAccess`).
+     *
+     * @return BelongsToMany<ClinicCustomRole, $this>
+     */
+    public function customRoles(): BelongsToMany
+    {
+        return $this->belongsToMany(ClinicCustomRole::class, 'clinic_member_custom_roles');
+    }
+
+    /**
      * Get the explicitly assigned branches for the membership.
      *
      * @return BelongsToMany<Branch, $this>

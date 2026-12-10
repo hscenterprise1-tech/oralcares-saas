@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react';
 import { Link, useForm } from '@inertiajs/react';
 import { UserPlus, UserCog } from 'lucide-react';
+import { useOwnerModeStepUp } from '@/clinic/ownerModeStepUp';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
 import { Checkbox, Field, Input, Select, Textarea } from '@/clinic/ui/controls';
@@ -65,6 +66,7 @@ function StaffFormPage({ employee, branches, departments, roles, staffTypes, sta
     roles: (employee?.roles.map((role) => role.id) ?? []) as number[],
   });
   const errors = form.errors as Record<string, string | undefined>;
+  const stepUp = useOwnerModeStepUp();
   const flip = (key: 'branches' | 'roles', id: number, on: boolean) =>
     form.setData(key, on ? [...form.data[key], id] : form.data[key].filter((value) => value !== id));
 
@@ -84,7 +86,8 @@ function StaffFormPage({ employee, branches, departments, roles, staffTypes, sta
     });
     form.transform(payload as never);
     if (employee) {
-      form.put(links.submit, options);
+      // Changing roles or branches may ask for the password first; the same save is then sent again.
+      stepUp.submit({ method: 'put', url: links.submit, data: payload(form.data), onError: (serverErrors) => form.setError(serverErrors as never) });
     } else {
       form.post(links.submit, options);
     }
@@ -101,7 +104,7 @@ function StaffFormPage({ employee, branches, departments, roles, staffTypes, sta
             <Link href={links.back} className="inline-flex h-10 items-center rounded-xl px-4 text-[13.5px] font-semibold text-cx-text-2 hover:text-cx-nav-ink">
               Cancel
             </Link>
-            <Button type="submit" tone="primary" loading={form.processing}>
+            <Button type="submit" tone="primary" loading={form.processing || stepUp.busy}>
               {employee ? 'Save changes' : 'Add staff'}
             </Button>
           </>
@@ -196,6 +199,7 @@ function StaffFormPage({ employee, branches, departments, roles, staffTypes, sta
           </section>
         </div>
       </div>
+      {stepUp.dialog}
     </form>
   );
 }

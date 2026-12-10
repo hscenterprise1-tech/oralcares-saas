@@ -49,7 +49,7 @@ test('the owner records an expense, someone else approves it, and it is marked p
 
     // Recording is not deciding: the clinic administrator approves the owner's expense.
     [$admin, $adminSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
-    $this->actingAs($admin)->withSession($adminSession)->post("/clinic/expenses/{$expense->id}/approve")->assertSessionHasNoErrors();
+    $this->actingAs($admin)->withSession(withAdminConfirmed($adminSession))->post("/clinic/expenses/{$expense->id}/approve")->assertSessionHasNoErrors();
     expect($expense->fresh()->status)->toBe('approved');
 
     // Nor is paying: the owner who recorded it does not pay it; the administrator does.

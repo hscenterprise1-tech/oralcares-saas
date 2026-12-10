@@ -26,6 +26,8 @@ beforeEach(function () {
 
     // A clinic administrator (records and approves) who may open every branch, with the role only at the main branch.
     [$this->admin, $this->adminSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    // An administrator confirms their password before a sensitive action (`OwnerMode::confirmAdmin()`).
+    $this->adminSession = withAdminConfirmed($this->adminSession);
     $this->asAdmin = fn () => $this->actingAs($this->admin)->withSession($this->adminSession);
     $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession(withOwnerMode($this->f->session));
     $this->record = fn ($as, array $extra = []) => $as->post('/clinic/expenses', ['title' => 'Gloves', 'amount' => 1200, 'spent_on' => '2026-10-20', 'category_id' => $this->category->id, ...$extra]);

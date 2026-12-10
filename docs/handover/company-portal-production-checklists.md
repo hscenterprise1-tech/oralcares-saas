@@ -59,7 +59,7 @@ Nothing here was run on production or staging. Each box is for the person deploy
 
 **META_SANDBOX off:** `php artisan tinker --execute 'var_dump(App\Support\MetaSandbox::enabled());'` must print `false` on staging and production; `php artisan config:show services.meta_sandbox` must show `false` or null.
 
-**Queue worker:** ☐ a supervisor entry runs `php artisan queue:work --tries=3 --max-time=3600`; ☐ dispatch one harmless job on staging (for example a provisioning dry run on a staging test deal) and see it leave the `jobs` table; ☐ `php artisan queue:failed` is empty; ☐ restart the worker after every deploy with `php artisan queue:restart`.
+**Queue worker:** ☐ a supervisor entry runs `php artisan queue:work --queue=critical,default,notifications,provisioning,search,imports,reports,maintenance --tries=3 --max-time=3600` (without `--queue` the worker takes only `default`, and invitation and password emails, which go to `critical`, are never sent); ☐ dispatch one harmless job on staging (for example a provisioning dry run on a staging test deal) and see it leave the `jobs` table; ☐ `php artisan queue:failed` is empty; ☐ restart the worker after every deploy with `php artisan queue:restart`.
 
 **Scheduler:** ☐ one cron entry `* * * * * php artisan schedule:run`; ☐ `php artisan schedule:list` shows the expected tasks; ☐ confirm one task ran by its log line or table row within its interval.
 

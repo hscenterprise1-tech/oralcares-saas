@@ -62,7 +62,12 @@ class EmployeeInvitationController extends Controller
         // hash, and emails the signed link.
         app(StaffInvitationService::class)->invite($employee, $validated['email'], $request->user());
 
-        return back()->with('success', 'Invitation sent successfully.');
+        // The `log` mailer writes the email to a file: saying "sent" would leave the admin waiting for one.
+        if (config('mail.default') === 'log') {
+            return back()->with('warning', "The invitation is saved, but email is not set up on this server, so nothing was delivered to {$validated['email']}.");
+        }
+
+        return back()->with('success', "Invitation email is on its way to {$validated['email']}. The link works for ".StaffInvitationService::VALID_DAYS.' days.');
     }
 
     /**
@@ -152,6 +157,12 @@ class EmployeeInvitationController extends Controller
             }
 
             return $this->signInto($request, $existing, $membership, $clinicContext);
+        }
+
+        // A new person, in a browser where someone else is signed in (the admin trying the link):
+        // as above, never switch accounts under them.
+        if ($request->user()) {
+            return Inertia::render('Clinic/Auth/AcceptInvitation', ['status' => 'wrong_account'] + $page);
         }
 
         if (! $request->isMethod('post')) {

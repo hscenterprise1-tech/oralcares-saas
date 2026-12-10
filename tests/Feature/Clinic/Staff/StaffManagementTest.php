@@ -49,6 +49,8 @@ beforeEach(function () {
 
     $this->f = ReceptionFixture::make();
     [$this->admin, $this->adminSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    // An administrator confirms their password before a sensitive action (`OwnerMode::confirmAdmin()`).
+    $this->adminSession = withAdminConfirmed($this->adminSession);
 });
 
 function asAdmin()

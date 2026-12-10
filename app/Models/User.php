@@ -8,6 +8,7 @@ use App\OrganizationRole;
 use App\OrganizationType;
 use App\Services\ClinicContext;
 use App\Services\OwnerMode\OwnerMode;
+use App\Services\Staff\ClinicCustomAccess;
 use App\Services\Staff\ClinicRolePermissions;
 use App\UserType;
 use Database\Factories\UserFactory;
@@ -218,15 +219,25 @@ class User extends Authenticatable
         // unless this clinic's owner has changed what that role may do.
         try {
             $decision = $context->hasClinic() ? app(ClinicRolePermissions::class)->decide($context->clinic(), $this->getRoleNames(), $permissionValue) : null;
-            if ($decision !== null) {
-                return $decision;
-            }
-
-            return $this->hasPermissionTo($permissionValue);
+            $base = $decision ?? $this->hasPermissionTo($permissionValue);
         } catch (\Throwable) {
             // permission string might not exist in Spatie permissions table
-            return false;
+            $base = false;
         }
+
+        return $this->withCustomAccess($context->hasClinic() ? $context->membership() : null, $permissionValue, $base);
+    }
+
+    /**
+     * What the standard roles decided, with this clinic's custom roles and the owner's choice for this login on top.
+     */
+    private function withCustomAccess(?ClinicMembership $membership, string $permission, bool $base): bool
+    {
+        if ($membership === null || $membership->user_id !== $this->id) {
+            return $base;
+        }
+
+        return app(ClinicCustomAccess::class)->apply($membership, $permission, $base);
     }
 
     /**
@@ -269,11 +280,8 @@ class User extends Authenticatable
             $this->unsetRelation('roles')->unsetRelation('permissions');
 
             $decision = app(ClinicRolePermissions::class)->decide($context->hasClinic() ? $context->clinic() : null, $this->getRoleNames(), $permissionValue);
-            if ($decision !== null) {
-                return $decision;
-            }
 
-            return $this->hasPermissionTo($permissionValue);
+            return $this->withCustomAccess($membership, $permissionValue, $decision ?? $this->hasPermissionTo($permissionValue));
         } catch (\Throwable) {
             return false;
         } finally {

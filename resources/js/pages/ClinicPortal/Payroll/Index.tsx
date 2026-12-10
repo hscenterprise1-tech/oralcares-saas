@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { Banknote, ChevronDown, FileText, HandCoins, Plus, Trash2 } from 'lucide-react';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
+import { useOwnerModeStepUp } from '@/clinic/ownerModeStepUp';
 import { Button } from '@/clinic/ui/Button';
 import { Field, Input, Select, Textarea } from '@/clinic/ui/controls';
 import { Modal } from '@/clinic/ui/Modal';
@@ -92,7 +93,7 @@ function PayrollPage({ periods, period, employees, next_month, links, can, optio
   const [salaryFor, setSalaryFor] = useState<Person | null>(null);
   const [advanceFor, setAdvanceFor] = useState<Person | null>(null);
   const [finalising, setFinalising] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const stepUp = useOwnerModeStepUp();
   const totals = (period?.entries ?? []).reduce((t, e) => ({ gross: t.gross + e.gross, net: t.net + e.net }), { gross: 0, net: 0 });
   const unpaid = (period?.entries ?? []).filter((e) => e.status !== 'paid').length;
 
@@ -172,12 +173,13 @@ function PayrollPage({ periods, period, employees, next_month, links, can, optio
           description="Payslips are numbered and can no longer change."
           footer={
             <>
-              <Button onClick={() => setFinalising(false)} disabled={busy}>Cancel</Button>
-              <Button tone="primary" loading={busy} onClick={() => router.post(`${links.index}/periods/${period.id}/finalise`, {}, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => { setBusy(false); setFinalising(false); } })}>Finalise</Button>
+              <Button onClick={() => setFinalising(false)} disabled={stepUp.busy}>Cancel</Button>
+              <Button tone="primary" loading={stepUp.busy} onClick={() => stepUp.submit({ method: 'post', url: `${links.index}/periods/${period.id}/finalise`, onSuccess: () => setFinalising(false) })}>Finalise</Button>
             </>
           }
         >
           <p className="text-[13px] text-cx-text-2">{period.entries.length} payslips, {formatMoney(totals.net)} in total.</p>
+          {stepUp.dialog}
         </Modal>
       )}
     </div>
@@ -263,7 +265,7 @@ function EntryCard({ entry, periodStatus, base, can, options }: { entry: Entry; 
 function PayDialog({ entry, base, methods, onClose }: { entry: Entry; base: string; methods: string[]; onClose: () => void }) {
   const [method, setMethod] = useState(methods[0] ?? 'cash');
   const [reference, setReference] = useState('');
-  const [busy, setBusy] = useState(false);
+  const stepUp = useOwnerModeStepUp();
 
   return (
     <Modal
@@ -274,8 +276,8 @@ function PayDialog({ entry, base, methods, onClose }: { entry: Entry; base: stri
       description={formatMoney(entry.net)}
       footer={
         <>
-          <Button onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button tone="primary" loading={busy} onClick={() => router.post(`${base}/entries/${entry.id}/pay`, { method, reference: reference || null } as never, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose })}>Mark paid</Button>
+          <Button onClick={onClose} disabled={stepUp.busy}>Cancel</Button>
+          <Button tone="primary" loading={stepUp.busy} onClick={() => stepUp.submit({ method: 'post', url: `${base}/entries/${entry.id}/pay`, data: { method, reference: reference || null }, onSuccess: onClose })}>Mark paid</Button>
         </>
       }
     >
@@ -283,6 +285,7 @@ function PayDialog({ entry, base, methods, onClose }: { entry: Entry; base: stri
         <Field label="Paid by" htmlFor="py-method"><Select id="py-method" value={method} onChange={(e) => setMethod(e.target.value)} options={methods.map((m) => ({ value: m, label: humanize(m) }))} /></Field>
         <Field label="Reference" htmlFor="py-ref" hint="Cheque or transaction number, if any."><Input id="py-ref" value={reference} maxLength={100} onChange={(e) => setReference(e.target.value)} /></Field>
       </div>
+      {stepUp.dialog}
     </Modal>
   );
 }
@@ -314,7 +317,7 @@ function SalaryDialog({ person, base, types, onClose }: { person: Person; base: 
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
   const s = person.salary;
   const [f, setF] = useState({ salary_type: s?.type ?? types[0] ?? 'monthly', base_amount: String(s?.base_amount ?? ''), commission_percent: String(s?.commission_percent ?? ''), per_session_rate: String(s?.per_session_rate ?? ''), effective_from: today(), notes: '' });
-  const [busy, setBusy] = useState(false);
+  const stepUp = useOwnerModeStepUp();
 
   return (
     <Modal
@@ -325,12 +328,12 @@ function SalaryDialog({ person, base, types, onClose }: { person: Person; base: 
       description="A change applies from the date you choose. Earlier months keep the salary they were worked out with."
       footer={
         <>
-          <Button onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button onClick={onClose} disabled={stepUp.busy}>Cancel</Button>
           <Button
             tone="primary"
-            loading={busy}
+            loading={stepUp.busy}
             disabled={f.base_amount === ''}
-            onClick={() => router.put(`${base}/salaries/${person.id}`, { ...f, base_amount: Number(f.base_amount), commission_percent: f.commission_percent === '' ? null : Number(f.commission_percent), per_session_rate: f.per_session_rate === '' ? null : Number(f.per_session_rate), notes: f.notes || null } as never, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose })}
+            onClick={() => stepUp.submit({ method: 'put', url: `${base}/salaries/${person.id}`, data: { ...f, base_amount: Number(f.base_amount), commission_percent: f.commission_percent === '' ? null : Number(f.commission_percent), per_session_rate: f.per_session_rate === '' ? null : Number(f.per_session_rate), notes: f.notes || null }, onSuccess: onClose })}
           >
             Save salary
           </Button>
@@ -348,6 +351,7 @@ function SalaryDialog({ person, base, types, onClose }: { person: Person; base: 
         </div>
         <Field label="Note" htmlFor="sl-notes"><Textarea id="sl-notes" value={f.notes} maxLength={500} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
       </div>
+      {stepUp.dialog}
     </Modal>
   );
 }
@@ -355,7 +359,7 @@ function SalaryDialog({ person, base, types, onClose }: { person: Person; base: 
 function AdvanceDialog({ person, base, methods, onClose }: { person: Person; base: string; methods: string[]; onClose: () => void }) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
   const [f, setF] = useState({ amount: '', given_on: today(), payment_method: methods[0] ?? 'cash', notes: '' });
-  const [busy, setBusy] = useState(false);
+  const stepUp = useOwnerModeStepUp();
 
   return (
     <Modal
@@ -366,8 +370,8 @@ function AdvanceDialog({ person, base, methods, onClose }: { person: Person; bas
       description="Recovered from a later month's pay."
       footer={
         <>
-          <Button onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button tone="primary" loading={busy} disabled={Number(f.amount) < 1} onClick={() => router.post(`${base}/advances`, { clinic_employee_id: person.id, ...f, amount: Number(f.amount), notes: f.notes || null } as never, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose })}>Record advance</Button>
+          <Button onClick={onClose} disabled={stepUp.busy}>Cancel</Button>
+          <Button tone="primary" loading={stepUp.busy} disabled={Number(f.amount) < 1} onClick={() => stepUp.submit({ method: 'post', url: `${base}/advances`, data: { clinic_employee_id: person.id, ...f, amount: Number(f.amount), notes: f.notes || null }, onSuccess: onClose })}>Record advance</Button>
         </>
       }
     >
@@ -380,6 +384,7 @@ function AdvanceDialog({ person, base, methods, onClose }: { person: Person; bas
         </div>
         <Field label="Note" htmlFor="ad-notes"><Textarea id="ad-notes" value={f.notes} maxLength={500} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
       </div>
+      {stepUp.dialog}
     </Modal>
   );
 }

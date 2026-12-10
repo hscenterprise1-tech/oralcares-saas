@@ -35,6 +35,8 @@ beforeEach(function () {
 
     // A clinic administrator who may open every branch, but holds the role only at the main branch.
     [$this->admin, $this->adminSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    // An administrator confirms their password before a sensitive action (`OwnerMode::confirmAdmin()`).
+    $this->adminSession = withAdminConfirmed($this->adminSession);
     $this->asAdmin = fn (?Branch $at = null) => $this->actingAs($this->admin)
         ->withSession([...$this->adminSession, ClinicContext::SESSION_BRANCH_ID => ($at ?? $this->f->branch)->id]);
     $this->refund = fn ($as, int $billId) => $as->post("/clinic/billing/bills/{$billId}/refunds", ['amount' => 200, 'reason' => 'Overcharged', 'method' => 'cash']);

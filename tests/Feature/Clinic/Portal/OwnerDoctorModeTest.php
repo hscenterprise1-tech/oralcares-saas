@@ -87,7 +87,10 @@ test('a Doctor or Admin role never brings Owner Mode or the owner\'s reach', fun
     [$user, $session] = $this->f->memberWithRole($role);
     $as = fn () => $this->actingAs($user)->withSession($session);
 
-    $as()->post('/clinic/owner-mode', ['password' => 'password'])->assertForbidden();
+    // A Clinic Admin's password is checked and kept for their sensitive actions, and opens no mode; a doctor is refused.
+    $role === ClinicRole::ClinicAdmin
+        ? $as()->post('/clinic/owner-mode', ['password' => 'password'])->assertSessionHasNoErrors()
+        : $as()->post('/clinic/owner-mode', ['password' => 'password'])->assertForbidden();
     $as()->followingRedirects()->get('/clinic/dashboard')->assertInertia(fn (Assert $page) => $page->where('clinic.owner_mode.available', false)->where('clinic.owner_mode.owner', false));
     expect(session(OwnerMode::SESSION_KEY))->toBeNull();
 
@@ -134,4 +137,31 @@ test('the owner who works as a doctor takes a doctor seat; an owner who does not
 
     $other = ReceptionFixture::make('owner-not-doctor');
     expect($limits->getCurrentDoctorCount($other->clinic))->toBe(0)->and($limits->getCurrentUserCount($other->clinic))->toBe(1);
+});
+
+test('a Clinic Admin must confirm their password before a sensitive action, and the confirmation lapses', function () {
+    [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    $as = fn (array $with) => $this->actingAs($admin)->withSession($with);
+    $refund = fn ($as) => $as->postJson("/clinic/billing/bills/{$this->bill->id}/refunds", ['amount' => 100, 'reason' => 'Overcharged', 'method' => 'cash']);
+
+    // Without a confirmation: refused with the step-up contract, nothing executed.
+    $refund($as($session))->assertForbidden()->assertHeader(OwnerModeRequired::HEADER, 'stale')->assertJsonPath('owner_mode.executed', false);
+
+    // A wrong password confirms nothing; the right one lets the action through.
+    $as($session)->post('/clinic/owner-mode', ['password' => 'wrong'])->assertSessionHasErrors('password');
+    $refund($as($session))->assertForbidden();
+    $refund($as(withAdminConfirmed($session)))->assertSessionHasNoErrors();
+
+    // The confirmation lapses after the idle time.
+    $refund($as(withAdminConfirmed($session, 16)))->assertForbidden()->assertHeader(OwnerModeRequired::HEADER, 'stale');
+});
+
+test('another user\'s admin confirmation does not carry over', function () {
+    [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    $stolen = withAdminConfirmed($session);
+    $stolen[OwnerMode::ADMIN_SESSION_KEY]['user_id'] = $this->f->owner->id;
+
+    $this->actingAs($admin)->withSession($stolen)
+        ->postJson("/clinic/billing/bills/{$this->bill->id}/refunds", ['amount' => 100, 'reason' => 'Overcharged', 'method' => 'cash'])
+        ->assertForbidden()->assertHeader(OwnerModeRequired::HEADER, 'stale');
 });

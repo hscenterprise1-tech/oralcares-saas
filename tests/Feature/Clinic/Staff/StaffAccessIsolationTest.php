@@ -182,7 +182,7 @@ it('keeps a linked staff member\'s roles in Spatie only, per branch, and shows t
     $employee->branches()->attach($this->main->id);
     $doctorRole = Role::where('name', ClinicRole::Doctor->value)->whereNull('branch_id')->first();
 
-    $this->actingAs($admin)->withSession($session)
+    $this->actingAs($admin)->withSession(withAdminConfirmed($session))
         ->put(route('admin.employees.update', $employee->id), ['name' => 'Dr. Linked', 'email' => 'linked@clinic.test', 'status' => 'active', 'branches' => [$this->main->id], 'roles' => [$doctorRole->id]])
         ->assertRedirect(route('admin.employees.show', $employee->id));
 

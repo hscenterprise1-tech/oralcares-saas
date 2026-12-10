@@ -11,6 +11,8 @@ use App\Models\CompanySubscription;
 use App\Models\OnboardingProgress;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Staff\StaffInvitationService;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
@@ -400,4 +402,30 @@ it('blocks accepting with an invitee-facing message when the staff seat limit is
 
     expect(User::where('email', 'blocked@example.com')->exists())->toBeFalse();
     expect($invitation->fresh()->accepted_at)->toBeNull();
+});
+
+it('says the invitation was not delivered when this server cannot send email', function (string $mailer, string $flash) {
+    Mail::fake();
+    config(['mail.default' => $mailer]);
+    [$user, $clinic] = setupInvitationTest();
+    $employee = ClinicEmployee::create(['clinic_id' => $clinic->id, 'name' => 'New Staff', 'email' => 'new@example.com', 'status' => 'active']);
+
+    $this->actingAs($user)->post(route('admin.invitations.store'), ['clinic_employee_id' => $employee->id, 'email' => 'new@example.com'])
+        ->assertSessionHas($flash);
+})->with([
+    'only logged' => ['log', 'warning'],
+    'a real mailer' => ['smtp', 'success'],
+]);
+
+it('does not create or switch accounts when someone else is signed in and opens a new person\'s link', function () {
+    Mail::fake();
+    [$user, $clinic] = setupInvitationTest();
+    $employee = ClinicEmployee::create(['clinic_id' => $clinic->id, 'name' => 'New Staff', 'email' => 'fresh@example.com', 'status' => 'active']);
+    ['url' => $url] = app(StaffInvitationService::class)->invite($employee, 'fresh@example.com', $user);
+
+    $this->actingAs($user)->get($url)->assertOk()->assertInertia(fn ($page) => $page->where('status', 'wrong_account'));
+    $this->actingAs($user)->post($url, ['password' => 'a-long-test-password', 'password_confirmation' => 'a-long-test-password'])->assertOk();
+
+    expect(User::query()->where('email', 'fresh@example.com')->exists())->toBeFalse()
+        ->and(auth()->id())->toBe($user->id);
 });

@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { usePage } from '@inertiajs/react';
-import { Lock, RotateCcw, Search, ShieldCheck } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import { History, Lock, Plus, RotateCcw, Search, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { useOwnerModeStepUp } from '@/clinic/ownerModeStepUp';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
-import { Input, Switch } from '@/clinic/ui/controls';
+import { Field, Input, Select, Switch } from '@/clinic/ui/controls';
 import { Modal } from '@/clinic/ui/Modal';
 import { Notice } from '@/clinic/ui/Notice';
 import { PageHeader } from '@/clinic/ui/PageHeader';
+import { toast } from '@/clinic/ui/Toast';
 import { cn } from '@/lib/utils';
 
 interface Cell {
@@ -29,7 +30,17 @@ interface Item {
 interface Props {
   roles: { name: string; changes: number; seat: 'doctor' | 'staff' }[];
   areas: { key: string; label: string; items: Item[] }[];
-  links: { base: string };
+  custom_roles: { id: number; name: string; template: string | null; holders: number; permissions: string[] }[];
+  templates: { template: string; description: string; permissions: string[] }[];
+  links: { base: string; custom: string; people: string; history: string; preview: string };
+}
+
+/** A switch the owner flipped, waiting while they see who it touches. */
+interface PendingChange {
+  title: string;
+  url: string;
+  data: { permission: string; granted: boolean };
+  affected: string[];
 }
 
 const SURFACE = 'rounded-2xl border border-cx-line/80 bg-white shadow-cx-card';
@@ -43,11 +54,14 @@ export default function Roles(props: Props) {
 }
 
 /** What each role may do at this clinic. The owner decides; the standard is the starting point, and every change is recorded. */
-function RolesPage({ roles, areas, links }: Props) {
+function RolesPage({ roles, areas, custom_roles, templates, links }: Props) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
   const stepUp = useOwnerModeStepUp();
   const [search, setSearch] = useState('');
   const [resetting, setResetting] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<Props['custom_roles'][number] | null>(null);
+  const [draft, setDraft] = useState({ name: '', template: '' });
   const url = (role: string, tail: string) => `${links.base}/${encodeURIComponent(role)}/${tail}`;
   const totalChanges = roles.reduce((n, r) => n + r.changes, 0);
 
@@ -59,13 +73,57 @@ function RolesPage({ roles, areas, links }: Props) {
     [areas, search],
   );
 
-  const toggle = (role: string, item: Item, granted: boolean) => stepUp.submit({ method: 'put', url: url(role, 'permissions'), data: { permission: item.permission, granted } });
+  const [pending, setPending] = useState<PendingChange | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  /** Ask who would notice first. Nobody: save at once. Somebody: show their names and wait for a yes. */
+  const change = async (who: Record<string, string>, roleName: string, saveUrl: string, item: Item, granted: boolean) => {
+    const data = { permission: item.permission, granted };
+    setChecking(true);
+    try {
+      const response = await fetch(`${links.preview}?${new URLSearchParams({ ...who, permission: item.permission, granted: granted ? '1' : '0' })}`, {
+        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'same-origin',
+      });
+      if (!response.ok) {
+        throw new Error(String(response.status));
+      }
+      const { affected } = (await response.json()) as { affected: string[] };
+      if (affected.length === 0) {
+        stepUp.submit({ method: 'put', url: saveUrl, data });
+      } else {
+        setPending({ title: `${granted ? 'Give' : 'Take away'} "${item.label}" ${granted ? 'to' : 'from'} ${roleName}?`, url: saveUrl, data, affected });
+      }
+    } catch {
+      toast.error('Could not check who this affects', 'Nothing was changed. Reload the page and try again.');
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const toggle = (role: string, item: Item, granted: boolean) => change({ role }, role, url(role, 'permissions'), item, granted);
+  const toggleCustom = (role: Props['custom_roles'][number], item: Item, granted: boolean) =>
+    change({ custom_role: String(role.id) }, role.name, `${links.base}/custom/${role.id}/permissions`, item, granted);
+  const busy = stepUp.busy || checking;
+  const columnCount = roles.length + custom_roles.length + 1;
+  const chosenTemplate = templates.find((t) => t.template === draft.template);
 
   return (
     <div className="w-full pb-12">
       <PageHeader
         icon={ShieldCheck}
         title="Roles & permissions"
+        actions={
+          <>
+            <Link href={links.history} className="inline-flex h-10 items-center gap-2 rounded-xl px-4 text-[13.5px] font-semibold text-cx-text-2 hover:text-cx-nav-ink">
+              <History className="h-4 w-4" aria-hidden="true" /> History
+            </Link>
+            <Link href={links.people}className="inline-flex h-10 items-center gap-2 rounded-xl px-4 text-[13.5px] font-semibold text-cx-text-2 hover:text-cx-nav-ink">
+              <Users className="h-4 w-4" aria-hidden="true" /> People's access
+            </Link>
+            <Button tone="primary" icon={Plus} onClick={() => setCreating(true)}>New role</Button>
+          </>
+        }
         description={totalChanges > 0 ? `${totalChanges} ${totalChanges === 1 ? 'change' : 'changes'} from the standard roles at this clinic` : 'Every role follows the standard'}
       />
       <Notice tone="info" className="mb-4">
@@ -73,6 +131,7 @@ function RolesPage({ roles, areas, links }: Props) {
         or taking away a permission may ask for your password.
       </Notice>
       {errors.permission && <Notice tone="danger" className="mb-4">{errors.permission}</Notice>}
+      {errors.access && <Notice tone="danger" className="mb-4">{errors.access}</Notice>}
 
       <div className={cn(SURFACE, 'mb-4 p-4')}>
         <div className="relative max-w-sm">
@@ -98,12 +157,21 @@ function RolesPage({ roles, areas, links }: Props) {
                   )}
                 </th>
               ))}
+              {custom_roles.map((role) => (
+                <th key={`custom-${role.id}`} scope="col" className="px-3 py-3 text-center">
+                  <p className="text-[13px] font-semibold normal-case tracking-normal text-cx-nav-ink">{role.name}</p>
+                  <p className="text-[11px] font-normal normal-case tracking-normal text-cx-text-3">Your role · {role.holders} {role.holders === 1 ? 'person' : 'people'}</p>
+                  <button type="button" onClick={() => setDeleting(role)} className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-semibold normal-case tracking-normal text-[#B42318] hover:underline">
+                    <Trash2 className="h-3 w-3" aria-hidden="true" /> Delete
+                  </button>
+                </th>
+              ))}
             </tr>
           </thead>
           {shown.map((area) => (
             <tbody key={area.key} className="divide-y divide-cx-line/60">
               <tr className="bg-cx-slate-bg/60">
-                <th colSpan={roles.length + 1} scope="colgroup" className="sticky left-0 px-5 py-2 text-[12px] font-bold uppercase tracking-[0.06em] text-cx-nav-teal-strong">{area.label}</th>
+                <th colSpan={columnCount} scope="colgroup" className="sticky left-0 px-5 py-2 text-[12px] font-bold uppercase tracking-[0.06em] text-cx-nav-teal-strong">{area.label}</th>
               </tr>
               {area.items.map((item) => (
                 <tr key={item.permission}>
@@ -124,7 +192,7 @@ function RolesPage({ roles, areas, links }: Props) {
                           <Switch
                             aria-label={`${item.label} for ${role.name}`}
                             checked={cell.granted}
-                            disabled={item.locked || stepUp.busy}
+                            disabled={item.locked || busy}
                             onCheckedChange={(on) => toggle(role.name, item, on)}
                           />
                           {cell.changed && <span className="text-[10.5px] font-semibold text-[#B54708]">Standard: {cell.default ? 'on' : 'off'}</span>}
@@ -132,6 +200,16 @@ function RolesPage({ roles, areas, links }: Props) {
                       </td>
                     );
                   })}
+                  {custom_roles.map((role) => (
+                    <td key={`custom-${role.id}`} className="px-3 py-3 text-center align-top">
+                      <Switch
+                        aria-label={`${item.label} for ${role.name}`}
+                        checked={role.permissions.includes(item.permission)}
+                        disabled={item.locked || busy}
+                        onCheckedChange={(on) => toggleCustom(role, item, on)}
+                      />
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>
@@ -155,6 +233,68 @@ function RolesPage({ roles, areas, links }: Props) {
           }
         >
           <p className="text-[13px] text-cx-text-2">People with this role may lose permissions you gave them, or regain ones you took away.</p>
+        </Modal>
+      )}
+      {creating && (
+        <Modal
+          open
+          onOpenChange={(open) => !open && setCreating(false)}
+          size="sm"
+          title="New role"
+          description="Start from a template, then switch permissions on or off in the table. Give the role to people from People's access."
+          footer={
+            <>
+              <Button onClick={() => setCreating(false)} disabled={stepUp.busy}>Cancel</Button>
+              <Button tone="primary" disabled={stepUp.busy || draft.name.trim() === ''} onClick={() => stepUp.submit({ method: 'post', url: links.custom, data: { name: draft.name.trim(), template: draft.template || null }, onSuccess: () => { setCreating(false); setDraft({ name: '', template: '' }); } })}>Create role</Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <Field label="Role name" htmlFor="role-name" error={errors.name}><Input id="role-name" value={draft.name} maxLength={60} placeholder="e.g. Front desk nurse" onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
+            <Field label="Start from" htmlFor="role-template" hint={chosenTemplate?.description ?? 'An empty role with no permissions.'}>
+              <Select id="role-template" value={draft.template} onChange={(e) => setDraft({ ...draft, template: e.target.value })} options={[{ value: '', label: 'Empty role' }, ...templates.map((t) => ({ value: t.template, label: t.template }))]} />
+            </Field>
+          </div>
+        </Modal>
+      )}
+      {deleting && (
+        <Modal
+          open
+          onOpenChange={(open) => !open && setDeleting(null)}
+          size="sm"
+          title={`Delete ${deleting.name}?`}
+          description={deleting.holders > 0 ? `${deleting.holders} ${deleting.holders === 1 ? 'person holds' : 'people hold'} this role and will lose what it gives them.` : 'Nobody holds this role.'}
+          footer={
+            <>
+              <Button onClick={() => setDeleting(null)} disabled={stepUp.busy}>Cancel</Button>
+              <Button tone="danger" disabled={stepUp.busy} onClick={() => stepUp.submit({ method: 'delete', url: `${links.base}/custom/${deleting.id}`, onSuccess: () => setDeleting(null) })}>Delete role</Button>
+            </>
+          }
+        >
+          <p className="text-[13px] text-cx-text-2">This cannot be undone. You can make the role again, but you will have to give it to people again.</p>
+        </Modal>
+      )}
+      {pending && (
+        <Modal
+          open
+          onOpenChange={(open) => !open && setPending(null)}
+          size="sm"
+          title={pending.title}
+          description={`${pending.affected.length} ${pending.affected.length === 1 ? 'person' : 'people'} will notice this from their next page.`}
+          footer={
+            <>
+              <Button onClick={() => setPending(null)} disabled={stepUp.busy}>Cancel</Button>
+              <Button tone="primary" disabled={stepUp.busy} onClick={() => stepUp.submit({ method: 'put', url: pending.url, data: pending.data, onSuccess: () => setPending(null), onError: () => setPending(null) })}>
+                {pending.data.granted ? 'Give it' : 'Take it away'}
+              </Button>
+            </>
+          }
+        >
+          <ul className="max-h-[40vh] space-y-1 overflow-y-auto text-[13px] font-semibold text-cx-nav-ink">
+            {pending.affected.map((name, index) => (
+              <li key={`${name}-${index}`}>{name}</li>
+            ))}
+          </ul>
         </Modal>
       )}
       {stepUp.dialog}
