@@ -52,6 +52,16 @@ class CompanyPackageAddon extends Model
         ];
     }
 
+    /**
+     * Charged once rather than every month: a setup visit, a data import. One
+     * that raises a limit or opens a module is had for as long as it is paid for,
+     * however its price was entered.
+     */
+    public function isOneTime(): bool
+    {
+        return $this->pricing_basis === 'flat' && blank($this->entitlement);
+    }
+
     public function quotationItems(): HasMany
     {
         return $this->hasMany(CompanyQuotationItem::class);

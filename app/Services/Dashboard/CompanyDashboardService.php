@@ -16,8 +16,10 @@ use App\Models\MarketingWhatsAppAccount;
 use App\Models\MarketingWhatsAppConversation;
 use App\Models\MarketingWhatsAppMessage;
 use App\Models\Organization;
+use App\Models\PayrollPeriod;
 use App\Models\SubscriptionEvent;
 use App\Models\User;
+use App\PayrollPeriodStatus;
 use App\Services\Calendar\CompanyCalendarService;
 use App\Services\CRM\SalesTargetService;
 use App\Services\CrmMetricsService;
@@ -360,9 +362,18 @@ class CompanyDashboardService
         ];
     }
 
+    /**
+     * What left the company in the window: expenses paid, plus payroll runs marked paid.
+     *
+     * The same two lines Finance → Overview calls money out. Counting only expenses made the
+     * Dashboard report a healthy profit in a month Finance showed the salaries going out.
+     */
     protected function paidExpenses(CarbonImmutable $from, CarbonImmutable $to): float
     {
-        return (float) CompanyExpense::query()->where('status', ExpenseStatus::Paid->value)->whereBetween('paid_at', [$from, $to])->sum('amount');
+        $expenses = (float) CompanyExpense::query()->where('status', ExpenseStatus::Paid->value)->whereBetween('paid_at', [$from, $to])->sum('amount');
+        $payroll = (float) PayrollPeriod::query()->where('status', PayrollPeriodStatus::Paid->value)->whereBetween('paid_at', [$from, $to])->sum('total_net');
+
+        return round($expenses + $payroll, 2);
     }
 
     /**

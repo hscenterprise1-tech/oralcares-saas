@@ -17,10 +17,12 @@ use App\Models\Demo;
 use App\Models\Lead;
 use App\Models\MarketingWhatsAppMessage;
 use App\Models\Organization;
+use App\Models\PayrollPeriod;
 use App\Models\SecurityAuditLog;
 use App\Models\SubscriptionEvent;
 use App\Models\Trial;
 use App\Models\User;
+use App\PayrollPeriodStatus;
 use App\Services\Finance\MrrService;
 use App\Services\Finance\RevenueMetrics;
 use App\SubscriptionStatus;
@@ -96,6 +98,11 @@ class CompanyReportService
             foreach (self::MONEY_METRICS as $section => $metric) {
                 unset($report[$section][$metric]);
             }
+        }
+
+        /* Expenses are not payroll: what people are paid needs its own right. */
+        if (isset($report['spend']) && ! $allowed(['view-payroll'])) {
+            unset($report['spend']['payroll_paid']);
         }
 
         return $report;
@@ -387,6 +394,15 @@ class CompanyReportService
                 ->where('status', ExpenseStatus::Paid->value)
                 ->whereBetween('paid_at', [$from, $to])
                 ->sum('amount'),
+            /*
+             * What the company paid its people. Finance counts a paid run as money out, so a report
+             * that left it out said "Spent ₹0" in a month Finance showed lakhs leaving. Removed again
+             * in `buildFor()` for anyone who may not see payroll.
+             */
+            'payroll_paid' => (float) PayrollPeriod::query()
+                ->where('status', PayrollPeriodStatus::Paid->value)
+                ->whereBetween('paid_at', [$from, $to])
+                ->sum('total_net'),
             'expenses_committed' => (float) CompanyExpense::query()->committed()->sum('amount'),
             'awaiting_approval' => (float) CompanyExpense::query()->awaitingApproval()->sum('amount'),
             'by_category' => CompanyExpense::query()

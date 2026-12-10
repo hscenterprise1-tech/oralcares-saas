@@ -246,6 +246,7 @@ export default function Customer(props: AccountPageProps) {
         }
         plans={plans}
         addons={addonCatalogue}
+        gstFactor={props.gstFactor}
         onClose={() => setBill(null)}
       />
       <PayModal order={paying} onClose={() => setPaying(null)} />

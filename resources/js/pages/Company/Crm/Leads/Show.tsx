@@ -504,6 +504,12 @@ function Masthead({
               ? `${deal.probability_to_close}% · ${money(deal.weighted_value)} weighted`
               : 'Choose a package to value this deal'}
           </p>
+          {deal.expected_close_date && !['won', 'lost'].includes(deal.status) && (
+            <p className="text-[11px] text-ovs-crm-text-muted">
+              Expected to close{' '}
+              {new Date(deal.expected_close_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}
+            </p>
+          )}
         </div>
       </div>
 
@@ -1299,6 +1305,7 @@ function ClosingHero({
         onClose={() => setRevising(false)}
         quotationId={live.id}
         quotationNumber={live.quotation_number}
+        currentTerm={live.billing_cycle}
         leadId={dealId}
       />
     </>
@@ -2162,7 +2169,10 @@ export default function DealDetail({
   const completeForm = useForm({ outcome: 'interested', feedback: '' });
 
   const [rescheduling, setRescheduling] = React.useState<number | null>(null);
-  const rescheduleForm = useForm({ scheduled_at: '', notes: '' });
+  const rescheduleForm = useForm({ scheduled_at: '', notes: '', meeting_link: '' });
+  const movingDemo = evaluation.demos.find((d) => d.id === rescheduling);
+  /* An online booking made without a link has to be given one as it moves. */
+  const movingNeedsLink = !!movingDemo && movingDemo.meeting_platform !== 'in_person' && !movingDemo.meeting_link;
 
   /*
    * `additional_days` and `reason`, matching what
@@ -2786,13 +2796,13 @@ export default function DealDetail({
               loading={rescheduleForm.processing}
               onClick={() => {
                 /*
-                 * Only the new time is sent. Everything else the endpoint
-                 * accepts is already on the demo, and resending it blank would
-                 * clear the meeting link on every move.
+                 * Everything not asked for here is already on the demo, and
+                 * resending it blank would clear it on every move.
                  */
                 rescheduleForm.transform((data) => ({
                   scheduled_at: data.scheduled_at,
                   notes: data.notes || null,
+                  meeting_link: data.meeting_link || null,
                 }));
                 rescheduleForm.post(route('company.crm.demos.reschedule', rescheduling as number), {
                   preserveScroll: true,
@@ -2816,6 +2826,15 @@ export default function DealDetail({
               onChange={(e) => rescheduleForm.setData('scheduled_at', e.target.value)}
             />
           </CrmFormField>
+
+          {movingNeedsLink && (
+            <CrmFormField label="Meeting link" required error={rescheduleForm.errors.meeting_link} hint="This booking has none yet.">
+              <CrmInput
+                value={rescheduleForm.data.meeting_link}
+                onChange={(e) => rescheduleForm.setData('meeting_link', e.target.value)}
+              />
+            </CrmFormField>
+          )}
 
           <CrmFormField label="Why it moved" error={rescheduleForm.errors.notes}>
             <CrmTextarea

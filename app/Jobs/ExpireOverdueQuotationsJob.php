@@ -41,7 +41,7 @@ class ExpireOverdueQuotationsJob implements ShouldQueue
     public function handle(QuotationActivityService $activityService, NotificationEngineService $engine): void
     {
         CompanyQuotation::query()
-            ->with('assignedTo.user')
+            ->with(['assignedTo.user', 'lead.assignedUser'])
             ->whereNotNull('valid_until')
             ->whereDate('valid_until', '<', now()->toDateString())
             ->whereIn('status', array_map(fn ($s) => $s->value, self::EXPIRABLE_STATUSES))
@@ -71,13 +71,13 @@ class ExpireOverdueQuotationsJob implements ShouldQueue
      *
      * `assignedTo` is a CompanyEmployee, not a User, and the notification
      * engine notifies users — so the hop through `user` is required, not
-     * incidental. An employee record with no linked user account, or a
-     * quotation with no owner at all, has nobody to tell; the activity log
+     * incidental. An owner who is not on the people list is reached through the
+     * deal instead. With neither there is nobody to tell; the activity log
      * still records the change, so nothing is lost when this returns early.
      */
     protected function notifyOwner(NotificationEngineService $engine, CompanyQuotation $quotation, string $previous): void
     {
-        $owner = $quotation->assignedTo?->user;
+        $owner = $quotation->assignedTo?->user ?? $quotation->lead?->assignedUser;
 
         if (! $owner) {
             return;

@@ -79,19 +79,53 @@ const window_ = (row: PeriodRow) => {
   return `${fmt(row.period_start)} – ${fmt(row.period_end)}`;
 };
 
+const isoDate = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+/**
+ * The window a person is almost certainly about to type: the calendar month after the latest run,
+ * or last month when there is none yet. Offered, never forced.
+ */
+const suggestedWindow = (rows: PeriodRow[]) => {
+  const latestEnd = rows
+    .map((row) => row.period_end)
+    .filter((end): end is string => Boolean(end))
+    .sort()
+    .pop();
+  const today = new Date();
+  const first = latestEnd
+    ? new Date(new Date(`${latestEnd}T00:00:00`).getFullYear(), new Date(`${latestEnd}T00:00:00`).getMonth() + 1, 1)
+    : new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+
+  return {
+    label: first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
+    start: isoDate(first),
+    end: isoDate(last),
+  };
+};
+
 export default function PayrollWorkspace({ periods, components, can, legacy }: Props) {
   const [componentsOpen, setComponentsOpen] = useState(false);
   const [form, setForm] = useState({ open: false, label: '', start: '', end: '' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
 
   const rows = periods.data ?? [];
   const open = rows.find((row) => row.status !== 'paid');
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    setSaving(true);
     router.post(
       '/company/people/payroll',
       { label: form.label, period_start: form.start, period_end: form.end },
-      { preserveScroll: true, onSuccess: () => setForm({ open: false, label: '', start: '', end: '' }) },
+      {
+        preserveScroll: true,
+        onSuccess: () => setForm({ open: false, label: '', start: '', end: '' }),
+        onError: setErrors,
+        onFinish: () => setSaving(false),
+      },
     );
   };
 
@@ -113,7 +147,14 @@ export default function PayrollWorkspace({ periods, components, can, legacy }: P
               <CrmButton icon={ListPlus} onClick={() => setComponentsOpen(true)}>
                 Salary components
               </CrmButton>
-              <CrmButton tone="primary" icon={Plus} onClick={() => setForm({ ...form, open: true })}>
+              <CrmButton
+                tone="primary"
+                icon={Plus}
+                onClick={() => {
+                  setErrors({});
+                  setForm({ ...suggestedWindow(rows), open: true });
+                }}
+              >
                 New run
               </CrmButton>
             </div>
@@ -189,23 +230,23 @@ export default function PayrollWorkspace({ periods, components, can, legacy }: P
         footer={
           <>
             <CrmButton onClick={() => setForm({ ...form, open: false })}>Cancel</CrmButton>
-            <CrmButton tone="primary" type="submit" form="payroll-run-form">
-              Create run
+            <CrmButton tone="primary" type="submit" form="payroll-run-form" disabled={saving}>
+              {saving ? 'Creating…' : 'Create run'}
             </CrmButton>
           </>
         }
       >
         <form id="payroll-run-form" onSubmit={submit} className="flex flex-col gap-3.5">
-          <CrmFormField label="Label" required hint="How people will refer to it, e.g. September 2026.">
+          <CrmFormField label="Label" required hint="How people will refer to it, e.g. September 2026." error={errors.label}>
             <CrmInput required value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
           </CrmFormField>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <CrmFormField label="Period start" required>
+            <CrmFormField label="Period start" required error={errors.period_start}>
               <CrmInput type="date" required value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
             </CrmFormField>
 
-            <CrmFormField label="Period end" required>
+            <CrmFormField label="Period end" required error={errors.period_end}>
               <CrmInput type="date" required value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />
             </CrmFormField>
           </div>

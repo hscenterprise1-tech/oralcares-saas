@@ -21,7 +21,9 @@ use Illuminate\Support\Facades\DB;
  * has been decided. When one is, it writes entries here — and the balances it
  * produced before that stay exactly as they were.
  *
- * Nothing accrues on its own. There is no scheduled job quietly granting days.
+ * The yearly grant is written by `PeopleAutomation::grantYearlyLeave()` (a daily job, part-year for
+ * joiners) as ordinary accrual entries; nothing else adds days on its own, and carry-forward is still
+ * only ever recorded by a person.
  */
 class LeaveBalanceService
 {

@@ -214,7 +214,7 @@ test('it completes demo with outcome and feedback transitioning lead stage', fun
     $demo = Demo::create([
         'lead_id' => $lead->id,
         'presenter_id' => $this->employeeUser->id,
-        'scheduled_at' => Carbon::today()->setHour(11),
+        'scheduled_at' => Carbon::now()->subHour(),
         'status' => DemoStatus::Scheduled,
     ]);
 

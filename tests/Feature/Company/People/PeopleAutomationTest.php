@@ -72,6 +72,19 @@ it('writes last month’s earned sales incentive once', function () {
     expect((float) CompanyIncentive::sole()->amount)->toBe((float) $target->incentive_bonus);
 });
 
+it('does not send an incentive to salary when it was already paid by hand', function () {
+    $employee = CompanyEmployee::factory()->create();
+    SalesTarget::query()->forceCreate([
+        'organization_id' => $employee->user->organization_id ?? Organization::factory()->create()->id,
+        'user_id' => $employee->user_id, 'period_month' => '2026-11-01', 'target_revenue' => 0, 'incentive_bonus' => 5000,
+        'incentive_paid_at' => '2026-11-30 12:00:00',
+    ]);
+
+    app(PeopleAutomation::class)->recordSalesIncentives();
+
+    expect(CompanyIncentive::count())->toBe(0);
+});
+
 it('ticks only the joining steps the records prove', function () {
     $employee = CompanyEmployee::factory()->create(['joining_date' => '2026-11-20']);
     CompanyAsset::create(['asset_code' => 'AST-1', 'name' => 'ThinkPad', 'category' => 'laptop', 'status' => 'assigned', 'employee_id' => $employee->id]);

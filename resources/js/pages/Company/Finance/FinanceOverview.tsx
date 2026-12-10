@@ -161,9 +161,10 @@ const compact = (value: number) => {
   const abs = Math.abs(value);
   if (abs >= 10000000) return `₹${(value / 10000000).toFixed(2)}Cr`;
   if (abs >= 100000) return `₹${(value / 100000).toFixed(2)}L`;
-  if (abs >= 1000) return `₹${(value / 1000).toFixed(1)}K`;
+  if (abs >= 10000) return `₹${(value / 1000).toFixed(1)}K`;
 
-  return `₹${Math.round(value)}`;
+  /* Under ten thousand the full figure fits, and a bill of ₹1,270 should not read as ₹1.3K. */
+  return `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Math.round(value))}`;
 };
 
 const day = (iso: string | null) =>

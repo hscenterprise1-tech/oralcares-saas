@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { CrmActionBar, CrmModal, CrmButton, CrmFormField, CrmInput, CrmSelect, CrmTextarea, inr } from '@/pages/Company/design';
-import type { PlanSizing } from '../../Commercial/commercial';
+import { TERMS, periodMonths, termMonths, type PlanSizing } from '../../Commercial/commercial';
 
 /*
  * Revise a quotation — see `QuotationController::revise()`.
@@ -17,15 +17,21 @@ export function QuotationReviseModal({
   onClose,
   quotationId,
   quotationNumber,
+  currentTerm,
   leadId,
 }: {
   isOpen: boolean;
   onClose: () => void;
   quotationId: number;
   quotationNumber: string;
+  /** How long the version being revised is sold for. */
+  currentTerm: string;
   leadId: number;
 }) {
   const [packageId, setPackageId] = useState('');
+  /* Empty until picked, so the version being revised keeps its own term. */
+  const [pickedTerm, setPickedTerm] = useState('');
+  const term = pickedTerm || currentTerm;
   const [doctors, setDoctors] = useState<number | ''>('');
   const [branches, setBranches] = useState<number | ''>('');
   const [sizing, setSizing] = useState<PlanSizing | null>(null);
@@ -36,6 +42,7 @@ export function QuotationReviseModal({
 
   const close = () => {
     setPackageId('');
+    setPickedTerm('');
     setDoctors('');
     setBranches('');
     setSizing(null);
@@ -72,6 +79,11 @@ export function QuotationReviseModal({
   }, [isOpen, leadId, doctors, branches]);
 
   const selected = sizing?.options.find((option) => String(option.plan_id) === packageId) ?? null;
+  const months = termMonths(term);
+  const selectedTotal = selected
+    ? Math.round((selected.base * (months / periodMonths(selected.billing_period)) + (selected.total - selected.base) * months) * 100) / 100
+    : null;
+  const termLabel = TERMS.find((item) => item.value === term)?.label ?? '';
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,6 +99,7 @@ export function QuotationReviseModal({
       route('company.crm.quotations.revise', quotationId),
       {
         company_plan_id: packageId,
+        billing_cycle: term,
         doctors: doctors === '' ? undefined : doctors,
         branches: branches === '' ? undefined : branches,
         notes,
@@ -147,9 +160,21 @@ export function QuotationReviseModal({
           </CrmSelect>
         </CrmFormField>
 
+        <CrmFormField label="For how long" error={errors.billing_cycle} hint="The whole term is paid up front, and access lasts as long.">
+          <CrmSelect value={term} onChange={(e) => setPickedTerm(e.target.value)}>
+            {TERMS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </CrmSelect>
+        </CrmFormField>
+
         <div className="flex items-baseline justify-between border-t border-ovs-crm-border pt-3">
-          <span className="text-xs font-medium text-ovs-crm-text-secondary">Package price · before tax</span>
-          <span className="text-base font-semibold tabular-nums text-ovs-crm-text-primary">{selected ? inr(selected.total) : '—'}</span>
+          <span className="text-xs font-medium text-ovs-crm-text-secondary">
+            Package price for {termLabel} · {sizing?.prices_include_gst === false ? 'before tax' : 'GST included'}
+          </span>
+          <span className="text-base font-semibold tabular-nums text-ovs-crm-text-primary">{selectedTotal !== null ? inr(selectedTotal) : '—'}</span>
         </div>
 
         <CrmFormField label="Notes" error={errors.notes} hint="Internal. Not shown to the customer.">

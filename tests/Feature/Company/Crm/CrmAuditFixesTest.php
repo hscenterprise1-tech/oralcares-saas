@@ -97,7 +97,8 @@ it('stamps recurring revenue from what was sold, not the plan list price', funct
 
     expect($mrr->snapshotValueFor($plan, $sold))->toBe(9000.0)
         ->and($mrr->snapshotValueFor($plan, $unapproved))->toBe($mrr->snapshotValueFor($plan))
-        ->and($mrr->snapshotValueFor($plan))->toBe(1500.0);
+        /* The ₹1,500 list price less the GST inside it. */
+        ->and($mrr->snapshotValueFor($plan))->toBe(1271.19);
 });
 
 it('lists the deal feed entries for a quotation in its history', function () {
@@ -149,12 +150,14 @@ it('refuses to book or move a demo into the past', function () {
         'lead_id' => $lead->id,
         'scheduled_at' => now()->subDays(2)->toDateTimeString(),
         'meeting_platform' => 'google_meet',
+        'meeting_link' => 'https://meet.google.com/abc-defg-hij',
     ])->assertSessionHasErrors('scheduled_at');
 
     $this->actingAs($rep)->post(route('company.crm.demos.store'), [
         'lead_id' => $lead->id,
         'scheduled_at' => now()->addDays(2)->toDateTimeString(),
         'meeting_platform' => 'google_meet',
+        'meeting_link' => 'https://meet.google.com/abc-defg-hij',
     ])->assertSessionHasNoErrors();
 
     $demo = Demo::where('lead_id', $lead->id)->firstOrFail();

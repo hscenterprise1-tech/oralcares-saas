@@ -7,6 +7,7 @@ use App\Models\CompanyPlan;
 use App\Models\SubscriptionOrder;
 use App\Models\User;
 use App\Services\CommercialRenewalService;
+use App\Services\CRM\GstCalculationService;
 use App\Services\CustomerSuccess\SubscriptionOrderService;
 use App\Services\Finance\MrrService;
 use App\Services\LeadWorkspaceService;
@@ -74,6 +75,7 @@ class RenewalController extends Controller
                     'limits' => "{$plan->max_users} users · {$plan->max_doctors} doctors · {$plan->max_branches} branches",
                 ])
                 ->values(),
+            'gstFactor' => app(GstCalculationService::class)->listPriceOfNet(100) / 100,
             'can' => [
                 'manageContract' => Gate::allows('cs.accounts.manage'),
                 'viewAccount' => Gate::allows('view-organizations'),

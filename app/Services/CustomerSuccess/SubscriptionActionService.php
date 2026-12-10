@@ -11,6 +11,7 @@ use App\Models\CompanySubscriptionAddon;
 use App\Models\License;
 use App\Models\SubscriptionEvent;
 use App\Models\User;
+use App\Services\CRM\GstCalculationService;
 use App\Services\Provisioning\EntitlementResolver;
 use App\Services\ResourceLimitService;
 use App\SubscriptionStatus;
@@ -296,7 +297,7 @@ class SubscriptionActionService
                 event: 'addon_added',
                 actor: $actor,
                 reason: $reason,
-                attributes: $addToMrr ? ['mrr' => round((float) $subscription->mrr + (float) $catalogue->price * $quantity, 2)] : [],
+                attributes: $addToMrr ? ['mrr' => round((float) $subscription->mrr + app(GstCalculationService::class)->netOfListPrice((float) $catalogue->price * $quantity), 2)] : [],
                 extraChanges: ['addon' => $addon->label(), 'quantity' => $quantity, 'unit_price' => (float) $catalogue->price],
             );
 
@@ -332,7 +333,7 @@ class SubscriptionActionService
                 event: 'addon_removed',
                 actor: $actor,
                 reason: $reason,
-                attributes: $subtractFromMrr ? ['mrr' => max(0, round((float) $subscription->mrr - (float) $addon->price * $addon->quantity, 2))] : [],
+                attributes: $subtractFromMrr ? ['mrr' => max(0, round((float) $subscription->mrr - app(GstCalculationService::class)->netOfListPrice((float) $addon->price * $addon->quantity), 2))] : [],
                 extraChanges: ['addon' => $addon->label(), 'quantity' => (int) $addon->quantity],
             );
         });

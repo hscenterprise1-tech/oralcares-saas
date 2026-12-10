@@ -358,6 +358,30 @@ class LeadAutomationService
         return true;
     }
 
+    /* ───────────────────────── Missed close dates ───────────────────────── */
+
+    /** Tell the owner of every open deal whose expected close date has gone by. */
+    public function flagPassedCloseDates(): int
+    {
+        $flagged = 0;
+
+        Lead::query()
+            ->whereNotNull('assigned_user_id')
+            ->whereDate('expected_close_date', '<', now()->toDateString())
+            ->whereNotIn('status', [LeadStatus::Won->value, LeadStatus::Lost->value])
+            ->chunkById(200, function ($leads) use (&$flagged) {
+                foreach ($leads as $lead) {
+                    try {
+                        $flagged += (int) app(DealAlerts::class)->closeDatePassed($lead);
+                    } catch (Throwable $e) {
+                        Log::warning('Missed close date not flagged', ['lead_id' => $lead->id, 'reason' => $e->getMessage()]);
+                    }
+                }
+            });
+
+        return $flagged;
+    }
+
     /* ───────────────────────── Cold leads and win-backs ───────────────────────── */
 
     /**

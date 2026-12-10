@@ -109,6 +109,7 @@ class DealPageService
                 'expected_mrr' => (float) ($lead->expected_mrr ?? 0),
                 'expected_arr' => (float) ($lead->expected_arr ?: ($lead->expected_mrr ? $lead->expected_mrr * 12 : 0)),
                 'probability_to_close' => (int) ($lead->probability_to_close ?? 0),
+                'expected_close_date' => $lead->expected_close_date?->format('Y-m-d'),
                 'lead_score' => (int) ($lead->lead_score ?? $lead->automated_score ?? 0),
                 'weighted_value' => round(
                     (float) ($lead->expected_arr ?: ($lead->expected_mrr ? $lead->expected_mrr * 12 : 0))
@@ -586,6 +587,11 @@ class DealPageService
                 'contact_name' => $b->contact_name,
                 'phone' => $b->phone,
                 'email' => $b->email,
+                /* Saving rewrites every site from the form, so a figure left out here is erased. */
+                'doctor_count' => $b->doctor_count,
+                'bed_count' => $b->bed_count,
+                'treatment_station_count' => $b->treatment_station_count,
+                'operation_theatre_count' => $b->operation_theatre_count,
             ])->values()->all(),
             'contacts' => Contact::query()
                 ->where('lead_id', $lead->id)
@@ -625,6 +631,7 @@ class DealPageService
                 'expected_mrr' => $lead->expected_mrr !== null ? (float) $lead->expected_mrr : null,
                 'expected_arr' => $lead->expected_arr !== null ? (float) $lead->expected_arr : null,
                 'probability_to_close' => $lead->probability_to_close !== null ? (int) $lead->probability_to_close : null,
+                'expected_close_date' => $lead->expected_close_date?->format('Y-m-d'),
                 'priority' => $this->value($lead->priority),
                 'notes' => $lead->followup_notes,
             ],

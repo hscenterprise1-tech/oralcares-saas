@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\CustomerSuccess;
 
+use App\ClinicPasswordTokenPurpose;
 use App\LeadStatus;
 use App\Models\Clinic;
 use App\Models\ClinicOwnerInvitation;
+use App\Models\ClinicPasswordToken;
 use App\Models\ClinicProvisioningRun;
 use App\Models\CompanySubscription;
 use App\Models\Lead;
@@ -50,6 +52,19 @@ class CustomerJourneyService
             ->where(fn ($query) => $query->where('user_type', UserType::ClinicUser)->orWhere('email', $organization->email))
             ->pluck('id');
 
+        /*
+         * A clinic built when its trial started never had an owner invitation: its owner got a
+         * one-time password-setup link instead. Without this the page said "Not sent yet" for a
+         * link that had gone out days ago, and a rep resent it for nothing.
+         */
+        $setupLink = $admins->isNotEmpty()
+            ? ClinicPasswordToken::query()
+                ->whereIn('user_id', $admins)
+                ->where('purpose', ClinicPasswordTokenPurpose::Setup)
+                ->latest('id')
+                ->first()
+            : null;
+
         $signedIn = $invitation?->accepted_at !== null
             || ($admins->isNotEmpty() && LoginHistory::query()->whereIn('user_id', $admins)->where('status', 'success')->exists());
 
@@ -92,11 +107,12 @@ class CustomerJourneyService
                 'key' => 'link',
                 'label' => 'Link sent to owner',
                 /* A clinic set up before invitations existed has an owner who already signs in. */
-                'done' => $invitation?->sent_at !== null || $signedIn,
+                'done' => $invitation?->sent_at !== null || $setupLink !== null || $signedIn,
                 'failed' => ! $signedIn && $invitation?->status === OwnerInvitationStatus::Expired,
                 'detail' => match (true) {
                     $invitation?->status === OwnerInvitationStatus::Expired && ! $signedIn => 'The link expired. Send it again.',
                     $invitation?->sent_at !== null => 'Sent '.$invitation->sent_at->format('d M Y').' to '.$invitation->email,
+                    $setupLink !== null => 'Sent '.$setupLink->created_at->format('d M Y').' to '.$setupLink->email,
                     $signedIn => 'Owner already has access',
                     $clinic !== null && ! $failed => 'Not sent yet',
                     default => 'Sent once the account is ready',

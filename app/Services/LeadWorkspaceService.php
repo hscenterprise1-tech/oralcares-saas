@@ -37,9 +37,9 @@ use App\OrganizationType;
 use App\QuotationStatus;
 use App\Services\CRM\CrmSettingsService;
 use App\Services\CRM\DealActivityRecorder;
+use App\Services\CRM\DealAlerts;
 use App\Services\CRM\DealConversationService;
 use App\Services\CRM\DealStageService;
-use App\Services\CRM\DealAlerts;
 use App\Services\CRM\DemoFeedbackService;
 use App\Services\CRM\GstCalculationService;
 use App\Services\CRM\LeadFollowupSyncService;
@@ -3336,17 +3336,29 @@ class LeadWorkspaceService
             'status' => DemoStatus::Rescheduled,
         ]);
 
+        $demoMode = $data['demo_mode'] ?? $demo->demo_mode ?? 'online';
+
+        /* The same call on a new date: the tool and the dial-in details go with it, unless the mode changed. */
+        $platform = match (true) {
+            $demoMode === 'in_person' => Demo::PLATFORM_IN_PERSON,
+            $demo->isRemote() => $demo->meeting_platform ?? Demo::PLATFORM_GOOGLE_MEET,
+            default => Demo::PLATFORM_GOOGLE_MEET,
+        };
+
         // Create new linked Demo record
         $newDemo = Demo::create([
             'lead_id' => $demo->lead_id,
             'presenter_id' => $data['presenter_id'] ?? $demo->presenter_id,
             'scheduled_at' => $newScheduledAt,
             'duration_minutes' => $duration,
-            'demo_mode' => $data['demo_mode'] ?? $demo->demo_mode ?? 'online',
+            'demo_mode' => $demoMode,
+            'meeting_platform' => $platform,
             'location' => $data['location'] ?? $demo->location,
             'status' => DemoStatus::Scheduled,
             'confirmation_status' => DemoConfirmationStatus::Pending,
             'meeting_link' => $meetingLink,
+            'meeting_id' => $demo->meeting_id,
+            'passcode' => $demo->passcode,
             'notes' => $notes,
             'rescheduled_from_id' => $demo->id,
         ]);
@@ -3401,6 +3413,22 @@ class LeadWorkspaceService
         }
     }
 
+    /**
+     * A demo cannot have happened, or been missed, before it starts.
+     *
+     * Completing one booked for tomorrow moved the deal on, dropped a follow-up task and
+     * started the feedback request for a meeting that had not taken place. Fifteen
+     * minutes of grace covers a rep closing the form as the call ends early.
+     */
+    protected function assertDemoHasStarted(Demo $demo, string $verb): void
+    {
+        if ($demo->scheduled_at && $demo->scheduled_at->gt(now()->addMinutes(15))) {
+            throw new InvalidArgumentException(
+                "This demo is booked for {$demo->scheduled_at->format('d M Y, h:i A')}, so it cannot be {$verb} yet. Reschedule it if the time has changed."
+            );
+        }
+    }
+
     public function confirmDemo(Demo $demo, string $confirmationStatus, ?User $user = null): Demo
     {
         $this->assertDemoTransitionAllowed($demo, 'confirmed');
@@ -3431,6 +3459,7 @@ class LeadWorkspaceService
     public function completeDemo(Demo $demo, array $data, ?User $user = null): Demo
     {
         $this->assertDemoTransitionAllowed($demo, 'completed');
+        $this->assertDemoHasStarted($demo, 'marked as done');
 
         $rawOutcome = $data['outcome'] ?? DemoOutcome::Interested->value;
         $outcomeEnum = DemoOutcome::tryFrom($rawOutcome) ?? DemoOutcome::Interested;
@@ -3516,6 +3545,7 @@ class LeadWorkspaceService
     public function markDemoNoShow(Demo $demo, array $data = [], ?User $user = null): Demo
     {
         $this->assertDemoTransitionAllowed($demo, 'marked as no-show');
+        $this->assertDemoHasStarted($demo, 'marked as a no-show');
 
         $notes = $data['notes'] ?? 'Client did not attend scheduled demo.';
 
@@ -4356,22 +4386,29 @@ class LeadWorkspaceService
      * failing the whole quotation — the same tolerance a freeform custom
      * line already has for a blank title.
      *
+     * Catalogue prices are per month (a package's own billing period, an
+     * add-on's month), and a quotation bills its whole term at once, so every
+     * recurring line is priced for `$months`. A one-time add-on is charged once.
+     *
      * @param  list<int>  $addonIds
      * @return list<array<string, mixed>>
      */
-    protected function buildPackageLineItems(?int $companyPlanId, int $additionalUsers, array $addonIds, ?int $doctors = null, ?int $branches = null): array
+    protected function buildPackageLineItems(?int $companyPlanId, int $additionalUsers, array $addonIds, ?int $doctors = null, ?int $branches = null, int $months = 1): array
     {
         $lines = [];
 
         $plan = $companyPlanId ? CompanyPlan::where('is_active', true)->find($companyPlanId) : null;
 
         if ($plan) {
+            /* How many of the package's own billing periods the term covers. */
+            $periods = $months / $plan->billingCycle()->months();
+
             $lines[] = [
                 'title' => $plan->name,
-                'description' => $plan->description,
+                'description' => $months > 1 ? trim("For {$months} months. {$plan->description}") : $plan->description,
                 'item_type' => 'package_base',
                 'quantity' => 1,
-                'unit_price' => (float) $plan->price,
+                'unit_price' => round((float) $plan->price * $periods, 2),
                 'discount' => 0.00,
             ];
 
@@ -4388,7 +4425,10 @@ class LeadWorkspaceService
                     throw new InvalidArgumentException(implode(' ', $priced['problems']).' Choose a larger package.');
                 }
 
-                array_push($lines, ...$priced['lines']);
+                array_push($lines, ...array_map(
+                    fn (array $line) => ['unit_price' => round($line['unit_price'] * $months, 2)] + $line,
+                    $priced['lines'],
+                ));
             }
 
             if ($additionalUsers > 0 && $plan->additional_user_price !== null) {
@@ -4397,7 +4437,7 @@ class LeadWorkspaceService
                     'description' => "Beyond the {$plan->max_users} users included in {$plan->name}.",
                     'item_type' => 'additional_users',
                     'quantity' => $additionalUsers,
-                    'unit_price' => (float) $plan->additional_user_price,
+                    'unit_price' => round((float) $plan->additional_user_price * $periods, 2),
                     'discount' => 0.00,
                 ];
             }
@@ -4408,14 +4448,14 @@ class LeadWorkspaceService
                 ->where('is_active', true)
                 ->orderBy('sort_order')
                 ->get()
-                ->each(function (CompanyPackageAddon $addon) use (&$lines) {
+                ->each(function (CompanyPackageAddon $addon) use (&$lines, $months) {
                     $lines[] = [
                         'title' => $addon->name,
                         'description' => null,
                         'item_type' => 'addon',
                         'company_package_addon_id' => $addon->id,
                         'quantity' => 1,
-                        'unit_price' => (float) $addon->price,
+                        'unit_price' => $addon->isOneTime() ? (float) $addon->price : round((float) $addon->price * $months, 2),
                         'discount' => 0.00,
                     ];
                 });
@@ -4455,23 +4495,14 @@ class LeadWorkspaceService
             }
 
             /*
-             * Quotations are prepared by an employee, and `prepared_by_id` is
-             * not nullable, so a rep who has no employee record yet needs one.
-             *
-             * The fallback keyed that record on `organization_id`, a column
-             * `company_employees` does not have — so every rep without an
-             * employee row got a 500 instead of a quotation. `user_id` is the
-             * column that exists and the identity that actually matters.
+             * Both columns point at the people list, and not everyone who can
+             * raise or own a quotation is on it. Nobody is added to it just to
+             * fill a column; the quotation simply names no one there.
              */
-            $employee = $user
-                ? CompanyEmployee::firstOrCreate(
-                    ['user_id' => $user->id],
-                    [
-                        'employee_code' => 'EMP-'.Str::random(5),
-                        'employment_status' => 'active',
-                    ]
-                )
-                : CompanyEmployee::query()->firstOrFail();
+            $preparedById = $user ? CompanyEmployee::where('user_id', $user->id)->value('id') : null;
+            $ownerEmployeeId = $lead->assigned_user_id
+                ? CompanyEmployee::where('user_id', $lead->assigned_user_id)->value('id')
+                : null;
 
             $baseAttributes = [
                 'organization_id' => $lead->organization_id,
@@ -4479,8 +4510,8 @@ class LeadWorkspaceService
                 'lead_id' => $lead->id,
                 'company_plan_id' => $data['company_plan_id'] ?? null,
                 'billing_cycle' => $data['billing_cycle'] ?? BillingCycle::Monthly->value,
-                'prepared_by_id' => $employee->id,
-                'assigned_id' => $lead->assigned_user_id ? ($employee->id) : null,
+                'prepared_by_id' => $preparedById,
+                'assigned_id' => $ownerEmployeeId,
                 'status' => QuotationStatus::Draft,
                 'valid_until' => ! empty($data['valid_until']) ? Carbon::parse($data['valid_until']) : now()->addDays(30),
                 'notes' => $data['notes'] ?? null,
@@ -4497,6 +4528,7 @@ class LeadWorkspaceService
                  * on record rather than re-read from config every time.
                  */
                 'gst_rate' => isset($data['gst_rate']) ? (float) $data['gst_rate'] : null,
+                'prices_include_gst' => (bool) config('commercial.prices_include_gst'),
             ];
 
             [$quotation, $quotationNumber] = $this->saveQuotationWithUniqueNumber($numberService, $baseAttributes);
@@ -4514,6 +4546,7 @@ class LeadWorkspaceService
                 $data['addon_ids'] ?? [],
                 isset($data['doctors']) ? (int) $data['doctors'] : null,
                 isset($data['branches']) ? (int) $data['branches'] : null,
+                ($quotation->billing_cycle ?? BillingCycle::Monthly)->months(),
             );
 
             $this->saveItemsAndCalculateTotals($quotation, [...$packageItems, ...$items]);
@@ -4664,6 +4697,10 @@ class LeadWorkspaceService
                 // at a given rate does not see it change because the config
                 // moved on. A caller may still override it explicitly.
                 'gst_rate' => isset($data['gst_rate']) ? (float) $data['gst_rate'] : $parentQuotation->gst_rate,
+                /* Priced again from the catalogue it reads today's way; lines carried over keep the parent's. */
+                'prices_include_gst' => ! empty($data['company_plan_id'])
+                    ? (bool) config('commercial.prices_include_gst')
+                    : (bool) $parentQuotation->prices_include_gst,
             ]);
 
             $revised->save();
@@ -4676,6 +4713,7 @@ class LeadWorkspaceService
                     $data['addon_ids'] ?? [],
                     isset($data['doctors']) ? (int) $data['doctors'] : null,
                     isset($data['branches']) ? (int) $data['branches'] : null,
+                    ($revised->billing_cycle ?? BillingCycle::Monthly)->months(),
                 )
                 : [];
 
@@ -5004,6 +5042,32 @@ class LeadWorkspaceService
     }
 
     /**
+     * GST on what a quotation comes to after its discount. Where the quoted
+     * prices already contain GST that figure is the total; otherwise GST goes on
+     * top of it. Which one is the quotation's own record, not today's setting.
+     *
+     * @return array{taxable_amount: float, gst_rate: float, tax_type: ?string, cgst_amount: float, sgst_amount: float, igst_amount: float, total_tax: float, grand_total: float}
+     */
+    protected function quotationTax(CompanyQuotation $quotation, float $afterDiscount): array
+    {
+        $gst = app(GstCalculationService::class);
+        $arguments = [
+            $afterDiscount,
+            Organization::provider()?->state,
+            $quotation->lead?->state,
+            $quotation->gst_rate !== null ? (float) $quotation->gst_rate : (float) config('commercial.default_gst_rate', 18.00),
+        ];
+
+        if ($quotation->prices_include_gst) {
+            return $gst->calculateInclusive(...$arguments) + ['grand_total' => round($afterDiscount, 2)];
+        }
+
+        $breakdown = $gst->calculate(...$arguments);
+
+        return $breakdown + ['grand_total' => max(0.00, $afterDiscount + $breakdown['total_tax'])];
+    }
+
+    /**
      * Compute authoritative server-side line item calculations, GST included.
      *
      * `$tax` used to be a bare figure a caller passed in — never a rate, never
@@ -5077,20 +5141,8 @@ class LeadWorkspaceService
             );
         }
 
-        $taxableAmount = max(0.00, $subtotal - $effectiveDiscount);
-
-        $gstRate = $quotation->gst_rate !== null
-            ? (float) $quotation->gst_rate
-            : (float) config('commercial.default_gst_rate', 18.00);
-
-        $breakdown = app(GstCalculationService::class)->calculate(
-            $taxableAmount,
-            Organization::provider()?->state,
-            $quotation->lead?->state,
-            $gstRate,
-        );
-
-        $grandTotal = max(0.00, $taxableAmount + $breakdown['total_tax']);
+        $breakdown = $this->quotationTax($quotation, max(0.00, $subtotal - $effectiveDiscount));
+        $grandTotal = $breakdown['grand_total'];
 
         /*
          * Line items decide the price, and the price is exactly what
@@ -5201,10 +5253,8 @@ class LeadWorkspaceService
          * carrying over the old flat tax amount would leave cgst/sgst/igst
          * stale relative to the new discounted total.
          */
-        $taxableAmount = max(0.00, $subtotal - $discount);
-        $gstRate = $quotation->gst_rate !== null ? (float) $quotation->gst_rate : (float) config('commercial.default_gst_rate', 18.00);
-        $breakdown = app(GstCalculationService::class)->calculate($taxableAmount, Organization::provider()?->state, $quotation->lead?->state, $gstRate);
-        $grandTotal = max(0.00, $taxableAmount + $breakdown['total_tax']);
+        $breakdown = $this->quotationTax($quotation, max(0.00, $subtotal - $discount));
+        $grandTotal = $breakdown['grand_total'];
 
         $quotation->update(array_merge([
             'discount' => $discount,

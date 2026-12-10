@@ -44,6 +44,8 @@ export type BillKind = 'renewal' | 'plan' | 'addon';
 
 const TERMS = [1, 3, 6, 12, 24];
 
+const roundMoney = (value: number) => Math.round(value * 100) / 100;
+
 /* The same arithmetic the server bills with: a monthly figure for the days left. */
 const forDaysLeft = (monthly: number, days: number | null) => Math.round(((monthly * Math.max(0, days ?? 0) * 12) / 365) * 100) / 100;
 
@@ -54,15 +56,18 @@ export function BillModal({
   contract,
   plans = [],
   addons = [],
+  gstFactor = 1,
   onClose,
 }: {
   kind: BillKind | null;
   contract: BillTarget | null;
   plans?: PlanChoice[];
   addons?: AddonChoice[];
+  /** What a customer pays for each rupee of monthly revenue: 1.18 when prices include 18% GST. */
+  gstFactor?: number;
   onClose: () => void;
 }) {
-  const [months, setMonths] = useState('12');
+  const [months, setMonths] = useState('3');
   const [planId, setPlanId] = useState('');
   const [addonId, setAddonId] = useState('');
   const [quantity, setQuantity] = useState('1');
@@ -72,7 +77,7 @@ export function BillModal({
   const open = kind !== null && contract !== null;
 
   useEffect(() => {
-    setMonths('12');
+    setMonths('3');
     setPlanId('');
     setAddonId('');
     setQuantity('1');
@@ -87,23 +92,27 @@ export function BillModal({
   const count = addon?.single ? 1 : Math.max(1, Number(quantity) || 1);
   const cheaper = plan?.monthly !== null && plan !== null && plan.monthly <= (contract.mrr ?? 0);
 
+  /* Revenue figures are held without GST; what the customer is billed has it. */
+  const billed = (net: number) => roundMoney(net * gstFactor);
+  const tax = gstFactor > 1 ? 'GST included' : 'plus tax';
+
   const summary = (() => {
     if (kind === 'renewal') {
       return contract.mrr === null
         ? 'This contract has no price yet. Record what they pay a month first.'
-        : `${inr(contract.mrr)} × ${months} = ${inr(contract.mrr * Number(months))} plus tax. The end date moves when it is paid.`;
+        : `${inr(billed(contract.mrr))} × ${months} = ${inr(billed(contract.mrr) * Number(months))}, ${tax}. The end date moves when it is paid.`;
     }
 
     if (kind === 'plan') {
       if (! plan || plan.monthly === null) return 'Choose the plan they are moving to.';
       if (cheaper) return 'This plan costs less, so it starts at the next renewal. Nothing is charged now.';
 
-      return `About ${inr(forDaysLeft(plan.monthly - (contract.mrr ?? 0), contract.daysLeft))} plus tax for the ${contract.daysLeft ?? 0} days left, then ${inr(plan.monthly)} a month. It starts when paid.`;
+      return `About ${inr(forDaysLeft(billed(plan.monthly - (contract.mrr ?? 0)), contract.daysLeft))} (${tax}) for the ${contract.daysLeft ?? 0} days left, then ${inr(billed(plan.monthly))} a month. It starts when paid.`;
     }
 
     if (! addon) return 'Choose what they want to add.';
 
-    return `About ${inr(forDaysLeft(addon.price * count, contract.daysLeft))} plus tax for the ${contract.daysLeft ?? 0} days left, then ${inr(addon.price * count)} a month. It starts when paid.`;
+    return `About ${inr(forDaysLeft(addon.price * count, contract.daysLeft))} (${tax}) for the ${contract.daysLeft ?? 0} days left, then ${inr(addon.price * count)} a month. It starts when paid.`;
   })();
 
   const ready = kind === 'renewal' ? contract.mrr !== null : kind === 'plan' ? plan !== null : addon !== null;
@@ -164,7 +173,7 @@ export function BillModal({
               {offered.map((item) => (
                 <option key={item.id} value={String(item.id)}>
                   {item.name}
-                  {item.monthly !== null ? ` — ${inr(item.monthly)} a month` : ''}
+                  {item.monthly !== null ? ` — ${inr(billed(item.monthly))} a month` : ''}
                 </option>
               ))}
             </CrmSelect>

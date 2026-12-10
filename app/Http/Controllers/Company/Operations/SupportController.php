@@ -71,7 +71,8 @@ class SupportController extends Controller
              */
             'slaConfigured' => CompanySupportSlaTarget::query()->exists(),
             'slaTargets' => CompanySupportSlaTarget::query()->get()->keyBy('priority'),
-            'organizations' => Organization::query()->orderBy('name')->get(['id', 'name']),
+            /* A ticket belongs to a customer: our own company is not one, and was offered in the list. */
+            'organizations' => Organization::query()->customerAccounts()->orderBy('name')->get(['id', 'name']),
             'agents' => $this->agents(),
             'can' => ['manage' => Gate::allows('manage-support')],
         ]);

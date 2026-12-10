@@ -6,10 +6,12 @@ use App\Models\CustomerSuccessSnapshot;
 use App\Models\Demo;
 use App\Models\Lead;
 use App\Models\Organization;
+use App\Models\PayrollPeriod;
 use App\Models\SecurityAuditLog;
 use App\Models\SubscriptionEvent;
 use App\Models\Trial;
 use App\Models\User;
+use App\PayrollPeriodStatus;
 use App\Services\Reporting\CompanyReportService;
 use App\SubscriptionStatus;
 use App\UserType;
@@ -181,4 +183,40 @@ it('never counts a trial that had no demo towards demo to trial', function () {
     Trial::factory()->count(2)->create(['start_date' => now()]);
 
     expect(reportFor()['conversion']['demo_to_trial_pct'])->toBe(0.0);
+});
+
+it('counts a paid payroll run as money spent, and shows it only to someone who may see payroll', function () {
+    setPermissionsTeamId(0);
+    PayrollPeriod::create([
+        'code' => 'PR-20261101-TEST',
+        'label' => 'November 2026',
+        'period_start' => '2026-11-01',
+        'period_end' => '2026-11-30',
+        'status' => PayrollPeriodStatus::Paid,
+        'total_net' => 450000,
+        'paid_at' => now(),
+    ]);
+    PayrollPeriod::create([
+        'code' => 'PR-20260901-TEST',
+        'label' => 'September 2026',
+        'period_start' => '2026-09-01',
+        'period_end' => '2026-09-30',
+        'status' => PayrollPeriodStatus::Paid,
+        'total_net' => 99000,
+        'paid_at' => now()->subMonths(3),
+    ]);
+
+    expect(reportFor()['spend']['payroll_paid'])->toBe(450000.0);
+
+    $bookkeeper = User::factory()->create(['user_type' => UserType::CompanyUser]);
+    $bookkeeper->givePermissionTo(Permission::findOrCreate('view-expenses', 'web'));
+    $payroll = User::factory()->create(['user_type' => UserType::CompanyUser]);
+    $payroll->givePermissionTo([Permission::findOrCreate('view-expenses', 'web'), Permission::findOrCreate('view-payroll', 'web')]);
+
+    $service = app(CompanyReportService::class);
+
+    expect($service->buildFor($bookkeeper, now()->startOfMonth(), now()->endOfMonth())['spend'])
+        ->toHaveKey('expenses_paid')
+        ->not->toHaveKey('payroll_paid')
+        ->and($service->buildFor($payroll, now()->startOfMonth(), now()->endOfMonth())['spend']['payroll_paid'])->toBe(450000.0);
 });

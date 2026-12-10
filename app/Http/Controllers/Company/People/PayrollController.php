@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Company\People;
 
+use App\EmploymentStatus;
 use App\Http\Controllers\Controller;
+use App\Models\CompanyEmployee;
 use App\Models\CompanyPayroll;
 use App\Models\CompensationComponent;
 use App\Models\PayrollEntry;
@@ -102,6 +104,25 @@ class PayrollController extends Controller
                 'deduction_amount' => (float) $entry->deduction_amount,
                 'net_amount' => (float) $entry->net_amount,
             ])->values(),
+            /*
+             * Who is on the books but not in this run. Until the run is locked this is the list to
+             * work through: a person with no salary on record is left out, not guessed at, and the
+             * one-off message that said so used to be the only place it was written.
+             */
+            'notIncluded' => $period->isMutable()
+                ? CompanyEmployee::query()
+                    ->with('user:id,name')
+                    ->where('employment_status', EmploymentStatus::Active->value)
+                    ->whereNotIn('id', $period->entries->pluck('employee_id'))
+                    ->orderBy('employee_code')
+                    ->get()
+                    ->map(fn (CompanyEmployee $employee) => [
+                        'id' => $employee->id,
+                        'name' => $employee->user?->name ?? $employee->employee_code,
+                        'employee_code' => $employee->employee_code,
+                    ])
+                    ->values()
+                : [],
             'allowedNext' => collect($period->status->allowedNext())
                 ->map(fn (PayrollPeriodStatus $s) => ['value' => $s->value, 'label' => $s->label()])
                 ->values(),
@@ -162,6 +183,8 @@ class PayrollController extends Controller
             'label' => ['required', 'string', 'max:255'],
             'period_start' => ['required', 'date'],
             'period_end' => ['required', 'date', 'after_or_equal:period_start'],
+        ], [
+            'period_end.after_or_equal' => 'The pay window cannot end before it starts.',
         ]);
 
         /*
@@ -204,6 +227,10 @@ class PayrollController extends Controller
             $result = $this->payroll->calculate($period, $request->user());
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['status' => $e->getMessage()]);
+        }
+
+        if ($result['entries'] === 0) {
+            return back()->withErrors(['status' => 'Nobody could be calculated: no one has a salary on record for this window. Add each person\'s compensation first.']);
         }
 
         $message = "Calculated {$result['entries']} ".($result['entries'] === 1 ? 'entry' : 'entries').'.';

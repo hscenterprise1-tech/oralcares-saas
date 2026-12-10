@@ -68,6 +68,8 @@ interface Period {
 interface Props {
   period: Period;
   entries: Entry[];
+  /** On the books and active, but with no entry in this run. Empty once the run is locked. */
+  notIncluded: Array<{ id: number; name: string; employee_code: string }>;
   allowedNext: Array<{ value: string; label: string }>;
   can: { manage: boolean; approve: boolean; preparedByYou: boolean };
 }
@@ -103,7 +105,7 @@ const TRAIL_STEPS: Array<{ key: keyof Period['trail']; label: string }> = [
   { key: 'paid', label: 'Paid' },
 ];
 
-export default function PayrollPeriodDetail({ period, entries, allowedNext, can }: Props) {
+export default function PayrollPeriodDetail({ period, entries, notIncluded = [], allowedNext, can }: Props) {
   const [payment, setPayment] = useState({ open: false, reference: '', notes: '' });
 
   const move = (status: string, body: Record<string, unknown> = {}) =>
@@ -171,6 +173,7 @@ export default function PayrollPeriodDetail({ period, entries, allowedNext, can 
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0 space-y-4">
         <CrmSection title="Employee payroll" description="Each row is a snapshot taken when the run was calculated.">
           {entries.length === 0 ? (
             <CrmDataState
@@ -210,6 +213,30 @@ export default function PayrollPeriodDetail({ period, entries, allowedNext, can 
             </div>
           )}
         </CrmSection>
+
+        {notIncluded.length > 0 && (
+          <CrmSection
+            title="Not in this run"
+            description="Nobody is paid from a guess: these people have no salary on record for this window. Add one, then recalculate."
+          >
+            <ul className="space-y-2">
+              {notIncluded.map((person) => (
+                <li key={person.id}>
+                  <Link href={`/company/people/employees/${person.id}/compensation`} className="block">
+                    <CrmCard className="flex items-center justify-between gap-3 px-5 py-3 transition hover:border-ovs-crm-accent/40">
+                      <span className="min-w-0">
+                        <span className="block truncate text-[13px] font-medium text-ovs-crm-text-primary">{person.name}</span>
+                        <span className="mt-0.5 block text-[11.5px] tabular-nums text-ovs-crm-text-muted">{person.employee_code}</span>
+                      </span>
+                      <span className="shrink-0 text-[12px] font-medium text-ovs-crm-accent">Add salary</span>
+                    </CrmCard>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </CrmSection>
+        )}
+        </div>
 
         <div className="space-y-4">
           <CrmSection title="Trail" description="Who moved this run, and when.">
@@ -265,7 +292,7 @@ export default function PayrollPeriodDetail({ period, entries, allowedNext, can 
         open={payment.open}
         onClose={() => setPayment({ ...payment, open: false })}
         title="Record payment"
-        description="Marks the run paid and stores the reference against it. No expense is posted to Finance yet."
+        description="Marks the run paid and stores the reference against it. Finance counts the run as money out from the day it is marked paid."
         footer={
           <>
             <CrmButton onClick={() => setPayment({ ...payment, open: false })}>Cancel</CrmButton>

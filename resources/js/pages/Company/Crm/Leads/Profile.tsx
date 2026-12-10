@@ -73,7 +73,19 @@ const blankBranch = (isFirst: boolean): DealBranch => ({
   contact_name: '',
   phone: '',
   email: '',
+  doctor_count: null,
+  bed_count: null,
+  treatment_station_count: null,
+  operation_theatre_count: null,
 });
+
+/** What a site can handle. Left blank means nobody asked, which is not the same as none. */
+const SITE_CAPACITY = [
+  { key: 'doctor_count', label: 'Doctors' },
+  { key: 'treatment_station_count', label: 'Chairs or stations' },
+  { key: 'bed_count', label: 'Beds' },
+  { key: 'operation_theatre_count', label: 'Operation theatres' },
+] as const;
 
 /**
  * The editor, remounted whenever the deal's main contact changes.
@@ -146,6 +158,7 @@ function ProfileEditor({
     expected_mrr: profile.commercial.expected_mrr?.toString() ?? '',
     expected_arr: profile.commercial.expected_arr?.toString() ?? '',
     probability_to_close: profile.commercial.probability_to_close?.toString() ?? '',
+    expected_close_date: profile.commercial.expected_close_date ?? '',
     priority: profile.commercial.priority ?? '',
     notes: profile.commercial.notes ?? '',
 
@@ -516,6 +529,17 @@ function ProfileEditor({
                           disabled={readOnly}
                         />
                       </CrmFormField>
+                      {SITE_CAPACITY.map(({ key, label }) => (
+                        <CrmFormField key={key} label={label}>
+                          <CrmInput
+                            type="number"
+                            min={0}
+                            value={branch[key] ?? ''}
+                            onChange={(e) => updateBranch(index, { [key]: e.target.value === '' ? null : Number(e.target.value) })}
+                            disabled={readOnly}
+                          />
+                        </CrmFormField>
+                      ))}
                     </div>
                   </div>
                 ))}
@@ -784,6 +808,15 @@ function ProfileEditor({
                     ? `₹${Number(data.expected_arr).toLocaleString("en-IN", { maximumFractionDigits: 0 })} a year`
                     : "No package yet"}
                 </p>
+              </CrmFormField>
+
+              <CrmFormField label="Expected to close by" error={errors.expected_close_date}>
+                <CrmInput
+                  type="date"
+                  value={data.expected_close_date}
+                  onChange={(e) => setData('expected_close_date', e.target.value)}
+                  disabled={readOnly}
+                />
               </CrmFormField>
 
               <CrmFormField label="Chance of closing" error={errors.probability_to_close}>

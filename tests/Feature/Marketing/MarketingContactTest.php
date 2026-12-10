@@ -76,6 +76,14 @@ test('cannot create duplicate contact with same normalized phone number', functi
     $this->assertDatabaseCount('marketing_contacts', 1);
 });
 
+test('a contact with neither a person nor an organization is refused in plain words', function () {
+    $this->actingAs($this->user)->post(route('company.marketing.contacts.store'), [
+        'phone' => '09825012345',
+    ])->assertSessionHasErrors(['name' => 'Add a contact person, or the organization they work for.']);
+
+    expect(MarketingContact::count())->toBe(0);
+});
+
 test('user can search contacts by name or phone or organization or city', function () {
     MarketingContact::create([
         'name' => 'Priya Mehta',

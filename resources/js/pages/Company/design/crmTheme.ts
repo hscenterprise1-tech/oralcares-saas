@@ -377,7 +377,8 @@ export function inr(value?: number | null, opts: { compact?: boolean } = {}): st
   if (opts.compact) {
     if (amount >= 10000000) return `₹${(amount / 10000000).toFixed(2)}Cr`;
     if (amount >= 100000) return `₹${(amount / 100000).toFixed(1)}L`;
-    if (amount >= 1000) return `₹${(amount / 1000).toFixed(0)}K`;
+    /* Below ten thousand the whole figure fits; rounding ₹1,770 to ₹2K hides what a bill actually was. */
+    if (amount >= 10000) return `₹${(amount / 1000).toFixed(0)}K`;
   }
 
   return `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(amount)}`;

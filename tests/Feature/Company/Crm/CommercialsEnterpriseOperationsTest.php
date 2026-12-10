@@ -47,7 +47,7 @@ it('normalises grand_total to an annual figure for every billing cycle', functio
     }
 });
 
-it('creates a quotation at the chosen billing tenure and defaults to monthly', function () {
+it('creates a quotation for three months unless another term is chosen', function () {
     $lead = Lead::factory()->create(['organization_id' => $this->org->id]);
 
     $this->actingAs($this->admin)
@@ -58,19 +58,21 @@ it('creates a quotation at the chosen billing tenure and defaults to monthly', f
 
     $quotation = CompanyQuotation::where('lead_id', $lead->id)->firstOrFail();
 
-    // 18% GST on 12000: grand total = 14160.00; annualised (×4 for quarterly) = 56640.00.
+    // GST is inside the 12000; annualised (×4 for quarterly) = 48000.
     expect($quotation->billing_cycle)->toBe(BillingCycle::Quarterly)
-        ->and((float) $quotation->grand_total)->toBe(14160.0)
-        ->and($quotation->normalizedArr())->toBe(56640.0);
+        ->and((float) $quotation->grand_total)->toBe(12000.0)
+        ->and($quotation->normalizedArr())->toBe(48000.0);
 
-    $default = Lead::factory()->create(['organization_id' => $this->org->id]);
+    $monthly = Lead::factory()->create(['organization_id' => $this->org->id]);
 
-    $this->actingAs($this->admin)->post(route('company.crm.leads.create-quotation', $default), [
+    $this->actingAs($this->admin)->post(route('company.crm.leads.create-quotation', $monthly), [
         'company_plan_id' => CompanyPlan::factory()->create(['price' => 5000, 'billing_period' => 'monthly'])->id,
+        'billing_cycle' => 'monthly',
     ]);
 
-    expect(CompanyQuotation::where('lead_id', $default->id)->firstOrFail()->billing_cycle)
-        ->toBe(BillingCycle::Monthly);
+    expect(CompanyQuotation::where('lead_id', $monthly->id)->firstOrFail())
+        ->billing_cycle->toBe(BillingCycle::Monthly)
+        ->grand_total->toEqual(5000);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -92,6 +94,7 @@ it('revising a quotation supersedes the predecessor and creates v2', function ()
     $this->actingAs($this->admin)
         ->post(route('company.crm.quotations.revise', $v1), [
             'company_plan_id' => CompanyPlan::factory()->create(['price' => 45000, 'billing_period' => 'yearly'])->id,
+            'billing_cycle' => 'annual',
         ])
         ->assertSessionHasNoErrors();
 
@@ -104,8 +107,8 @@ it('revising a quotation supersedes the predecessor and creates v2', function ()
         ->and($v2->isActive())->toBeTrue()
         ->and($v2->parent_id)->toBe($v1->id)
         ->and($v2->billing_cycle)->toBe(BillingCycle::Annual)
-        // 18% GST on 45000: grand total = 53100.00.
-        ->and((float) $v2->grand_total)->toBe(53100.0);
+        // A year of the yearly package, GST included.
+        ->and((float) $v2->grand_total)->toBe(45000.0);
 
     /*
      * Only one active quotation per deal — not "the newest one happens to be

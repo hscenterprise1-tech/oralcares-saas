@@ -7,7 +7,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 /**
- * Closes early-stage leads that have gone silent (when switched on) and gives every lost deal a date to try again.
+ * The daily pass over old deals: closes early-stage leads that have gone silent (when switched on),
+ * gives every lost deal a date to try again, and tells owners about close dates that have passed.
  */
 class TidyColdLeadsJob implements ShouldQueue
 {
@@ -16,5 +17,6 @@ class TidyColdLeadsJob implements ShouldQueue
     public function handle(LeadAutomationService $automation): void
     {
         $automation->tidyColdLeads();
+        $automation->flagPassedCloseDates();
     }
 }

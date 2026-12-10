@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\ActivityType;
+use App\BillingCycle;
 use App\ClinicStatus;
 use App\ContactRole;
 use App\CustomerChurnRisk;
@@ -232,7 +233,7 @@ class CustomerProvisioningEngine
              * full access, so expiring the subscription earlier would contradict
              * the thing grace exists to provide.
              */
-            $expiresAt = $intent->isTrial() ? $intent->graceEndsAt : now()->addYear();
+            $expiresAt = $intent->isTrial() ? $intent->graceEndsAt : now()->addMonthsNoOverflow($this->termMonths($approvedQuotation));
             $storageMb = $this->entitlements->planStorageMb($purchasedPlan);
 
             // 2a. Clinic tenant.
@@ -435,7 +436,7 @@ class CustomerProvisioningEngine
             // 11. Log Activity
             $org->activities()->create([
                 'type' => 'provisioning',
-                'description' => "Organization provisioned from Lead #{$lead->id} (Quotation #".($approvedQuotation?->quotation_number ?? 'N/A').').',
+                'description' => "Organization provisioned from Lead #{$lead->id}".($approvedQuotation?->quotation_number ? " (Quotation {$approvedQuotation->quotation_number})." : ($intent->isTrial() ? ' for its trial.' : '.')),
             ]);
 
             // Dispatch Lifecycle Event
@@ -549,6 +550,19 @@ class CustomerProvisioningEngine
     }
 
     /**
+     * How many months what was sold runs for: the term on its quotation, or the
+     * usual term for a deal won without one.
+     */
+    protected function termMonths(?CompanyQuotation $quotation): int
+    {
+        $cycle = $quotation?->billing_cycle
+            ?? BillingCycle::tryFrom((string) config('commercial.default_term'))
+            ?? BillingCycle::Quarterly;
+
+        return $cycle->months();
+    }
+
+    /**
      * Close the demo and trial reminders a won deal leaves open.
      *
      * Creating the customer moves the lead's tasks onto the organisation, and
@@ -641,14 +655,15 @@ class CustomerProvisioningEngine
          * itself as a trial. The window is replaced outright instead: the trial
          * is over, and what follows is a paid term measured from today.
          */
+        $sold = CompanyQuotation::where('lead_id', $lead->id)
+            ->where('status', QuotationStatus::Approved)
+            ->latest()
+            ->first();
+
         if ($subscription->trial_ends_at || $subscription->grace_ends_at) {
-            $newEnd = now()->addYear();
+            $newEnd = now()->addMonthsNoOverflow($this->termMonths($sold));
 
             /* The trial ran at the plan's list price; the paid term runs at what was sold. */
-            $sold = CompanyQuotation::where('lead_id', $lead->id)
-                ->where('status', QuotationStatus::Approved)
-                ->latest()
-                ->first();
             $soldMrr = $sold ? app(MrrService::class)->snapshotValueFor(null, $sold) : null;
 
             $subscription->update(array_merge([
@@ -690,7 +705,7 @@ class CustomerProvisioningEngine
         }
 
         $currentEnd = $subscription->ends_at ? Carbon::parse($subscription->ends_at) : now();
-        $newEnd = ($currentEnd->isFuture() ? $currentEnd : now())->addYear();
+        $newEnd = ($currentEnd->isFuture() ? $currentEnd : now())->addMonthsNoOverflow($this->termMonths($sold));
 
         $subscription->update([
             'status' => SubscriptionStatus::Active,

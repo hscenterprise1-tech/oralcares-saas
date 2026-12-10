@@ -369,7 +369,7 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                             hue={finance.net < 0 ? TONE.bad : "#7C6FE0"}
                             label={`Profit ${period.label.toLowerCase()}`}
                             value={money(finance.net)}
-                            hint={`After ${money(finance.spent)} of expenses`}
+                            hint={`After ${money(finance.spent)} paid out`}
                             alert={finance.net < 0}
                             delta={changeOf(finance.net, previous.net)}
                             href="/company/finance"

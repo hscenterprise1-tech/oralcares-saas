@@ -15,6 +15,7 @@ use App\Models\User;
 use App\PaymentMethod;
 use App\QuotationStatus;
 use App\Services\CommercialLedgerService;
+use App\Services\CRM\GstCalculationService;
 use App\Services\Finance\MrrService;
 use App\Services\Finance\PaymentRecorder;
 use App\Services\LeadWorkspaceService;
@@ -47,6 +48,7 @@ class SubscriptionOrderService
         protected CommercialLedgerService $ledger,
         protected ResourceLimitService $limits,
         protected EntitlementResolver $entitlements,
+        protected GstCalculationService $gst,
     ) {}
 
     /** What the customer pays a month today: the agreed figure, else the plan's price. */
@@ -86,7 +88,7 @@ class SubscriptionOrderService
             SubscriptionOrderType::Renewal,
             sprintf('Renewal of %s for %d %s', $plan?->name ?? 'the contract', $months, $months === 1 ? 'month' : 'months'),
             quantity: $months,
-            unit: $monthly,
+            unit: $this->gst->listPriceOfNet($monthly),
             attributes: ['months' => $months, 'new_monthly' => $monthly],
             actor: $actor,
         );
@@ -120,7 +122,7 @@ class SubscriptionOrderService
                 SubscriptionOrderType::Upgrade,
                 sprintf('Upgrade to %s, for the days left until %s', $plan->name, $subscription->ends_at->format('d M Y')),
                 quantity: 1,
-                unit: $this->prorate($difference, $subscription),
+                unit: $this->prorate($this->gst->listPriceOfNet($difference), $subscription),
                 attributes: ['company_plan_id' => $plan->id, 'new_monthly' => $newMonthly],
                 actor: $actor,
             );
@@ -440,7 +442,8 @@ class SubscriptionOrderService
                 'organization_id' => $subscription->organization_id,
                 'type' => $type,
                 'status' => SubscriptionOrderStatus::AwaitingPayment,
-                'amount' => round($unit * $quantity, 2),
+                /* Before GST, like every other figure revenue is counted in. */
+                'amount' => (float) $quotation->taxable_amount,
                 'company_quotation_id' => $quotation->id,
                 'requested_by_id' => $actor?->id,
             ]);
@@ -498,6 +501,6 @@ class SubscriptionOrderService
 
     private function addonMonthly(CompanySubscription $subscription): float
     {
-        return (float) $subscription->addons()->where('is_active', true)->get()->sum(fn ($addon) => (float) $addon->price * (int) $addon->quantity);
+        return $this->gst->netOfListPrice((float) $subscription->addons()->where('is_active', true)->get()->sum(fn ($addon) => (float) $addon->price * (int) $addon->quantity));
     }
 }

@@ -189,7 +189,7 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
         stats={
           <>
             {report.revenue && <CrmPageStat icon={TrendingUp} value={compact(revenue.collected ?? 0)} caption="Collected" />}
-            {report.spend && <CrmPageStat icon={Receipt} value={compact((spend.expenses_paid as number) ?? 0)} caption="Spent" />}
+            {report.spend && <CrmPageStat icon={Receipt} value={compact(((spend.expenses_paid as number) ?? 0) + ((spend.payroll_paid as number) ?? 0))} caption="Spent" />}
             {report.pipeline && <CrmPageStat icon={Briefcase} value={pipeline.deals_won ?? 0} caption="Deals won" />}
           </>
         }
@@ -291,7 +291,9 @@ export default function ReportsWorkspace({ report, filters, presets }: Props) {
           when={report.spend}
           hue={HUE.violet}
           rows={[
-            { label: 'Paid in this period', value: inr((spend.expenses_paid as number) ?? 0) },
+            { label: 'Expenses paid in this period', value: inr((spend.expenses_paid as number) ?? 0) },
+            /* Absent for anyone who may not see payroll, so the row is left out rather than shown as ₹0. */
+            ...(spend.payroll_paid === undefined ? [] : [{ label: 'Payroll paid in this period', value: inr(spend.payroll_paid as number) }]),
             { label: 'Committed, all time', value: inr((spend.expenses_committed as number) ?? 0) },
             { label: 'Awaiting approval', value: inr((spend.awaiting_approval as number) ?? 0), muted: true },
             ...Object.entries(byCategory).map(([category, total]) => ({

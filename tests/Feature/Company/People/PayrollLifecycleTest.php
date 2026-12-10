@@ -5,6 +5,7 @@ use App\CompensationComponentType;
 use App\Models\CompanyDepartment;
 use App\Models\CompanyEmployee;
 use App\Models\CompanyIncentive;
+use App\Models\CompanyLeaveType;
 use App\Models\CompanyPayroll;
 use App\Models\CompensationComponent;
 use App\Models\EmployeeCompensation;
@@ -13,9 +14,11 @@ use App\Models\Organization;
 use App\Models\PayrollPeriod;
 use App\Models\User;
 use App\PayrollPeriodStatus;
+use App\Services\People\LeaveRequestService;
 use App\Services\People\PayrollService;
 use App\UserType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
@@ -367,26 +370,84 @@ it('leaves the legacy payroll table entirely alone', function () {
         ->and(CompanyPayroll::count())->toBe(1);
 });
 
-/* ───────────────────────── incentives stay separate ────────────────────── */
+/* ───────────────────────── incentives go out with salary ───────────────── */
 
-it('records an incentive without touching payroll', function () {
+it('pays an award with the first run that reaches its date, and only once', function () {
     $employee = employeeWithPay(100000);
+
+    foreach ([['Q3 commission', 25000, '2026-09-15'], ['October award', 5000, '2026-10-02']] as [$description, $amount, $date]) {
+        $this->actingAs($this->admin)
+            ->post(route('company.people.incentives.store'), [
+                'employee_id' => $employee->id,
+                'description' => $description,
+                'amount' => $amount,
+                'awarded_date' => $date,
+            ])
+            ->assertSessionHasNoErrors();
+    }
+
+    $september = draftPeriod();
+    app(PayrollService::class)->calculate($september, $this->admin);
+    /* Calculating again must not add the award a second time, or lose it. */
+    app(PayrollService::class)->calculate($september->fresh(), $this->admin);
+
+    expect((float) $september->fresh()->total_net)->toBe(125000.0)
+        ->and($september->entries()->sole()->lines()->where('component_code', 'INCENTIVE')->count())->toBe(1);
+
+    $this->actingAs($this->admin)
+        ->get(route('company.people.incentives.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('incentives.data.0.pay.state', 'waiting')
+            ->where('incentives.data.1.pay.state', 'in_payroll'));
+
+    $october = draftPeriod('2026-10-01', '2026-10-31');
+    app(PayrollService::class)->calculate($october, $this->admin);
+
+    expect((float) $october->fresh()->total_net)->toBe(105000.0);
+});
+
+it('leaves an award settled outside payroll off the payslip', function () {
+    $employee = employeeWithPay(100000);
+    CompanyIncentive::create([
+        'employee_id' => $employee->id, 'description' => 'Paid by hand',
+        'amount' => 9000, 'awarded_date' => '2026-09-10', 'outside_payroll' => true,
+    ]);
+
     $period = draftPeriod();
     app(PayrollService::class)->calculate($period, $this->admin);
 
-    $this->actingAs($this->admin)
-        ->post(route('company.people.incentives.store'), [
-            'employee_id' => $employee->id,
-            'description' => 'Q3 commission',
-            'amount' => 25000,
-            'awarded_date' => '2026-09-15',
-        ])
-        ->assertSessionHasNoErrors();
+    expect((float) $period->fresh()->total_net)->toBe(100000.0);
+});
 
-    /* The award exists, and the run's money is untouched by it. */
-    expect(CompanyIncentive::count())->toBe(1)
-        ->and((float) $period->fresh()->total_net)->toBe(100000.0)
-        ->and($period->fresh()->entries()->sole()->lines()->where('component_code', 'BONUS')->count())->toBe(0);
+/* ───────────────────────────── unpaid leave ────────────────────────────── */
+
+it('takes approved unpaid leave off the salary, a half day counting as half', function () {
+    $employee = employeeWithPay(30000);
+    $type = fn (string $code, bool $paid) => CompanyLeaveType::create([
+        'code' => $code, 'name' => $code, 'is_paid' => $paid,
+        'requires_approval' => true, 'allows_half_day' => true, 'is_active' => true,
+    ]);
+    $unpaid = $type('LWP', false);
+    $paid = $type('CAS', true);
+
+    $leave = app(LeaveRequestService::class);
+    $twoAndAHalf = $leave->request($employee, $unpaid, Carbon::parse('2026-09-07'), Carbon::parse('2026-09-09'), null, [
+        '2026-09-09' => ['portion' => 'half'],
+    ]);
+    $leave->approve($twoAndAHalf, $this->admin, 'hr');
+    /* Neither paid leave nor a request still waiting for a decision costs anything. */
+    $leave->approve($leave->request($employee, $paid, Carbon::parse('2026-09-14'), Carbon::parse('2026-09-14')), $this->admin, 'hr');
+    $leave->request($employee, $unpaid, Carbon::parse('2026-09-21'), Carbon::parse('2026-09-21'));
+
+    $period = draftPeriod();
+    app(PayrollService::class)->calculate($period, $this->admin);
+
+    /* 2.5 days of a 30-day month, out of ₹30,000. */
+    $line = $period->entries()->sole()->lines()->where('component_code', 'UNPAID_LEAVE')->sole();
+
+    expect((float) $line->amount)->toBe(2500.0)
+        ->and($line->component_name)->toBe('Unpaid leave (2.5 days)')
+        ->and((float) $period->fresh()->total_net)->toBe(27500.0);
 });
 
 it('refuses an incentive against a deal the awarder cannot see', function () {
@@ -639,4 +700,44 @@ describe('separation of duties', function () {
 
         expect($this->period->fresh()->status)->toBe(PayrollPeriodStatus::Locked);
     });
+});
+
+it('keeps a run nobody could be calculated for as a draft and says why', function () {
+    $period = draftPeriod();
+
+    $this->actingAs($this->operator)
+        ->post(route('company.people.payroll.calculate', $period))
+        ->assertSessionHasErrors('status');
+
+    $fresh = $period->fresh();
+
+    expect($fresh->status)->toBe(PayrollPeriodStatus::Draft)
+        ->and($fresh->calculated_at)->toBeNull()
+        ->and($fresh->entry_count)->toBe(0);
+});
+
+it('lists the active people a run left out, so they can be given a salary', function () {
+    employeeWithPay(50000);
+    $department = CompanyDepartment::firstOrCreate(['code' => 'ENG'], ['name' => 'Engineering', 'status' => 'active']);
+
+    $unpaid = CompanyEmployee::create([
+        'user_id' => User::factory()->create(['name' => 'Unpaid Person'])->id,
+        'employee_code' => 'EMP-NOPAY',
+        'designation' => 'Analyst',
+        'department_id' => $department->id,
+        'employment_status' => 'active',
+        'joining_date' => '2026-01-01',
+    ]);
+
+    $period = draftPeriod();
+    app(PayrollService::class)->calculate($period, $this->admin);
+
+    $this->actingAs($this->operator)
+        ->get(route('company.people.payroll.show', $period))
+        ->assertInertia(fn ($page) => $page
+            ->has('entries', 1)
+            ->has('notIncluded', 1)
+            ->where('notIncluded.0.id', $unpaid->id)
+            ->where('notIncluded.0.name', 'Unpaid Person'));
+
 });

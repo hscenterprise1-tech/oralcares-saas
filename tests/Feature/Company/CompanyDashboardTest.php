@@ -6,7 +6,9 @@ use App\Models\CompanyExpense;
 use App\Models\CustomerSuccessSnapshot;
 use App\Models\Lead;
 use App\Models\Organization;
+use App\Models\PayrollPeriod;
 use App\Models\User;
+use App\PayrollPeriodStatus;
 use App\UserType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -189,4 +191,23 @@ it('shortens an amount the same way in every department line as on the cards', f
 
     dashboardFor($admin)->assertInertia(fn ($page) => $page
         ->where('dashboard.pulse.departments', fn ($departments) => collect($departments)->firstWhere('key', 'money')['figure'] === '₹20.7K'));
+});
+
+it('takes a paid payroll run out of profit, the same way Finance counts it as money out', function () {
+    $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    $clinic = Clinic::factory()->create();
+    CommercialPayment::create(['clinic_id' => $clinic->id, 'payment_type' => 'charge', 'amount' => 100000, 'paid_at' => now(), 'payment_method' => 'bank_transfer']);
+    dashboardExpense('paid', 30000, ['paid_at' => now()]);
+    PayrollPeriod::create([
+        'code' => 'PR-TEST-PAID', 'label' => 'This month', 'period_start' => now()->startOfMonth()->toDateString(), 'period_end' => now()->endOfMonth()->toDateString(),
+        'status' => PayrollPeriodStatus::Paid, 'total_net' => 40000, 'paid_at' => now(),
+    ]);
+    PayrollPeriod::create([
+        'code' => 'PR-TEST-LOCKED', 'label' => 'Not yet paid', 'period_start' => now()->subMonth()->startOfMonth()->toDateString(), 'period_end' => now()->subMonth()->endOfMonth()->toDateString(),
+        'status' => PayrollPeriodStatus::Locked, 'total_net' => 999999,
+    ]);
+
+    dashboardFor($admin)->assertInertia(fn ($page) => $page
+        ->where('dashboard.finance.spent', 70000)
+        ->where('dashboard.finance.net', 30000));
 });

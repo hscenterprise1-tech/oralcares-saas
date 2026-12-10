@@ -2,7 +2,7 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CrmButton } from './CrmControls';
-import { CRM_ACTION_BAR } from './CrmActionBar';
+import { CRM_POPUP_FOOTER } from './CrmActionBar';
 
 /**
  * Modals.
@@ -177,13 +177,14 @@ export function CrmModal({
       >
         <OverlayHead title={title} description={description} onClose={onClose} />
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-1 sm:px-6">{children}</div>
+        {/*
+          `relative` makes this the containing block for absolutely positioned children. Without it a
+          select's hidden native twin sat outside the scroll area, stretched the dialog's own scroll
+          height, and a validation error scrolled the whole popup — header gone, footer floating mid-way.
+        */}
+        <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-1 sm:px-6">{children}</div>
 
-        {footer && (
-          <div className="px-3 pb-3 sm:px-4 sm:pb-4">
-            <div className={cn(CRM_ACTION_BAR, 'flex flex-wrap items-center justify-end gap-2')}>{footer}</div>
-          </div>
-        )}
+        {footer && <div className={cn(CRM_POPUP_FOOTER, 'flex flex-wrap items-center justify-end gap-2')}>{footer}</div>}
       </div>
     </div>
   );

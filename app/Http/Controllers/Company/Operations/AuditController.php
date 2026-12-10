@@ -138,7 +138,7 @@ class AuditController extends Controller
 
         $entries = $entries->map(fn (array $entry) => $entry + [
             'at_label' => $entry['at'] ? date('d M Y, g:i A', strtotime((string) $entry['at'])) : null,
-            'type_label' => $entry['type'] ? Str::headline($entry['type']) : null,
+            'type_label' => $entry['type'] ? $this->typeLabel($entry['type']) : null,
             'subject_label' => $this->subjectLabel($entry['subject_type']),
             'subject_name' => $names[$entry['subject_type']][$entry['subject_id']] ?? null,
         ]);
@@ -148,7 +148,7 @@ class AuditController extends Controller
             'filters' => $filters,
             'facets' => [
                 'types' => DB::table('activities')->whereIn('subject_type', self::COMPANY_SUBJECTS)->distinct()->orderBy('type')->pluck('type')->filter()->values()
-                    ->map(fn (string $type) => ['value' => $type, 'label' => Str::headline($type)]),
+                    ->map(fn (string $type) => ['value' => $type, 'label' => $this->typeLabel($type)]),
                 'subjects' => DB::table('activities')->whereIn('subject_type', self::COMPANY_SUBJECTS)->distinct()->orderBy('subject_type')->pluck('subject_type')->filter()->values()
                     ->map(fn (string $type) => ['value' => $type, 'label' => $this->subjectLabel($type)]),
             ],
@@ -158,6 +158,12 @@ class AuditController extends Controller
                 'showing' => $entries->count(),
             ],
         ]);
+    }
+
+    /** An activity type as a person would say it: "Whatsapp" is a brand, not a word. */
+    private function typeLabel(string $type): string
+    {
+        return str_replace('Whatsapp', 'WhatsApp', Str::headline($type));
     }
 
     private function subjectLabel(?string $type): ?string

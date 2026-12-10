@@ -5,13 +5,16 @@
     Expects: $subtotal, $discount (0 if none), $hasGst, $gstType ('cgst_sgst' or
     'igst', read only when $hasGst), $gstRate, $cgst, $sgst, $igst,
     $taxableAmount, $flatTax (read only when !$hasGst), $grandTotal.
-    Optional: $subtotalLabel, $discountLabel, $grandTotalLabel, and $after (a
-    list of [label, amount, 'due'|null] printed under the total, e.g. what has
-    been received and what is still owed).
+    Optional: $inclusive (the prices already contain GST, so it is shown as
+    part of the total and not added to it), $subtotalLabel, $discountLabel,
+    $grandTotalLabel, and $after (a list of [label, amount, 'due'|null] printed
+    under the total, e.g. what has been received and what is still owed).
 --}}
 @use('App\Support\DocumentFormat', 'Fmt')
 @php
-    $subtotalLabel = $subtotalLabel ?? 'Subtotal';
+    $inclusive = $inclusive ?? false;
+    $included = $inclusive ? ' (included)' : '';
+    $subtotalLabel = $subtotalLabel ?? ($inclusive ? 'Price incl. GST' : 'Subtotal');
     $discountLabel = $discountLabel ?? 'Discount';
     $grandTotalLabel = $grandTotalLabel ?? 'Total';
     $after = $after ?? [];
@@ -28,7 +31,7 @@
         </tr>
     @endif
     @if($hasGst)
-        @if($discount > 0)
+        @if($discount > 0 || $inclusive)
             <tr>
                 <td>Taxable value</td>
                 <td class="v">{!! Fmt::inr($taxableAmount) !!}</td>
@@ -36,23 +39,23 @@
         @endif
         @if($gstType === 'igst')
             <tr class="tax">
-                <td>IGST @ {{ Fmt::plain($gstRate) }}%</td>
+                <td>IGST @ {{ Fmt::plain($gstRate) }}%{{ $included }}</td>
                 <td class="v">{!! Fmt::inr($igst) !!}</td>
             </tr>
         @else
             <tr class="tax">
-                <td>CGST @ {{ Fmt::plain($gstRate / 2) }}%</td>
+                <td>CGST @ {{ Fmt::plain($gstRate / 2) }}%{{ $included }}</td>
                 <td class="v">{!! Fmt::inr($cgst) !!}</td>
             </tr>
             <tr class="tax">
-                <td>SGST @ {{ Fmt::plain($gstRate / 2) }}%</td>
+                <td>SGST @ {{ Fmt::plain($gstRate / 2) }}%{{ $included }}</td>
                 <td class="v">{!! Fmt::inr($sgst) !!}</td>
             </tr>
         @endif
     @else
         {{-- A quotation raised before GST was split out, or whose states could not be resolved: one honest figure, not an invented breakdown. --}}
         <tr class="tax">
-            <td>Estimated Tax</td>
+            <td>{{ $inclusive ? 'GST (included)' : 'Estimated Tax' }}</td>
             <td class="v">{!! Fmt::inr($flatTax) !!}</td>
         </tr>
     @endif

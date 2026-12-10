@@ -38,8 +38,68 @@ class GstCalculationService
         float $gstRate,
     ): array {
         $taxableAmount = max(0.0, round($taxableAmount, 2));
-        $totalTax = round($taxableAmount * $gstRate / 100, 2);
 
+        return $this->breakdown($taxableAmount, round($taxableAmount * $gstRate / 100, 2), $sellerState, $customerState, $gstRate);
+    }
+
+    /**
+     * The same breakdown for an amount that already contains its GST. The
+     * taxable value and the tax always add back to exactly what was asked for.
+     *
+     * @return array{
+     *     taxable_amount: float,
+     *     gst_rate: float,
+     *     tax_type: ?string,
+     *     cgst_amount: float,
+     *     sgst_amount: float,
+     *     igst_amount: float,
+     *     total_tax: float,
+     * }
+     */
+    public function calculateInclusive(
+        float $amountWithGst,
+        ?string $sellerState,
+        ?string $customerState,
+        float $gstRate,
+    ): array {
+        $amountWithGst = max(0.0, round($amountWithGst, 2));
+        $taxableAmount = round($amountWithGst / (1 + $gstRate / 100), 2);
+
+        return $this->breakdown($taxableAmount, round($amountWithGst - $taxableAmount, 2), $sellerState, $customerState, $gstRate);
+    }
+
+    /**
+     * A catalogue price with its GST taken out: the part that is our revenue,
+     * which is what MRR and deal values are counted in.
+     */
+    public function netOfListPrice(float $price): float
+    {
+        return config('commercial.prices_include_gst')
+            ? round($price / (1 + (float) config('commercial.default_gst_rate', 18.00) / 100), 2)
+            : round($price, 2);
+    }
+
+    /** A revenue figure put back into catalogue terms, to bill it. */
+    public function listPriceOfNet(float $net): float
+    {
+        return config('commercial.prices_include_gst')
+            ? round($net * (1 + (float) config('commercial.default_gst_rate', 18.00) / 100), 2)
+            : round($net, 2);
+    }
+
+    /**
+     * @return array{
+     *     taxable_amount: float,
+     *     gst_rate: float,
+     *     tax_type: ?string,
+     *     cgst_amount: float,
+     *     sgst_amount: float,
+     *     igst_amount: float,
+     *     total_tax: float,
+     * }
+     */
+    protected function breakdown(float $taxableAmount, float $totalTax, ?string $sellerState, ?string $customerState, float $gstRate): array
+    {
         /*
          * No tax, no type. A 0%-rated quotation has nothing to categorise as
          * CGST/SGST or IGST even when both states are known — there is no

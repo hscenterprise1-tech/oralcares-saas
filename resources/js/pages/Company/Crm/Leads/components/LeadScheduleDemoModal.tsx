@@ -128,8 +128,9 @@ export function LeadScheduleDemoModal({
 
         {isRemote ? (
           <>
-            <CrmFormField label="Meeting link" error={errors.meeting_link}>
+            <CrmFormField label="Meeting link" required error={errors.meeting_link}>
               <CrmInput
+                required
                 value={data.meeting_link}
                 onChange={(e) => setData('meeting_link', e.target.value)}
                 placeholder={LINK_PLACEHOLDER[data.meeting_platform]}

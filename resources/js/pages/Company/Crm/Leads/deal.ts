@@ -107,6 +107,7 @@ export interface Deal {
   expected_mrr: number;
   expected_arr: number;
   probability_to_close: number;
+  expected_close_date: string | null;
   lead_score: number;
   weighted_value: number;
   assigned_user: { id: number; name: string; email: string } | null;
@@ -450,6 +451,10 @@ export interface DealBranch {
   contact_name: string | null;
   phone: string | null;
   email: string | null;
+  doctor_count: number | null;
+  bed_count: number | null;
+  treatment_station_count: number | null;
+  operation_theatre_count: number | null;
 }
 
 export interface DealContactRow {
@@ -504,6 +509,7 @@ export interface DealProfileData {
     expected_mrr: number | null;
     expected_arr: number | null;
     probability_to_close: number | null;
+    expected_close_date: string | null;
     priority: string | null;
     notes: string | null;
   };

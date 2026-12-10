@@ -130,6 +130,7 @@ it('accepts every outcome the demos board offers', function () {
         $demo = Demo::factory()->create([
             'lead_id' => $lead->id,
             'status' => 'scheduled',
+            'scheduled_at' => now()->subHour(),
             'presenter_id' => $user->id,
         ]);
 
@@ -149,6 +150,7 @@ it('keeps the feedback the rep wrote, so a completed demo leaves the attention l
     $demo = Demo::factory()->create([
         'lead_id' => $lead->id,
         'status' => 'scheduled',
+        'scheduled_at' => now()->subHour(),
         'presenter_id' => $user->id,
     ]);
 
@@ -166,4 +168,20 @@ it('keeps the feedback the rep wrote, so a completed demo leaves the attention l
      * every completed demo stayed on that list forever.
      */
     expect($demo->fresh()->feedback)->toBe('Liked the chairside EMR.');
+});
+
+it('will not mark a demo done or a no-show before it has started', function () {
+    $user = crmUser([], ['view-crm', 'view-leads', 'view-demos']);
+    $lead = Lead::factory()->create(['organization_id' => $user->resolveOrganizationId(), 'assigned_user_id' => $user->id]);
+    $demo = Demo::factory()->create([
+        'lead_id' => $lead->id,
+        'status' => 'scheduled',
+        'presenter_id' => $user->id,
+        'scheduled_at' => now()->addDay(),
+    ]);
+
+    $this->actingAs($user)->post(route('company.crm.demos.complete', $demo), ['outcome' => 'interested'])->assertSessionHasErrors('outcome');
+    $this->actingAs($user)->post(route('company.crm.demos.no-show', $demo))->assertSessionHasErrors();
+
+    expect($demo->fresh()->status->value)->toBe('scheduled');
 });

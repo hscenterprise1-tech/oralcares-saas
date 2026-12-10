@@ -3,9 +3,11 @@
 namespace App\Services\CRM;
 
 use App\LeadStatus;
+use App\Models\CompanyIncentive;
 use App\Models\Lead;
 use App\Models\SalesTarget;
 use App\Models\User;
+use App\PayrollPeriodStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -72,8 +74,9 @@ class SalesTargetService
 
         $userIds = $targets->keys()->merge($won->keys())->merge($open->keys())->merge($alsoUserIds)->unique()->values();
         $people = User::whereIn('id', $userIds)->get(['id', 'name', 'email'])->keyBy('id');
+        $awards = $this->awards($month, $userIds->all());
 
-        return $userIds->map(function ($userId) use ($targets, $won, $open, $people) {
+        return $userIds->map(function ($userId) use ($targets, $won, $open, $people, $awards) {
             $target = $targets->get($userId);
             $deals = (int) ($won->get($userId)->deals ?? 0);
             $revenue = (float) ($won->get($userId)->revenue ?? 0);
@@ -82,6 +85,10 @@ class SalesTargetService
             $targetDeals = $target?->target_deals;
 
             $incentive = $this->incentive($target, $revenue, $targetRevenue);
+
+            if ($incentive !== null) {
+                $incentive = $this->withSalaryStanding($incentive, $awards->get($userId));
+            }
 
             return [
                 'user_id' => (int) $userId,
@@ -101,6 +108,55 @@ class SalesTargetService
                 'incentive' => $incentive,
             ];
         })->sortBy('name')->values();
+    }
+
+    /** The name a month's earning is written to Incentives under, which is also how it is found again. */
+    public static function awardName(CarbonImmutable $month): string
+    {
+        return 'Sales incentive, '.$month->format('M Y');
+    }
+
+    /**
+     * The incentive records already raised from a month's targets, by rep.
+     *
+     * @param  list<int>  $userIds
+     * @return Collection<int, CompanyIncentive>
+     */
+    public function awards(CarbonImmutable $month, array $userIds): Collection
+    {
+        return CompanyIncentive::query()
+            ->where('description', self::awardName($month))
+            ->whereHas('employee', fn ($q) => $q->whereIn('user_id', $userIds))
+            ->with(['employee:id,user_id', 'payrollEntry.period'])
+            ->get()
+            ->keyBy(fn (CompanyIncentive $award) => $award->employee->user_id);
+    }
+
+    /**
+     * Where the money has got to once it went to payroll. A paid salary run
+     * settles the incentive here too, so nobody pays it a second time by hand.
+     *
+     * @param  array<string, mixed>  $incentive
+     * @return array<string, mixed>
+     */
+    protected function withSalaryStanding(array $incentive, ?CompanyIncentive $award): array
+    {
+        $run = $award?->payrollEntry?->period;
+        $paidWithSalary = $run?->status === PayrollPeriodStatus::Paid;
+
+        if ($paidWithSalary) {
+            $incentive['paid_at'] ??= $run->paid_at?->toIso8601String();
+        }
+
+        $incentive['on_payslip'] = $run !== null;
+        $incentive['salary_label'] = match (true) {
+            $paidWithSalary => "Paid with {$run->label}",
+            $run !== null => "On {$run->label} payslip",
+            $award !== null && ! $award->outside_payroll => 'Goes with next salary',
+            default => null,
+        };
+
+        return $incentive;
     }
 
     /**

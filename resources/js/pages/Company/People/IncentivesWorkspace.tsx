@@ -19,11 +19,8 @@ import { PeopleShell } from './components/PeopleShell';
 /**
  * Incentive awards.
  *
- * Deliberately not part of payroll. An award has its own date and amount and
- * carries no period, and nothing joins it to a payroll run — whether a
- * commission is eventually disbursed through a run or paid on its own is a
- * decision nobody has made. Keeping the ledger separate means that decision can
- * still go either way without rewriting awards already granted.
+ * An award is paid with salary: the next payroll run that reaches its date adds
+ * it to that person's payslip. Each row says where its money has got to.
  */
 
 interface IncentiveRow {
@@ -35,7 +32,10 @@ interface IncentiveRow {
   awarded_date: string | null;
   deal: { id: number; company_name: string } | null;
   recorded_at: string | null;
+  pay: { state: 'paid' | 'in_payroll' | 'waiting' | 'outside'; label: string };
 }
+
+const PAY_TONE = { paid: 'good', in_payroll: 'warn', waiting: 'info', outside: 'neutral' } as const;
 
 interface Props {
   incentives: {
@@ -54,6 +54,13 @@ interface Props {
 
 const money = (value: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value ?? 0);
+
+/* Most awards are recorded the day they are given: start there, still editable. Local date, not London's. */
+const today = () => {
+  const now = new Date();
+
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+};
 
 const day = (iso: string | null) =>
   iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
@@ -103,7 +110,7 @@ export default function IncentivesWorkspace({ incentives, filters, employees, de
         }
         actions={
           can.manage ? (
-            <CrmButton tone="primary" icon={Plus} onClick={() => setForm({ ...form, open: true })}>
+            <CrmButton tone="primary" icon={Plus} onClick={() => setForm({ ...form, open: true, date: form.date || today() })}>
               Award incentive
             </CrmButton>
           ) : undefined
@@ -167,6 +174,7 @@ export default function IncentivesWorkspace({ incentives, filters, employees, de
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-[13.5px] font-medium text-ovs-crm-text-primary">{row.description}</span>
                   {row.deal && <CrmStatusPill tone="info">{row.deal.company_name}</CrmStatusPill>}
+                  <CrmStatusPill tone={PAY_TONE[row.pay.state]}>{row.pay.label}</CrmStatusPill>
                 </span>
                 <span className="mt-0.5 block text-[11.5px] text-ovs-crm-text-muted">
                   {row.employee_name}
@@ -196,7 +204,7 @@ export default function IncentivesWorkspace({ incentives, filters, employees, de
         open={form.open}
         onClose={() => setForm({ ...form, open: false })}
         title="Award an incentive"
-        description="Recorded in its own ledger. It is not added to a payroll run."
+        description="Added to this person's payslip by the next payroll that reaches the award date."
         footer={
           <>
             <CrmButton onClick={() => setForm({ ...form, open: false })}>Cancel</CrmButton>

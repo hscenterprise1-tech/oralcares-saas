@@ -495,9 +495,10 @@ it('replaces the trial window with a paid term on conversion', function () {
 
     $subscription = CompanySubscription::first();
 
+    /* No quotation says how long was bought, so it is the usual three months. */
     expect($subscription->trial_ends_at)->toBeNull()
         ->and($subscription->grace_ends_at)->toBeNull()
-        ->and($subscription->ends_at->toDateString())->toBe(now()->addYear()->toDateString())
+        ->and($subscription->ends_at->toDateString())->toBe(now()->addMonthsNoOverflow(3)->toDateString())
         ->and(app(EntitlementResolver::class)->window($subscription)['state'])->toBe('paid');
 });
 

@@ -643,9 +643,9 @@ it('reports the month with holidays and weekly offs resolved from the calendar',
 
 /* ═══════════════════════════ payroll boundary ═══════════════════════════ */
 
-it('changes no payroll figure when leave is approved', function () {
+it('changes no payroll figure when paid leave is approved', function () {
     $employee = hqEmployee();
-    $type = leaveType(['is_paid' => false]);
+    $type = leaveType(['is_paid' => true]);
 
     app(PayrollService::class)->setCompensation($employee, [
         'base_salary' => 100000,
@@ -668,20 +668,19 @@ it('changes no payroll figure when leave is approved', function () {
     $entry = $period->fresh()->entries()->sole();
 
     /*
-     * Five days of *unpaid* leave, and the salary is untouched. Attendance and
-     * leave are payroll-ready and payroll-neutral: `is_paid` is recorded and
-     * read by nothing, and no deduction line exists.
+     * Five days of paid leave, and the salary is untouched. Unpaid leave is
+     * deducted — `PayrollLifecycleTest` covers that.
      */
     expect((float) $entry->gross_amount)->toBe(100000.0)
         ->and((float) $entry->net_amount)->toBe(100000.0)
         ->and($entry->lines->pluck('component_code')->all())->toBe(['BASE']);
 });
 
-it('holds no attendance or leave reference in the payroll service', function () {
+it('holds no attendance reference in the payroll service', function () {
     $source = File::get(app_path('Services/People/PayrollService.php'));
 
-    expect($source)->not->toContain('CompanyLeaveRequest')
-        ->and($source)->not->toContain('CompanyAttendanceRecord')
+    /* Only approved unpaid leave touches pay. A day marked absent does not. */
+    expect($source)->not->toContain('CompanyAttendanceRecord')
         ->and($source)->not->toContain('AttendanceService');
 });
 

@@ -265,6 +265,7 @@ it('does not reopen a closed deal when an activity on it finishes', function () 
     $demo = Demo::factory()->create([
         'lead_id' => $this->lead->id,
         'status' => 'scheduled',
+        'scheduled_at' => now()->subHour(),
         /* A company user: CRM records cannot be assigned to clinic users. */
         'presenter_id' => $this->user->id,
     ]);

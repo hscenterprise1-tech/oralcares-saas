@@ -59,6 +59,7 @@ interface Props {
   metrics?: { retention_rate: number | null; retention_sample_size: number; retention_available: boolean };
   filters?: { search?: string; horizon?: string; owner_id?: string | number };
   plans?: PlanChoice[];
+  gstFactor?: number;
   orders?: OrderRow[];
   can?: { manageContract?: boolean };
 }
@@ -80,7 +81,7 @@ function timeLeft(days: number): { figure: string; words: string; tone: CsStatus
   return { figure: String(days), words: days === 1 ? 'day left' : 'days left', tone: days <= 30 ? 'warn' : days <= 90 ? 'info' : 'good' };
 }
 
-export default function Renewals({ periods = [], renewals = [], eligibleOwners = [], paginator, metrics, filters = {}, plans = [], orders = [], can = {} }: Props) {
+export default function Renewals({ periods = [], renewals = [], eligibleOwners = [], paginator, metrics, filters = {}, plans = [], gstFactor, orders = [], can = {} }: Props) {
   const [search, setSearch] = useState(filters.search ?? '');
   const [period, setPeriod] = useState<string>(filters.horizon ?? 'all');
   const [selected, setSelected] = useState<number[]>([]);
@@ -324,6 +325,7 @@ export default function Renewals({ periods = [], renewals = [], eligibleOwners =
             : null
         }
         plans={plans}
+        gstFactor={gstFactor}
         onClose={() => setBill(null)}
       />
       <PayModal order={paying} onClose={() => setPaying(null)} />

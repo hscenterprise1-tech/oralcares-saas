@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Company\People;
 use App\Http\Controllers\Controller;
 use App\Models\CompanyEmployee;
 use App\Models\CompanyIncentive;
+use App\PayrollPeriodStatus;
 use App\Support\CrmScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -12,17 +13,12 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Incentive awards — a separate ledger, not part of payroll.
+ * Incentive awards, paid with salary.
  *
  * `company_incentives` ties an award to an employee, an amount, a date and
- * optionally a CRM deal. It carries no payroll id, no period and no month, and
- * nothing in the application joins it to a payroll run. Whether a commission is
- * eventually disbursed through a run or paid on its own is a business decision
- * nobody has made, so the two stay apart.
- *
- * The schema is already shaped for that decision to go either way later: an
- * award has its own date and amount, so including eligible awards as earning
- * lines in a future run would read this ledger rather than rewrite it.
+ * optionally a CRM deal. The next payroll run whose period reaches the award's
+ * date adds it to that person's payslip as its own earning line
+ * (`PayrollService`), so it is counted as money out when the run is paid.
  */
 class IncentiveController extends Controller
 {
@@ -33,7 +29,7 @@ class IncentiveController extends Controller
         $filters = $request->only(['search', 'employee_id']);
 
         $incentives = CompanyIncentive::query()
-            ->with(['employee.user:id,name', 'lead:id,company_name'])
+            ->with(['employee.user:id,name', 'lead:id,company_name', 'payrollEntry.period'])
             /*
              * The search is grouped. Left ungrouped, an `orWhere` escapes the
              * filters beside it and the list stops obeying them — the defect
@@ -62,6 +58,7 @@ class IncentiveController extends Controller
                     'company_name' => $incentive->lead->company_name,
                 ] : null,
                 'recorded_at' => $incentive->created_at?->format('d M Y, H:i'),
+                'pay' => $this->payStanding($incentive),
             ]);
 
         return Inertia::render('Company/People/IncentivesWorkspace', [
@@ -86,6 +83,26 @@ class IncentiveController extends Controller
             ],
             'can' => ['manage' => Gate::allows('manage-incentives')],
         ]);
+    }
+
+    /**
+     * Where an award's money has got to.
+     *
+     * @return array{state: 'paid'|'in_payroll'|'waiting'|'outside', label: string}
+     */
+    protected function payStanding(CompanyIncentive $incentive): array
+    {
+        $run = $incentive->payrollEntry?->period;
+
+        if ($run) {
+            return $run->status === PayrollPeriodStatus::Paid
+                ? ['state' => 'paid', 'label' => "Paid with {$run->label}"]
+                : ['state' => 'in_payroll', 'label' => "In {$run->label}, not paid yet"];
+        }
+
+        return $incentive->outside_payroll
+            ? ['state' => 'outside', 'label' => 'Paid outside salary']
+            : ['state' => 'waiting', 'label' => 'Goes out with the next payroll'];
     }
 
     public function store(Request $request)

@@ -2,6 +2,7 @@
 
 namespace App\Services\Calendar;
 
+use App\LeadStatus;
 use App\Models\CommercialInvoice;
 use App\Models\CommercialPayment;
 use App\Models\CompanyExpense;
@@ -70,7 +71,7 @@ class BusinessCalendarEvents
     }
 
     /**
-     * The day a lead was added, its win-back call and its expected go-live day.
+     * The day a lead was added, the day it is expected to close, its win-back call and its expected go-live day.
      * Follow-ups are not read from here: a lead's follow-up date is derived from
      * its tasks, which are already on the calendar.
      *
@@ -117,6 +118,8 @@ class BusinessCalendarEvents
 
         return collect()
             ->merge($added)
+            ->merge($dated('expected_close_date')->whereNotIn('status', [LeadStatus::Won->value, LeadStatus::Lost->value])->get()
+                ->map(fn (Lead $lead) => $event($lead, 'close', 'Expected to close', $lead->expected_close_date)))
             ->merge($dated('winback_scheduled_at')->get()
                 ->map(fn (Lead $lead) => $event($lead, 'winback', 'Win back', $lead->winback_scheduled_at)))
             ->merge($dated('expected_go_live_date')->whereNull('lost_at')->get()

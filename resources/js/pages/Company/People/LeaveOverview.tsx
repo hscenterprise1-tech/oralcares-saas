@@ -297,7 +297,7 @@ export default function LeaveOverview({
                 Your balance · {year}
               </h2>
               <p className="mt-0.5 text-[11.5px] text-ovs-crm-text-muted">
-                Nothing accrues on its own — every figure here was recorded by somebody
+                Each year's leave is added automatically, part-year for new joiners. Every figure is a recorded entry.
               </p>
             </div>
             <CrmCardIcon icon={CalendarCheck} hue={HUE.violet} />

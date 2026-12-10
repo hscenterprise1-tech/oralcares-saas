@@ -36,8 +36,8 @@ it('creates a quotation with a line item auto-seeded from the selected package',
     expect($quotation->company_plan_id)->toBe($plan->id);
     expect($quotation->items)->toHaveCount(1);
     expect($quotation->items->first()->title)->toContain('Growth');
-    // 18% GST on the package price: 12999 * 1.18 = 15338.82.
-    expect((float) $quotation->grand_total)->toBe(15338.82);
+    // Three months of the package, GST included: 12999 × 3.
+    expect((float) $quotation->grand_total)->toBe(38997.0);
 });
 
 it('no longer allows a freeform quotation: a package is what is sold', function () {

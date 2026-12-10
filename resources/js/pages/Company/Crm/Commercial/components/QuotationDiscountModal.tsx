@@ -37,6 +37,7 @@ export function QuotationDiscountModal({
   company,
   subtotal,
   tax,
+  pricesIncludeGst,
   currentDiscount,
   isApproved,
   approval,
@@ -47,6 +48,8 @@ export function QuotationDiscountModal({
   company: string;
   subtotal: number;
   tax: number;
+  /** GST is already inside the prices, so the discounted figure is the total. */
+  pricesIncludeGst: boolean;
   currentDiscount: number;
   isApproved: boolean;
   approval: ApprovalState;
@@ -73,7 +76,7 @@ export function QuotationDiscountModal({
   const currentTaxableAmount = Math.max(0, subtotal - currentDiscount);
   const effectiveGstRate = currentTaxableAmount > 0 ? tax / currentTaxableAmount : 0;
   const projectedTax = Math.round(taxableAmount * effectiveGstRate * 100) / 100;
-  const total = Math.max(0, taxableAmount + projectedTax);
+  const total = pricesIncludeGst ? taxableAmount : Math.max(0, taxableAmount + projectedTax);
   const percent = subtotal > 0 ? Math.round((clamped / subtotal) * 1000) / 10 : 0;
 
   /*
@@ -158,12 +161,16 @@ export function QuotationDiscountModal({
 
         {/* The live total, computed the same way the server does: base → discount → taxable amount → GST → grand total. */}
         <dl className="rounded-2xl bg-ovs-crm-surface-inset p-4 text-sm">
-          <Row label="Subtotal" value={inr(subtotal)} />
+          <Row label={pricesIncludeGst ? 'Price incl. GST' : 'Subtotal'} value={inr(subtotal)} />
           <Row label={`Discount${percent > 0 ? ` · ${percent}%` : ''}`} value={`− ${inr(clamped)}`} />
-          <Row label="Taxable amount" value={inr(taxableAmount)} />
-          <Row label="GST" value={`+ ${inr(projectedTax)}`} />
+          {!pricesIncludeGst && (
+            <>
+              <Row label="Taxable amount" value={inr(taxableAmount)} />
+              <Row label="GST" value={`+ ${inr(projectedTax)}`} />
+            </>
+          )}
           <div className="mt-2 border-t border-ovs-crm-border pt-2">
-            <Row label="Grand total" value={inr(total)} strong />
+            <Row label={pricesIncludeGst ? 'Grand total · GST included' : 'Grand total'} value={inr(total)} strong />
           </div>
         </dl>
 

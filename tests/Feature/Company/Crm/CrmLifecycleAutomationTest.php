@@ -313,6 +313,7 @@ it('surfaces a booking clash as a validation error rather than a server fault', 
             'presenter_id' => $presenter->id,
             'scheduled_at' => '2027-03-01 10:30',
             'duration_minutes' => 45,
+            'meeting_link' => 'https://meet.google.com/abc-defg-hij',
         ])
         ->assertSessionHasErrors('scheduled_at');
 });

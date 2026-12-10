@@ -133,10 +133,10 @@ class QuotationController extends Controller
         /*
          * The package alone prices the quotation: a typed amount or a custom line
          * would make two deals for the same package worth different amounts. The
-         * cycle is the package's own, so the yearly figure is never guessed.
+         * rep picks only how long it is sold for.
          */
         $items = [];
-        $validated['billing_cycle'] = $this->cycleOf($companyPlan);
+        $validated['billing_cycle'] = $validated['billing_cycle'] ?? config('commercial.default_term');
 
         try {
             $quotation = $this->workspaceService->createQuotation(
@@ -150,19 +150,6 @@ class QuotationController extends Controller
         }
 
         return back()->with('success', "Quotation {$quotation->quotation_number} generated successfully in Draft mode.");
-    }
-
-    /**
-     * A package's billing period, as the cycle a quotation for it is priced for.
-     */
-    protected function cycleOf(CompanyPlan $plan): string
-    {
-        return match (str_replace([' ', '-'], '_', strtolower((string) $plan->billing_period))) {
-            'yearly', 'annual', 'annually' => BillingCycle::Annual->value,
-            'half_yearly', 'halfyearly', 'six_monthly' => BillingCycle::HalfYearly->value,
-            'quarterly' => BillingCycle::Quarterly->value,
-            default => BillingCycle::Monthly->value,
-        };
     }
 
     /**
@@ -195,6 +182,9 @@ class QuotationController extends Controller
             'recorded_doctors' => $counts['doctors'],
             'doctors' => $doctors,
             'branches' => $branches,
+            'prices_include_gst' => (bool) config('commercial.prices_include_gst'),
+            /* What they tried: the quote that follows a trial is, nine times in ten, for that package. */
+            'trial_plan_id' => $lead->trials()->whereNotNull('company_plan_id')->latest('id')->value('company_plan_id'),
             /* Only the packages this deal's clinic may be sold: its own specialty's, and the general ones. */
             'options' => $pricing->options(
                 app(PlanSpecialty::class)->forLead(CompanyPlan::where('is_active', true)->get(), $lead),
@@ -321,6 +311,7 @@ class QuotationController extends Controller
             'notes' => 'nullable|string|max:2000',
             'terms' => 'nullable|string|max:2000',
             'gst_rate' => 'nullable|numeric|min:0|max:100',
+            'billing_cycle' => ['nullable', Rule::enum(BillingCycle::class)],
         ], [
             'company_plan_id.required' => 'Choose the package being sold — the price comes from it.',
         ]);
@@ -333,7 +324,8 @@ class QuotationController extends Controller
 
         /* The package alone prices a revision; the seats and add-ons already on the quotation carry over. */
         $quotation->loadMissing('items');
-        $validated['billing_cycle'] = $this->cycleOf($plan);
+        /* A revision keeps the term it was quoted for unless another is picked. */
+        $validated['billing_cycle'] = $validated['billing_cycle'] ?? $quotation->billing_cycle?->value;
         $validated['additional_users'] = (int) $quotation->items->where('item_type', 'additional_users')->sum('quantity');
         $validated['addon_ids'] = $quotation->items->where('item_type', 'addon')->pluck('company_package_addon_id')->filter()->values()->all();
 

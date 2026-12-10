@@ -79,6 +79,7 @@
                     'igst' => (float) $invoice->igst_amount,
                     'taxableAmount' => (float) $invoice->taxable_amount,
                     'flatTax' => (float) $invoice->tax_amount,
+                    'inclusive' => (bool) $quotation?->prices_include_gst,
                     'grandTotal' => (float) $invoice->final_amount,
                     'grandTotalLabel' => 'Invoice total',
                 ])

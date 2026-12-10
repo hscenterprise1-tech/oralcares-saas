@@ -106,7 +106,8 @@ it('raises one draft renewal quotation per term on the customer deal, and never 
     expect($quotation->status)->toBe(QuotationStatus::Draft)
         ->and((float) $quotation->subtotal)->toBe(2500.0)
         ->and($quotation->tax_type)->toBe('igst')
-        ->and((float) $quotation->grand_total)->toBe(2950.0)
+        /* The plan's price already has its GST in it. */
+        ->and((float) $quotation->grand_total)->toBe(2500.0)
         ->and($quotation->items()->first()->title)->toBe('Dental Standard');
 
     /* Re-running the same day, or after the rep has moved it on, raises nothing more. */

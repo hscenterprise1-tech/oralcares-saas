@@ -490,7 +490,9 @@ class CommercialLedgerService
      */
     protected function reconciliationState(CompanyQuotation $quotation, float $expected, float $settled): string
     {
-        $lineTotal = (float) $quotation->subtotal + (float) $quotation->tax - (float) $quotation->discount;
+        /* GST inside the prices is already in the subtotal; otherwise it is added on top. */
+        $addedTax = $quotation->prices_include_gst ? 0.0 : (float) $quotation->tax;
+        $lineTotal = (float) $quotation->subtotal + $addedTax - (float) $quotation->discount;
 
         if (abs($lineTotal - $expected) > self::TOLERANCE) {
             return self::MISMATCH;

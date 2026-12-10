@@ -57,6 +57,7 @@ it('does not send a WhatsApp reminder immediately when a demo is scheduled', fun
         'lead_id' => $this->lead->id,
         'scheduled_at' => now()->addDays(3)->toDateTimeString(),
         'demo_mode' => 'online',
+        'meeting_link' => 'https://meet.google.com/abc-defg-hij',
         'presenter_id' => $this->admin->id,
     ])->assertSessionHasNoErrors();
 
@@ -106,6 +107,7 @@ it('sends a demo feedback request WhatsApp when a demo is completed', function (
         'lead_id' => $this->lead->id,
         'presenter_id' => $this->admin->id,
         'status' => 'scheduled',
+        'scheduled_at' => now()->subHour(),
     ]);
 
     post(route('company.crm.demos.complete', $demo), [

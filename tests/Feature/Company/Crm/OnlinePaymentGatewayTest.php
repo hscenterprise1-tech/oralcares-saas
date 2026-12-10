@@ -41,9 +41,9 @@ beforeEach(function () {
         'email' => 'owner@apex.test',
     ]);
 
-    /* ₹10,000 plus 18% GST: ₹11,800. */
+    /* ₹11,800, 18% GST included. */
     $this->quotation = app(LeadWorkspaceService::class)->createQuotation($lead, [], [
-        ['title' => 'Plan', 'quantity' => 1, 'unit_price' => 10000, 'discount' => 0],
+        ['title' => 'Plan', 'quantity' => 1, 'unit_price' => 11800, 'discount' => 0],
     ], $this->rep);
     $this->quotation->forceFill(['status' => QuotationStatus::Approved, 'approved_at' => now()])->save();
 

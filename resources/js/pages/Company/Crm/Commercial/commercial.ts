@@ -94,6 +94,8 @@ export interface QuotationRow {
   /** The headline discount, as recorded — not re-derived from other totals. */
   discount: number;
   grandTotal: number;
+  /** The prices already contain GST, so it is part of the total rather than added to it. */
+  pricesIncludeGst: boolean;
   lineCount: number;
   currency: string;
 
@@ -187,7 +189,34 @@ export interface PlanSizing {
   recorded_doctors: number | null;
   doctors: number;
   branches: number;
+  /** The package the clinic trialled, when it did. */
+  trial_plan_id?: number | null;
+  /** Whether a catalogue price already has GST in it. */
+  prices_include_gst?: boolean;
   options: PlanOption[];
+}
+
+/** How long a package can be sold for. Prices are by the month; the whole term is billed up front. */
+export const TERMS = [
+  { value: 'monthly', months: 1, label: '1 month' },
+  { value: 'quarterly', months: 3, label: '3 months' },
+  { value: 'half_yearly', months: 6, label: '6 months' },
+  { value: 'annual', months: 12, label: '1 year' },
+] as const;
+
+export const DEFAULT_TERM = 'quarterly';
+
+export const termMonths = (value: string): number => TERMS.find((term) => term.value === value)?.months ?? 1;
+
+/** How many months a package's own price is for. */
+export function periodMonths(period: string | undefined): number {
+  const value = (period ?? '').toLowerCase().replace(/[\s-]/g, '_');
+
+  if (['yearly', 'annual', 'annually'].includes(value)) return 12;
+  if (['half_yearly', 'halfyearly', 'six_monthly', 'semi_annual'].includes(value)) return 6;
+  if (value === 'quarterly') return 3;
+
+  return 1;
 }
 
 export interface PickablePackage {
@@ -208,6 +237,8 @@ export interface PickableAddon {
   type: string | null;
   price: number;
   pricingBasis: string;
+  /** Charged once, whatever the term. */
+  oneTime: boolean;
 }
 
 /** What kind of line a quotation item is — metadata, never a live price source. */

@@ -24,6 +24,9 @@ uses(RefreshDatabase::class);
  * seller platform-wide. So every fixture here hangs its leads off that single
  * provider org and varies only the lead's own `state` — the buyer side of
  * the calculation.
+ *
+ * Prices include GST, so each line below is priced with the tax already in it
+ * and the calculator takes it back out.
  */
 beforeEach(function () {
     $this->provider = Organization::factory()->provider()->create(['state' => 'Maharashtra']);
@@ -47,7 +50,7 @@ it('splits CGST and SGST when the provider and the lead share a state', function
     ]);
 
     $quotation = app(LeadWorkspaceService::class)->createQuotation($lead, [], [
-        ['title' => 'Intra-state Plan', 'quantity' => 1, 'unit_price' => 100000, 'discount' => 0],
+        ['title' => 'Intra-state Plan', 'quantity' => 1, 'unit_price' => 118000, 'discount' => 0],
     ], $this->employeeUser);
 
     expect($quotation->hasGstBreakdown())->toBeTrue()
@@ -67,7 +70,7 @@ it('charges IGST when the provider and the lead are in different states', functi
     ]);
 
     $quotation = app(LeadWorkspaceService::class)->createQuotation($lead, [], [
-        ['title' => 'Inter-state Plan', 'quantity' => 1, 'unit_price' => 100000, 'discount' => 0],
+        ['title' => 'Inter-state Plan', 'quantity' => 1, 'unit_price' => 118000, 'discount' => 0],
     ], $this->employeeUser);
 
     expect($quotation->hasGstBreakdown())->toBeTrue()
@@ -86,7 +89,7 @@ it('leaves tax_type null and reports no breakdown when the lead has no state on 
     ]);
 
     $quotation = app(LeadWorkspaceService::class)->createQuotation($lead, [], [
-        ['title' => 'Unknown Buyer State Plan', 'quantity' => 1, 'unit_price' => 50000, 'discount' => 0],
+        ['title' => 'Unknown Buyer State Plan', 'quantity' => 1, 'unit_price' => 59000, 'discount' => 0],
     ], $this->employeeUser);
 
     expect($quotation->hasGstBreakdown())->toBeFalse()
@@ -103,7 +106,7 @@ it('respects an explicit gst_rate override instead of the configured default', f
     ]);
 
     $quotation = app(LeadWorkspaceService::class)->createQuotation($lead, ['gst_rate' => 12], [
-        ['title' => 'Reduced-rate Plan', 'quantity' => 1, 'unit_price' => 100000, 'discount' => 0],
+        ['title' => 'Reduced-rate Plan', 'quantity' => 1, 'unit_price' => 112000, 'discount' => 0],
     ], $this->employeeUser);
 
     expect((float) $quotation->gst_rate)->toBe(12.00)

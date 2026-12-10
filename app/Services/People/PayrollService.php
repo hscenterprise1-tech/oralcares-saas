@@ -4,7 +4,10 @@ namespace App\Services\People;
 
 use App\CompensationCalculationType;
 use App\CompensationComponentType;
+use App\LeaveRequestStatus;
 use App\Models\CompanyEmployee;
+use App\Models\CompanyIncentive;
+use App\Models\CompanyLeaveRequestDay;
 use App\Models\EmployeeCompensation;
 use App\Models\PayrollEntry;
 use App\Models\PayrollPeriod;
@@ -12,6 +15,7 @@ use App\Models\User;
 use App\PayrollPeriodStatus;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -135,18 +139,40 @@ class PayrollService
                 $deductions += (float) $entry->deduction_amount;
             }
 
+            $entries = $period->entries()->count();
+
+            /*
+             * A run nobody is in is not calculated, however many times the button was pressed: it
+             * stays a draft, so it cannot be mistaken for a prepared run on the list.
+             */
             $period->update([
-                'status' => PayrollPeriodStatus::Calculated,
+                'status' => $entries > 0 ? PayrollPeriodStatus::Calculated : PayrollPeriodStatus::Draft,
                 'total_gross' => round($gross, 2),
                 'total_deductions' => round($deductions, 2),
                 'total_net' => round($gross - $deductions, 2),
-                'entry_count' => $period->entries()->count(),
-                'calculated_at' => now(),
-                'calculated_by' => $actor?->id,
+                'entry_count' => $entries,
+                'calculated_at' => $entries > 0 ? now() : null,
+                'calculated_by' => $entries > 0 ? $actor?->id : null,
             ]);
 
-            return ['entries' => $period->entries()->count(), 'skipped' => $skipped];
+            return ['entries' => $entries, 'skipped' => $skipped];
         });
+    }
+
+    /**
+     * Days of approved leave of an unpaid type that fall inside the run, a half
+     * day counting as half.
+     */
+    protected function unpaidLeaveDays(CompanyEmployee $employee, PayrollPeriod $period): float
+    {
+        return (float) CompanyLeaveRequestDay::query()
+            ->whereDate('leave_date', '>=', $period->period_start)
+            ->whereDate('leave_date', '<=', $period->period_end)
+            ->whereHas('request', fn ($request) => $request
+                ->where('employee_id', $employee->id)
+                ->where('status', LeaveRequestStatus::Approved->value)
+                ->whereHas('leaveType', fn ($type) => $type->where('is_paid', false)))
+            ->sum('day_value');
     }
 
     /**
@@ -204,6 +230,45 @@ class PayrollService
 
                 continue;
             }
+
+            $deductions += $amount;
+        }
+
+        /* Awards not yet paid go out with this salary, each as its own line. */
+        $awards = CompanyIncentive::query()
+            ->awaitingPayroll()
+            ->where('employee_id', $employee->id)
+            ->whereDate('awarded_date', '<=', $period->period_end)
+            ->orderBy('awarded_date')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($awards as $award) {
+            $entry->lines()->create([
+                'component_id' => null,
+                'component_code' => 'INCENTIVE',
+                'component_name' => Str::limit("Incentive — {$award->description}", 190),
+                'type' => CompensationComponentType::Earning,
+                'amount' => $award->amount,
+            ]);
+
+            $award->update(['payroll_entry_id' => $entry->id]);
+            $gross += (float) $award->amount;
+        }
+
+        $unpaidDays = $this->unpaidLeaveDays($employee, $period);
+
+        if ($unpaidDays > 0) {
+            /* A day's pay is the monthly salary over the days in that month. */
+            $amount = round(min($base, $base / $period->period_end->daysInMonth * $unpaidDays), 2);
+
+            $entry->lines()->create([
+                'component_id' => null,
+                'component_code' => 'UNPAID_LEAVE',
+                'component_name' => 'Unpaid leave ('.($unpaidDays + 0).($unpaidDays == 1 ? ' day)' : ' days)'),
+                'type' => CompensationComponentType::Deduction,
+                'amount' => $amount,
+            ]);
 
             $deductions += $amount;
         }

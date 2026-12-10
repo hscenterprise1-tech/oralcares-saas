@@ -226,6 +226,40 @@ class DealAlerts
         $this->mark($lead, $key, 'Owner told — the trial has gone quiet. A call is on their list.');
     }
 
+    /**
+     * The day the rep expected to close has gone by: ask them for a new date or
+     * an ending. Once per date, so a date that is moved and missed again is told again.
+     */
+    public function closeDatePassed(Lead $lead): bool
+    {
+        if (! $lead->expected_close_date || ! $lead->assigned_user_id || $this->isClosed($lead)) {
+            return false;
+        }
+
+        $key = 'close_date_passed_'.$lead->expected_close_date->format('Ymd');
+
+        if ($this->hasRun($lead, $key)) {
+            return false;
+        }
+
+        $date = $lead->expected_close_date->format('d M Y');
+
+        $this->workspace->notifyUser(
+            $lead->assigned_user_id,
+            'Close date has passed',
+            "{$lead->company_name} was expected to close by {$date}. Set a new date or close the deal.",
+            NotificationPriority::HIGH,
+            ['type' => 'close_date_passed', 'lead_id' => $lead->id],
+        );
+
+        $this->callNow($lead, "Follow up: {$lead->company_name} missed its close date",
+            "It was expected to close by {$date}. Call them, then move the date or mark the deal lost.");
+
+        $this->mark($lead, $key, "Owner told — the expected close date ({$date}) has passed.");
+
+        return true;
+    }
+
     /* ───────────────────────── Helpers ───────────────────────── */
 
     /** The owner and every manager of the organisation, each told once. */

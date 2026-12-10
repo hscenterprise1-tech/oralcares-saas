@@ -251,7 +251,8 @@ it('counts paid expenses as spend rather than dropping them', function () {
 /* ─────────────────────────── MRR snapshotting ───────────────────────────── */
 
 it('records MRR on the subscription and does not move when the plan price changes', function () {
-    $plan = CompanyPlan::factory()->create(['price' => 12999, 'billing_period' => 'monthly']);
+    /* ₹15,338.82 with 18% GST inside it, so ₹12,999 of revenue a month. */
+    $plan = CompanyPlan::factory()->create(['price' => 15338.82, 'billing_period' => 'monthly']);
     $subscription = subscriptionWorth(app(MrrService::class)->snapshotValueFor($plan), ['company_plan_id' => $plan->id]);
 
     expect((float) $subscription->mrr)->toBe(12999.0);
@@ -264,7 +265,8 @@ it('records MRR on the subscription and does not move when the plan price change
 });
 
 it('normalises a yearly plan to a monthly figure', function () {
-    $plan = CompanyPlan::factory()->create(['price' => 120000, 'billing_period' => 'yearly']);
+    /* ₹1,41,600 a year with GST in it is ₹1,20,000 of revenue. */
+    $plan = CompanyPlan::factory()->create(['price' => 141600, 'billing_period' => 'yearly']);
 
     expect(app(MrrService::class)->snapshotValueFor($plan))->toBe(10000.0);
 });

@@ -101,11 +101,14 @@ class PeopleAutomation
         return $period;
     }
 
-    /** What last month's sales targets earned, written to Incentives once. */
+    /**
+     * What last month's sales targets earned, written to Incentives once, from
+     * where the next payroll picks it up. One already marked paid is left alone.
+     */
     public function recordSalesIncentives(): int
     {
         $month = $this->today()->subMonthNoOverflow()->startOfMonth();
-        $description = 'Sales incentive, '.$month->format('M Y');
+        $description = SalesTargetService::awardName($month);
         $recorded = 0;
 
         $organizations = SalesTarget::whereDate('period_month', $month->toDateString())->distinct()->pluck('organization_id');
@@ -115,7 +118,7 @@ class PeopleAutomation
                 $earned = (float) ($row['incentive']['earned'] ?? 0);
                 $employee = CompanyEmployee::where('user_id', $row['user_id'])->first();
 
-                if ($earned <= 0 || $employee === null) {
+                if ($earned <= 0 || $employee === null || $row['incentive']['paid_at'] !== null) {
                     continue;
                 }
 

@@ -138,6 +138,7 @@ class UpdateLeadRequest extends FormRequest
 
             'current_software' => 'nullable|string|max:255',
             'deployment_preference' => 'nullable|string|max:255',
+            'expected_close_date' => 'nullable|date',
             'expected_go_live_date' => 'nullable|date',
             'required_modules' => 'nullable|array|max:40',
             'required_modules.*' => 'string|max:120',

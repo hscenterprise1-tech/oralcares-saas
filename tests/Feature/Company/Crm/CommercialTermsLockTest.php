@@ -215,12 +215,8 @@ it('lets a locked quotation be revised into a new one', function () {
     expect($revised->id)->not->toBe($quotation->id)
         ->and($revised->version)->toBeGreaterThan((int) $quotation->version)
         ->and($revised->status)->toBe(QuotationStatus::Draft)
-        /*
-         * Phase 2 — GST replaces the old flat-tax carryover. The parent here
-         * has no explicit gst_rate, so the revision falls back to the default
-         * 18% rate on its own taxable amount: 8000 * 1.18 = 9440.
-         */
-        ->and((float) $revised->grand_total)->toBe(9440.0)
+        /* The new package's price, with its GST already inside it. */
+        ->and((float) $revised->grand_total)->toBe(8000.0)
         ->and($revised->isFinanciallyLocked())->toBeFalse();
 });
 
@@ -255,9 +251,9 @@ it('lets the new revision be discounted freely', function () {
         ->put(route('company.crm.quotations.discount', $revised), ['discount_type' => 'fixed', 'discount_value' => 1000])
         ->assertSessionHasNoErrors();
 
-    // Taxable 8000 - 1000 = 7000; 18% GST = 1260; grand total = 8260.
+    // 8000 - 1000 = 7000, GST included.
     expect((float) $revised->fresh()->discount)->toBe(1000.0)
-        ->and((float) $revised->fresh()->grand_total)->toBe(8260.0);
+        ->and((float) $revised->fresh()->grand_total)->toBe(7000.0);
 });
 
 /* ─────────────────────────────────────────── the payload ──────────────── */

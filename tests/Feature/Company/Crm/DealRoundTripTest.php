@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\CRM\DealActivityRecorder;
 use App\Services\CRM\DealPageService;
 use App\TaskStatus;
 use App\UserType;
@@ -473,4 +474,40 @@ it('keeps the branch count following the branch list, and never below one', func
 
     expect($lead->fresh()->branch_count)->toBe(1)
         ->and($lead->fresh()->branches()->count())->toBe(0);
+});
+
+it('keeps each site’s doctors and beds when the profile is saved as it was loaded', function () {
+    $this->actingAs($this->user)->post(route('company.crm.leads.store'), everyField());
+    $lead = Lead::sole();
+    $lead->branches()->update(['doctor_count' => 4, 'bed_count' => 12]);
+    $sites = $lead->branches()->count();
+
+    $branches = [];
+    $this->actingAs($this->user)
+        ->get(route('company.crm.leads.profile', $lead))
+        ->assertInertia(function ($page) use (&$branches) {
+            $branches = $page->toArray()['props']['profile']['branches'];
+        });
+
+    $this->actingAs($this->user)->put(route('company.crm.leads.update', $lead), [
+        'company_name' => $lead->company_name,
+        'contact_name' => $lead->contact_name,
+        'phone' => $lead->phone,
+        'branches' => $branches,
+    ])->assertSessionHasNoErrors();
+
+    expect($sites)->toBeGreaterThan(0)
+        ->and($lead->branches()->where('doctor_count', 4)->where('bed_count', 12)->count())->toBe($sites);
+});
+
+it('writes no history for a list that was empty and still is', function () {
+    $lead = Lead::factory()->create(['required_modules' => null, 'required_integrations' => null]);
+
+    $activity = app(DealActivityRecorder::class)->fieldChanges(
+        $lead,
+        ['required_modules' => null, 'required_integrations' => '[]'],
+        ['required_modules' => [], 'required_integrations' => []],
+    );
+
+    expect($activity)->toBeNull();
 });

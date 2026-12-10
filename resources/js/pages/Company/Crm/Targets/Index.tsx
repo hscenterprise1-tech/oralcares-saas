@@ -34,6 +34,8 @@ interface Incentive {
   at_target: number | null;
   target_reached: boolean;
   paid_at: string | null;
+  on_payslip: boolean;
+  salary_label: string | null;
 }
 
 interface TargetRow {
@@ -449,10 +451,12 @@ function TargetRowItem({
 
       {row.incentive && (
         <div className="mt-2 w-full rounded-[16px] bg-white px-3 py-2 text-left">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-[0.07em] text-ovs-crm-text-secondary">Incentive</span>
             {row.incentive.earned > 0 && (
-              <CrmStatusPill tone={row.incentive.paid_at ? 'good' : 'warn'}>{row.incentive.paid_at ? 'Paid' : 'To pay'}</CrmStatusPill>
+              <CrmStatusPill tone={row.incentive.paid_at ? 'good' : 'warn'}>
+                {row.incentive.salary_label ?? (row.incentive.paid_at ? 'Paid' : 'To pay')}
+              </CrmStatusPill>
             )}
           </div>
           <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-ovs-crm-text-primary">
@@ -476,7 +480,7 @@ function TargetRowItem({
           <CrmButton size="sm" tone={hasTarget ? undefined : 'primary'} onClick={onEdit}>
             {hasTarget ? 'Edit' : 'Set target'}
           </CrmButton>
-          {row.incentive && row.incentive.earned > 0 && (
+          {row.incentive && row.incentive.earned > 0 && !row.incentive.on_payslip && (
             <CrmButton size="sm" onClick={() => onPaid(!row.incentive?.paid_at)}>
               {row.incentive.paid_at ? 'Undo paid' : 'Mark paid'}
             </CrmButton>

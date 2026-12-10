@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Company\People;
 
 use App\EmploymentStatus;
 use App\Http\Controllers\Controller;
+use App\Models\CompanyCandidate;
 use App\Models\CompanyDepartment;
 use App\Models\CompanyEmployee;
 use App\Models\CompanyTeam;
@@ -76,13 +77,40 @@ class EmployeeController extends Controller
     /**
      * The form for a new member of staff.
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
         return Inertia::render('Company/People/EmployeeForm', [
             ...$this->formOptions(),
             'employee' => null,
             'suggestedCode' => $this->workspaceService->nextEmployeeCode(),
+            'prefill' => $this->prefillFromCandidate($request->integer('candidate')),
         ]);
+    }
+
+    /**
+     * What Hiring already knows about someone it hired, so nobody types it twice.
+     *
+     * Only a candidate marked hired carries across; any other id is ignored rather than refused,
+     * so a stale link still opens an ordinary blank form.
+     *
+     * @return array{name: string, email: string|null, phone: string|null, designation: string, department_id: int|null, notes: string|null}|null
+     */
+    protected function prefillFromCandidate(int $candidateId): ?array
+    {
+        $candidate = $candidateId > 0 ? CompanyCandidate::query()->with('opening')->find($candidateId) : null;
+
+        if ($candidate === null || $candidate->stage !== 'hired') {
+            return null;
+        }
+
+        return [
+            'name' => $candidate->name,
+            'email' => $candidate->email,
+            'phone' => $candidate->phone,
+            'designation' => (string) $candidate->opening?->title,
+            'department_id' => $candidate->opening?->department_id,
+            'notes' => $candidate->notes,
+        ];
     }
 
     /**

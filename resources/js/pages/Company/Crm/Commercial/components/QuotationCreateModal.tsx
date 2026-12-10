@@ -10,19 +10,8 @@ import {
   CrmTextarea,
   inr,
 } from '@/pages/Company/design';
-import type { PickableAddon, PickableLead, PickablePackage, PlanSizing } from '../commercial';
+import { DEFAULT_TERM, TERMS, periodMonths, termMonths, type PickableAddon, type PickableLead, type PickablePackage, type PlanSizing } from '../commercial';
 import { DealPicker } from './DealPicker';
-
-/** A package's own billing period, as the quotation's billing cycle. */
-function packageCycle(period: string | undefined): string {
-  const value = (period ?? '').toLowerCase().replace(/[\s-]/g, '_');
-
-  if (['yearly', 'annual', 'annually'].includes(value)) return 'annual';
-  if (['half_yearly', 'halfyearly', 'six_monthly'].includes(value)) return 'half_yearly';
-  if (value === 'quarterly') return 'quarterly';
-
-  return 'monthly';
-}
 
 /**
  * Raise a quotation against a deal.
@@ -78,6 +67,7 @@ export function QuotationCreateModal({
   };
 
   const [packageId, setPackageId] = useState('');
+  const [term, setTerm] = useState<string>(DEFAULT_TERM);
   /* How big this clinic is, which decides what each package costs for them. */
   const [doctors, setDoctors] = useState<number | ''>('');
   const [branches, setBranches] = useState<number | ''>('');
@@ -136,6 +126,9 @@ export function QuotationCreateModal({
         /* First time through, show what is recorded on the deal rather than an empty box. */
         setDoctors((current) => (current === '' ? (data.recorded_doctors ?? '') : current));
         setBranches((current) => (current === '' ? data.branches : current));
+        /* A rep who has not chosen yet starts on the package this clinic trialled, if it can be priced for them. */
+        const trialled = data.options.find((option) => option.plan_id === data.trial_plan_id && option.can_price);
+        if (trialled) setPackageId((current) => (current === '' ? String(trialled.plan_id) : current));
       } catch {
         setSizing(null);
       }
@@ -144,18 +137,28 @@ export function QuotationCreateModal({
     return () => window.clearTimeout(timer);
   }, [leadId, doctors, branches]);
 
-  const packageBaseTotal = selectedOption ? selectedOption.total : (selectedPackage?.price ?? 0);
+  /* The same arithmetic the server prices with: catalogue prices are per month, billed for the whole term. */
+  const months = termMonths(term);
+  const periods = months / periodMonths(selectedPackage?.billingPeriod);
+  const money = (value: number) => Math.round(value * 100) / 100;
+  const packageBaseTotal = selectedOption
+    ? money(selectedOption.base * periods) + money((selectedOption.total - selectedOption.base) * months)
+    : money((selectedPackage?.price ?? 0) * periods);
   const additionalUsersTotal = selectedPackage?.additionalUserPrice
-    ? additionalUsers * selectedPackage.additionalUserPrice
+    ? additionalUsers * money(selectedPackage.additionalUserPrice * periods)
     : 0;
+  const addonAmount = (addon: PickableAddon) => (addon.oneTime ? addon.price : money(addon.price * months));
   const addonsTotal = addons
     .filter((a) => addonIds.includes(a.id))
-    .reduce((sum, a) => sum + a.price, 0);
+    .reduce((sum, a) => sum + addonAmount(a), 0);
   const subtotal = packageBaseTotal + additionalUsersTotal + addonsTotal;
+  const gstIncluded = sizing?.prices_include_gst !== false;
+  const termLabel = TERMS.find((item) => item.value === term)?.label ?? '';
 
   const close = () => {
     setDeal(null);
     setPackageId('');
+    setTerm(DEFAULT_TERM);
     setDoctors('');
     setBranches('');
     setSizing(null);
@@ -192,7 +195,7 @@ export function QuotationCreateModal({
       {
         lead_id: leadId,
         company_plan_id: packageId,
-        billing_cycle: packageCycle(selectedPackage?.billingPeriod),
+        billing_cycle: term,
         doctors: packageId && doctors !== '' ? doctors : undefined,
         branches: packageId && branches !== '' ? branches : undefined,
         additional_users: selectedPackage?.additionalUserPrice ? additionalUsers : undefined,
@@ -268,6 +271,18 @@ export function QuotationCreateModal({
               </CrmSelect>
             </CrmFormField>
 
+            <div className="mt-3">
+              <CrmFormField label="For how long" error={errors.billing_cycle} hint="The whole term is paid up front, and access lasts as long.">
+                <CrmSelect value={term} onChange={(e) => setTerm(e.target.value)}>
+                  {TERMS.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </CrmSelect>
+              </CrmFormField>
+            </div>
+
             {sizing && sizing.options.some((option) => !option.can_price) && (
               <p className="mt-2 text-xs text-ovs-semantic-warning">
                 {[...new Set(sizing.options.filter((option) => !option.can_price).flatMap((option) => option.problems))].slice(0, 2).join(' ')}
@@ -280,7 +295,7 @@ export function QuotationCreateModal({
                 {inr(selectedOption.base)} for the package
                 {selectedOption.extra_doctors > 0 ? ` + ${selectedOption.extra_doctors} extra ${selectedOption.extra_doctors === 1 ? 'doctor' : 'doctors'} (add-on)` : ''}
                 {selectedOption.extra_branches > 0 ? ` + ${selectedOption.extra_branches} extra ${selectedOption.extra_branches === 1 ? 'branch' : 'branches'} (add-on)` : ''}
-                {' '}= <span className="font-medium text-ovs-crm-text-primary">{inr(selectedOption.total)}</span>
+                {' '}= <span className="font-medium text-ovs-crm-text-primary">{inr(selectedOption.total)}</span> a month
               </p>
             )}
 
@@ -321,7 +336,10 @@ export function QuotationCreateModal({
                             />
                             {addon.name}
                           </span>
-                          <span className="tabular-nums text-ovs-crm-text-secondary">{inr(addon.price)}</span>
+                          <span className="tabular-nums text-ovs-crm-text-secondary">
+                            {inr(addon.price)}
+                            {addon.oneTime ? ' once' : ' a month'}
+                          </span>
                         </label>
                       ))}
                     </div>
@@ -335,14 +353,16 @@ export function QuotationCreateModal({
         <div>
           <div className="mt-3 space-y-1 border-t border-ovs-crm-border pt-3 text-sm">
             {selectedPackage && (
-              <SummaryRow label={selectedPackage.name} value={inr(packageBaseTotal)} />
+              <SummaryRow label={`${selectedPackage.name} · ${termLabel}`} value={inr(packageBaseTotal)} />
             )}
             {selectedPackage && additionalUsersTotal > 0 && (
               <SummaryRow label={`Additional users (+${additionalUsers})`} value={inr(additionalUsersTotal)} />
             )}
             {addonsTotal > 0 && <SummaryRow label="Add-ons" value={inr(addonsTotal)} />}
             <div className="flex items-baseline justify-between pt-1.5">
-              <span className="text-xs font-medium text-ovs-crm-text-secondary">Subtotal · before tax</span>
+              <span className="text-xs font-medium text-ovs-crm-text-secondary">
+                Total for {termLabel} · {gstIncluded ? 'GST included' : 'before tax'}
+              </span>
               <span className="text-base font-semibold tabular-nums text-ovs-crm-text-primary">{inr(subtotal)}</span>
             </div>
           </div>

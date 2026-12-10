@@ -67,6 +67,7 @@ class DealActivityRecorder
         'migration_required' => 'Data migration needed',
         'competitors' => 'Competitors',
         'deployment_preference' => 'Deployment preference',
+        'expected_close_date' => 'Expected close date',
         'expected_go_live_date' => 'Go-live date',
         'required_modules' => 'Modules required',
         'required_integrations' => 'Integrations required',
@@ -194,7 +195,8 @@ class DealActivityRecorder
      */
     protected function normalise(mixed $value): string
     {
-        if ($value === null || $value === '') {
+        /* An empty list is the same "nothing" as no value; the form sends one where the row holds null. */
+        if ($value === null || $value === '' || $value === [] || $value === '[]') {
             return '';
         }
 

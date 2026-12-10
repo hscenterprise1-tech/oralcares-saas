@@ -66,6 +66,7 @@
                     'igst' => (float) $quotation->igst_amount,
                     'taxableAmount' => (float) $quotation->taxable_amount,
                     'flatTax' => (float) $quotation->tax,
+                    'inclusive' => (bool) $quotation->prices_include_gst,
                     'grandTotal' => (float) $quotation->grand_total,
                     'grandTotalLabel' => $received > 0 ? 'Proforma total' : 'Amount payable',
                     'after' => $received > 0 ? [['Received so far', $received, null], ['Balance due', $balance, 'due']] : [],

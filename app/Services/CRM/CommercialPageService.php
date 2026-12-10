@@ -141,13 +141,14 @@ class CommercialPageService
         return CompanyPackageAddon::where('is_active', true)
             ->where(fn ($query) => $query->whereNull('entitlement')->orWhereNotIn('entitlement', ['additional_doctors', 'extra_branch']))
             ->orderBy('sort_order')
-            ->get(['id', 'name', 'type', 'price', 'pricing_basis'])
+            ->get(['id', 'name', 'type', 'price', 'pricing_basis', 'entitlement'])
             ->map(fn (CompanyPackageAddon $addon) => [
                 'id' => $addon->id,
                 'name' => $addon->name,
                 'type' => $addon->type,
                 'price' => (float) $addon->price,
                 'pricingBasis' => $addon->pricing_basis,
+                'oneTime' => $addon->isOneTime(),
             ])
             ->all();
     }
@@ -263,6 +264,7 @@ class CommercialPageService
             'subtotal' => (float) $quotation->subtotal,
             'discount' => (float) $quotation->discount,
             'grandTotal' => (float) $quotation->grand_total,
+            'pricesIncludeGst' => (bool) $quotation->prices_include_gst,
             'lineCount' => $quotation->items->count(),
             'currency' => 'INR',
 

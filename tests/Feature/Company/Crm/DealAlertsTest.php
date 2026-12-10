@@ -16,6 +16,7 @@ use App\Models\Trial;
 use App\Models\User;
 use App\QuotationStatus;
 use App\Services\CRM\DealAlerts;
+use App\Services\CRM\LeadAutomationService;
 use App\Services\LeadWorkspaceService;
 use App\Shared\Notification\Models\EnterpriseNotification;
 use App\UserType;
@@ -167,3 +168,24 @@ it('skips a rep on a half day off only for the half that is happening now', func
 
     expect($lead->fresh()->assigned_user_id)->toBe($afternoonOff->id);
 });
+
+it('tells the owner once, and puts a call on their list, when the expected close date passes', function () {
+    $this->lead->update(['expected_close_date' => now()->subDay()->toDateString()]);
+
+    app(LeadAutomationService::class)->flagPassedCloseDates();
+    app(LeadAutomationService::class)->flagPassedCloseDates();
+
+    expect(array_count_values(($this->inbox)($this->rep))['Close date has passed'])->toBe(1)
+        ->and(Task::query()->where('title', 'like', 'Follow up: Apex Dental missed%')->count())->toBe(1);
+});
+
+it('says nothing about a close date that is still ahead or belongs to a finished deal', function (int $daysFromNow, LeadStatus $status) {
+    $this->lead->forceFill(['expected_close_date' => now()->addDays($daysFromNow), 'status' => $status])->saveQuietly();
+
+    app(LeadAutomationService::class)->flagPassedCloseDates();
+
+    expect(($this->inbox)($this->rep))->not->toContain('Close date has passed');
+})->with([
+    'still ahead' => [3, LeadStatus::QuotationSent],
+    'already won' => [-3, LeadStatus::Won],
+]);

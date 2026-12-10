@@ -10,6 +10,7 @@ use App\Models\CompanyAnnouncement;
 use App\Models\CompanyAsset;
 use App\Models\CompanyCandidate;
 use App\Models\CompanyChecklistItem;
+use App\Models\CompanyDepartment;
 use App\Models\CompanyEmployee;
 use App\Models\CompanyEmployeeDocument;
 use App\Models\CompanyExpense;
@@ -243,6 +244,49 @@ it('tracks a candidate and refuses new ones on a closed position', function () {
     $this->actingAs($hr)->post(route('company.people.hiring.candidates.store', $opening), ['name' => 'Late'])->assertSessionHasErrors('name');
 
     expect(CompanyCandidate::sole()->stage)->toBe('interview');
+});
+
+it('carries a hired candidate into the new-employee form, and offers it only until they are on the books', function () {
+    $hr = ($this->person)('HR Manager')->user->fresh();
+    $department = CompanyDepartment::factory()->create();
+    $opening = CompanyJobOpening::create(['title' => 'Support executive', 'positions' => 2, 'department_id' => $department->id, 'status' => 'open']);
+    $hired = $opening->candidates()->create(['name' => 'Sneha Kulkarni', 'email' => 'sneha.k@example.com', 'phone' => '9820012345', 'stage' => 'hired']);
+    $interviewing = $opening->candidates()->create(['name' => 'Rohan Das', 'stage' => 'interview']);
+
+    $candidates = function () use ($hr) {
+        $found = [];
+
+        test()->actingAs($hr)->get(route('company.people.hiring.index'))
+            ->assertInertia(function ($page) use (&$found) {
+                $found = $page->toArray()['props']['openings'][0]['candidates'];
+            });
+
+        return collect($found)->keyBy('name');
+    };
+
+    expect($candidates()['Sneha Kulkarni']['employee_id'])->toBeNull();
+
+    $this->actingAs($hr)->get(route('company.people.employees.create', ['candidate' => $hired->id]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('prefill', [
+            'name' => 'Sneha Kulkarni',
+            'email' => 'sneha.k@example.com',
+            'phone' => '9820012345',
+            'designation' => 'Support executive',
+            'department_id' => $department->id,
+            'notes' => null,
+        ]));
+
+    /* Not hired yet, or an id that means nothing: an ordinary blank form. */
+    foreach ([$interviewing->id, 999999] as $candidate) {
+        $this->actingAs($hr)->get(route('company.people.employees.create', ['candidate' => $candidate]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('prefill', null));
+    }
+
+    $joined = CompanyEmployee::factory()->create(['user_id' => User::factory()->companyUser()->create(['email' => 'sneha.k@example.com', 'organization_id' => $this->provider->id])->id]);
+
+    expect($candidates()['Sneha Kulkarni']['employee_id'])->toBe($joined->id);
 });
 
 it('refuses HR actions to staff who do not manage employees', function () {

@@ -148,7 +148,8 @@ it('moves monthly revenue only when asked to', function () {
     expect((float) $this->subscription->fresh()->mrr)->toBe(2500.0);
 
     attach(catalogueAddon(['name' => 'Another']), 2, ['add_to_mrr' => true]);
-    expect((float) $this->subscription->fresh()->mrr)->toBe(3500.0);
+    /* ₹1,000 a month paid, ₹847.46 of it revenue once the GST inside is taken out. */
+    expect((float) $this->subscription->fresh()->mrr)->toBe(3347.46);
 });
 
 it('keeps the price it was sold at when the catalogue changes later', function () {

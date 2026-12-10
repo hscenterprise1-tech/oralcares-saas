@@ -214,6 +214,7 @@ export interface AccountPageProps {
   entitlements?: Entitlements;
   plans?: PlanChoice[];
   addonCatalogue?: AddonChoice[];
+  gstFactor?: number;
   journey?: JourneyStep[];
   orders?: OrderRow[];
   daysSinceContact?: number | null;

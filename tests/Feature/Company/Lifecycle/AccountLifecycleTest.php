@@ -147,7 +147,8 @@ it('offers no way to change a subscription from these surfaces', function () {
 /* ══════════════════════ MRR comes from one place ════════════════════════ */
 
 it('reads MRR from the value recorded on the subscription, never a seat rate', function () {
-    $plan = CompanyPlan::factory()->create(['price' => 12999, 'billing_period' => 'monthly']);
+    /* ₹15,338.82 with 18% GST inside it, so ₹12,999 of revenue a month. */
+    $plan = CompanyPlan::factory()->create(['price' => 15338.82, 'billing_period' => 'monthly']);
     $subscription = accountWithSubscription([
         'company_plan_id' => $plan->id,
         'mrr' => app(MrrService::class)->snapshotValueFor($plan),

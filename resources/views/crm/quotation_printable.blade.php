@@ -53,6 +53,7 @@
                     'igst' => (float) $quotation->igst_amount,
                     'taxableAmount' => (float) $quotation->taxable_amount,
                     'flatTax' => (float) $quotation->tax,
+                    'inclusive' => (bool) $quotation->prices_include_gst,
                     'grandTotal' => (float) $quotation->grand_total,
                     'grandTotalLabel' => 'Grand total',
                 ])

@@ -1,12 +1,19 @@
 <?php
 
 use App\LeadStatus;
+use App\Models\CompanyEmployee;
+use App\Models\CompanyIncentive;
 use App\Models\Lead;
 use App\Models\Organization;
+use App\Models\PayrollPeriod;
 use App\Models\SalesTarget;
 use App\Models\Team;
 use App\Models\User;
+use App\PayrollPeriodStatus;
+use App\Services\CRM\SalesTargetService;
+use App\Services\People\PayrollService;
 use App\UserType;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -210,4 +217,49 @@ it('copies last month’s targets and incentives only for reps who have none yet
     expect((float) $copied->target_revenue)->toBe(300000.0)
         ->and((float) $copied->incentive_bonus)->toBe(2500.0)
         ->and((float) SalesTarget::where('user_id', $this->manager->id)->whereDate('period_month', $this->month->toDateString())->value('target_revenue'))->toBe(999000.0);
+});
+
+function salesIncentiveAwaitingSalary($test): CompanyIncentive
+{
+    setTarget($test, $test->manager, ['target_revenue' => 0, 'incentive_bonus' => 5000]);
+    $employee = CompanyEmployee::factory()->create(['user_id' => $test->rep->id]);
+
+    return CompanyIncentive::create([
+        'employee_id' => $employee->id,
+        'description' => SalesTargetService::awardName(CarbonImmutable::parse($test->month)),
+        'amount' => 5000,
+        'awarded_date' => now()->toDateString(),
+    ]);
+}
+
+it('keeps an incentive off the payslip once it is marked paid by hand, and puts it back when undone', function () {
+    $award = salesIncentiveAwaitingSalary($this);
+    $mark = fn (bool $paid) => $this->actingAs($this->manager)
+        ->post(route('company.crm.targets.paid', $this->rep->id), ['month' => $this->month->format('Y-m'), 'paid' => $paid]);
+
+    $mark(true)->assertSessionHas('success');
+    expect($award->fresh()->outside_payroll)->toBeTrue();
+
+    $mark(false)->assertSessionHas('success');
+    expect($award->fresh()->outside_payroll)->toBeFalse();
+});
+
+it('refuses to pay by hand an incentive that is already on a payslip', function () {
+    $award = salesIncentiveAwaitingSalary($this);
+    app(PayrollService::class)->setCompensation($award->employee, ['base_salary' => 30000, 'effective_from' => '2020-01-01']);
+    $period = PayrollPeriod::create([
+        'code' => 'PR-TARGET', 'label' => 'This month', 'status' => PayrollPeriodStatus::Draft,
+        'period_start' => now()->startOfMonth()->toDateString(), 'period_end' => now()->endOfMonth()->toDateString(),
+    ]);
+    app(PayrollService::class)->calculate($period);
+
+    $this->actingAs($this->manager)
+        ->post(route('company.crm.targets.paid', $this->rep->id), ['month' => $this->month->format('Y-m'), 'paid' => true])
+        ->assertSessionHas('warning');
+
+    expect(SalesTarget::sole()->incentive_paid_at)->toBeNull();
+    $this->actingAs($this->manager)->get(route('company.crm.targets.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('rows.0.incentive.on_payslip', true)
+            ->where('rows.0.incentive.salary_label', 'On This month payslip'));
 });

@@ -43,15 +43,15 @@ beforeEach(function () {
 });
 
 /**
- * A quotation of ₹10,000 plus 18% GST (₹11,800), paid in full, with the tax
- * invoice the ledger raises on settlement.
+ * A quotation of ₹11,800, 18% GST included, paid in full, with the tax invoice
+ * the ledger raises on settlement.
  */
 function reversalInvoice(): CommercialInvoice
 {
     $lead = Lead::factory()->create(['organization_id' => test()->provider->id, 'state' => 'Maharashtra']);
 
     $quotation = app(LeadWorkspaceService::class)->createQuotation($lead, [], [
-        ['title' => 'Plan', 'quantity' => 1, 'unit_price' => 10000, 'discount' => 0],
+        ['title' => 'Plan', 'quantity' => 1, 'unit_price' => 11800, 'discount' => 0],
     ], test()->finance);
 
     $quotation->forceFill(['status' => QuotationStatus::Approved, 'approved_at' => now()])->save();

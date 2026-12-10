@@ -8,6 +8,7 @@ use App\Models\CompanyQuotation;
 use App\Models\CompanySubscription;
 use App\Models\MrrSnapshot;
 use App\QuotationStatus;
+use App\Services\CRM\GstCalculationService;
 use App\SubscriptionStatus;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -29,7 +30,8 @@ use Illuminate\Support\Collection;
 class MrrService
 {
     /**
-     * The monthly value of a plan, in the plan's own currency.
+     * The monthly value of a plan, in the plan's own currency, without the GST
+     * in its price: tax is passed on, so it is never revenue.
      *
      * Only the billing periods the plan table actually uses are handled. An
      * unrecognised period returns null rather than a guess: quietly treating an
@@ -42,7 +44,7 @@ class MrrService
             return null;
         }
 
-        $price = (float) $plan->price;
+        $price = app(GstCalculationService::class)->netOfListPrice((float) $plan->price);
 
         return match ($plan->billing_period) {
             'monthly' => round($price, 2),

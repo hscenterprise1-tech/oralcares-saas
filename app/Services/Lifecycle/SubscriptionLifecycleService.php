@@ -16,6 +16,7 @@ use App\Shared\Notification\DTO\SendNotificationDTO;
 use App\Shared\Notification\Enums\NotificationCategory;
 use App\Shared\Notification\Enums\NotificationPriority;
 use App\Shared\Notification\Services\NotificationEngineService;
+use App\SubscriptionOrderStatus;
 use App\SubscriptionOrderType;
 use App\SubscriptionStatus;
 use Illuminate\Support\Facades\DB;
@@ -249,6 +250,29 @@ class SubscriptionLifecycleService
     }
 
     /**
+     * How long the customer's current term was bought for: their last paid
+     * renewal, else the package quotation they paid to start. Null when neither
+     * is on record.
+     */
+    protected function lastTerm(CompanySubscription $subscription, Lead $lead): ?BillingCycle
+    {
+        $renewed = $subscription->orders()
+            ->where('type', SubscriptionOrderType::Renewal)
+            ->where('status', SubscriptionOrderStatus::Applied)
+            ->latest('applied_at')
+            ->value('months');
+
+        if ($renewed) {
+            return collect(BillingCycle::cases())
+                ->filter(fn (BillingCycle $cycle) => $cycle->months() <= (int) $renewed)
+                ->sortByDesc(fn (BillingCycle $cycle) => $cycle->months())
+                ->first();
+        }
+
+        return $lead->quotations()->whereNotNull('company_plan_id')->whereHas('invoice')->latest('id')->first()?->billing_cycle;
+    }
+
+    /**
      * Raise the next term as a draft quotation for the deal's owner to send.
      *
      * Priced from the plan and the add-ons active now, snapshotted onto the
@@ -260,11 +284,8 @@ class SubscriptionLifecycleService
     {
         /* A smaller plan booked for this renewal is the one billed. */
         $plan = $this->orders->scheduledChange($subscription)?->plan ?? $subscription->plan;
-        $cycle = BillingCycle::tryFrom((string) $plan->billing_period) ?? match ($plan->billing_period) {
-            'yearly' => BillingCycle::Annual,
-            'semi_annual' => BillingCycle::HalfYearly,
-            default => BillingCycle::Monthly,
-        };
+        $cycle = $this->lastTerm($subscription, $lead) ?? $plan->billingCycle();
+        $months = $cycle->months();
 
         /*
          * An active plan is expanded into its own base line by the quotation
@@ -276,17 +297,21 @@ class SubscriptionLifecycleService
             'description' => $plan->description,
             'item_type' => 'package_base',
             'quantity' => 1,
-            'unit_price' => (float) $plan->price,
+            'unit_price' => round((float) $plan->price * $months / $plan->billingCycle()->months(), 2),
             'discount' => 0.00,
         ]];
 
         foreach ($subscription->addons()->where('is_active', true)->get() as $addon) {
+            if ($addon->isOneTime()) {
+                continue;
+            }
+
             $items[] = [
                 'title' => $addon->label(),
                 'description' => null,
                 'item_type' => 'addon',
                 'quantity' => max(1, (int) $addon->quantity),
-                'unit_price' => (float) $addon->price,
+                'unit_price' => round((float) $addon->price * $months, 2),
                 'discount' => 0.00,
             ];
         }

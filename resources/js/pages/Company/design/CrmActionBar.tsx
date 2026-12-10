@@ -1,16 +1,19 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
-/** The floating pill itself, shared with the popup footer so every Save looks the same. */
-export const CRM_ACTION_BAR =
-  'rounded-[24px] border border-ovs-crm-border/70 bg-white/95 p-2.5 shadow-[0_-2px_12px_-6px_rgba(20,18,51,0.12),0_18px_40px_-14px_rgba(20,18,51,0.35)] backdrop-blur';
+/** The floating pill a page's Save sits in. */
+const CRM_ACTION_BAR =
+  'bottom-3 mt-4 rounded-[24px] border border-ovs-crm-border/70 bg-white/95 p-2.5 shadow-[0_-2px_12px_-6px_rgba(20,18,51,0.12),0_18px_40px_-14px_rgba(20,18,51,0.35)] backdrop-blur';
+
+/** A popup's buttons: a plain strip along its bottom edge, not a second card floating inside the first. */
+export const CRM_POPUP_FOOTER = 'border-t border-ovs-crm-border/60 bg-white px-5 py-3.5 sm:px-6';
 
 /**
- * A form's Save and Cancel, floating just above the foot of the screen (or of a
- * popup), so they are in reach from anywhere without scrolling.
+ * A form's Save and Cancel, kept in reach from anywhere without scrolling: a
+ * floating pill on a page, a flat footer in a popup.
  *
- * Put it as the last child of the form: it floats for as long as the form is on
- * screen and settles in place at the end of it.
+ * Put it as the last child of the form: it holds the bottom for as long as the
+ * form is on screen and settles in place at the end of it.
  */
 export function CrmActionBar({
   children,
@@ -24,16 +27,16 @@ export function CrmActionBar({
   back?: React.ReactNode;
   /** A line on the left: what is still missing, or that something is unsaved. */
   note?: React.ReactNode;
-  /** Inside a popup the bar sits on the popup's own edge. */
+  /** Inside a popup the bar is the popup's footer. */
   inPopup?: boolean;
   className?: string;
 }) {
   return (
     <div
       className={cn(
-        CRM_ACTION_BAR,
-        'sticky z-20 mt-4 flex flex-wrap items-center gap-x-3 gap-y-2',
-        inPopup ? 'bottom-0' : 'bottom-3',
+        'sticky z-20 flex flex-wrap items-center gap-x-3 gap-y-2',
+        // The negative offsets undo the popup body's padding, so the strip reaches all three edges.
+        inPopup ? [CRM_POPUP_FOOTER, '-bottom-5 -mx-5 -mb-5 mt-5 sm:-mx-6'] : CRM_ACTION_BAR,
         className
       )}
     >

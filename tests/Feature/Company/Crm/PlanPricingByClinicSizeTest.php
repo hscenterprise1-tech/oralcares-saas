@@ -6,6 +6,7 @@ use App\Models\CompanyPlan;
 use App\Models\Lead;
 use App\Models\LeadBranch;
 use App\Models\Organization;
+use App\Models\Trial;
 use App\Models\User;
 use App\Services\CRM\PlanPricingService;
 use App\UserType;
@@ -100,6 +101,18 @@ it('offers every package priced for the deal through the plan options endpoint',
         ->assertJsonPath('options.0.total', 5700);
 });
 
+it('names the package the clinic trialled, so the quotation can start on it', function () {
+    $url = route('company.crm.quotations.plan-options', $this->lead);
+
+    $this->actingAs($this->rep)->getJson($url)->assertOk()->assertJsonPath('trial_plan_id', null);
+
+    Trial::factory()->create(['lead_id' => $this->lead->id, 'company_plan_id' => $this->small->id]);
+    Trial::factory()->create(['lead_id' => $this->lead->id, 'company_plan_id' => $this->large->id]);
+
+    /* The latest trial is the one that counts. */
+    $this->actingAs($this->rep)->getJson($url)->assertOk()->assertJsonPath('trial_plan_id', $this->large->id);
+});
+
 it('lets a rep try another clinic size without changing the deal', function () {
     $this->actingAs($this->rep)->getJson(route('company.crm.quotations.plan-options', [$this->lead, 'doctors' => 12, 'branches' => 1]))
         ->assertOk()->assertJsonPath('doctors', 12)->assertJsonPath('options.0.name', 'Large');
@@ -107,7 +120,7 @@ it('lets a rep try another clinic size without changing the deal', function () {
 
 it('builds the quotation with the catalogue add-on as a line and prices the total to match', function () {
     $this->actingAs($this->rep)->post(route('company.crm.quotations.store'), [
-        'lead_id' => $this->lead->id, 'company_plan_id' => $this->small->id, 'doctors' => 5, 'branches' => 1,
+        'lead_id' => $this->lead->id, 'company_plan_id' => $this->small->id, 'doctors' => 5, 'branches' => 1, 'billing_cycle' => 'monthly',
     ])->assertSessionHasNoErrors();
 
     $quotation = $this->lead->quotations()->with('items')->latest('id')->firstOrFail();
@@ -115,6 +128,36 @@ it('builds the quotation with the catalogue add-on as a line and prices the tota
 
     expect($extra)->not->toBeNull()->and((int) $extra->quantity)->toBe(3)->and((float) $extra->unit_price)->toBe(800.0)
         ->and((float) $quotation->subtotal)->toBe(4900.0);
+});
+
+it('sells three months unless told otherwise, with GST already inside the price', function () {
+    $this->small->update(['price' => 1500]);
+
+    $this->actingAs($this->rep)->post(route('company.crm.quotations.store'), [
+        'lead_id' => $this->lead->id, 'company_plan_id' => $this->small->id, 'doctors' => 2, 'branches' => 1,
+    ])->assertSessionHasNoErrors();
+
+    $quotation = $this->lead->quotations()->latest('id')->firstOrFail();
+
+    /* ₹1,500 a month × 3, paid at once. The 18% is part of the ₹4,500, not on top of it. */
+    expect($quotation->billing_cycle->value)->toBe('quarterly')
+        ->and($quotation->prices_include_gst)->toBeTrue()
+        ->and((float) $quotation->grand_total)->toBe(4500.0)
+        ->and((float) $quotation->taxable_amount)->toBe(3813.56)
+        ->and((float) $quotation->tax)->toBe(686.44);
+});
+
+it('charges monthly add-ons for every month of the term and a one-time one only once', function () {
+    $monthly = CompanyPackageAddon::create(['name' => 'Online booking', 'entitlement' => 'module:booking', 'price' => 500, 'pricing_basis' => 'per_month', 'is_active' => true]);
+    $once = CompanyPackageAddon::create(['name' => 'Onboarding visit', 'price' => 3000, 'pricing_basis' => 'flat', 'is_active' => true]);
+
+    $this->actingAs($this->rep)->post(route('company.crm.quotations.store'), [
+        'lead_id' => $this->lead->id, 'company_plan_id' => $this->small->id, 'doctors' => 2, 'branches' => 1,
+        'billing_cycle' => 'annual', 'addon_ids' => [$monthly->id, $once->id],
+    ])->assertSessionHasNoErrors();
+
+    /* 2500 × 12 + 500 × 12 + 3000 once. */
+    expect((float) $this->lead->quotations()->latest('id')->firstOrFail()->grand_total)->toBe(39000.0);
 });
 
 it('refuses to quote a package that cannot cover the clinic and says why', function () {

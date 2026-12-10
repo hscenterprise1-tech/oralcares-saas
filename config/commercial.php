@@ -19,6 +19,31 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Prices Include GST
+    |--------------------------------------------------------------------------
+    |
+    | A package or add-on priced at ₹1,500 is what the clinic pays: the GST is
+    | taken out of it rather than added on top. Stamped on each quotation
+    | (`company_quotations.prices_include_gst`), so one raised the other way
+    | keeps its own arithmetic.
+    |
+    */
+    'prices_include_gst' => env('COMMERCIAL_PRICES_INCLUDE_GST', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Default Term
+    |--------------------------------------------------------------------------
+    |
+    | How long a new sale runs unless the rep picks otherwise. Packages are
+    | priced by the month; the term (an `App\BillingCycle` value) says how many
+    | months are billed together, up front, and how long the access lasts.
+    |
+    */
+    'default_term' => env('COMMERCIAL_DEFAULT_TERM', 'quarterly'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Proforma / Tax Invoice Notes
     |--------------------------------------------------------------------------
     |

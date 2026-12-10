@@ -35,6 +35,15 @@ class CompanySubscriptionAddon extends Model
         ];
     }
 
+    /** Bought once, so no renewal charges for it again. */
+    public function isOneTime(): bool
+    {
+        $type = (string) $this->addon_type;
+
+        return str_starts_with($type, 'catalogue:')
+            && (CompanyPackageAddon::find((int) substr($type, strlen('catalogue:')))?->isOneTime() ?? false);
+    }
+
     /**
      * What a person reads: the limit it raises, the module it unlocks, or the
      * catalogue name of a service that grants no limit (`catalogue:<id>`).

@@ -39,8 +39,9 @@ beforeEach(function () {
     $this->customer = Organization::factory()->customer()->create(['state' => 'Gujarat', 'assigned_user_id' => $this->admin->id]);
     $clinic = Clinic::factory()->create(['organization_id' => $this->customer->id]);
 
-    $this->starter = CompanyPlan::factory()->create(['name' => 'Starter', 'price' => 3000, 'billing_period' => 'monthly', 'max_users' => 5, 'max_doctors' => 2, 'max_branches' => 1]);
-    $this->growth = CompanyPlan::factory()->create(['name' => 'Growth', 'price' => 6000, 'billing_period' => 'monthly', 'max_users' => 20, 'max_doctors' => 5, 'max_branches' => 3]);
+    /* Prices include GST: ₹3,540 a month is ₹3,000 of ours, which is what a contract's monthly figure holds. */
+    $this->starter = CompanyPlan::factory()->create(['name' => 'Starter', 'price' => 3540, 'billing_period' => 'monthly', 'max_users' => 5, 'max_doctors' => 2, 'max_branches' => 1]);
+    $this->growth = CompanyPlan::factory()->create(['name' => 'Growth', 'price' => 7080, 'billing_period' => 'monthly', 'max_users' => 20, 'max_doctors' => 5, 'max_branches' => 3]);
 
     /* The deal that sold the contract is won: later bills must not move it. */
     $this->deal = Lead::factory()->create([
@@ -78,9 +79,9 @@ function payInFull(SubscriptionOrder $order): void
 it('bills an upgrade for the days left and applies it only when paid', function () {
     $order = orders()->planChange($this->subscription, $this->growth, $this->admin);
 
-    /* 3,000 more a month for 183 days. */
+    /* 3,000 more a month for 183 days, to within the paisa lost taking GST out of a rounded bill. */
     expect($order->type)->toBe(SubscriptionOrderType::Upgrade)
-        ->and((float) $order->amount)->toBe(round(3000 * 183 * 12 / 365, 2))
+        ->and((float) $order->amount)->toEqualWithDelta(3000 * 183 * 12 / 365, 0.02)
         ->and($order->quotation->status)->toBe(QuotationStatus::Approved)
         ->and($this->subscription->fresh()->company_plan_id)->toBe($this->starter->id)
         ->and($this->deal->fresh()->status)->toBe(LeadStatus::Won);
@@ -114,8 +115,9 @@ it('switches an add-on on when its bill is paid and adds it to the monthly figur
 
     payInFull($order);
 
+    /* Two at ₹299 is ₹598 a month paid, ₹506.78 of it ours. */
     expect($this->subscription->addons()->sole()->quantity)->toBe(2)
-        ->and((float) $this->subscription->fresh()->mrr)->toBe(3598.0);
+        ->and((float) $this->subscription->fresh()->mrr)->toBe(3506.78);
 });
 
 it('renews once, and refuses more than the renewal bill', function () {

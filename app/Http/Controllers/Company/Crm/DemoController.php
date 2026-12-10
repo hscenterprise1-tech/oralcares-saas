@@ -52,6 +52,11 @@ class DemoController extends Controller
     {
         Gate::authorize('create', Demo::class);
 
+        /* Nobody can join an online demo without its link, so it is not booked without one. */
+        $isOnline = $request->filled('meeting_platform')
+            ? $request->input('meeting_platform') !== Demo::PLATFORM_IN_PERSON
+            : $request->input('demo_mode') !== 'in_person';
+
         $validated = $request->validate([
             'lead_id' => 'required|exists:leads,id',
             'presenter_id' => 'nullable|exists:users,id',
@@ -66,13 +71,14 @@ class DemoController extends Controller
              */
             'meeting_platform' => ['nullable', Rule::in(array_keys(Demo::PLATFORMS))],
             'location' => 'nullable|string|max:255',
-            'meeting_link' => 'nullable|string|max:500',
+            'meeting_link' => [Rule::requiredIf($isOnline), 'nullable', 'string', 'max:500'],
             'meeting_id' => 'nullable|string|max:255',
             'passcode' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:1000',
         ], [
             'scheduled_at.required' => 'Pick the date and time of the demo.',
             'scheduled_at.after_or_equal' => 'A demo cannot be booked in the past.',
+            'meeting_link.required' => 'Add the meeting link — the customer joins the demo with it.',
         ]);
 
         $lead = Lead::findOrFail($validated['lead_id']);
@@ -135,18 +141,22 @@ class DemoController extends Controller
     {
         Gate::authorize('update', $demo);
 
+        $isOnline = $request->filled('demo_mode') ? $request->input('demo_mode') !== 'in_person' : $demo->isRemote();
+
         $validated = $request->validate([
             'scheduled_at' => 'required|date|after_or_equal:today',
             'duration_minutes' => 'nullable|integer|min:15|max:240',
             'demo_mode' => 'nullable|string|in:online,in_person',
             'location' => 'nullable|string|max:255',
-            'meeting_link' => 'nullable|string|max:500',
+            /* The link already on the booking carries over; one is asked for only when there is none. */
+            'meeting_link' => [Rule::requiredIf($isOnline && blank($demo->meeting_link)), 'nullable', 'string', 'max:500'],
             'presenter_id' => 'nullable|exists:users,id',
             'notes' => 'nullable|string|max:1000',
         ], [
             'scheduled_at.required' => 'Pick the new date and time.',
             'scheduled_at.date' => 'That is not a valid date and time.',
             'scheduled_at.after_or_equal' => 'A demo cannot be booked in the past.',
+            'meeting_link.required' => 'Add the meeting link — the customer joins the demo with it.',
         ]);
 
         try {

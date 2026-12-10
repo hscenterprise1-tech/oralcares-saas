@@ -22,9 +22,8 @@ use Inertia\Response;
  * clinic migration's "casual, sick, vacation, emergency, custom" was a comment
  * — never an enum, never validated, and never this company's decision.
  *
- * `is_paid` is configuration that changes no figure anywhere today. It is the
- * seam payroll will read when somebody decides unpaid leave should affect pay;
- * until then nothing consumes it.
+ * `is_paid` decides pay: approved days of an unpaid type are taken off that
+ * month's salary when payroll is calculated (`PayrollService`).
  */
 class LeaveTypeController extends Controller
 {
@@ -103,9 +102,9 @@ class LeaveTypeController extends Controller
      * Grant, carry forward or adjust days on a balance.
      *
      * This is the accrual and carry-forward foundation in use: a person records
-     * the movement and it becomes a ledger entry. Nothing accrues on its own —
-     * there is no rate, no frequency and no cap anywhere in this system,
-     * because none has been decided.
+     * the movement and it becomes a ledger entry. The yearly grant from each leave type's
+     * days-per-year is automatic (`PeopleAutomation`); this is for anything else, such as a
+     * carry-forward or a correction.
      */
     public function recordBalanceEntry(Request $request)
     {

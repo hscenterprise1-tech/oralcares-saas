@@ -113,6 +113,9 @@ export default function CommercialShow({
    * discount modal shows.
    */
   const flatTax = Math.max(0, quotation.grandTotal - quotation.subtotal + headerDiscount);
+  /* GST inside the price is shown for the record, not added to it. */
+  const gstSign = quotation.pricesIncludeGst ? '' : '+ ';
+  const gstNote = quotation.pricesIncludeGst ? ' included' : '';
 
   return (
     <CrmShell title={`Quotation — ${quotation.company}`}>
@@ -489,7 +492,7 @@ export default function CommercialShow({
             )}
 
             <dl className="mt-3 space-y-1.5 rounded-[20px] p-4 text-sm" style={washStyle('#2F6BE4', 11)}>
-              <TotalRow label="Subtotal" value={inr(quotation.subtotal)} />
+              <TotalRow label={quotation.pricesIncludeGst ? 'Price incl. GST' : 'Subtotal'} value={inr(quotation.subtotal)} />
               {lineDiscounts > 0 && <TotalRow label="Line discounts" value={`− ${inr(lineDiscounts)}`} />}
               {headerDiscount > 0 && (
                 <TotalRow
@@ -503,12 +506,12 @@ export default function CommercialShow({
                 * fabricated for money nobody recorded the state data for.
                 */}
               {gst && gst.type === 'igst' && (
-                <TotalRow label={`IGST @ ${trimRate(gst.rate)}%`} value={`+ ${inr(gst.igst)}`} />
+                <TotalRow label={`IGST @ ${trimRate(gst.rate)}%${gstNote}`} value={`${gstSign}${inr(gst.igst)}`} />
               )}
               {gst && gst.type === 'cgst_sgst' && (
                 <>
-                  <TotalRow label={`CGST @ ${trimRate(gst.rate / 2)}%`} value={`+ ${inr(gst.cgst)}`} />
-                  <TotalRow label={`SGST @ ${trimRate(gst.rate / 2)}%`} value={`+ ${inr(gst.sgst)}`} />
+                  <TotalRow label={`CGST @ ${trimRate(gst.rate / 2)}%${gstNote}`} value={`${gstSign}${inr(gst.cgst)}`} />
+                  <TotalRow label={`SGST @ ${trimRate(gst.rate / 2)}%${gstNote}`} value={`${gstSign}${inr(gst.sgst)}`} />
                 </>
               )}
               {/*
@@ -595,6 +598,7 @@ export default function CommercialShow({
         company={quotation.company}
         subtotal={quotation.subtotal}
         tax={flatTax}
+        pricesIncludeGst={quotation.pricesIncludeGst}
         currentDiscount={headerDiscount}
         isApproved={quotation.status === 'approved'}
         approval={approval}

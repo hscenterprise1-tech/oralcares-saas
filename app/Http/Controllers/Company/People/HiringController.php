@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Company\People;
 use App\Http\Controllers\Controller;
 use App\Models\CompanyCandidate;
 use App\Models\CompanyDepartment;
+use App\Models\CompanyEmployee;
 use App\Models\CompanyJobOpening;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,9 +25,20 @@ class HiringController extends Controller
     {
         Gate::authorize('manage-employees');
 
+        $openings = CompanyJobOpening::with(['department:id,name', 'candidates' => fn ($query) => $query->latest('id')])
+            ->orderByRaw("CASE status WHEN 'open' THEN 0 ELSE 1 END")->latest('id')->get();
+
+        /*
+         * Whoever was hired and already has a record, by the e-mail they applied with, so the page
+         * offers "Add as employee" only to the people who still need one.
+         */
+        $onTheBooks = CompanyEmployee::query()
+            ->join('users', 'users.id', '=', 'company_employees.user_id')
+            ->whereIn('users.email', $openings->flatMap->candidates->where('stage', 'hired')->pluck('email')->filter()->unique()->values())
+            ->pluck('company_employees.id', 'users.email');
+
         return Inertia::render('Company/People/Hiring', [
-            'openings' => CompanyJobOpening::with(['department:id,name', 'candidates' => fn ($query) => $query->latest('id')])
-                ->orderByRaw("CASE status WHEN 'open' THEN 0 ELSE 1 END")->latest('id')->get()
+            'openings' => $openings
                 ->map(fn (CompanyJobOpening $opening) => [
                     'id' => $opening->id,
                     'title' => $opening->title,
@@ -40,6 +52,7 @@ class HiringController extends Controller
                         'email' => $candidate->email,
                         'phone' => $candidate->phone,
                         'stage' => $candidate->stage,
+                        'employee_id' => $candidate->stage === 'hired' && $candidate->email ? ($onTheBooks[$candidate->email] ?? null) : null,
                         'next_step_on' => $candidate->next_step_on?->toDateString(),
                         'notes' => $candidate->notes,
                     ])->all(),

@@ -43,6 +43,7 @@ interface Demo {
   duration_minutes: number | null;
   status: string | { value: string };
   meeting_link: string | null;
+  meeting_platform: string | null;
   location: string | null;
   agenda: string | null;
   outcome: string | null;
@@ -329,9 +330,11 @@ export default function DemoShow({ demo }: { demo: Demo }) {
             />
           </CrmFormField>
 
-          <CrmFormField label="Meeting link">
-            <CrmInput value={meetingLink} onChange={(e) => setMeetingLink(e.target.value)} />
-          </CrmFormField>
+          {demo.meeting_platform !== 'in_person' && (
+            <CrmFormField label="Meeting link" required>
+              <CrmInput required value={meetingLink} onChange={(e) => setMeetingLink(e.target.value)} />
+            </CrmFormField>
+          )}
         </form>
       </CrmModal>
 

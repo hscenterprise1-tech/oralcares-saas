@@ -186,15 +186,17 @@ test('winning a renewal deal extends the existing subscription without duplicate
 
     $response->assertRedirect();
 
-    // Verify subscription was extended by 1 year
+    // No quotation says how long was bought, so the term runs on by the usual three months.
+    $renewedTo = $originalExpiry->copy()->addMonthsNoOverflow(3)->toDateString();
+
     $subscription->refresh();
     expect($subscription->status)->toBe(SubscriptionStatus::Active)
-        ->and($subscription->ends_at->isAfter(now()->addMonths(11)))->toBeTrue();
+        ->and($subscription->ends_at->toDateString())->toBe($renewedTo);
 
     // Verify license expires_at was updated
     $license->refresh();
     expect($license->status)->toBe('active')
-        ->and($license->expires_at->isAfter(now()->addMonths(11)))->toBeTrue();
+        ->and($license->expires_at->toDateString())->toBe($renewedTo);
 
     // Verify no duplicates created
     expect(Organization::count())->toBe($orgCountBefore)

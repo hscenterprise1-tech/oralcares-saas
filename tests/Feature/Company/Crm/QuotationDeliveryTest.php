@@ -220,3 +220,30 @@ it('shows the rep how it was delivered and whether the client has looked', funct
             ->where('delivery.email.status', 'sent')
             ->where('clientOpenedAt', null));
 });
+
+it('raises a quotation for someone who is not on the people list without adding them to it', function () {
+    $newcomer = grantCrmPermissions(User::factory()->create([
+        'user_type' => UserType::CompanyUser,
+        'organization_id' => $this->seller->id,
+    ]), ['view-crm', 'manage-quotations']);
+
+    $quotation = app(LeadWorkspaceService::class)->createQuotation($this->lead, [], [['title' => 'Plan', 'quantity' => 1, 'unit_price' => 100, 'discount' => 0]], $newcomer);
+
+    expect($quotation->prepared_by_id)->toBeNull()
+        ->and(CompanyEmployee::where('user_id', $newcomer->id)->exists())->toBeFalse();
+});
+
+it('gives the quotation to the deal owner, not to whoever typed it', function () {
+    [$owner, $preparer] = User::factory()->count(2)->create([
+        'user_type' => UserType::CompanyUser,
+        'organization_id' => $this->seller->id,
+    ]);
+    $ownerEmployee = CompanyEmployee::factory()->create(['user_id' => $owner->id]);
+    $preparerEmployee = CompanyEmployee::factory()->create(['user_id' => $preparer->id]);
+    $this->lead->update(['assigned_user_id' => $owner->id]);
+
+    $quotation = app(LeadWorkspaceService::class)->createQuotation($this->lead, [], [['title' => 'Plan', 'quantity' => 1, 'unit_price' => 100, 'discount' => 0]], $preparer);
+
+    expect($quotation->assigned_id)->toBe($ownerEmployee->id)
+        ->and($quotation->prepared_by_id)->toBe($preparerEmployee->id);
+});

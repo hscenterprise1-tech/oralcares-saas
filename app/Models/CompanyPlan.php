@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\BillingCycle;
+use App\Services\CRM\GstCalculationService;
 use Database\Factories\CompanyPlanFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -88,20 +89,25 @@ class CompanyPlan extends Model
         return $this->hasMany(Trial::class);
     }
 
-    /**
-     * What this package is worth over a year at its list price: its price times
-     * the billing period it is priced for. The figure a deal is valued at before
-     * a quotation (with add-ons and the clinic's size) refines it.
-     */
-    public function annualValue(): float
+    /** The period `price` is for. */
+    public function billingCycle(): BillingCycle
     {
-        $cycle = match (str_replace([' ', '-'], '_', strtolower((string) $this->billing_period))) {
+        return match (str_replace([' ', '-'], '_', strtolower((string) $this->billing_period))) {
             'yearly', 'annual', 'annually' => BillingCycle::Annual,
-            'half_yearly', 'halfyearly', 'six_monthly' => BillingCycle::HalfYearly,
+            'half_yearly', 'halfyearly', 'six_monthly', 'semi_annual' => BillingCycle::HalfYearly,
             'quarterly' => BillingCycle::Quarterly,
             default => BillingCycle::Monthly,
         };
+    }
 
-        return round((float) $this->price * $cycle->annualFactor(), 2);
+    /**
+     * What this package is worth to us over a year at its list price, without
+     * the GST in it. The figure a deal is valued at before a quotation (with
+     * add-ons and the clinic's size) refines it.
+     */
+    public function annualValue(): float
+    {
+        /* A year's money first, then the GST out of it, so rounding is done once. */
+        return app(GstCalculationService::class)->netOfListPrice((float) $this->price * $this->billingCycle()->annualFactor());
     }
 }

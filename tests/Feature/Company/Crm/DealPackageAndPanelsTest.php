@@ -28,8 +28,9 @@ it('sets the deal package from the deal page and values the deal at it', functio
         ->assertSessionHasNoErrors()
         ->assertSessionHas('success');
 
+    /* ₹60,000 a year with GST inside it; the deal is worth what is left without the tax. */
     expect($this->lead->fresh()->selected_plan_id)->toBe($this->plan->id)
-        ->and((float) $this->lead->fresh()->expected_arr)->toBe(60000.0);
+        ->and((float) $this->lead->fresh()->expected_arr)->toBe(50847.46);
 });
 
 it('refuses a package that is not on sale, or none at all', function () {

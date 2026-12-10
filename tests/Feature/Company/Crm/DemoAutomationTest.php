@@ -89,6 +89,60 @@ it('derives in-person mode from the platform rather than trusting both fields', 
         ->and($demo->joiningInstruction())->toBe('4th Cross, Indiranagar');
 });
 
+it('will not book an online demo without its joining link', function (array $mode) {
+    $this->actingAs($this->rep)->post(route('company.crm.leads.schedule-demo', $this->lead), [
+        'lead_id' => $this->lead->id,
+        'scheduled_at' => now()->addDay()->toDateTimeString(),
+        ...$mode,
+    ])->assertSessionHasErrors('meeting_link');
+
+    expect(Demo::count())->toBe(0);
+})->with([
+    'google meet' => [['meeting_platform' => Demo::PLATFORM_GOOGLE_MEET]],
+    'zoom' => [['meeting_platform' => Demo::PLATFORM_ZOOM]],
+    'nothing said, so online' => [[]],
+]);
+
+it('carries the platform and dial-in details over when a demo is moved', function () {
+    $demo = Demo::factory()->create([
+        'lead_id' => $this->lead->id,
+        'presenter_id' => $this->rep->id,
+        'status' => DemoStatus::Scheduled,
+        'demo_mode' => 'online',
+        'meeting_platform' => Demo::PLATFORM_ZOOM,
+        'meeting_link' => 'https://zoom.us/j/1234567890',
+        'meeting_id' => '123 4567 890',
+        'passcode' => '881122',
+    ]);
+
+    $this->actingAs($this->rep)->post(route('company.crm.demos.reschedule', $demo), [
+        'scheduled_at' => now()->addDays(3)->toDateTimeString(),
+    ])->assertSessionHasNoErrors();
+
+    expect(Demo::where('rescheduled_from_id', $demo->id)->sole())
+        ->meeting_platform->toBe(Demo::PLATFORM_ZOOM)
+        ->meeting_link->toBe('https://zoom.us/j/1234567890')
+        ->meeting_id->toBe('123 4567 890')
+        ->passcode->toBe('881122');
+});
+
+it('asks for the link when an online demo that never had one is moved', function () {
+    $demo = Demo::factory()->create([
+        'lead_id' => $this->lead->id,
+        'presenter_id' => $this->rep->id,
+        'status' => DemoStatus::Scheduled,
+        'demo_mode' => 'online',
+        'meeting_platform' => Demo::PLATFORM_GOOGLE_MEET,
+        'meeting_link' => null,
+    ]);
+
+    $this->actingAs($this->rep)->post(route('company.crm.demos.reschedule', $demo), [
+        'scheduled_at' => now()->addDays(3)->toDateTimeString(),
+    ])->assertSessionHasErrors('meeting_link');
+
+    expect($demo->fresh()->status)->toBe(DemoStatus::Scheduled);
+});
+
 it('defaults a demo booked without a platform to google meet', function () {
     app(LeadWorkspaceService::class)->scheduleDemo($this->lead, [
         'scheduled_at' => now()->addDay()->toDateTimeString(),

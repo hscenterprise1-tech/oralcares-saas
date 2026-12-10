@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { router, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { Briefcase, CalendarClock, Plus, UserPlus, Users } from 'lucide-react';
 import {
   CrmButton,
@@ -25,6 +25,8 @@ interface Candidate {
   email: string | null;
   phone: string | null;
   stage: string;
+  /** Set once somebody with this e-mail has an employee record. */
+  employee_id: number | null;
   next_step_on: string | null;
   notes: string | null;
 }
@@ -133,8 +135,8 @@ export default function Hiring({ openings, departments, stages }: Props) {
 
               <ul className="mt-3 space-y-2">
                 {row.candidates.map((person) => (
-                  <li key={person.id}>
-                    <button type="button" onClick={() => edit(person)} className="crm-row flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-[16px] px-3.5 py-3 text-left">
+                  <li key={person.id} className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => edit(person)} className="crm-row flex min-w-0 flex-1 basis-[240px] flex-wrap items-center gap-x-3 gap-y-1 rounded-[16px] px-3.5 py-3 text-left">
                       <span className="min-w-0 flex-1 basis-[150px]">
                         <span className="block break-words text-[13.5px] font-medium text-ovs-crm-text-primary">{person.name}</span>
                         <span className="block break-words text-[12px] text-ovs-crm-text-secondary">
@@ -145,6 +147,18 @@ export default function Hiring({ openings, departments, stages }: Props) {
                         {humanize(person.stage)}
                       </CrmStatusPill>
                     </button>
+
+                    {/* Hiring ends where the employee record begins: carry the details across instead of retyping them. */}
+                    {person.stage === 'hired' &&
+                      (person.employee_id ? (
+                        <Link href={`/company/people/employees/${person.employee_id}`} className="shrink-0 text-[12.5px] font-medium text-ovs-crm-accent">
+                          On the books
+                        </Link>
+                      ) : (
+                        <Link href={`/company/people/employees/create?candidate=${person.id}`} className="shrink-0 rounded-full border border-ovs-crm-line px-3 py-1.5 text-[12.5px] font-medium text-ovs-crm-accent">
+                          Add as employee
+                        </Link>
+                      ))}
                   </li>
                 ))}
               </ul>

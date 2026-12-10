@@ -207,7 +207,7 @@ export const PackageFormModal: React.FC<PackageFormModalProps> = ({ isOpen, onCl
           </div>
         </Section>
 
-        <Section title="2. Price" note="Enter the price before GST. GST is added on top when a quotation is made.">
+        <Section title="2. Price" note="Enter what the clinic pays, GST included. A quotation shows the GST inside it.">
           <div className="grid grid-cols-2 gap-3">
             <Field label={`Price per ${per} (₹)`} error={errors.price}>
               <Input type="number" min={0} value={data.price} onChange={(e) => setData('price', parseFloat(e.target.value) || 0)} />
@@ -321,7 +321,7 @@ export const PackageFormModal: React.FC<PackageFormModalProps> = ({ isOpen, onCl
         <div className="rounded-[20px] bg-ovs-crm-text-primary px-4 py-3.5 text-white" aria-live="polite">
           <p className="text-2xs font-bold uppercase tracking-wider text-white/60">What the customer gets</p>
           <p className="mt-1 text-[15px] font-semibold">
-            {data.name.trim() || 'Untitled package'} · {rupees(data.price)} / {per} <span className="font-normal text-white/70">+ GST</span>
+            {data.name.trim() || 'Untitled package'} · {rupees(data.price)} / {per} <span className="font-normal text-white/70">incl. GST</span>
           </p>
           <p className="mt-0.5 text-[12px] text-white/75">
             {specialtyLabel ?? 'Any clinic'} · {data.max_doctors} doctor{data.max_doctors === 1 ? '' : 's'} · {data.max_users} logins · {data.max_branches} branch{data.max_branches === 1 ? '' : 'es'} · {data.storage_limit_gb} GB · {moduleCount} module{moduleCount === 1 ? '' : 's'}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -9,6 +9,8 @@ interface Message {
   tone: Tone;
   text: string;
   id: number;
+  /** A validation reason: it fades by itself and goes the moment the form is sent again. */
+  transient?: boolean;
 }
 
 const LOOK: Record<Tone, { icon: React.ElementType; badge: string; label: string }> = {
@@ -36,10 +38,34 @@ export function CrmFlash() {
     if (next.length > 0) setMessages(next);
   }, [flash]);
 
+  /*
+   * A refused form says why, wherever it was sent from.
+   *
+   * Many popups post and never read the validation errors back, so a refusal — an end date before
+   * the start, a clash with an existing run — looked like a dead button. The first reason is shown
+   * here; a form that also prints it beside its field simply says it twice.
+   */
   React.useEffect(() => {
-    if (messages.length === 0 || messages.some((message) => message.tone !== 'success')) return;
+    const offError = router.on('error', (event) => {
+      const errors = (event.detail?.errors ?? {}) as Record<string, string>;
+      const first = Object.values(errors).find((text) => typeof text === 'string' && text !== '');
 
-    const timer = window.setTimeout(() => setMessages([]), 6000);
+      if (first) setMessages([{ tone: 'error', text: first, id: ++counter.current, transient: true }]);
+    });
+
+    /* Sending again retires the last refusal, so it never sits over the button being pressed. */
+    const offStart = router.on('start', () => setMessages((current) => current.filter((message) => !message.transient)));
+
+    return () => {
+      offError();
+      offStart();
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (messages.length === 0 || messages.some((message) => message.tone !== 'success' && !message.transient)) return;
+
+    const timer = window.setTimeout(() => setMessages([]), messages.some((message) => message.transient) ? 9000 : 6000);
 
     return () => window.clearTimeout(timer);
   }, [messages]);

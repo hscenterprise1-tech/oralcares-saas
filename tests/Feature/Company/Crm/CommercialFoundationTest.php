@@ -544,14 +544,15 @@ it('starts a package quotation with no discount', function () {
     $this->actingAs($this->rep)->post(route('company.crm.quotations.store'), [
         'lead_id' => $lead->id,
         'company_plan_id' => CompanyPlan::factory()->create(['price' => 10000, 'billing_period' => 'monthly'])->id,
+        'billing_cycle' => 'monthly',
     ])->assertSessionHasNoErrors();
 
     $quotation = CompanyQuotation::where('lead_id', $lead->id)->firstOrFail();
 
-    // A package is sold at its price: no discount until one is asked for. 10000 + 18% GST = 11800.
+    // A package is sold at its price, GST included: no discount until one is asked for.
     expect((float) $quotation->discount)->toBe(0.0)
         ->and($quotation->discount_is_manual)->toBeFalse()
-        ->and((float) $quotation->grand_total)->toBe(11800.0);
+        ->and((float) $quotation->grand_total)->toBe(10000.0);
 });
 
 it('lets an authorised user set the headline discount', function () {

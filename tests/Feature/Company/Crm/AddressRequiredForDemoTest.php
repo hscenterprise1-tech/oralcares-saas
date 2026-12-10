@@ -35,6 +35,7 @@ function demoRequest(Lead $lead, ?User $as = null)
         'lead_id' => $lead->id,
         'scheduled_at' => now()->addDays(2)->toDateTimeString(),
         'meeting_platform' => 'google_meet',
+        'meeting_link' => 'https://meet.google.com/abc-defg-hij',
     ]);
 }
 

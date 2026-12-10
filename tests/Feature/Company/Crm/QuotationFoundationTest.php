@@ -66,21 +66,21 @@ it('can create a draft quotation with line items and calculate authoritative ser
     expect($quotation->status->value)->toBe('draft');
 
     /*
-     * Authoritative server-side calculation, GST included (Phase 2):
+     * Authoritative server-side calculation, with GST inside the prices:
      * Subtotal = (2*20000)+(1*10000) = 50000. Discount = 2000+1000 = 3000.
-     * Taxable = 47000. No provider organisation and no lead state exist in
-     * this fixture, so `GstCalculationService` cannot determine an
+     * Grand total = 47000. No provider organisation and no lead state exist
+     * in this fixture, so `GstCalculationService` cannot determine an
      * intra-/inter-state split — `tax_type` stays null — but the 18%
-     * default rate still applies to the total: 47000 * 0.18 = 8460.
-     * Grand total = 47000 + 8460 = 55460.
+     * default rate is still taken out of the total: 47000 / 1.18 = 39830.51
+     * taxable, 7169.49 tax.
      */
     expect((float) $quotation->subtotal)->toBe(50000.00);
     expect((float) $quotation->discount)->toBe(3000.00);
-    expect((float) $quotation->taxable_amount)->toBe(47000.00);
+    expect((float) $quotation->taxable_amount)->toBe(39830.51);
     expect((float) $quotation->gst_rate)->toBe(18.00);
     expect($quotation->tax_type)->toBeNull();
-    expect((float) $quotation->tax)->toBe(8460.00);
-    expect((float) $quotation->grand_total)->toBe(55460.00);
+    expect((float) $quotation->tax)->toBe(7169.49);
+    expect((float) $quotation->grand_total)->toBe(47000.00);
 
     expect($quotation->items)->toHaveCount(2);
 
@@ -112,8 +112,8 @@ it('creates a revised version v2 preserving v1 history immutably and linking par
     expect($q2->version)->toBe(2);
     expect($q2->parent_id)->toBe($q1->id);
     expect($q2->status->value)->toBe('draft');
-    // Taxable 25000 - 1000 = 24000; 18% GST = 4320; grand total = 28320.
-    expect((float) $q2->grand_total)->toBe(28320.00);
+    // 25000 - 1000 = 24000, GST included.
+    expect((float) $q2->grand_total)->toBe(24000.00);
 
     // Verify v1 proposal remains intact in database — its items and amounts
     // are untouched. Its status moves to `superseded`: a deal has at most one
@@ -121,8 +121,7 @@ it('creates a revised version v2 preserving v1 history immutably and linking par
     $q1->refresh();
     expect($q1->version)->toBe(1);
     expect($q1->status->value)->toBe('superseded');
-    // Taxable 30000; 18% GST = 5400; grand total = 35400.
-    expect((float) $q1->grand_total)->toBe(35400.00);
+    expect((float) $q1->grand_total)->toBe(30000.00);
 });
 
 it('sends proposal advancing lead stage to QuotationSent and creating follow up task', function () {

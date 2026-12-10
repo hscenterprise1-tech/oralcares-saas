@@ -193,7 +193,15 @@ class SalesTargetController extends Controller
             ->whereDate('period_month', $month->toDateString())
             ->firstOrFail();
 
+        $award = $this->targets->awards($month, [$userId])->get($userId);
+
+        if ($award?->payroll_entry_id) {
+            return back()->with('warning', 'This incentive is already on a payslip, so it is paid with that salary.');
+        }
+
         $target->update(['incentive_paid_at' => $validated['paid'] ? now() : null]);
+        /* Paid by hand keeps it off the payslip; undoing that puts it back in line. */
+        $award?->update(['outside_payroll' => $validated['paid']]);
 
         $this->audit->record('crm.sales_incentive_paid', $target, [
             'rep_user_id' => $userId,

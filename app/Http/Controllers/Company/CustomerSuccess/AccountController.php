@@ -27,6 +27,7 @@ use App\Services\CommercialAccountHealthService;
 use App\Services\CommercialEntitlementService;
 use App\Services\CommercialExpansionService;
 use App\Services\CommercialSubscriptionService;
+use App\Services\CRM\GstCalculationService;
 use App\Services\CustomerSuccess\AccountSnapshotService;
 use App\Services\CustomerSuccess\CustomerJourneyService;
 use App\Services\CustomerSuccess\CustomerStateService;
@@ -1119,6 +1120,8 @@ class AccountController extends Controller
                     ])
                     ->values();
             },
+
+            'gstFactor' => app(GstCalculationService::class)->listPriceOfNet(100) / 100,
 
             /* What may be attached to a contract: the add-ons currently for sale. */
             'addonCatalogue' => fn () => CompanyPackageAddon::query()

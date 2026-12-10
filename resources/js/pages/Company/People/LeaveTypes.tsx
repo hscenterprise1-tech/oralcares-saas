@@ -23,8 +23,8 @@ import { PeopleShell } from './components/PeopleShell';
  * validated, and never this company's decision. What leave is offered is
  * defined here or not at all.
  *
- * `Paid` is configuration that changes no figure anywhere today. It is the seam
- * payroll will read when somebody decides unpaid leave should affect pay.
+ * Paid or unpaid decides pay: approved unpaid days come off that month's salary
+ * when payroll is calculated.
  */
 
 interface TypeRow {
@@ -194,7 +194,7 @@ export default function LeaveTypes({ types, can }: Props) {
         open={form.open}
         onClose={() => setForm(BLANK)}
         title={form.id ? 'Edit leave type' : 'Add a leave type'}
-        description="Paid or unpaid is recorded here and read by nothing yet — it is the seam payroll will use later."
+        description="Approved days of an unpaid type are taken off that month's salary."
         footer={
           <>
             <CrmButton onClick={() => setForm(BLANK)}>Cancel</CrmButton>

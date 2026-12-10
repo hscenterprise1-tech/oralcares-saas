@@ -58,10 +58,16 @@ const readable = (name: string) => {
     words.unshift(words.pop() as string);
   }
 
-  const text = words.join(' ');
+  const text = acronyms(words.join(' '));
 
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
+
+/** "View crm" reads wrong: these are initials, not words. */
+const ACRONYMS = ['crm', 'gst', 'gstin', 'api', 'sla', 'mrr', 'arr', 'pdf', 'csv', 'ovs', 'hr', 'ui', 'kyc'];
+
+const acronyms = (text: string) =>
+  text.replace(new RegExp(`\\b(${ACRONYMS.join('|')})\\b`, 'gi'), (match) => match.toUpperCase());
 
 export default function RoleDetail({ role, matrix, holders, assignableUsers, locked }: Props) {
   const [assigning, setAssigning] = useState(false);
@@ -158,7 +164,7 @@ export default function RoleDetail({ role, matrix, holders, assignableUsers, loc
           {groups.map((group) => (
             <CrmCard key={group.module} className="px-4 py-3.5">
               <h4 className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                {group.module}
+                {acronyms(group.module)}
               </h4>
               <ul className="space-y-1">
                 {group.permissions.map((permission) => (

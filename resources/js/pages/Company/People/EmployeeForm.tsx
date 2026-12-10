@@ -53,6 +53,15 @@ interface Props {
   managers: Array<Option & { designation: string | null }>;
   roles: Array<Option & RoleChoice>;
   suggestedCode: string;
+  /** Carried over from Hiring when somebody is added straight from a hired candidate. */
+  prefill?: {
+    name: string;
+    email: string | null;
+    phone: string | null;
+    designation: string;
+    department_id: number | null;
+    notes: string | null;
+  } | null;
 }
 
 /* Today where the person filling the form is, not in London. */
@@ -64,20 +73,22 @@ const today = () => {
 
 const text = (value: string | number | null | undefined) => (value === null || value === undefined ? '' : String(value));
 
-export default function EmployeeForm({ employee, departments, teams, managers, roles, suggestedCode }: Props) {
+export default function EmployeeForm({ employee, departments, teams, managers, roles, suggestedCode, prefill = null }: Props) {
   const editing = employee !== null;
+  /* A person being edited wins; a hired candidate only fills a blank form. */
+  const known = employee ?? prefill;
 
   const form = useForm({
-    name: text(employee?.name),
-    email: text(employee?.email),
-    phone: text(employee?.phone),
+    name: text(known?.name),
+    email: text(known?.email),
+    phone: text(known?.phone),
     employee_code: '',
-    designation: text(employee?.designation),
-    department_id: text(employee?.department_id),
+    designation: text(known?.designation),
+    department_id: text(known?.department_id),
     team_id: text(employee?.team_id),
     manager_id: text(employee?.manager_id),
     joining_date: employee ? text(employee.joining_date) : today(),
-    notes: text(employee?.notes),
+    notes: text(known?.notes),
     role_id: '',
     send_invite: true,
   });

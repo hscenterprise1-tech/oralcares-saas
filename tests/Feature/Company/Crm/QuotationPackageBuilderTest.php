@@ -194,6 +194,7 @@ it('creates a quotation over HTTP using the package builder with additional user
             'company_plan_id' => $plan->id,
             'additional_users' => 1,
             'addon_ids' => [$addon->id],
+            'billing_cycle' => 'monthly',
         ])
         ->assertSessionHasNoErrors();
 
