@@ -48,7 +48,7 @@ export function Panel({
   const headingId = id ? `${id}-title` : undefined;
 
   return (
-    <section id={id} aria-labelledby={headingId} className={cn('min-w-0 overflow-hidden rounded-2xl border border-cx-line/80 bg-white shadow-cx-card', className)}>
+    <section id={id} aria-labelledby={headingId} className={cn('min-w-0 overflow-hidden rounded-[24px] border border-white bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-22px_rgba(15,60,90,0.45)]', className)}>
       <header className="flex min-h-[56px] items-center justify-between gap-3 px-5 pb-2 pt-5">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           {Icon && (

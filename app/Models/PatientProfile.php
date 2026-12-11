@@ -37,6 +37,17 @@ class PatientProfile extends Model
     /** Channels a patient can prefer to be contacted on. */
     public const CHANNELS = ['phone', 'sms', 'whatsapp', 'email'];
 
+    /** How a patient heard about the clinic, as asked at registration. */
+    public const REFERRAL_SOURCES = [
+        'friend_family' => 'Friend or family',
+        'walk_by' => 'Saw the clinic',
+        'google' => 'Google search',
+        'social_media' => 'Facebook or Instagram',
+        'doctor' => 'Another doctor',
+        'advertisement' => 'Advertisement',
+        'other' => 'Other',
+    ];
+
     public function patient(): BelongsTo
     {
         return $this->belongsTo(Patient::class);

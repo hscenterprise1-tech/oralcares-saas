@@ -223,6 +223,8 @@ export interface ClinicContextProps {
   name: string;
   branding_name: string | null;
   logo_url: string | null;
+  /** The clinic's UPI ID, set in Settings; a QR code is shown wherever a UPI payment is taken. */
+  upi_id?: string | null;
   slug: string;
   organization_id: number | null;
   active_branch: ActiveBranch | null;

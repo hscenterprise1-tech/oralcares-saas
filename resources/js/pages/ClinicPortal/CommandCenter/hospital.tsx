@@ -13,9 +13,9 @@ import type { MoneySection, ScheduleSection, SpendingSection } from './types';
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5A4] focus-visible:ring-offset-2';
 
 /** The hospital in the banner: a building with its cross, two trees and a heart monitor's trace. */
-function HospitalArt() {
+export function HospitalArt({ className }: { className?: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 320 200" className="pointer-events-none absolute -bottom-1 right-6 -z-10 hidden h-[185px] w-[296px] lg:block">
+    <svg aria-hidden="true" viewBox="0 0 320 200" className={cn('pointer-events-none absolute -bottom-1 right-6 -z-10 hidden h-[185px] w-[296px] lg:block', className)}>
       <circle cx="170" cy="105" r="95" fill="#FFFFFF" opacity="0.10" />
       <circle cx="268" cy="42" r="20" fill="#FDE68A" opacity="0.9" />
       <rect x="62" y="96" width="60" height="104" rx="6" fill="#CFF3F0" />

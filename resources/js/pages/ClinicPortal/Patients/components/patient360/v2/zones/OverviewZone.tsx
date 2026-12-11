@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { Activity, CalendarCheck, CalendarClock, ClipboardList, Download, Eye, FileImage, FileText, FlaskConical, HeartPulse, History, ListChecks, Package, Receipt, Stethoscope, Wallet } from 'lucide-react';
 import type { Patient360Props, Patient360Zone, VisitsPage } from '../../types';
+import { AdvanceCard } from '../AdvanceCard';
+import { BeforeAfterCard } from '../BeforeAfterCard';
+import { FamilyCard } from '../FamilyCard';
+import { PackageCard } from '../PackageCard';
 import { useEndpoint } from '../store';
 import { BTN_SM, Card, Empty, FilterSelect, Facts, Label, Meter, Pending, Pill, Row, Split, ViewAll, day, humanize, money, when, type Paged, type Tone } from '../ui';
 import { CATEGORY_LABEL, CATEGORY_TONE } from './TimelineZone';
@@ -375,6 +379,10 @@ export function OverviewZone({ props, has, go }: { props: Patient360Props; has: 
       <Split main={currentCare} side={nextInCare} />
       <Split main={latestVisit} side={[appointments, followUps]} />
       {physioCard}
+      {overview?.before_after && <BeforeAfterCard photos={overview.before_after} onOpenDocs={has('docs') ? () => go('docs') : undefined} />}
+      {overview?.packages && <PackageCard packages={overview.packages} />}
+      {overview?.advance && <AdvanceCard advance={overview.advance} />}
+      {overview?.family && <FamilyCard family={overview.family} />}
       <Split main={activity} side={[recentDocuments, billingCard]} />
     </div>
   );

@@ -668,6 +668,32 @@ class Patient360Sections
     }
 
     /**
+     * The patient's before and after treatment photos, newest first, for the
+     * side-by-side card. Null for members who may not see clinical files.
+     *
+     * @return array{before: list<array<string, mixed>>, after: list<array<string, mixed>>}|null
+     */
+    public function beforeAfter(Patient $patient, User $user): ?array
+    {
+        if (! $this->policy->field($user, $patient, 'clinical_documents')) {
+            return null;
+        }
+        $photos = AttachedDocument::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
+            ->whereIn('document_type', ['before_photo', 'after_photo'])->latest('id')->limit(24)->get()
+            ->filter(fn (AttachedDocument $doc) => $doc->isCleared())
+            ->groupBy('document_type');
+        $present = fn (string $type) => collect($photos->get($type, []))->map(fn (AttachedDocument $doc) => [
+            'id' => $doc->id,
+            'name' => $doc->file_name,
+            'date' => $doc->created_at?->toIso8601String(),
+            'teeth' => array_values(array_map('intval', (array) ($doc->tooth_numbers ?? []))),
+            'url' => route('clinic.patients.documents.download', [$patient->id, $doc->id, 'inline' => 1]),
+        ])->values()->all();
+
+        return ['before' => $present('before_photo'), 'after' => $present('after_photo')];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function followUps(Patient $patient, User $user): array
@@ -1061,6 +1087,8 @@ class Patient360Sections
             'session_package_sold' => ($c['name'] ?? 'Package').' ('.($c['sessions'] ?? 0).' sessions).',
             'bill_issued' => 'Bill '.($c['billing_number'] ?? '').' for '.$money($c['final_amount'] ?? 0).'.',
             'bill_cancelled' => 'Bill '.($c['billing_number'] ?? '').' cancelled'.(! empty($c['reason']) ? " — {$c['reason']}" : '').'.',
+            'advance_received' => $money($c['amount'] ?? 0).' taken as advance'.(! empty($c['receipt_number']) ? " (receipt {$c['receipt_number']})" : '').'.',
+            'advance_returned' => $money($c['amount'] ?? 0).' given back from the advance.',
             'payment_recorded' => $money($c['amount'] ?? 0).' received on '.($c['billing_number'] ?? 'a bill').(! empty($c['receipt_number']) ? " (receipt {$c['receipt_number']})" : '').'.',
             'refund_recorded' => $money($c['amount'] ?? 0).' refunded on '.($c['billing_number'] ?? 'a bill').'.',
             'document_uploaded' => (string) ($c['file_name'] ?? 'Document').' uploaded.',
@@ -1173,6 +1201,8 @@ class Patient360Sections
         'session_package_sold' => ['billing', 'Session package sold'],
         'bill_issued' => ['billing', 'Bill issued'],
         'bill_cancelled' => ['billing', 'Bill cancelled'],
+        'advance_received' => ['billing', 'Advance received'],
+        'advance_returned' => ['billing', 'Advance given back'],
         'payment_recorded' => ['billing', 'Payment received'],
         'refund_recorded' => ['billing', 'Refund issued'],
         'document_uploaded' => ['document', 'Document uploaded'],
@@ -1199,6 +1229,8 @@ class Patient360Sections
         'id_proof' => 'ID proof',
         'xray' => 'X-ray / imaging',
         'intraoral_photo' => 'Intraoral photo',
+        'before_photo' => 'Photo before treatment',
+        'after_photo' => 'Photo after treatment',
         'lab_report' => 'Lab report',
         'other' => 'Other',
     ];

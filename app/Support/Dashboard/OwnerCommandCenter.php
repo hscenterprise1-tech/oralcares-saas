@@ -15,9 +15,12 @@ use App\Models\ClinicalProcedure;
 use App\Models\Patient;
 use App\Models\PatientFollowUp;
 use App\PaymentMethod;
+use App\Services\Appointments\AppointmentAvailabilityService;
+use App\Services\Appointments\AppointmentSettingsService;
 use App\Services\Appointments\ClinicHolidays;
 use App\Services\Billing\BillingRegister;
 use App\Services\Business\ClinicExpenses;
+use App\Services\Business\CollectionHealth;
 use App\Services\ClinicContext;
 use App\Services\Inventory\ClinicInventory;
 use App\Services\PaymentService;
@@ -30,6 +33,7 @@ use App\Support\ClinicFrontend;
 use App\Support\ClinicOwnerSubscription;
 use App\Support\Specialty\SpecialtyRegistry;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -71,6 +75,9 @@ class OwnerCommandCenter
 
     /** How many clinic days the money trend covers, today included. */
     public const TREND_DAYS = 30;
+
+    /** How long after it joins a clinic is shown its first steps. */
+    public const NEW_CLINIC_DAYS = 60;
 
     /** @var array<string, string> */
     private array $routeParameters = [];
@@ -200,13 +207,66 @@ class OwnerCommandCenter
             'rows' => $rows->map(fn (Appointment $appointment) => [
                 'id' => $appointment->id,
                 'time' => $appointment->scheduled_at->format('g:i A'),
-                'patient' => $appointment->patient?->name ?? 'Patient',
+                // A booking made online or by phone has a name but no patient record yet.
+                'patient' => $appointment->patient?->name ?? $appointment->prospect_name ?? 'Patient',
                 'doctor' => $appointment->practitioner?->name,
                 'status' => $appointment->status->value,
-                'href' => $this->link('clinic.patients.show', ['patient' => $appointment->patient_id]),
+                'href' => $appointment->patient_id ? $this->link('clinic.patients.show', ['patient' => $appointment->patient_id]) : null,
             ])->values()->all(),
             'href' => $this->link('clinic.appointments.index', ['view' => 'day']),
+            // The list above matters more than this: a doctor's hours that cannot be read leave only this part out.
+            'free' => rescue(fn () => $this->freeToday()),
         ];
+    }
+
+    /**
+     * Time still open with each doctor for the rest of today, as appointments
+     * of the clinic's usual length that fit one after another.
+     *
+     * @return array{total: int, doctors: list<array{id: int, name: string, free: int, next: string|null}>}|null
+     */
+    private function freeToday(): ?array
+    {
+        $clinic = $this->clinic();
+        $availability = app(AppointmentAvailabilityService::class);
+        $minutes = app(AppointmentSettingsService::class)->resolve($clinic)['default_duration_minutes'];
+        $branches = $this->context->branch()
+            ? collect([$this->context->branch()])
+            : ($this->context->membership()?->accessibleActiveBranches()->limit(10)->get() ?? collect());
+
+        $doctors = [];
+        $open = [];
+        foreach ($branches as $branch) {
+            $providers = $availability->providers($clinic, $branch);
+            foreach ($providers as $provider) {
+                $doctors[$provider->id] = $provider->name;
+            }
+            foreach ($availability->freeSlots($clinic, $branch, $providers->pluck('id')->all(), ClinicClock::today(), 1, $minutes, 1000) as $slot) {
+                $open[$slot['provider_id']][$slot['start']] = $slot['end'];
+            }
+        }
+
+        if ($doctors === []) {
+            return null;
+        }
+
+        $rows = [];
+        foreach ($doctors as $id => $name) {
+            $starts = $open[$id] ?? [];
+            ksort($starts);
+            $free = 0;
+            $busyUntil = '';
+            foreach ($starts as $start => $end) {
+                if ($start >= $busyUntil) {
+                    $free++;
+                    $busyUntil = $end;
+                }
+            }
+            $first = array_key_first($starts);
+            $rows[] = ['id' => $id, 'name' => $name, 'free' => $free, 'next' => $first ? CarbonImmutable::parse($first)->format('g:i A') : null];
+        }
+
+        return ['total' => array_sum(array_column($rows, 'free')), 'doctors' => collect($rows)->sortByDesc('free')->values()->all()];
     }
 
     /* ----------------------------------------------------------------- dues */
@@ -372,6 +432,11 @@ class OwnerCommandCenter
                 'href' => $this->link('clinic.billing.index', array_filter(['branch' => $branch])),
             ],
             'summary_href' => $this->link('clinic.billing.summary', array_filter(['branch' => $branch])),
+            'target' => [
+                ...app(CollectionHealth::class)->month($clinic, $reach),
+                'save_href' => route('clinic.dashboard.target', $this->routeParameters, false),
+            ],
+            'drop' => app(CollectionHealth::class)->drop($clinic, $reach, $branch),
             // Billed and collected per clinic day for the last 30 days, on the summary's own basis.
             'trend' => $this->register->daily($clinic->id, $reach, $branch, $today->subDays(self::TREND_DAYS - 1)->toDateString(), $today->toDateString()),
         ];
@@ -462,7 +527,7 @@ class OwnerCommandCenter
                 ->select('clinical_procedure_id'))
             ->count();
         if ($unpriced > 0) {
-            $items[] = ['id' => 'prices', 'title' => $unpriced === 1 ? '1 service has no price' : "{$unpriced} services have no price", 'detail' => 'Reception cannot bill them', 'href' => $this->link('admin.catalog.index')];
+            $items[] = ['id' => 'prices', 'title' => $unpriced === 1 ? '1 service has no price' : "{$unpriced} services have no price", 'detail' => 'Reception cannot bill them', 'href' => $this->link('admin.catalog.index', ['fill' => 'prices'])];
         }
 
         $branches = Branch::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('status', BranchStatus::Active)
@@ -485,7 +550,41 @@ class OwnerCommandCenter
             }
         }
 
-        return $items === [] ? null : ['state' => 'ready', 'items' => $items];
+        $steps = $this->firstSteps($clinic, $branches, array_column($items, 'id'));
+
+        return $items === [] && $steps === null ? null : ['state' => 'ready', 'items' => $items, 'steps' => $steps];
+    }
+
+    /**
+     * A new clinic's way to its first patient, each step ticked once it is true
+     * of the clinic. Null for a clinic past its first weeks, or with every step
+     * done: what is missing then stays among the things that need attention.
+     *
+     * @param  Collection<int, Branch>  $branches
+     * @param  list<string>  $missing  ids of what `setup` found missing
+     * @return list<array{id: string, title: string, detail: string, done: bool, href: string|null}>|null
+     */
+    private function firstSteps(Clinic $clinic, Collection $branches, array $missing): ?array
+    {
+        if ($clinic->created_at === null || $clinic->created_at->lt(now()->subDays(self::NEW_CLINIC_DAYS))) {
+            return null;
+        }
+
+        $availability = app(AppointmentAvailabilityService::class);
+        $hasServices = ClinicalProcedure::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('is_active', true)->where('is_billable', true)->exists();
+        $step = fn (string $id, string $title, string $detail, bool $done, ?string $href) => compact('id', 'title', 'detail', 'done', 'href');
+
+        $steps = [
+            $step('branch', 'Add your address, phone and opening hours', 'Shown on bills and used for booking times', array_intersect(['branch_contact', 'branch_hours'], $missing) === [], $this->link('admin.branches.index')),
+            $step('doctor', 'Add your doctors', 'Appointments are booked with a doctor', $branches->contains(fn (Branch $branch) => $availability->providers($clinic, $branch)->isNotEmpty()), $this->link('admin.employees.index')),
+            $step('prices', 'Set your services and prices', 'So that reception can make bills', $hasServices && ! in_array('prices', $missing, true), $this->link('admin.catalog.index', ['fill' => 'prices'])),
+        ];
+        if (app(ClinicWhatsApp::class)->inPlan($clinic)) {
+            $steps[] = $step('whatsapp', 'Connect WhatsApp', 'Reminders and receipts go to patients by themselves', ! in_array('whatsapp', $missing, true), $this->link('clinic.whatsapp.index'));
+        }
+        $steps[] = $step('patient', 'Add your first patient', 'You are ready to start work', Patient::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->exists(), $this->link('clinic.patients.index'));
+
+        return collect($steps)->every('done') ? null : $steps;
     }
 
     /* ------------------------------------------------------------ decisions */

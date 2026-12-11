@@ -159,7 +159,7 @@ it('builds navigation from permissions: an admin gets the clinic section, a rece
 
     expect($admin['navigation'])->toContain('staff', 'settings')
         // Billing too: the desk runs billing in full since 2026-11-05.
-        ->and($receptionist['navigation'])->toBe(['dashboard', 'appointments', 'patients', 'billing', 'visits', 'follow_ups', 'notifications', 'support', 'leave']);
+        ->and($receptionist['navigation'])->toBe(['dashboard', 'appointments', 'patients', 'billing', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents']);
 });
 
 it('leaves out a module the user has no permission for', function () {
@@ -234,7 +234,7 @@ it('resolves permissions at the active branch only', function () {
     $member['user']->unsetRelation('roles')->unsetRelation('permissions');
 
     // The receptionist role was granted at the main branch only: no front office (and so no dashboard) here.
-    expect(dynamicDashboard($member, $other)['navigation'])->toBe(['notifications', 'support']);
+    expect(dynamicDashboard($member, $other)['navigation'])->toBe(['notifications', 'support', 'tasks', 'documents']);
 });
 
 it('shows owner-only navigation to a doctor-owner only while Owner Mode is on, and to any other owner always', function () {

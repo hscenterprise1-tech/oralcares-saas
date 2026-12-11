@@ -8,6 +8,7 @@ use App\Models\Clinic;
 use App\Models\InventoryBatch;
 use App\Models\InventoryItem;
 use App\Models\InventoryTransaction;
+use App\Models\InventoryTransfer;
 use App\Models\InventoryVendor;
 use App\Models\User;
 use App\Services\InventoryTransactionService;
@@ -333,6 +334,59 @@ class ClinicInventory
             }
 
             return $written;
+        });
+    }
+
+    /**
+     * Move stock to another branch of the clinic, at once. Takes the batch that expires first, never an
+     * expired one, and the stock keeps its batch number, expiry date and cost where it arrives.
+     *
+     * @throws DomainException
+     */
+    public function transfer(Clinic $clinic, Branch $from, Branch $to, User $user, InventoryItem $item, float $quantity, ?string $notes = null): void
+    {
+        $this->owns($clinic, $item);
+        $this->ownsBranch($clinic, $from);
+        $this->ownsBranch($clinic, $to);
+        if ($from->id === $to->id) {
+            throw new DomainException('Choose a different branch.');
+        }
+        if ($quantity <= 0) {
+            throw new DomainException('Enter how many to send.');
+        }
+
+        DB::transaction(function () use ($clinic, $from, $to, $user, $item, $quantity, $notes) {
+            $today = ClinicClock::today()->toDateString();
+            $batches = InventoryBatch::query()->where('clinic_id', $clinic->id)->where('branch_id', $from->id)->where('inventory_item_id', $item->id)
+                ->where('current_quantity', '>', 0)->where(fn ($q) => $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today))
+                ->orderByRaw('expiry_date is null')->orderBy('expiry_date')->orderBy('id')->lockForUpdate()->get();
+
+            $available = round((float) $batches->sum('current_quantity'), 2);
+            if ($available + 0.004 < $quantity) {
+                throw new DomainException('Only '.$this->plain($available).' '.$item->unit.' in date is held here; '.$this->plain($quantity).' cannot be sent.');
+            }
+
+            $left = $quantity;
+            foreach ($batches as $batch) {
+                if ($left <= 0.004) {
+                    break;
+                }
+                $take = round(min((float) $batch->current_quantity, $left), 2);
+
+                $arriving = $this->batchFor($clinic, $to, $item, $batch->batch_number);
+                if ((float) $arriving->current_quantity > 0 && $arriving->expiry_date?->toDateString() !== $batch->expiry_date?->toDateString()) {
+                    // The other branch holds this batch number with another date, so keep the two apart.
+                    $arriving = $this->batchFor($clinic, $to, $item, $batch->batch_number.'-'.($batch->expiry_date?->format('Ymd') ?? 'ND'));
+                }
+                $arriving->fill(['expiry_date' => $batch->expiry_date, 'purchase_cost' => $batch->purchase_cost])->save();
+
+                $extra = ['created_by_user_id' => $user->id, 'reason' => 'transfer'];
+                $this->transactions->recordTransaction($from, $item, $batch, InventoryTransactionType::Transfer, -$take, trim("Sent to {$to->name}. {$notes}"), null, null, $extra);
+                $this->transactions->recordTransaction($to, $item, $arriving, InventoryTransactionType::Transfer, $take, trim("Came from {$from->name}. {$notes}"), null, null, $extra);
+                InventoryTransfer::create(['clinic_id' => $clinic->id, 'source_branch_id' => $from->id, 'destination_branch_id' => $to->id, 'inventory_item_id' => $item->id, 'inventory_batch_id' => $batch->id, 'quantity' => $take, 'status' => 'received']);
+
+                $left = round($left - $take, 2);
+            }
         });
     }
 

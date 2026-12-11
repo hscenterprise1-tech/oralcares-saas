@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 /** The rebuilt portal's one surface: white, rounded, a hairline and a soft shadow. */
 export function Card({ as: Tag = 'section', className, children, ...rest }: { as?: 'section' | 'div' | 'article'; className?: string; children: ReactNode } & Record<string, unknown>) {
   return (
-    <Tag className={cn('rounded-[24px] border border-white/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04),0_20px_44px_-28px_rgba(16,24,40,0.28)]', className)} {...rest}>
+    <Tag className={cn('rounded-[24px] border border-white bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-22px_rgba(15,60,90,0.45)]', className)} {...rest}>
       {children}
     </Tag>
   );

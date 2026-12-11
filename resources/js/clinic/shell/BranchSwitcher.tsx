@@ -56,10 +56,10 @@ export function BranchSwitcher({
       <span
         className={cn(
           'inline-flex min-w-0 items-center gap-2 font-medium',
-          variant === 'block' ? 'rounded-xl bg-clinic-inset px-3 py-2.5 text-[12.5px] text-clinic-secondary' : 'h-11 max-w-full px-1 text-[14px] text-cx-nav-ink',
+          variant === 'block' ? 'rounded-xl bg-clinic-inset px-3 py-2.5 text-[12.5px] text-clinic-secondary' : 'h-11 max-w-full px-1 text-[14px] text-white',
         )}
       >
-        {variant === 'bar' ? <Building2 className="h-[18px] w-[18px] shrink-0 text-cx-nav-muted" strokeWidth={1.75} aria-hidden="true" /> : <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+        {variant === 'bar' ? <Building2 className="h-[18px] w-[18px] shrink-0 opacity-80" strokeWidth={1.75} aria-hidden="true" /> : <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
         <span className="truncate">{clinic.active_branch ? label : 'No branch assigned'}</span>
       </span>
     );
@@ -72,15 +72,15 @@ export function BranchSwitcher({
         className={cn(
           'group inline-flex min-w-0 items-center gap-1.5 font-semibold focus-visible:outline-none focus-visible:ring-2',
           variant === 'bar'
-            ? 'h-11 max-w-[240px] shrink-0 gap-2.5 rounded-full border border-[#E2E4F6] bg-white px-3.5 text-[14px] text-cx-nav-ink shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:border-cx-nav-blue/40 focus-visible:ring-cx-nav-blue sm:min-w-[200px] sm:justify-between lg:max-w-[180px] lg:min-w-0 xl:max-w-[240px] xl:min-w-[200px]'
+            ? 'h-11 max-w-[240px] shrink-0 gap-2.5 rounded-full border border-white/25 bg-white/[0.12] px-3.5 text-[14px] text-white hover:bg-white/[0.24] focus-visible:ring-white sm:min-w-[200px] sm:justify-between lg:max-w-[180px] lg:min-w-0 xl:max-w-[240px] xl:min-w-[200px]'
             : 'h-11 w-full justify-between rounded-xl bg-clinic-inset px-3 text-[12.5px] text-clinic-ink focus-visible:ring-clinic-brand-strong',
-          !clinic.active_branch && !canSeeAllBranches(clinic) && (variant === 'bar' ? 'border-cx-amber-ink/40 text-cx-amber-ink' : 'border-clinic-warning/40 text-clinic-warning'),
+          !clinic.active_branch && !canSeeAllBranches(clinic) && (variant === 'bar' ? 'border-transparent bg-[#FDE68A] text-[#713F12] hover:bg-[#FCD34D]' : 'border-clinic-warning/40 text-clinic-warning'),
         )}
       >
-        {variant === 'bar' ? <Building2 className="h-[18px] w-[18px] shrink-0 text-cx-nav-muted" strokeWidth={1.75} aria-hidden="true" /> : <MapPin className="h-3.5 w-3.5 shrink-0 text-clinic-secondary" aria-hidden="true" />}
+        {variant === 'bar' ? <Building2 className="h-[18px] w-[18px] shrink-0 opacity-80" strokeWidth={1.75} aria-hidden="true" /> : <MapPin className="h-3.5 w-3.5 shrink-0 text-clinic-secondary" aria-hidden="true" />}
         <span className={cn('truncate', variant === 'bar' && 'flex-1 text-left max-[419px]:hidden')}>{label}</span>
         <ChevronDown
-          className={cn('h-4 w-4 shrink-0 motion-safe:transition-transform group-data-[state=open]:rotate-180', variant === 'bar' ? 'text-cx-nav-muted' : 'text-clinic-secondary')}
+          className={cn('h-4 w-4 shrink-0 motion-safe:transition-transform group-data-[state=open]:rotate-180', variant === 'bar' ? 'opacity-80' : 'text-clinic-secondary')}
           strokeWidth={variant === 'bar' ? 1.75 : undefined}
           aria-hidden="true"
         />

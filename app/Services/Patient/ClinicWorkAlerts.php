@@ -2,11 +2,15 @@
 
 namespace App\Services\Patient;
 
+use App\ClinicMembershipStatus;
+use App\ClinicPermission;
 use App\LabCaseStatus;
 use App\Models\Clinic;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicalOrderItem;
+use App\Models\ClinicDocument;
 use App\Models\ClinicEmployee;
+use App\Models\ClinicMembership;
 use App\Models\LabOrder;
 use App\Models\PatientCase;
 use App\Models\PatientVisit;
@@ -21,6 +25,8 @@ use App\Shared\Notification\Models\EnterpriseNotification;
 use App\Shared\Notification\Services\NotificationEngineService;
 use App\Support\ClinicClock;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The clinic's own work that should not slip, told to the staff who own it
@@ -59,12 +65,12 @@ class ClinicWorkAlerts
     /**
      * Every alert for one clinic. Returns how many were sent, by kind.
      *
-     * @return array{unsigned: int, results: int, lab: int, plans: int, cases: int}
+     * @return array{unsigned: int, results: int, lab: int, plans: int, cases: int, documents: int}
      */
     public function run(Clinic $clinic): array
     {
         if (! $this->enabled($clinic)) {
-            return ['unsigned' => 0, 'results' => 0, 'lab' => 0, 'plans' => 0, 'cases' => 0];
+            return ['unsigned' => 0, 'results' => 0, 'lab' => 0, 'plans' => 0, 'cases' => 0, 'documents' => 0];
         }
 
         return [
@@ -73,7 +79,34 @@ class ClinicWorkAlerts
             'lab' => $this->overdueLabCases($clinic),
             'plans' => $this->stalledPlans($clinic),
             'cases' => $this->quietCases($clinic),
+            'documents' => $this->expiringDocuments($clinic),
         ];
+    }
+
+    /** A licence or other clinic paper about to run out: the owner is told once for each date. */
+    public function expiringDocuments(Clinic $clinic): int
+    {
+        $documents = ClinicDocument::query()->withoutGlobalScopes()->whereNull('deleted_at')->where('clinic_id', $clinic->id)
+            ->whereNotNull('expires_on')->whereDate('expires_on', '<=', ClinicClock::now()->addDays(ClinicDocument::EXPIRY_NOTICE_DAYS)->toDateString())
+            ->limit(self::PER_KIND)->get();
+        $ownerId = $clinic->primaryOwnerMembership?->user_id;
+        $owner = $documents->isNotEmpty() && $ownerId ? User::query()->find($ownerId) : null;
+
+        $sent = 0;
+        foreach ($documents as $document) {
+            $date = $document->expires_on->toDateString();
+            $over = $date < ClinicClock::now()->toDateString();
+            $sent += (int) $this->notify($owner, $clinic, "document_expiry:{$document->id}:{$date}", new SendNotificationDTO(
+                title: $over ? "{$document->title} has run out" : "{$document->title} runs out soon",
+                message: ($over ? 'It was valid till ' : 'It is valid till ').$document->expires_on->format('d M Y').'. Renew it and upload the new copy.',
+                category: NotificationCategory::INFORMATION,
+                priority: NotificationPriority::HIGH,
+                clinicId: $clinic->id,
+                actions: [new NotificationActionDTO('Open documents', route('clinic.documents.index', ['expiring' => 1]))],
+            ));
+        }
+
+        return $sent;
     }
 
     /** Consultations still open two hours after they started, one alert per doctor per day. */
@@ -218,6 +251,30 @@ class ClinicWorkAlerts
     }
 
     /** Send once per event key and person; false when there is nobody to tell or it was already sent. */
+    /**
+     * Active members whose role at one of these branches may manage appointments.
+     *
+     * @param  list<int>  $branchIds
+     * @return array<int, list<int>> user id => those branches
+     */
+    public function bookingManagers(Clinic $clinic, array $branchIds): array
+    {
+        $tables = config('permission.table_names');
+
+        return DB::table($tables['model_has_roles'].' as held')
+            ->join($tables['role_has_permissions'].' as grants', 'grants.role_id', '=', 'held.role_id')
+            ->join($tables['permissions'].' as permissions', 'permissions.id', '=', 'grants.permission_id')
+            ->where('permissions.name', ClinicPermission::AppointmentManage->value)
+            ->where('held.model_type', User::class)
+            ->whereIn('held.branch_id', $branchIds)
+            ->whereIn('held.model_id', ClinicMembership::query()->withoutGlobalScopes()
+                ->where('clinic_id', $clinic->id)->where('status', ClinicMembershipStatus::Active)->select('user_id'))
+            ->get(['held.model_id', 'held.branch_id'])
+            ->groupBy('model_id')
+            ->map(fn (Collection $rows) => $rows->pluck('branch_id')->map(fn ($id) => (int) $id)->unique()->values()->all())
+            ->all();
+    }
+
     public function notify(?User $user, Clinic $clinic, string $key, SendNotificationDTO $dto): bool
     {
         if (! $user) {

@@ -229,7 +229,7 @@ function UploadDialog({ upload, onClose, onDone }: { upload: NonNullable<Documen
             <Input id="up-title" value={title} maxLength={255} onChange={(event) => setTitle(event.target.value)} />
           </Field>
         </div>
-        {(type === 'xray' || type === 'intraoral_photo') && (
+        {['xray', 'intraoral_photo', 'before_photo', 'after_photo'].includes(type) && (
           <Field label="Teeth shown (optional)" htmlFor="up-teeth" hint="FDI numbers, e.g. 16, 46">
             <Input id="up-teeth" value={teeth} maxLength={120} onChange={(event) => setTeeth(event.target.value)} />
           </Field>

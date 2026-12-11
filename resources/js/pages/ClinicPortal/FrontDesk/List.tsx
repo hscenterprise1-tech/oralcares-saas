@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Copy, Tv } from 'lucide-react';
 import { useLiveProps } from '@/clinic/live';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
-import { ButtonLink } from '@/clinic/ui/Button';
+import { Button, ButtonLink } from '@/clinic/ui/Button';
 import { Card } from '@/clinic/ui/Card';
 import { PageHeader } from '@/clinic/ui/PageHeader';
 import { LinkTabs } from '@/clinic/ui/Tabs';
@@ -17,7 +18,30 @@ interface Props {
   can: { queue: boolean };
   /** Only on the Queue page (`clinic.queue`): one tab per stage. */
   tabs?: { key: ListKey; count: number; href: string }[];
-  links: { back: string; self: string };
+  /** `screen`: the waiting-room TV, sent with the Queue page. */
+  links: { back: string; self: string; screen?: string };
+}
+
+/** Open the waiting-room screen here, or copy its link for the TV's own browser. */
+function TvScreen({ url }: { url: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard.writeText(url).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    });
+  };
+
+  return (
+    <>
+      <Button icon={Tv} onClick={() => window.open(url, '_blank', 'noopener')}>
+        TV screen
+      </Button>
+      <Button icon={copied ? Check : Copy} onClick={copy}>
+        {copied ? 'Copied' : 'Copy TV link'}
+      </Button>
+    </>
+  );
 }
 
 const EMPTY: Record<ListKey, string> = {
@@ -51,6 +75,7 @@ export default function FrontDeskList({ branch, list, page, tabs, links }: Props
         }
         title={title}
         description={`${branch.name} · today${tabs ? '' : ` · ${LIST_LABELS[list].toLowerCase()}`}`}
+        actions={links.screen ? <TvScreen url={links.screen} /> : undefined}
       />
 
       {tabs && (

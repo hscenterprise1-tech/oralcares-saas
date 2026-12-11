@@ -362,22 +362,23 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
         <Link href={links.today} className={cn('inline-flex h-9 w-fit items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-cx-text-2 transition-colors hover:bg-white/70 hover:text-cx-nav-ink', FOCUS)}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Today’s patients
         </Link>
-        <section aria-label="Patient" className={cn(CARD, 'flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4')}>
+        <section aria-label="Patient" className="relative isolate flex flex-col gap-3 overflow-hidden rounded-[24px] bg-[linear-gradient(115deg,#0F766E_0%,#0B84A5_55%,#3B82F6_100%)] p-3.5 text-white shadow-[0_22px_40px_-26px_#0891B2] sm:flex-row sm:items-center sm:justify-between sm:p-4">
+          <span className="absolute -right-10 -top-24 -z-10 h-56 w-56 rounded-full bg-white/10" aria-hidden="true" />
           <div className="flex min-w-0 items-center gap-3.5">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-cx-blue-bg text-[16px] font-semibold text-cx-blue-ink" aria-hidden="true">{initials(patient.name)}</span>
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-white text-[17px] font-bold text-[#0F766E] ring-4 ring-white/30" aria-hidden="true">{initials(patient.name)}</span>
             <div className="min-w-0">
-              <h1 className="text-[18px] font-semibold leading-6 tracking-[-0.01em] text-[#1D2E4A] [overflow-wrap:anywhere]">{patient.name}{ageSex && <span className="ml-2 text-[13px] font-medium text-cx-text-2">{ageSex}</span>}</h1>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
-                {patient.uhid && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 font-mono font-semibold text-cx-blue-ink">{patient.uhid}</span>}
-                {encounter.case_number && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 font-mono font-semibold text-[#5B3BC4]">Case {encounter.case_number}</span>}
+              <h1 className="text-[20px] font-bold leading-6 tracking-[-0.01em] [overflow-wrap:anywhere]">{patient.name}{ageSex && <span className="ml-2 text-[13px] font-medium text-white/90">{ageSex}</span>}</h1>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px]">
+                {patient.uhid && <span className="rounded-full bg-white/20 px-2 py-0.5 font-mono font-semibold">{patient.uhid}</span>}
+                {encounter.case_number && <span className="rounded-full bg-white/20 px-2 py-0.5 font-mono font-semibold">Case {encounter.case_number}</span>}
                 {encounter.branch && <Badge tone="slate">{encounter.branch}</Badge>}
                 {encounter.floor && <Badge tone="slate">{floorLabel(encounter.floor)}</Badge>}
                 {dental.finished && <Badge tone="mint">Visit finished</Badge>}
-                {next && <span className="inline-flex items-center gap-1 text-cx-text-2"><CalendarCheck2 className="h-3.5 w-3.5" aria-hidden="true" /> Next {dayLabel(next.date)}, {time12(next.time)}</span>}
+                {next && <span className="inline-flex items-center gap-1 font-medium"><CalendarCheck2 className="h-3.5 w-3.5" aria-hidden="true" /> Next {dayLabel(next.date)}, {time12(next.time)}</span>}
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <div className="flex w-fit flex-wrap items-center gap-2 rounded-[26px] bg-white p-1.5 text-cx-nav-ink shadow-[0_14px_24px_-16px_rgba(2,44,62,0.7)] sm:justify-end">
             <Link href={links.patient} className={cn(BTN, 'h-9 text-[12.5px]')}><UserRound className="h-4 w-4" aria-hidden="true" /> Patient 360</Link>
             {links.record && <Link href={links.record} className={cn(BTN, 'h-9 text-[12.5px]')}><FileText className="h-4 w-4" aria-hidden="true" /> Full record</Link>}
           </div>
@@ -407,7 +408,7 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
           const Icon = item.icon;
 
           return (
-            <button key={item.key} type="button" aria-current={on ? 'page' : undefined} onClick={() => setTab(item.key)} className={cn('flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-bold transition-colors', FOCUS, on ? 'bg-[#1D2E4A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]')}>
+            <button key={item.key} type="button" aria-current={on ? 'page' : undefined} onClick={() => setTab(item.key)} className={cn('flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-bold transition-colors', FOCUS, on ? 'bg-gradient-to-r from-[#0F766E] to-[#0E7C93] text-white' : 'text-[#475569] hover:bg-[#EEF7F8]')}>
               <Icon className="h-4 w-4" aria-hidden="true" /> <span className="whitespace-nowrap">{item.label}</span>
             </button>
           );

@@ -18,7 +18,11 @@ final class BillingTabs
     public const TABS = [
         ['key' => 'bills', 'label' => 'Bills & Collections', 'route' => 'clinic.billing.index',
             'requires' => ['permissions' => ['billing.view'], 'workspace' => ['command_center', 'front_desk', 'billing']]],
-        ['key' => 'reversals', 'label' => 'Refunds & Adjustments', 'route' => 'clinic.billing.reversals',
+        ['key' => 'outstanding', 'label' => 'Money due', 'route' => 'clinic.billing.outstanding',
+            'requires' => ['permissions' => ['billing.view'], 'workspace' => ['command_center', 'front_desk', 'billing']]],
+        ['key' => 'claims', 'label' => 'Insurance', 'route' => 'clinic.billing.claims',
+            'requires' => ['permissions' => ['billing.view'], 'workspace' => ['command_center', 'front_desk', 'billing']]],
+        ['key' => 'reversals','label' => 'Refunds & Adjustments', 'route' => 'clinic.billing.reversals',
             'requires' => ['permissions' => ['billing.view'], 'workspace' => ['command_center', 'front_desk', 'billing']]],
         ['key' => 'expenses', 'label' => 'Expenses', 'route' => 'clinic.expenses.index',
             'requires' => ['permissions' => ['expense.manage']]],

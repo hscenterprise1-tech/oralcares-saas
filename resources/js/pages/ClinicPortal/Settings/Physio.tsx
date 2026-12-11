@@ -4,6 +4,7 @@ import { Activity, ChevronDown, Dumbbell, PackageCheck, Plus, RotateCcw, Save, S
 import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Switch } from '@/clinic/ui/controls';
+import { PageHeader } from '@/clinic/ui/PageHeader';
 import { BTN_PRIMARY, FOCUS, IconTile } from '../Patients/components/patient360/v2/ui';
 import { SettingsTabs, type SettingsLinks } from './SettingsTabs';
 
@@ -106,23 +107,23 @@ function PhysioSettingsPage({ catalogue, exercise_options: options, links, setti
     <div className="mx-auto w-full max-w-[1100px] pb-24 lg:pb-8">
       <SettingsTabs active="physio" links={settings_links} />
 
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5B3BC4]">Settings</p>
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#1D2E4A]">Physio problems &amp; prices</h1>
-          <p className="text-[13px] text-cx-text-2">Each problem’s session types and prices, its packages, and the add-ons charged extra.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {dirty && (
-            <button type="button" onClick={() => setData(initial)} className={cn('inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-cx-text-2 hover:text-cx-nav-ink', FOCUS)}>
-              <RotateCcw className="h-4 w-4" aria-hidden="true" /> Undo
+      <PageHeader
+        icon={Stethoscope}
+        title="Physio problems & prices"
+        description="Each problem’s session types and prices, its packages, and the add-ons charged extra."
+        actions={
+          <>
+            {dirty && (
+              <button type="button" onClick={() => setData(initial)} className={cn('inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-cx-text-2 hover:text-cx-nav-ink', FOCUS)}>
+                <RotateCcw className="h-4 w-4" aria-hidden="true" /> Undo
+              </button>
+            )}
+            <button type="button" className={BTN_PRIMARY} disabled={!dirty || saving} onClick={save}>
+              <Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'Saving…' : 'Save changes'}
             </button>
-          )}
-          <button type="button" className={BTN_PRIMARY} disabled={!dirty || saving} onClick={save}>
-            <Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'Saving…' : 'Save changes'}
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
       {(errors?.physio || Object.keys(errors ?? {}).length > 0) && (
         <p role="alert" className="mb-4 rounded-xl bg-cx-rose-bg px-4 py-3 text-[13px] font-semibold text-cx-rose-ink">{errors.physio ?? 'Some rows are incomplete: every name, price and session count is needed.'}</p>
       )}

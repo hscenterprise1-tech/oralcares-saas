@@ -153,9 +153,27 @@ class CheckoutController extends Controller
             'methods' => app(PaymentService::class)->methodOptions($clinic),
             'branches' => $this->branchOptions($clinic->id, $reach),
             'tabs' => BillingTabs::for($access, $this->routeParameters($request)),
-            'links' => ['bill' => route('clinic.billing.bills.show', ['bill' => '__ID__'], false)],
+            'links' => [
+                'bill' => route('clinic.billing.bills.show', ['bill' => '__ID__'], false),
+                'closing' => $this->dayClosingLink($request, $access),
+            ],
             'can' => ['adjust' => $request->user()->hasClinicPermission(ClinicPermission::DiscountApply)],
+            'currency' => (string) config('reception.currency', 'INR'),
+            // `?close_day=` opens the day closing on that date: the reminder to the owner links here.
+            'close_day' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('close_day')) ? $request->query('close_day') : null,
         ]);
+    }
+
+    /** The day closing, for whoever its own route would let in. */
+    private function dayClosingLink(Request $request, ClinicAccess $access): ?string
+    {
+        $user = $request->user();
+
+        return $user->hasClinicPermission(ClinicPermission::PaymentCollect)
+            && $user->hasClinicPermission(ClinicPermission::QueueManage)
+            && in_array('front_desk', $access->workspaces(), true)
+            ? route('clinic.reception.day-closing', [], false)
+            : null;
     }
 
     /**

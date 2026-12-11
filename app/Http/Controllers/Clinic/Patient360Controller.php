@@ -11,10 +11,13 @@ use App\Models\ClinicalOrderItem;
 use App\Models\ClinicEmployee;
 use App\Models\DeletionRequest;
 use App\Models\Patient;
+use App\Models\PatientFamilyLink;
 use App\Models\PatientMerge;
 use App\Models\PatientTimelineEvent;
 use App\Models\User;
 use App\PatientStatus;
+use App\Services\Billing\ClinicPackages;
+use App\Services\Billing\PatientAdvanceSummary;
 use App\Services\Clinical\ClinicalCatalogue;
 use App\Services\ClinicContext;
 use App\Services\Patient\Patient360\Patient360Access;
@@ -22,6 +25,7 @@ use App\Services\Patient\Patient360\Patient360SectionPolicy;
 use App\Services\Patient\Patient360\Patient360Sections;
 use App\Services\Patient\Patient360\Patient360Summary;
 use App\Services\Patient\PatientClinicalEntries;
+use App\Services\Patient\PatientFamily;
 use App\Services\Physio\PhysioCareSummary;
 use App\Services\Security\Malware\ScannedUploadIntake;
 use App\Services\Security\Malware\UploadRejectedException;
@@ -104,6 +108,19 @@ class Patient360Controller extends Controller
                     : null,
                 // Physiotherapy at a glance (read-only) and where the desk confirms today's session; null outside physiotherapy clinics.
                 'physio_care' => app(PhysioCareSummary::class)->forPatient($patient, $user, $this->clinicContext->branch()),
+                'before_after' => $this->policy->allows($user, $patient, 'documents') ? app(Patient360Sections::class)->beforeAfter($patient, $user) : null,
+                'packages' => $this->clinicContext->branch() && $user->hasClinicPermissionAt(ClinicPermission::BillingCreate, $this->clinicContext->branch())
+                    ? ['items' => app(ClinicPackages::class)->list($patient->clinic_id, activeOnly: true), 'bill_url' => route('clinic.patients.packages.store', $patient)]
+                    : null,
+                'advance' => app(PatientAdvanceSummary::class)->forPatient($patient, $user, $this->clinicContext->branch()),
+                'family' => [
+                    'members' => app(PatientFamily::class)->members($patient, $user),
+                    // Null for members who may not edit this record.
+                    'add_url' => $user->can('update', $patient) ? route('clinic.patients.family.store', $patient) : null,
+                    'remove_url' => $user->can('update', $patient) ? route('clinic.patients.family.destroy', [$patient, '__LINK__']) : null,
+                    'search_url' => route('clinic.patients.directory'),
+                    'relations' => collect(PatientFamilyLink::LABELS)->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values()->all(),
+                ],
             ],
             'lens' => [
                 'persona' => $lens['persona'],
@@ -314,7 +331,7 @@ class Patient360Controller extends Controller
 
         $validated = $request->validate([
             'document' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'],
-            'document_type' => ['nullable', 'string', 'in:medical_report,id_proof,xray,intraoral_photo,lab_report,other'],
+            'document_type' => ['nullable', 'string', 'in:medical_report,id_proof,xray,intraoral_photo,before_photo,after_photo,lab_report,other'],
             // Dental images are filed against the teeth they show.
             'tooth_numbers' => ['nullable', 'array', 'max:32'],
             'tooth_numbers.*' => ['integer', 'between:11,85'],

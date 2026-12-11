@@ -21,6 +21,7 @@ const QUERY_KEYS = [
   'registered_to',
   'last_visit_from',
   'last_visit_to',
+  'has_due',
 ] as const;
 
 export const NO_FILTERS = {
@@ -39,6 +40,7 @@ export const NO_FILTERS = {
   registered_to: '',
   last_visit_from: '',
   last_visit_to: '',
+  has_due: '',
 } as const;
 
 /**

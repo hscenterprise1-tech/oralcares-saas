@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { router } from '@inertiajs/react';
-import { Plus, X } from 'lucide-react';
+import { Check, Copy, Plus, X } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/clinic/ui/Button';
 import { shortDate } from '../lib/dates';
@@ -192,9 +193,45 @@ export function SettingsDialog({
             <Toggle label="Recurring appointments" checked={form.recurring_enabled} onChange={(value) => set('recurring_enabled', value)} />
             <Toggle label="Online booking" checked={form.online_booking_enabled} onChange={(value) => set('online_booking_enabled', value)} />
           </div>
+          {form.online_booking_enabled &&
+            (props.settings.online_booking_enabled ? (
+              <BookingLink url={props.links.booking} />
+            ) : (
+              <p className="mt-2 text-[12px] text-clinic-secondary">Save, then open these settings again to copy your booking link.</p>
+            ))}
         </Section>
       </form>
     </Modal>
+  );
+}
+
+/** The link to give patients: copied into a message or a website, or printed as the QR code at the desk. */
+function BookingLink({ url }: { url: string }) {
+  const [copied, setCopied] = useState(false);
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-4 rounded-2xl border border-[#D6E7EC] bg-[#F4FBFB] p-3">
+      <div className="rounded-xl bg-white p-2 shadow-sm">
+        <QRCodeSVG value={url} size={88} title="QR code for your booking page" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-bold text-clinic-ink">Patients book here</p>
+        <a href={url} target="_blank" rel="noopener noreferrer" className="block break-all text-[12.5px] font-semibold text-[#0F766E] underline">
+          {url}
+        </a>
+        <p className="mt-0.5 text-[11.5px] text-clinic-secondary">Send it on WhatsApp, add it to your website, or print the code for the desk.</p>
+        <Button
+          size="sm"
+          className="mt-2"
+          icon={copied ? Check : Copy}
+          onClick={() => {
+            void navigator.clipboard?.writeText(url).then(() => setCopied(true));
+          }}
+        >
+          {copied ? 'Copied' : 'Copy link'}
+        </Button>
+      </div>
+    </div>
   );
 }
 

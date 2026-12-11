@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { ChevronDown, LogOut, ShieldCheck, ShieldOff } from 'lucide-react';
+import { ChevronDown, LifeBuoy, LogOut, ShieldCheck, ShieldOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { clinicDisplayName, roleLabel } from '../context';
 import type { AuthUser, ClinicContextProps, PortalLinks } from '../types';
@@ -26,29 +26,30 @@ export function AccountMenu({ user, clinic, links }: { user: AuthUser; clinic: C
   const inOwnerMode = ownerMode.available && ownerMode.active;
   // Only built pages: an administration page still to come is not offered here at all.
   const administration = clinic.navigation.filter((item) => item.section === 'admin' && item.available && item.href !== null);
+  const support = clinic.navigation.find((item) => item.key === 'support' && item.available && item.href !== null);
 
   return (
     <>
       <Menu.Root>
         <Menu.Trigger
           aria-label={inOwnerMode ? `Account: ${user.name}, Owner Mode on` : `Account: ${user.name}`}
-          className="group flex items-center gap-3 rounded-full py-1 pl-1 pr-1.5 text-left transition-colors hover:bg-[#F0F9FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-blue data-[state=open]:bg-[#F0F9FA] md:pr-3"
+          className="group flex shrink-0 items-center gap-2.5 rounded-full bg-white/[0.12] p-0.5 text-left ring-1 ring-inset ring-white/20 motion-safe:transition-colors hover:bg-white/[0.24] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white data-[state=open]:bg-white/[0.24] xl:pr-3"
         >
-          {/* The dashboard's greeting wash (blue to mint) with ink initials, rather than a heavy dark disc. */}
+          {/* Warm initials, so the person stands out on the teal bar. */}
           <span
             aria-hidden="true"
             className={cn(
-              'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E8F5F4] via-[#F3F1FE] to-[#E6F6F2] text-[14px] font-semibold text-cx-nav-ink ring-1 ring-inset ring-[#E2E4F6]',
-              inOwnerMode && 'ring-2 ring-cx-nav-teal ring-offset-2 ring-offset-white',
+              'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FEF3C7] to-[#FDBA74] text-[14px] font-bold text-[#7C2D12]',
+              inOwnerMode && 'ring-2 ring-[#FDE68A] ring-offset-2 ring-offset-[#0E5F68]',
             )}
           >
             {personInitials(user.name)}
           </span>
           <span className="hidden min-w-0 xl:block">
-            <span className="block max-w-[150px] truncate text-[13.5px] font-semibold text-cx-nav-ink">{user.name}</span>
-            <span className="block max-w-[150px] truncate text-[12px] text-cx-text-3">{roleLabel(clinic)}</span>
+            <span className="block max-w-[180px] truncate text-[13.5px] font-semibold leading-[18px] text-white">{user.name}</span>
+            <span className="block max-w-[180px] truncate text-[11.5px] leading-4 text-white/75">{roleLabel(clinic)}</span>
           </span>
-          <ChevronDown className="hidden h-4 w-4 text-cx-text-3 transition-transformgroup-data-[state=open]:rotate-180 xl:block" strokeWidth={1.75} aria-hidden="true" />
+          <ChevronDown className="hidden h-4 w-4 text-white/75 motion-safe:transition-transform group-data-[state=open]:rotate-180 xl:block" strokeWidth={2} aria-hidden="true" />
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content
@@ -106,6 +107,13 @@ export function AccountMenu({ user, clinic, links }: { user: AuthUser; clinic: C
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Enter Owner Mode
                 </Menu.Item>
               ))}
+            {support?.href && (
+              <Menu.Item asChild className={cn(ITEM, 'sm:hidden')}>
+                <Link href={support.href}>
+                  <LifeBuoy className="h-4 w-4" aria-hidden="true" /> Support
+                </Link>
+              </Menu.Item>
+            )}
             <Menu.Item onSelect={() => router.post(links.signOut)} className={cn(ITEM, 'text-cx-rose-ink')}>
               <LogOut className="h-4 w-4" aria-hidden="true" /> Sign out
             </Menu.Item>

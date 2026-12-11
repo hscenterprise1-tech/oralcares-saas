@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
  */
 
 const CONTROL =
-  'w-full rounded-xl border border-[#E2E4F6] bg-white px-3 text-[13.5px] text-[#07364F] placeholder:text-[#64748B] hover:border-[#B9C6D8] focus:border-[#0B7A75] focus:outline-none focus:ring-2 focus:ring-[#0B7A75]/20 disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] aria-[invalid=true]:border-[#B42318] aria-[invalid=true]:ring-[#B42318]/20 motion-safe:transition-[border-color,box-shadow]';
+  'w-full rounded-xl border border-[#D6E7EC] bg-white px-3 text-[13.5px] text-[#07364F] placeholder:text-[#64748B] hover:border-[#9CC9D3] focus:border-[#0891B2] focus:outline-none focus:ring-4 focus:ring-[#0891B2]/15 disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] aria-[invalid=true]:border-[#B42318] aria-[invalid=true]:ring-[#B42318]/20 motion-safe:transition-[border-color,box-shadow]';
 
 export const inputClass = cn(CONTROL, 'h-11');
 export const selectClass = cn(CONTROL, 'h-11 pr-8');

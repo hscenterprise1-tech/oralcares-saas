@@ -4,10 +4,16 @@ namespace App\Services\Reports;
 
 use App\BillingStatus;
 use App\ClinicPermission;
+use App\Models\Branch;
 use App\Models\Clinic;
+use App\Models\ClinicPayrollPeriod;
+use App\Models\PatientProfile;
 use App\Models\PatientTreatment;
 use App\Models\User;
+use App\PatientStatus;
 use App\Services\ClinicContext;
+use App\Services\Inventory\ClinicInventory;
+use App\Services\Staff\StaffDirectory;
 use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\ClinicClock;
 use App\Support\Specialty\SpecialtyRegistry;
@@ -38,9 +44,11 @@ class ClinicReports
     public function __construct(protected SpecialtyRegistry $specialties) {}
 
     /**
-     * Every report, and what it needs.
+     * Every report, and what it needs. `permission` may name several: all are
+     * needed. `every_branch`: whole-clinic figures that cannot be split, so a
+     * member limited to a branch does not get the report.
      *
-     * @return array<string, array{group: string, label: string, description: string, permission?: string, extension?: string, filters: list<string>}>
+     * @return array<string, array{group: string, label: string, description: string, permission?: string|list<string>, extension?: string, module?: string, every_branch?: bool, filters: list<string>}>
      */
     public static function catalog(): array
     {
@@ -48,27 +56,33 @@ class ClinicReports
 
         return [
             // `group` is the topic; each report in it is one view of that topic. `mine`: a practitioner may open it for their own work.
+            'finance_profit' => ['group' => 'Money', 'label' => 'Profit & loss', 'description' => 'Month by month: money collected from patients, less expenses and salaries. Whole months are counted.', 'permission' => ['billing.view', 'payroll.view', 'expense.manage'], 'every_branch' => true, 'filters' => ['period']],
+            'finance_revenue' => ['group' => 'Money', 'label' => 'Collection by day and method', 'description' => 'Billed, discounts, collected by method, refunds, by day.', 'permission' => 'billing.view', 'filters' => $common],
+            'finance_outstanding' => ['group' => 'Money', 'label' => 'Outstanding', 'description' => 'Every open balance, oldest first, with how long it is overdue.', 'permission' => 'billing.view', 'filters' => ['branch']],
+            'finance_by_doctor' => ['group' => 'Money', 'label' => 'Revenue by doctor', 'description' => 'For each doctor: lines billed, patients, billed, discounts, paid and balance.', 'permission' => 'billing.view', 'filters' => $common],
+            'finance_by_service' => ['group' => 'Money', 'label' => 'Revenue by service', 'description' => 'For each service or treatment billed: how often, billed, discounts, paid and balance.', 'permission' => 'billing.view', 'filters' => [...$common, 'practitioner']],
+            'finance_items' => ['group' => 'Money', 'label' => 'What was billed', 'description' => 'Every line billed: patient, what it was for, the treatment, the doctor, amount, and how much of its bill is paid.', 'permission' => 'billing.view', 'filters' => [...$common, 'practitioner'], 'facets' => ['payment', 'treatment_name', 'item_type']],
+            'expenses' => ['group' => 'Money', 'label' => 'Expenses', 'description' => 'Approved and paid spending by category, vendor and branch.', 'permission' => 'expense.manage', 'filters' => $common],
+            'staff_payroll' => ['group' => 'Money', 'label' => 'Payroll', 'description' => 'Gross, incentives, commission, deductions, advances and net by month.', 'permission' => 'payroll.view', 'filters' => ['period']],
             'patients_list' => ['group' => 'Patients', 'label' => 'Every patient', 'description' => 'Each patient seen or registered in the period: new or repeat, visits, doctor, treatments, billed, paid and balance.', 'filters' => [...$common, 'specialty', 'practitioner'], 'facets' => ['patient_type', 'treatment', 'treatment_name', 'payment']],
             'patients_mix' => ['group' => 'Patients', 'label' => 'By specialty and branch', 'description' => 'Visits in the period by specialty and by branch.', 'filters' => ['period']],
+            'patients_sources' => ['group' => 'Patients', 'label' => 'Where they come from', 'description' => 'New patients in the period by how they heard about you, and what they have paid so far.', 'every_branch' => true, 'filters' => ['period']],
             'operations_visits' => ['group' => 'Visits & appointments', 'label' => 'Visits and queue', 'description' => 'Visits by day: checked in, completed, cancelled, average wait.', 'filters' => [...$common, 'specialty']],
             'operations_appointments' => ['group' => 'Visits & appointments', 'label' => 'Appointments', 'description' => 'Booked, attended, cancelled and no-shows by day.', 'filters' => [...$common, 'practitioner'], 'mine' => true],
-            'clinical_consultations' => ['group' => 'Clinical work', 'label' => 'Consultations', 'description' => 'Every signed consultation: patient, diagnosis, procedures, prescriptions and tests.', 'filters' => [...$common, 'specialty', 'practitioner'], 'mine' => true],
-            'clinical_treatments' => ['group' => 'Clinical work', 'label' => 'Treatments', 'description' => 'Every treatment started: patient, status, sessions done of planned, billed, paid and balance.', 'filters' => [...$common, 'specialty', 'practitioner'], 'facets' => ['treatment_status', 'treatment_name', 'payment'], 'mine' => true],
-            'staff_workload' => ['group' => 'Clinical work', 'label' => 'By practitioner', 'description' => 'Consultations, patients, treatments started and completed, sessions — per practitioner.', 'filters' => [...$common, 'specialty']],
-            'dental_procedures' => ['group' => 'Clinical work', 'label' => 'Dental procedures', 'description' => 'Procedures performed and charged, by procedure.', 'extension' => 'odontogram', 'filters' => [...$common, 'practitioner'], 'mine' => true],
-            'dental_treatments' => ['group' => 'Clinical work', 'label' => 'Dental treatments and revenue', 'description' => 'Treatments by status, their stages and revenue.', 'extension' => 'odontogram', 'permission' => 'billing.view', 'filters' => [...$common, 'practitioner']],
-            'dental_teeth' => ['group' => 'Clinical work', 'label' => 'Tooth activity', 'description' => 'Findings and treatments charted, by tooth (FDI).', 'extension' => 'odontogram', 'filters' => $common],
-            'physio_therapists' => ['group' => 'Clinical work', 'label' => 'Therapy sessions', 'description' => 'Completed sessions and patients per therapist.', 'extension' => 'session_packages', 'filters' => [...$common, 'practitioner'], 'mine' => true],
+            'staff_workload' => ['group' => 'Doctors & treatment', 'label' => 'By doctor', 'description' => 'Consultations, patients, treatments started and completed, sessions — per doctor.', 'filters' => [...$common, 'specialty']],
+            'clinical_consultations' => ['group' => 'Doctors & treatment', 'label' => 'Consultations', 'description' => 'Every signed consultation: patient, diagnosis, procedures, prescriptions and tests.', 'filters' => [...$common, 'specialty', 'practitioner'], 'mine' => true],
+            'clinical_treatments' => ['group' => 'Doctors & treatment', 'label' => 'Treatments', 'description' => 'Every treatment started: patient, status, sessions done of planned, billed, paid and balance.', 'filters' => [...$common, 'specialty', 'practitioner'], 'facets' => ['treatment_status', 'treatment_name', 'payment'], 'mine' => true],
+            'clinical_dropoffs' => ['group' => 'Doctors & treatment', 'label' => 'Stopped midway', 'description' => 'Treatments under way whose patient has not come for 30 days and has nothing booked. Call them back.', 'filters' => ['branch', 'practitioner']],
+            'dental_procedures' => ['group' => 'Doctors & treatment', 'label' => 'Dental procedures', 'description' => 'Procedures performed and charged, by procedure.', 'extension' => 'odontogram', 'filters' => [...$common, 'practitioner'], 'mine' => true],
+            'dental_treatments' => ['group' => 'Doctors & treatment', 'label' => 'Dental treatments and revenue', 'description' => 'Treatments by status, their stages and revenue.', 'extension' => 'odontogram', 'permission' => 'billing.view', 'filters' => [...$common, 'practitioner']],
+            'dental_teeth' => ['group' => 'Doctors & treatment', 'label' => 'Tooth activity', 'description' => 'Findings and treatments charted, by tooth (FDI).', 'extension' => 'odontogram', 'filters' => $common],
+            'physio_therapists' => ['group' => 'Doctors & treatment', 'label' => 'Therapy sessions', 'description' => 'Completed sessions and patients per therapist.', 'extension' => 'session_packages', 'filters' => [...$common, 'practitioner'], 'mine' => true],
             'physio_packages' => ['group' => 'Packages', 'label' => 'Packages and sessions', 'description' => 'Packages sold, sessions sold and used, utilisation, sessions left.', 'extension' => 'session_packages', 'filters' => $common],
             'physio_expiring' => ['group' => 'Packages', 'label' => 'Ending soon', 'description' => 'Active packages whose validity ends in the next 30 days.', 'extension' => 'session_packages', 'filters' => ['branch']],
-            'finance_items' => ['group' => 'Billing', 'label' => 'What was billed', 'description' => 'Every line billed: patient, what it was for, the treatment, the doctor, amount, and how much of its bill is paid.', 'permission' => 'billing.view', 'filters' => [...$common, 'practitioner'], 'facets' => ['payment', 'treatment_name', 'item_type']],
-            'finance_by_doctor' => ['group' => 'Billing', 'label' => 'Revenue by doctor', 'description' => 'For each doctor: lines billed, patients, billed, discounts, paid and balance.', 'permission' => 'billing.view', 'filters' => $common],
-            'finance_by_service' => ['group' => 'Billing', 'label' => 'Revenue by service', 'description' => 'For each service or treatment billed: how often, billed, discounts, paid and balance.', 'permission' => 'billing.view', 'filters' => [...$common, 'practitioner']],
-            'finance_revenue' => ['group' => 'Billing', 'label' => 'Collection by day and method', 'description' => 'Billed, discounts, collected by method, refunds, by day.', 'permission' => 'billing.view', 'filters' => $common],
-            'finance_outstanding' => ['group' => 'Billing', 'label' => 'Outstanding', 'description' => 'Every open balance, oldest first, with how long it is overdue.', 'permission' => 'billing.view', 'filters' => ['branch']],
             'follow_ups' => ['group' => 'Follow-ups', 'label' => 'Follow-ups', 'description' => 'Due, completed, missed and still overdue.', 'filters' => [...$common, 'practitioner'], 'mine' => true],
-            'staff_payroll' => ['group' => 'Staff & spending', 'label' => 'Payroll', 'description' => 'Gross, incentives, commission, deductions, advances and net by month.', 'permission' => 'payroll.view', 'filters' => ['period']],
-            'expenses' => ['group' => 'Staff & spending', 'label' => 'Expenses', 'description' => 'Approved and paid spending by category, vendor and branch.', 'permission' => 'expense.manage', 'filters' => $common],
+            'stock_on_hand' => ['group' => 'Stock', 'label' => 'Stock in hand', 'description' => 'What is on the shelf now at each branch, what it cost, and what has run out, runs low or expires soon.', 'permission' => 'inventory.view', 'module' => 'inventory', 'filters' => ['branch']],
+            'stock_used' => ['group' => 'Stock', 'label' => 'Used and wasted', 'description' => 'Stock used in treatment, and stock lost to expiry or damage, in the period.', 'permission' => 'inventory.view', 'module' => 'inventory', 'filters' => $common],
+            'stock_bought' => ['group' => 'Stock', 'label' => 'Bought from suppliers', 'description' => 'What came in from each supplier in the period, and what it cost.', 'permission' => 'inventory.view', 'module' => 'inventory', 'filters' => $common],
             'whatsapp' => ['group' => 'WhatsApp', 'label' => 'WhatsApp messages', 'description' => 'Sent, delivered, read, failed and not sent, by message.', 'filters' => ['period']],
         ];
     }
@@ -140,9 +154,14 @@ class ClinicReports
             return [];
         }
 
+        $everyBranch = app(StaffDirectory::class)->clinicWide(app(ClinicContext::class)->membership());
+
         return array_filter(self::catalog(), fn (array $report) => ($clinicWide || ($report['mine'] ?? false))
             && (! isset($report['extension']) || in_array($report['extension'], $extensions, true))
-            && (! isset($report['permission']) || $user->hasClinicPermission(ClinicPermission::from($report['permission']))));
+            // A separately sold part of the plan, such as stock.
+            && (! isset($report['module']) || app(ClinicAccess::class)->allows(['capabilities' => [$report['module']], 'module' => $report['module']]))
+            && (! ($report['every_branch'] ?? false) || $everyBranch)
+            && collect((array) ($report['permission'] ?? []))->every(fn (string $permission) => $user->hasClinicPermission(ClinicPermission::from($permission))));
     }
 
     /**
@@ -347,6 +366,114 @@ class ClinicReports
         );
     }
 
+    /**
+     * Patients registered in the period, by how they heard about the clinic,
+     * with what has been collected from them since (payments less refunds).
+     */
+    protected function reportPatientsSources(Clinic $clinic, array $f, int $limit): array
+    {
+        $new = DB::table('patients as p')->leftJoin('patient_profiles as pp', 'pp.patient_id', '=', 'p.id')
+            ->where('p.clinic_id', $clinic->id)->whereNotIn('p.status', [PatientStatus::Merged->value, PatientStatus::Deleted->value])
+            ->where('p.created_at', '>=', $this->start($f))->where('p.created_at', '<', $this->end($f))
+            ->get(['p.id', 'pp.referral_source']);
+        $perPatient = fn (string $table, string $alias) => DB::table("{$table} as {$alias}")->join('patient_billings as b', 'b.id', '=', "{$alias}.patient_billing_id")
+            ->where("{$alias}.clinic_id", $clinic->id)->whereIn('b.patient_id', $new->pluck('id'))
+            ->groupBy('b.patient_id')->selectRaw("b.patient_id, sum({$alias}.amount) as n")->pluck('n', 'patient_id');
+        $paid = $perPatient('patient_billing_payments', 'pay');
+        $refunded = $perPatient('patient_billing_refunds', 'ref');
+
+        $rows = $new->groupBy(fn ($patient) => PatientProfile::REFERRAL_SOURCES[$patient->referral_source] ?? 'Not asked')
+            ->map(fn ($group, string $source) => [
+                'source' => $source,
+                'patients' => $group->count(),
+                'collected' => round((float) $group->sum(fn ($patient) => (float) ($paid[$patient->id] ?? 0) - (float) ($refunded[$patient->id] ?? 0)), 2),
+            ])
+            // Biggest first; the ones nobody asked about go last.
+            ->sortBy(fn (array $row) => [$row['source'] === 'Not asked', -$row['patients']])
+            ->values();
+        $asked = $new->filter(fn ($patient) => isset(PatientProfile::REFERRAL_SOURCES[$patient->referral_source]))->count();
+
+        return $this->result(
+            [['label' => 'New patients', 'value' => $new->count()], ['label' => 'Told us how', 'value' => $asked], ['label' => 'Collected from them', 'value' => round((float) $rows->sum('collected'), 2), 'format' => 'money']],
+            [['key' => 'source', 'label' => 'Heard about us from'], ['key' => 'patients', 'label' => 'New patients', 'format' => 'number'], ['key' => 'collected', 'label' => 'Collected so far', 'format' => 'money']],
+            $rows->all(),
+        );
+    }
+
+    /* ---------------------------------------------------------------- stock */
+
+    protected function reportStockOnHand(Clinic $clinic, array $f, int $limit): array
+    {
+        $inventory = app(ClinicInventory::class);
+        $branches = Branch::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)
+            ->when($f['branch_id'], fn ($q, $b) => $q->whereKey($b))->orderBy('name')->get();
+        $words = ['out' => 'Run out', 'low' => 'Running low', 'ok' => 'Enough'];
+
+        $rows = $branches->flatMap(fn (Branch $branch) => collect($inventory->items($clinic, $branch))
+            ->where('is_active', true)
+            ->map(fn (array $item) => [
+                'item' => $item['name'], 'category' => ClinicInventory::categories()->get($item['category'], $item['category']), 'branch' => $branch->name,
+                'on_hand' => $item['on_hand'], 'unit' => $item['unit'], 'minimum' => $item['minimum_stock'] ?: null,
+                'state' => $words[$item['status']] ?? $item['status'], 'next_expiry' => $item['next_expiry'],
+                'expired' => $item['expired_quantity'] ?: null, 'value' => $item['value'],
+            ]))->values();
+
+        return $this->result(
+            [['label' => 'Run out', 'value' => $rows->where('state', $words['out'])->count()], ['label' => 'Running low', 'value' => $rows->where('state', $words['low'])->count()],
+                ['label' => 'Stock value', 'value' => round((float) $rows->sum('value'), 2), 'format' => 'money']],
+            [['key' => 'item', 'label' => 'Item'], ['key' => 'category', 'label' => 'Category'], ['key' => 'branch', 'label' => 'Branch'], ['key' => 'on_hand', 'label' => 'In hand', 'format' => 'number'], ['key' => 'unit', 'label' => 'Unit'],
+                ['key' => 'minimum', 'label' => 'Keep at least', 'format' => 'number'], ['key' => 'state', 'label' => 'State'], ['key' => 'next_expiry', 'label' => 'Expires first', 'format' => 'date'],
+                ['key' => 'expired', 'label' => 'Expired on shelf', 'format' => 'number'], ['key' => 'value', 'label' => 'Cost value', 'format' => 'money']],
+            $rows->take($limit)->all(),
+            $rows->count() > $limit,
+        );
+    }
+
+    protected function reportStockUsed(Clinic $clinic, array $f, int $limit): array
+    {
+        $words = ['consumption' => 'Used', 'expiry' => 'Expired', 'damage' => 'Damaged'];
+        $rows = $this->stockMovements($clinic, $f, array_keys($words))
+            ->leftJoin('inventory_batches as s', 's.id', '=', 't.inventory_batch_id')
+            ->selectRaw('i.name as item, i.unit, t.transaction_type as type, sum(-t.quantity) as quantity, sum(-t.quantity * coalesce(s.purchase_cost, 0)) as value')
+            ->groupBy('i.id', 'i.name', 'i.unit', 't.transaction_type')->orderByDesc('value')->orderBy('item')->get();
+        $worth = fn (string ...$types) => round((float) $rows->whereIn('type', $types)->sum('value'), 2);
+
+        return $this->result(
+            [['label' => 'Cost of stock used', 'value' => $worth('consumption'), 'format' => 'money'], ['label' => 'Cost of stock wasted', 'value' => $worth('expiry', 'damage'), 'format' => 'money']],
+            [['key' => 'item', 'label' => 'Item'], ['key' => 'what', 'label' => 'What happened'], ['key' => 'quantity', 'label' => 'Quantity', 'format' => 'number'], ['key' => 'unit', 'label' => 'Unit'], ['key' => 'value', 'label' => 'Cost', 'format' => 'money']],
+            $rows->take($limit)->map(fn ($r) => ['item' => $r->item, 'what' => $words[$r->type] ?? $r->type, 'quantity' => round((float) $r->quantity, 2), 'unit' => $r->unit, 'value' => round((float) $r->value, 2)])->all(),
+            $rows->count() > $limit,
+        );
+    }
+
+    protected function reportStockBought(Clinic $clinic, array $f, int $limit): array
+    {
+        $rows = $this->stockMovements($clinic, $f, ['purchase'])
+            ->leftJoin('inventory_vendors as v', 'v.id', '=', 't.vendor_id')
+            ->selectRaw('v.name as supplier, i.name as item, i.unit, sum(t.quantity) as quantity, sum(t.quantity * coalesce(t.unit_cost, 0)) as value')
+            ->groupBy('v.id', 'v.name', 'i.id', 'i.name', 'i.unit')->orderBy('supplier')->orderByDesc('value')->get();
+
+        return $this->result(
+            [['label' => 'Suppliers', 'value' => $rows->pluck('supplier')->filter()->unique()->count()], ['label' => 'Total bought', 'value' => round((float) $rows->sum('value'), 2), 'format' => 'money']],
+            [['key' => 'supplier', 'label' => 'Supplier'], ['key' => 'item', 'label' => 'Item'], ['key' => 'quantity', 'label' => 'Quantity', 'format' => 'number'], ['key' => 'unit', 'label' => 'Unit'], ['key' => 'value', 'label' => 'Amount', 'format' => 'money']],
+            $rows->take($limit)->map(fn ($r) => ['supplier' => $r->supplier ?? 'Not recorded', 'item' => $r->item, 'quantity' => round((float) $r->quantity, 2), 'unit' => $r->unit, 'value' => round((float) $r->value, 2)])->all(),
+            $rows->count() > $limit,
+        );
+    }
+
+    /**
+     * Stock entries of these kinds in the period, with their item.
+     *
+     * @param  list<string>  $types
+     */
+    private function stockMovements(Clinic $clinic, array $f, array $types): Builder
+    {
+        return DB::table('inventory_transactions as t')->join('inventory_items as i', 'i.id', '=', 't.inventory_item_id')
+            ->where('t.clinic_id', $clinic->id)->whereIn('t.transaction_type', $types)
+            ->where('t.created_at', '>=', $this->start($f))->where('t.created_at', '<', $this->end($f))
+            ->when($f['branch_id'], fn (Builder $q, $b) => $q->where('t.branch_id', $b));
+    }
+
     /* ----------------------------------------------------------- operations */
 
     protected function reportOperationsVisits(Clinic $clinic, array $f, int $limit): array
@@ -390,8 +517,12 @@ class ClinicReports
             ->groupByRaw('date(scheduled_at)')->orderBy('day')->limit(800)->get()
             ->map(fn ($r) => ['day' => (string) $r->day, 'booked' => (int) $r->booked, 'attended' => (int) $r->attended, 'cancelled' => (int) $r->cancelled, 'no_show' => (int) $r->no_show]);
 
+        // Of the bookings that were still on: how many never turned up.
+        $expected = $rows->sum('booked') - $rows->sum('cancelled');
+
         return $this->result(
-            [['label' => 'Booked', 'value' => $rows->sum('booked')], ['label' => 'Attended', 'value' => $rows->sum('attended')], ['label' => 'Cancelled', 'value' => $rows->sum('cancelled')], ['label' => 'No-shows', 'value' => $rows->sum('no_show')]],
+            [['label' => 'Booked', 'value' => $rows->sum('booked')], ['label' => 'Attended', 'value' => $rows->sum('attended')], ['label' => 'Cancelled', 'value' => $rows->sum('cancelled')], ['label' => 'No-shows', 'value' => $rows->sum('no_show')],
+                ['label' => 'No-show rate', 'value' => $expected > 0 ? round($rows->sum('no_show') * 100 / $expected).'%' : '—']],
             [['key' => 'day', 'label' => 'Day', 'format' => 'date'], ['key' => 'booked', 'label' => 'Booked', 'format' => 'number'], ['key' => 'attended', 'label' => 'Attended', 'format' => 'number'], ['key' => 'cancelled', 'label' => 'Cancelled', 'format' => 'number'], ['key' => 'no_show', 'label' => 'No-shows', 'format' => 'number']],
             $rows->values()->all(),
         );
@@ -528,6 +659,44 @@ class ClinicReports
                 ];
             })->all(),
             $total > $limit,
+        );
+    }
+
+    /**
+     * Treatments under way that have gone quiet: started more than 30 days
+     * ago, the patient not seen since, and nothing booked ahead. The one who
+     * left most recently comes first: they are the likeliest to come back.
+     */
+    protected function reportClinicalDropoffs(Clinic $clinic, array $f, int $limit): array
+    {
+        $today = ClinicClock::now()->toDateString();
+        $cutoff = ClinicClock::now()->subDays(30)->toDateString();
+        $q = DB::table('patient_treatments as t')->join('patients as p', 'p.id', '=', 't.patient_id')->leftJoin('clinic_employees as d', 'd.id', '=', 't.practitioner_id')
+            ->where('t.clinic_id', $clinic->id)->whereIn('t.status', [PatientTreatment::IN_PROGRESS, PatientTreatment::PAUSED])->where('t.created_at', '<', $cutoff)
+            ->whereNotIn('p.status', [PatientStatus::Merged->value, PatientStatus::Deleted->value])
+            ->when($f['branch_id'], fn (Builder $q, $b) => $q->where('t.branch_id', $b))
+            ->when($f['practitioner_id'], fn (Builder $q, $p) => $q->where('t.practitioner_id', $p))
+            ->whereNotExists(fn (Builder $visit) => $visit->from('patient_visits')->whereColumn('patient_visits.patient_id', 't.patient_id')->where('patient_visits.visit_date', '>=', $cutoff))
+            ->whereNotExists(fn (Builder $booked) => $booked->from('appointments')->whereColumn('appointments.patient_id', 't.patient_id')->where('appointments.scheduled_at', '>=', $today)->whereNotIn('appointments.status', ['cancelled', 'no_show']));
+
+        $totals = (clone $q)->selectRaw('count(*) as treatments, count(distinct t.patient_id) as patients')->first();
+        $rows = (clone $q)->select(['t.title', 't.created_at', 'p.first_name', 'p.last_name', 'p.uhid', 'p.phone', 'd.name as doctor'])
+            ->selectSub(DB::table('patient_visits')->whereColumn('patient_visits.patient_id', 't.patient_id')->selectRaw('max(visit_date)'), 'last_visit')
+            ->orderByDesc('last_visit')->limit($limit)->get();
+
+        return $this->result(
+            [['label' => 'Treatments stopped midway', 'value' => (int) ($totals->treatments ?? 0)], ['label' => 'Patients to call', 'value' => (int) ($totals->patients ?? 0)]],
+            [['key' => 'patient', 'label' => 'Patient'], ['key' => 'uhid', 'label' => 'UHID'], ['key' => 'phone', 'label' => 'Mobile'], ['key' => 'treatment', 'label' => 'Treatment'], ['key' => 'practitioner', 'label' => 'Doctor'],
+                ['key' => 'last_visit', 'label' => 'Last came', 'format' => 'date'], ['key' => 'days', 'label' => 'Days ago', 'format' => 'number']],
+            $rows->map(function ($r) use ($today) {
+                $last = $r->last_visit ? substr((string) $r->last_visit, 0, 10) : null;
+
+                return [
+                    'patient' => trim($r->first_name.' '.$r->last_name), 'uhid' => $r->uhid, 'phone' => $r->phone, 'treatment' => $r->title, 'practitioner' => $r->doctor,
+                    'last_visit' => $last, 'days' => (int) CarbonImmutable::parse($last ?? $this->localDate($r->created_at))->diffInDays(CarbonImmutable::parse($today)),
+                ];
+            })->all(),
+            (int) ($totals->treatments ?? 0) > $limit,
         );
     }
 
@@ -794,6 +963,69 @@ class ClinicReports
 
     /* -------------------------------------------------------------- finance */
 
+    /**
+     * One calendar month's profit and loss: money collected from patients
+     * (payments less refunds), less approved expenses, less that month's
+     * payroll. Salaries are what the work cost (an advance taken back is not a
+     * saving) and count as nothing until the month's payroll is opened.
+     *
+     * @return array{month: string, collected: float, expenses: float, salaries: float, profit: float, payroll: 'final'|'draft'|'none'}
+     */
+    public function profitForMonth(Clinic $clinic, CarbonImmutable $month): array
+    {
+        $from = $month->startOfMonth()->toDateString();
+        $to = $month->endOfMonth()->toDateString();
+        $range = ['from' => $from, 'to' => $to];
+        $money = fn (string $table, string $at) => (float) DB::table($table)->where('clinic_id', $clinic->id)
+            ->where($at, '>=', $this->start($range))->where($at, '<', $this->end($range))->sum('amount');
+
+        $collected = $money('patient_billing_payments', 'paid_at') - $money('patient_billing_refunds', 'created_at');
+        $expenses = (float) DB::table('clinic_expenses')->where('clinic_id', $clinic->id)->whereIn('status', ['approved', 'paid'])
+            ->where('spent_on', '>=', $from)->where('spent_on', '<', $this->dayAfter($to))->sum('amount');
+        $period = DB::table('clinic_payroll_periods')->where('clinic_id', $clinic->id)->whereDate('period_start', $from)->first(['id', 'status']);
+        $salaries = $period === null ? 0.0 : (float) DB::table('clinic_payroll_entry_lines')
+            ->join('clinic_payroll_entries', 'clinic_payroll_entries.id', '=', 'clinic_payroll_entry_lines.payroll_entry_id')
+            ->where('clinic_payroll_entries.payroll_period_id', $period->id)
+            ->where('clinic_payroll_entry_lines.kind', '!=', 'advance_recovery')
+            ->sum('clinic_payroll_entry_lines.amount');
+
+        return [
+            'month' => $from,
+            'collected' => round($collected, 2),
+            'expenses' => round($expenses, 2),
+            'salaries' => round($salaries, 2),
+            'profit' => round($collected - $expenses - $salaries, 2),
+            'payroll' => match (true) {
+                $period === null => 'none',
+                $period->status === ClinicPayrollPeriod::DRAFT => 'draft',
+                default => 'final',
+            },
+        ];
+    }
+
+    protected function reportFinanceProfit(Clinic $clinic, array $f, int $limit): array
+    {
+        $months = collect();
+        for ($month = CarbonImmutable::parse($f['from'])->startOfMonth(); $month->lte(CarbonImmutable::parse($f['to'])); $month = $month->addMonth()) {
+            $months->push($this->profitForMonth($clinic, $month));
+        }
+        $total = fn (string $key) => round((float) $months->sum($key), 2);
+        $payroll = ['final' => 'Final', 'draft' => 'Draft, not finalised', 'none' => 'Not worked out yet'];
+
+        return $this->result(
+            [
+                ['label' => 'Money collected', 'value' => $total('collected'), 'format' => 'money'],
+                ['label' => 'Expenses', 'value' => $total('expenses'), 'format' => 'money'],
+                ['label' => 'Salaries', 'value' => $total('salaries'), 'format' => 'money'],
+                // Never call it profit when a month's salaries are still to come out of it.
+                ['label' => $months->contains('payroll', 'none') ? 'Left before salaries are worked out' : 'Profit', 'value' => $total('profit'), 'format' => 'money'],
+            ],
+            [['key' => 'month', 'label' => 'Month'], ['key' => 'collected', 'label' => 'Money collected', 'format' => 'money'], ['key' => 'expenses', 'label' => 'Expenses', 'format' => 'money'],
+                ['key' => 'salaries', 'label' => 'Salaries', 'format' => 'money'], ['key' => 'profit', 'label' => 'Profit', 'format' => 'money'], ['key' => 'payroll', 'label' => 'Salaries are']],
+            $months->map(fn (array $row) => [...$row, 'month' => CarbonImmutable::parse($row['month'])->format('F Y'), 'payroll' => $payroll[$row['payroll']]])->all(),
+        );
+    }
+
     protected function reportFinanceRevenue(Clinic $clinic, array $f, int $limit): array
     {
         $bills = DB::table('patient_billings')->where('clinic_id', $clinic->id)->where('status', '!=', BillingStatus::Cancelled->value)
@@ -861,7 +1093,7 @@ class ClinicReports
             $deductions = round(abs((float) $lines->filter(fn ($l) => (float) $l->total < 0)->sum('total')), 2);
 
             return ['month' => $month, 'base' => $sum(['base', 'session_pay']), 'incentives' => $sum(['incentive', 'allowance']), 'commission' => $sum(['commission']),
-                'deductions' => abs($sum(['deduction', 'unpaid_leave'])), 'advances' => abs($sum(['advance_recovery'])), 'gross' => $gross, 'net' => round($gross - $deductions, 2)];
+                'deductions' => abs($sum(['deduction', 'unpaid_leave', 'absence'])), 'advances' => abs($sum(['advance_recovery'])), 'gross' => $gross, 'net' => round($gross - $deductions, 2)];
         })->sortKeys()->values();
         $givenAdvances = (float) DB::table('clinic_salary_advances')->where('clinic_id', $clinic->id)->where('given_on', '>=', $f['from'])->where('given_on', '<', $this->dayAfter($f['to']))->sum('amount');
 

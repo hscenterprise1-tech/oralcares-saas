@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\Clinic;
 use App\Models\ClinicReportExport;
 use App\Services\Reports\ClinicReports;
+use App\Support\CsvCell;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Storage;
@@ -43,7 +44,7 @@ class ExportClinicReport implements ShouldQueue
             $handle = fopen('php://temp', 'w+');
             fputcsv($handle, array_column($result['columns'], 'label'));
             foreach ($result['rows'] as $row) {
-                fputcsv($handle, array_map(fn (array $column) => $this->cell($row[$column['key']] ?? null), $result['columns']));
+                fputcsv($handle, array_map(fn (array $column) => CsvCell::from($row[$column['key']] ?? null), $result['columns']));
             }
             rewind($handle);
             Storage::disk('private')->put($path, stream_get_contents($handle));
@@ -55,13 +56,5 @@ class ExportClinicReport implements ShouldQueue
 
             throw $e;
         }
-    }
-
-    /** A value as a CSV cell; one that would start a spreadsheet formula is quoted as text. */
-    private function cell(mixed $value): string
-    {
-        $text = is_bool($value) ? ($value ? 'Yes' : 'No') : (string) ($value ?? '');
-
-        return $text !== '' && in_array($text[0], ['=', '+', '-', '@'], true) && ! is_numeric($text) ? "'".$text : $text;
     }
 }

@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\CatalogPriceVersion;
 use App\Models\CatalogTreatmentVersion;
 use App\Models\ClinicalProcedure;
+use App\Services\Billing\ClinicPackages;
 use App\Services\ClinicContext;
 use App\Services\Dental\DentalConsultation;
 use App\Services\Treatment\ServiceLibrary;
@@ -44,6 +45,8 @@ class CatalogPageController extends Controller
             'charging_models' => CatalogTreatmentVersion::CHARGING_MODELS,
             'services' => $this->services($clinic->id),
             'library' => app(ServiceLibrary::class)->missingFor($clinic),
+            'packages' => collect(app(ClinicPackages::class)->list($clinic->id))->map(fn (array $package) => [...$package, 'update_url' => route('admin.catalog.packages.update', $package['id'], false)])->all(),
+            'package_store_url' => route('admin.catalog.packages.store', [], false),
             'api' => [
                 'library' => route('admin.catalog.procedures.library', [], false),
                 'procedures' => route('admin.catalog.procedures.index', [], false),
@@ -61,11 +64,14 @@ class CatalogPageController extends Controller
     private function services(int $clinicId): array
     {
         $now = now();
-        $prices = CatalogPriceVersion::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)->whereNull('branch_id')
+        $inForce = CatalogPriceVersion::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)
             ->whereNotNull('clinical_procedure_id')->where('effective_from', '<=', $now)
             ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>', $now))
-            ->orderBy('effective_from')->get(['clinical_procedure_id', 'amount'])
-            ->mapWithKeys(fn (CatalogPriceVersion $p) => [$p->clinical_procedure_id => (float) $p->amount]);
+            ->orderBy('effective_from')->get(['clinical_procedure_id', 'branch_id', 'amount']);
+        $prices = $inForce->whereNull('branch_id')->mapWithKeys(fn (CatalogPriceVersion $p) => [$p->clinical_procedure_id => (float) $p->amount]);
+        // A branch's own price, where it differs from the clinic's.
+        $branchPrices = $inForce->whereNotNull('branch_id')->groupBy('clinical_procedure_id')
+            ->map(fn ($rows) => $rows->mapWithKeys(fn (CatalogPriceVersion $p) => [$p->branch_id => (float) $p->amount])->all());
 
         return ClinicalProcedure::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)
             ->orderBy('category')->orderBy('name')->limit(1000)
@@ -74,6 +80,7 @@ class CatalogPageController extends Controller
                 'id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'category' => $p->category, 'specialty' => $p->specialty_key,
                 'duration' => $p->default_duration_minutes, 'bookable' => (bool) $p->is_bookable, 'billable' => (bool) $p->is_billable,
                 'active' => (bool) $p->is_active, 'price' => $prices[$p->id] ?? null,
+                'branch_prices' => (object) $branchPrices->get($p->id, []),
                 'usual_sittings' => DentalConsultation::sittingsOf($p->name),
                 'usual_stages' => array_column(DentalConsultation::stagesOf($p->name), 'name'),
                 'sittings' => isset($p->metadata['sittings']) ? ['visits' => (int) $p->metadata['sittings']['visits'], 'step' => (int) $p->metadata['sittings']['step'], 'stages' => array_values(array_map('strval', (array) ($p->metadata['sittings']['stages'] ?? [])))] : null,

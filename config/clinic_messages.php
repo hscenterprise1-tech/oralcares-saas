@@ -12,6 +12,8 @@
 |
 | `reminder_hours_before`: when the appointment reminder goes out. A booking
 | made inside that window gets no reminder (its confirmation is enough).
+| `second_reminder_hours_before` is the optional later one, for clinics that
+| switch it on in WhatsApp.
 |
 */
 
@@ -19,8 +21,13 @@ return [
 
     'reminder_hours_before' => 24,
 
+    'second_reminder_hours_before' => 2,
+
     /** Wall-clock hour a follow-up reminder is sent, the day before the review. */
     'follow_up_hour' => 9,
+
+    /** Wall-clock hour a birthday wish is sent. */
+    'birthday_hour' => 10,
 
     /*
      * Care advice sent after a procedure is recorded (`PatientMessaging::procedureAftercare`):
@@ -55,6 +62,16 @@ return [
             'name' => 'Appointment reminder',
             'subject' => 'Reminder: your appointment at {{clinic}}',
             'content' => 'Hello {{patient}}, a reminder of your appointment with {{doctor}} at {{clinic}} on {{when}}.',
+        ],
+        'appointment_reminder_soon' => [
+            'name' => 'Second reminder, 2 hours before',
+            'subject' => 'See you soon at {{clinic}}',
+            'content' => 'Hello {{patient}}, we will see you soon. Your appointment with {{doctor}} at {{clinic}} is on {{when}}.',
+        ],
+        'birthday_wish' => [
+            'name' => 'Birthday wish',
+            'subject' => 'Happy birthday from {{clinic}}',
+            'content' => 'Happy birthday, {{patient}}! All of us at {{clinic}} wish you a healthy year ahead.',
         ],
         'appointment_rescheduled' => [
             'name' => 'Appointment rescheduled',
@@ -165,6 +182,11 @@ return [
             'name' => 'Report ready',
             'subject' => 'Your report from {{clinic}}',
             'content' => 'Hello {{patient}}, your {{test}} result has been reviewed by your doctor. Contact {{clinic}} to discuss it.',
+        ],
+        'lab_work_ready' => [
+            'name' => 'Lab work has arrived',
+            'subject' => 'Your {{work}} has arrived at {{clinic}}',
+            'content' => 'Hello {{patient}}, your {{work}} has arrived at {{clinic}}. Please book a visit to have it fitted.',
         ],
     ],
 ];

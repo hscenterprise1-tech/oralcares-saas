@@ -7,7 +7,7 @@ import { ERROR_COPY, type ClinicHttpErrorKind } from '@/clinic/http';
 
 /*
  * Patient 360's own visual kit (spec §1, §5): white cards with a diffuse
- * shadow on the portal's lavender canvas, a gradient icon tile per section,
+ * shadow on the portal's pale blue canvas, a gradient icon tile per section,
  * pastel pills whose colour means something, and "View all" links into a
  * zone. Nothing here loads data or decides access.
  */
@@ -34,10 +34,10 @@ export const SOFT: Record<Tone, string> = {
   slate: 'bg-cx-slate-bg text-cx-slate-ink',
 };
 
-export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35 focus-visible:ring-offset-1';
-export const BTN_PRIMARY = cn('inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#0B7A75] px-4 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#085F5B] disabled:opacity-60', FOCUS);
-export const BTN = cn('inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#E2E4F6] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] disabled:opacity-60', FOCUS);
-export const BTN_SM = cn('inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#E2E4F6] bg-white px-3 text-[12.5px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC] disabled:opacity-60', FOCUS);
+export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0891B2]/45 focus-visible:ring-offset-1';
+export const BTN_PRIMARY = cn('inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#0F766E] px-4 text-[13px] font-semibold text-white shadow-[0_10px_18px_-12px_#0F766E] transition-colors hover:bg-[#0B5F59] disabled:opacity-60', FOCUS);
+export const BTN = cn('inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#D6E7EC] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#9CC9D3] hover:bg-[#F2FAFB] disabled:opacity-60', FOCUS);
+export const BTN_SM = cn('inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#D6E7EC] bg-white px-3 text-[12.5px] font-semibold text-cx-nav-ink transition-colors hover:border-[#9CC9D3] hover:bg-[#F2FAFB] disabled:opacity-60', FOCUS);
 
 export function IconTile({ icon: Icon, tone, size = 'md' }: { icon: LucideIcon; tone: Tone; size?: 'sm' | 'md' | 'lg' }) {
   return (
@@ -112,7 +112,8 @@ export function Card({
     return () => observer.disconnect();
   }, [expanded, cap]);
   const heading = (
-    <div className="flex min-w-0 items-start gap-3">
+    // Keeps enough width to be read; a wide action drops under it on a phone.
+    <div className="flex min-w-0 flex-[1_1_170px] items-start gap-3">
       <IconTile icon={icon} tone={tone} />
       <div className="min-w-0">
         <h2 className="truncate pt-0.5 text-[15px] font-semibold leading-5 text-cx-nav-ink">{title}</h2>
@@ -123,9 +124,9 @@ export function Card({
 
   return (
     <section id={id} aria-label={title} className={cn('flex min-w-0 flex-col rounded-2xl border border-cx-line/80 bg-white shadow-cx-card', className)}>
-      <header className="flex min-h-[60px] items-start justify-between gap-3 px-5 pt-4">
+      <header className="flex min-h-[60px] flex-wrap items-start justify-between gap-3 px-5 pt-4">
         {heading}
-        {action && !expanded && <div className="shrink-0">{action}</div>}
+        {action && !expanded && <div className="ml-auto shrink-0">{action}</div>}
       </header>
       <div className={cn('relative flex flex-1 flex-col px-5 pb-5 pt-3.5', bodyClassName)}>
         {expanded ? (
@@ -137,7 +138,7 @@ export function Card({
         )}
         {tall && cut && !expanded && (
           <div className="relative -mt-12 flex justify-center bg-gradient-to-t from-white via-white/95 to-white/0 pb-0.5 pt-10">
-            <button type="button" onClick={() => setExpanded(true)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E2E4F6] bg-white px-4 text-[12.5px] font-semibold text-[#0B7A75] shadow-[0_4px_12px_-6px_rgba(30,50,110,0.3)] hover:border-[#B9C6D8]', FOCUS)}>
+            <button type="button" onClick={() => setExpanded(true)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-[#D6E7EC] bg-white px-4 text-[12.5px] font-semibold text-[#0F766E] shadow-[0_4px_12px_-6px_rgba(15,60,90,0.3)] hover:border-[#9CC9D3]', FOCUS)}>
               View more
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -313,7 +314,7 @@ export function FilterSelect({ value, options, onChange, label }: { value: strin
         aria-label={`${label}: ${current?.label ?? ''}`}
         className={cn(
           'inline-flex h-9 max-w-[200px] items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-semibold transition-colors',
-          filtered ? 'border-transparent bg-[#EAF2FC] text-[#0B7A75]' : 'border-[#E2E4F6] bg-white text-cx-nav-ink hover:border-[#B9C6D8]',
+          filtered ? 'border-transparent bg-[#E6F6F5] text-[#0F766E]' : 'border-[#D6E7EC] bg-white text-cx-nav-ink hover:border-[#9CC9D3]',
           FOCUS,
         )}
       >

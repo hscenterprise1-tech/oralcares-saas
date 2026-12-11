@@ -69,7 +69,7 @@ class ClinicWhatsAppWebhooks
 
                         continue;
                     }
-                    str_starts_with($event['event_type'], 'message.received') ? $this->reply($connection, $event) : $this->status($connection, $event);
+                    str_starts_with($event['event_type'], 'message.received') ? $this->reply($connection, $event, $signatureValid) : $this->status($connection, $event);
                     $processed++;
                 }
             }
@@ -125,7 +125,7 @@ class ClinicWhatsAppWebhooks
         });
     }
 
-    private function reply(WhatsAppConnection $connection, array $event): void
+    private function reply(WhatsAppConnection $connection, array $event, bool $signatureValid): void
     {
         $phone = ClinicWhatsApp::normalizePhone((string) ($event['phone'] ?? ''));
         $last = $phone === null ? null : ClinicWhatsAppMessage::query()->withoutGlobalScopes()
@@ -148,6 +148,11 @@ class ClinicWhatsAppWebhooks
             'status' => 'received',
             'provider_message_id' => $event['provider_message_id'] ?? null,
         ]);
+
+        // Only a reply Meta signed may change a booking. A failure here never loses the reply.
+        if ($signatureValid && $phone !== null) {
+            rescue(fn () => app(PatientReplyActions::class)->handle((int) $clinicId, $phone, (string) ($event['body'] ?? '')));
+        }
     }
 
     private function notification(ClinicWhatsAppMessage $message, array $attributes): void

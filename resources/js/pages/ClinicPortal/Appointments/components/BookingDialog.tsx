@@ -49,9 +49,9 @@ export function BookingDialog({
     if (!open) {
       return;
     }
-    setMode('existing');
+    setMode(draft.newCase ? 'new' : 'existing');
     setPatient(draft.patient ?? null);
-    setNewCase({ name: '', phone: '', not_a_duplicate: false });
+    setNewCase({ name: draft.newCase?.name ?? '', phone: draft.newCase?.phone ?? '', not_a_duplicate: false });
     setServiceId(draft.serviceId ?? null);
     setProviderId(draft.providerId ?? (props.filters.providers.length === 1 ? props.filters.providers[0] : providers.length === 1 ? providers[0].id : null));
     setDate(draft.start ? draft.start.slice(0, 10) : props.date < today ? today : props.date);
@@ -80,6 +80,7 @@ export function BookingDialog({
         scheduled_at: slot.start.replace('T', ' '),
         notes: notes || null,
         recurrence: recurring ? { frequency, occurrences } : null,
+        waitlist_id: draft.waitlistId ?? null,
       },
       {
         preserveScroll: true,

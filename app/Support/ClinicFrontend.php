@@ -34,11 +34,14 @@ class ClinicFrontend
         // Follow-ups across patients (overdue, today, next 30 days, done) and the clinic's reports.
         'clinic.follow-ups.index',
         'clinic.reports.index',
+        // Lab work: the dental lab's cases and bills.
+        'clinic.lab.index',
         // Visits: the branch's visit log, by day.
         'clinic.visits.index',
         // The clinic's WhatsApp: connection, automatic messages and the delivery log.
         'clinic.whatsapp.index',
-        // Time off and pay: leave requests and decisions, payroll months, salaries, advances and payslips.
+        // Attendance, time off and pay: check-in and duty hours, leave requests and decisions, payroll months, salaries, advances and payslips.
+        'clinic.attendance.index',
         'clinic.leave.index',
         'clinic.payroll.index',
         // Roles & permissions: what each role may do at this clinic (owner only).
@@ -69,6 +72,14 @@ class ClinicFrontend
         'clinic.billing.checkout',
         'clinic.billing.reversals',
         'clinic.billing.summary',
+        'clinic.billing.outstanding',
+        'clinic.billing.claims',
+        // Clinic-wide lists of treatment plans and of X-rays and tooth photos.
+        'clinic.treatment-plans.index',
+        'clinic.imaging.index',
+        // The owner's activity log and plan.
+        'clinic.activity.index',
+        'clinic.subscription.index', 'clinic.tasks.index', 'clinic.messages.index', 'clinic.documents.index',
         'clinic.expenses.index',
         // Stock: items on hand, deliveries, use, corrections and the movement history (plan capability `inventory`).
         'clinic.inventory.index',

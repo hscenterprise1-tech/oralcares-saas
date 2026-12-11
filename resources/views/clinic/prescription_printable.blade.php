@@ -8,6 +8,7 @@
     $issuedOn = \App\Support\ClinicClock::fromUtc($rx->finalized_at ?? $rx->created_at);
     $finalizedAt = $rx->finalized_at ? \App\Support\ClinicClock::fromUtc($rx->finalized_at) : null;
     $cancelledAt = $rx->cancelled_at ? \App\Support\ClinicClock::fromUtc($rx->cancelled_at) : null;
+    [$ink, $tint] = \App\Support\PrintDesign::colours($clinic);
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -19,20 +20,20 @@
         @page { margin: 14mm 12mm; }
         * { box-sizing: border-box; }
         body { font-family: DejaVu Sans, Helvetica, Arial, sans-serif; color: #101828; font-size: 11.5px; line-height: 1.45; margin: 0; background: #f2f4f7; }
-        .page { background: #fff; max-width: 148mm; margin: 16px auto; padding: 18px 20px; position: relative; }
+        .page { background: #fff; max-width: 148mm; margin: 16px auto; padding: 18px 20px; position: relative; border-top: 8px solid {{ $ink }}; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .bar { text-align: center; padding: 12px; }
-        .bar button { font: 600 13px Helvetica, Arial, sans-serif; padding: 10px 18px; border-radius: 999px; border: 0; background: #101828; color: #fff; cursor: pointer; }
+        .bar button { font: 600 13px Helvetica, Arial, sans-serif; padding: 10px 18px; border-radius: 999px; border: 0; background: {{ $ink }}; color: #fff; cursor: pointer; }
         table { width: 100%; border-collapse: collapse; }
         .head td { vertical-align: top; }
-        .clinic { font-size: 16px; font-weight: 700; }
+        .clinic { font-size: 17px; font-weight: 700; color: {{ $ink }}; }
         .muted { color: #475467; }
         .right { text-align: right; }
-        .rule { border-top: 2px solid #101828; margin: 10px 0 8px; }
+        .rule { border-top: 2px solid {{ $ink }}; margin: 10px 0 8px; }
         .thin { border-top: 1px solid #d0d5dd; margin: 8px 0; }
         .patient td { padding: 2px 0; }
-        .label { color: #475467; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
-        .rx { font-size: 22px; font-weight: 700; font-family: Georgia, serif; margin: 6px 0 4px; }
-        .lines th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #475467; border-bottom: 1px solid #d0d5dd; padding: 5px 4px; }
+        .label { color: {{ $ink }}; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+        .rx { font-size: 24px; font-weight: 700; font-family: Georgia, serif; margin: 6px 0 4px; color: {{ $ink }}; }
+        .lines th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: {{ $ink }}; background: {{ $tint }}; border-bottom: 1px solid {{ $ink }}; padding: 6px 4px; }
         .lines td { padding: 7px 4px; border-bottom: 1px solid #eaecf0; vertical-align: top; }
         .drug { font-weight: 700; }
         .sign { margin-top: 28px; }
@@ -135,6 +136,10 @@
             </td>
         </tr>
     </table>
+
+    @if (filled($clinic->billing_config['prescription_footer'] ?? null))
+        <div style="margin-top:12px;padding:7px 10px;background:{{ $tint }};color:{{ $ink }};text-align:center">{{ $clinic->billing_config['prescription_footer'] }}</div>
+    @endif
 </div>
 </body>
 </html>

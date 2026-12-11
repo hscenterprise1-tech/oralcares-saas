@@ -11,10 +11,13 @@ enum PaymentMethod: string
     case Gateway = 'gateway';
     case Cheque = 'cheque';
     case Insurance = 'insurance';
+    /** Paid out of the patient's own advance (`PatientAdvances`). No money changes hands, so it is never offered as a way to pay. */
+    case Advance = 'advance';
 
     public function label(): string
     {
         return match ($this) {
+            self::Advance => 'From advance',
             self::Cash => 'Cash',
             self::Card => 'Card',
             self::BankTransfer => 'Bank Transfer',

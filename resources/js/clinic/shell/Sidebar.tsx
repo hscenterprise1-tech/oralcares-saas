@@ -59,8 +59,8 @@ export function Sidebar({ clinic, links, currentUrl, onNavigate, inDrawer = fals
     <div
       className={cn('flex h-full flex-col overflow-y-auto overscroll-contain bg-white text-cx-nav-ink [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', !inDrawer && 'border-r border-[#E6EDF3]')}
     >
-      {/* The wordmark: type alone, no symbol. */}
-      <div className={cn('flex h-16 shrink-0 items-center', compact ? 'justify-center px-1' : 'px-6', inDrawer && 'pr-16')}>
+      {/* The wordmark: type alone, no symbol, level with the middle of the top bar. */}
+      <div className={cn('flex shrink-0 items-center', inDrawer ? 'h-16' : 'h-[76px] pt-3', compact ? 'justify-center px-1' : 'px-6', inDrawer && 'pr-16')}>
         <span className={cn('font-bold leading-none tracking-[-0.02em] text-[#0F766E]', compact ? 'text-[13px]' : 'text-[21px]')}>OralCares</span>
       </div>
 

@@ -18,6 +18,7 @@ use App\PatientStatus;
 use App\Services\Appointments\AppointmentBookingService;
 use App\Services\Appointments\AppointmentSettingsService;
 use App\Support\ClinicClock;
+use App\TreatmentStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -157,6 +158,41 @@ class PatientAutomation
     }
 
     /**
+     * Treatments with their own recall time (`communication_config.recall_rules`).
+     *
+     * @return array<int, int> months by `clinical_procedure_id`; 0 means no recall
+     */
+    public function recallRules(Clinic $clinic): array
+    {
+        return collect($clinic->communication_config['recall_rules'] ?? [])
+            ->filter(fn ($rule) => is_array($rule) && isset($rule['procedure_id'], $rule['months']))
+            ->mapWithKeys(fn (array $rule) => [(int) $rule['procedure_id'] => max(0, min(36, (int) $rule['months']))])
+            ->all();
+    }
+
+    /**
+     * The soonest recall any treatment of the plan asks for: its own rule, or
+     * the clinic's usual time. 0 when none of them asks for one.
+     */
+    public function recallMonthsFor(Clinic $clinic, TreatmentPlan $plan): int
+    {
+        $usual = $this->recallMonths($clinic);
+        $rules = $this->recallRules($clinic);
+        if ($rules === []) {
+            return $usual;
+        }
+
+        $done = $plan->records()->withoutGlobalScopes()
+            ->whereNotIn('status', [TreatmentStatus::Aborted->value])
+            ->pluck('clinical_procedure_id');
+        if ($done->isEmpty()) {
+            return $usual;
+        }
+
+        return (int) ($done->map(fn ($id) => $rules[(int) $id] ?? $usual)->filter()->min() ?? 0);
+    }
+
+    /**
      * Book the recall for a completed dental plan. Returns the follow-up, or
      * null when none was needed.
      */
@@ -164,7 +200,7 @@ class PatientAutomation
     {
         $clinic = Clinic::query()->find($plan->clinic_id);
         $patient = Patient::query()->withoutGlobalScopes()->where('clinic_id', $plan->clinic_id)->find($plan->patient_id);
-        if (! $clinic || ! $patient || ($months = $this->recallMonths($clinic)) === 0) {
+        if (! $clinic || ! $patient || ($months = $this->recallMonthsFor($clinic, $plan)) === 0) {
             return null;
         }
 

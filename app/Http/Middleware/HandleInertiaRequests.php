@@ -287,6 +287,8 @@ class HandleInertiaRequests extends Middleware
             'logo_url' => $clinic->logo_url,
             'slug' => $clinic->slug,
             'organization_id' => $clinic->organization_id,
+            // Where patients pay by UPI, for the QR code on payment screens.
+            'upi_id' => data_get($clinic->billing_config, 'upi_id'),
             'active_branch' => $branch ? [
                 'id' => $branch->id,
                 'name' => $branch->name,

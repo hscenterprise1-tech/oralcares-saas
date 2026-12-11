@@ -8,8 +8,14 @@ use App\Models\ClinicalEncounter;
 use App\Models\ClinicEmployee;
 use App\Models\Patient;
 use App\Models\PatientFollowUp;
+use App\Models\PatientFollowUpCall;
 use App\Models\PatientTimelineEvent;
+use App\Models\User;
 use App\Services\Communication\PatientMessaging;
+use App\Shared\Notification\DTO\NotificationActionDTO;
+use App\Shared\Notification\DTO\SendNotificationDTO;
+use App\Shared\Notification\Enums\NotificationCategory;
+use App\Shared\Notification\Enums\NotificationPriority;
 use App\Support\ClinicClock;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +29,9 @@ use InvalidArgumentException;
  */
 class FollowUps
 {
-    public function __construct(protected PatientMessaging $messages) {}
+    private const UNANSWERED_BEFORE_ALERT = 2;
+
+    public function __construct(protected PatientMessaging $messages, protected ClinicWorkAlerts $alerts) {}
 
     public function fromEncounter(ClinicalEncounter $encounter): ?PatientFollowUp
     {
@@ -122,6 +130,39 @@ class FollowUps
         });
     }
 
+    /**
+     * A call about an open follow-up and how it went. Two unanswered calls in a
+     * row raise its priority and put it in front of the front desk.
+     */
+    public function logCall(PatientFollowUp $followUp, string $outcome, ?string $note, ?User $caller): PatientFollowUpCall
+    {
+        if (! array_key_exists($outcome, PatientFollowUpCall::OUTCOMES)) {
+            throw new InvalidArgumentException('Choose how the call went.');
+        }
+
+        return DB::transaction(function () use ($followUp, $outcome, $note, $caller) {
+            $followUp = $this->lockOpen($followUp);
+            $call = PatientFollowUpCall::query()->create([
+                'clinic_id' => $followUp->clinic_id,
+                'follow_up_id' => $followUp->id,
+                'outcome' => $outcome,
+                'note' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 300) : null,
+                'called_by' => $caller?->id,
+            ]);
+
+            $lastTwo = $followUp->calls()->limit(self::UNANSWERED_BEFORE_ALERT)->pluck('outcome');
+            if ($lastTwo->count() === self::UNANSWERED_BEFORE_ALERT && $lastTwo->every(fn (string $past) => $past === PatientFollowUpCall::NO_ANSWER)) {
+                if ((int) $followUp->priority < PatientFollowUp::PRIORITIES['high']) {
+                    $followUp->update(['priority' => PatientFollowUp::PRIORITIES['high']]);
+                }
+                // A notice that fails never loses the call that was just recorded.
+                DB::afterCommit(fn () => rescue(fn () => $this->tellDeskNobodyAnswers($followUp)));
+            }
+
+            return $call;
+        });
+    }
+
     public function complete(PatientFollowUp $followUp): PatientFollowUp
     {
         return DB::transaction(function () use ($followUp) {
@@ -144,6 +185,30 @@ class FollowUps
 
             return $followUp;
         });
+    }
+
+    /** Once for each follow-up, to everyone who books at its branch. */
+    private function tellDeskNobodyAnswers(PatientFollowUp $followUp): void
+    {
+        $clinic = Clinic::query()->findOrFail($followUp->clinic_id);
+        $patient = Patient::query()->withoutGlobalScopes()->findOrFail($followUp->patient_id);
+        $name = trim($patient->first_name.' '.$patient->last_name);
+        $userIds = $followUp->branch_id ? array_keys($this->alerts->bookingManagers($clinic, [$followUp->branch_id])) : [];
+        // A clinic with no desk login: the owner hears of it.
+        if ($userIds === []) {
+            $userIds = array_filter([$clinic->primaryOwnerMembership?->user_id]);
+        }
+
+        foreach (User::query()->whereKey($userIds)->get() as $user) {
+            $this->alerts->notify($user, $clinic, "follow_up_unanswered:{$followUp->id}", new SendNotificationDTO(
+                title: "{$name} is not answering",
+                message: 'Two calls about their follow-up went unanswered. Try again later or send a WhatsApp.',
+                category: NotificationCategory::INFORMATION,
+                priority: NotificationPriority::HIGH,
+                clinicId: $clinic->id,
+                actions: [new NotificationActionDTO('Open follow-ups', route('clinic.follow-ups.index', ['mine' => 0]))],
+            ));
+        }
     }
 
     private function timeline(PatientFollowUp $followUp, string $event): void

@@ -11,6 +11,7 @@ use App\Events\RefundInitiated;
 use App\Models\Branch;
 use App\Models\Clinic;
 use App\Models\ClinicEmployee;
+use App\Models\Patient;
 use App\Models\PatientBilling;
 use App\Models\PatientBillingAdjustment;
 use App\Models\PatientBillingPayment;
@@ -18,6 +19,7 @@ use App\Models\PatientBillingRefund;
 use App\Models\PatientTimelineEvent;
 use App\Models\User;
 use App\PaymentMethod;
+use App\Services\Billing\PatientAdvances;
 use App\Services\Numbering\ClinicDocumentNumbers;
 use App\Services\Security\SecurityAudit;
 use DomainException;
@@ -47,7 +49,8 @@ class PaymentService
     {
         $accepted = (array) (($clinic->billing_config ?? [])['payment_methods'] ?? []);
 
-        return array_values(array_filter(PaymentMethod::cases(), fn (PaymentMethod $method) => ($accepted === [] || in_array($method->value, $accepted, true))
+        return array_values(array_filter(PaymentMethod::cases(), fn (PaymentMethod $method) => $method !== PaymentMethod::Advance
+            && ($accepted === [] || in_array($method->value, $accepted, true))
             && ! ($atDesk && in_array($method, [PaymentMethod::Gateway, PaymentMethod::Insurance], true))));
     }
 
@@ -85,20 +88,28 @@ class PaymentService
         ?string $reference = null,
         ?ClinicEmployee $recorder = null,
         ?string $notes = null,
+        bool $fromClaim = false,
     ): PatientBillingPayment {
         $paise = (int) round($amount * 100);
         if ($paise <= 0) {
             throw new InvalidArgumentException('A payment must be more than zero.');
         }
 
-        return DB::transaction(function () use ($billing, $method, $paise, $reference, $recorder, $notes) {
+        return DB::transaction(function () use ($billing, $method, $paise, $reference, $recorder, $notes, $fromClaim) {
             [$bill, $clinic, $branch] = $this->lock($billing);
 
             if ($bill->isCancelled()) {
                 throw new DomainException('This bill is cancelled.');
             }
 
-            if (! in_array($method, $this->acceptedMethods($clinic), true)) {
+            if ($method === PaymentMethod::Advance) {
+                // The patient row is locked so two bills cannot spend the same advance at once.
+                Patient::query()->withoutGlobalScopes()->whereKey($bill->patient_id)->lockForUpdate()->firstOrFail();
+                if ($paise > app(PatientAdvances::class)->balancePaise($bill->clinic_id, $bill->patient_id)) {
+                    throw new DomainException('That is more than the advance left.');
+                }
+            } elseif (! ($fromClaim && $method === PaymentMethod::Insurance) && ! in_array($method, $this->acceptedMethods($clinic), true)) {
+                // An insurer's own payment on a claim is taken whatever the desk accepts.
                 throw new DomainException("{$method->label()} is not a payment method this clinic accepts.");
             }
 

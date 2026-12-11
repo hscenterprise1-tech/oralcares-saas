@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Field, Input, Select } from '@/clinic/ui/controls';
 import { Notice } from '@/clinic/ui/Notice';
-import { validPhone } from '@/pages/Clinic/Reception/intake/PatientFields';
+import { REFERRAL_SOURCES, validPhone } from '@/pages/Clinic/Reception/intake/PatientFields';
 import { BTN, BTN_PRIMARY, FOCUS, IconTile, Pill, day } from './components/patient360/v2/ui';
 
 export interface EditablePatient {
@@ -32,6 +32,7 @@ export interface EditablePatient {
   preferred_channel: string;
   emergency_contact_name: string;
   emergency_contact_phone: string;
+  referral_source: string;
   current_practitioner_name: string | null;
   registered_on: string | null;
   documents?: { id: number; file_name: string; document_type: string; size_bytes: number | null; created_at: string | null; download_url: string }[];
@@ -131,6 +132,7 @@ function EditForm({ patient, fieldConfig = {}, channels = [], links }: EditProps
       country: patient.country ?? '',
       emergency_contact_name: patient.emergency_contact_name ?? '',
       emergency_contact_phone: patient.emergency_contact_phone ?? '',
+      referral_source: patient.referral_source ?? '',
     }),
     [patient],
   );
@@ -231,6 +233,7 @@ function EditForm({ patient, fieldConfig = {}, channels = [], links }: EditProps
     optional('country', 'address_country');
     optional('emergency_contact_name', 'emergency_contact');
     optional('emergency_contact_phone', 'emergency_contact');
+    optional('referral_source');
     if (shown('date_of_birth')) {
       data.date_of_birth = form.age_known ? form.date_of_birth || null : null;
       if (!form.age_known) {
@@ -305,17 +308,18 @@ function EditForm({ patient, fieldConfig = {}, channels = [], links }: EditProps
 
   return (
     <form noValidate onSubmit={submit} className="mx-auto w-full max-w-[1320px] space-y-4 pb-24 lg:pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="relative isolate flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-[24px] bg-[linear-gradient(115deg,#0F766E_0%,#0B84A5_55%,#3B82F6_100%)] px-4 py-4 text-white shadow-[0_22px_40px_-26px_#0891B2] sm:px-5">
+        <span aria-hidden="true" className="absolute -right-10 -top-24 -z-10 h-56 w-56 rounded-full bg-white/10" />
         <div className="flex min-w-0 items-center gap-3">
-          <Link href={profileUrl} aria-label="Back to patient" className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-cx-text-2 shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:text-cx-nav-ink', FOCUS)}>
+          <Link href={profileUrl} aria-label="Back to patient" className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/20 text-white ring-1 ring-inset ring-white/25 hover:bg-white/30', FOCUS)}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate text-[20px] font-semibold leading-7 tracking-[-0.02em] text-[#1D2E4A]" title={fullName}>
+            <h1 className="truncate text-[22px] font-bold leading-7 tracking-[-0.02em]" title={fullName}>
               Edit {fullName}
             </h1>
-            <p className="flex flex-wrap items-center gap-1.5">
-              {patient.uhid && <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[12px] font-semibold text-cx-blue-ink">{patient.uhid}</span>}
+            <p className="mt-1 flex flex-wrap items-center gap-1.5">
+              {patient.uhid && <span className="rounded-full bg-white/20 px-2.5 py-0.5 font-mono text-[12px] font-semibold">{patient.uhid}</span>}
               {patient.registered_on && (
                 <Pill tone="slate" className="bg-white">
                   <CalendarDays className="h-3 w-3" aria-hidden="true" /> Registered {day(patient.registered_on)}
@@ -326,11 +330,11 @@ function EditForm({ patient, fieldConfig = {}, channels = [], links }: EditProps
                   <Stethoscope className="h-3 w-3" aria-hidden="true" /> {patient.current_practitioner_name}
                 </Pill>
               )}
-              <span className="text-[12px] text-cx-text-3">{dirty ? '· Unsaved changes' : ''}</span>
+              <span className="text-[12px] font-medium text-white/90">{dirty ? '· Unsaved changes' : ''}</span>
             </p>
           </div>
         </div>
-        <div className="hidden items-center gap-2 lg:flex">{actions}</div>
+        <div className="hidden items-center gap-2 rounded-[26px] bg-white p-1.5 shadow-[0_14px_24px_-16px_rgba(2,44,62,0.7)] lg:flex">{actions}</div>
       </div>
 
       {problem && (
@@ -379,6 +383,11 @@ function EditForm({ patient, fieldConfig = {}, channels = [], links }: EditProps
           {channels.length > 0 && (
             <Field label="Preferred channel" htmlFor="preferred_channel">
               <Select id="preferred_channel" value={form.preferred_channel} placeholder="No preference" onChange={(e) => set('preferred_channel', e.target.value)} options={channels.map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }))} />
+            </Field>
+          )}
+          {shown('referral_source') && (
+            <Field label="Heard about us from" htmlFor="referral_source" required={required('referral_source')} error={err('referral_source')}>
+              <Select id="referral_source" value={form.referral_source} placeholder="Not asked" onChange={(e) => set('referral_source', e.target.value)} options={REFERRAL_SOURCES} />
             </Field>
           )}
         </Group>

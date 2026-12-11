@@ -97,7 +97,7 @@ it('gives the owner every destination that exists, and none that does not', func
                 ->where('clinic.roles', ['Owner']);
 
             // Main, then Additional; New Case / Repeat Case are Dashboard quick actions; administration lives in the account menu.
-            expect(portalNavKeys($page))->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'reports', 'visits', 'follow_ups', 'notifications', 'support', 'approvals', 'staff', 'roles', 'leave', 'payroll', 'branches', 'services', 'settings']);
+            expect(portalNavKeys($page))->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'reports', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'approvals', 'staff', 'roles', 'attendance', 'leave', 'tasks', 'payroll', 'documents', 'branches','services', 'settings', 'activity', 'subscription']);
         });
 });
 
@@ -119,7 +119,7 @@ it('shows a receptionist only what the receptionist role grants at this branch',
             // Reception's one dashboard is the Front Desk.
             $page->component('ClinicPortal/FrontDesk/Index', true)->where('clinic.roles', ['Receptionist'])->where('clinic.is_owner', false);
 
-            expect(portalNavKeys($page))->toBe(['dashboard', 'appointments', 'patients', 'billing', 'visits', 'follow_ups', 'notifications', 'support', 'leave'])
+            expect(portalNavKeys($page))->toBe(['dashboard', 'appointments', 'patients', 'billing', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents'])
                 ->and($page->toArray()['props']['clinic']['permissions'])->not->toContain('staff.manage');
         });
 });
@@ -129,7 +129,7 @@ it('shows a member with no role only the minimal home', function () {
     portalAs(portalMember())->get('/clinic/dashboard')->assertRedirect(route('clinic.notifications.index'));
     portalAs(portalMember())->get('/clinic/notifications')
         ->assertOk()
-        ->assertInertia(fn (AssertableInertia $page) => expect(portalNavKeys($page))->toBe(['notifications', 'support'])
+        ->assertInertia(fn (AssertableInertia $page) => expect(portalNavKeys($page))->toBe(['notifications', 'support', 'tasks', 'documents'])
             ->and($page->toArray()['props']['clinic']['permissions'])->toBe([]));
 });
 

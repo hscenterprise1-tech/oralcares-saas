@@ -5,16 +5,21 @@ import { refreshLiveProps, useLiveProps } from '@/clinic/live';
 import { BranchSwitcher } from '@/clinic/shell/BranchSwitcher';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { PermissionState } from '@/clinic/ui/states';
+import { formatMoney } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
 import { HospitalHero, MoneyCards, MonthStrip, TodayCounts } from './hospital';
 import { ExpenseSplit, PatientHealth, PaymentSplit } from './insights';
 import { Canvas, ClosureRows, FailedWidget, HUE_OF, MineRow, StockList, TrendBars, Widget, type NeedItem } from './ios';
+import { FreeToday, MonthTarget } from './month';
+import { NumbersCard, type Numbers } from './numbers';
 import { ActionList, CallList, DuesList, ScheduleList, TeamWork } from './owner';
 import { decisionItems } from './sections';
+import { SetupChecklist } from './setup';
 import type { CallbacksSection, ClosuresSection, DecisionsSection, DoctorsSection, DuesSection, Failed, MineSection, MoneySection, PeopleSection, PracticeSection, ScheduleSection, Sections, SetupSection, SpendingSection, StockSection } from './types';
 
 interface Props {
   sections: Sections;
+  numbers?: Numbers | null;
   scope: {
     branch: { id: number; name: string } | null;
     all_branches: boolean;
@@ -59,7 +64,7 @@ const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
  * sign-in trail) are not shown here. The server sends only what this member may see (`OwnerCommandCenter`); the page
  * decides no access, and re-reads `sections` every 30 seconds while visible.
  */
-export default function CommandCenter({ sections, scope }: Props) {
+export default function CommandCenter({ sections, numbers, scope }: Props) {
   const { auth, clinic, portalLinks } = useClinicShared();
   useLiveProps(['sections'], { pollMs: LIVE_EVERY_MS });
   const [picked, setPicked] = useState<TabKey>('patients');
@@ -95,8 +100,14 @@ export default function CommandCenter({ sections, scope }: Props) {
   }, [decisions, callbacks, stock]);
 
   // One list of what to do: patients not getting messages first, then what waits on a decision, then the rest of setup.
-  const setupItems = setup?.items ?? [];
+  // A new clinic sees its setup as numbered steps, so the same things are not listed again below.
+  const steps = setup?.steps;
+  const setupItems = steps ? [] : (setup?.items ?? []);
+  const drop = money?.drop;
   const attention = [
+    ...(money && drop
+      ? [{ id: 'collection_drop', title: 'Money received has dropped', detail: `${formatMoney(drop.recent, money.currency)} in the last 7 days, ${formatMoney(drop.before, money.currency)} the week before`, href: money.summary_href }]
+      : []),
     ...setupItems.filter((item) => item.id === 'whatsapp'),
     ...needs.map((item) => ({ id: item.id, title: item.primary, detail: item.secondary ?? undefined, count: item.count, href: item.href ?? null })),
     ...setupItems.filter((item) => item.id !== 'whatsapp'),
@@ -120,7 +131,7 @@ export default function CommandCenter({ sections, scope }: Props) {
           <HospitalHero
             name={auth.user?.name ?? null}
             clinicName={clinic ? clinicDisplayName(clinic) : null}
-            waiting={decisions || setup ? attention.length : null}
+            waiting={decisions || setup || drop ? attention.length : null}
           />
 
           {scope.needs_branch && clinic && portalLinks && (
@@ -134,6 +145,8 @@ export default function CommandCenter({ sections, scope }: Props) {
             <PermissionState title="Nothing here for your role yet" description="The Command Center shows what your access allows. Ask the clinic owner if you need more." />
           ) : (
             <>
+              {steps && <SetupChecklist steps={steps} />}
+
               {schedule && <TodayCounts schedule={schedule} />}
 
               {mine && (
@@ -144,8 +157,9 @@ export default function CommandCenter({ sections, scope }: Props) {
               {failed('mine', 'Your own patients')}
 
               {money && <MoneyCards money={money} spending={spending} owing={dues?.patients ?? null} />}
+              {money && <MonthTarget money={money} />}
 
-              {(decisions || setup) && (
+              {(decisions || setup || drop) && !(steps && attention.length === 0) && (
                 // The greeting's "needs your attention" link lands here.
                 <div id="attention-title">
                   <Widget id="attention" title="Needs your attention" icon={BellRing} hue="red" order={2}>
@@ -159,6 +173,8 @@ export default function CommandCenter({ sections, scope }: Props) {
               )}
               {failed('decisions', 'Needs your attention')}
               {failed('setup', 'Setup')}
+
+              {numbers && <NumbersCard numbers={numbers} />}
 
               {tabs.length > 1 && (
                 <div role="group" aria-label="More about the clinic" className="flex gap-1.5 rounded-[22px] bg-white p-1.5 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-22px_rgba(15,60,90,0.45)]">
@@ -182,6 +198,7 @@ export default function CommandCenter({ sections, scope }: Props) {
 
               {open === 'patients' && (
                 <>
+                  {schedule && <FreeToday schedule={schedule} />}
                   <Row
                     cards={[
                       {

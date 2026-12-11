@@ -8,6 +8,7 @@ import { NOTIFICATIONS_CHANGED } from '../notifications';
 import { ERROR_COPY, errorKind, requestJson } from '../http';
 import type { PortalLinks } from '../types';
 import { Spinner } from '../ui/Spinner';
+import { BAR_BUTTON } from './bar';
 
 interface ClinicNotification {
   id: string;
@@ -105,13 +106,10 @@ export function NotificationsMenu({ links }: { links: PortalLinks }) {
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger
-        aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-        className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white text-cx-nav-muted shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-inset ring-[#E2E4F6] motion-safe:transition-[color,box-shadow] motion-safe:duration-150 hover:text-cx-nav-blue hover:shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_18px_-12px_rgba(23,59,96,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-nav-blue data-[state=open]:text-cx-nav-blue data-[state=open]:ring-cx-nav-blue/40"
-      >
-        <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+      <Popover.Trigger aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className={BAR_BUTTON}>
+        <Bell className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         {unread ? (
-          <span className="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-cx-rose-ink px-1 text-[10.5px] font-bold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-[#F43F5E] px-1 text-[10.5px] font-bold text-white ring-2 ring-[#0E5F68]">
             {unread > 9 ? '9+' : unread}
           </span>
         ) : null}

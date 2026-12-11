@@ -1,3 +1,5 @@
+import { QRCodeSVG } from 'qrcode.react';
+import { clinicDisplayName, useClinic } from '../context';
 import { ChoiceChips } from '../ui/ChoiceChips';
 import { Field, Input } from '../ui/controls';
 import { formatMoney } from '../ui/visuals';
@@ -35,6 +37,42 @@ export function paymentProblem(value: PaymentValue, due: number | null, currency
   }
 
   return null;
+}
+
+/** The address every UPI app understands: who is paid and how much. */
+export function upiLink(upiId: string, payee: string, amount: number): string {
+  return `upi://pay?pa=${encodeURIComponent(upiId).replace('%40', '@')}&pn=${encodeURIComponent(payee)}&am=${amount.toFixed(2)}&cu=INR`;
+}
+
+/**
+ * The clinic's own UPI QR with the amount filled in. It takes no money and
+ * hears nothing back: the desk records the payment once it arrives.
+ */
+function UpiQr({ amount, label }: { amount: number; label: string }) {
+  const clinic = useClinic();
+
+  if (!clinic?.upi_id) {
+    return <p className="text-[12px] text-clinic-secondary">To show a QR code here, add the clinic’s UPI ID in Settings, under Billing and tax.</p>;
+  }
+
+  const payee = clinicDisplayName(clinic);
+  const share = `${payee}: please pay ${label} by UPI to ${clinic.upi_id}`;
+
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#D6E7EC] bg-[#F4FBFB] p-3">
+      <div className="rounded-xl bg-white p-2 shadow-sm">
+        <QRCodeSVG value={upiLink(clinic.upi_id, payee, amount)} size={128} title={`UPI QR code for ${label}`} />
+      </div>
+      <div className="min-w-0 flex-1 text-[12.5px] text-clinic-secondary">
+        <p className="text-[14px] font-bold text-clinic-ink">Scan to pay {label}</p>
+        <p className="break-all">Any UPI app · {clinic.upi_id}</p>
+        <p className="mt-1">Record the payment after it shows on your phone.</p>
+        <a href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block font-semibold text-[#0F766E] underline">
+          Send these details on WhatsApp
+        </a>
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -91,6 +129,7 @@ export function PaymentForm({
           </Field>
         )}
       </div>
+      {value.method === 'upi' && amount > 0 && <UpiQr amount={amount} label={money(amount)} />}
       {due !== null && amount > 0 && amount < due && <p className="text-[12px] text-clinic-secondary">{money(due - amount)} will stay outstanding on the bill.</p>}
       {error && (
         <p id={`${idPrefix}-error`} role="alert" className="text-[12px] font-medium text-clinic-danger">

@@ -46,7 +46,7 @@ import {
   type VisitForm,
 } from './types';
 import { emptyVisit, visitPayload, type VisitErrors } from './VisitFields';
-import { requestKey, useDuplicateSuggestions } from './PatientFields';
+import { REFERRAL_SOURCES, requestKey, useDuplicateSuggestions } from './PatientFields';
 
 export type IntakeMode = 'new' | 'repeat';
 export type PatientIdentity = { id: number; uhid: string | null; name: string };
@@ -70,6 +70,7 @@ interface PatientFormData {
   address: string;
   conditions: Array<{ key?: string; label: string }>;
   notes: string;
+  referral_source: string;
 }
 
 const AVATAR_PASTEL_COLORS = [
@@ -99,6 +100,7 @@ const EMPTY_PATIENT_FORM: PatientFormData = {
   address: '',
   conditions: [],
   notes: '',
+  referral_source: '',
 };
 
 export function ReceptionIntakeDialog({
@@ -148,6 +150,7 @@ export function ReceptionIntakeDialog({
       blood_group: '',
       emergency_contact_name: '',
       emergency_contact_phone: '',
+      referral_source: '',
       country: '',
       alert_keys: [],
       surgical_history: [],
@@ -682,6 +685,7 @@ export function ReceptionIntakeDialog({
           state: formData.state.trim() || null,
           address: formData.address.trim() || null,
           medical_conditions: formData.conditions,
+          referral_source: formData.referral_source || null,
           notes: notesToSend,
           check_in: true,
           doctor_id: Number(visit.doctor_id),
@@ -1542,21 +1546,50 @@ export function ReceptionIntakeDialog({
                       </div>
                     </div>
 
-                    {/* Row 4: Email Address (Optional) */}
-                    <div>
-                      <label className="block text-[12px] font-semibold text-slate-700 mb-1.5 leading-none">
-                        Email Address <span className="text-slate-400 font-normal">(Optional)</span>
-                      </label>
-                      <input
-                        type="email"
-                        disabled={submitting}
-                        placeholder="patient@example.com"
-                        value={formData.email}
-                        onChange={(e) =>
-                          setFormData((prev) => ({ ...prev, email: e.target.value }))
-                        }
-                        className="h-[50px] w-full rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-[#07364F] hover:border-[#B9C6D8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B7A75]/20"
-                      />
+                    {/* Row 4: Email Address (Optional) and how they heard about the clinic */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="intake-email" className="block text-[12px] font-semibold text-slate-700 mb-1.5 leading-none">
+                          Email Address <span className="text-slate-400 font-normal">(Optional)</span>
+                        </label>
+                        <input
+                          id="intake-email"
+                          type="email"
+                          disabled={submitting}
+                          placeholder="patient@example.com"
+                          value={formData.email}
+                          onChange={(e) =>
+                            setFormData((prev) => ({ ...prev, email: e.target.value }))
+                          }
+                          className="h-[50px] w-full rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-[#07364F] hover:border-[#B9C6D8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B7A75]/20"
+                        />
+                      </div>
+                      {config?.fields?.referral_source?.state !== 'hidden' && (
+                        <div>
+                          <label htmlFor="intake-referral" className="block text-[12px] font-semibold text-slate-700 mb-1.5 leading-none">
+                            How did they hear about us?
+                          </label>
+                          <select
+                            id="intake-referral"
+                            disabled={submitting}
+                            value={formData.referral_source}
+                            onChange={(e) =>
+                              setFormData((prev) => ({ ...prev, referral_source: e.target.value }))
+                            }
+                            className="h-[50px] w-full rounded-xl border border-[#E2E4F6] bg-white px-3.5 text-[13.5px] text-[#07364F] hover:border-[#B9C6D8] focus:outline-none focus:ring-2 focus:ring-[#0B7A75]/20"
+                          >
+                            <option value="">Not asked</option>
+                            {REFERRAL_SOURCES.map((source) => (
+                              <option key={source.value} value={source.value}>
+                                {source.label}
+                              </option>
+                            ))}
+                          </select>
+                          {patientErrors.referral_source && (
+                            <p className="mt-1 text-[11px] font-medium text-rose-600">{patientErrors.referral_source}</p>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* Duplicate Patient Alert Banner */}

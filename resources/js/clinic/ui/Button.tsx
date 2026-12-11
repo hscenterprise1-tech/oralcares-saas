@@ -8,11 +8,11 @@ type Tone = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
 const TONE: Record<Tone, string> = {
-  // The approved intake's primary (New Case / Repeat Case): one blue across the portal, never black or navy.
-  primary: 'bg-[#0B7A75] text-white shadow-[0_10px_22px_-10px_rgba(23,105,170,0.7)] hover:bg-[#085F5B]',
+  // The portal's teal-to-cyan, as the sidebar's current page and the tabs: never black or navy.
+  primary: 'bg-gradient-to-r from-[#0F766E] to-[#0E7C93] text-white shadow-[0_12px_20px_-12px_#0891B2] hover:from-[#0B5F59] hover:to-[#0B6578]',
   secondary:
-    'border border-[#E4E5F3] bg-white text-[#07364F] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_10px_24px_-16px_rgba(16,24,40,0.28)] hover:border-[#0B7A75]/40 hover:bg-[#F5F8FC]',
-  ghost: 'text-[#475569] hover:bg-[#EEF3F8] hover:text-[#07364F]',
+    'border border-[#D6E7EC] bg-white text-[#0F4C5C] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_10px_22px_-18px_rgba(15,60,90,0.45)] hover:border-[#0891B2]/50 hover:bg-[#F0F9FA]',
+  ghost: 'text-[#475569] hover:bg-[#EAF4F6] hover:text-[#0F4C5C]',
   danger: 'bg-[#B42318] text-white hover:bg-[#9A1E14]',
 };
 
@@ -70,7 +70,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...rest}
     >
       {loading ? <Spinner className="h-4 w-4" /> : Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : null}
-      <span>{loading ? loadingLabel : children}</span>
+      {/* A row of its own, so an icon passed with the words sits beside them rather than above. */}
+      <span className="inline-flex items-center gap-1.5">{loading ? loadingLabel : children}</span>
     </button>
   );
 });
@@ -93,7 +94,7 @@ export function ButtonLink({
   return (
     <Link href={href} className={buttonClasses(tone, size, className)}>
       {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
-      <span>{children}</span>
+      <span className="inline-flex items-center gap-1.5">{children}</span>
     </Link>
   );
 }

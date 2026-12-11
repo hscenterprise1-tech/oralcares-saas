@@ -38,13 +38,13 @@ class PatientMergeService
 {
     /** Tables whose rows simply move to the survivor. All carry `clinic_id`. */
     public const MOVED = [
-        'appointment_series', 'appointments', 'attached_documents', 'clinical_diagnoses', 'clinical_encounters',
-        'clinic_whatsapp_messages', 'clinical_notes', 'clinical_orders', 'consent_records', 'diagnostic_results', 'endodontic_records',
+        'appointment_series', 'appointment_waitlist_entries', 'appointments', 'attached_documents', 'clinical_diagnoses', 'clinical_encounters',
+        'clinic_whatsapp_messages', 'clinical_notes', 'clinical_orders', 'clinic_tasks', 'consent_records', 'diagnostic_results', 'endodontic_records',
         'implant_records', 'lab_orders', 'orthodontic_cases', 'patient_alerts', 'patient_billings',
         'patient_doctor_assignments', 'patient_follow_ups', 'patient_procedures', 'patient_session_packages',
         'patient_timeline_events', 'patient_tooth_status_histories', 'patient_treatments', 'patient_visits',
         'periodontal_exams', 'physio_assessments', 'physio_care_plans', 'physio_sessions', 'prescriptions',
-        'treatment_plans', 'treatment_records', 'xray_records', 'invoices', 'patient_cases',
+        'treatment_plans', 'treatment_records', 'xray_records', 'invoices', 'patient_cases', 'patient_advances', 'patient_insurance_claims',
     ];
 
     /**
@@ -54,7 +54,7 @@ class PatientMergeService
     public const MOVED_BY_PATIENT = ['billing_references', 'queue_entries'];
 
     /** One-per-patient tables reconciled row by row (see the methods below). */
-    public const RECONCILED = ['patient_medical_histories', 'patient_profiles', 'case_numbers', 'case_number_history', 'patient_dental_charts', 'patient_specialties', 'patient_branch_activity', 'patient_clinical_entries'];
+    public const RECONCILED = ['patient_medical_histories', 'patient_profiles', 'case_numbers', 'case_number_history', 'patient_dental_charts', 'patient_specialties', 'patient_branch_activity', 'patient_clinical_entries', 'patient_family_links'];
 
     /** Rows about the duplicate record itself: they stay with it. */
     public const STAYS = ['deletion_requests', 'patient_data_conflicts', 'patient_merges', 'patient_clinical_access_audits'];
@@ -123,6 +123,7 @@ class PatientMergeService
             $this->moveChart($clinicId, $source, $survivor, $moved, $conflicts);
             $this->copyEnrolments($clinicId, $source, $survivor, $moved);
             $this->moveClinicalEntries($clinicId, $source, $survivor, $moved, $conflicts);
+            $this->moveFamily($clinicId, $source, $survivor, $moved);
 
             $source->forceFill(['status' => PatientStatus::Merged])->save();
 
@@ -259,6 +260,33 @@ class PatientMergeService
             }
             DB::table('patient_dental_charts')->where('id', $tooth->id)->update(['patient_id' => $survivor->id]);
             $moved['patient_dental_charts'][] = (int) $tooth->id;
+        }
+    }
+
+    /**
+     * The duplicate's family becomes the survivor's. A link that would join
+     * the survivor to themselves, or repeat one they already have, is removed.
+     *
+     * @param  array<string, list<int>>  $moved
+     */
+    private function moveFamily(int $clinicId, Patient $source, Patient $survivor, array &$moved): void
+    {
+        $links = DB::table('patient_family_links')->where('clinic_id', $clinicId)
+            ->where(fn ($q) => $q->where('patient_id', $source->id)->orWhere('relative_patient_id', $source->id))->get();
+
+        foreach ($links as $link) {
+            $patientId = (int) $link->patient_id === $source->id ? $survivor->id : (int) $link->patient_id;
+            $relativeId = (int) $link->relative_patient_id === $source->id ? $survivor->id : (int) $link->relative_patient_id;
+            $repeated = DB::table('patient_family_links')->where('clinic_id', $clinicId)->where('id', '!=', $link->id)
+                ->whereIn('patient_id', [$patientId, $relativeId])->whereIn('relative_patient_id', [$patientId, $relativeId])->exists();
+
+            if ($patientId === $relativeId || $repeated) {
+                DB::table('patient_family_links')->where('id', $link->id)->delete();
+
+                continue;
+            }
+            DB::table('patient_family_links')->where('id', $link->id)->update(['patient_id' => $patientId, 'relative_patient_id' => $relativeId, 'updated_at' => now()]);
+            $moved['patient_family_links'][] = (int) $link->id;
         }
     }
 

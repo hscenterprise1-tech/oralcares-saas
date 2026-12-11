@@ -167,18 +167,17 @@ function CheckoutPage({ encounter, patient, lines, package_covered: packageCover
 
   return (
     <div className="mx-auto w-full max-w-[1280px] space-y-5">
-      <header className={cn('relative isolate overflow-hidden rounded-2xl border border-white/80 px-6 py-5 shadow-cx-card sm:px-8', rise(0).className)}>
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(118deg,#E2F6F5_0%,#E8F0FF_50%,#EFE9FE_100%)]" aria-hidden="true" />
-        <span className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#2CC6B4] via-[#4F7FEA] to-[#8B6CF0]" aria-hidden="true" />
+      <header className={cn('relative isolate overflow-hidden rounded-[26px] bg-[linear-gradient(115deg,#0F766E_0%,#0B84A5_55%,#3B82F6_100%)] px-5 py-5 text-white shadow-[0_22px_40px_-26px_#0891B2] sm:px-7', rise(0).className)}>
+        <span aria-hidden="true" className="absolute -right-10 -top-24 -z-10 h-56 w-56 rounded-full bg-white/10" />
         {links.index && (
-          <Link href={links.index} className={cn('mb-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-cx-primary hover:text-cx-primary-strong', FOCUS)}>
+          <Link href={links.index} className={cn('mb-2 inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-1 text-[12.5px] font-semibold hover:bg-white/30', FOCUS)}>
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Billing
           </Link>
         )}
-        <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-cx-nav-ink [overflow-wrap:anywhere]">Checkout · {patient.name}</h1>
-        <p className="mt-1 text-[13.5px] text-cx-text-2">
+        <h1 className="text-[24px] font-bold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[26px]">Checkout · {patient.name}</h1>
+        <p className="mt-1 text-[13.5px] text-white/90">
           {[patient.uhid, encounter.number ? `Consultation ${encounter.number}` : null, encounter.doctor].filter(Boolean).join(' · ')}{' '}
-          <Link href={patient.url} className={cn('font-medium text-cx-primary hover:text-cx-primary-strong', FOCUS)}>
+          <Link href={patient.url} className={cn('ml-1 font-semibold text-white underline underline-offset-4', FOCUS)}>
             Patient record
           </Link>
         </p>

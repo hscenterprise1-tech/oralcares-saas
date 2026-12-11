@@ -89,7 +89,7 @@ export function ClinicPortalShell({
         Skip to content
       </a>
       <IntakeProvider clinic={clinic}>
-      <div className="flex min-h-screen bg-[#F4F8FB] bg-[radial-gradient(60rem_30rem_at_100%_0%,#E0F7F6,transparent),radial-gradient(50rem_30rem_at_0%_40%,#EAF1FF,transparent)] bg-fixed text-cx-text">
+      <div className="clinic-portal flex min-h-screen bg-[#F4F8FB] bg-[radial-gradient(60rem_30rem_at_100%_0%,#E0F7F6,transparent),radial-gradient(50rem_30rem_at_0%_40%,#EAF1FF,transparent)] bg-fixed text-cx-text">
         {/* A rail of icons on a tablet, the full panel from a laptop up; a phone has the dock at its foot. */}
         <aside className="sticky top-0 hidden h-screen w-[88px] shrink-0 md:block lg:hidden">
           <Sidebar clinic={clinic} links={portalLinks} currentUrl={url} compact />

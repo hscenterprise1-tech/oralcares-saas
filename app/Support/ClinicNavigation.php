@@ -105,6 +105,30 @@ class ClinicNavigation
             'keywords' => ['recall', 'reminders', 'due'],
         ],
         [
+            // Every case with a dental lab: to send, at the lab, arrived, done (`LabController`).
+            'key' => 'lab', 'label' => 'Lab work', 'icon' => 'lab', 'section' => 'group', 'order' => 75, 'group' => 'patients',
+            'route' => 'clinic.lab.index', 'requires' => ['permissions' => ['clinical.view', 'queue.manage'], 'extensions' => ['odontogram'], 'module' => 'patients'],
+            'keywords' => ['crown', 'bridge', 'denture', 'aligner', 'dental lab', 'x-ray', 'tests'],
+        ],
+        [
+            // Every dental treatment plan, by where it stands (`TreatmentPlanListController`).
+            'key' => 'treatment_plans', 'label' => 'Treatment plans', 'icon' => 'notes', 'section' => 'group', 'order' => 76, 'group' => 'patients',
+            'route' => 'clinic.treatment-plans.index', 'requires' => ['permissions' => ['clinical.view', 'billing.view'], 'extensions' => ['odontogram'], 'module' => 'patients'],
+            'keywords' => ['plan', 'estimate', 'accepted', 'pending treatment'],
+        ],
+        [
+            // Every X-ray and tooth photo (plan capability `xray`).
+            'key' => 'imaging', 'label' => 'X-rays', 'icon' => 'lab', 'section' => 'group', 'order' => 77, 'group' => 'patients',
+            'route' => 'clinic.imaging.index', 'requires' => ['permissions' => ['clinical.view'], 'capabilities' => ['xray'], 'module' => 'patients'],
+            'keywords' => ['xray', 'x-ray', 'opg', 'imaging', 'photo', 'radiograph'],
+        ],
+        [
+            // Every message to a patient: sent, waiting, not sent (`MessageCentreController`).
+            'key' => 'messages', 'label' => 'Messages', 'icon' => 'notifications', 'section' => 'group', 'order' => 78, 'group' => 'patients',
+            'route' => 'clinic.messages.index', 'requires' => ['permissions' => ['patient.view'], 'workspace' => ['command_center', 'front_desk'], 'module' => 'patients'],
+            'keywords' => ['whatsapp', 'sms', 'reminder', 'failed', 'sent'],
+        ],
+        [
             // Every member's own notifications at this clinic; the top bar's bell reads the same feed.
             'key' => 'notifications', 'label' => 'Notifications', 'icon' => 'notifications', 'section' => 'util', 'order' => 80,
             'route' => 'clinic.notifications.index',
@@ -128,6 +152,18 @@ class ClinicNavigation
             'keywords' => ['team', 'employees', 'doctors', 'invitations', 'shifts'],
         ],
         [
+            // Check-in and check-out for everyone; the team's days and duty hours for whoever manages them.
+            'key' => 'attendance', 'label' => 'Attendance', 'icon' => 'leave', 'section' => 'admin', 'order' => 114, 'group' => 'team',
+            'route' => 'clinic.attendance.index', 'requires' => ['permissions' => ['leave.request', 'leave.approve', 'staff.manage']],
+            'keywords' => ['present', 'absent', 'check in', 'check out', 'duty', 'roster', 'shift', 'late'],
+        ],
+        [
+            // Work given to staff. Every member has their own list.
+            'key' => 'tasks', 'label' => 'Tasks', 'icon' => 'notes', 'section' => 'admin', 'order' => 116, 'group' => 'team',
+            'route' => 'clinic.tasks.index',
+            'keywords' => ['to do', 'todo', 'assign', 'pending work'],
+        ],
+        [
             // Time off: staff ask for their own, whoever approves decides.
             'key' => 'leave', 'label' => 'Leave', 'icon' => 'leave', 'section' => 'admin', 'order' => 115, 'group' => 'team',
             'route' => 'clinic.leave.index', 'requires' => ['permissions' => ['leave.request', 'leave.approve']],
@@ -144,6 +180,24 @@ class ClinicNavigation
             'key' => 'roles', 'label' => 'Roles & permissions', 'icon' => 'shield', 'section' => 'admin', 'order' => 112, 'group' => 'team', 'tab' => 'Roles',
             'route' => 'admin.roles.index', 'requires' => ['permissions' => ['specialty.configure']],
             'keywords' => ['permissions', 'access', 'role', 'who can', 'rights'],
+        ],
+        [
+            // The clinic's own papers; staff see the ones shared with them.
+            'key' => 'documents', 'label' => 'Documents', 'icon' => 'notes', 'section' => 'admin', 'order' => 119, 'group' => 'team',
+            'route' => 'clinic.documents.index',
+            'keywords' => ['files', 'licence', 'registration', 'agreement', 'certificate', 'forms'],
+        ],
+        [
+            // Who did what and when. Only the primary owner (the page checks).
+            'key' => 'activity', 'label' => 'Activity log', 'icon' => 'notes', 'section' => 'admin', 'order' => 135,
+            'route' => 'clinic.activity.index', 'requires' => ['permissions' => ['specialty.configure']],
+            'keywords' => ['audit', 'history', 'who changed', 'log'],
+        ],
+        [
+            // The clinic's plan with OralCares: logins, branches, renewal. Only the primary owner.
+            'key' => 'subscription', 'label' => 'My plan', 'icon' => 'wallet', 'section' => 'admin', 'order' => 136,
+            'route' => 'clinic.subscription.index', 'requires' => ['permissions' => ['specialty.configure']],
+            'keywords' => ['subscription', 'renewal', 'seats', 'logins', 'upgrade'],
         ],
         [
             'key' => 'branches', 'label' => 'Branches', 'icon' => 'branches', 'section' => 'manage', 'order' => 120,

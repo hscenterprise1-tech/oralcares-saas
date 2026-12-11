@@ -809,7 +809,7 @@ function PhysioPage({ encounter, patient, visit, physio, can_edit: canEdit, link
               type="button"
               aria-current={on ? 'page' : undefined}
               onClick={() => setTab(item.key)}
-              className={cn('flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[13.5px] font-bold transition-colors', FOCUS, on ? 'bg-[#1D2E4A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]')}
+              className={cn('flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[13.5px] font-bold transition-colors', FOCUS, on ? 'bg-gradient-to-r from-[#0F766E] to-[#0E7C93] text-white' : 'text-[#475569] hover:bg-[#EEF7F8]')}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
               <span className="whitespace-nowrap">{item.label}</span>
@@ -889,29 +889,28 @@ function PhysioHeader({
         {backLabel}
       </Link>
 
-      <section aria-label="Patient" className="relative isolate overflow-clip rounded-[26px] border border-white/80 shadow-[0_2px_6px_rgba(15,23,42,0.05),0_24px_48px_-30px_rgba(40,40,120,0.4)]">
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(118deg,#E2F6F5_0%,#E8F0FF_52%,#EFE9FE_100%)]" aria-hidden="true" />
-        <div className="absolute -right-24 -top-24 -z-10 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(44,198,180,0.22),transparent_70%)]" aria-hidden="true" />
-        <div className="absolute -bottom-32 right-40 -z-10 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(107,72,222,0.16),transparent_70%)]" aria-hidden="true" />
+      <section aria-label="Patient" className="relative isolate overflow-clip rounded-[26px] bg-[linear-gradient(115deg,#0F766E_0%,#0B84A5_55%,#3B82F6_100%)] shadow-[0_22px_40px_-26px_#0891B2]">
+        <span className="absolute -right-16 -top-24 -z-10 h-64 w-64 rounded-full bg-white/10" aria-hidden="true" />
+        <span className="absolute -bottom-32 right-48 -z-10 h-64 w-64 rounded-full bg-white/[0.07]" aria-hidden="true" />
 
-        <div className="flex flex-col gap-5 px-5 pb-5 pt-5 sm:px-7 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex flex-col gap-4 px-4 pb-4 pt-5 sm:px-7 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-4">
-            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[20px] bg-white text-[20px] font-semibold text-cx-blue-ink shadow-[0_8px_20px_-12px_rgba(30,50,110,0.5)] ring-4 ring-white/60 sm:h-[72px] sm:w-[72px] sm:text-[22px]" aria-hidden="true">
+            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[20px] bg-white text-[20px] font-bold text-[#0F766E] shadow-[0_8px_20px_-12px_rgba(2,44,62,0.6)] ring-4 ring-white/30 sm:h-[72px] sm:w-[72px] sm:text-[22px]" aria-hidden="true">
               {initials(patient.name)}
             </span>
             <div className="min-w-0">
-              <h1 className="text-[22px] font-semibold leading-7 tracking-[-0.02em] text-[#1D2E4A] [overflow-wrap:anywhere] sm:text-[26px] sm:leading-8">{patient.name}</h1>
+              <h1 className="text-[22px] font-bold leading-7 tracking-[-0.02em] text-white [overflow-wrap:anywhere] sm:text-[28px] sm:leading-9">{patient.name}</h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {patient.uhid && <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[12px] font-semibold text-cx-blue-ink shadow-[inset_0_0_0_1px_rgba(43,111,216,0.18)]">{patient.uhid}</span>}
-                {encounter.case_number && <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[12px] font-semibold text-[#5B3BC4] shadow-[inset_0_0_0_1px_rgba(107,72,222,0.2)]" title="This year’s case number">Case {encounter.case_number}</span>}
-                {ageSex && <Pill tone="slate" className="bg-white/80">{ageSex}</Pill>}
+                {patient.uhid && <span className="rounded-full bg-white/20 px-2.5 py-0.5 font-mono text-[12px] font-semibold text-white">{patient.uhid}</span>}
+                {encounter.case_number && <span className="rounded-full bg-white/20 px-2.5 py-0.5 font-mono text-[12px] font-semibold text-white" title="This year’s case number">Case {encounter.case_number}</span>}
+                {ageSex && <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11.5px] font-semibold text-white">{ageSex}</span>}
                 <Pill tone="violet">Physiotherapy</Pill>
-                {encounter.branch && <Pill tone="slate" className="bg-white/80">{encounter.branch}</Pill>}
+                {encounter.branch && <Pill tone="slate">{encounter.branch}</Pill>}
                 {finished && <Pill tone="mint">Visit finished</Pill>}
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <div className="flex w-fit flex-wrap items-center gap-2 rounded-[26px] bg-white p-1.5 shadow-[0_14px_24px_-16px_rgba(2,44,62,0.7)] sm:justify-end">
             <Link href={patientHref} className={BTN}>
               <UserRound className="h-4 w-4" aria-hidden="true" /> Patient 360
             </Link>
@@ -939,7 +938,7 @@ function PhysioHeader({
 
 function Fact({ icon, tone, label, children }: { icon: LucideIcon; tone: Tone; label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col items-start gap-2 rounded-[16px] bg-white/80 p-3 ring-1 ring-inset ring-white sm:flex-row sm:items-center sm:gap-3">
+    <div className="flex min-w-0 flex-col items-start gap-2 rounded-[18px] bg-white p-3 shadow-[0_10px_20px_-16px_rgba(2,44,62,0.7)] sm:flex-row sm:items-center sm:gap-3">
       <IconTile icon={icon} tone={tone} size="sm" />
       <div className="min-w-0">
         <dt className="text-[11px] font-semibold uppercase tracking-wide text-cx-text-3">{label}</dt>

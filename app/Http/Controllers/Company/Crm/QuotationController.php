@@ -410,7 +410,7 @@ class QuotationController extends Controller
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01',
             'gateway' => 'required|string|max:60',
-            'payment_method' => ['nullable', Rule::enum(PaymentMethod::class)],
+            'payment_method' => ['nullable', Rule::enum(PaymentMethod::class)->except(PaymentMethod::Advance)],
             'transaction_id' => 'nullable|string|max:120',
             'payment_date' => 'nullable|date|before_or_equal:today',
             'status' => 'required|string|in:pending,successful,failed',

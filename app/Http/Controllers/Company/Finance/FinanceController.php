@@ -193,7 +193,7 @@ class FinanceController extends Controller
                 ? $request->input('view')
                 : ($due['totals']['count'] > 0 && ! $request->hasAny(['payment_method', 'month']) ? 'due' : 'received'),
             'methodChoices' => collect(PaymentMethod::cases())
-                ->reject(fn (PaymentMethod $method) => $method === PaymentMethod::Insurance)
+                ->reject(fn (PaymentMethod $method) => in_array($method, [PaymentMethod::Insurance, PaymentMethod::Advance], true))
                 ->map(fn (PaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()])
                 ->values(),
         ]);
@@ -209,7 +209,7 @@ class FinanceController extends Controller
 
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999'],
-            'gateway' => ['required', Rule::enum(PaymentMethod::class)],
+            'gateway' => ['required', Rule::enum(PaymentMethod::class)->except(PaymentMethod::Advance)],
             'transaction_id' => ['nullable', 'string', 'max:120'],
             'idempotency_key' => ['nullable', 'string', 'max:64'],
         ]);

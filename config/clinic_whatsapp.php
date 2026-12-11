@@ -54,6 +54,11 @@ return [
             'variables' => ['clinic', 'patient', 'when'],
             'body' => '{{1}}: Hello {{2}}, a reminder of your appointment on {{3}}.',
         ],
+        'appointment_reminder_soon' => [
+            'group' => 'appointments', 'label' => 'Second reminder, 2 hours before', 'event' => 'appointment.reminder_soon',
+            'variables' => ['clinic', 'patient', 'when'],
+            'body' => '{{1}}: Hello {{2}}, we will see you soon. Your appointment is on {{3}}.',
+        ],
         'appointment_rescheduled' => [
             'group' => 'appointments', 'label' => 'Appointment rescheduled', 'event' => 'appointment.rescheduled',
             'variables' => ['clinic', 'patient', 'when'],
@@ -93,6 +98,11 @@ return [
             'group' => 'dental', 'label' => 'Treatment waiting for a visit', 'event' => 'treatment.plan_stalled', 'requires_extension' => 'odontogram',
             'variables' => ['clinic', 'patient'],
             'body' => '{{1}}: Hello {{2}}, your treatment with us is waiting for your next visit. Please book a time that suits you.',
+        ],
+        'lab_work_ready' => [
+            'group' => 'dental', 'label' => 'Lab work has arrived', 'event' => 'lab.received', 'requires_extension' => 'odontogram',
+            'variables' => ['clinic', 'patient', 'work'],
+            'body' => '{{1}}: Hello {{2}}, your {{3}} has arrived. Please book a visit to have it fitted.',
         ],
         'dental_procedure_followup' => [
             'group' => 'dental', 'label' => 'After-visit check', 'event' => 'visit.completed', 'requires_extension' => 'odontogram',
@@ -168,6 +178,11 @@ return [
             'group' => 'general', 'label' => 'Feedback request', 'event' => 'visit.completed',
             'variables' => ['clinic', 'patient'],
             'body' => '{{1}}: Hello {{2}}, thank you for visiting us. How was your experience? Reply to let us know.',
+        ],
+        'birthday_wish' => [
+            'group' => 'general', 'label' => 'Birthday wish', 'event' => 'patient.birthday',
+            'variables' => ['clinic', 'patient'],
+            'body' => '{{1}}: Happy birthday, {{2}}! We wish you a healthy year ahead.',
         ],
     ],
 ];

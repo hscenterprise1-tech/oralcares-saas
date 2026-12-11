@@ -77,6 +77,10 @@ export interface MoneySection {
   compare?: { today: { billed: number; collected: number }; month: { billed: number; collected: number } };
   summary_href: string | null;
   trend: TrendDay[];
+  /** This month for all branches, the owner's target for it, and last month over the same days. */
+  target?: { target: number | null; collected: number; last_month: number; days_left: number; save_href: string };
+  /** Set only when the last 7 full days brought in far less than the 7 before. */
+  drop?: { recent: number; before: number } | null;
 }
 
 export interface SpendingBucket {
@@ -213,6 +217,8 @@ export interface ScheduleSection {
   total: number;
   rows: { id: number; time: string; patient: string; doctor: string | null; status: string; href: string | null }[];
   href: string | null;
+  /** Appointments that still fit in today, per doctor; null when no doctor takes bookings. */
+  free?: { total: number; doctors: { id: number; name: string; free: number; next: string | null }[] } | null;
 }
 
 export interface DuesSection {
@@ -243,6 +249,8 @@ export interface ClosuresSection {
 export interface SetupSection {
   state: 'ready';
   items: { id: string; title: string; detail: string; href: string | null }[];
+  /** A new clinic's way to its first patient; null once done or after its first weeks. */
+  steps?: { id: string; title: string; detail: string; done: boolean; href: string | null }[] | null;
 }
 
 export interface Sections {

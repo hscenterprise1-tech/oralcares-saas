@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Clinic;
 
 use App\Http\Controllers\Controller;
 use App\Models\PatientFollowUp;
+use App\Models\PatientFollowUpCall;
 use App\Services\ClinicContext;
 use App\Services\Patient\FollowUps;
 use App\Services\Patient\Patient360\Patient360Access;
@@ -61,12 +62,16 @@ class FollowUpBoardController extends Controller
             'tab' => $tab,
             'mine' => $mine,
             'can_filter_mine' => $me !== null,
+            'call_outcomes' => PatientFollowUpCall::OUTCOMES,
             'counts' => collect(['overdue', 'today'])->mapWithKeys(fn (string $key) => [$key => $scope($base(), $key)->limit(1000)->count()]),
             'followUps' => Inertia::scroll(fn () => $scope($base(), $tab)
                 ->with([
                     'patient' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'first_name', 'last_name', 'uhid', 'phone'),
                     'practitioner' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'name'),
                     'patientTreatment' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'title', 'specialty_key'),
+                    // The last few calls are enough to say how the latest went and how many went unanswered.
+                    'calls' => fn ($query) => $query->limit(5),
+                    'calls.caller:id,name',
                 ])
                 ->orderBy('due_on', $tab === 'done' ? 'desc' : 'asc')->orderByDesc('priority')->orderBy('id')
                 ->cursorPaginate(self::PAGE)
@@ -82,7 +87,10 @@ class FollowUpBoardController extends Controller
                     'patient' => $followUp->patient ? ['id' => $followUp->patient->id, 'name' => trim($followUp->patient->first_name.' '.$followUp->patient->last_name), 'uhid' => $followUp->patient->uhid, 'phone' => $followUp->patient->phone] : null,
                     'practitioner' => $followUp->practitioner?->name,
                     'treatment' => $followUp->patientTreatment ? ['title' => $followUp->patientTreatment->title, 'specialty' => $followUp->patientTreatment->specialty_key] : null,
+                    'last_call' => $this->lastCall($followUp),
+                    'unanswered_calls' => $followUp->calls->takeWhile(fn (PatientFollowUpCall $call) => $call->outcome === PatientFollowUpCall::NO_ANSWER)->count(),
                     'links' => [
+                        'call' => route('clinic.follow-ups.call', $followUp->id, false),
                         'patient' => route('clinic.patients.show', $followUp->patient_id, false),
                         'complete' => route('clinic.patients.follow-ups.complete', [$followUp->patient_id, $followUp->id], false),
                         'cancel' => route('clinic.patients.follow-ups.cancel', [$followUp->patient_id, $followUp->id], false),
@@ -107,5 +115,42 @@ class FollowUpBoardController extends Controller
         }
 
         return back()->with('success', 'Follow-up updated.');
+    }
+
+    /** Record a call about a follow-up of this clinic, in the branch the member is working in. */
+    public function call(Request $request, int $followUp): RedirectResponse
+    {
+        abort_unless($this->access->canManageFollowUps($request->user()), 403);
+        $branch = $this->clinicContext->branchScopeOrAbort();
+        $record = PatientFollowUp::query()->where('clinic_id', $this->clinicContext->clinic()?->id)
+            ->when($branch, fn (Builder $query) => $query->where('branch_id', $branch->id))
+            ->findOrFail($followUp);
+        $data = $request->validate([
+            'outcome' => ['required', Rule::in(array_keys(PatientFollowUpCall::OUTCOMES))],
+            'note' => ['nullable', 'string', 'max:300'],
+        ], ['outcome.required' => 'Choose how the call went.']);
+
+        try {
+            $this->followUps->logCall($record, $data['outcome'], $data['note'] ?? null, $request->user());
+        } catch (DomainException|InvalidArgumentException $e) {
+            return back()->withErrors(['follow_up' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Call saved.');
+    }
+
+    /**
+     * @return array{label: string, note: string|null, on: string, by: string|null}|null
+     */
+    private function lastCall(PatientFollowUp $followUp): ?array
+    {
+        $call = $followUp->calls->first();
+
+        return $call ? [
+            'label' => PatientFollowUpCall::OUTCOMES[$call->outcome] ?? $call->outcome,
+            'note' => $call->note,
+            'on' => ClinicClock::fromUtc($call->created_at)->toDateString(),
+            'by' => $call->caller?->name,
+        ] : null;
     }
 }

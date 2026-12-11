@@ -9,7 +9,12 @@ use App\Models\ClinicEmployee;
 use App\Models\Leave;
 use App\Models\User;
 use App\Services\LeaveService;
+use App\Services\Patient\ClinicWorkAlerts;
 use App\Services\Security\SecurityAudit;
+use App\Shared\Notification\DTO\NotificationActionDTO;
+use App\Shared\Notification\DTO\SendNotificationDTO;
+use App\Shared\Notification\Enums\NotificationCategory;
+use App\Shared\Notification\Enums\NotificationPriority;
 use App\Support\ClinicClock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -29,6 +34,7 @@ class LeaveWorkflow
     public function __construct(
         protected LeaveService $leaves,
         protected SecurityAudit $audit,
+        protected ClinicWorkAlerts $alerts,
     ) {}
 
     /**
@@ -63,6 +69,10 @@ class LeaveWorkflow
         $leave->update(['decided_by' => $actor?->id, 'decided_at' => now(), 'decision_note' => $note]);
 
         $this->audit->record('leave.approved', $leave, ['employee_id' => $leave->employee_id]);
+
+        // The desk should hear of the bookings now, not when the patient is at the door.
+        // A notice that fails never undoes the approval.
+        rescue(fn () => $this->tellTheDesk($leave, $actor));
     }
 
     public function reject(Leave $leave, ?string $note, ?User $actor): void
@@ -137,6 +147,41 @@ class LeaveWorkflow
         return $relevant->mapWithKeys(fn (Leave $leave) => [$leave->id => $appointments->filter(fn (Appointment $appointment) => (int) $appointment->practitioner_id === (int) $leave->employee_id
             && $appointment->scheduled_at->toDateString() >= $leave->start_date->toDateString()
             && $appointment->scheduled_at->toDateString() <= $leave->end_date->toDateString())->count()])->all();
+    }
+
+    /**
+     * Tell everyone who may move bookings which patients are booked while this
+     * person is away. Each hears only of the branches they do that at.
+     */
+    private function tellTheDesk(Leave $leave, ?User $actor): void
+    {
+        $appointments = $this->affected($leave, null)->with('patient')->orderBy('scheduled_at')->limit(200)->get();
+        if ($appointments->isEmpty()) {
+            return;
+        }
+
+        $clinic = Clinic::query()->findOrFail($leave->clinic_id);
+        $away = ClinicEmployee::query()->withoutGlobalScopes()->find($leave->employee_id);
+
+        foreach ($this->alerts->bookingManagers($clinic, $appointments->pluck('branch_id')->unique()->values()->all()) as $userId => $branchIds) {
+            if ($userId === $actor?->id || $userId === $away?->user_id) {
+                continue;
+            }
+            $theirs = $appointments->whereIn('branch_id', $branchIds)->values();
+            $more = $theirs->count() - 3;
+            $names = $theirs->take(3)
+                ->map(fn (Appointment $appointment) => ($appointment->patient?->full_name ?? $appointment->prospect_name ?? 'New patient').' ('.$appointment->scheduled_at->format('j M, g:i A').')')
+                ->implode(', ');
+
+            $this->alerts->notify(User::query()->find($userId), $clinic, "leave_bookings:{$leave->id}", new SendNotificationDTO(
+                title: ($away?->name ?? 'A staff member').' is on leave: '.$theirs->count().' '.($theirs->count() === 1 ? 'booking' : 'bookings').' to move',
+                message: $names.($more > 0 ? " and {$more} more" : '').'. Give them a new time or another doctor.',
+                category: NotificationCategory::INFORMATION,
+                priority: NotificationPriority::HIGH,
+                clinicId: $clinic->id,
+                actions: [new NotificationActionDTO('Open calendar', route('clinic.appointments.index', ['date' => $theirs->first()->scheduled_at->toDateString()]))],
+            ));
+        }
     }
 
     private function assertPending(Leave $leave): void

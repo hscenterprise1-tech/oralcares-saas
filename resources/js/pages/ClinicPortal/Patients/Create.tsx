@@ -69,6 +69,7 @@ function RegistrationForm({ practitioners, specialties, branch, form, links }: C
     city: '',
     state: '',
     pincode: '',
+    referral_source: '',
   });
 
   // 3. Medical History State
@@ -292,6 +293,7 @@ function RegistrationForm({ practitioners, specialties, branch, form, links }: C
     if (contact.city.trim()) formData.append('city', contact.city.trim());
     if (contact.state.trim()) formData.append('state', contact.state.trim());
     if (contact.pincode.trim()) formData.append('pincode', contact.pincode.trim());
+    if (contact.referral_source) formData.append('referral_source', contact.referral_source);
 
     // Medical conditions
     medical.conditions.forEach((cond, idx) => {
@@ -424,6 +426,7 @@ function RegistrationForm({ practitioners, specialties, branch, form, links }: C
             data={contact}
             onChange={setContactField}
             errors={errors}
+            referral={form?.fields?.referral_source?.state as 'required' | 'optional' | 'hidden' | undefined}
           />
 
           {/* Section 3: Medical History & Safety (Soft Lavender) */}

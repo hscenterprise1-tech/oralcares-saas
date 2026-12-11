@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** A line of a pay entry: positive adds to pay, negative takes away. */
 class ClinicPayrollEntryLine extends Model
 {
-    public const KINDS = ['base', 'session_pay', 'commission', 'incentive', 'allowance', 'deduction', 'unpaid_leave', 'advance_recovery'];
+    public const KINDS = ['base', 'session_pay', 'commission', 'incentive', 'allowance', 'deduction', 'unpaid_leave', 'absence', 'advance_recovery'];
 
     /** Lines a person may add by hand; the rest are worked out. */
     public const MANUAL = ['incentive', 'allowance', 'deduction', 'advance_recovery'];

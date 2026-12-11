@@ -37,10 +37,15 @@ export type DirectoryPatient = {
   today_visit: { branch: string | null; status: string } | null;
   /** The latest attended visit's case (`patient_visits.registration_type`): new on the first visit, repeat after; null before any visit. */
   case_type: 'new' | 'repeat' | null;
+  /** The date of that visit; null before any visit. */
+  last_visit_on: string | null;
   /** Active clinical case from patient_cases */
   active_case: { case_number: string; title: string; specialty: string } | null;
   /** Outstanding balance; only sent when user holds billing.view permission, null otherwise */
   balance: number | null;
+  /** Everything billed to the patient, and what they have paid less refunds; null without billing.view. */
+  billed: number | null;
+  paid: number | null;
   /** From `patient_treatments`: ongoing while any treatment is open, complete once one is done and none open; null otherwise. */
   treatment_progress: 'ongoing' | 'complete' | null;
   critical_alerts: number;
@@ -75,6 +80,8 @@ export type DirectoryFilters = {
   registered_to: string;
   last_visit_from: string;
   last_visit_to: string;
+  /** '1': only patients who still owe money. */
+  has_due: string;
   view: DirectoryView;
 };
 

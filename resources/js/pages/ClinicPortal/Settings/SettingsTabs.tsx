@@ -9,9 +9,11 @@ export interface SettingsLinks {
   holidays: string;
   whatsapp: string;
   physio: string | null;
+  /** Only the owner gets it. */
+  data: string | null;
 }
 
-export type SettingsTab = 'general' | 'patient-form' | 'automation' | 'consents' | 'holidays' | 'whatsapp' | 'physio';
+export type SettingsTab = 'general' | 'patient-form' | 'automation' | 'consents' | 'holidays' | 'whatsapp' | 'physio' | 'data';
 
 /** The owner's settings pages, as tabs above each one. The hrefs come from the server (admin routes are not in the client route list). */
 export function SettingsTabs({ active, links }: { active: SettingsTab; links: SettingsLinks }) {
@@ -23,6 +25,7 @@ export function SettingsTabs({ active, links }: { active: SettingsTab; links: Se
     { key: 'holidays', label: 'Holidays', href: links.holidays },
     { key: 'whatsapp', label: 'WhatsApp', href: links.whatsapp },
     { key: 'physio', label: 'Physio problems & prices', href: links.physio },
+    { key: 'data', label: 'Data & backup', href: links.data },
   ];
 
   return (

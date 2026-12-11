@@ -49,6 +49,7 @@ export interface PatientForm {
   country: string;
   emergency_contact_name: string;
   emergency_contact_phone: string;
+  referral_source: string;
   /** "No known allergies", confirmed (distinct from not asked). */
   allergy_none: boolean;
   alert_keys: string[];
@@ -79,6 +80,7 @@ export const EMPTY_PATIENT: PatientForm = {
   country: '',
   emergency_contact_name: '',
   emergency_contact_phone: '',
+  referral_source: '',
   allergy_none: false,
   alert_keys: [],
 };
@@ -101,6 +103,16 @@ export const GENDERS = [
   { value: 'other', label: 'Other' },
 ];
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((group) => ({ value: group, label: group }));
+/** How the patient heard about the clinic (`PatientProfile::REFERRAL_SOURCES`). */
+export const REFERRAL_SOURCES = [
+  { value: 'friend_family', label: 'Friend or family' },
+  { value: 'walk_by', label: 'Saw the clinic' },
+  { value: 'google', label: 'Google search' },
+  { value: 'social_media', label: 'Facebook or Instagram' },
+  { value: 'doctor', label: 'Another doctor' },
+  { value: 'advertisement', label: 'Advertisement' },
+  { value: 'other', label: 'Other' },
+];
 
 /** A fresh request key: the server registers (or checks in) once per key (`IntakeSubmissions`). */
 export function requestKey(): string {
@@ -116,7 +128,7 @@ export function validPhone(value: string): boolean {
 }
 
 /** The optional fields kept behind "More details", in the clinic's order. */
-export const MORE_FIELDS = ['email', 'alternate_phone', 'blood_group', 'address', 'emergency_contact'] as const;
+export const MORE_FIELDS = ['email', 'alternate_phone', 'blood_group', 'address', 'emergency_contact', 'referral_source'] as const;
 type MoreField = (typeof MORE_FIELDS)[number];
 /** The address setting for each address input (`PatientFieldConfigService::ADDRESS_PARTS`). */
 export const ADDRESS_FIELDS = [
@@ -128,7 +140,7 @@ export const ADDRESS_FIELDS = [
   ['address_country', 'country', 'Country'],
 ] as const;
 /** Which form fields each "More details" setting governs, for opening the section on an error. */
-export const MORE_FIELD_KEYS = ['email', 'alternate_phone', 'blood_group', 'address', 'locality', 'city', 'state', 'pincode', 'country', 'emergency_contact_name', 'emergency_contact_phone'];
+export const MORE_FIELD_KEYS = ['email', 'alternate_phone', 'blood_group', 'address', 'locality', 'city', 'state', 'pincode', 'country', 'emergency_contact_name', 'emergency_contact_phone', 'referral_source'];
 export const SAFETY_FIELD_KEYS = ['conditions', 'medical_conditions', 'medications', 'surgical_history', 'family_history', 'allergies', 'allergy_status', 'alert_keys'];
 /** The clinical lists, by setting: what is recorded, under which request key, with which wording. */
 const HISTORY_LISTS = [
@@ -241,6 +253,9 @@ export function validatePatient(config: RegistrationConfig, data: PatientForm): 
   if (required(config, 'blood_group') && data.blood_group === '') {
     errors.blood_group = 'Choose the blood group.';
   }
+  if (required(config, 'referral_source') && data.referral_source === '') {
+    errors.referral_source = 'Ask how they heard about the clinic.';
+  }
   addressErrors(config, data, errors);
   if (required(config, 'emergency_contact') && data.emergency_contact_name.trim() === '') {
     errors.emergency_contact_name = 'Enter an emergency contact.';
@@ -290,6 +305,7 @@ export function patientPayload(config: RegistrationConfig, data: PatientForm): R
     ['alternate_phone', ['alternate_phone']],
     ['blood_group', ['blood_group']],
     ['emergency_contact', ['emergency_contact_name', 'emergency_contact_phone']],
+    ['referral_source', ['referral_source']],
     ...ADDRESS_FIELDS.map(([setting, key]) => [setting, [key]] as const),
   ] as const) {
     if (shown(config, field)) {
@@ -718,6 +734,12 @@ function MoreFieldInput({ field, config, data, setField, errors, idPrefix, exclu
             </Field>
           ))}
         </>
+      );
+    case 'referral_source':
+      return (
+        <Field label={labelOf(config, 'referral_source', 'How did they hear about us?')} htmlFor={`${idPrefix}-referral_source`} required={isRequired} error={errors.referral_source} hint={helpOf(config, 'referral_source')}>
+          <Select id={`${idPrefix}-referral_source`} value={data.referral_source} onChange={(event) => setField('referral_source', event.target.value)} options={REFERRAL_SOURCES} placeholder="Not asked" invalid={!!errors.referral_source} />
+        </Field>
       );
     case 'emergency_contact':
       return (

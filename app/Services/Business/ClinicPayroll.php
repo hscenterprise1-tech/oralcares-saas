@@ -13,6 +13,7 @@ use App\Models\Leave;
 use App\Models\User;
 use App\Services\OwnerMode\OwnerMode;
 use App\Services\Security\SecurityAudit;
+use App\Services\Staff\AttendanceBook;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -24,10 +25,10 @@ use Illuminate\Support\Facades\DB;
  * month's payroll is opened as a draft: one entry per employee with a
  * structure, its lines worked out from what the clinic recorded — base pay,
  * per-session pay for completed sessions, commission on payments collected
- * on the practitioner's bills, approved unpaid leave — plus what a person
- * adds (incentives, allowances, deductions, advance recovery). Finalising
- * locks it and numbers the payslips; paying records how, and recovers the
- * advances it deducted.
+ * on the practitioner's bills, approved unpaid leave, days marked absent in
+ * attendance — plus what a person adds (incentives, allowances, deductions,
+ * advance recovery). Finalising locks it and numbers the payslips; paying
+ * records how, and recovers the advances it deducted.
  *
  * This is internal pay control. Statutory deductions (PF, ESI, TDS,
  * professional tax) are not calculated; a clinic adds them as deduction lines.
@@ -37,6 +38,7 @@ class ClinicPayroll
     public function __construct(
         protected SecurityAudit $audit,
         protected OwnerMode $ownerMode,
+        protected AttendanceBook $attendance,
     ) {}
 
     /**
@@ -153,6 +155,15 @@ class ClinicPayroll
             $unpaid = $this->unpaidLeaveDays($entry->clinic_employee_id, $start, $end);
             if ($unpaid > 0) {
                 $line('unpaid_leave', "{$unpaid} ".($unpaid === 1 ? 'day' : 'days').' unpaid leave', -($base / $daysInPeriod) * $unpaid);
+            }
+
+            ['absent' => $absent, 'half' => $half] = $this->attendance->forPay($entry->clinic_employee_id, $start, $end);
+            if ($absent + $half > 0) {
+                $missed = collect([
+                    $absent ? "{$absent} ".($absent === 1 ? 'day' : 'days').' absent' : null,
+                    $half ? "{$half} half ".($half === 1 ? 'day' : 'days') : null,
+                ])->filter()->implode(', ');
+                $line('absence', $missed, -($base / $daysInPeriod) * ($absent + $half / 2));
             }
         }
 
@@ -291,14 +302,23 @@ class ClinicPayroll
         return $entry;
     }
 
-    /** Days in the period, less approved unpaid leave, for daily pay; 0 hours for hourly (entered by hand). */
+    /**
+     * Hourly pay starts from the hours between check-in and check-out. Daily pay starts from the days
+     * they came plus paid leave when attendance was kept that month, else every day less unpaid leave.
+     * Either way the number can be changed on the draft.
+     */
     private function defaultUnits(ClinicSalaryStructure $structure, ClinicEmployee $employee, ClinicPayrollPeriod $period): float
     {
-        if ($structure->salary_type === 'hourly') {
-            return 0;
-        }
         $start = CarbonImmutable::parse($period->period_start);
         $end = CarbonImmutable::parse($period->period_end);
+        $attendance = $this->attendance->forPay($employee->id, $start, $end);
+
+        if ($structure->salary_type === 'hourly') {
+            return $attendance['hours'];
+        }
+        if ($attendance['marked'] > 0) {
+            return $attendance['worked'] + $attendance['paid_leave'];
+        }
 
         return max(0, ((int) $start->diffInDays($end) + 1) - $this->unpaidLeaveDays($employee->id, $start, $end));
     }

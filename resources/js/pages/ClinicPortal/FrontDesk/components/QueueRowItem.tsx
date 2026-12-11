@@ -54,6 +54,7 @@ export function QueueRowItem({ row, actions, showStatus = false }: { row: QueueR
       <PersonAvatar name={row.patient?.name ?? '?'} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className={cn(PILL, 'bg-cx-blue-bg tabular-nums text-cx-blue-ink')}>Token {row.token}</span>
           <PatientName row={row} />
           {row.case && <span className="text-[12px] font-semibold tabular-nums text-cx-text-3">{row.case}</span>}
           {PRIORITY_TONE[row.priority] && <span className={cn(PILL, PRIORITY_TONE[row.priority])}>{humanize(row.priority)}</span>}

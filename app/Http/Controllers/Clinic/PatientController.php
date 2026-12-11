@@ -112,6 +112,7 @@ class PatientController extends Controller
             'registered_to' => array_values(array_filter(['nullable', 'date', $request->filled('registered_from') ? 'after_or_equal:registered_from' : null])),
             'last_visit_from' => ['nullable', 'date'],
             'last_visit_to' => array_values(array_filter(['nullable', 'date', $request->filled('last_visit_from') ? 'after_or_equal:last_visit_from' : null])),
+            'has_due' => ['nullable', 'boolean'],
             'view' => ['nullable', Rule::in([PatientDirectoryAudience::VIEW_MINE, PatientDirectoryAudience::VIEW_TODAY, PatientDirectoryAudience::VIEW_ALL])],
             // The earlier "My patients / All patients" switch, kept for old links.
             'tab' => ['nullable', Rule::in(['mine', 'all'])],
@@ -140,6 +141,8 @@ class PatientController extends Controller
             'registered_to' => $validated['registered_to'] ?? null,
             'last_visit_from' => $validated['last_visit_from'] ?? null,
             'last_visit_to' => $validated['last_visit_to'] ?? null,
+            // Who owes money is billing information: ignored for anyone who may not see bills.
+            'has_due' => ($validated['has_due'] ?? false) && $request->user()->hasClinicPermission(ClinicPermission::BillingView) ? true : null,
         ], fn ($value) => $value !== null && $value !== '');
 
         $canSeeContact = $audience->canSeeContact($request->user());
@@ -163,6 +166,7 @@ class PatientController extends Controller
                 'registered_to' => $filters['registered_to'] ?? '',
                 'last_visit_from' => $filters['last_visit_from'] ?? '',
                 'last_visit_to' => $filters['last_visit_to'] ?? '',
+                'has_due' => isset($filters['has_due']) ? '1' : '',
                 'view' => $view,
             ],
             'options' => [
@@ -306,6 +310,7 @@ class PatientController extends Controller
                 'preferred_channel' => $patient->profile?->preferred_channel ?? '',
                 'emergency_contact_name' => $patient->profile?->emergency_contact_name ?? '',
                 'emergency_contact_phone' => $patient->profile?->emergency_contact_phone ?? '',
+                'referral_source' => $patient->profile?->referral_source ?? '',
                 // The clinical record goes only to roles that may see it; every
                 // role that can open the patient gets the safety flags.
                 'allergies' => $canViewClinical ? $this->clinicalEntries->allergyLabels($patient) : [],
@@ -754,7 +759,7 @@ class PatientController extends Controller
 
         // The same for the profile: sent fields only; an explicit empty value clears, an omitted one is untouched.
         $profileData = collect($validated)->only([
-            'address', 'locality', 'city', 'state', 'pincode', 'country', 'emergency_contact_name', 'emergency_contact_phone', 'preferred_channel',
+            'address', 'locality', 'city', 'state', 'pincode', 'country', 'emergency_contact_name', 'emergency_contact_phone', 'preferred_channel', 'referral_source',
         ])->all();
 
         if (! empty($profileData)) {

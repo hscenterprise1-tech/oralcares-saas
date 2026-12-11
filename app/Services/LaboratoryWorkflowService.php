@@ -11,6 +11,7 @@ use App\LabCaseStatus;
 use App\Models\Clinic;
 use App\Models\LabOrder;
 use App\Models\PatientTimelineEvent;
+use App\Services\Communication\PatientMessaging;
 use App\Services\Security\SecurityAudit;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +47,7 @@ class LaboratoryWorkflowService
     {
         $rule = self::STEPS[$step] ?? throw new InvalidArgumentException('Unknown lab step.');
 
-        return DB::transaction(function () use ($labCase, $step, $rule, $reason) {
+        $advanced = DB::transaction(function () use ($labCase, $step, $rule, $reason) {
             /** @var LabOrder $locked */
             $locked = LabOrder::query()->withoutGlobalScopes()->whereKey($labCase->id)->lockForUpdate()->firstOrFail();
             $from = $locked->status instanceof LabCaseStatus ? $locked->status->value : (string) $locked->status;
@@ -67,6 +68,13 @@ class LaboratoryWorkflowService
 
             return $locked;
         });
+
+        // A message that cannot be queued must not undo the case having arrived.
+        if ($step === 'receive') {
+            rescue(fn () => app(PatientMessaging::class)->labWorkArrived($advanced));
+        }
+
+        return $advanced;
     }
 
     /** Timeline and audit for a lab step. */

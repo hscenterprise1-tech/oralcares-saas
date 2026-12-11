@@ -31,7 +31,10 @@ interface Props {
     payment_methods: string[];
     registration_fee: number | null;
     receipt_footer: string | null;
-    options: { tax_modes: string[]; payment_methods: string[] };
+    upi_id: string | null;
+    print_colour: string;
+    prescription_footer: string | null;
+    options: { tax_modes: string[]; payment_methods: string[]; print_colours: Record<string, string> };
   };
   branding: { display_name: string | null; name: string; logo_url: string | null };
   invoiceBranding: { legal_name: string | null; use_clinic_logo_for_invoice: boolean; invoice_logo_url: string | null; has_own_invoice_logo: boolean };
@@ -243,7 +246,7 @@ const TAX_LABEL: Record<string, string> = { none: 'No tax', exclusive: 'Tax adde
 
 function BillingSection({ billing, links }: Props) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
-  const initial = { tax_mode: billing.tax_mode, tax_percent: String(billing.tax_percent), payment_methods: billing.payment_methods, registration_fee: billing.registration_fee != null ? String(billing.registration_fee) : '', receipt_footer: billing.receipt_footer ?? '' };
+  const initial = { tax_mode: billing.tax_mode, tax_percent: String(billing.tax_percent), payment_methods: billing.payment_methods, registration_fee: billing.registration_fee != null ? String(billing.registration_fee) : '', receipt_footer: billing.receipt_footer ?? '', upi_id: billing.upi_id ?? '', print_colour: billing.print_colour, prescription_footer: billing.prescription_footer ?? '' };
   const [f, setF] = useState(initial);
   const [saving, setSaving] = useState(false);
   const dirty = JSON.stringify(f) !== JSON.stringify(initial);
@@ -256,7 +259,7 @@ function BillingSection({ billing, links }: Props) {
       saving={saving}
       dirty={dirty}
       onSave={() =>
-        router.put(links.billing, { ...f, tax_percent: f.tax_mode === 'none' ? 0 : Number(f.tax_percent), registration_fee: f.registration_fee === '' ? null : Number(f.registration_fee), receipt_footer: f.receipt_footer || null } as never, {
+        router.put(links.billing, { ...f, tax_percent: f.tax_mode === 'none' ? 0 : Number(f.tax_percent), registration_fee: f.registration_fee === '' ? null : Number(f.registration_fee), receipt_footer: f.receipt_footer || null, upi_id: f.upi_id.trim() || null, prescription_footer: f.prescription_footer || null } as never, {
           preserveScroll: true,
           onStart: () => setSaving(true),
           onFinish: () => setSaving(false),
@@ -283,8 +286,34 @@ function BillingSection({ billing, links }: Props) {
         </div>
         {errors.payment_methods && <p role="alert" className="mt-1.5 text-[12px] font-medium text-[#B42318]">{errors.payment_methods}</p>}
       </fieldset>
+      <Field label="Your UPI ID" htmlFor="bl-upi" className="mt-5" error={errors.upi_id} hint="For example clinicname@okaxis. Choosing UPI on a bill then shows a QR code with the amount.">
+        <Input id="bl-upi" value={f.upi_id} maxLength={120} autoComplete="off" onChange={(e) => setF({ ...f, upi_id: e.target.value })} placeholder="clinicname@bank" />
+      </Field>
       <Field label="Line at the bottom of every bill" htmlFor="bl-footer" className="mt-5" error={errors.receipt_footer}>
         <Textarea id="bl-footer" value={f.receipt_footer} maxLength={300} onChange={(e) => setF({ ...f, receipt_footer: e.target.value })} placeholder="e.g. Thank you for visiting. Get well soon." />
+      </Field>
+      <fieldset className="mt-5">
+        <legend className="mb-2 text-[12px] font-semibold text-[#07364F]">Colour of your printed bill and prescription</legend>
+        <div className="flex flex-wrap gap-3">
+          {Object.entries(billing.options.print_colours).map(([key, hex]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={f.print_colour === key}
+              onClick={() => setF({ ...f, print_colour: key })}
+              className={`w-24 overflow-hidden rounded-xl border-2 bg-white text-center ${f.print_colour === key ? 'border-[#07364F] shadow-cx-card' : 'border-transparent ring-1 ring-[#D6E7EC]'}`}
+            >
+              <span className="block h-8" style={{ backgroundColor: hex }} />
+              <span className="block py-1 text-[12px] font-semibold text-[#07364F]">
+                {f.print_colour === key ? '✓ ' : ''}
+                {humanize(key)}
+              </span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <Field label="Line at the bottom of every prescription" htmlFor="bl-rx-footer" className="mt-5" error={errors.prescription_footer}>
+        <Textarea id="bl-rx-footer" value={f.prescription_footer} maxLength={300} onChange={(e) => setF({ ...f, prescription_footer: e.target.value })} placeholder="e.g. Please bring this paper on your next visit." />
       </Field>
     </Section>
   );

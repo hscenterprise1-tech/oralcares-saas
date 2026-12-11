@@ -14,6 +14,7 @@ import { toast } from '@/clinic/ui/Toast';
 import { formatMoney } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
 import { problem } from './components/api';
+import { PackagesTab, type Package } from './components/PackagesTab';
 import { TreatmentsTab } from './components/TreatmentsTab';
 
 interface Service {
@@ -26,6 +27,8 @@ interface Service {
   billable: boolean;
   active: boolean;
   price: number | null;
+  /** Branches that charge their own price, by branch id. */
+  branch_prices: Record<string, number>;
   specialty: string | null;
   /** The clinic's own setting, or null when the standard for this kind of service applies. */
   sittings: { visits: number; step: number; stages?: string[] } | null;
@@ -52,6 +55,9 @@ interface Props {
   charging_models: string[];
   services: Service[];
   library: LibraryItem[];
+  branches: { id: number; name: string }[];
+  packages: Package[];
+  package_store_url: string;
   api: { library: string; procedures: string; treatments: string; prices: string };
 }
 
@@ -72,8 +78,8 @@ export default function Catalog(props: Props) {
  * switched off is never offered for booking or billing, and nothing already
  * recorded for a patient changes.
  */
-function CatalogPage({ specialties, treatment_types, charging_models, services, library, api }: Props) {
-  const [tab, setTab] = useState<'services' | 'treatments'>('services');
+function CatalogPage({ specialties, treatment_types, charging_models, services, library, branches, packages, package_store_url, api }: Props) {
+  const [tab, setTab] = useState<'services' | 'packages' | 'treatments'>('services');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState<'all' | 'on' | 'off'>('all');
@@ -95,7 +101,10 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
     return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [shown]);
   const onCount = services.filter((s) => s.active).length;
-  const unpriced = services.filter((s) => s.active && s.price === null).length;
+  const missing = services.filter((s) => s.active && s.billable && s.price === null);
+  const unpriced = missing.length;
+  // Home's "services have no price" opens this page with the list ready to fill.
+  const [filling, setFilling] = useState(() => unpriced > 0 && new URLSearchParams(window.location.search).get('fill') === 'prices');
 
   const refresh = () => router.reload({ only: ['services', 'library'] });
 
@@ -133,16 +142,25 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
         }
       />
 
-      <PillTabs label="Catalogue" className="mb-4" value={tab} onChange={setTab} options={[{ key: 'services', label: 'Services & prices', count: services.length }, { key: 'treatments', label: 'Treatments & stages' }]} />
+      <PillTabs label="Catalogue" className="mb-4" value={tab} onChange={setTab} options={[{ key: 'services', label: 'Services & prices', count: services.length }, { key: 'packages', label: 'Packages', count: packages.length }, { key: 'treatments', label: 'Treatments & stages' }]} />
 
-      {tab === 'treatments' ? (
+      {tab === 'packages' ? (
+        <PackagesTab packages={packages} services={services} storeUrl={package_store_url} />
+      ) : tab === 'treatments' ? (
         <TreatmentsTab specialties={specialties} treatment_types={treatment_types} charging_models={charging_models} services={services} api={api} />
       ) : (
       <>
 
       {unpriced > 0 && (
         <Notice tone="warning" className="mb-4">
-          {unpriced} {unpriced === 1 ? 'service is' : 'services are'} switched on without a price. Reception cannot bill {unpriced === 1 ? 'it' : 'them'} until a price is set.
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {unpriced} {unpriced === 1 ? 'service is' : 'services are'} switched on without a price. Reception cannot bill {unpriced === 1 ? 'it' : 'them'} until a price is set.
+            </span>
+            <Button tone="primary" size="sm" onClick={() => setFilling(true)}>
+              {unpriced === 1 ? 'Add the price' : 'Add all prices'}
+            </Button>
+          </div>
         </Notice>
       )}
 
@@ -202,6 +220,7 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
                     </div>
                     <p className={cn('w-28 text-right text-[14px] font-semibold tabular-nums', service.price === null && service.active ? 'text-cx-amber-ink' : 'text-cx-nav-ink')}>
                       {service.price === null ? 'No price' : formatMoney(service.price)}
+                      {Object.keys(service.branch_prices).length > 0 && <span className="block text-[11.5px] font-medium text-cx-text-3">Differs by branch</span>}
                     </p>
                     <div className="flex items-center gap-2">
                       <Switch
@@ -229,9 +248,88 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
       </>
       )}
 
-      {editing && <ServiceDialog service={editing === 'new' ? null : editing} categories={categories} api={api} onClose={() => setEditing(null)} onSaved={refresh} />}
+      {editing && <ServiceDialog service={editing === 'new' ? null : editing} categories={categories} branches={branches} api={api} onClose={() => setEditing(null)} onSaved={refresh} />}
       {picking && <LibraryDialog items={library} url={api.library} onClose={() => setPicking(false)} onSaved={refresh} />}
+      {filling && <PricesDialog services={missing} url={api.prices} onClose={() => setFilling(false)} onSaved={refresh} />}
     </div>
+  );
+}
+
+/** Every service still without a price, each with its box, saved together. Boxes left empty are skipped. */
+function PricesDialog({ services, url, onClose, onSaved }: { services: Service[]; url: string; onClose: () => void; onSaved: () => void }) {
+  // The list as it was when opened, so a row does not vanish from under the cursor while saving.
+  const [rows] = useState(services);
+  const [prices, setPrices] = useState<Record<number, string>>({});
+  const [done, setDone] = useState<Set<number>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const ready = rows.filter((row) => !done.has(row.id) && (prices[row.id] ?? '').trim() !== '');
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    let saved = 0;
+    for (const row of ready) {
+      try {
+        await requestJson('POST', url, { body: { target: 'clinical_procedure_id', target_id: row.id, amount: Number(prices[row.id]) } });
+        saved++;
+        setDone((current) => new Set(current).add(row.id));
+      } catch (failure) {
+        setError(`${row.name}: ${problem(failure)}`);
+        setSaving(false);
+        onSaved();
+
+        return;
+      }
+    }
+    toast.success(saved === 1 ? '1 price saved' : `${saved} prices saved`);
+    onSaved();
+    onClose();
+  };
+
+  return (
+    <Modal
+      open
+      onOpenChange={(open) => !open && onClose()}
+      size="md"
+      title="Add missing prices"
+      description="Type the price next to each service. You can leave some empty and fill them later."
+      footer={
+        <>
+          <Button onClick={onClose} disabled={saving}>Close</Button>
+          <Button tone="primary" onClick={save} loading={saving} disabled={ready.length === 0}>
+            {ready.length > 1 ? `Save ${ready.length} prices` : 'Save price'}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {error && <Notice tone="danger">{error}</Notice>}
+        <ul className="divide-y divide-cx-line/60">
+          {rows.map((row) => (
+            <li key={row.id} className="flex items-center gap-3 py-2.5">
+              <label htmlFor={`price-${row.id}`} className="min-w-0 flex-1">
+                <span className="block break-words text-[14px] font-semibold text-cx-nav-ink">{row.name}</span>
+                <span className="block text-[12px] text-cx-text-3">{done.has(row.id) ? 'Saved' : (row.category ?? 'Other')}</span>
+              </label>
+              <div className="w-32 shrink-0">
+                <Input
+                  id={`price-${row.id}`}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={50}
+                  placeholder="₹"
+                  disabled={done.has(row.id) || saving}
+                  value={prices[row.id] ?? ''}
+                  onChange={(event) => setPrices((current) => ({ ...current, [row.id]: event.target.value }))}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Modal>
   );
 }
 
@@ -239,12 +337,14 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
 function ServiceDialog({
   service,
   categories,
+  branches,
   api,
   onClose,
   onSaved,
 }: {
   service: Service | null;
   categories: string[];
+  branches: Props['branches'];
   api: Props['api'];
   onClose: () => void;
   onSaved: () => void;
@@ -255,6 +355,7 @@ function ServiceDialog({
   const [duration, setDuration] = useState(String(service?.duration ?? 30));
   const [price, setPrice] = useState(service?.price === null || service === null ? '' : String(service.price));
   const [bookable, setBookable] = useState(service?.bookable ?? true);
+  const [branchPrices, setBranchPrices] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(service?.branch_prices ?? {}).map(([id, amount]) => [id, String(amount)])));
   const usual = service?.sittings ?? service?.usual_sittings ?? { visits: 1, step: 7 };
   const [visits, setVisits] = useState(String(usual.visits));
   const [step, setStep] = useState(String(usual.step));
@@ -291,6 +392,12 @@ function ServiceDialog({
       if (price.trim() !== '' && Number(price) !== service?.price) {
         await requestJson('POST', api.prices, { body: { target: 'clinical_procedure_id', target_id: saved.data.id, amount: Number(price) } });
       }
+      for (const branch of branches) {
+        const own = (branchPrices[branch.id] ?? '').trim();
+        if (own !== '' && Number(own) !== service?.branch_prices[branch.id]) {
+          await requestJson('POST', api.prices, { body: { target: 'clinical_procedure_id', target_id: saved.data.id, amount: Number(own), branch_id: branch.id } });
+        }
+      }
       toast.success(service ? 'Service updated' : 'Service added');
       onSaved();
       onClose();
@@ -306,7 +413,7 @@ function ServiceDialog({
       open
       onOpenChange={(open) => !open && onClose()}
       title={service ? 'Edit service' : 'New service'}
-      description="The price is the clinic-wide price. A branch can have its own price later."
+      description={branches.length > 1 ? 'The price is for the whole clinic. A branch can charge its own below.' : undefined}
       footer={
         <>
           <Button onClick={onClose} disabled={saving}>Cancel</Button>
@@ -336,6 +443,19 @@ function ServiceDialog({
             <Input id="svc-duration" type="number" min={5} max={480} value={duration} onChange={(event) => setDuration(event.target.value)} />
           </Field>
         </div>
+        {branches.length > 1 && (
+          <fieldset className="rounded-2xl bg-[#F0FDFA] p-3 ring-1 ring-[#D6E7EC]">
+            <legend className="px-1 text-[13px] font-semibold text-cx-nav-ink">Price at each branch</legend>
+            <p className="mb-2 text-[12px] text-cx-text-3">Leave a box empty where the branch charges the clinic price.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {branches.map((branch) => (
+                <Field key={branch.id} label={branch.name} htmlFor={`branch-price-${branch.id}`}>
+                  <Input id={`branch-price-${branch.id}`} type="number" min={0} step={50} placeholder={price ? `₹${price}` : '₹'} value={branchPrices[branch.id] ?? ''} onChange={(event) => setBranchPrices((current) => ({ ...current, [branch.id]: event.target.value }))} />
+                </Field>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Visits it usually takes" htmlFor="svc-visits" hint="The next visits are planned from this.">
             <Input id="svc-visits" type="number" min={1} max={12} value={visits} onChange={(event) => changeVisits(event.target.value)} />

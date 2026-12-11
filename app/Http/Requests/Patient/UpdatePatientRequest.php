@@ -73,6 +73,7 @@ class UpdatePatientRequest extends FormRequest
 
             'emergency_contact_name' => [...$rule('emergency_contact'), 'string', 'max:100'],
             'emergency_contact_phone' => [...$part('emergency_contact'), 'string', 'max:20', new PhoneNumber],
+            'referral_source' => [...$rule('referral_source'), 'string', Rule::in(array_keys(PatientProfile::REFERRAL_SOURCES))],
 
             'allergies' => $rule('allergies') === ['exclude'] ? ['exclude'] : array_values(array_filter([
                 ...$rule('allergies'),

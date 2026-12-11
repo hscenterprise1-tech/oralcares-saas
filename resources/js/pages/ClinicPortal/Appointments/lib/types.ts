@@ -147,6 +147,20 @@ export interface Option {
   label: string;
 }
 
+/** Someone waiting for a time. No doctor, day or part of the day means any. */
+export interface WaitlistEntry {
+  id: number;
+  patient_id: number | null;
+  name: string;
+  phone: string;
+  provider_id: number | null;
+  provider_name: string | null;
+  wanted_date: string | null;
+  wanted_period: 'morning' | 'afternoon' | 'evening' | null;
+  note: string | null;
+  added_on: string;
+}
+
 export interface CalendarProps {
   branch: { id: number; name: string };
   view: CalendarView;
@@ -184,7 +198,13 @@ export interface CalendarProps {
     patient: string;
     registerPatient: string;
     settings: string;
+    booking: string;
+    waitlist: string;
+    waitlistEntry: string;
   };
+  waitlist: WaitlistEntry[];
+  /** Opened from a "time is free" notice: show the list straight away. */
+  openWaitlist: boolean;
   /** Deferred: undefined until they arrive. */
   context?: CalendarContext;
   freeTimes?: FreeTime[];
@@ -205,6 +225,9 @@ export interface BookingDraft {
   providerId?: number | null;
   serviceId?: number | null;
   patient?: PatientRef | null;
+  newCase?: { name: string; phone: string };
+  /** Booked from the waiting list: that entry comes off it. */
+  waitlistId?: number;
 }
 
 /** Who an appointment is for: the patient, or the new case's name. */

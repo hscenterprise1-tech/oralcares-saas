@@ -25,8 +25,9 @@ import {
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 import { ErrorState } from '@/clinic/ui/states';
-import { firstNameOf, formatMoney, formatNumber } from '@/clinic/ui/visuals';
+import { formatMoney, formatNumber } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
+import { HospitalArt } from './hospital';
 import type { ClosuresSection, DoctorsSection, PracticeSection, StockSection, BranchesSection, DecisionsSection, Figure, MineSection, MoneyPeriod, MoneySection, PeopleSection, SpendingSection, TrailSection, TrendDay } from './types';
 
 /**
@@ -242,13 +243,24 @@ export function collectionRate(period: MoneyPeriod): number | null {
   return period.billed.value > 0 ? Math.round((period.collected.value / period.billed.value) * 100) : null;
 }
 
+/** The deep colour behind each kind of figure, dark enough for white text. */
+const SOLID: Record<Tone, string> = {
+  blue: 'from-[#2563EB] to-[#4F46E5]',
+  teal: 'from-[#0F766E] to-[#0E7490]',
+  violet: 'from-[#7C3AED] to-[#5B21B6]',
+  amber: 'from-[#C2610C] to-[#A84F08]',
+  rose: 'from-[#E11D48] to-[#BE185D]',
+  mint: 'from-[#047857] to-[#065F46]',
+  slate: 'from-[#475569] to-[#334155]',
+};
+
 /**
- * One money figure on its own soft pastel wash, labelled in its colour:
- * blue billed, teal collected, amber still due, rose given back — the same
- * card the owner's Home uses. The four share one anatomy, so their parts line
- * up across the row: the icon beside the label and the period it covers, the
- * figure, then a line of detail. `shortLabel` stands in on a phone, where two
- * cards share a row and the full label would wrap.
+ * One figure on its own solid colour, as on the owner's Home: blue billed,
+ * green collected, amber still due, rose given back. The cards share one
+ * anatomy, so their parts line up across the row: the icon beside the label
+ * and the period it covers, the figure, then a line of detail. `shortLabel`
+ * stands in on a phone, where two cards share a row and the full label would
+ * wrap.
  */
 export function KpiCard({
   tone,
@@ -283,12 +295,15 @@ export function KpiCard({
   className?: string;
 }) {
   const long = value.length > 8;
+  const Glyph = icon;
   const body = (
     <>
-      <span className="flex items-start gap-2.5">
-        <IconChip icon={icon} tone={tone} size="sm" />
+      <span className="flex items-center gap-2.5">
+        <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/20 ring-1 ring-inset ring-white/25">
+          <Glyph className="h-[18px] w-[18px]" strokeWidth={1.9} />
+        </span>
         <span className="min-w-0">
-          <span className={cn('block text-[12.5px] font-semibold leading-4', TONES[tone].ink)}>
+          <span className="block text-[13px] font-semibold leading-4">
             {shortLabel ? (
               <>
                 <span className="sm:hidden">{shortLabel}</span>
@@ -298,16 +313,16 @@ export function KpiCard({
               label
             )}
           </span>
-          <span className="block text-[11.5px] leading-4 text-cx-text-2">{period}</span>
+          <span className="block text-[11.5px] leading-4 text-white/85">{period}</span>
         </span>
-        {href && <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-cx-text-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />}
+        {href && <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-white/85" aria-hidden="true" />}
       </span>
       {/* An amount never breaks across two lines: a long one steps down a size instead. */}
-      <span className={cn('mt-2.5 block whitespace-nowrap font-semibold leading-tight tracking-tight text-cx-text tabular-nums', long ? 'text-[20px] sm:text-[22px]' : 'text-[24px] sm:text-[27px]')}>{value}</span>
-      {note ? <span className="mt-1 block text-[12px] leading-4 text-cx-text-2">{note}</span> : null}
+      <span className={cn('mt-3 block whitespace-nowrap font-bold leading-tight tracking-tight tabular-nums', long ? 'text-[21px] sm:text-[23px]' : 'text-[26px] sm:text-[29px]')}>{value}</span>
+      {note ? <span className="mt-1 block text-[12px] leading-4 text-white/90">{note}</span> : null}
     </>
   );
-  const classes = cn('group relative flex min-w-0 flex-col rounded-2xl border border-white bg-gradient-to-br p-3.5 shadow-cx-card sm:p-4', TONES[tone].wash, className);
+  const classes = cn('group relative flex min-w-0 flex-col overflow-hidden rounded-[22px] bg-gradient-to-br p-4 text-white shadow-[0_18px_28px_-22px_rgba(15,40,70,0.8)]', SOLID[tone], className);
   const lift = 'transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0';
 
   if (onSelect) {
@@ -1271,16 +1286,9 @@ function greetingFor(hour: number): string {
 }
 
 /**
- * The Command Center's opening card: the clinic it covers, the greeting and
- * the owner's name, and one line on what waits for them — the count of the
- * attention list below, nothing invented. The date and time stay the top
- * bar's, the branch stays in each section's caption, and the money stays in
- * the cards, so none of them is repeated here.
- *
- * Its look is layered, not loud: a cyan-to-violet wash, two soft glows, a
- * gradient edge, and a quiet line drawing (rings and a pulse trace) filling
- * the right side, all decorative and hidden from assistive technology. The
- * greeting follows the hour as the page stays open.
+ * The Front Desk's opening card, the Home banner's twin: the clinic, the
+ * greeting with the person's name, one line on the day, and the page's main
+ * buttons on a white tray.
  */
 export function Welcome({
   name,
@@ -1294,7 +1302,7 @@ export function Welcome({
   waiting?: number | null;
   /** A page's own status line in place of the attention count (the Front Desk's day). */
   line?: ReactNode;
-  /** The page's main actions, beside the greeting from a tablet up (the Front Desk's New case, Repeat case, Book). */
+  /** The page's main actions, under the greeting (the Front Desk's New case, Repeat case, Book). */
   actions?: ReactNode;
 }) {
   const [hour, setHour] = useState(() => new Date().getHours());
@@ -1303,86 +1311,36 @@ export function Welcome({
 
     return () => window.clearInterval(timer);
   }, []);
-  const first = firstNameOf(name);
-  const art = useId().replace(/:/g, '');
 
   return (
-    <header className={cn('relative isolate overflow-hidden rounded-2xl border border-white/80 shadow-cx-card', rise(0).className)}>
-      {/* The layers: the wash, a teal glow top right, a violet glow below it, and the gradient edge on the left. */}
-      <div className="absolute inset-0 -z-10 bg-[linear-gradient(118deg,#E2F6F5_0%,#E8F0FF_50%,#EFE9FE_100%)]" aria-hidden="true" />
-      <div className="absolute -right-20 -top-28 -z-10 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(44,198,180,0.26),transparent_68%)]" aria-hidden="true" />
-      <div className="absolute -bottom-36 right-24 -z-10 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(107,72,222,0.18),transparent_68%)]" aria-hidden="true" />
-      <span className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#2CC6B4] via-[#4F7FEA] to-[#8B6CF0]" aria-hidden="true" />
-
-      <svg viewBox="0 0 420 180" className="pointer-events-none absolute -right-8 top-1/2 -z-10 hidden h-[180px] w-[420px] -translate-y-1/2 md:block" aria-hidden="true">
-        <defs>
-          <linearGradient id={`${art}-line`} x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stopColor="#2CC6B4" stopOpacity="0" />
-            <stop offset="0.35" stopColor="#2CC6B4" />
-            <stop offset="0.7" stopColor="#4F7FEA" />
-            <stop offset="1" stopColor="#8B6CF0" />
-          </linearGradient>
-          <radialGradient id={`${art}-core`}>
-            <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.9" />
-            <stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <circle cx="318" cy="90" r="62" fill={`url(#${art}-core)`} />
-        {[34, 58, 82, 106].map((radius, index) => (
-          <circle key={radius} cx="318" cy="90" r={radius} fill="none" stroke={`url(#${art}-line)`} strokeOpacity={0.5 - index * 0.1} strokeWidth="1.25" />
-        ))}
-        <polyline
-          points="40,98 170,98 188,98 200,64 214,128 228,78 240,98 300,98 312,90 324,98 420,98"
-          fill="none"
-          stroke={`url(#${art}-line)`}
-          strokeOpacity="0.7"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="318" cy="90" r="5" fill="#4F7FEA" fillOpacity="0.85" />
-        <circle cx="376" cy="40" r="3" fill="#8B6CF0" fillOpacity="0.6" />
-        <circle cx="250" cy="150" r="2.5" fill="#2CC6B4" fillOpacity="0.7" />
-      </svg>
-
-      <div className={cn('relative px-6 py-5 sm:px-8 sm:py-6', actions ? 'flex flex-col gap-4 md:flex-row md:items-center md:justify-between' : 'max-w-[640px]')}>
-        <div className="min-w-0">
+    <header className={cn('relative isolate overflow-hidden rounded-[28px] bg-[linear-gradient(115deg,#0F766E_0%,#0891B2_52%,#3B82F6_100%)] px-5 py-6 text-white shadow-[0_22px_40px_-26px_#0891B2] sm:px-8', rise(0).className)}>
+      <span aria-hidden="true" className="absolute -left-20 -top-28 -z-10 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
+      <HospitalArt />
+      <div className="min-w-0 lg:max-w-[calc(100%-310px)]">
         {clinicName && (
-          <p className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/75 px-3 py-1 text-[12.5px] font-medium text-cx-teal-ink shadow-[inset_0_0_0_1px_rgba(14,163,148,0.16)]">
-            <Building2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <p className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[12.5px] font-semibold">
+            <Building2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
             <span className="truncate">{clinicName}</span>
           </p>
         )}
-        <h1 className={cn('text-[25px] font-medium leading-[1.2] tracking-[-0.02em] text-[#2B3A55] sm:text-[28px]', clinicName && 'mt-2.5')}>
+        <h1 className="mt-3 break-words text-[26px] font-bold leading-tight tracking-[-0.03em] sm:text-[32px]">
           {greetingFor(hour)}
-          {first ? (
-            <>
-              , <span className="bg-gradient-to-r from-[#0B8478] via-[#2B5FD0] to-[#6B48DE] bg-clip-text font-semibold text-transparent">{first}</span>
-            </>
-          ) : null}
+          {name?.trim() ? `, ${name.trim()}` : ''}
         </h1>
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[14px] leading-6 text-cx-text-2">
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[14.5px] leading-6 [&_*]:!text-white">
           {line !== undefined ? (
             line
           ) : waiting === null ? (
             'Your clinic at a glance, as it runs today.'
           ) : waiting === 0 ? (
-            <>
-              <span className="h-2 w-2 rounded-full bg-cx-green-ink/70" aria-hidden="true" />
-              Nothing needs your decision right now.
-            </>
+            'Nothing needs your decision right now.'
           ) : (
-            <>
-              <span className="h-2 w-2 rounded-full bg-[#E9821A]" aria-hidden="true" />
-              {waiting} {waiting === 1 ? 'item needs' : 'items need'} your attention.
-              <a href="#attention-title" className={cn('-my-2.5 inline-flex min-h-11 items-center rounded-md font-medium text-cx-primary hover:text-cx-primary-strong', FOCUS)}>
-                Review
-              </a>
-            </>
+            <a href="#attention-title" className="font-semibold underline underline-offset-4">
+              {waiting} {waiting === 1 ? 'item needs' : 'items need'} your attention
+            </a>
           )}
         </p>
-        </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2.5">{actions}</div>}
+        {actions && <div className="mt-4 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-[26px] bg-white p-1.5 shadow-[0_14px_24px_-16px_rgba(2,44,62,0.7)] empty:hidden">{actions}</div>}
       </div>
     </header>
   );

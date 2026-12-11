@@ -11,6 +11,7 @@ use App\Models\ClinicEmployee;
 use App\Models\ClinicQueue;
 use App\Models\ClinicQueueItem;
 use App\Models\ClinicWhatsAppMessage;
+use App\Models\LabOrder;
 use App\Models\Notification;
 use App\Models\NotificationTemplate;
 use App\Models\Patient;
@@ -147,6 +148,17 @@ class PatientMessaging
         ]);
     }
 
+    /** A crown, bridge or denture is back from the lab: the patient is asked to book the fitting. */
+    public function labWorkArrived(LabOrder $order): void
+    {
+        // Keyed by the day it arrived: work sent back and remade tells the patient again.
+        $this->send($order->clinic_id, $order->branch_id, $order->patient_id, 'lab_work_ready', "lab_ready:{$order->id}:".($order->received_at?->format('Ymd') ?? 'now'), [
+            'patient' => $this->patientName($order->patient_id),
+            'clinic' => $this->clinicName($order->clinic_id),
+            'work' => mb_strtolower($order->restoration ?: 'dental work'),
+        ]);
+    }
+
     public function reportReviewed(ClinicalOrderItem $item): void
     {
         $order = $item->order()->withoutGlobalScopes()->firstOrFail();
@@ -158,15 +170,44 @@ class PatientMessaging
         ]);
     }
 
+    /**
+     * The reminder the day before and, for a clinic that switched it on in
+     * WhatsApp, a second one a couple of hours before.
+     */
     private function scheduleReminder(Appointment $appointment): void
     {
-        $sendAt = CarbonImmutable::instance($appointment->scheduled_at)->subHours((int) config('clinic_messages.reminder_hours_before', 24));
+        $this->remindBefore($appointment, 'appointment_reminder', '', (int) config('clinic_messages.reminder_hours_before', 24));
+
+        if ($this->whatsApp->carries(Clinic::query()->findOrFail($appointment->clinic_id), 'appointment_reminder_soon')) {
+            $this->remindBefore($appointment, 'appointment_reminder_soon', 'soon:', (int) config('clinic_messages.second_reminder_hours_before', 2));
+        }
+    }
+
+    /**
+     * Queue one reminder, unless its time has already passed. Both reminders'
+     * keys start the same way, so moving or cancelling withdraws both.
+     */
+    private function remindBefore(Appointment $appointment, string $code, string $keyPart, int $hours): void
+    {
+        $sendAt = CarbonImmutable::instance($appointment->scheduled_at)->subHours($hours);
         if ($sendAt->lessThanOrEqualTo(ClinicClock::now())) {
             return;
         }
 
-        $this->send($appointment->clinic_id, $appointment->branch_id, $appointment->patient_id, 'appointment_reminder',
-            "appointment_reminder:{$appointment->id}:".$appointment->scheduled_at->format('YmdHi'), $this->appointmentPlaceholders($appointment), $sendAt);
+        $this->send($appointment->clinic_id, $appointment->branch_id, $appointment->patient_id, $code,
+            "appointment_reminder:{$appointment->id}:{$keyPart}".$appointment->scheduled_at->format('YmdHi'), $this->appointmentPlaceholders($appointment), $sendAt);
+    }
+
+    /** A wish on the patient's birthday, once a year, never in the middle of the night. */
+    public function birthday(Patient $patient): void
+    {
+        $now = ClinicClock::now();
+        $civilHour = $now->setTime((int) config('clinic_messages.birthday_hour', 10), 0);
+
+        $this->send($patient->clinic_id, null, $patient->id, 'birthday_wish', "birthday:{$patient->id}:{$now->year}", [
+            'patient' => $patient->first_name ?: 'there',
+            'clinic' => $this->clinicName($patient->clinic_id),
+        ], $civilHour->greaterThan($now) ? $civilHour : null);
     }
 
     /**
@@ -520,16 +561,37 @@ class PatientMessaging
     /** The clinic's own template for the code; copied from config the first time. */
     private function template(Clinic $clinic, string $code): NotificationTemplate
     {
-        $default = config("clinic_messages.templates.{$code}");
-
         return NotificationTemplate::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('code', $code)->latest('id')->first()
             ?? NotificationTemplate::query()->create([
                 'clinic_id' => $clinic->id,
                 'code' => $code,
-                'name' => $default['name'],
-                'subject' => $default['subject'],
-                'content' => $default['content'],
+                'name' => config("clinic_messages.templates.{$code}.name"),
+                ...self::wording($code, (string) ($clinic->communication_config['message_language'] ?? 'en')),
             ]);
+    }
+
+    /**
+     * The starting wording of a message in a language (`en` or `hi`).
+     *
+     * @return array{subject: string, content: string}
+     */
+    private static function wording(string $code, string $language): array
+    {
+        $words = ($language === 'hi' ? config("clinic_messages_hindi.{$code}") : null) ?? config("clinic_messages.templates.{$code}");
+
+        return ['subject' => $words['subject'], 'content' => $words['content']];
+    }
+
+    /**
+     * Move a clinic's messages to another language. Wording the clinic wrote
+     * itself is left as it is.
+     */
+    public function useLanguage(Clinic $clinic, string $from, string $to): void
+    {
+        NotificationTemplate::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)
+            ->whereIn('code', array_keys((array) config('clinic_messages_hindi')))->get()
+            ->filter(fn (NotificationTemplate $template) => $template->content === self::wording($template->code, $from)['content'])
+            ->each(fn (NotificationTemplate $template) => $template->update(self::wording($template->code, $to)));
     }
 
     /**

@@ -137,6 +137,31 @@ export type Patient360Overview = {
   documents: Patient360Document[] | null;
   /** Physiotherapy at a glance (`PhysioCareSummary`); null outside physiotherapy clinics. */
   physio_care: PhysioCare | null;
+  /** Treatment photos for the side-by-side card; null without access to clinical files. */
+  before_after: {
+    before: { id: number; name: string; date: string | null; teeth: number[]; url: string }[];
+    after: { id: number; name: string; date: string | null; teeth: number[]; url: string }[];
+  } | null;
+  /** Packages this member may bill; null otherwise. */
+  packages: { items: { id: number; name: string; price: number; includes: string[] }[]; bill_url: string } | null;
+  /** Money left in advance (`PatientAdvanceSummary`); null for members who do not handle money. */
+  advance: {
+    balance: number;
+    entries: { id: number; returned: boolean; amount: number; method: string; receipt: string; date: string }[];
+    bills: { id: number; number: string | null; due: number }[];
+    methods: { value: string; label: string }[];
+    take_url: string | null;
+    use_url: string | null;
+    return_url: string | null;
+  } | null;
+  /** Family at the same clinic (`PatientFamily`); the add and remove addresses are null without edit rights. */
+  family: {
+    members: { link_id: number; patient_id: number; name: string; uhid: string | null; relation: string; due: number | null; url: string }[];
+    add_url: string | null;
+    remove_url: string | null;
+    search_url: string;
+    relations: { value: string; label: string }[];
+  };
   current: {
     care_streams: unknown[];
     active_care: ActiveCareItem[];

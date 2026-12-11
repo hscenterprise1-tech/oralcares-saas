@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Clinic;
 
 use App\Http\Controllers\Controller;
+use App\Services\Business\CollectionHealth;
 use App\Services\ClinicContext;
 use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\ClinicWorkspaces;
+use App\Support\Dashboard\ClinicNumbers;
 use App\Support\Dashboard\OwnerCommandCenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,7 +29,7 @@ class ClinicDashboardController extends Controller
         protected ClinicAccess $access,
     ) {}
 
-    public function index(Request $request, OwnerCommandCenter $commandCenter): Response|RedirectResponse
+    public function index(Request $request, OwnerCommandCenter $commandCenter, ClinicNumbers $numbers): Response|RedirectResponse
     {
         $routeParameters = array_filter(['clinic' => $request->route('clinic')], fn ($value) => is_string($value));
 
@@ -58,8 +60,22 @@ class ClinicDashboardController extends Controller
         // and the patient pages, never among this page's actions.
         return Inertia::render('ClinicPortal/CommandCenter/Index', [
             'sections' => fn () => $commandCenter->sections($routeParameters),
+            // The dates and doctor come from the address, so a chosen view can be reloaded.
+            'numbers' => fn () => $scope['needs_branch'] ? null : $numbers->build($request->query(), $routeParameters),
             'scope' => $scope,
             'is_owner' => $isOwner,
         ]);
+    }
+
+    /** The owner's money target for a month; empty takes it away. */
+    public function updateTarget(Request $request, CollectionHealth $health): RedirectResponse
+    {
+        abort_unless($this->access->isOwner() && $this->access->ownerModeActive(), 403);
+
+        $data = $request->validate(['amount' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000000']]);
+        $clinic = $this->clinicContext->clinic() ?? abort(403);
+        $health->setTarget($clinic, $data['amount'] === null ? null : (float) $data['amount'], $request->user());
+
+        return back()->with('success', $data['amount'] === null ? 'Monthly target removed.' : 'Monthly target saved.');
     }
 }

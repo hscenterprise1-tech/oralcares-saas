@@ -1,10 +1,12 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Activity, ChevronRight, FileText, Phone, Stethoscope } from 'lucide-react';
+import { ChevronRight, Stethoscope } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FOCUS_RING, Shimmer, type DsTone } from '@/clinic/ds';
 import type { DeskMode } from '@/pages/ClinicPortal/FrontDesk/components/desk';
+import { lastSeen } from '../format';
 import { LifecycleBadge, MaskedMobile, PatientAvatar } from '../patientVisuals';
+import { money } from '../patient360/v2/ui';
 import type { DirectoryPatient } from '../types';
 
 /**
@@ -49,8 +51,8 @@ function fromControl(event: MouseEvent): boolean {
 /**
  * PatientTable: Complete rebuild adhering to the Clinic Owner Dashboard visual language.
  *
- * Desktop (>= 1024px): A modern, clean data grid with soft pastel accents and prominent avatar.
- * Tablet (768px - 1023px): Tablet cards with prominent avatar and 4-cell facts grid.
+ * Desktop (>= 1280px): A modern, clean data grid with soft pastel accents and prominent avatar.
+ * Tablet and small laptop (640px - 1279px): Cards with prominent avatar and a facts grid; beside the sidebar the columns would not fit.
  * Mobile (< 768px): Purpose-built mobile cards with 2x2 facts grid, touch targets, and zero overflow.
  */
 export function PatientTable({
@@ -64,44 +66,40 @@ export function PatientTable({
   actions: RowActions;
   busy: boolean;
 }) {
+  // The server sends a balance only to members who may see bills.
+  const showDue = patients.some((patient) => patient.balance !== null);
+
   return (
     <div className={cn(busy && 'pointer-events-none opacity-60 motion-safe:transition-opacity')}>
       {/* Desktop (>= lg: 1024px, 1440px): Deliberate fixed-column layout with Owner Dashboard polish */}
-      <table className="hidden w-full table-fixed border-separate border-spacing-0 text-left lg:table">
+      <table className="hidden w-full table-fixed border-separate border-spacing-0 text-left xl:table">
         <caption className="sr-only">Patients Directory</caption>
         <thead>
           <tr className="border-b border-[#E6EBF1] bg-[#F8FAFD]/90 text-[12px] font-semibold text-[#5F6B7E]">
-            <th scope="col" className="w-[35%] border-b border-[#E6EBF1] py-3.5 pl-5 pr-3 whitespace-nowrap">
-              <span className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#0B7A75]" aria-hidden="true" />
-                Patient
-              </span>
-            </th>
-            <th scope="col" className="w-[17%] border-b border-[#E6EBF1] px-3 py-3.5 whitespace-nowrap">
-              <span className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#2B6FD8]" aria-hidden="true" />
-                Mobile
-              </span>
-            </th>
-            <th scope="col" className="w-[18%] border-b border-[#E6EBF1] px-3 py-3.5 whitespace-nowrap">
-              <span className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#6B48DE]" aria-hidden="true" />
-                Active Case
-              </span>
-            </th>
-            <th scope="col" className="w-[16%] border-b border-[#E6EBF1] px-3 py-3.5 whitespace-nowrap">
-              <span className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#0E9F87]" aria-hidden="true" />
-                {mode.doctor}
-              </span>
-            </th>
-            <th scope="col" className="w-[11%] border-b border-[#E6EBF1] px-3 py-3.5 whitespace-nowrap">
-              <span className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
-                Treatment
-              </span>
-            </th>
-            <th scope="col" className="w-[3%] border-b border-[#E6EBF1] py-3.5 pr-5 pl-1 text-right whitespace-nowrap">
+            <ColumnHead dot="bg-[#0B7A75]" className={cn('pl-5', showDue ? 'w-[22%]' : 'w-[28%]')}>
+              Patient
+            </ColumnHead>
+            <ColumnHead dot="bg-[#2B6FD8]" className={showDue ? 'w-[17%]' : 'w-[18%]'}>
+              Mobile
+            </ColumnHead>
+            <ColumnHead dot="bg-[#6B48DE]" className={showDue ? 'w-[12%]' : 'w-[15%]'}>
+              Active Case
+            </ColumnHead>
+            <ColumnHead dot="bg-[#0E9F87]" className={showDue ? 'w-[13%]' : 'w-[15%]'}>
+              {mode.doctor}
+            </ColumnHead>
+            <ColumnHead dot="bg-[#10B981]" className={showDue ? 'w-[10%]' : 'w-[12%]'}>
+              Treatment
+            </ColumnHead>
+            <ColumnHead dot="bg-[#0891B2]" className={showDue ? 'w-[10%]' : 'w-[12%]'}>
+              Last visit
+            </ColumnHead>
+            {showDue && (
+              <ColumnHead dot="bg-[#D97706]" className="w-[14%]">
+                Money
+              </ColumnHead>
+            )}
+            <th scope="col" className="w-12 border-b border-[#E6EBF1] py-3.5 pl-1 pr-3 text-right">
               <span className="sr-only">Open</span>
             </th>
           </tr>
@@ -124,12 +122,7 @@ export function PatientTable({
                   <PatientIdentity patient={patient} href={href} />
                 </td>
                 <td className="px-3 py-3.5 align-middle text-[13px] font-medium text-[#07364F] whitespace-nowrap">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50/80 text-blue-600 ring-1 ring-inset ring-blue-200/60 shadow-2xs">
-                      <Phone className="h-3.5 w-3.5" />
-                    </span>
-                    <MaskedMobile name={patient.name} phone={patient.phone} lastDigits={patient.phone_last_digits} />
-                  </div>
+                  <MaskedMobile name={patient.name} phone={patient.phone} lastDigits={patient.phone_last_digits} />
                 </td>
                 <td className="px-3 py-3.5 align-middle">
                   <CaseType patient={patient} />
@@ -140,7 +133,15 @@ export function PatientTable({
                 <td className="px-3 py-3.5 align-middle">
                   <Progress patient={patient} />
                 </td>
-                <td className="py-3.5 pr-5 pl-1 align-middle text-right">
+                <td className="px-3 py-3.5 align-middle">
+                  <LastVisit patient={patient} />
+                </td>
+                {showDue && (
+                  <td className="px-3 py-3.5 align-middle">
+                    <Money patient={patient} />
+                  </td>
+                )}
+                <td className="py-3.5 pl-1 pr-3 align-middle text-right">
                   <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#F8FAFD] text-[#8C9BAE] transition-all group-hover:bg-[#0B7A75] group-hover:text-white group-hover:translate-x-0.5 shadow-2xs">
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </span>
@@ -152,7 +153,7 @@ export function PatientTable({
       </table>
 
       {/* iPad Portrait (768px: sm to lg): Deliberate tablet-specific patient card */}
-      <ul className="hidden divide-y divide-[#F1F5F9] sm:block lg:hidden">
+      <ul className="hidden divide-y divide-[#F1F5F9] sm:block xl:hidden">
         {patients.map((patient) => {
           const href = actions.profileHref(patient);
 
@@ -172,7 +173,7 @@ export function PatientTable({
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>
-              <dl className="mt-3 grid grid-cols-4 gap-2.5 rounded-xl border border-[#E6EBF1] bg-gradient-to-br from-[#F8FAFD] to-[#F5F8FF] p-3 shadow-2xs">
+              <dl className="mt-3 grid grid-cols-3 gap-2.5 rounded-xl border border-[#E6EBF1] bg-gradient-to-br from-[#F8FAFD] to-[#F5F8FF] p-3 shadow-2xs">
                 <Fact label="Mobile">
                   <MaskedMobile name={patient.name} phone={patient.phone} lastDigits={patient.phone_last_digits} />
                 </Fact>
@@ -185,6 +186,14 @@ export function PatientTable({
                 <Fact label="Treatment">
                   <Progress patient={patient} />
                 </Fact>
+                <Fact label="Last visit">
+                  <LastVisit patient={patient} />
+                </Fact>
+                {showDue && (
+                  <Fact label="Money">
+                    <Money patient={patient} />
+                  </Fact>
+                )}
               </dl>
             </li>
           );
@@ -224,6 +233,14 @@ export function PatientTable({
                 <Fact label="Treatment">
                   <Progress patient={patient} />
                 </Fact>
+                <Fact label="Last visit">
+                  <LastVisit patient={patient} />
+                </Fact>
+                {showDue && (
+                  <Fact label="Money">
+                    <Money patient={patient} />
+                  </Fact>
+                )}
               </dl>
             </li>
           );
@@ -253,14 +270,14 @@ function PatientIdentity({ patient, href }: { patient: DirectoryPatient; href: s
             <Link
               href={href}
               className={cn(
-                'min-w-0 truncate text-[15px] font-bold leading-snug text-[#07364F] transition-colors group-hover:text-[#0B7A75]',
+                'min-w-0 break-words text-[15px] font-bold leading-snug text-[#07364F] transition-colors group-hover:text-[#0B7A75]',
                 FOCUS_RING,
               )}
             >
               {patient.name}
             </Link>
           ) : (
-            <span className="min-w-0 truncate text-[15px] font-bold leading-snug text-[#07364F]">{patient.name}</span>
+            <span className="min-w-0 break-words text-[15px] font-bold leading-snug text-[#07364F]">{patient.name}</span>
           )}
           {marker && (
             <span
@@ -381,8 +398,47 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+function LastVisit({ patient }: { patient: DirectoryPatient }) {
+  const when = patient.last_visit_on ? lastSeen(`${patient.last_visit_on}T00:00:00`) : null;
+
+  return when ? <span className="whitespace-nowrap text-[12.5px] font-semibold text-[#07364F]">{when}</span> : <Quiet>No visit yet</Quiet>;
+}
+
+/** What the patient still owes, with everything billed and paid under it. */
+function Money({ patient }: { patient: DirectoryPatient }) {
+  const due = patient.balance ?? 0;
+  if (due <= 0 && !patient.billed) {
+    return <Quiet>No bill yet</Quiet>;
+  }
+
+  return (
+    <div className="min-w-0 space-y-0.5 tabular-nums">
+      {due > 0 ? (
+        <span className="inline-block whitespace-nowrap rounded-full border border-amber-200/90 bg-amber-50/90 px-2 py-0.5 text-[12px] font-bold text-amber-800">
+          {money(due)} due
+        </span>
+      ) : (
+        <span className="inline-block whitespace-nowrap rounded-full border border-emerald-200/90 bg-emerald-50/90 px-2 py-0.5 text-[12px] font-bold text-emerald-700">Nothing due</span>
+      )}
+      <p className="text-[11.5px] leading-4 text-[#5F6B7E]">Billed {money(patient.billed ?? 0)}</p>
+      <p className="text-[11.5px] leading-4 text-[#5F6B7E]">Paid {money(patient.paid ?? 0)}</p>
+    </div>
+  );
+}
+
+function ColumnHead({ dot, className, children }: { dot: string; className: string; children: ReactNode }) {
+  return (
+    <th scope="col" className={cn('whitespace-nowrap border-b border-[#E6EBF1] px-3 py-3.5', className)}>
+      <span className="flex items-center gap-1.5">
+        <span className={cn('h-1.5 w-1.5 rounded-full', dot)} aria-hidden="true" />
+        {children}
+      </span>
+    </th>
+  );
+}
+
 function Quiet({ children }: { children: ReactNode }) {
-  return <span className="whitespace-nowrap text-[12.5px] text-[#8C9BAE]">—</span>;
+  return <span className="whitespace-nowrap text-[12.5px] text-[#8C9BAE]">{children}</span>;
 }
 
 /** The table skeleton while the first page loads. */

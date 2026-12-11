@@ -178,7 +178,7 @@ export function GlobalSearch({ className, compact = false }: { className?: strin
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Anchor asChild>
         <div className={cn('relative', className)}>
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-cx-nav-muted" strokeWidth={1.75} aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#0F766E]" strokeWidth={2.25} aria-hidden="true" />
           <input
             ref={inputRef}
             type="search"
@@ -197,9 +197,9 @@ export function GlobalSearch({ className, compact = false }: { className?: strin
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={onKeyDown}
-            className="h-11 w-full rounded-full border border-[#E2E4F6] bg-white pl-11 pr-14 text-[14px] text-cx-nav-ink shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition-[border-color,box-shadow] placeholder:text-cx-text-3 hover:border-cx-nav-blue/40 focus:border-cx-nav-blue focus:outline-none focus:ring-4 focus:ring-cx-nav-blue/15 [&::-webkit-search-cancel-button]:cursor-pointer"
+            className="h-11 w-full rounded-full border border-[#D6E6EC] bg-white pl-11 pr-14 text-[14px] text-cx-nav-ink shadow-[0_10px_20px_-14px_rgba(3,45,56,0.65)] transition-[border-color,box-shadow] placeholder:text-cx-text-3 focus:border-[#2DD4BF] focus:outline-none focus:ring-4 focus:ring-[#2DD4BF]/40 md:border-white [&::-webkit-search-cancel-button]:cursor-pointer"
           />
-          <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-cx-nav-line bg-white px-1.5 py-0.5 font-sans text-[11px] text-cx-text-3 lg:block" aria-hidden="true">
+          <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md bg-[#E6F6F5] px-1.5 py-0.5 font-sans text-[11px] font-semibold text-[#0F766E] lg:block" aria-hidden="true">
             {shortcut}
           </kbd>
         </div>

@@ -195,6 +195,15 @@ Schedule::command('clinic:staff-alerts')->dailyAt('19:30')->timezone(config('rec
 /* The owner's evening: what the clinic took in today, and stock that needs attention. */
 Schedule::command('clinic:owner-alerts')->dailyAt('21:00')->timezone(config('reception.timezone', 'Asia/Kolkata'))->withoutOverlapping();
 
+/* And next morning, a reminder if yesterday's money was never counted. */
+Schedule::command('clinic:owner-alerts --morning')->dailyAt('09:00')->timezone(config('reception.timezone', 'Asia/Kolkata'))->withoutOverlapping();
+
+/* On the 1st, last month's salaries worked out as a draft for the owner to check. */
+Schedule::command('clinic:open-payroll')->monthlyOn(1, '07:00')->timezone(config('reception.timezone', 'Asia/Kolkata'))->withoutOverlapping();
+
+/* Then last month's profit and loss, after the salaries above are in it. */
+Schedule::command('clinic:monthly-report')->monthlyOn(1, '08:00')->timezone(config('reception.timezone', 'Asia/Kolkata'))->withoutOverlapping();
+
 /*
  * Queue health (config/observability.php). `queue:monitor` raises QueueBusy
  * when a named queue backs up past its threshold, which the performance log

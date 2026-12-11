@@ -4,14 +4,18 @@ use App\BranchStatus;
 use App\ClinicRole;
 use App\Models\Branch;
 use App\Models\ClinicalEncounter;
+use App\Models\ClinicExpense;
 use App\Models\ClinicMembership;
 use App\Models\ClinicReportExport;
+use App\Models\ClinicSalaryStructure;
 use App\Models\CompanyFeature;
 use App\Models\CompanyPlan;
 use App\Models\CompanySubscription;
 use App\Models\PatientVisit;
 use App\PaymentMethod;
 use App\Services\BillingService;
+use App\Services\Business\ClinicExpenses;
+use App\Services\Business\ClinicPayroll;
 use App\Services\PaymentService;
 use App\Services\Physio\SessionPackages;
 use App\Services\Reports\ClinicReports;
@@ -268,6 +272,86 @@ test('the patients report names the doctor who saw the patient and shows what wa
     expect(collect($result['rows'])->keyBy('patient')['Seen Refunded'])->toMatchArray(['doctor' => $this->f->doctorB->name, 'billed' => 1000.0, 'paid' => 1000.0, 'refunded' => 300.0])
         ->and($summary['Collected'])->toEqual(1000)
         ->and($summary['Refunded'])->toEqual(300);
+});
+
+test('new patients are counted by how they heard about the clinic, with what each group has paid less refunds', function () {
+    $friend = $this->f->patient('Asha', 'Friend');
+    $friend->profile()->updateOrCreate([], ['clinic_id' => $friend->clinic_id, 'referral_source' => 'friend_family']);
+    $this->f->patient('Neel', 'Unasked');
+    $bill = app(BillingService::class)->createBill($this->f->clinic, $friend, $this->f->branch, [['description' => 'Filling', 'quantity' => 1, 'unit_price' => 1000]]);
+    app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Upi, 800);
+    app(PaymentService::class)->recordRefund($bill->fresh(), 100, 'Overcharged');
+
+    $result = ($this->report)('patients_sources');
+
+    expect($result['rows'])->toEqual([
+        ['source' => 'Friend or family', 'patients' => 1, 'collected' => 700],
+        ['source' => 'Not asked', 'patients' => 1, 'collected' => 0],
+    ])->and(collect($result['summary'])->pluck('value', 'label')->all())->toEqual(['New patients' => 2, 'Told us how' => 1, 'Collected from them' => 700]);
+});
+
+test('profit and loss takes refunds, approved expenses and salaries off the money collected, month by month', function () {
+    $bill = app(BillingService::class)->createBill($this->f->clinic, $this->f->patient('Profit', 'Loss'), $this->f->branch, [['description' => 'Implant', 'quantity' => 1, 'unit_price' => 50000]]);
+    app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Upi, 50000);
+    app(PaymentService::class)->recordRefund($bill->fresh(), 1000, 'Overcharged');
+    $category = app(ClinicExpenses::class)->categories($this->f->clinic)->first();
+    // A request nobody has approved is not money spent.
+    foreach (['paid' => 4000, 'pending' => 9000] as $status => $amount) {
+        ClinicExpense::query()->withoutGlobalScopes()->create([
+            'clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'category_id' => $category->id,
+            'title' => 'Supplies', 'amount' => $amount, 'spent_on' => '2026-10-05', 'status' => $status, 'created_by' => $this->f->owner->id,
+        ]);
+    }
+    ClinicSalaryStructure::query()->withoutGlobalScopes()->create([
+        'clinic_id' => $this->f->clinic->id, 'clinic_employee_id' => $this->f->doctorA->id, 'salary_type' => 'monthly', 'base_amount' => 20000, 'effective_from' => '2026-01-01', 'created_by' => $this->f->owner->id,
+    ]);
+    app(ClinicPayroll::class)->open($this->f->clinic, '2026-10', $this->f->owner);
+
+    $result = ($this->report)('finance_profit', ['from' => '2026-09-15', 'to' => '2026-10-20']);
+
+    expect($result['rows'])->toEqual([
+        ['month' => 'September 2026', 'collected' => 0, 'expenses' => 0, 'salaries' => 0, 'profit' => 0, 'payroll' => 'Not worked out yet'],
+        ['month' => 'October 2026', 'collected' => 49000, 'expenses' => 4000, 'salaries' => 20000, 'profit' => 25000, 'payroll' => 'Draft, not finalised'],
+    ])
+        // September's salaries are missing, so the total is not called profit.
+        ->and(collect($result['summary'])->pluck('value', 'label')['Left before salaries are worked out'])->toEqual(25000)
+        ->and(collect(($this->report)('finance_profit')['summary'])->pluck('value', 'label')['Profit'])->toEqual(25000);
+});
+
+test('profit and loss is the whole clinic\'s, so a member limited to one branch does not get it', function () {
+    [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    $as = fn () => $this->actingAs($admin)->withSession($session);
+    $as()->get('/clinic/reports?report=finance_profit')->assertOk();
+
+    $membership = ClinicMembership::query()->where('user_id', $admin->id)->firstOrFail();
+    $membership->forceFill(['has_all_branches_access' => false])->save();
+    $membership->syncAssignedBranches(collect([$this->f->branch]));
+
+    $as()->get('/clinic/reports?report=finance_profit')->assertNotFound();
+});
+
+test('treatments stopped midway are those whose patient has not come for a month and has nothing booked', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-08-01 10:00', 'Asia/Kolkata'));
+    $start = function (string $name) {
+        $patient = $this->f->patient($name, 'Patient');
+        app(PatientTreatments::class)->startAdHoc($patient, 'physiotherapy', "{$name} plan", $this->t->physio, $this->f->branch, $this->f->owner);
+
+        return $patient;
+    };
+    $start('Gone');
+    $seen = $start('Seen');
+    $booked = $start('Booked');
+    $this->travelTo(CarbonImmutable::parse('2026-10-20 10:00', 'Asia/Kolkata'));
+    PatientVisit::query()->withoutGlobalScopes()->forceCreate([
+        'clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $seen->id, 'doctor_id' => $this->f->doctorA->id,
+        'visit_date' => '2026-10-10', 'visit_status' => 'completed', 'registration_type' => 'repeat',
+    ]);
+    $this->f->appointment($booked, $this->f->doctorA, CarbonImmutable::parse('2026-10-25 10:00'));
+
+    $result = ($this->report)('clinical_dropoffs');
+
+    expect($result['rows'])->toHaveCount(1)
+        ->and($result['rows'][0])->toMatchArray(['patient' => 'Gone Patient', 'treatment' => 'Gone plan', 'last_visit' => null, 'days' => 80]);
 });
 
 test('the patients report counts only the chosen branch\'s money for a patient seen at two branches', function () {

@@ -14,6 +14,8 @@ export interface SafetyFlag {
 
 export interface QueueRow {
   id: number;
+  /** The number the patient is called by, here and on the waiting-room screen. */
+  token: number;
   status: string;
   priority: string;
   patient: { id: number; name: string; uhid: string | null; age: number | null; gender: string | null } | null;

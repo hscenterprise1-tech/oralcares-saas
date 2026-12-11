@@ -62,6 +62,14 @@ test('New Case registers the patient, records conditions and allergies, and chec
     expect($patient->alerts()->orderBy('description')->pluck('description')->all())->toBe(['Allergy: Latex', 'Diabetes']);
 });
 
+test('how the patient heard about the clinic is saved, and only from the offered choices', function () {
+    ($this->newCase)(['referral_source' => 'billboard'])->assertUnprocessable()->assertJsonValidationErrors('referral_source');
+
+    ($this->newCase)(['referral_source' => 'google'])->assertCreated();
+
+    expect(Patient::sole()->profile->referral_source)->toBe('google');
+});
+
 test('if the check-in fails, nothing is registered', function () {
     ClinicQueue::query()->withoutGlobalScopes()->create([
         'clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'queue_date' => '2026-10-04', 'name' => 'Closed', 'closed_at' => now(),

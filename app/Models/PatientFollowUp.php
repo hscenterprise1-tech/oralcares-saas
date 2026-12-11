@@ -6,6 +6,7 @@ use App\Traits\ClinicScoped;
 use App\Traits\InheritsClinicOwnership;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A review the patient is due for: asked for when a consultation is signed,
@@ -60,6 +61,12 @@ class PatientFollowUp extends Model
     public function isOpen(): bool
     {
         return in_array($this->status, [self::DUE, self::BOOKED], true);
+    }
+
+    /** The calls made about it, newest first. */
+    public function calls(): HasMany
+    {
+        return $this->hasMany(PatientFollowUpCall::class, 'follow_up_id')->latest('id');
     }
 
     /** The treatment this follow-up belongs to, if any. */

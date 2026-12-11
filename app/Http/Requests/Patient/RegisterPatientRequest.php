@@ -75,6 +75,7 @@ class RegisterPatientRequest extends FormRequest
             'country' => [$rule('address_country'), 'string', 'max:80'],
             'emergency_contact_name' => [$rule('emergency_contact'), 'string', 'max:100'],
             'emergency_contact_phone' => [$rule('emergency_contact'), 'string', 'max:20', new PhoneNumber],
+            'referral_source' => [$rule('referral_source'), 'string', Rule::in(array_keys(PatientProfile::REFERRAL_SOURCES))],
 
             // Clinical: each entry a catalogue key, or a custom name (checked
             // against the clinic's enabled catalogue by PatientRegistrar).
@@ -179,7 +180,7 @@ class RegisterPatientRequest extends FormRequest
     {
         return collect($this->validated())->only([
             'address', 'locality', 'city', 'state', 'pincode', 'country',
-            'emergency_contact_name', 'emergency_contact_phone', 'preferred_channel',
+            'emergency_contact_name', 'emergency_contact_phone', 'preferred_channel', 'referral_source',
         ])->all();
     }
 

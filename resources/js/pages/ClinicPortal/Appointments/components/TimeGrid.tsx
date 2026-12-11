@@ -299,13 +299,18 @@ export function TimeGrid({
 
           {dates.map((date) => {
             const items = byDate.get(date) ?? [];
-            const placed = layoutOverlaps(
-              items.map((item) => ({
-                id: item.id,
-                start: minutesOf(item.start),
-                end: minutesOf(item.start) + Math.max(item.duration_minutes, slotMinutes),
-              })),
+            const spans = items.map((item) => ({
+              id: item.id,
+              start: minutesOf(item.start),
+              end: minutesOf(item.start) + Math.max(item.duration_minutes, slotMinutes),
+              gaveUp: item.display_status === 'cancelled' || item.display_status === 'no_show',
+            }));
+            const meets = (a: (typeof spans)[number], b: (typeof spans)[number]) => a.start < b.end && b.start < a.end;
+            // In a week column, a cancelled or missed booking whose time was taken again shrinks to a strip, so the live name stays readable.
+            const strips = new Map(
+              spans.filter((gone) => !single && gone.gaveUp && spans.some((live) => !live.gaveUp && meets(live, gone))).map((span) => [span.id, span]),
             );
+            const placed = layoutOverlaps(spans.filter((span) => !strips.has(span.id)));
             const blocked = blockedReason(date);
             const unavailable = blocked ? [[gridStart, gridEnd] as Window] : complement(windowsFor(date), gridStart, gridEnd);
             const isToday = date === today;
@@ -383,20 +388,36 @@ export function TimeGrid({
                       </button>
                     ))}
 
-                {items.map((item) => {
+                {items.map((item, index) => {
+                  if (strips.has(item.id)) {
+                    const gone = `${statusStyle(item.display_status).label}: ${personName(item)}, ${clock12(minutesOf(item.start))}`;
+
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onSelect(item)}
+                        aria-label={gone}
+                        title={gone}
+                        className="absolute right-0 z-[3] w-3 rounded-l-md bg-rose-300 hover:bg-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
+                        style={{ top: top(minutesOf(item.start)) + 1, height: Math.max(item.duration_minutes, slotMinutes) * pxPerMin - 2 }}
+                      />
+                    );
+                  }
                   const position = placed.get(item.id);
-                  const width = 100 / (position?.columns ?? 1);
+                  const columns = position?.columns ?? 1;
+                  const room = [...strips.values()].some((strip) => meets(strip, spans[index])) ? '(100% - 14px)' : '100%';
 
                   return (
                     <AppointmentBlock
                       key={item.id}
                       item={item}
                       wide={single}
-                      narrow={!single && (position?.columns ?? 1) > 1}
+                      narrow={!single && columns > 1}
                       top={top(minutesOf(item.start))}
                       height={Math.max(item.duration_minutes, slotMinutes) * pxPerMin}
-                      left={`${(position?.column ?? 0) * width}%`}
-                      width={`${width}%`}
+                      left={`calc(${room} * ${(position?.column ?? 0) / columns})`}
+                      width={`calc(${room} / ${columns})`}
                       faded={drag?.appointment.id === item.id}
                       draggable={canMove && item.upcoming}
                       onPointerDown={(event, mode) => beginDrag(event, item, mode)}
@@ -465,7 +486,7 @@ function AppointmentBlock({
   const tiny = height < 34;
   const short = height < 58;
   const time = clock12(minutesOf(item.start));
-  const label = `${time}, ${name}${item.service ? `, ${item.service.name}` : ''}${item.provider_name ? `, with ${item.provider_name}` : ''}, ${style.label}`;
+  const label = `${time}, ${name}${item.new_case ? ', new patient' : ''}${item.service ? `, ${item.service.name}` : ''}${item.provider_name ? `, with ${item.provider_name}` : ''}, ${style.label}`;
 
   return (
     <div className={cn('absolute z-[2] px-0.5 py-px', wide && 'pl-[188px] sm:pl-[196px]')} style={{ top, height, left, width }}>
@@ -494,7 +515,8 @@ function AppointmentBlock({
             <span className="flex min-w-0 items-center gap-1.5">
               {!(narrow && !tiny) && <span className="shrink-0 text-[10.5px] font-bold tabular-nums opacity-75">{time}</span>}
               <span className="truncate text-[12px] font-bold leading-tight">{name}</span>
-              {item.new_case && (
+              {/* In a week column the tag would cut the name short, so it moves to the line below. */}
+              {item.new_case && wide && (
                 <span className="shrink-0 rounded-full bg-white/80 px-1.5 text-[9px] font-bold uppercase tracking-wide">New</span>
               )}
               {item.provider_on_leave && item.upcoming && (
@@ -503,6 +525,7 @@ function AppointmentBlock({
             </span>
             {!tiny && !narrow && (
               <span className="mt-0.5 block truncate text-[11px] font-medium leading-tight opacity-85">
+                {item.new_case && !wide && <strong className="font-bold">New · </strong>}
                 {item.service?.name ?? 'Appointment'}
                 {short && item.provider_name ? ` · ${item.provider_name}` : ''}
               </span>

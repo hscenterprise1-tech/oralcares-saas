@@ -139,7 +139,10 @@ class LeaveController extends Controller
 
         $affected = $this->workflow->affected($leave, $this->branchScope())->count();
 
-        return redirect()->route('clinic.leave.index', ['leave' => $leave->id])->with('success', $affected > 0
+        // Decided from the Approvals page: stay there. Otherwise open the leave, with the appointments it affects.
+        $next = $request->boolean('from_approvals') ? back() : redirect()->route('clinic.leave.index', ['leave' => $leave->id]);
+
+        return $next->with('success', $affected > 0
             ? "Leave approved. {$affected} ".($affected === 1 ? 'appointment is affected and needs review.' : 'appointments are affected and need review.')
             : 'Leave approved. No booked appointments are affected.');
     }

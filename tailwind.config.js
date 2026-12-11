@@ -194,7 +194,7 @@ export default {
                 'clinic-card': '0 1px 2px rgba(11,11,15,0.04), 0 6px 18px -10px rgba(11,11,15,0.12)',
                 'clinic-lift': '0 2px 6px rgba(11,11,15,0.05), 0 20px 44px -20px rgba(11,11,15,0.20)',
                 'clinic-ink': '0 6px 22px -8px rgba(11,11,15,0.45)',
-                'cx-card': '0 1px 2px rgba(15,23,42,0.04), 0 8px 24px -14px rgba(15,23,42,0.14)',
+                'cx-card': '0 1px 2px rgba(16,24,40,0.05), 0 14px 28px -22px rgba(15,60,90,0.45)',
                 'cx-raised': '0 2px 6px rgba(15,23,42,0.06), 0 18px 40px -18px rgba(15,23,42,0.22)',
                 ...ovsTokens.boxShadow,
                 /* The Company calendar's softer, deeper surface, which the owner chose for the whole portal. */

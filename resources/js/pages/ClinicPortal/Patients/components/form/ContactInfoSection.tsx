@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { Mail, MapPin, Phone } from 'lucide-react';
-import { Field, Input } from '@/clinic/ui/controls';
+import { Field, Input, Select } from '@/clinic/ui/controls';
+import { REFERRAL_SOURCES } from '@/pages/Clinic/Reception/intake/PatientFields';
 import { SectionCard } from './SectionCard';
 
 export interface ContactInfoData {
@@ -10,15 +11,18 @@ export interface ContactInfoData {
   city: string;
   state: string;
   pincode: string;
+  referral_source: string;
 }
 
 interface ContactInfoSectionProps {
   data: ContactInfoData;
   onChange: <K extends keyof ContactInfoData>(field: K, value: ContactInfoData[K]) => void;
   errors: Partial<Record<keyof ContactInfoData, string>>;
+  /** The clinic's setting for "How did they hear about us?". */
+  referral?: 'required' | 'optional' | 'hidden';
 }
 
-export function ContactInfoSection({ data, onChange, errors }: ContactInfoSectionProps) {
+export function ContactInfoSection({ data, onChange, errors, referral = 'optional' }: ContactInfoSectionProps) {
   const baseId = useId();
 
   return (
@@ -150,6 +154,21 @@ export function ContactInfoSection({ data, onChange, errors }: ContactInfoSectio
             />
           </Field>
         </div>
+
+        {referral !== 'hidden' && (
+          <div className="sm:col-span-3">
+            <Field label="How did they hear about us?" htmlFor={`${baseId}-referral`} required={referral === 'required'} error={errors.referral_source}>
+              <Select
+                id={`${baseId}-referral`}
+                value={data.referral_source}
+                onChange={(e) => onChange('referral_source', e.target.value)}
+                options={REFERRAL_SOURCES}
+                placeholder="Not asked"
+                invalid={!!errors.referral_source}
+              />
+            </Field>
+          </div>
+        )}
       </div>
     </SectionCard>
   );

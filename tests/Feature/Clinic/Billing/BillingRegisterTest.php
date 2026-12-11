@@ -116,8 +116,8 @@ test('the billing sections are live destinations and show only the tabs a member
         expect(ClinicFrontend::available($route))->toBeTrue();
     }
 
-    expect(collect(($this->props)($this->asOwner, '/clinic/billing')['tabs'])->pluck('key')->all())->toBe(['bills', 'reversals', 'expenses', 'summary']);
+    expect(collect(($this->props)($this->asOwner, '/clinic/billing')['tabs'])->pluck('key')->all())->toBe(['bills', 'outstanding', 'claims', 'reversals', 'expenses', 'summary']);
 
     [$clerk, $session] = $this->f->memberWithRole(ClinicRole::BillingStaff);
-    expect(collect(($this->props)(fn () => $this->actingAs($clerk)->withSession($session), '/clinic/billing')['tabs'])->pluck('key')->all())->toBe(['bills', 'reversals']);
+    expect(collect(($this->props)(fn () => $this->actingAs($clerk)->withSession($session), '/clinic/billing')['tabs'])->pluck('key')->all())->toBe(['bills', 'outstanding', 'claims', 'reversals']);
 });

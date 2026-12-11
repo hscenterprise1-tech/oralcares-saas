@@ -9,7 +9,7 @@ import { normalised, type FieldDefinition, type PatientFormProps } from './types
 /** The configurable fields, grouped as an owner thinks of them, with the forms' own wording. */
 export const FIELD_GROUPS: { key: string; title: string; note?: string; fields: [string, string][] }[] = [
   { key: 'identity', title: 'Identity', fields: [['last_name', 'Last name'], ['gender', 'Gender'], ['date_of_birth', 'Date of birth'], ['blood_group', 'Blood group']] },
-  { key: 'contact', title: 'Contact', fields: [['alternate_phone', 'Alternate mobile'], ['email', 'Email'], ['emergency_contact', 'Emergency contact']] },
+  { key: 'contact', title: 'Contact', fields: [['alternate_phone', 'Alternate mobile'], ['email', 'Email'], ['emergency_contact', 'Emergency contact'], ['referral_source', 'How they heard about you']] },
   {
     key: 'address',
     title: 'Address',

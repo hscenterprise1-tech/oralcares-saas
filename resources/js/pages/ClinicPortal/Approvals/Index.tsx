@@ -14,6 +14,7 @@ import { LinkTabs } from '@/clinic/ui/Tabs';
 import { EmptyState } from '@/clinic/ui/states';
 import type { Paginated } from '@/clinic/types';
 import { cn } from '@/lib/utils';
+import { Waiting, type WaitingProps } from './Waiting';
 
 interface ThreadEntry {
   at: string;
@@ -52,6 +53,8 @@ interface Props {
   owner: boolean;
   ownerMode: boolean;
   links: Links;
+  waiting: WaitingProps;
+  currency: string;
 }
 
 /** The state, in the shared state colours, always with its word. */
@@ -100,7 +103,7 @@ type Dialog = { kind: 'approve' | 'reject' | 'clarify' | 'respond' | 'cancel'; r
  * withdraw their own. The server decides who sees and may do what; this page
  * only offers what each request's `can` says.
  */
-export default function ApprovalsIndex({ requests, tab, counts, owner, ownerMode, links }: Props) {
+export default function ApprovalsIndex({ requests, tab, counts, owner, ownerMode, links, waiting, currency }: Props) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
   const [dialog, setDialog] = useState<Dialog>(null);
   const stepUp = useOwnerModeStepUp();
@@ -113,10 +116,14 @@ export default function ApprovalsIndex({ requests, tab, counts, owner, ownerMode
         title="Approvals"
         description={
           owner
-            ? 'Changes your team has asked you to make. Nothing is removed or voided until you approve it.'
+            ? 'Everything waiting for your yes or no: leave, expenses, and records your team asks to remove.'
             : 'Changes you have asked the owner to make, and what they decided.'
         }
       />
+
+      <Waiting waiting={waiting} currency={currency} />
+
+      {(waiting.leaves || waiting.expenses) && <h2 className="mb-2 text-[15px] font-semibold text-cx-nav-ink">Requests to remove or void records</h2>}
 
       {owner && !ownerMode && (
         <Notice tone="info" title="Deciding needs Owner Mode" className="mb-4">

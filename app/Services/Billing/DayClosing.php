@@ -49,11 +49,17 @@ class DayClosing
             ->selectRaw($method.' as method, r.amount as amount');
         $returned = DB::query()->fromSub($refunds, 'refunded')->selectRaw('method, coalesce(sum(amount), 0) as total')->groupBy('method')->get()->keyBy('method');
 
-        $methods = collect(PaymentMethod::cases())->map(function (PaymentMethod $method) use ($received, $returned) {
-            $in = round((float) ($received[$method->value]->total ?? 0), 2);
-            $out = round((float) ($returned[$method->value]->total ?? 0), 2);
+        // Advances are money in the drawer the day they are taken; paying a bill out of one later moves no money.
+        $advances = DB::table('patient_advances')->where('clinic_id', $clinic->id)->where('branch_id', $branch->id)->where('created_at', '>=', $from)->where('created_at', '<', $to)
+            ->selectRaw('payment_method, kind, count(*) as count, coalesce(sum(amount), 0) as total')->groupBy('payment_method', 'kind')->get();
+        $advance = fn (string $method, string $kind) => $advances->first(fn ($row) => $row->payment_method === $method && $row->kind === $kind);
 
-            return ['method' => $method->value, 'label' => $method->label(), 'collected' => $in, 'returned' => $out, 'net' => round($in - $out, 2), 'count' => (int) ($received[$method->value]->count ?? 0)];
+        $methods = collect(PaymentMethod::cases())->reject(fn (PaymentMethod $method) => $method === PaymentMethod::Advance)->map(function (PaymentMethod $method) use ($received, $returned, $advance) {
+            $deposits = $advance($method->value, 'deposit');
+            $in = round((float) ($received[$method->value]->total ?? 0) + (float) ($deposits->total ?? 0), 2);
+            $out = round((float) ($returned[$method->value]->total ?? 0) + (float) ($advance($method->value, 'return')->total ?? 0), 2);
+
+            return ['method' => $method->value, 'label' => $method->label(), 'collected' => $in, 'returned' => $out, 'net' => round($in - $out, 2), 'count' => (int) ($received[$method->value]->count ?? 0) + (int) ($deposits->count ?? 0)];
         })->filter(fn (array $row) => $row['collected'] > 0 || $row['returned'] > 0)->values()->all();
 
         $unrecorded = round((float) ($returned->first(fn ($row) => $row->method === null)?->total ?? 0), 2);
@@ -64,7 +70,8 @@ class DayClosing
         $closing = DailyCashClosing::query()->withoutGlobalScopes()->where('branch_id', $branch->id)->whereDate('business_date', $date)->with('closer:id,name')->first();
         $after = $closing
             ? DB::table('patient_billing_payments')->where('clinic_id', $clinic->id)->where('branch_id', $branch->id)->where('status', 'successful')
-                ->where('paid_at', '>=', $from)->where('paid_at', '<', $to)->where('created_at', '>', $closing->closed_at)->count()
+                ->where('paid_at', '>=', $from)->where('paid_at', '<', $to)->where('payment_method', '!=', PaymentMethod::Advance->value)->where('created_at', '>', $closing->closed_at)->count()
+                + DB::table('patient_advances')->where('clinic_id', $clinic->id)->where('branch_id', $branch->id)->where('created_at', '>=', $from)->where('created_at', '<', $to)->where('created_at', '>', $closing->closed_at)->count()
             : 0;
 
         return [

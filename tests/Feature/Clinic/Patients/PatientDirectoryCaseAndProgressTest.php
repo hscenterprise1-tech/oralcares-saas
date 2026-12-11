@@ -68,6 +68,18 @@ test('a visit that was not attended does not change the case', function () {
         ->and(($this->rows)('?view=today'))->toHaveCount(0);
 });
 
+test('each patient carries the date of their last attended visit', function () {
+    $patient = $this->f->patient('Came', 'Back');
+    ($this->visit)($patient, '2026-09-01', 'completed');
+    ($this->visit)($patient, '2026-10-10', 'completed');
+    ($this->visit)($patient, '2026-10-17', 'cancelled');
+    $this->f->patient('Never', 'Seen');
+
+    $rows = ($this->rows)();
+    expect($rows['Came Back']['last_visit_on'])->toBe('2026-10-10')
+        ->and($rows['Never Seen']['last_visit_on'])->toBeNull();
+});
+
 test('several visits today are still one patient, showing the latest visit\'s case', function () {
     $patient = $this->f->patient('Twice', 'Today');
     ($this->visit)($patient, '2026-10-17', 'completed');

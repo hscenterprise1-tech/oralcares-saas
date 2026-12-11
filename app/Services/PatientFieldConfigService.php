@@ -82,6 +82,7 @@ class PatientFieldConfigService
         'address_country' => self::OPTIONAL,
         'surgical_history' => self::OPTIONAL,
         'family_history' => self::OPTIONAL,
+        'referral_source' => self::OPTIONAL,
     ];
 
     /** The address parts; each follows the address line's setting until given its own. */
@@ -149,7 +150,7 @@ class PatientFieldConfigService
      * are. Contact details and the address are offered too, folded away in
      * the dialog's Contact details section until opened (or required).
      */
-    private const NEW_CASE_DEFAULTS = ['last_name', 'date_of_birth', 'gender', 'allergies', 'medical_conditions', 'doctor_id', 'alternate_phone', 'email', 'address', 'emergency_contact'];
+    private const NEW_CASE_DEFAULTS = ['last_name', 'date_of_birth', 'gender', 'allergies', 'medical_conditions', 'doctor_id', 'alternate_phone', 'email', 'address', 'emergency_contact', 'referral_source'];
 
     /**
      * The state of every configurable field (the shape the forms and older

@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Wallet } from 'lucide-react';
+import { Calculator, Wallet } from 'lucide-react';
 import { Link, router } from '@inertiajs/react';
 import { BillDetailDialog } from '@/clinic/billing/BillDetailDialog';
 import { BillingTabs, clean, day, FilterBar, Figure, Pager, when, type BillingTab, type PagedList } from '@/clinic/billing/BillingFrame';
+import { DayClosingDialog } from '@/pages/ClinicPortal/FrontDesk/components/DayClosingDialog';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { StatusBadge } from '@/clinic/ui/badges';
+import { Button } from '@/clinic/ui/Button';
 import { Card } from '@/clinic/ui/Card';
 import { Field, Input, Select } from '@/clinic/ui/controls';
 import { DatePicker } from '@/clinic/ui/DatePicker';
@@ -56,7 +58,9 @@ interface Props {
   methods: Option[];
   branches: Option[];
   tabs: BillingTab[];
-  links: { bill: string };
+  links: { bill: string; closing: string | null };
+  currency: string;
+  close_day: string | null;
 }
 
 /**
@@ -64,9 +68,10 @@ interface Props {
  * paged on the server, with totals that are the sums of the rows the filters
  * select. A bill opens in full with only the actions the server offers.
  */
-export default function BillingIndex({ view, bills, collections, totals, ready, filters, statuses, methods, branches, tabs, links }: Props) {
+export default function BillingIndex({ view, bills, collections, totals, ready, filters, statuses, methods, branches, tabs, links, currency, close_day: closeDay }: Props) {
   const [draft, setDraft] = useState(filters);
   const [open, setOpen] = useState<number | null>(null);
+  const [closing, setClosing] = useState(closeDay !== null && links.closing !== null);
   const query = { view: view === 'collections' ? 'collections' : null, q: filters.q, status: filters.status, branch: filters.branch, from: filters.from, to: filters.to, method: filters.method };
   const apply = (next = draft) => router.get(window.location.pathname, clean({ view: query.view, ...next }), { preserveScroll: true, preserveState: true });
   const dirty = Boolean(filters.q || filters.status || filters.branch || filters.from || filters.to || filters.method);
@@ -74,7 +79,18 @@ export default function BillingIndex({ view, bills, collections, totals, ready, 
 
   return (
     <ClinicPortalShell title="Billing">
-      <PageHeader icon={Wallet} title="Billing" description="Bills raised at the clinic, what has been collected, and what is still due." />
+      <PageHeader
+        icon={Wallet}
+        title="Billing"
+        description="Bills raised at the clinic, what has been collected, and what is still due."
+        actions={
+          links.closing && (
+            <Button icon={Calculator} onClick={() => setClosing(true)}>
+              Close the day
+            </Button>
+          )
+        }
+      />
       <BillingTabs tabs={tabs} current="bills" />
 
       <PillTabs label="Show" className="mb-4" value={view} onChange={switchView} options={[{ key: 'bills', label: 'Bills' }, { key: 'collections', label: 'Collections' }]} />
@@ -203,6 +219,7 @@ export default function BillingIndex({ view, bills, collections, totals, ready, 
       </p>
 
       {open !== null && <BillDetailDialog billId={open} url={links.bill} onClose={() => setOpen(null)} />}
+      {closing && links.closing && <DayClosingDialog url={links.closing} currency={currency} initialDate={closeDay} onClose={() => setClosing(false)} />}
     </ClinicPortalShell>
   );
 }

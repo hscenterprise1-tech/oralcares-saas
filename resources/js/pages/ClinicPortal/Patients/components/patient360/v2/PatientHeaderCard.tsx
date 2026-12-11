@@ -26,7 +26,7 @@ function initials(name: string): string {
 
 function Fact({ icon, tone, label, children }: { icon: LucideIcon; tone: Tone; label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col items-start gap-2 rounded-[16px] bg-white/80 p-3 ring-1 ring-inset ring-white sm:flex-row sm:items-center sm:gap-3">
+    <div className="flex min-w-0 flex-col items-start gap-2 rounded-[18px] bg-white p-3 shadow-[0_10px_20px_-16px_rgba(2,44,62,0.7)] sm:flex-row sm:items-center sm:gap-3">
       <IconTile icon={icon} tone={tone} size="sm" />
       <div className="min-w-0">
         <dt className="text-[11px] font-semibold uppercase tracking-wide text-cx-text-3">{label}</dt>
@@ -162,27 +162,25 @@ export function PatientHeaderCard({
         Patients
       </Link>
 
-      <section aria-label="Patient" className="relative isolate overflow-clip rounded-[26px] border border-white/80 shadow-[0_2px_6px_rgba(15,23,42,0.05),0_24px_48px_-30px_rgba(40,40,120,0.4)]">
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(118deg,#E2F6F5_0%,#E8F0FF_52%,#EFE9FE_100%)]" aria-hidden="true" />
-        <div className="absolute -right-24 -top-24 -z-10 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(44,198,180,0.22),transparent_70%)]" aria-hidden="true" />
-        <div className="absolute -bottom-32 right-40 -z-10 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(107,72,222,0.16),transparent_70%)]" aria-hidden="true" />
+      <section aria-label="Patient" className="relative isolate overflow-clip rounded-[26px] bg-[linear-gradient(115deg,#0F766E_0%,#0B84A5_55%,#3B82F6_100%)] shadow-[0_22px_40px_-26px_#0891B2]">
+        <span className="absolute -right-16 -top-24 -z-10 h-64 w-64 rounded-full bg-white/10" aria-hidden="true" />
+        <span className="absolute -bottom-32 right-48 -z-10 h-64 w-64 rounded-full bg-white/[0.07]" aria-hidden="true" />
 
-
-        <div className="flex flex-col gap-5 px-5 pb-5 pt-5 sm:px-7 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex flex-col gap-4 px-4 pb-4 pt-5 sm:px-7 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-4">
-            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[20px] bg-white text-[20px] font-semibold text-cx-blue-ink shadow-[0_8px_20px_-12px_rgba(30,50,110,0.5)] ring-4 ring-white/60 sm:h-[72px] sm:w-[72px] sm:text-[22px]" aria-hidden="true">
+            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[20px] bg-white text-[20px] font-bold text-[#0F766E] shadow-[0_8px_20px_-12px_rgba(2,44,62,0.6)] ring-4 ring-white/30 sm:h-[72px] sm:w-[72px] sm:text-[22px]" aria-hidden="true">
               {initials(patient.name)}
             </span>
             <div className="min-w-0">
-              <h1 className="text-[22px] font-semibold leading-7 tracking-[-0.02em] text-[#1D2E4A] [overflow-wrap:anywhere] sm:text-[26px] sm:leading-8">{patient.name}</h1>
+              <h1 className="text-[22px] font-bold leading-7 tracking-[-0.02em] text-white [overflow-wrap:anywhere] sm:text-[28px] sm:leading-9">{patient.name}</h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {patient.uhid && <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[12px] font-semibold text-cx-blue-ink shadow-[inset_0_0_0_1px_rgba(43,111,216,0.18)]">{patient.uhid}</span>}
-                {ageSex(patient.age, patient.gender) && <Pill tone="slate" className="bg-white/80">{ageSex(patient.age, patient.gender)}</Pill>}
+                {patient.uhid && <span className="rounded-full bg-white/20 px-2.5 py-0.5 font-mono text-[12px] font-semibold text-white">{patient.uhid}</span>}
+                {ageSex(patient.age, patient.gender) && <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11.5px] font-semibold text-white">{ageSex(patient.age, patient.gender)}</span>}
                 <Pill tone={status.tone}>{status.label}</Pill>
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 sm:justify-end [&>a]:flex-auto [&>a]:whitespace-nowrap [&>button:not([aria-label='More actions'])]:flex-auto [&>button]:whitespace-nowrap sm:[&>a]:flex-none sm:[&>button]:flex-none">{primary}</div>
+          <div className="flex w-full flex-wrap items-center gap-2 rounded-[26px] bg-white p-1.5 shadow-[0_14px_24px_-16px_rgba(2,44,62,0.7)] empty:hidden sm:w-fit sm:justify-end [&>a]:flex-auto [&>a]:whitespace-nowrap [&>button:not([aria-label='More actions'])]:flex-auto [&>button]:whitespace-nowrap sm:[&>a]:flex-none sm:[&>button]:flex-none">{primary}</div>
         </div>
 
         <dl className="grid grid-cols-2 gap-2 px-4 pb-4 sm:gap-2.5 sm:px-7 sm:pb-5 xl:grid-cols-4">
@@ -203,7 +201,7 @@ export function PatientHeaderCard({
         </dl>
 
         {context.clinical && (
-          <div className="border-t border-white/70 bg-white/55 px-5 py-2.5 sm:px-7">
+          <div className="bg-white px-5 py-2.5 sm:px-7">
             <MedicalHistoryLine context={context} onOpen={onOpenMedicalHistory} />
           </div>
         )}

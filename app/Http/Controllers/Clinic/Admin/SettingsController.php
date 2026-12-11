@@ -7,12 +7,14 @@ use App\Http\Controllers\Concerns\LinksSettingsPages;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Clinic\UpdateCaseNumberConfigRequest;
 use App\Models\Clinic;
+use App\Models\ClinicalProcedure;
 use App\Models\ClinicSettingAudit;
 use App\Models\ClinicWhatsAppSettings;
 use App\Services\Appointments\AppointmentSettingsService;
 use App\Services\Business\ClinicOwnerAlerts;
 use App\Services\Clinical\ClinicalCatalogue;
 use App\Services\ClinicContext;
+use App\Services\Communication\PatientMessaging;
 use App\Services\Onboarding\Sections\BillingReceptionSection;
 use App\Services\Patient\CaseNumberConfigService;
 use App\Services\Patient\ClinicSpecialties;
@@ -24,12 +26,15 @@ use App\Services\Physio\PhysioCatalogue;
 use App\Services\Reception\PatientFlowConfigService;
 use App\Services\Security\SecurityAudit;
 use App\Services\WhatsApp\ClinicWhatsApp;
+use App\Services\WhatsApp\PatientReplyActions;
 use App\Support\ClinicAccess\ClinicModules;
 use App\Support\Clinical\DefaultClinicalCatalogue;
 use App\Support\ClinicClock;
+use App\Support\PrintDesign;
 use App\Support\Specialty\PracticeAreas;
 use App\Support\Specialty\SpecialtyRegistry;
 use App\VisitPriority;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -366,6 +371,9 @@ class SettingsController extends Controller
     /** Recall intervals offered (months); 0 turns the dental recall off. */
     public const RECALL_MONTHS = [0, 3, 6, 9, 12];
 
+    /** Recall times a single treatment may have of its own; 0 books none after it. */
+    public const RECALL_RULE_MONTHS = [0, 1, 3, 6, 9, 12, 18, 24];
+
     /**
      * The owner's automation settings in one place: what runs by itself for
      * patients (missed appointments, dental recall) and which WhatsApp
@@ -385,11 +393,21 @@ class SettingsController extends Controller
                 'no_show_after_minutes' => $booking['no_show_after_minutes'],
                 'recall_months' => $automation->recallMonths($clinic),
                 'recall_choices' => self::RECALL_MONTHS,
+                'recall_rules' => collect($automation->recallRules($clinic))->map(fn (int $months, int $id) => ['procedure_id' => $id, 'months' => $months])->values()->all(),
+                'recall_rule_choices' => self::RECALL_RULE_MONTHS,
+                'recall_treatments' => $this->dentalServices($clinic)->orderBy('name')->limit(500)->get(['id', 'name'])
+                    ->map(fn (ClinicalProcedure $service) => ['id' => $service->id, 'name' => $service->name])->all(),
                 'staff_alerts' => app(ClinicWorkAlerts::class)->enabled($clinic),
                 'morning_digest' => (bool) ($clinic->communication_config['morning_digest'] ?? true),
                 'day_summary' => app(ClinicOwnerAlerts::class)->daySummaryEnabled($clinic),
                 'stock_alerts' => app(ClinicOwnerAlerts::class)->stockAlertsEnabled($clinic),
+                'payroll_draft' => app(ClinicOwnerAlerts::class)->payrollDraftEnabled($clinic),
+                'monthly_report' => app(ClinicOwnerAlerts::class)->monthlyReportEnabled($clinic),
+                'day_closing_alert' => app(ClinicOwnerAlerts::class)->dayClosingAlertEnabled($clinic),
+                'collection_drop_alert' => app(ClinicOwnerAlerts::class)->collectionDropAlertEnabled($clinic),
                 'auto_assign_doctor' => $automation->assignsFirstDoctor($clinic),
+                'whatsapp_replies' => app(PatientReplyActions::class)->enabled($clinic),
+                'message_language' => $clinic->communication_config['message_language'] ?? 'en',
             ],
             'whatsapp' => [
                 'enabled' => (bool) $settings->enabled,
@@ -507,11 +525,20 @@ class SettingsController extends Controller
             'auto_no_show' => ['required', 'boolean'],
             'no_show_after_minutes' => ['required', 'integer', 'min:5', 'max:240'],
             'recall_months' => ['required', 'integer', Rule::in(self::RECALL_MONTHS)],
+            'recall_rules' => ['sometimes', 'array', 'max:40'],
+            'recall_rules.*.procedure_id' => ['required', 'integer', 'distinct', Rule::in($this->dentalServices($clinic)->pluck('id')->all())],
+            'recall_rules.*.months' => ['required', 'integer', Rule::in(self::RECALL_RULE_MONTHS)],
             'staff_alerts' => ['sometimes', 'boolean'],
             'morning_digest' => ['sometimes', 'boolean'],
             'day_summary' => ['sometimes', 'boolean'],
             'stock_alerts' => ['sometimes', 'boolean'],
+            'payroll_draft' => ['sometimes', 'boolean'],
+            'monthly_report' => ['sometimes', 'boolean'],
+            'day_closing_alert' => ['sometimes', 'boolean'],
+            'collection_drop_alert' => ['sometimes', 'boolean'],
             'auto_assign_doctor' => ['sometimes', 'boolean'],
+            'whatsapp_replies' => ['sometimes', 'boolean'],
+            'message_language' => ['sometimes', Rule::in(['en', 'hi'])],
             // The messages are chosen on the WhatsApp page; a save without them leaves them as they are.
             'whatsapp_enabled' => ['sometimes', 'boolean'],
             'require_opt_in' => ['required_with:whatsapp_enabled', 'boolean'],
@@ -525,14 +552,26 @@ class SettingsController extends Controller
         $before = (array) ($clinic->communication_config ?? []);
         $changed = array_filter([
             'recall_months' => $data['recall_months'],
+            'recall_rules' => array_key_exists('recall_rules', $data)
+                ? array_map(fn (array $rule) => ['procedure_id' => (int) $rule['procedure_id'], 'months' => (int) $rule['months']], array_values($data['recall_rules']))
+                : null,
             'staff_alerts' => array_key_exists('staff_alerts', $data) ? (bool) $data['staff_alerts'] : null,
             'morning_digest' => array_key_exists('morning_digest', $data) ? (bool) $data['morning_digest'] : null,
             'day_summary' => array_key_exists('day_summary', $data) ? (bool) $data['day_summary'] : null,
             'stock_alerts' => array_key_exists('stock_alerts', $data) ? (bool) $data['stock_alerts'] : null,
+            'payroll_draft' => array_key_exists('payroll_draft', $data) ? (bool) $data['payroll_draft'] : null,
+            'monthly_report' => array_key_exists('monthly_report', $data) ? (bool) $data['monthly_report'] : null,
+            'day_closing_alert' => array_key_exists('day_closing_alert', $data) ? (bool) $data['day_closing_alert'] : null,
+            'collection_drop_alert' => array_key_exists('collection_drop_alert', $data) ? (bool) $data['collection_drop_alert'] : null,
             'auto_assign_doctor' => array_key_exists('auto_assign_doctor', $data) ? (bool) $data['auto_assign_doctor'] : null,
+            'whatsapp_replies' => array_key_exists('whatsapp_replies', $data) ? (bool) $data['whatsapp_replies'] : null,
+            'message_language' => $data['message_language'] ?? null,
         ], fn ($value, string $key) => $value !== null && ($before[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH);
         if ($changed !== []) {
             $clinic->update(['communication_config' => [...$before, ...$changed]]);
+            if (isset($changed['message_language'])) {
+                app(PatientMessaging::class)->useLanguage($clinic, $before['message_language'] ?? 'en', $changed['message_language']);
+            }
             ClinicSettingAudit::create([
                 'clinic_id' => $clinic->id, 'user_id' => $request->user()->id, 'section' => 'automation',
                 'old_values' => array_intersect_key($before, $changed), 'new_values' => $changed,
@@ -549,6 +588,13 @@ class SettingsController extends Controller
         }
 
         return back()->with('success', 'Automation settings saved.');
+    }
+
+    /** The clinic's own dental treatments (and those not tied to a specialty), the ones a recall rule can name. */
+    private function dentalServices(Clinic $clinic): Builder
+    {
+        return ClinicalProcedure::query()->where('clinic_id', $clinic->id)->where('is_active', true)->withinPlan($clinic)
+            ->where(fn (Builder $q) => $q->whereNull('specialty_key')->orWhereIn('specialty_key', ['dental', 'orthodontics']));
     }
 
     public function updateCaseNumber(UpdateCaseNumberConfigRequest $request, ClinicContext $context): RedirectResponse
@@ -571,7 +617,14 @@ class SettingsController extends Controller
             'payment_methods' => array_values((array) ($stored['payment_methods'] ?? BillingReceptionSection::DEFAULTS['payment_methods'])),
             'registration_fee' => isset($stored['registration_fee']) ? (float) $stored['registration_fee'] : null,
             'receipt_footer' => $stored['receipt_footer'] ?? null,
-            'options' => ['tax_modes' => BillingReceptionSection::TAX_MODES, 'payment_methods' => array_values((array) config('clinic_onboarding.payment_methods'))],
+            'upi_id' => $stored['upi_id'] ?? null,
+            'print_colour' => PrintDesign::name($clinic),
+            'prescription_footer' => $stored['prescription_footer'] ?? null,
+            'options' => [
+                'tax_modes' => BillingReceptionSection::TAX_MODES,
+                'payment_methods' => array_values((array) config('clinic_onboarding.payment_methods')),
+                'print_colours' => array_map(fn (array $colour) => $colour[0], PrintDesign::COLOURS),
+            ],
         ];
     }
 
@@ -589,7 +642,11 @@ class SettingsController extends Controller
             'payment_methods.*' => ['distinct', Rule::in((array) config('clinic_onboarding.payment_methods'))],
             'registration_fee' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'receipt_footer' => ['nullable', 'string', 'max:300'],
-        ]);
+            // Where patients pay: shown as a QR code when UPI is chosen at the desk.
+            'upi_id' => ['sometimes', 'nullable', 'string', 'max:120', 'regex:/^[\w.\-]{2,}@[a-zA-Z][a-zA-Z0-9]+$/'],
+            'print_colour' => ['sometimes', Rule::in(array_keys(PrintDesign::COLOURS))],
+            'prescription_footer' => ['sometimes', 'nullable', 'string', 'max:300'],
+        ], ['upi_id.regex' => 'Enter a UPI ID such as clinicname@bank.']);
         $before = $this->billingSettings($clinic);
 
         $clinic->update(['billing_config' => [
@@ -599,9 +656,13 @@ class SettingsController extends Controller
             'payment_methods' => array_values($data['payment_methods']),
             'registration_fee' => isset($data['registration_fee']) ? (float) $data['registration_fee'] : null,
             'receipt_footer' => $data['receipt_footer'] ?? null,
+            ...(array_key_exists('upi_id', $data) ? ['upi_id' => $data['upi_id']] : []),
+            ...array_intersect_key($data, array_flip(['print_colour', 'prescription_footer'])),
         ]]);
         app(SecurityAudit::class)->record('settings.billing_updated', $clinic, [
             'tax_mode' => [$before['tax_mode'], $data['tax_mode']], 'tax_percent' => [$before['tax_percent'], $data['tax_mode'] === 'none' ? 0 : (float) $data['tax_percent']],
+            // Where patient money goes, so a change is on record.
+            ...(array_key_exists('upi_id', $data) && $data['upi_id'] !== $before['upi_id'] ? ['upi_id' => [$before['upi_id'], $data['upi_id']]] : []),
         ], ['clinic_id' => $clinic->id]);
 
         return back()->with('success', 'Billing settings saved. They apply to bills made from now on.');

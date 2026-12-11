@@ -11,12 +11,17 @@ use App\Models\ClinicReportExport;
 use App\Services\ClinicContext;
 use App\Services\Reports\ClinicReports;
 use App\Services\Staff\StaffDirectory;
+use App\Support\ClinicClock;
+use App\Support\CsvCell;
 use App\Support\Specialty\SpecialtyRegistry;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -27,6 +32,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ReportController extends Controller
 {
+    /** The most rows a file written while the person waits holds. */
+    private const EXCEL_ROWS = 20000;
+
+    private const PDF_ROWS = 500;
+
     public function __construct(
         protected ClinicContext $clinicContext,
         protected ClinicReports $reports,
@@ -107,6 +117,48 @@ class ReportController extends Controller
         $input['branch_id'] = in_array($asked, $reach, true) ? $asked : ($this->clinicContext->workingBranch()?->id ?? ($reach[0] ?? 0));
 
         return $input;
+    }
+
+    /**
+     * The report on screen, as a file now: a spreadsheet (CSV, which Excel
+     * opens) or a PDF to print. Very long reports go through the queued export.
+     */
+    public function file(Request $request): SymfonyResponse
+    {
+        $clinic = $this->clinicContext->clinic() ?? abort(403);
+        $available = $this->reports->available($clinic, $request->user());
+        $key = (string) $request->query('report');
+        abort_unless(isset($available[$key]), 404);
+        $format = $request->query('format') === 'pdf' ? 'pdf' : 'excel';
+        $mine = $this->reports->scopedPractitioner($request->user());
+        $filters = [
+            ...$this->reports->filters($clinic, $this->withinReach($request->query(), $this->reach($clinic)), $mine),
+            'money' => $this->reports->seesMoney($request->user(), $mine !== null),
+        ];
+        $result = $this->reports->build($clinic, $key, $filters, $format === 'pdf' ? self::PDF_ROWS : self::EXCEL_ROWS);
+        $period = in_array('period', $available[$key]['filters'], true) ? "{$filters['from']}-to-{$filters['to']}" : ClinicClock::today()->toDateString();
+        $name = Str::slug($available[$key]['label']).'-'.$period;
+
+        if ($format === 'pdf') {
+            return Pdf::loadView('clinic.report_pdf', [
+                'clinic' => $clinic,
+                'report' => $available[$key],
+                'branch' => $filters['branch_id'] ? Branch::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->find($filters['branch_id'])?->name : null,
+                'filters' => $filters,
+                'result' => $result,
+            ])->setPaper('a4', count($result['columns']) > 6 ? 'landscape' : 'portrait')->download("{$name}.pdf");
+        }
+
+        return response()->streamDownload(function () use ($result) {
+            $handle = fopen('php://output', 'w');
+            // So that Excel reads ₹ and names in Indian languages correctly.
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, array_column($result['columns'], 'label'));
+            foreach ($result['rows'] as $row) {
+                fputcsv($handle, array_map(fn (array $column) => CsvCell::from($row[$column['key']] ?? null), $result['columns']));
+            }
+            fclose($handle);
+        }, "{$name}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function export(Request $request): RedirectResponse

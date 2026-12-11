@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
-import { AlertCircle, ArrowRight, ChevronRight, Clock3, MapPin, MessageCircle, Package, ReceiptText, Tag, Wallet, type LucideIcon } from 'lucide-react';
+import { AlertCircle, ArrowRight, ChevronRight, Clock3, MapPin, MessageCircle, Package, ReceiptText, Tag, TrendingDown, Wallet, type LucideIcon } from 'lucide-react';
 import { formatMoney, formatNumber } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
 import { ContactMobile } from '../Patients/components/patientVisuals';
@@ -55,6 +55,7 @@ function More({ href, children }: { href: string | null; children: ReactNode }) 
 
 /** An icon and colour for each kind of thing waiting, told apart by its words. */
 const KINDS: { match: RegExp; icon: LucideIcon; tint: string }[] = [
+  { match: /dropped/i, icon: TrendingDown, tint: 'bg-[#FFE4E6] text-[#BE123C]' },
   { match: /whatsapp|message/i, icon: MessageCircle, tint: 'bg-[#DCFCE7] text-[#15803D]' },
   { match: /expense.*pay|to pay/i, icon: Wallet, tint: 'bg-[#DBEAFE] text-[#1D4ED8]' },
   { match: /expense/i, icon: ReceiptText, tint: 'bg-[#FFEDD5] text-[#C2410C]' },

@@ -50,19 +50,22 @@ function StaffProfile(p: Profile) {
 
   return (
     <div className="w-full pb-12">
-      <header className={cn(SURFACE, 'mb-4 flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between')}>
+      <header className="relative isolate mb-4 flex flex-col gap-4 overflow-hidden rounded-[26px] bg-[linear-gradient(115deg,#0F766E_0%,#0B84A5_55%,#3B82F6_100%)] px-5 py-5 text-white shadow-[0_22px_40px_-26px_#0891B2] lg:flex-row lg:items-center lg:justify-between">
+        <span aria-hidden="true" className="absolute -right-10 -top-24 -z-10 h-56 w-56 rounded-full bg-white/10" />
         <div className="flex min-w-0 items-center gap-4">
-          {e.photo_url ? <img src={e.photo_url} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" /> : <PersonAvatar name={e.name} size="lg" />}
+          <span className="shrink-0 rounded-full ring-4 ring-white/30">
+            {e.photo_url ? <img src={e.photo_url} alt="" className="h-16 w-16 rounded-full object-cover" /> : <PersonAvatar name={e.name} size="lg" />}
+          </span>
           <div className="min-w-0">
-            <h1 className="break-words text-[20px] font-semibold leading-7 tracking-[-0.01em] text-cx-nav-ink">{e.name}</h1>
-            <p className="text-[12.5px] text-cx-text-3">{[e.staff_type_label, p.practitioner?.headline].filter(Boolean).join(' · ') || 'Staff'}</p>
+            <h1 className="break-words text-[24px] font-bold leading-8 tracking-[-0.02em]">{e.name}</h1>
+            <p className="text-[13px] text-white/90">{[e.staff_type_label, p.practitioner?.headline].filter(Boolean).join(' · ') || 'Staff'}</p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <span className={cn('rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold', STATUS_TONE[e.status ?? ''] ?? 'bg-cx-slate-bg text-cx-slate-ink')}>{humanize(e.status === 'resigned' ? 'archived' : e.status)}</span>
-              {e.roles.map((role) => <span key={role} className="rounded-full bg-cx-slate-bg px-2.5 py-0.5 text-[11.5px] font-semibold text-cx-slate-ink">{humanize(role)}</span>)}
+              {e.roles.map((role) => <span key={role} className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11.5px] font-semibold">{humanize(role)}</span>)}
             </div>
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+        <div className="flex w-fit max-w-full shrink-0 flex-wrap items-center gap-2 rounded-[26px] bg-white p-1.5 text-cx-nav-ink shadow-[0_14px_24px_-16px_rgba(2,44,62,0.7)] empty:hidden">
           {p.can.edit && !e.is_self && (away ? (
             <Button onClick={() => setStatus('active')} loading={busy}>Reactivate</Button>
           ) : (

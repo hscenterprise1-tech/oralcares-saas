@@ -56,7 +56,7 @@ export default function PatientsIndex(props: DirectoryProps) {
   );
 }
 
-function Directory({ patients, filters, options, links }: DirectoryProps) {
+function Directory({ patients, filters, options, links, can }: DirectoryProps) {
   const clinic = useClinic();
   const intake = useIntake();
   const mode = deskMode(clinic);
@@ -80,6 +80,7 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
     filters.registered_from || filters.registered_to,
     filters.last_visit_from || filters.last_visit_to,
     filters.specialty,
+    filters.has_due,
   ].filter(Boolean).length;
   const searching = filters.q !== '';
   const branchName = branches.find((branch) => String(branch.id) === filters.branch_id)?.name;
@@ -100,6 +101,7 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
       last_visit_from: '',
       last_visit_to: '',
       specialty: '',
+      has_due: '',
     });
 
   const actions: RowActions = {
@@ -158,9 +160,9 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
         aria-label="Find and filter patients"
         className="rounded-2xl border border-cx-line/80 bg-white p-3.5 shadow-cx-card sm:p-4"
       >
-        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:gap-3">
+        <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:gap-3">
           {/* Row 1 on mobile: Segmented tabs on left, Filters on right. On md+: contents unwraps them into the main flex row */}
-          <div className="flex items-center justify-between gap-2 md:contents">
+          <div className="flex flex-wrap items-center justify-between gap-2 md:contents">
             {/* Segmented Tabs: Today / All / Mine (exact Owner Dashboard PeriodSwitch design) */}
             {views.length > 1 && (
               <div
@@ -204,6 +206,20 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
 
             {/* Filters button with active filter count (on mobile: Row 1 right; min-h-11 for 44px touch target) */}
             <div className="flex shrink-0 items-center gap-1.5 md:order-5">
+              {can.billing && (
+                <button
+                  type="button"
+                  aria-pressed={filters.has_due === '1'}
+                  onClick={() => directory.change({ has_due: filters.has_due === '1' ? '' : '1' })}
+                  className={cn(
+                    'inline-flex min-h-11 items-center whitespace-nowrap rounded-xl border px-3 text-[12.5px] font-semibold transition-colors md:min-h-10',
+                    FOCUS_RING,
+                    filters.has_due === '1' ? 'border-amber-600 bg-amber-100 text-amber-900' : 'border-[#D5DDE7] bg-white text-[#07364F] hover:border-amber-500 hover:bg-amber-50',
+                  )}
+                >
+                  Money due
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSheetOpen(true)}
@@ -235,7 +251,7 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
           </div>
 
           {/* Row 2 on mobile: Search Input (full width). On md+: order-2 flex-1 */}
-          <div className="relative min-w-0 w-full md:flex-1 md:order-2">
+          <div className="relative min-w-0 w-full md:min-w-[200px] md:flex-1 md:order-2">
             <label htmlFor="patients-search" className="sr-only">
               Search patients by name, UHID or phone
             </label>
@@ -323,6 +339,7 @@ function Directory({ patients, filters, options, links }: DirectoryProps) {
             {searching && (
               <FilterBadge label={`Search: “${directory.query}”`} onRemove={() => directory.search('')} />
             )}
+            {filters.has_due && <FilterBadge label="Money due only" onRemove={() => directory.change({ has_due: '' })} />}
             {filters.practitioner_id && (
               <FilterBadge
                 label={`${mode.doctor}: ${filters.practitioner_id === 'none' ? 'Not assigned' : (doctors.find((d) => String(d.id) === filters.practitioner_id)?.name ?? filters.practitioner_id)}`}

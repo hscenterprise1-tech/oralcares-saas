@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers\Clinic;
 
+use App\BranchStatus;
 use App\ClinicPermission;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureClinicEntitled;
 use App\InventoryTransactionType;
+use App\Models\Branch;
 use App\Models\InventoryBatch;
 use App\Models\InventoryItem;
+use App\Models\InventoryPurchaseOrder;
 use App\Models\InventoryVendor;
 use App\Services\ClinicContext;
 use App\Services\Inventory\ClinicInventory;
+use App\Services\Inventory\ClinicPurchasing;
 use App\Services\Reception\IntakeSubmissions;
 use App\Support\ClinicAccess\ClinicAccess;
 use Closure;
@@ -37,6 +41,7 @@ class InventoryController extends Controller
     public function __construct(
         protected ClinicContext $clinicContext,
         protected ClinicInventory $inventory,
+        protected ClinicPurchasing $purchasing,
     ) {}
 
     public function index(Request $request): Response
@@ -46,14 +51,9 @@ class InventoryController extends Controller
         $branch = $this->clinicContext->requireBranch();
         $user = $request->user();
 
-        $filters = [
-            'q' => trim((string) $request->query('q', '')) ?: null,
-            'status' => in_array($request->query('status'), ['attention', 'out', 'low', 'ok', 'inactive'], true) ? $request->query('status') : null,
-            'category' => ClinicInventory::categories()->has($request->query('category')) ? $request->query('category') : null,
-        ];
-        $tab = in_array($request->query('tab'), ['stock', 'history', 'report'], true) ? $request->query('tab') : 'stock';
-        $all = $this->inventory->items($clinic, $branch);
-        $items = $filters['q'] || $filters['status'] || $filters['category'] ? $this->inventory->items($clinic, $branch, $filters) : $all;
+        $tab = in_array($request->query('tab'), ['stock', 'orders', 'suppliers', 'history'], true) ? $request->query('tab') : 'stock';
+        // The page searches and filters the list itself, so it is always sent whole.
+        $items = $this->inventory->items($clinic, $branch);
 
         $history = $tab === 'history'
             ? $this->inventory->history($clinic, $branch, ['type' => $this->type($request->query('type')), 'item_id' => $request->integer('item_id') ?: null, 'q' => null])
@@ -80,13 +80,18 @@ class InventoryController extends Controller
             'tab' => $tab,
             'items' => $items,
             'batches' => $this->inventory->batches($clinic, $branch),
-            'report' => $this->inventory->report($clinic, $branch, $all),
+            'used_30_days' => $tab === 'history' ? $this->inventory->report($clinic, $branch, $items)['used_30_days'] : [],
+            'other_branches' => Branch::query()->where('clinic_id', $clinic->id)->where('status', BranchStatus::Active)->whereKeyNot($branch->id)->orderBy('name')->get(['id', 'name']),
             'history' => $history,
+            'orders' => $tab === 'orders' ? $this->purchasing->orders($clinic, $branch) : null,
+            'suppliers' => $tab === 'suppliers' ? $this->purchasing->suppliers($clinic) : null,
             'vendors' => InventoryVendor::query()->where('clinic_id', $clinic->id)->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'categories' => ClinicInventory::categories()->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
             'reasons' => collect(ClinicInventory::ADJUSTMENT_REASONS)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
-            'types' => collect(InventoryTransactionType::cases())->map(fn ($case) => ['value' => $case->value, 'label' => ucwords(str_replace('_', ' ', $case->value))])->values(),
-            'filters' => $filters + ['type' => $this->type($request->query('type')), 'item_id' => $request->integer('item_id') ?: null],
+            'filters' => [
+                'status' => in_array($request->query('status'), ['attention', 'out', 'low'], true) ? $request->query('status') : null,
+                'type' => $this->type($request->query('type')),
+            ],
             'can' => [
                 'use' => $user->hasClinicPermission(ClinicPermission::InventoryUse),
                 'manage' => $user->hasClinicPermission(ClinicPermission::InventoryManage),
@@ -97,9 +102,119 @@ class InventoryController extends Controller
                 'item' => route('clinic.inventory.items.update', ['item' => '__ID__'], false),
                 'receive' => route('clinic.inventory.receive', ['item' => '__ID__'], false),
                 'use' => route('clinic.inventory.use', ['item' => '__ID__'], false),
+                'send' => route('clinic.inventory.send', ['item' => '__ID__'], false),
                 'adjust' => route('clinic.inventory.adjust', ['batch' => '__ID__'], false),
+                'suppliers' => route('clinic.inventory.suppliers.store', [], false),
+                'supplier' => route('clinic.inventory.suppliers.update', ['supplier' => '__ID__'], false),
+                'orders' => route('clinic.inventory.orders.store', [], false),
+                'order_receive' => route('clinic.inventory.orders.receive', ['order' => '__ID__'], false),
+                'order_cancel' => route('clinic.inventory.orders.cancel', ['order' => '__ID__'], false),
             ],
         ]);
+    }
+
+    public function storeSupplier(Request $request): RedirectResponse
+    {
+        return $this->saveSupplier($request, null);
+    }
+
+    public function updateSupplier(Request $request, int $supplier): RedirectResponse
+    {
+        $clinic = $this->clinicContext->clinic() ?? abort(403);
+
+        return $this->saveSupplier($request, InventoryVendor::query()->where('clinic_id', $clinic->id)->findOrFail($supplier));
+    }
+
+    private function saveSupplier(Request $request, ?InventoryVendor $supplier): RedirectResponse
+    {
+        $this->requires(ClinicPermission::InventoryManage);
+        $clinic = $this->clinicContext->clinic() ?? abort(403);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'contact_name' => ['nullable', 'string', 'max:120'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'email' => ['nullable', 'email', 'max:160'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'gst_number' => ['nullable', 'string', 'max:20'],
+            'notes' => ['nullable', 'string', 'max:500'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        return $this->attempt(fn () => $this->purchasing->saveSupplier($clinic, $request->user(), $data, $supplier), 'Supplier saved.');
+    }
+
+    public function storeOrder(Request $request, IntakeSubmissions $submissions): RedirectResponse
+    {
+        $this->requires(ClinicPermission::InventoryManage);
+        $clinic = $this->clinicContext->clinic() ?? abort(403);
+        $branch = $this->clinicContext->requireBranch();
+        $data = $request->validate([
+            'vendor_id' => ['required', 'integer'],
+            'lines' => ['required', 'array', 'min:1', 'max:50'],
+            'lines.*.item_id' => ['required', 'integer', 'distinct'],
+            'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'max:1000000'],
+            'lines.*.unit_cost' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'notes' => ['nullable', 'string', 'max:500'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $done = false;
+        $take = function () use ($clinic, $branch, $request, $data, &$done): RedirectResponse {
+            return $this->attempt(function () use ($clinic, $branch, $request, $data, &$done) {
+                $this->purchasing->order($clinic, $branch, $request->user(), (int) $data['vendor_id'], array_values($data['lines']), $data['notes'] ?? null);
+                $done = true;
+            }, 'Order saved.');
+        };
+
+        return $this->once($submissions, $data['idempotency_key'] ?? null, "stockorder:{$branch->id}", $take, function () use (&$done): bool {
+            return $done;
+        }, 'This order was already saved; it was not made twice.');
+    }
+
+    public function receiveOrder(Request $request, int $order, IntakeSubmissions $submissions): RedirectResponse
+    {
+        $this->requires(ClinicPermission::InventoryManage);
+        $clinic = $this->clinicContext->clinic() ?? abort(403);
+        $branch = $this->clinicContext->requireBranch();
+        $record = $this->orderHere($order);
+        $data = $request->validate([
+            'lines' => ['required', 'array', 'min:1', 'max:50'],
+            'lines.*.line_id' => ['required', 'integer', 'distinct'],
+            'lines.*.quantity' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'lines.*.batch_number' => ['nullable', 'string', 'max:60'],
+            'lines.*.expiry_date' => ['nullable', 'date_format:Y-m-d'],
+            'invoice_reference' => ['nullable', 'string', 'max:80'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $done = false;
+        $take = function () use ($clinic, $branch, $request, $record, $data, &$done): RedirectResponse {
+            return $this->attempt(function () use ($clinic, $branch, $request, $record, $data, &$done) {
+                $this->purchasing->receive($clinic, $branch, $request->user(), $record, array_values($data['lines']), $data['invoice_reference'] ?? null);
+                $done = true;
+            }, 'Goods added to stock.');
+        };
+
+        return $this->once($submissions, $data['idempotency_key'] ?? null, "stockorderin:{$record->id}", $take, function () use (&$done): bool {
+            return $done;
+        }, 'This delivery was already recorded; it was not added twice.');
+    }
+
+    public function cancelOrder(Request $request, int $order): RedirectResponse
+    {
+        $this->requires(ClinicPermission::InventoryManage);
+        $clinic = $this->clinicContext->clinic() ?? abort(403);
+        $record = $this->orderHere($order);
+
+        return $this->attempt(fn () => $this->purchasing->cancel($clinic, $request->user(), $record), 'Order cancelled.');
+    }
+
+    /** An order of the branch being worked. */
+    private function orderHere(int $order): InventoryPurchaseOrder
+    {
+        $clinic = $this->clinicContext->clinic() ?? abort(403);
+
+        return InventoryPurchaseOrder::query()->where('clinic_id', $clinic->id)->where('branch_id', $this->clinicContext->requireBranch()->id)->findOrFail($order);
     }
 
     public function storeItem(Request $request): RedirectResponse
@@ -189,6 +304,33 @@ class InventoryController extends Controller
         return $this->once($submissions, $data['idempotency_key'] ?? null, "stockuse:{$record->id}", $take, function () use (&$done): bool {
             return $done;
         }, 'This was already recorded; it was not taken off twice.');
+    }
+
+    public function send(Request $request, int $item, IntakeSubmissions $submissions): RedirectResponse
+    {
+        $this->requires(ClinicPermission::InventoryManage);
+        $clinic = $this->clinicContext->clinic() ?? abort(403);
+        $branch = $this->clinicContext->requireBranch();
+        $record = InventoryItem::query()->where('clinic_id', $clinic->id)->findOrFail($item);
+        $data = $request->validate([
+            'to_branch_id' => ['required', 'integer'],
+            'quantity' => ['required', 'numeric', 'gt:0', 'max:1000000'],
+            'notes' => ['nullable', 'string', 'max:200'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
+        ]);
+        $to = Branch::query()->where('clinic_id', $clinic->id)->where('status', BranchStatus::Active)->findOrFail($data['to_branch_id']);
+
+        $done = false;
+        $take = function () use ($clinic, $branch, $to, $request, $record, $data, &$done): RedirectResponse {
+            return $this->attempt(function () use ($clinic, $branch, $to, $request, $record, $data, &$done) {
+                $this->inventory->transfer($clinic, $branch, $to, $request->user(), $record, (float) $data['quantity'], $data['notes'] ?? null);
+                $done = true;
+            }, "Sent to {$to->name}.");
+        };
+
+        return $this->once($submissions, $data['idempotency_key'] ?? null, "stocksend:{$record->id}", $take, function () use (&$done): bool {
+            return $done;
+        }, 'This was already sent; it was not sent twice.');
     }
 
     public function adjust(Request $request, int $batch, IntakeSubmissions $submissions): RedirectResponse

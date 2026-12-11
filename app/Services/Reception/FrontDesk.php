@@ -569,6 +569,8 @@ class FrontDesk
 
         return [
             'id' => $item->id,
+            // The number the patient is called by, here and on the waiting-room screen.
+            'token' => (int) $item->position,
             'status' => $item->status->value,
             'priority' => ($item->priority ?? VisitPriority::Normal)->value,
             'patient' => $patient ? [

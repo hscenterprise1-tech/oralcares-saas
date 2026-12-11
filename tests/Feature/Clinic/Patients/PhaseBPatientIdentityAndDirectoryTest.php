@@ -273,11 +273,16 @@ test('financial balance is only exposed to users holding billing.view permission
 
     // Member WITH billing permission (withBilling = true)
     $pageWithBilling = $directory->page($this->f->clinic->id, ['q' => 'Kavita'], null, 25, true, true);
-    expect($pageWithBilling['data'][0]['balance'])->toBe(3400.0);
+    expect($pageWithBilling['data'][0])->toMatchArray(['balance' => 3400.0, 'billed' => 5800.0, 'paid' => 2400.0]);
 
     // Member WITHOUT billing permission (withBilling = false)
     $pageWithoutBilling = $directory->page($this->f->clinic->id, ['q' => 'Kavita'], null, 25, true, false);
-    expect($pageWithoutBilling['data'][0]['balance'])->toBeNull();
+    expect($pageWithoutBilling['data'][0])->toMatchArray(['balance' => null, 'billed' => null, 'paid' => null]);
+
+    // "Money due" keeps only the patients who still owe something.
+    Patient::create(['clinic_id' => $this->f->clinic->id, 'first_name' => 'Nobill', 'last_name' => 'Person', 'uhid' => 'UHID-2026-3345', 'phone' => '9744332212']);
+    $owing = $directory->page($this->f->clinic->id, ['has_due' => true], null, 25, true, true);
+    expect(array_column($owing['data'], 'id'))->toBe([$patient->id]);
 });
 
 test('phone masking provides last digits for non-contact roles while hiding full phone', function () {

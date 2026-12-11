@@ -36,6 +36,7 @@ use App\Services\Reception\IntakeOutcome;
 use App\Services\Reception\IntakeSubmissions;
 use App\Services\Reception\PatientFlowConfigService;
 use App\Services\Reception\QueueCorrections;
+use App\Services\Reception\QueueScreen;
 use App\Services\Reception\ReceptionCheckIn;
 use App\Services\Reception\ReceptionPatientLookup;
 use App\Services\Reception\VisitContext;
@@ -171,7 +172,7 @@ class ReceptionController extends Controller
             'tabs' => collect(array_keys(FrontDesk::LISTS))->map(fn (string $key) => [
                 'key' => $key, 'count' => $counts[$key], 'href' => route('clinic.queue', ['list' => $key]),
             ])->values()->all(),
-            'links' => ['back' => route('clinic.reception'), 'self' => route('clinic.queue', ['list' => $list])],
+            'links' => ['back' => route('clinic.reception'), 'self' => route('clinic.queue', ['list' => $list]), 'screen' => app(QueueScreen::class)->url($branch)],
         ]);
     }
 

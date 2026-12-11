@@ -15,7 +15,6 @@ use App\Models\PatientVisit;
 use App\Models\PractitionerSchedule;
 use App\Services\ClinicContext;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\Support\ReceptionFixture;
@@ -235,14 +234,11 @@ test('a repeat appointment for a registered patient collects nothing at booking'
         ->and(PatientVisit::count())->toBe(0);
 });
 
-test('there is no walk-in source and no waitlist', function () {
+test('there is no walk-in source', function () {
     expect(AppointmentSource::tryFrom('walk_in'))->toBeNull();
 
     book(['source' => 'walk_in'])->assertSessionHasNoErrors();
     expect(Appointment::sole()->source)->toBe(AppointmentSource::Reception);
-
-    asReception()->post('/clinic/appointments/waitlist', ['patient_id' => $this->patient->id])->assertNotFound();
-    expect(Schema::hasTable('appointment_waitlist_entries'))->toBeFalse();
 });
 
 // ─── Conflicts ──────────────────────────────────────────────

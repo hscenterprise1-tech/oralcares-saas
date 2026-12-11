@@ -201,7 +201,7 @@ function EntryCard({ entry, periodStatus, base, can, options }: { entry: Entry; 
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0B7A75]/35">
         <PersonAvatar name={entry.employee ?? '?'} />
         <div className="min-w-0 flex-1 basis-48">
-          <p className="truncate text-[14px] font-semibold text-cx-nav-ink">{entry.employee}</p>
+          <p className="break-words text-[14px] font-semibold text-cx-nav-ink">{entry.employee}</p>
           <p className="text-[12.5px] text-cx-text-3">{TYPE_LABEL[entry.salary_type] ?? humanize(entry.salary_type)}{entry.payslip_number ? ` · ${entry.payslip_number}` : ''}</p>
         </div>
         <div className="text-right">
@@ -219,7 +219,7 @@ function EntryCard({ entry, periodStatus, base, can, options }: { entry: Entry; 
               <li key={l.id} className="flex items-center justify-between gap-3 py-2">
                 <span className="text-cx-text-2">{humanize(l.kind)}{l.description ? ` · ${l.description}` : ''}{l.automatic ? ' (worked out)' : ''}</span>
                 <span className="flex items-center gap-2">
-                  <span className={cn('tabular-nums', ['deduction', 'advance_recovery', 'leave_deduction'].includes(l.kind) ? 'text-cx-rose-ink' : 'text-cx-nav-ink')}>{formatMoney(l.amount)}</span>
+                  <span className={cn('tabular-nums', l.amount < 0 ? 'text-cx-rose-ink' : 'text-cx-nav-ink')}>{formatMoney(l.amount)}</span>
                   {can && draft && !l.automatic && (
                     <button type="button" aria-label="Remove line" onClick={() => send('delete', `${base}/entries/${entry.id}/lines/${l.id}`)} className="grid h-8 w-8 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-rose-bg hover:text-cx-rose-ink"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
                   )}

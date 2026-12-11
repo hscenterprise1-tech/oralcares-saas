@@ -4,6 +4,7 @@ use App\AppointmentStatus;
 use App\BillingStatus;
 use App\BranchStatus;
 use App\ClinicRole;
+use App\Models\Appointment;
 use App\Models\Branch;
 use App\Models\ClinicEmployee;
 use App\Models\ClinicExpense;
@@ -343,6 +344,20 @@ test("today's patients are listed in time order with their doctor, cancelled boo
         ->and($sections['schedule']['total'])->toBe(2)
         ->and($sections['schedule']['rows'][0])->toMatchArray(['time' => '9:00 AM', 'status' => 'completed', 'doctor' => $this->f->doctorA->name])
         ->and($sections['doctors']['rows'][0])->toMatchArray(['id' => $this->f->doctorA->id, 'visits' => 1, 'today_visits' => 1]);
+});
+
+test("a booking made without a patient record shows under the caller's name, with no page to open", function () {
+    Appointment::create([
+        'clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => null,
+        'prospect_name' => 'Online Caller', 'prospect_phone' => '9000000009',
+        'practitioner_id' => $this->f->doctorA->id, 'scheduled_at' => CarbonImmutable::parse('2026-10-22 10:00', 'Asia/Kolkata'),
+        'duration_minutes' => 15, 'status' => AppointmentStatus::Scheduled,
+    ]);
+
+    $sections = ($this->sections)($this->asOwnerInOwnerMode);
+
+    expect($sections['schedule']['state'])->toBe('ready')
+        ->and($sections['schedule']['rows'][0])->toMatchArray(['patient' => 'Online Caller', 'href' => null]);
 });
 
 test('dues add each patient\'s open bills together, largest first, matching the Outstanding figure; an administrator gets none', function () {

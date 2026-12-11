@@ -101,7 +101,7 @@ class Patient360SectionPolicy
     private const DEFAULT_SECTION = ['billing' => 'billing', 'dental' => 'dental', 'physio' => 'physio'];
 
     /** Document types that belong to the clinical record. */
-    public const CLINICAL_DOCUMENT_TYPES = ['medical_report', 'xray', 'intraoral_photo', 'lab_report'];
+    public const CLINICAL_DOCUMENT_TYPES = ['medical_report', 'xray', 'intraoral_photo', 'before_photo', 'after_photo', 'lab_report'];
 
     /** @var array<string, array<string, mixed>> */
     private array $resolved = [];

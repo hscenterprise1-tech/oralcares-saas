@@ -1,10 +1,13 @@
 <?php
 
 use App\Models\ClinicExpense;
+use App\Models\ClinicPayrollPeriod;
+use App\Models\ClinicSalaryStructure;
 use App\Models\CompanyFeature;
 use App\Models\CompanyPlan;
 use App\Models\CompanySubscription;
 use App\PaymentMethod;
+use App\Services\Billing\DayClosing;
 use App\Services\BillingService;
 use App\Services\Business\ClinicExpenses;
 use App\Services\Business\ClinicOwnerAlerts;
@@ -31,6 +34,9 @@ beforeEach(function () {
     };
     $this->item = fn (string $name, float $minimum = 5) => app(ClinicInventory::class)->createItem($this->f->clinic, $this->f->owner, ['name' => $name, 'category' => 'consumables', 'unit' => 'box', 'minimum_stock' => $minimum]);
     $this->receive = fn ($item, float $quantity) => app(ClinicInventory::class)->receive($this->f->clinic, $this->f->branch, $this->f->owner, $item, $quantity);
+    $this->salaried = fn () => ClinicSalaryStructure::query()->withoutGlobalScopes()->create([
+        'clinic_id' => $this->f->clinic->id, 'clinic_employee_id' => $this->f->doctorA->id, 'salary_type' => 'monthly', 'base_amount' => 20000, 'effective_from' => '2026-01-01', 'created_by' => $this->f->owner->id,
+    ]);
 });
 
 test('the owner is told once what the clinic collected, spent and has left today', function () {
@@ -91,6 +97,94 @@ test('no stock alert without stock in the plan, or when the clinic turned it off
     ($this->withPlan)(['inventory']);
     $this->f->clinic->update(['communication_config' => ['stock_alerts' => false]]);
     expect($this->alerts->stock($this->f->clinic->fresh()))->toBe(0);
+});
+
+test('on the 1st the owner gets last month\'s payroll as a draft, once', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-01 07:00', 'Asia/Kolkata'));
+    ($this->salaried)();
+
+    $this->artisan('clinic:open-payroll')->assertSuccessful();
+    $this->artisan('clinic:open-payroll')->assertSuccessful();
+
+    $notice = ($this->inbox)()->sole();
+    expect($notice->title)->toBe('October salaries are ready to check');
+    expect($notice->data['message'])->toContain('1 person, ₹20,000 to pay');
+    expect(ClinicPayrollPeriod::query()->withoutGlobalScopes()->sole()->status)->toBe('draft');
+});
+
+test('no payroll draft when nobody has a salary, or when the owner turned it off', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-01 07:00', 'Asia/Kolkata'));
+    expect($this->alerts->payrollDraft($this->f->clinic))->toBe(0);
+
+    ($this->salaried)();
+    $this->actingAs($this->f->owner)->withSession($this->f->session)
+        ->put('/clinic/admin/settings/automation', ['auto_no_show' => true, 'no_show_after_minutes' => 30, 'recall_months' => 6, 'payroll_draft' => false])
+        ->assertSessionHasNoErrors();
+
+    expect($this->alerts->payrollDraft($this->f->clinic->fresh()))->toBe(0);
+    expect(ClinicPayrollPeriod::query()->withoutGlobalScopes()->count())->toBe(0);
+});
+
+test('on the 1st the owner is told last month\'s profit, once', function () {
+    $bill = app(BillingService::class)->createBill($this->f->clinic, $this->f->patient(), $this->f->branch, [['description' => 'Implant', 'quantity' => 1, 'unit_price' => 30000]]);
+    app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Cash, 30000);
+    $this->travelTo(CarbonImmutable::parse('2026-11-01 08:00', 'Asia/Kolkata'));
+    ($this->salaried)();
+    $this->artisan('clinic:open-payroll')->assertSuccessful();
+
+    $this->artisan('clinic:monthly-report')->assertSuccessful();
+    $this->artisan('clinic:monthly-report')->assertSuccessful();
+
+    $report = ($this->inbox)()->firstWhere('title', 'October: a profit of ₹10,000');
+    expect($report)->not->toBeNull()
+        ->and($report->data['message'])->toContain('Collected ₹30,000', 'Salaries ₹20,000 (not final)')
+        ->and(($this->inbox)())->toHaveCount(2);
+});
+
+test('no monthly report for a month with no money, or when the owner turned it off', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-01 08:00', 'Asia/Kolkata'));
+    expect($this->alerts->monthlyReport($this->f->clinic))->toBe(0);
+
+    ($this->salaried)();
+    $this->alerts->payrollDraft($this->f->clinic);
+    $this->actingAs($this->f->owner)->withSession($this->f->session)
+        ->put('/clinic/admin/settings/automation', ['auto_no_show' => true, 'no_show_after_minutes' => 30, 'recall_months' => 6, 'monthly_report' => false])
+        ->assertSessionHasNoErrors();
+
+    expect($this->alerts->monthlyReport($this->f->clinic->fresh()))->toBe(0);
+});
+
+test('next morning the owner hears of money taken yesterday that nobody counted, once', function () {
+    $bill = app(BillingService::class)->createBill($this->f->clinic, $this->f->patient(), $this->f->branch, [['description' => 'Filling', 'quantity' => 1, 'unit_price' => 1200]]);
+    app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Cash, 1200);
+    $this->travelTo(CarbonImmutable::parse('2026-10-23 09:00', 'Asia/Kolkata'));
+
+    $this->artisan('clinic:owner-alerts --morning')->assertSuccessful();
+    $this->artisan('clinic:owner-alerts --morning')->assertSuccessful();
+
+    $alert = ($this->inbox)()->sole();
+    expect($alert->title)->toBe('Yesterday was not closed')
+        ->and($alert->data['message'])->toBe('₹1,200 was collected on Thu 22 Oct, ₹1,200 of it in cash. Close the day to check the cash matches.');
+});
+
+test('no reminder when yesterday was closed, took no money, or the owner turned it off', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-10-23 09:00', 'Asia/Kolkata'));
+    expect($this->alerts->dayNotClosed($this->f->clinic))->toBe(0);
+
+    $this->travelTo(CarbonImmutable::parse('2026-10-22 21:00', 'Asia/Kolkata'));
+    $bill = app(BillingService::class)->createBill($this->f->clinic, $this->f->patient(), $this->f->branch, [['description' => 'Filling', 'quantity' => 1, 'unit_price' => 900]]);
+    app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Cash, 900);
+    $this->travelTo(CarbonImmutable::parse('2026-10-23 09:00', 'Asia/Kolkata'));
+
+    $this->actingAs($this->f->owner)->withSession($this->f->session)
+        ->put('/clinic/admin/settings/automation', ['auto_no_show' => true, 'no_show_after_minutes' => 30, 'recall_months' => 6, 'day_closing_alert' => false])
+        ->assertSessionHasNoErrors();
+    expect($this->alerts->dayNotClosed($this->f->clinic->fresh()))->toBe(0);
+
+    $this->f->clinic->update(['communication_config' => []]);
+    app(DayClosing::class)->close($this->f->clinic->fresh(), $this->f->branch, '2026-10-22', 900, null, null);
+    expect($this->alerts->dayNotClosed($this->f->clinic->fresh()))->toBe(0)
+        ->and(($this->inbox)())->toBeEmpty();
 });
 
 test('the owner turns both off on the automation page', function () {

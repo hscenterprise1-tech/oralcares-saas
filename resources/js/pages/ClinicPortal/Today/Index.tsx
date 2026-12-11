@@ -4,7 +4,8 @@ import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, 
 import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { useLiveProps } from '@/clinic/live';
-import { IconChip, Panel, rise, type Tone } from '@/pages/ClinicPortal/CommandCenter/sections';
+import { KpiCard, Panel, rise, type Tone } from '@/pages/ClinicPortal/CommandCenter/sections';
+import { HospitalArt } from '@/pages/ClinicPortal/CommandCenter/hospital';
 import { floorLabel, formatMoney } from '@/clinic/ui/visuals';
 
 /*
@@ -67,7 +68,7 @@ interface TodayProps {
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35 focus-visible:ring-offset-1';
 const PRIMARY = cn('inline-flex h-10 items-center gap-2 rounded-full bg-[#0B7A75] px-4 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#085F5B] disabled:opacity-60', FOCUS);
-const QUIET = cn('inline-flex h-10 items-center gap-2 rounded-full border border-[#E2E4F6] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#B9C6D8] hover:bg-[#F8FAFC]', FOCUS);
+const QUIET = cn('inline-flex h-10 items-center gap-2 rounded-full border border-[#D6E7EC] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#9CC9D3] hover:bg-[#F2FAFB]', FOCUS);
 
 /** Queue and booking times are the clinic's wall clock with no offset: read the digits as they are. */
 function clock(value: string | null): string | null {
@@ -139,18 +140,9 @@ function SafetyChips({ flags, more = 0 }: { flags: Safety[]; more?: number }) {
   );
 }
 
-/** One of the day's four figures, as the Command Center draws a figure: a soft wash, a tile, the number. */
-function Figure({ tone, icon, label, value, detail }: { tone: Tone; icon: typeof Users; label: string; value: ReactNode; detail?: ReactNode }) {
-  return (
-    <div className="flex min-w-0 items-start gap-3 rounded-2xl bg-white p-4 shadow-cx-card">
-      <IconChip icon={icon} tone={tone} />
-      <div className="min-w-0">
-        <p className="text-[12.5px] font-medium text-cx-text-2">{label}</p>
-        <p className="mt-0.5 text-[24px] font-semibold leading-7 tracking-tight text-cx-nav-ink tabular-nums">{value}</p>
-        {detail && <p className="mt-0.5 text-[12px] leading-4 text-cx-text-3 [overflow-wrap:anywhere]">{detail}</p>}
-      </div>
-    </div>
-  );
+/** One of the day's figures, as the Command Center draws it: a solid colour card with the number large. */
+function Figure({ tone, icon, label, period, value, detail }: { tone: Tone; icon: typeof Users; label: string; period: string; value: number | string; detail?: ReactNode }) {
+  return <KpiCard tone={tone} icon={icon} label={label} period={period} description={`${label}, ${period}: ${value}`} value={String(value)} note={detail} href={null} />;
 }
 
 function who(row: QueueRow): string {
@@ -406,30 +398,29 @@ function DoctorDashboard({ branch, is_doctor: isDoctor, doctor, today, schedule,
   return (
     <div className="mx-auto grid w-full max-w-[1400px] gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 space-y-5">
-        <header className={cn('relative isolate overflow-hidden rounded-2xl border border-white/80 px-6 py-5 shadow-cx-card sm:px-8', rise(0).className)}>
-          <div className="absolute inset-0 -z-10 bg-[linear-gradient(118deg,#E2F6F5_0%,#E8F0FF_50%,#EFE9FE_100%)]" aria-hidden="true" />
-          <span className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#2CC6B4] via-[#4F7FEA] to-[#8B6CF0]" aria-hidden="true" />
-          <h1 className="text-[25px] font-medium leading-[1.2] tracking-[-0.02em] text-[#2B3A55] sm:text-[28px]">
-            {greetingFor(hour)}
-            {first ? (
-              <>
-                , <span className="bg-gradient-to-r from-[#0B8478] via-[#2B5FD0] to-[#6B48DE] bg-clip-text font-semibold text-transparent">Dr. {first}</span>
-              </>
-            ) : null}
-          </h1>
-          <p className="mt-1.5 text-[14px] leading-6 text-cx-text-2">
-            {[doctor?.practice, branch.name].filter(Boolean).join(' · ')}
-            {today
-              ? waiting.length > 0
-                ? ` — ${waiting.length} ${waiting.length === 1 ? 'patient is' : 'patients are'} waiting for you.`
-                : ' — nobody is waiting for you right now.'
-              : ''}
-          </p>
-          {nextBooking && (
-            <p className="mt-1 text-[13px] text-cx-text-2">
-              Next booking: <span className="font-semibold text-cx-nav-ink">{clock(nextBooking.start)}</span> · {nextBooking.patient?.name ?? nextBooking.new_case?.name}
+        <header className={cn('relative isolate overflow-hidden rounded-[28px] bg-[linear-gradient(115deg,#0F766E_0%,#0891B2_52%,#3B82F6_100%)] px-5 py-6 text-white shadow-[0_22px_40px_-26px_#0891B2] sm:px-8 lg:min-h-[180px]', rise(0).className)}>
+          <span className="absolute -left-20 -top-28 -z-10 h-64 w-64 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
+          {/* Beside the appointments column there is room for the drawing only on a wide screen. */}
+          <HospitalArt className="lg:block xl:hidden 2xl:block" />
+          <div className="min-w-0 lg:max-w-[calc(100%-310px)] xl:max-w-none 2xl:max-w-[calc(100%-310px)]">
+            <h1 className="break-words text-[26px] font-bold leading-tight tracking-[-0.03em] sm:text-[32px]">
+              {greetingFor(hour)}
+              {first ? `, Dr. ${first}` : ''}
+            </h1>
+            <p className="mt-1.5 text-[14.5px] leading-6 text-white/95">
+              {[doctor?.practice, branch.name].filter(Boolean).join(' · ')}
+              {today
+                ? waiting.length > 0
+                  ? ` — ${waiting.length} ${waiting.length === 1 ? 'patient is' : 'patients are'} waiting for you.`
+                  : ' — nobody is waiting for you right now.'
+                : ''}
             </p>
-          )}
+            {nextBooking && (
+              <p className="mt-3 inline-block rounded-full bg-white/20 px-3.5 py-1.5 text-[13px] font-medium">
+                Next booking: <span className="font-bold">{clock(nextBooking.start)}</span> · {nextBooking.patient?.name ?? nextBooking.new_case?.name}
+              </p>
+            )}
+          </div>
         </header>
 
         {errors?.consultation && (
@@ -439,17 +430,17 @@ function DoctorDashboard({ branch, is_doctor: isDoctor, doctor, today, schedule,
         )}
 
         <section aria-label="Your day" className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-          <Figure tone="amber" icon={Users} label="Waiting for you" value={waiting.length} detail={longest > 0 ? `Longest ${longest} min` : waiting.length > 0 ? 'Just checked in' : 'No one waiting'} />
-          <Figure tone="violet" icon={Stethoscope} label="With you now" value={withMe.length} detail={current ? current.patient?.name : 'Nobody in consultation'} />
-          <Figure tone="mint" icon={HeartPulse} label="Seen today" value={seen.length} detail={mine ? `${mine.booked_today} booked today` : undefined} />
-          <Figure tone="blue" icon={FileText} label="Notes to finish" value={drafts.length} detail={drafts.length > 0 ? 'Sign before the end of the day' : 'All notes signed'} />
+          <Figure tone="amber" icon={Users} label="Waiting for you" period="Now" value={waiting.length} detail={longest > 0 ? `Longest ${longest} min` : waiting.length > 0 ? 'Just checked in' : 'No one waiting'} />
+          <Figure tone="violet" icon={Stethoscope} label="With you now" period="Now" value={withMe.length} detail={current ? current.patient?.name : 'Nobody in consultation'} />
+          <Figure tone="mint" icon={HeartPulse} label="Seen today" period="Today" value={seen.length} detail={mine ? `${mine.booked_today} booked today` : 'Visits finished'} />
+          <Figure tone="blue" icon={FileText} label="Notes to finish" period="Today" value={drafts.length} detail={drafts.length > 0 ? 'Sign before the end of the day' : 'All notes signed'} />
         </section>
 
         {earnings && (
           <section aria-label="Your fees" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Figure tone="mint" icon={FileText} label="Billed today" value={formatMoney(earnings.today.billed, earnings.currency)} detail={`${earnings.today.bills} ${earnings.today.bills === 1 ? 'bill' : 'bills'} in your name`} />
-            <Figure tone="blue" icon={FileText} label="Billed this month" value={formatMoney(earnings.month.billed, earnings.currency)} detail={`${earnings.month.bills} ${earnings.month.bills === 1 ? 'bill' : 'bills'} in your name`} />
-            <Figure tone="amber" icon={FileText} label="Still unpaid" value={formatMoney(earnings.due, earnings.currency)} detail="On your open bills" />
+            <Figure tone="mint" icon={FileText} label="Billed" period="Today" value={formatMoney(earnings.today.billed, earnings.currency)} detail={`${earnings.today.bills} ${earnings.today.bills === 1 ? 'bill' : 'bills'} in your name`} />
+            <Figure tone="blue" icon={FileText} label="Billed" period="This month" value={formatMoney(earnings.month.billed, earnings.currency)} detail={`${earnings.month.bills} ${earnings.month.bills === 1 ? 'bill' : 'bills'} in your name`} />
+            <Figure tone="rose" icon={FileText} label="Still unpaid" period="All dates" value={formatMoney(earnings.due, earnings.currency)} detail="On your open bills" />
           </section>
         )}
 

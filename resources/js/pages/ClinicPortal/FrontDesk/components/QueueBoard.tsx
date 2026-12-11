@@ -402,8 +402,9 @@ function QueueRowView({
               ) : (
                 <span className="text-[14px] font-semibold leading-5 text-[#07364F]">{name}</span>
               )}
+              <span className={cn('rounded-md px-1.5 py-px text-[11px] font-bold tabular-nums', TONE.blue.soft, TONE.blue.ink)}>Token {row.token}</span>
               {row.case && <span className="text-[12px] font-medium tabular-nums text-[#64748B]">{row.case}</span>}
-              {floorLabel(row.floor) && <span className={cn('rounded-md px-1.5 py-px text-[11px] font-bold', TONE.slate.soft, TONE.slate.ink)}>{floorLabel(row.floor)}</span>}
+              {floorLabel(row.floor) &&<span className={cn('rounded-md px-1.5 py-px text-[11px] font-bold', TONE.slate.soft, TONE.slate.ink)}>{floorLabel(row.floor)}</span>}
               {row.priority !== 'normal' && (
                 <span className={cn('rounded-md px-1.5 py-px text-[11px] font-bold uppercase tracking-wide', row.priority === 'emergency' ? TONE.rose.soft + ' ' + TONE.rose.ink : row.priority === 'urgent' ? TONE.amber.soft + ' ' + TONE.amber.ink : TONE.slate.soft + ' ' + TONE.slate.ink)}>
                   {humanize(row.priority)}

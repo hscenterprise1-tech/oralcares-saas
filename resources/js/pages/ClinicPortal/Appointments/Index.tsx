@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, Search, Settings2, SlidersHorizontal, Stethoscope, X, CalendarDays } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, Hourglass, Search, Settings2, SlidersHorizontal, Stethoscope, X, CalendarDays } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useClinic } from '@/clinic/context';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
@@ -20,6 +20,7 @@ import { LeaveReviewDialog } from './components/LeaveReviewDialog';
 import { MonthGrid } from './components/MonthGrid';
 import { SettingsDialog } from './components/SettingsDialog';
 import { breakFrom, TimeGrid, type MoveRequest } from './components/TimeGrid';
+import { WaitlistDialog } from './components/WaitlistDialog';
 import { daysBetween, dayNumber, rangeLabel, shiftDate, toMinutes, weekdayShort } from './lib/dates';
 import { visit } from './lib/navigation';
 import { STATUS_STYLE } from './lib/status';
@@ -70,6 +71,7 @@ export default function AppointmentsIndex(props: CalendarProps) {
   const [scopedMove, setScopedMove] = useState<MoveRequest | null>(null);
   const [cancelling, setCancelling] = useState<AppointmentItem | null>(null);
   const [findNext, setFindNext] = useState(false);
+  const [waitlistOpen, setWaitlistOpen] = useState(props.openWaitlist);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -225,7 +227,7 @@ export default function AppointmentsIndex(props: CalendarProps) {
           ))}
         </div>
 
-        <label className="relative flex min-w-0 basis-full items-center sm:w-[230px] sm:basis-auto">
+        <label className="relative flex min-w-0 basis-full items-center sm:w-[190px] sm:basis-auto">
           <span className="sr-only">Provider</span>
           <Stethoscope className="pointer-events-none absolute left-3.5 z-10 h-4 w-4 text-clinic-secondary" aria-hidden="true" />
           <select
@@ -250,13 +252,13 @@ export default function AppointmentsIndex(props: CalendarProps) {
           <ChevronRight className="pointer-events-none absolute right-3 h-3.5 w-3.5 rotate-90 text-clinic-secondary" aria-hidden="true" />
         </label>
 
-        <div className="relative order-last min-w-0 basis-full sm:order-none sm:ml-auto sm:w-[260px] sm:basis-auto">
+        <div className="relative order-last min-w-0 basis-full sm:order-none sm:ml-auto sm:w-[200px] sm:basis-auto">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-clinic-secondary" aria-hidden="true" />
           <input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Patient, mobile, ID, APT ref, doctor"
+            placeholder="Name or mobile"
             aria-label="Search appointments"
             className="h-11 w-full rounded-full border border-white/70 bg-white/[0.93] pl-10 pr-10 text-[13px] text-clinic-ink backdrop-blur-sm placeholder:text-clinic-muted focus:border-clinic-brand-strong focus:outline-none focus:ring-2 focus:ring-clinic-brand/25"
           />
@@ -284,6 +286,18 @@ export default function AppointmentsIndex(props: CalendarProps) {
           Filters
           {filterCount > 0 && <span className="rounded-full bg-white/20 px-1.5 text-[11px] tabular-nums">{filterCount}</span>}
         </button>
+
+        {(can.create || props.waitlist.length > 0) && (
+          <button
+            type="button"
+            onClick={() => setWaitlistOpen(true)}
+            className="inline-flex h-11 items-center gap-2 rounded-full border border-white/70 bg-white/[0.93] px-4 text-[12.5px] font-semibold text-clinic-ink backdrop-blur-sm hover:border-clinic-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clinic-brand-strong"
+          >
+            <Hourglass className="h-4 w-4" aria-hidden="true" />
+            Waiting list
+            {props.waitlist.length > 0 && <span className="rounded-full bg-[#0F766E] px-1.5 text-[11px] font-bold tabular-nums text-white">{props.waitlist.length}</span>}
+          </button>
+        )}
       </div>
 
       {onLeave.length > 0 && (
@@ -460,6 +474,7 @@ export default function AppointmentsIndex(props: CalendarProps) {
       <MoveScopeDialog move={scopedMove} props={props} onClose={() => setScopedMove(null)} />
       <CancelDialog appointment={cancelling} props={props} onClose={() => setCancelling(null)} />
       {can.create && <FindNextDialog open={findNext} onOpenChange={setFindNext} props={props} onBook={openBooking} />}
+      <WaitlistDialog open={waitlistOpen} onOpenChange={setWaitlistOpen} props={props} onBook={openBooking} />
       {can.settings && <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} props={props} />}
       <FiltersDialog
         open={filtersOpen}

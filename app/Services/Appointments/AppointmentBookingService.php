@@ -46,6 +46,7 @@ class AppointmentBookingService
         protected AppointmentResourceResolver $resources,
         protected AppointmentAvailabilityService $availability,
         protected PatientMessaging $messages,
+        protected AppointmentWaitlist $waitlist,
     ) {}
 
     /**
@@ -204,6 +205,8 @@ class AppointmentBookingService
             ]);
 
             DB::afterCommit(fn () => $targets->each(fn (Appointment $target) => $this->messages->appointmentCancelled($target)));
+            // A notice that fails never undoes the cancellation.
+            DB::afterCommit(fn () => rescue(fn () => $this->waitlist->announce($appointment, $actor)));
 
             return $targets->count();
         });

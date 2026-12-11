@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DeletionRequest;
 use App\Services\ClinicContext;
 use App\Services\Governance\DeletionGovernance;
+use App\Services\Governance\WaitingDecisions;
 use App\Services\OwnerMode\OwnerMode;
 use Closure;
 use DomainException;
@@ -57,6 +58,8 @@ class DeletionRequestController extends Controller
             ],
             'owner' => $owner,
             'ownerMode' => $this->ownerMode->authorized(),
+            'waiting' => app(WaitingDecisions::class)->for($request->user()),
+            'currency' => (string) config('reception.currency', 'INR'),
             // `__ID__` stands for a request's id.
             'links' => collect(['approve', 'reject', 'clarify', 'respond', 'cancel'])
                 ->mapWithKeys(fn (string $action) => [$action => route("clinic.approvals.{$action}", ['deletionRequest' => '__ID__'], false)])

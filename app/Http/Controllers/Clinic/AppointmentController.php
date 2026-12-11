@@ -7,6 +7,7 @@ use App\AppointmentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\AppointmentSeries;
+use App\Models\AppointmentWaitlistEntry;
 use App\Models\Branch;
 use App\Models\Clinic;
 use App\Models\ClinicalProcedure;
@@ -17,6 +18,7 @@ use App\Services\Appointments\AppointmentAvailabilityService;
 use App\Services\Appointments\AppointmentBookingService;
 use App\Services\Appointments\AppointmentPresenter;
 use App\Services\Appointments\AppointmentSettingsService;
+use App\Services\Appointments\AppointmentWaitlist;
 use App\Services\ClinicContext;
 use App\Services\Reception\PatientFlowConfigService;
 use App\Support\ClinicAccess\ClinicAccess;
@@ -55,6 +57,7 @@ class AppointmentController extends Controller
         protected AppointmentBookingService $booking,
         protected AppointmentSettingsService $settings,
         protected PatientFlowConfigService $flowConfig,
+        protected AppointmentWaitlist $waitlist,
     ) {}
 
     public function index(Request $request): Response
@@ -148,7 +151,25 @@ class AppointmentController extends Controller
                 'patient' => route('clinic.patients.show', ['patient' => '__ID__']),
                 'registerPatient' => route('clinic.patients.create'),
                 'settings' => route('clinic.appointments.settings'),
+                // The public page patients book from, once online booking is on.
+                'booking' => route('public.booking', $clinic->slug),
+                'waitlist' => route('clinic.appointments.waitlist.store'),
+                'waitlistEntry' => route('clinic.appointments.waitlist.destroy', ['entry' => '__ID__']),
             ],
+            'waitlist' => $this->waitlist->waiting($clinic, $branch)->map(fn (AppointmentWaitlistEntry $entry) => [
+                'id' => $entry->id,
+                'patient_id' => $entry->patient_id,
+                'name' => $entry->name,
+                'phone' => $entry->phone,
+                'provider_id' => $entry->practitioner_id,
+                'provider_name' => $entry->practitioner?->name,
+                'wanted_date' => $entry->wanted_date,
+                'wanted_period' => $entry->wanted_period,
+                'note' => $entry->note,
+                'added_on' => ClinicClock::fromUtc($entry->created_at)->toDateString(),
+            ])->values(),
+            // A "time is free" notice opens the calendar with the list showing.
+            'openWaitlist' => $request->boolean('waitlist'),
             // Loaded after the calendar: the side panel, the open times of a
             // single day, and bookings hit by leave.
             'context' => Inertia::defer(fn () => $this->context($clinic, $branch, $providers, $settings)),
@@ -244,6 +265,8 @@ class AppointmentController extends Controller
             'recurrence' => ['nullable', 'array'],
             'recurrence.frequency' => ['required_with:recurrence', Rule::in(AppointmentSeries::FREQUENCIES)],
             'recurrence.occurrences' => ['required_with:recurrence', 'integer', 'min:2', 'max:'.$settings['max_recurring_occurrences']],
+            // Booked from the waiting list: they come off it.
+            'waitlist_id' => ['nullable', 'integer'],
         ], [
             'practitioner_id.in' => 'Choose a provider who works at this branch.',
             'new_case.phone.regex' => 'Enter a valid mobile number.',
@@ -285,6 +308,10 @@ class AppointmentController extends Controller
             'recurrence' => $validated['recurrence'] ?? null,
             'prospect' => $prospect,
         ], $request->user());
+
+        if (! empty($validated['waitlist_id'])) {
+            $this->waitlist->booked($clinic, $branch, (int) $validated['waitlist_id'], $appointment, $request->user());
+        }
 
         $who = $patient?->full_name ?? $prospect['name'];
         $when = $appointment->scheduled_at->format('D j M \a\t g:i A');
@@ -347,7 +374,7 @@ class AppointmentController extends Controller
         if ($status === AppointmentStatus::Cancelled) {
             $this->booking->cancel($clinic, $appointment, null, AppointmentBookingService::SCOPE_THIS, $request->user());
 
-            return back()->with('success', 'Appointment cancelled.');
+            return back()->with('success', 'Appointment cancelled.'.$this->whoIsWaiting($appointment));
         }
 
         $this->booking->setStatus($clinic, $appointment, $status, $request->user());
@@ -367,7 +394,19 @@ class AppointmentController extends Controller
 
         $count = $this->booking->cancel($clinic, $appointment, $validated['reason'] ?? null, $validated['scope'] ?? AppointmentBookingService::SCOPE_THIS, $request->user());
 
-        return back()->with('success', $count > 1 ? "Cancelled {$count} appointments." : 'Appointment cancelled.');
+        return back()->with('success', ($count > 1 ? "Cancelled {$count} appointments." : 'Appointment cancelled.').$this->whoIsWaiting($appointment));
+    }
+
+    /** Who the freed time suits, said right after cancelling so the desk can ring them. */
+    private function whoIsWaiting(Appointment $appointment): string
+    {
+        $fitting = $this->waitlist->fitting($appointment);
+
+        return match ($fitting->count()) {
+            0 => '',
+            1 => " {$fitting->first()->name} ({$fitting->first()->phone}) is waiting for a time like this.",
+            default => " {$fitting->count()} people on the waiting list could take this time.",
+        };
     }
 
     /**

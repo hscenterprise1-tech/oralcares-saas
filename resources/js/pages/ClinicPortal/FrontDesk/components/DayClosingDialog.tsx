@@ -25,9 +25,9 @@ const DAYS = Array.from({ length: 7 }, (_, i) => isoDay(new Date(Date.now() - i 
  * Close the business day at the desk: what the ledger says came in by each method, the cash counted against what it expects,
  * and the reason when they differ. It records the count; it moves no money and changes no bill.
  */
-export function DayClosingDialog({ url, currency, onClose }: { url: string; currency: string; onClose: () => void }) {
+export function DayClosingDialog({ url, currency, initialDate, onClose }: { url: string; currency: string; initialDate?: string | null; onClose: () => void }) {
   const money = (value: number) => formatMoney(value, currency);
-  const [date, setDate] = useState(DAYS[0]);
+  const [date, setDate] = useState(initialDate && DAYS.includes(initialDate) ? initialDate : DAYS[0]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [counted, setCounted] = useState('');

@@ -26,6 +26,8 @@ class LabOrder extends Model
         'requesting_doctor_id',
         'branch_id',
         'laboratory_name',
+        'lab_charge',
+        'charge_expense_id',
         'is_internal',
         'lab_prosthetic_id',
         'lab_material_id',
@@ -50,6 +52,7 @@ class LabOrder extends Model
             'status' => LabCaseStatus::class,
             'requested_teeth' => 'array',
             'delivery_due_date' => 'date',
+            'lab_charge' => 'float',
             'is_internal' => 'boolean',
             'sent_at' => 'datetime',
             'received_at' => 'datetime',
@@ -87,6 +90,12 @@ class LabOrder extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    /** The expense that paid the lab, once recorded. */
+    public function chargeExpense(): BelongsTo
+    {
+        return $this->belongsTo(ClinicExpense::class, 'charge_expense_id');
     }
 
     public function prosthetic(): BelongsTo

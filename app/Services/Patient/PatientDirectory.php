@@ -79,7 +79,7 @@ class PatientDirectory
         $latestVisits = $ids === [] ? collect() : PatientVisit::query()->withoutGlobalScopes()
             ->whereIn('id', PatientVisit::query()->withoutGlobalScopes()->selectRaw('max(id)')->where('clinic_id', $clinicId)->whereIn('patient_id', $ids)
                 ->whereIn('visit_status', self::ATTENDED)->when($branchIds !== null, fn ($q) => $q->whereIn('branch_id', $branchIds ?: [0]))->groupBy('patient_id'))
-            ->get(['patient_id', 'registration_type'])->keyBy('patient_id');
+            ->get(['patient_id', 'registration_type', 'visit_date'])->keyBy('patient_id');
         $specialties = $ids === [] ? collect() : PatientSpecialty::query()->withoutGlobalScopes()->where('patient_specialties.clinic_id', $clinicId)->whereIn('patient_specialties.patient_id', $ids)
             ->where('patient_specialties.status', PatientSpecialty::ACTIVE)->join('clinic_specialties', 'clinic_specialties.id', '=', 'patient_specialties.clinic_specialty_id')
             ->get(['patient_specialties.patient_id', 'clinic_specialties.specialty_key'])->groupBy('patient_id');
@@ -112,6 +112,13 @@ class PatientDirectory
             ->where('clinic_id', $clinicId)->whereIn('patient_id', $ids)->whereIn('status', PatientCase::OPEN)
             ->when($branchIds !== null, fn ($q) => $q->whereIn('branch_id', $branchIds ?: [0]))
             ->orderByDesc('opened_at')->get(['patient_id', 'case_number', 'title', 'specialty'])->keyBy('patient_id');
+
+        // Billed and paid over every bill that was not cancelled: one query for the page, for the same members.
+        $totals = ! $withBilling || $ids === [] ? collect() : PatientBilling::query()->withoutGlobalScopes()
+            ->where('clinic_id', $clinicId)->whereIn('patient_id', $ids)->where('status', '!=', BillingStatus::Cancelled->value)
+            ->groupBy('patient_id')
+            ->selectRaw('patient_id, sum(final_amount) as billed, sum(paid_amount - coalesce(refunded_amount, 0)) as paid')
+            ->toBase()->get()->keyBy('patient_id');
 
         // Balances: batched only when user holds billing.view permission
         $balances = ! $withBilling || $ids === [] ? collect() : PatientBilling::query()->withoutGlobalScopes()
@@ -150,6 +157,7 @@ class PatientDirectory
                     'status' => $todaysVisits[$p->id]->visit_status,
                 ] : null,
                 'case_type' => $latestVisits[$p->id]->registration_type?->value ?? null,
+                'last_visit_on' => isset($latestVisits[$p->id]) ? $latestVisits[$p->id]->visit_date?->toDateString() : null,
                 'active_case' => isset($activeCases[$p->id]) ? [
                     'case_number' => $activeCases[$p->id]->case_number,
                     'title' => $activeCases[$p->id]->title,
@@ -158,6 +166,8 @@ class PatientDirectory
                 'treatment_progress' => isset($activeCare[$p->id]) ? 'ongoing' : (isset($completedCare[$p->id]) ? 'complete' : null),
                 'critical_alerts' => (int) ($alerts[$p->id] ?? 0),
                 'balance' => $withBilling ? (float) ($balances[$p->id] ?? 0.0) : null,
+                'billed' => $withBilling ? round((float) ($totals[$p->id]->billed ?? 0), 2) : null,
+                'paid' => $withBilling ? round((float) ($totals[$p->id]->paid ?? 0), 2) : null,
                 'registered_on' => $p->created_at?->toDateString(),
             ])->values()->all(),
             'next_cursor' => $page->nextCursor()?->encode(),
@@ -189,6 +199,11 @@ class PatientDirectory
             ->when($practitioner === 'none', fn (Builder $b) => $b->whereNull('current_practitioner_id'))
             ->when(filled($practitioner) && $practitioner !== 'none', fn (Builder $b) => $b->where('current_practitioner_id', (int) $practitioner))
             ->when(filled($filters['gender'] ?? null), fn (Builder $b) => $b->where('gender', $filters['gender']))
+            // Still owes money on an open bill. Callers pass this only for members who may see bills.
+            ->when($filters['has_due'] ?? false, fn (Builder $b) => $b->whereExists(fn ($s) => $s->selectRaw('1')->from('patient_billings as owed')
+                ->whereColumn('owed.patient_id', 'patients.id')->where('owed.clinic_id', $clinicId)
+                ->whereIn('owed.status', [BillingStatus::Pending->value, BillingStatus::PartiallyPaid->value])
+                ->where('owed.outstanding_balance', '>', 0)))
             ->when(filled($filters['status'] ?? null), fn (Builder $b) => $b->where('status', $filters['status']))
             ->when(filled($filters['registered_from'] ?? null), fn (Builder $b) => $b->where('created_at', '>=', Carbon::parse($filters['registered_from'])->startOfDay()))
             ->when(filled($filters['registered_to'] ?? null), fn (Builder $b) => $b->where('created_at', '<=', Carbon::parse($filters['registered_to'])->endOfDay()))
