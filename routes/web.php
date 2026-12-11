@@ -1860,6 +1860,7 @@ $clinicRoutes = function () {
         // Clinic-wide lists over the patients' records; each controller checks who may read it.
         Route::get('/treatment-plans', [TreatmentPlanListController::class, 'index'])->middleware('clinic_entitled:patients')->name('clinic.treatment-plans.index');
         Route::get('/imaging', [ImagingController::class, 'index'])->middleware('clinic_entitled:patients')->name('clinic.imaging.index');
+        Route::post('/imaging/{document}/reviewed', [ImagingController::class, 'reviewed'])->whereNumber('document')->middleware('clinic_entitled:patients')->name('clinic.imaging.reviewed');
         // Every patient message, and sending a failed one again: the front desk and whoever runs the clinic.
         Route::prefix('messages')->name('clinic.messages.')->middleware(['clinic_entitled:patients', 'clinic_workspace:command_center,front_desk', 'clinic_permission:patient.view'])->group(function () {
             Route::get('/', [MessageCentreController::class, 'index'])->name('index');
@@ -1872,6 +1873,8 @@ $clinicRoutes = function () {
             Route::put('/{task}', [ClinicTaskController::class, 'update'])->whereNumber('task')->name('update');
             Route::put('/{task}/status', [ClinicTaskController::class, 'status'])->whereNumber('task')->name('status');
             Route::post('/{task}/comments', [ClinicTaskController::class, 'comment'])->whereNumber('task')->name('comments.store');
+            Route::post('/{task}/proof', [ClinicTaskController::class, 'proof'])->whereNumber('task')->middleware('throttle:20,1')->name('proof.store');
+            Route::get('/{task}/proof', [ClinicTaskController::class, 'downloadProof'])->whereNumber('task')->name('proof.download');
         });
         // The clinic's own papers; the controller limits others to what is shared with staff.
         Route::prefix('documents')->name('clinic.documents.')->group(function () {
@@ -2183,6 +2186,7 @@ $clinicRoutes = function () {
         Route::prefix('leave')->name('clinic.leave.')->group(function () {
             Route::get('/', [ClinicLeaveController::class, 'index'])->name('index');
             Route::post('/', [ClinicLeaveController::class, 'store'])->name('store');
+            Route::put('/allowance', [ClinicLeaveController::class, 'allowance'])->name('allowance');
             Route::post('/{leave}/approve', [ClinicLeaveController::class, 'approve'])
                 ->middleware('clinic_permission:leave.approve')
                 ->name('approve');
@@ -2309,6 +2313,7 @@ $clinicRoutes = function () {
                 Route::post('procedures/library', [ClinicAdminProcedureCatalogController::class, 'importLibrary'])->name('procedures.library');
                 Route::put('procedures/{procedure}', [ClinicAdminProcedureCatalogController::class, 'update'])->whereNumber('procedure')->name('procedures.update');
                 Route::post('procedures/{procedure}/active', [ClinicAdminProcedureCatalogController::class, 'setActive'])->whereNumber('procedure')->name('procedures.active');
+                Route::put('procedures/{procedure}/materials', [ClinicAdminProcedureCatalogController::class, 'materials'])->whereNumber('procedure')->name('procedures.materials');
 
                 Route::get('prices', [ClinicAdminPricingController::class, 'index'])->name('prices.index');
                 Route::post('prices', [ClinicAdminPricingController::class, 'store'])->name('prices.store');
@@ -2370,6 +2375,7 @@ $clinicRoutes = function () {
                 Route::delete('settings/holidays/{holiday}', [HolidayController::class, 'destroy'])->whereNumber('holiday')->name('holidays.destroy');
                 // The owner's own copy of the clinic's data, and whether the system is backed up.
                 Route::get('settings/data', [ClinicDataController::class, 'index'])->name('settings.data');
+                Route::post('settings/data/restore', [ClinicDataController::class, 'restore'])->middleware('throttle:5,10')->name('settings.data.restore');
                 Route::post('settings/data/confirm', [ClinicDataController::class, 'confirm'])->middleware('clinic_owner_mode')->name('settings.data.confirm');
                 Route::get('settings/data/download', [ClinicDataController::class, 'download'])->middleware(['clinic_owner_mode', 'throttle:5,10'])->name('settings.data.download');
                 Route::get('settings/physio', [ClinicAdminSettingsController::class, 'physio'])->name('settings.physio');

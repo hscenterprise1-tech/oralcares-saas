@@ -3,9 +3,13 @@
 use App\Models\ClinicExpense;
 use App\Models\ClinicPayrollPeriod;
 use App\Models\ClinicSalaryStructure;
+use App\Models\ClinicWhatsAppMessage;
+use App\Models\ClinicWhatsAppSettings;
 use App\Models\CompanyFeature;
 use App\Models\CompanyPlan;
 use App\Models\CompanySubscription;
+use App\Models\WhatsAppConnection;
+use App\Models\WhatsAppTemplate;
 use App\PaymentMethod;
 use App\Services\Billing\DayClosing;
 use App\Services\BillingService;
@@ -13,9 +17,11 @@ use App\Services\Business\ClinicExpenses;
 use App\Services\Business\ClinicOwnerAlerts;
 use App\Services\Inventory\ClinicInventory;
 use App\Services\PaymentService;
+use App\Services\WhatsApp\ClinicWhatsApp;
 use App\Shared\Notification\Models\EnterpriseNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\Support\ReceptionFixture;
 
 /**
@@ -195,4 +201,40 @@ test('the owner turns both off on the automation page', function () {
     $clinic = $this->f->clinic->fresh();
     expect($this->alerts->daySummaryEnabled($clinic))->toBeFalse()
         ->and($this->alerts->stockAlertsEnabled($clinic))->toBeFalse();
+});
+
+test('the day\'s money also goes to the owner\'s own WhatsApp, once, only when they asked for it', function () {
+    Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.OWNER1']]], 200)]);
+    $shared = WhatsAppConnection::create(['mode' => WhatsAppConnection::SHARED, 'label' => 'OralCares common', 'display_phone_number' => '919000000001',
+        'phone_number_id' => 'PN-SHARED', 'business_account_id' => 'WABA-1', 'access_token' => 'EAA-shared', 'status' => 'active']);
+    WhatsAppTemplate::create(['whatsapp_connection_id' => $shared->id, 'automation_key' => 'owner_day_summary', 'name' => 'oc_owner_day_summary',
+        'body' => ClinicWhatsApp::catalog()['owner_day_summary']['body'], 'status' => 'approved']);
+    ClinicWhatsAppSettings::query()->withoutGlobalScopes()->updateOrCreate(['clinic_id' => $this->f->clinic->id], ['enabled' => true, 'mode' => 'common', 'automations' => [], 'require_opt_in' => true]);
+    $this->f->owner->update(['phone' => '98111 00099']);
+    app(BillingService::class)->createBill($this->f->clinic, $this->f->patient(), $this->f->branch, [['description' => 'Scaling', 'quantity' => 1, 'unit_price' => 800]]);
+
+    // Off until the owner asks.
+    $this->alerts->daySummary($this->f->clinic);
+    expect(ClinicWhatsAppMessage::query()->withoutGlobalScopes()->count())->toBe(0);
+
+    $this->f->clinic->update(['communication_config' => ['owner_whatsapp' => true]]);
+    $this->alerts->daySummary($this->f->clinic->fresh());
+    $this->alerts->daySummary($this->f->clinic->fresh());
+
+    $message = ClinicWhatsAppMessage::query()->withoutGlobalScopes()->sole();
+    expect($message->recipient_phone)->toBe('919811100099')
+        ->and($message->patient_id)->toBeNull()
+        ->and($message->status)->toBe(ClinicWhatsAppMessage::SENT)
+        ->and($message->preview)->toContain('You collected');
+});
+
+test('an owner report that cannot go on WhatsApp is kept as skipped, with the reason', function () {
+    $this->f->clinic->update(['communication_config' => ['owner_whatsapp' => true]]);
+    app(BillingService::class)->createBill($this->f->clinic, $this->f->patient(), $this->f->branch, [['description' => 'Scaling', 'quantity' => 1, 'unit_price' => 800]]);
+
+    $this->alerts->daySummary($this->f->clinic->fresh());
+
+    $message = ClinicWhatsAppMessage::query()->withoutGlobalScopes()->sole();
+    expect($message->status)->toBe(ClinicWhatsAppMessage::SKIPPED)->and($message->failure_reason)->toBe('WhatsApp is off for this clinic.')
+        ->and(($this->inbox)())->toHaveCount(1);
 });

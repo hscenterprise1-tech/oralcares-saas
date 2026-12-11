@@ -7,6 +7,8 @@ use App\Models\Branch;
 use App\Models\CatalogPriceVersion;
 use App\Models\CatalogTreatmentVersion;
 use App\Models\ClinicalProcedure;
+use App\Models\ClinicalProcedureMaterial;
+use App\Models\InventoryItem;
 use App\Services\Billing\ClinicPackages;
 use App\Services\ClinicContext;
 use App\Services\Dental\DentalConsultation;
@@ -45,6 +47,8 @@ class CatalogPageController extends Controller
             'charging_models' => CatalogTreatmentVersion::CHARGING_MODELS,
             'services' => $this->services($clinic->id),
             'library' => app(ServiceLibrary::class)->missingFor($clinic),
+            // The clinic's stock list, for saying what a service uses each time.
+            'stock_items' => InventoryItem::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('is_active', true)->orderBy('name')->limit(500)->get(['id', 'name', 'unit']),
             'packages' => collect(app(ClinicPackages::class)->list($clinic->id))->map(fn (array $package) => [...$package, 'update_url' => route('admin.catalog.packages.update', $package['id'], false)])->all(),
             'package_store_url' => route('admin.catalog.packages.store', [], false),
             'api' => [
@@ -52,6 +56,7 @@ class CatalogPageController extends Controller
                 'procedures' => route('admin.catalog.procedures.index', [], false),
                 'treatments' => route('admin.catalog.treatments.index', [], false),
                 'prices' => route('admin.catalog.prices.index', [], false),
+                'materials' => route('admin.catalog.procedures.materials', ['procedure' => 0], false),
             ],
         ]);
     }
@@ -73,6 +78,9 @@ class CatalogPageController extends Controller
         $branchPrices = $inForce->whereNotNull('branch_id')->groupBy('clinical_procedure_id')
             ->map(fn ($rows) => $rows->mapWithKeys(fn (CatalogPriceVersion $p) => [$p->branch_id => (float) $p->amount])->all());
 
+        $materials = ClinicalProcedureMaterial::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)->orderBy('id')->get()
+            ->groupBy('clinical_procedure_id');
+
         return ClinicalProcedure::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)
             ->orderBy('category')->orderBy('name')->limit(1000)
             ->get(['id', 'code', 'name', 'category', 'specialty_key', 'default_duration_minutes', 'is_billable', 'is_bookable', 'is_active', 'metadata'])
@@ -84,6 +92,7 @@ class CatalogPageController extends Controller
                 'usual_sittings' => DentalConsultation::sittingsOf($p->name),
                 'usual_stages' => array_column(DentalConsultation::stagesOf($p->name), 'name'),
                 'sittings' => isset($p->metadata['sittings']) ? ['visits' => (int) $p->metadata['sittings']['visits'], 'step' => (int) $p->metadata['sittings']['step'], 'stages' => array_values(array_map('strval', (array) ($p->metadata['sittings']['stages'] ?? [])))] : null,
+                'materials' => $materials->get($p->id, collect())->map(fn (ClinicalProcedureMaterial $m) => ['item_id' => $m->inventory_item_id, 'quantity' => (float) $m->quantity])->values()->all(),
                 'update_url' => route('admin.catalog.procedures.update', $p->id, false),
                 'active_url' => route('admin.catalog.procedures.active', $p->id, false),
             ])->values()->all();

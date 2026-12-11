@@ -25,6 +25,8 @@ interface Props {
   entries: PagedList<Entry>;
   areas: { key: string; label: string }[];
   people: { id: number; name: string }[];
+  /** Only while the Sign-ins card is chosen. */
+  signins: { id: number; name: string; last_at: string | null; device: string | null; times: number }[] | null;
   filters: { area: string | null; person: number | null; date: string | null };
 }
 
@@ -47,7 +49,7 @@ export default function ActivityLogIndex(props: Props) {
   );
 }
 
-function Page({ entries, areas, people, filters }: Props) {
+function Page({ entries, areas, people, signins, filters }: Props) {
   const go = (next: Record<string, string | number | null>) => router.get(window.location.pathname, clean({ ...filters, ...next }), { preserveState: true, preserveScroll: true });
   const filtered = Boolean(filters.area || filters.person || filters.date);
   const person = filters.person ? String(filters.person) : '';
@@ -91,6 +93,25 @@ function Page({ entries, areas, people, filters }: Props) {
           </Button>
         )}
       </div>
+
+      {signins && signins.length > 0 && (
+        <section aria-label="Last sign-in of each person">
+          <h2 className="mb-2 text-[14px] font-bold text-cx-nav-ink">Last sign-in of each person</h2>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-3">
+            {signins.map((person) => (
+              <li key={person.id} className={cn('min-w-0 rounded-2xl bg-gradient-to-br p-4 text-white shadow-cx-card', person.last_at ? 'from-amber-600 to-orange-700' : 'from-slate-500 to-slate-700')}>
+                <p className="truncate text-[14px] font-bold">{person.name}</p>
+                <p className="mt-1 text-[13px] font-semibold tabular-nums">{person.last_at ? when(person.last_at) : 'Never signed in'}</p>
+                {person.last_at && (
+                  <p className="mt-1 text-[12px]">
+                    {[person.device, `${person.times} ${person.times === 1 ? 'time' : 'times'} in 30 days`].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {entries.data.length === 0 ? (
         <EmptyState title="Nothing found" description={filtered ? 'Try another card, person or day.' : 'What people do in the portal appears here.'} />

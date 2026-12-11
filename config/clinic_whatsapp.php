@@ -41,6 +41,7 @@ return [
         'billing' => 'Billing',
         'follow_ups' => 'Follow-ups',
         'general' => 'General',
+        'owner' => 'Owner reports',
     ],
 
     'automations' => [
@@ -183,6 +184,17 @@ return [
             'group' => 'general', 'label' => 'Birthday wish', 'event' => 'patient.birthday',
             'variables' => ['clinic', 'patient'],
             'body' => '{{1}}: Happy birthday, {{2}}! We wish you a healthy year ahead.',
+        ],
+        // Sent to the owner, never to a patient: left out of what a clinic picks from.
+        'owner_day_summary' => [
+            'group' => 'owner', 'owner' => true, 'label' => 'Owner: the day\'s money', 'event' => 'owner.day_summary',
+            'variables' => ['clinic', 'summary'],
+            'body' => '{{1}} today: {{2}}',
+        ],
+        'owner_monthly_report' => [
+            'group' => 'owner', 'owner' => true, 'label' => 'Owner: last month\'s report', 'event' => 'owner.monthly_report',
+            'variables' => ['clinic', 'summary'],
+            'body' => '{{1}} last month: {{2}}',
         ],
     ],
 ];

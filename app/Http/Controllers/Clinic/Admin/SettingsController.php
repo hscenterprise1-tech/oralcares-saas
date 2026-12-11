@@ -407,6 +407,7 @@ class SettingsController extends Controller
                 'collection_drop_alert' => app(ClinicOwnerAlerts::class)->collectionDropAlertEnabled($clinic),
                 'auto_assign_doctor' => $automation->assignsFirstDoctor($clinic),
                 'whatsapp_replies' => app(PatientReplyActions::class)->enabled($clinic),
+                'owner_whatsapp' => (bool) ($clinic->communication_config['owner_whatsapp'] ?? false),
                 'message_language' => $clinic->communication_config['message_language'] ?? 'en',
             ],
             'whatsapp' => [
@@ -538,6 +539,7 @@ class SettingsController extends Controller
             'collection_drop_alert' => ['sometimes', 'boolean'],
             'auto_assign_doctor' => ['sometimes', 'boolean'],
             'whatsapp_replies' => ['sometimes', 'boolean'],
+            'owner_whatsapp' => ['sometimes', 'boolean'],
             'message_language' => ['sometimes', Rule::in(['en', 'hi'])],
             // The messages are chosen on the WhatsApp page; a save without them leaves them as they are.
             'whatsapp_enabled' => ['sometimes', 'boolean'],
@@ -565,6 +567,7 @@ class SettingsController extends Controller
             'collection_drop_alert' => array_key_exists('collection_drop_alert', $data) ? (bool) $data['collection_drop_alert'] : null,
             'auto_assign_doctor' => array_key_exists('auto_assign_doctor', $data) ? (bool) $data['auto_assign_doctor'] : null,
             'whatsapp_replies' => array_key_exists('whatsapp_replies', $data) ? (bool) $data['whatsapp_replies'] : null,
+            'owner_whatsapp' => array_key_exists('owner_whatsapp', $data) ? (bool) $data['owner_whatsapp'] : null,
             'message_language' => $data['message_language'] ?? null,
         ], fn ($value, string $key) => $value !== null && ($before[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH);
         if ($changed !== []) {

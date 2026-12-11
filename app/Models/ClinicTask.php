@@ -32,12 +32,12 @@ class ClinicTask extends Model
     public const PRIORITIES = ['normal', 'high', 'urgent'];
 
     protected $fillable = [
-        'clinic_id', 'patient_id', 'assigned_employee_id', 'created_by', 'title', 'details', 'priority', 'status', 'due_on', 'completed_at', 'completed_by',
+        'clinic_id', 'patient_id', 'assigned_employee_id', 'created_by', 'title', 'details', 'priority', 'status', 'due_on', 'completed_at', 'completed_by', 'proof_path', 'proof_name', 'proof_at',
     ];
 
     protected function casts(): array
     {
-        return ['due_on' => 'date', 'completed_at' => 'datetime'];
+        return ['due_on' => 'date', 'completed_at' => 'datetime', 'proof_at' => 'datetime'];
     }
 
     public function patient(): BelongsTo

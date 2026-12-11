@@ -18,6 +18,7 @@ import { activeFilterCount, FiltersDialog } from './components/FiltersDialog';
 import { FindNextDialog } from './components/FindNextDialog';
 import { LeaveReviewDialog } from './components/LeaveReviewDialog';
 import { MonthGrid } from './components/MonthGrid';
+import { RoomBoard } from './components/RoomBoard';
 import { SettingsDialog } from './components/SettingsDialog';
 import { breakFrom, TimeGrid, type MoveRequest } from './components/TimeGrid';
 import { WaitlistDialog } from './components/WaitlistDialog';
@@ -73,6 +74,7 @@ export default function AppointmentsIndex(props: CalendarProps) {
   const [findNext, setFindNext] = useState(false);
   const [waitlistOpen, setWaitlistOpen] = useState(props.openWaitlist);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [byChair, setByChair] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
@@ -337,7 +339,27 @@ export default function AppointmentsIndex(props: CalendarProps) {
 
       <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_300px]">
         <section aria-label="Calendar" className="min-w-0 overflow-hidden rounded-2xl border border-cx-line/80 bg-white shadow-cx-card">
-          {isPhone && view !== 'month' ? (
+          {view === 'day' && props.chairs.length > 0 && (
+            <div className="flex justify-end gap-1 border-b border-clinic-border p-2">
+              {([['By time', false], ['By chair / room', true]] as const).map(([label, value]) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={byChair === value}
+                  onClick={() => setByChair(value)}
+                  className={cn(
+                    'h-9 rounded-full px-3.5 text-[12.5px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clinic-brand-strong',
+                    byChair === value ? 'bg-[#0F7C6E] text-white' : 'text-clinic-secondary hover:bg-clinic-inset hover:text-clinic-ink',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {view === 'day' && byChair && props.chairs.length > 0 ? (
+            <RoomBoard rooms={props.chairs} appointments={appointments.filter((appointment) => appointment.start.startsWith(date))} onSelect={setSelected} />
+          ) : isPhone && view !== 'month' ? (
             <div>
               {view === 'week' && (
                 <div className="grid grid-cols-7 gap-1 border-b border-clinic-border p-2">

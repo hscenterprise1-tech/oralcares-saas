@@ -28,6 +28,7 @@ interface Task {
   created_by: string | null;
   patient: { name: string; uhid: string | null; url: string } | null;
   comments: { id: number; body: string; by: string; at: string }[];
+  proof: { name: string | null; url: string } | null;
   can: { edit: boolean; move: boolean };
 }
 
@@ -144,6 +145,7 @@ function Page({ tasks, counts, focus, filters, staff, me, can }: Props) {
                     {task.due_on && <span className={cn('rounded-full px-2.5 py-0.5', task.overdue ? 'bg-cx-rose-bg text-cx-rose-ink' : 'bg-[#EEF2F6] text-cx-text-2')}>{task.overdue ? 'Late · ' : 'By '}{day(task.due_on)}</span>}
                     {task.status === 'in_progress' && <span className="rounded-full bg-[#E0EEFF] px-2.5 py-0.5 text-[#1D4ED8]">Being worked on</span>}
                     {task.status === 'cancelled' && <span className="rounded-full bg-[#EEF2F6] px-2.5 py-0.5 text-cx-text-2">Removed</span>}
+                    {task.proof && <span className="rounded-full bg-cx-green-bg px-2.5 py-0.5 text-cx-green-ink">Proof added</span>}
                     {task.comments.length > 0 && (
                       <span className="inline-flex items-center gap-1 text-cx-text-2">
                         <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
@@ -186,6 +188,11 @@ function Details({ task, onClose, onEdit, onMove }: { task: Task; onClose: () =>
     note.post(`${window.location.pathname}/${task.id}/comments`, { preserveScroll: true, preserveState: true, onSuccess: () => note.reset() });
   };
   const finished = task.status === 'done' || task.status === 'cancelled';
+  const proof = useForm<{ file: File | null }>({ file: null });
+  const upload = (file: File) => {
+    proof.transform(() => ({ file }));
+    proof.post(`${window.location.pathname}/${task.id}/proof`, { preserveScroll: true, preserveState: true, forceFormData: true });
+  };
 
   return (
     <Modal
@@ -221,6 +228,35 @@ function Details({ task, onClose, onEdit, onMove }: { task: Task; onClose: () =>
             </Link>
           </p>
         )}
+        <div>
+          <h3 className="mb-2 text-[12.5px] font-bold text-cx-nav-ink">Proof of work</h3>
+          {task.proof ? (
+            <a href={task.proof.url} className="block break-words rounded-xl bg-cx-green-bg px-3 py-2 text-[13px] font-semibold text-cx-green-ink hover:underline">
+              Open {task.proof.name ?? 'the file'}
+            </a>
+          ) : (
+            <p className="text-[12.5px] text-cx-text-2">No photo or file yet.</p>
+          )}
+          {task.can.move && (
+            <label className="mt-2 inline-flex min-h-[40px] cursor-pointer items-center rounded-full border border-cx-line bg-white px-4 text-[13px] font-semibold text-[#0F766E] focus-within:ring-2 focus-within:ring-[#0B7A75] hover:bg-[#F0FDFA]">
+              {proof.processing ? 'Adding…' : task.proof ? 'Change photo or file' : 'Add photo or file'}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                className="sr-only"
+                disabled={proof.processing}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) {
+                    upload(file);
+                  }
+                  event.target.value = '';
+                }}
+              />
+            </label>
+          )}
+          {proof.errors.file && <p role="alert" className="mt-1 text-[12px] text-[#B42318]">{proof.errors.file}</p>}
+        </div>
         <div>
           <h3 className="mb-2 text-[12.5px] font-bold text-cx-nav-ink">Notes</h3>
           {task.comments.length === 0 && <p className="text-[12.5px] text-cx-text-2">No notes yet.</p>}

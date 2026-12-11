@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { Link } from '@inertiajs/react';
 import { BellRing, CalendarCheck2, CalendarOff, CreditCard, HandCoins, HeartPulse, LineChart, PackageSearch, PhoneCall, ReceiptText, Sparkles, Stethoscope, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { clinicDisplayName, useClinicShared } from '@/clinic/context';
 import { refreshLiveProps, useLiveProps } from '@/clinic/live';
@@ -15,7 +16,7 @@ import { NumbersCard, type Numbers } from './numbers';
 import { ActionList, CallList, DuesList, ScheduleList, TeamWork } from './owner';
 import { decisionItems } from './sections';
 import { SetupChecklist } from './setup';
-import type { CallbacksSection, ClosuresSection, DecisionsSection, DoctorsSection, DuesSection, Failed, MineSection, MoneySection, PeopleSection, PracticeSection, ScheduleSection, Sections, SetupSection, SpendingSection, StockSection } from './types';
+import type { CallbacksSection, ClosuresSection, DecisionsSection, DentalSection, DoctorsSection, DuesSection, Failed, MineSection, MoneySection, PeopleSection, PracticeSection, ScheduleSection, Sections, SetupSection, SpendingSection, StockSection } from './types';
 
 interface Props {
   sections: Sections;
@@ -79,6 +80,7 @@ export default function CommandCenter({ sections, numbers, scope }: Props) {
   const doctors = ready<DoctorsSection>(sections.doctors);
   const practice = ready<PracticeSection>(sections.practice);
   const callbacks = ready<CallbacksSection>(sections.callbacks);
+  const dental = ready<DentalSection>(sections.dental);
   const decisions = ready<DecisionsSection>(sections.decisions);
   const stock = ready<StockSection>(sections.stock);
   const mine = ready<MineSection>(sections.mine);
@@ -117,7 +119,7 @@ export default function CommandCenter({ sections, numbers, scope }: Props) {
 
   // A tab is offered only when the server sent something for it (or something for it failed to load).
   const sent: Record<TabKey, (keyof Sections)[]> = {
-    patients: ['schedule', 'callbacks', 'practice'],
+    patients: ['schedule', 'callbacks', 'practice', 'dental'],
     money: ['money', 'dues', 'spending'],
     team: ['people', 'doctors', 'stock', 'closures'],
   };
@@ -227,6 +229,22 @@ export default function CommandCenter({ sections, numbers, scope }: Props) {
                     </Widget>
                   )}
                   {failed('practice', 'Patients this month')}
+                  {dental && (
+                    <Widget id="dental-cases" title="Dental cases running" icon={Stethoscope} hue="purple">
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        {dental.cases.map((item, index) => (
+                          <Link
+                            key={item.key}
+                            href={dental.href ?? '#'}
+                            className={cn('rounded-2xl p-4 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5A4]', ['bg-[linear-gradient(135deg,#6D28D9,#8B5CF6)]', 'bg-[linear-gradient(135deg,#0F766E,#0891B2)]', 'bg-[linear-gradient(135deg,#B45309,#D97706)]'][index])}
+                          >
+                            <span className="block text-[28px] font-bold tabular-nums leading-none">{item.count}</span>
+                            <span className="mt-1.5 block text-[13.5px] font-semibold">{item.label}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    </Widget>
+                  )}
                 </>
               )}
 

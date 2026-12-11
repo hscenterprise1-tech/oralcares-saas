@@ -5,13 +5,17 @@ namespace App\Support\Dashboard;
 use App\BillingStatus;
 use App\ClinicPermission;
 use App\EmploymentStatus;
+use App\Models\AttachedDocument;
+use App\Models\BackupRun;
 use App\Models\Clinic;
 use App\Models\ClinicEmployee;
 use App\Models\Leave;
+use App\Models\Patient;
 use App\Models\PatientVisit;
 use App\QueueItemStatus;
 use App\Services\Clinical\DoctorToday;
 use App\Services\ClinicContext;
+use App\Services\Patient\PatientBranchAccess;
 use App\Services\Reception\FrontDesk;
 use App\Services\ResourceLimitService;
 use App\Services\Staff\StaffDirectory;
@@ -383,9 +387,27 @@ class DashboardData
             }
         }
 
-        // Deletion and other governed requests wait for the owner.
+        // X-rays no doctor has marked as seen, counted as the X-rays page lists them.
+        if ($this->access->allows(['permissions' => ['clinical.view'], 'capabilities' => ['xray'], 'workspace' => ['command_center']])) {
+            $count = AttachedDocument::query()->where('clinic_id', $this->clinic()->id)->where('document_type', 'xray')->whereNull('reviewed_at')
+                ->whereIn('patient_id', app(PatientBranchAccess::class)->restrict(Patient::query()->where('patients.clinic_id', $this->clinic()->id))->select('patients.id'))
+                ->count();
+            if ($count > 0) {
+                $items[] = ['id' => 'xrays_to_see', 'primary' => 'X-rays not seen', 'secondary' => 'No doctor has marked them yet', 'count' => $count, 'status' => 'pending', 'href' => $this->link('clinic.imaging.index', ['waiting' => '1'])];
+            }
+        }
+
+        // Backups that ran before and have stopped.
+        if ($this->access->isOwner() && BackupRun::query()->exists()
+            && ! BackupRun::query()->succeeded()->where('finished_at', '>', now()->subHours((int) config('security.backup.max_age_hours', 26)))->exists()) {
+            $items[] = ['id' => 'backup_late', 'primary' => 'Backup is late', 'secondary' => 'Your data has not been backed up recently. Tell OralCares support', 'count' => 1, 'status' => 'overdue', 'href' => $this->link('admin.settings.data')];
+        }
+
+        // Deletion requests, discounts and purchase orders wait for the owner.
         if ($this->access->isOwner()) {
-            $count = DB::table('deletion_requests')->where('clinic_id', $this->clinic()->id)->whereIn('status', ['pending', 'clarification_requested'])->count();
+            $count = DB::table('deletion_requests')->where('clinic_id', $this->clinic()->id)->whereIn('status', ['pending', 'clarification_requested'])->count()
+                + DB::table('discount_requests')->where('clinic_id', $this->clinic()->id)->where('status', 'pending')->count()
+                + DB::table('inventory_purchase_orders')->where('clinic_id', $this->clinic()->id)->where('status', 'requested')->count();
             if ($count > 0) {
                 $items[] = ['id' => 'approvals', 'primary' => 'Approvals waiting', 'secondary' => 'Requests that need your decision', 'count' => $count, 'status' => 'pending', 'href' => $this->link('clinic.approvals.index')];
             }

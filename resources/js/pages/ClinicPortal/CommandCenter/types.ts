@@ -204,6 +204,13 @@ export interface PracticeSection {
   follow_ups_overdue: { value: number; href: string | null };
 }
 
+/** Dental cases still running; sent only to a dental clinic that has some. */
+export interface DentalSection {
+  state: 'ready';
+  cases: { key: 'root_canal' | 'implant' | 'braces'; label: string; count: number }[];
+  href: string | null;
+}
+
 export interface DoctorsSection {
   state: 'ready';
   currency: string;
@@ -260,6 +267,7 @@ export interface Sections {
   callbacks?: CallbacksSection | Failed;
   stock?: StockSection | Failed;
   practice?: PracticeSection | Failed;
+  dental?: DentalSection | Failed;
   doctors?: DoctorsSection | Failed;
   closures?: ClosuresSection | Failed;
   mine?: MineSection | Failed;

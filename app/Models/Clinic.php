@@ -42,6 +42,7 @@ class Clinic extends Model
         'contact_phone',
         'billing_config',
         'communication_config',
+        'staff_config',
     ];
 
     /**
@@ -62,6 +63,7 @@ class Clinic extends Model
             'specialties' => 'array',
             'billing_config' => 'array',
             'communication_config' => 'array',
+            'staff_config' => 'array',
         ];
     }
 

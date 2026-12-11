@@ -9,6 +9,7 @@ use App\Models\Appointment;
 use App\Models\ClinicEmployee;
 use App\Models\Leave;
 use App\Services\ClinicContext;
+use App\Services\Staff\LeaveBalance;
 use App\Services\Staff\LeaveWorkflow;
 use App\Services\Staff\StaffDirectory;
 use App\Support\ClinicClock;
@@ -59,6 +60,16 @@ class LeaveController extends Controller
         $focus = $request->integer('leave') ?: null;
         $focusLeave = $focus ? $leaves->firstWhere('id', $focus) : null;
 
+        // An approver reads everyone they can see; others read only their own.
+        $people = $approver
+            ? $this->directory->visible($clinic, $this->context->membership())
+                ->whereIn('status', ['active', 'verified'])
+                ->orderBy('name')->limit(500)->get(['clinic_employees.id', 'name'])
+            : collect($me ? [$me] : []);
+        $balance = app(LeaveBalance::class);
+        $balances = $balance->forEmployees($clinic, $people->pluck('id')->map(fn ($id) => (int) $id)->when($me, fn ($ids) => $ids->push($me->id))->unique()->values());
+        $setsAllowance = (bool) $this->context->membership()?->is_primary_owner;
+
         return Inertia::render('ClinicPortal/Leave/Index', [
             'leaves' => $leaves->map(fn (Leave $leave) => [
                 'id' => $leave->id,
@@ -81,11 +92,17 @@ class LeaveController extends Controller
             'focus' => $focusLeave?->id,
             'filters' => ['status' => $status],
             'staff' => $approver
-                ? $this->directory->visible($clinic, $this->context->membership())
-                    ->whereIn('status', ['active', 'verified'])
-                    ->orderBy('name')->limit(500)->get(['clinic_employees.id', 'name'])
-                    ->map(fn (ClinicEmployee $employee) => ['id' => $employee->id, 'name' => $employee->name])->values()
+                ? $people->map(fn (ClinicEmployee $employee) => ['id' => $employee->id, 'name' => $employee->name])->values()
                 : [],
+            'balances' => [
+                'mine' => $me ? ($balances[$me->id] ?? []) : [],
+                'team' => $approver
+                    ? $people->filter(fn (ClinicEmployee $employee) => isset($balances[$employee->id]))
+                        ->map(fn (ClinicEmployee $employee) => ['id' => $employee->id, 'name' => $employee->name, 'kinds' => $balances[$employee->id]])->values()
+                    : [],
+                'allowance' => $setsAllowance ? (object) $balance->allowance($clinic) : null,
+                'save_url' => $setsAllowance ? route('clinic.leave.allowance') : null,
+            ],
             'me' => $me ? ['id' => $me->id, 'name' => $me->name] : null,
             'leaveTypes' => config('clinic_staff.leave_types'),
             'can' => [
@@ -130,6 +147,20 @@ class LeaveController extends Controller
         $leave = $this->workflow->request($clinic, $employee, $validated, $user);
 
         return redirect()->route('clinic.leave.index', ['leave' => $leave->id])->with('success', 'Leave requested.');
+    }
+
+    /** How many days of each kind a person gets in a year. The owner's to decide. */
+    public function allowance(Request $request, LeaveBalance $balance): RedirectResponse
+    {
+        abort_unless($this->context->membership()?->is_primary_owner, 403, 'Only the owner sets the yearly leave.');
+
+        $data = $request->validate([
+            'days' => ['present', 'array'],
+            'days.*' => ['nullable', 'integer', 'min:0', 'max:365'],
+        ]);
+        $balance->saveAllowance($this->context->clinic(), array_intersect_key($data['days'], config('clinic_staff.leave_types')));
+
+        return back()->with('success', 'Yearly leave saved.');
     }
 
     public function approve(Request $request, Leave $leave): RedirectResponse

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Library, Pencil, Plus, Search, Tags } from 'lucide-react';
+import { IndianRupee, Library, Pencil, Plus, PowerOff, Tags } from 'lucide-react';
 import { requestJson } from '@/clinic/http';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
 import { Checkbox, Field, Input, Select, Switch } from '@/clinic/ui/controls';
+import { CARD_COLOURS, ChoiceCard, Chips, SearchPill } from '@/clinic/ui/colourful';
 import { Modal } from '@/clinic/ui/Modal';
 import { Notice } from '@/clinic/ui/Notice';
 import { PageHeader } from '@/clinic/ui/PageHeader';
@@ -35,6 +36,8 @@ interface Service {
   usual_sittings: { visits: number; step: number };
   /** What each visit usually does, for services the standard list knows (root canal, crown, implant …). */
   usual_stages: string[];
+  /** What it uses from stock each time it is done. */
+  materials: { item_id: number; quantity: number }[];
   update_url: string;
   active_url: string;
 }
@@ -58,10 +61,18 @@ interface Props {
   branches: { id: number; name: string }[];
   packages: Package[];
   package_store_url: string;
-  api: { library: string; procedures: string; treatments: string; prices: string };
+  stock_items: { id: number; name: string; unit: string }[];
+  api: { library: string; procedures: string; treatments: string; prices: string; materials: string };
 }
 
 const SURFACE = 'rounded-2xl border border-cx-line/80 bg-white shadow-cx-card';
+
+/** How a service card looks: switched on, on but without a price, or switched off. */
+const LOOK = {
+  on: { label: 'On', badge: 'bg-[#D1FAE5] text-[#065F46]', wash: 'from-[#ECFDF5]', number: 'text-[#065F46]' },
+  noprice: { label: 'Needs a price', badge: 'bg-[#FEF3C7] text-[#92400E]', wash: 'from-[#FFFBEB]', number: 'text-[#92400E]' },
+  off: { label: 'Switched off', badge: 'bg-[#E2E8F0] text-[#475569]', wash: 'from-[#F1F5F9]', number: 'text-[#475569]' },
+};
 
 export default function Catalog(props: Props) {
   return (
@@ -78,11 +89,11 @@ export default function Catalog(props: Props) {
  * switched off is never offered for booking or billing, and nothing already
  * recorded for a patient changes.
  */
-function CatalogPage({ specialties, treatment_types, charging_models, services, library, branches, packages, package_store_url, api }: Props) {
+function CatalogPage({ specialties, treatment_types, charging_models, services, library, branches, packages, package_store_url, stock_items, api }: Props) {
   const [tab, setTab] = useState<'services' | 'packages' | 'treatments'>('services');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
-  const [status, setStatus] = useState<'all' | 'on' | 'off'>('all');
+  const [status, setStatus] = useState<'all' | 'noprice' | 'off'>('all');
   const [editing, setEditing] = useState<Service | 'new' | null>(null);
   const [picking, setPicking] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -91,7 +102,7 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
   const shown = services.filter(
     (s) =>
       (category === '' || (s.category ?? 'Other') === category) &&
-      (status === 'all' || (status === 'on') === s.active) &&
+      (status === 'all' || (status === 'off' ? !s.active : s.active && s.billable && s.price === null)) &&
       (search.trim() === '' || `${s.name} ${s.code}`.toLowerCase().includes(search.trim().toLowerCase())),
   );
   const grouped = useMemo(() => {
@@ -151,44 +162,22 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
       ) : (
       <>
 
-      {unpriced > 0 && (
-        <Notice tone="warning" className="mb-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>
-              {unpriced} {unpriced === 1 ? 'service is' : 'services are'} switched on without a price. Reception cannot bill {unpriced === 1 ? 'it' : 'them'} until a price is set.
-            </span>
-            <Button tone="primary" size="sm" onClick={() => setFilling(true)}>
-              {unpriced === 1 ? 'Add the price' : 'Add all prices'}
-            </Button>
-          </div>
-        </Notice>
-      )}
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <ChoiceCard active={status === 'all'} onClick={() => setStatus('all')} icon={Tags} title={`All services · ${services.length}`} note={`${onCount} switched on`} colour={CARD_COLOURS[0]} />
+        <ChoiceCard active={status === 'noprice'} onClick={() => setStatus('noprice')} icon={IndianRupee} title={`No price yet · ${unpriced}`} note={unpriced ? 'Reception cannot bill these' : 'Every service has a price'} colour={CARD_COLOURS[1]} />
+        <ChoiceCard active={status === 'off'} onClick={() => setStatus('off')} icon={PowerOff} title={`Switched off · ${services.length - onCount}`} note="Not offered for booking or billing" colour={CARD_COLOURS[2]} />
+      </div>
 
-      <div className={cn(SURFACE, 'mb-4 flex flex-wrap items-end gap-3 p-4')}>
-        <div className="relative min-w-[220px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cx-text-3" aria-hidden="true" />
-          <Input aria-label="Search services" placeholder="Search by name or code" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" />
-        </div>
-        <div className="w-full sm:w-52">
-          <Select
-            aria-label="Category"
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            options={[{ value: '', label: 'All categories' }, ...categories.map((c) => ({ value: c, label: c }))]}
-          />
-        </div>
-        <div className="w-full sm:w-40">
-          <Select
-            aria-label="Status"
-            value={status}
-            onChange={(event) => setStatus(event.target.value as 'all' | 'on' | 'off')}
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'on', label: 'Switched on' },
-              { value: 'off', label: 'Switched off' },
-            ]}
-          />
-        </div>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <SearchPill label="Search services" placeholder="Search a service…" value={search} onChange={setSearch} />
+        {categories.length > 1 && (
+          <Chips label="Kind of service" value={category} onChange={setCategory} options={[{ value: '', label: 'Every kind' }, ...categories.map((c) => ({ value: c, label: c }))]} />
+        )}
+        {unpriced > 0 && (
+          <Button tone="primary" className="ml-auto" onClick={() => setFilling(true)}>
+            {unpriced === 1 ? 'Add the missing price' : `Add ${unpriced} missing prices`}
+          </Button>
+        )}
       </div>
 
       {services.length === 0 ? (
@@ -200,46 +189,50 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
       ) : grouped.length === 0 ? (
         <EmptyState title="Nothing matches" description="Change the search or the filters." />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {grouped.map(([name, rows]) => (
-            <section key={name} className={SURFACE} aria-label={name}>
-              <header className="flex items-center justify-between gap-3 border-b border-cx-line/70 px-5 py-3">
-                <h2 className="text-[14px] font-semibold text-cx-nav-ink">{name}</h2>
-                <span className="text-[12px] text-cx-text-3">{rows.filter((r) => r.active).length} of {rows.length} on</span>
+            <section key={name} aria-label={name}>
+              <header className="mb-2 flex items-center justify-between gap-3 px-1">
+                <h2 className="text-[15px] font-bold text-cx-nav-ink">{name}</h2>
+                <span className="text-[12.5px] font-semibold text-cx-text-3">{rows.filter((r) => r.active).length} of {rows.length} on</span>
               </header>
-              <ul className="divide-y divide-cx-line/60">
-                {rows.map((service) => (
-                  <li key={service.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-                    <div className="min-w-0 flex-1 basis-56">
-                      <p className={cn('truncate text-[14px] font-semibold', service.active ? 'text-cx-nav-ink' : 'text-cx-text-3')}>{service.name}</p>
-                      <p className="text-[12px] text-cx-text-3">
-                        {service.code}
-                        {service.duration ? ` · ${service.duration} min` : ''}
-                        {!service.bookable ? ' · not bookable' : ''}
-                      </p>
-                    </div>
-                    <p className={cn('w-28 text-right text-[14px] font-semibold tabular-nums', service.price === null && service.active ? 'text-cx-amber-ink' : 'text-cx-nav-ink')}>
-                      {service.price === null ? 'No price' : formatMoney(service.price)}
-                      {Object.keys(service.branch_prices).length > 0 && <span className="block text-[11.5px] font-medium text-cx-text-3">Differs by branch</span>}
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        aria-label={`${service.name} switched ${service.active ? 'on' : 'off'}`}
-                        checked={service.active}
-                        disabled={busyId === service.id}
-                        onCheckedChange={(next) => toggle(service, next)}
-                      />
-                      <button
-                        type="button"
-                        aria-label={`Edit ${service.name}`}
-                        onClick={() => setEditing(service)}
-                        className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35"
-                      >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </li>
-                ))}
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
+                {rows.map((service) => {
+                  const look = service.active ? (service.price === null ? LOOK.noprice : LOOK.on) : LOOK.off;
+
+                  return (
+                    <li key={service.id} className={cn('flex flex-col rounded-[24px] bg-gradient-to-b to-white to-45% p-5 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-22px_rgba(15,60,90,0.45)]', look.wash)}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className={cn('break-words text-[16px] font-bold', service.active ? 'text-cx-nav-ink' : 'text-cx-text-2')}>{service.name}</h3>
+                          <p className="text-[12.5px] text-cx-text-3">
+                            {[service.code, service.duration ? `${service.duration} min` : null, service.bookable ? null : 'not bookable'].filter(Boolean).join(' · ')}
+                          </p>
+                        </div>
+                        <span className={cn('shrink-0 rounded-full px-3 py-1 text-[12px] font-bold', look.badge)}>{look.label}</span>
+                      </div>
+                      <p className={cn('mt-4 text-[32px] font-extrabold leading-none tabular-nums', look.number)}>{service.price === null ? 'No price' : formatMoney(service.price)}</p>
+                      {Object.keys(service.branch_prices).length > 0 && <p className="mt-1 text-[12.5px] text-cx-text-3">Price differs by branch</p>}
+                      {service.materials.length > 0 && (
+                        <p className="mt-3 rounded-xl bg-[#E0EEFF] px-3 py-2 text-[12.5px] font-semibold text-[#1D4ED8]">Uses {service.materials.length} {service.materials.length === 1 ? 'thing' : 'things'} from stock</p>
+                      )}
+                      <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#E8EEF2] pt-3 mt-4">
+                        <label className="flex items-center gap-2 text-[12.5px] font-semibold text-cx-text-2">
+                          <Switch
+                            aria-label={`${service.name} switched ${service.active ? 'on' : 'off'}`}
+                            checked={service.active}
+                            disabled={busyId === service.id}
+                            onCheckedChange={(next) => toggle(service, next)}
+                          />
+                          {service.active ? 'On' : 'Off'}
+                        </label>
+                        <button type="button" aria-label={`Edit ${service.name}`} onClick={() => setEditing(service)} className="inline-flex items-center gap-1.5 py-1 text-[12.5px] font-semibold text-[#0F766E] hover:underline">
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ))}
@@ -248,7 +241,7 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
       </>
       )}
 
-      {editing && <ServiceDialog service={editing === 'new' ? null : editing} categories={categories} branches={branches} api={api} onClose={() => setEditing(null)} onSaved={refresh} />}
+      {editing && <ServiceDialog service={editing === 'new' ? null : editing} categories={categories} branches={branches} stockItems={stock_items} api={api} onClose={() => setEditing(null)} onSaved={refresh} />}
       {picking && <LibraryDialog items={library} url={api.library} onClose={() => setPicking(false)} onSaved={refresh} />}
       {filling && <PricesDialog services={missing} url={api.prices} onClose={() => setFilling(false)} onSaved={refresh} />}
     </div>
@@ -338,6 +331,7 @@ function ServiceDialog({
   service,
   categories,
   branches,
+  stockItems,
   api,
   onClose,
   onSaved,
@@ -345,6 +339,7 @@ function ServiceDialog({
   service: Service | null;
   categories: string[];
   branches: Props['branches'];
+  stockItems: Props['stock_items'];
   api: Props['api'];
   onClose: () => void;
   onSaved: () => void;
@@ -370,6 +365,8 @@ function ServiceDialog({
       setStages((current) => Array.from({ length: count }, (_, index) => current[index] ?? `Visit ${index + 1}`));
     }
   };
+  const [materials, setMaterials] = useState(() => (service?.materials ?? []).map((row) => ({ item_id: String(row.item_id), quantity: String(row.quantity) })));
+  const changeMaterial = (index: number, change: Partial<{ item_id: string; quantity: string }>) => setMaterials((rows) => rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -397,6 +394,11 @@ function ServiceDialog({
         if (own !== '' && Number(own) !== service?.branch_prices[branch.id]) {
           await requestJson('POST', api.prices, { body: { target: 'clinical_procedure_id', target_id: saved.data.id, amount: Number(own), branch_id: branch.id } });
         }
+      }
+      // Rows left half filled are ignored; the list is sent only when there is something to say.
+      const used = materials.filter((row) => row.item_id !== '' && Number(row.quantity) > 0).map((row) => ({ item_id: Number(row.item_id), quantity: Number(row.quantity) }));
+      if (used.length > 0 || (service?.materials.length ?? 0) > 0) {
+        await requestJson('PUT', api.materials.replace('/0/', `/${saved.data.id}/`), { body: { materials: used } });
       }
       toast.success(service ? 'Service updated' : 'Service added');
       onSaved();
@@ -474,6 +476,33 @@ function ServiceDialog({
                 <Input aria-label={`Visit ${index + 1}`} value={stage} maxLength={60} onChange={(event) => setStages((current) => current.map((s, i) => (i === index ? event.target.value : s)))} />
               </div>
             ))}
+          </fieldset>
+        )}
+        {stockItems.length > 0 && (
+          <fieldset className="space-y-2 rounded-2xl bg-[#EEF2FF] p-3">
+            <legend className="px-1 text-[13px] font-semibold text-cx-nav-ink">Used from stock each time</legend>
+            <p className="text-[12px] text-cx-text-3">When the doctor signs a visit with this service, these come out of your stock by themselves.</p>
+            {materials.map((row, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <Select
+                    aria-label={`Thing used ${index + 1}`}
+                    value={row.item_id}
+                    onChange={(event) => changeMaterial(index, { item_id: event.target.value })}
+                    options={[{ value: '', label: 'Choose from stock' }, ...stockItems.map((item) => ({ value: String(item.id), label: `${item.name} (${item.unit})` }))]}
+                  />
+                </div>
+                <div className="w-24 shrink-0">
+                  <Input aria-label={`How many ${index + 1}`} type="number" min={0} step="0.01" value={row.quantity} onChange={(event) => changeMaterial(index, { quantity: event.target.value })} />
+                </div>
+                <Button size="sm" onClick={() => setMaterials((rows) => rows.filter((_, i) => i !== index))}>
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <Button size="sm" onClick={() => setMaterials((rows) => [...rows, { item_id: '', quantity: '1' }])}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> Add a thing
+            </Button>
           </fieldset>
         )}
         <Switch checked={bookable} onCheckedChange={setBookable} label="Can be booked as an appointment" />

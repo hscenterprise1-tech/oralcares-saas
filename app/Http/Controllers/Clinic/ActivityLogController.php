@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Clinic;
 
 use App\Http\Controllers\Controller;
 use App\Models\Clinic;
+use App\Models\LoginHistory;
 use App\Models\SecurityAuditLog;
 use App\Models\User;
 use App\Services\ClinicContext;
@@ -74,8 +75,53 @@ class ActivityLogController extends Controller
             ]),
             'areas' => collect(self::AREAS)->map(fn (array $a, string $key) => ['key' => $key, 'label' => $a['label']])->values(),
             'people' => $this->people($clinic),
+            'signins' => $area === 'signins' ? $this->signIns($clinic, $person) : null,
             'filters' => ['area' => $area, 'person' => $person, 'date' => $date],
         ]);
+    }
+
+    /**
+     * When each person of the clinic last signed in, and from what. The IP
+     * address stays on the server, like the rest of the trail's context.
+     *
+     * @return list<array{id: int, name: string, last_at: string|null, device: string|null, times: int}>
+     */
+    private function signIns(Clinic $clinic, ?int $person): array
+    {
+        $people = collect($this->people($clinic))->when($person, fn ($all) => $all->where('id', $person));
+        $logins = LoginHistory::query()->whereIn('user_id', $people->pluck('id'))->where('status', 'success');
+        $monthAgo = now()->subDays(30);
+
+        $summary = (clone $logins)->selectRaw('user_id, MAX(id) as last_id, SUM(CASE WHEN login_time >= ? THEN 1 ELSE 0 END) as times', [$monthAgo])
+            ->groupBy('user_id')->get()->keyBy('user_id');
+        $last = LoginHistory::query()->whereIn('id', $summary->pluck('last_id'))->get()->keyBy('user_id');
+
+        return $people->map(fn (array $one) => [
+            'id' => $one['id'],
+            'name' => $one['name'],
+            'last_at' => $last->get($one['id'])?->login_time?->toIso8601String(),
+            'device' => $this->deviceName($last->get($one['id'])?->browser),
+            'times' => (int) ($summary->get($one['id'])?->times ?? 0),
+        ])->sortByDesc('last_at')->values()->all();
+    }
+
+    /** "Phone · Chrome" from a browser's own long description of itself. */
+    private function deviceName(?string $agent): ?string
+    {
+        if (! $agent) {
+            return null;
+        }
+
+        $browser = match (true) {
+            str_contains($agent, 'Edg') => 'Edge',
+            str_contains($agent, 'Firefox') => 'Firefox',
+            str_contains($agent, 'Chrome') || str_contains($agent, 'CriOS') => 'Chrome',
+            str_contains($agent, 'Safari') => 'Safari',
+            default => null,
+        };
+        $kind = preg_match('/Mobile|Android|iPhone|iPad/', $agent) ? 'Phone or tablet' : 'Computer';
+
+        return $browser ? "{$kind} · {$browser}" : $kind;
     }
 
     /** "billing.refund.recorded" reads "Billing: refund recorded". */

@@ -72,7 +72,67 @@ class ClinicWhatsApp
     {
         $extensions = $this->specialties->extensionsFor($this->specialties->forClinic($clinic));
 
-        return array_filter(self::catalog(), fn (array $automation) => ! isset($automation['requires_extension']) || in_array($automation['requires_extension'], $extensions, true));
+        return array_filter(self::catalog(), fn (array $automation) => empty($automation['owner'])
+            && (! isset($automation['requires_extension']) || in_array($automation['requires_extension'], $extensions, true)));
+    }
+
+    /**
+     * Send the owner a report on their own WhatsApp, once per `$key`. Off
+     * unless the owner switched it on (`communication_config.owner_whatsapp`).
+     * A report that cannot go (WhatsApp off, no number, no approved template,
+     * no mobile for the owner) is kept as `skipped` with the reason.
+     */
+    public function toOwner(Clinic $clinic, User $owner, string $code, string $text, string $key): ?ClinicWhatsAppMessage
+    {
+        $definition = self::catalog()[$code] ?? null;
+        if ($definition === null || empty($definition['owner']) || ! ($clinic->communication_config['owner_whatsapp'] ?? false)) {
+            return null;
+        }
+
+        $idempotency = "owner:{$key}";
+        $existing = ClinicWhatsAppMessage::query()->withoutGlobalScopes()->where('idempotency_key', $idempotency)->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $settings = $this->settings($clinic);
+        $connection = $this->connectionFor($clinic, $settings);
+        $template = $connection ? $this->templateFor($connection, $clinic, $code) : null;
+        $phone = self::normalizePhone($owner->phone);
+        $variables = [$clinic->name, mb_substr(trim(preg_replace('/\s+/', ' ', $text) ?? $text), 0, 900)];
+
+        $skip = match (true) {
+            ! $settings->exists || ! $settings->enabled || ! $this->inPlan($clinic) => 'WhatsApp is off for this clinic.',
+            $connection === null => 'No active WhatsApp number for this clinic.',
+            $template === null => 'No approved template for this message.',
+            $phone === null => 'The owner has no mobile number saved.',
+            default => null,
+        };
+
+        try {
+            $message = ClinicWhatsAppMessage::query()->withoutGlobalScopes()->create([
+                'clinic_id' => $clinic->id,
+                'whatsapp_connection_id' => $connection?->id,
+                'whatsapp_template_id' => $template?->id,
+                'direction' => 'outbound',
+                'automation_key' => $code,
+                'event_key' => $definition['event'] ?? null,
+                'idempotency_key' => $idempotency,
+                'recipient_phone' => $phone,
+                'variables' => $variables,
+                'preview' => self::render($template?->body ?? (string) $definition['body'], $variables),
+                'status' => $skip === null ? ClinicWhatsAppMessage::QUEUED : ClinicWhatsAppMessage::SKIPPED,
+                'failure_reason' => $skip,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return ClinicWhatsAppMessage::query()->withoutGlobalScopes()->where('idempotency_key', $idempotency)->first();
+        }
+
+        if ($skip === null) {
+            SendClinicWhatsAppMessage::dispatch($message->id)->afterCommit();
+        }
+
+        return $message;
     }
 
     /** The number this clinic's messages go out on now, or null. */

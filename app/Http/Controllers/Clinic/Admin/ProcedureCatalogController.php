@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CatalogPriceVersion;
 use App\Models\ClinicalProcedure;
 use App\Services\ClinicContext;
+use App\Services\Inventory\TreatmentMaterials;
 use App\Services\Treatment\ServiceLibrary;
 use App\Services\Treatment\TreatmentCatalog;
 use Illuminate\Http\JsonResponse;
@@ -92,6 +93,23 @@ class ProcedureCatalogController extends Controller
             $this->catalog->setProcedureActive($procedure, $active, $request->user());
 
             return ['data' => ['id' => $procedure->id, 'is_active' => $active]];
+        });
+    }
+
+    /** What this service uses from stock each time; an empty list means nothing. */
+    public function materials(Request $request, ClinicalProcedure $procedure, TreatmentMaterials $materials): JsonResponse
+    {
+        $this->inActiveClinic($procedure);
+        $data = $request->validate([
+            'materials' => ['present', 'array', 'max:30'],
+            'materials.*.item_id' => ['required', 'integer', 'distinct'],
+            'materials.*.quantity' => ['required', 'numeric', 'gt:0', 'max:100000'],
+        ]);
+
+        return $this->attemptJson(function () use ($request, $procedure, $materials, $data) {
+            $materials->save($this->clinicContext->clinic(), $procedure, array_values($data['materials']), $request->user());
+
+            return ['data' => ['id' => $procedure->id]];
         });
     }
 

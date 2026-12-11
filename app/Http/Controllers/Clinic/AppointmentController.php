@@ -12,6 +12,7 @@ use App\Models\Branch;
 use App\Models\Clinic;
 use App\Models\ClinicalProcedure;
 use App\Models\ClinicEmployee;
+use App\Models\ClinicRoom;
 use App\Models\Patient;
 use App\QueueItemStatus;
 use App\Services\Appointments\AppointmentAvailabilityService;
@@ -119,6 +120,10 @@ class AppointmentController extends Controller
             'kpis' => $this->kpis($clinic, $branch, $today),
             'days' => $this->availability->branchDays($clinic, $branch, $from, $to),
             'dayWindows' => $timed ? $this->unionWindows($plans) : [],
+            // For the day's chair-by-chair view, so an empty chair shows too.
+            'chairs' => $roomsEnabled && $view === 'day'
+                ? ClinicRoom::query()->where('branch_id', $branch->id)->where('is_active', true)->orderBy('name')->limit(100)->get(['name'])->pluck('name')
+                : [],
             'providers' => $providers->map(fn (ClinicEmployee $provider) => [
                 'id' => (int) $provider->id,
                 'name' => $provider->name,

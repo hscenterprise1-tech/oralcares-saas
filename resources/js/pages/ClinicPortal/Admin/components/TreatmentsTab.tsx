@@ -208,22 +208,34 @@ export function TreatmentsTab(props: TreatmentsProps) {
       ) : shown.length === 0 ? (
         <EmptyState title="No treatments yet" description="A treatment is a course with stages, such as a root canal, an implant or braces. Create one and set its stages and price." action={<Button tone="primary" onClick={() => setCreating(true)}>New treatment</Button>} />
       ) : (
-        <ul className={cn(SURFACE, 'divide-y divide-cx-line/60')}>
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
           {shown.map((row) => (
-            <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-              <button type="button" onClick={() => setOpenId(row.id)} className="min-w-0 flex-1 basis-56 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35">
-                <p className={cn('truncate text-[14px] font-semibold', row.is_active ? 'text-cx-nav-ink' : 'text-cx-text-3')}>{row.name}</p>
-                <p className="text-[12px] text-cx-text-3">
-                  {row.code}
-                  {row.category ? ` · ${row.category}` : ''}
-                  {props.specialties.length > 1 ? ` · ${label(row.specialty)}` : ''}
-                </p>
-              </button>
-              <p className="w-64 text-[12.5px] text-cx-text-2">
-                {row.current_version ? `Version ${row.current_version.version} · ${TYPE_LABEL[row.current_version.treatment_type] ?? humanize(row.current_version.treatment_type)}` : 'Not published yet'}
+            <li
+              key={row.id}
+              className={cn(
+                'flex flex-col rounded-[24px] bg-gradient-to-b to-white to-45% p-5 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-22px_rgba(15,60,90,0.45)]',
+                !row.is_active ? 'from-[#F1F5F9]' : row.current_version ? 'from-[#F5F3FF]' : 'from-[#FFFBEB]',
+              )}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <button type="button" onClick={() => setOpenId(row.id)} className="min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35">
+                  <h3 className={cn('break-words text-[16px] font-bold', row.is_active ? 'text-cx-nav-ink' : 'text-cx-text-2')}>{row.name}</h3>
+                  <p className="text-[12.5px] text-cx-text-3">
+                    {[row.code, row.category, props.specialties.length > 1 ? label(row.specialty) : null].filter(Boolean).join(' · ')}
+                  </p>
+                </button>
+                <span className={cn('shrink-0 rounded-full px-3 py-1 text-[12px] font-bold', !row.is_active ? 'bg-[#E2E8F0] text-[#475569]' : row.current_version ? 'bg-[#EDE9FE] text-[#5B21B6]' : 'bg-[#FEF3C7] text-[#92400E]')}>
+                  {!row.is_active ? 'Switched off' : row.current_version ? `Version ${row.current_version.version}` : 'Not published'}
+                </span>
+              </div>
+              <p className="mt-4 text-[14px] font-semibold text-cx-nav-ink">
+                {row.current_version ? (TYPE_LABEL[row.current_version.treatment_type] ?? humanize(row.current_version.treatment_type)) : 'Set its stages and price, then publish'}
               </p>
-              <div className="flex items-center gap-3">
-                <Switch aria-label={`${row.name} switched ${row.is_active ? 'on' : 'off'}`} checked={row.is_active} disabled={busyId === row.id} onCheckedChange={(on) => toggle(row, on)} />
+              <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#E8EEF2] pt-3">
+                <label className="flex items-center gap-2 text-[12.5px] font-semibold text-cx-text-2">
+                  <Switch aria-label={`${row.name} switched ${row.is_active ? 'on' : 'off'}`} checked={row.is_active} disabled={busyId === row.id} onCheckedChange={(on) => toggle(row, on)} />
+                  {row.is_active ? 'On' : 'Off'}
+                </label>
                 <Button size="sm" onClick={() => setOpenId(row.id)}>Open</Button>
               </div>
             </li>

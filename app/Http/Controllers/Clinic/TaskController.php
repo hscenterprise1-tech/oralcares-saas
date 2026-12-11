@@ -12,6 +12,8 @@ use App\Models\User;
 use App\Services\ClinicContext;
 use App\Services\Patient\ClinicWorkAlerts;
 use App\Services\Patient\PatientBranchAccess;
+use App\Services\Security\Malware\ScannedUploadIntake;
+use App\Services\Security\Malware\UploadRejectedException;
 use App\Services\Staff\StaffDirectory;
 use App\Shared\Notification\DTO\NotificationActionDTO;
 use App\Shared\Notification\DTO\SendNotificationDTO;
@@ -21,10 +23,12 @@ use App\Support\ClinicClock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Staff tasks. Everyone sees the work given to them and the work they wrote
@@ -139,6 +143,34 @@ class TaskController extends Controller
             ClinicTask::CANCELLED => 'Task removed from the list.',
             default => 'Task opened again.',
         });
+    }
+
+    /** A photo or paper showing the work was done. Whoever may move the task may add it; a new one replaces the old. */
+    public function proof(Request $request, ScannedUploadIntake $intake, int $task): RedirectResponse
+    {
+        $record = $this->taskOrFail($task);
+        $isMine = $record->assigned_employee_id !== null && $record->assigned_employee_id === $this->context->currentEmployee()?->id;
+        abort_unless($this->owns($record) || $isMine, 403);
+        $request->validate(['file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240']]);
+        $file = $request->file('file');
+
+        try {
+            $admitted = $intake->admit($file, "clinic_{$record->clinic_id}/task_proof");
+        } catch (UploadRejectedException $e) {
+            return back()->withErrors(['file' => $e->getMessage()]);
+        }
+
+        $record->update(['proof_path' => $admitted['path'], 'proof_name' => $file->getClientOriginalName(), 'proof_at' => now()]);
+
+        return back()->with('success', 'Proof added.');
+    }
+
+    public function downloadProof(int $task): StreamedResponse
+    {
+        $record = $this->taskOrFail($task);
+        abort_unless($record->proof_path && Storage::disk('private')->exists($record->proof_path), 404);
+
+        return Storage::disk('private')->download($record->proof_path, "task-{$record->id}-proof.".pathinfo($record->proof_path, PATHINFO_EXTENSION));
     }
 
     public function comment(Request $request, int $task): RedirectResponse
@@ -267,6 +299,7 @@ class TaskController extends Controller
                 'by' => $comment->author?->name ?? 'Someone no longer here',
                 'at' => $comment->created_at->toIso8601String(),
             ])->values(),
+            'proof' => $task->proof_path ? ['name' => $task->proof_name, 'url' => route('clinic.tasks.proof.download', $task->id)] : null,
             'can' => ['edit' => $this->owns($task), 'move' => $this->owns($task) || $isMine],
         ];
     }

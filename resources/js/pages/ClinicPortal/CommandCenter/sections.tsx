@@ -749,6 +749,8 @@ const DECISION_LOOK: Record<string, { tone: Tone; icon: LucideIcon }> = {
   follow_ups_due: { tone: 'teal', icon: CalendarCheck2 },
   packages_expiring: { tone: 'violet', icon: Layers },
   reports_due: { tone: 'amber', icon: ReceiptText },
+  xrays_to_see: { tone: 'blue', icon: AlertTriangle },
+  backup_late: { tone: 'rose', icon: AlertTriangle },
 };
 
 /** The decisions waiting, as the server lists them, in its order. */

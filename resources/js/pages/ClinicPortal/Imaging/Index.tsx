@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Camera, ChevronLeft, ChevronRight, Download, FileText, RotateCw, ScanLine, Search, ZoomIn, ZoomOut } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ChevronRight, Columns2, Download, FileText, Maximize2, RotateCw, ScanLine, Search, ZoomIn, ZoomOut } from 'lucide-react';
 import { clean, day, Pager, type PagedList } from '@/clinic/billing/BillingFrame';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button, IconButton } from '@/clinic/ui/Button';
@@ -27,14 +27,21 @@ interface Scan {
   is_image: boolean;
   view_url: string | null;
   download_url: string | null;
+  /** Set once a doctor has marked an X-ray as seen. */
+  seen: { by: string | null; on: string } | null;
+  /** Present when this person may mark it. */
+  review_url: string | null;
 }
 
 /** `ImagingController::index`: the server is the contract. */
 interface Props {
   files: PagedList<Scan>;
   counts: Record<Kind, number>;
-  filters: { type: Exclude<Kind, 'all'> | null; q: string; tooth: number | null };
+  waiting_count: number;
+  filters: { type: Exclude<Kind, 'all'> | null; q: string; tooth: number | null; waiting: boolean };
 }
+
+const markSeen = (url: string) => router.post(url, {}, { preserveScroll: true, preserveState: true });
 
 const SURFACE = 'rounded-2xl border border-cx-line/80 bg-white shadow-cx-card';
 
@@ -46,11 +53,16 @@ export default function ImagingIndex(props: Props) {
   );
 }
 
-function Page({ files, counts, filters }: Props) {
+function Page({ files, counts, filters, waiting_count }: Props) {
   const [q, setQ] = useState(filters.q);
   const [tooth, setTooth] = useState(filters.tooth ? String(filters.tooth) : '');
   const [open, setOpen] = useState<number | null>(null);
-  const query = { type: filters.type, q: filters.q, tooth: filters.tooth };
+  // Two pictures picked to look at side by side.
+  const [picked, setPicked] = useState<Scan[]>([]);
+  const [comparing, setComparing] = useState(false);
+  const isPicked = (scan: Scan) => picked.some((row) => row.id === scan.id);
+  const pick = (scan: Scan) => setPicked((now) => (now.some((row) => row.id === scan.id) ? now.filter((row) => row.id !== scan.id) : [...now.slice(-1), scan]));
+  const query = { type: filters.type, q: filters.q, tooth: filters.tooth, waiting: filters.waiting ? 1 : null };
   const go = (next: Record<string, string | number | null>) => router.get(window.location.pathname, clean({ ...query, ...next }), { preserveState: true, preserveScroll: true });
   const find = (event: FormEvent) => {
     event.preventDefault();
@@ -64,12 +76,13 @@ function Page({ files, counts, filters }: Props) {
       <PageHeader className="mb-0" icon={ScanLine} title="X-rays & photos" description="Every X-ray and tooth photo in the clinic. Add new ones from the patient’s record, under Documents." />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PillTabs<Kind>
+        <PillTabs<Kind | 'waiting'>
           label="Kind of picture"
-          value={filters.type ?? 'all'}
-          onChange={(key) => go({ type: key === 'all' ? null : key })}
+          value={filters.waiting ? 'waiting' : (filters.type ?? 'all')}
+          onChange={(key) => go({ type: key === 'all' || key === 'waiting' ? null : key, waiting: key === 'waiting' ? 1 : null })}
           options={[
             { key: 'all', label: 'All', count: counts.all },
+            { key: 'waiting', label: 'Doctor has not seen', count: waiting_count },
             { key: 'xray', label: 'X-rays', count: counts.xray },
             { key: 'intraoral_photo', label: 'Tooth photos', count: counts.intraoral_photo },
             { key: 'before_photo', label: 'Before', count: counts.before_photo },
@@ -85,9 +98,29 @@ function Page({ files, counts, filters }: Props) {
         </form>
       </div>
 
+      {picked.length > 0 && (
+        <div className={cn(SURFACE, 'flex flex-wrap items-center justify-between gap-3 bg-[#EEF2FF] px-4 py-3')}>
+          <p className="text-[13.5px] font-semibold text-[#312E81]">
+            {picked.length === 1 ? `${picked[0].patient.name} picked. Pick one more to compare.` : `${picked[0].patient.name} and ${picked[1].patient.name} picked.`}
+          </p>
+          <span className="flex gap-2">
+            <Button size="sm" onClick={() => setPicked([])}>
+              Clear
+            </Button>
+            <Button size="sm" tone="primary" icon={Columns2} disabled={picked.length < 2} onClick={() => setComparing(true)}>
+              Compare side by side
+            </Button>
+          </span>
+        </div>
+      )}
+
       {files.data.length === 0 ? (
         <section className={cn(SURFACE, 'p-6')}>
-          <EmptyState title={filters.q || filters.tooth ? 'Nothing matches' : 'No X-rays yet'} description="Open a patient, go to Documents and upload the X-ray. It then shows up on this page." />
+          {filters.waiting ? (
+            <EmptyState title="Nothing is waiting" description="A doctor has seen every X-ray." />
+          ) : (
+            <EmptyState title={filters.q || filters.tooth ? 'Nothing matches' : 'No X-rays yet'} description="Open a patient, go to Documents and upload the X-ray. It then shows up on this page." />
+          )}
         </section>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-3">
@@ -111,11 +144,23 @@ function Page({ files, counts, filters }: Props) {
                   </Link>
                   <p className="break-all text-[12.5px] text-cx-text-2">{scan.name}</p>
                   <p className="text-[12.5px] text-cx-text-2">{[scan.added_on ? day(scan.added_on) : null, scan.added_by].filter(Boolean).join(' · ')}</p>
+                  {scan.seen && <p className="mt-1 rounded-xl bg-cx-green-bg px-3 py-1.5 text-[12.5px] font-semibold text-cx-green-ink">Seen by {scan.seen.by ?? 'a doctor'} · {day(scan.seen.on)}</p>}
+                  {scan.type === 'xray' && !scan.seen && <p className="mt-1 rounded-xl bg-cx-amber-bg px-3 py-1.5 text-[12.5px] font-semibold text-cx-amber-ink">Doctor has not seen this yet</p>}
                   <div className="mt-auto flex flex-wrap gap-2 pt-3">
-                    {!scan.ready && <span className="rounded-full bg-cx-amber-bg px-2.5 py-1 text-[12px] font-semibold text-cx-amber-ink">Safety check pending</span>}
+                    {scan.review_url && (
+                      <Button size="sm" icon={Check} className="w-full" onClick={() => markSeen(scan.review_url as string)}>
+                        I have seen it
+                      </Button>
+                    )}
+                    {!scan.ready &&<span className="rounded-full bg-cx-amber-bg px-2.5 py-1 text-[12px] font-semibold text-cx-amber-ink">Safety check pending</span>}
                     {scan.is_image && scan.view_url && (
                       <Button tone="primary" size="sm" className="flex-1 whitespace-nowrap" onClick={() => setOpen(pictures.findIndex((picture) => picture.id === scan.id))}>
                         View
+                      </Button>
+                    )}
+                    {scan.is_image && scan.view_url && (
+                      <Button size="sm" aria-pressed={isPicked(scan)} onClick={() => pick(scan)}>
+                        {isPicked(scan) ? 'Picked ✓' : 'Compare'}
                       </Button>
                     )}
                     {!scan.is_image && scan.view_url && (
@@ -137,7 +182,43 @@ function Page({ files, counts, filters }: Props) {
       )}
       <Pager page={files} query={query} />
       {open !== null && pictures[open] && <Viewer scans={pictures} index={open} onMove={setOpen} onClose={() => setOpen(null)} />}
+      {comparing && picked.length === 2 && <Compare scans={picked} onClose={() => setComparing(false)} />}
     </div>
+  );
+}
+
+/** Shows one part of the page over the whole screen; Esc brings the page back. */
+const fullScreen = (element: HTMLElement | null) => void element?.requestFullscreen?.();
+
+/** Two pictures next to each other, the older one on the left. */
+function Compare({ scans, onClose }: { scans: Scan[]; onClose: () => void }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const ordered = [...scans].sort((a, b) => (a.added_on ?? '').localeCompare(b.added_on ?? ''));
+
+  return (
+    <Modal
+      open
+      onOpenChange={(next) => !next && onClose()}
+      size="wide"
+      title="Compare"
+      description="Older picture on the left."
+      footer={
+        <Button icon={Maximize2} onClick={() => fullScreen(frame.current)}>
+          Full screen
+        </Button>
+      }
+    >
+      <div ref={frame} className="grid h-[62vh] grid-cols-2 gap-2 rounded-2xl bg-[#0B1220] p-2">
+        {ordered.map((scan) => (
+          <figure key={scan.id} className="flex min-h-0 flex-col gap-1">
+            <img src={scan.view_url as string} alt={`${scan.type_label} of ${scan.patient.name}`} className="min-h-0 w-full flex-1 object-contain" />
+            <figcaption className="text-center text-[12.5px] font-semibold text-white">
+              {[scan.patient.name, scan.added_on ? day(scan.added_on) : null, scan.teeth.length ? `tooth ${scan.teeth.join(', ')}` : null].filter(Boolean).join(' · ')}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </Modal>
   );
 }
 
@@ -145,6 +226,7 @@ function Page({ files, counts, filters }: Props) {
 function Viewer({ scans, index, onMove, onClose }: { scans: Scan[]; index: number; onMove: (index: number) => void; onClose: () => void }) {
   const [zoom, setZoom] = useState(1);
   const [turn, setTurn] = useState(0);
+  const frame = useRef<HTMLDivElement>(null);
   const scan = scans[index];
   const move = (to: number) => {
     setZoom(1);
@@ -172,11 +254,17 @@ function Viewer({ scans, index, onMove, onClose }: { scans: Scan[]; index: numbe
             <IconButton icon={ZoomOut} label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom((value) => Math.max(1, value - 0.5))} />
             <IconButton icon={ZoomIn} label="Zoom in" disabled={zoom >= 4} onClick={() => setZoom((value) => Math.min(4, value + 0.5))} />
             <IconButton icon={RotateCw} label="Turn" onClick={() => setTurn((value) => (value + 90) % 360)} />
+            <IconButton icon={Maximize2} label="Full screen" onClick={() => fullScreen(frame.current)} />
+            {scan.review_url && (
+              <Button size="sm" tone="primary" icon={Check} onClick={() => markSeen(scan.review_url as string)}>
+                I have seen it
+              </Button>
+            )}
           </span>
         </div>
       }
     >
-      <div className="h-[62vh] overflow-auto rounded-2xl bg-[#0B1220]">
+      <div ref={frame} className="h-[62vh] overflow-auto rounded-2xl bg-[#0B1220]">
         <img
           src={scan.view_url as string}
           alt={`${scan.type_label} of ${scan.patient.name}`}

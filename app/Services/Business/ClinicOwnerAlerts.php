@@ -23,6 +23,7 @@ use App\Services\Patient\ClinicWorkAlerts;
 use App\Services\Patient\PatientDirectory;
 use App\Services\Provisioning\EntitlementResolver;
 use App\Services\Reports\ClinicReports;
+use App\Services\WhatsApp\ClinicWhatsApp;
 use App\Shared\Notification\DTO\NotificationActionDTO;
 use App\Shared\Notification\DTO\SendNotificationDTO;
 use App\Shared\Notification\Enums\NotificationCategory;
@@ -68,7 +69,14 @@ class ClinicOwnerAlerts
         protected ClinicReports $reports,
         protected DayClosing $closing,
         protected CollectionHealth $health,
+        protected ClinicWhatsApp $whatsApp,
     ) {}
+
+    /** The same report on the owner's WhatsApp, when they asked for it. It never undoes the bell notice. */
+    private function onWhatsApp(Clinic $clinic, User $owner, string $code, string $key, string $title, string $message): void
+    {
+        rescue(fn () => $this->whatsApp->toOwner($clinic, $owner, $code, "{$title}. {$message}", $key));
+    }
 
     public function collectionDropAlertEnabled(Clinic $clinic): bool
     {
@@ -199,6 +207,7 @@ class ClinicOwnerAlerts
 
         $sent = 0;
         foreach ($owners as $owner) {
+            $this->onWhatsApp($clinic, $owner, 'owner_monthly_report', "monthly:{$clinic->id}:{$owner->id}:{$month->format('Y-m')}", $month->format('F').': '.$result, $message);
             $sent += (int) $this->alerts->notify($owner, $clinic, "monthly_report:{$owner->id}:{$month->format('Y-m')}", new SendNotificationDTO(
                 title: $month->format('F').': '.$result,
                 message: $message,
@@ -291,6 +300,7 @@ class ClinicOwnerAlerts
 
         $sent = 0;
         foreach ($owners as $owner) {
+            $this->onWhatsApp($clinic, $owner, 'owner_day_summary', "day:{$clinic->id}:{$owner->id}:{$today}", 'You collected '.$this->rupees($collected), $message);
             $sent += (int) $this->alerts->notify($owner, $clinic, "day_summary:{$owner->id}:{$today}", new SendNotificationDTO(
                 title: 'Today you collected '.$this->rupees($collected),
                 message: $message,

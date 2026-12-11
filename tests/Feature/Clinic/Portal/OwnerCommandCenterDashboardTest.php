@@ -10,8 +10,10 @@ use App\Models\ClinicEmployee;
 use App\Models\ClinicExpense;
 use App\Models\ClinicMembership;
 use App\Models\CompanySubscription;
+use App\Models\DiscountRequest;
 use App\Models\Leave;
 use App\Models\PatientFollowUp;
+use App\Models\PatientTreatment;
 use App\PaymentMethod;
 use App\Services\BillingService;
 use App\Services\Business\ClinicExpenses;
@@ -391,4 +393,18 @@ test('the call list holds follow-ups due and recent missed visits, with phone nu
     [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
     $adminCalls = ($this->sections)(fn () => $this->actingAs($admin)->withSession($session))['callbacks'];
     expect(array_filter(array_column($adminCalls['rows'], 'phone')))->toBe([]);
+});
+
+test('running dental cases are counted by kind, and a discount waiting for the owner is listed', function () {
+    $this->f->clinic->update(['specialties' => ['dental']]);
+    foreach (['Root canal treatment' => PatientTreatment::IN_PROGRESS, 'Dental implant' => PatientTreatment::PLANNED, 'Braces' => PatientTreatment::COMPLETED] as $title => $status) {
+        PatientTreatment::query()->create(['clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $this->f->patient()->id, 'title' => $title, 'status' => $status]);
+    }
+    $bill = app(BillingService::class)->createBill($this->f->clinic, $this->f->patient('Disc', 'Ount'), $this->f->branch, [['description' => 'Crown', 'quantity' => 1, 'unit_price' => 2000]]);
+    DiscountRequest::query()->create(['clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'patient_billing_id' => $bill->id, 'amount' => 500, 'reason' => 'Asked', 'status' => DiscountRequest::PENDING, 'requested_by' => $this->f->owner->id]);
+
+    $sections = ($this->sections)($this->asOwnerInOwnerMode);
+
+    expect(collect($sections['dental']['cases'])->pluck('count', 'key')->all())->toBe(['root_canal' => 1, 'implant' => 1, 'braces' => 0])
+        ->and(($this->attention)($sections)['approvals']['count'])->toBe(1);
 });

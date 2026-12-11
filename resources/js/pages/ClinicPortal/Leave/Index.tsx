@@ -12,6 +12,7 @@ import { EmptyState } from '@/clinic/ui/states';
 import { LinkTabs } from '@/clinic/ui/Tabs';
 import { humanize } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
+import { LeaveLeft, type Balances } from './LeaveLeft';
 
 interface LeaveRow {
   id: number;
@@ -49,6 +50,7 @@ interface Props {
   filters: { status: string | null };
   staff: { id: number; name: string }[];
   me: { id: number; name: string } | null;
+  balances: Balances;
   leaveTypes: Record<string, string>;
   can: { approve: boolean; request: boolean; manageAppointments: boolean };
   links: { index: string; store: string; appointments: string };
@@ -86,7 +88,7 @@ export default function LeaveIndex(props: Props) {
 }
 
 /** Time off: staff ask for it, whoever may approve decides, and every leave shows the booked appointments it affects. Approving never moves an appointment. */
-function LeavePage({ leaves, affected, focus, filters, staff, me, leaveTypes, can, links }: Props) {
+function LeavePage({ leaves, affected, focus, filters, staff, me, balances, leaveTypes, can, links }: Props) {
   const [requesting, setRequesting] = useState(false);
   const [deciding, setDeciding] = useState<{ leave: LeaveRow; action: 'approve' | 'reject' } | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -105,6 +107,8 @@ function LeavePage({ leaves, affected, focus, filters, staff, me, leaveTypes, ca
         description={can.approve ? (toDecide > 0 ? `${toDecide} ${toDecide === 1 ? 'request is' : 'requests are'} waiting for you` : 'Time off across the team') : 'Your time off'}
         actions={can.request && <Button tone="primary" onClick={() => setRequesting(true)}><Plus className="h-4 w-4" aria-hidden="true" /> Request leave</Button>}
       />
+
+      <LeaveLeft balances={balances} leaveTypes={leaveTypes} />
 
       {can.approve && (
         <LinkTabs

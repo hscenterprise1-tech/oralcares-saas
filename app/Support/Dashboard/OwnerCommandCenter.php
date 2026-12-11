@@ -14,6 +14,7 @@ use App\Models\Clinic;
 use App\Models\ClinicalProcedure;
 use App\Models\Patient;
 use App\Models\PatientFollowUp;
+use App\Models\PatientTreatment;
 use App\PaymentMethod;
 use App\Services\Appointments\AppointmentAvailabilityService;
 use App\Services\Appointments\AppointmentSettingsService;
@@ -111,7 +112,7 @@ class OwnerCommandCenter
         $this->routeParameters = $routeParameters;
         $sections = [];
 
-        foreach (['mine', 'setup', 'today', 'schedule', 'money', 'dues', 'callbacks', 'spending', 'decisions', 'branches', 'stock', 'practice', 'doctors', 'closures', 'people', 'security', 'activity'] as $name) {
+        foreach (['mine', 'setup', 'today', 'schedule', 'money', 'dues', 'callbacks', 'spending', 'decisions', 'branches', 'stock', 'practice', 'dental', 'doctors', 'closures', 'people', 'security', 'activity'] as $name) {
             if (in_array($name, self::OWNER_SECTIONS, true) && ! ($this->access->isOwner() && $this->access->ownerModeActive())) {
                 continue;
             }
@@ -665,6 +666,42 @@ class OwnerCommandCenter
     }
 
     /* ------------------------------------------------------------- practice */
+
+    /**
+     * How many root canal, implant and braces cases are still running, for a dental clinic that has some.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function dental(): ?array
+    {
+        $clinic = $this->clinic();
+        if (! $this->access->allows(['permissions' => ['patient.view'], 'module' => 'patients']) || ! in_array('dental', $this->specialties->forClinic($clinic), true)) {
+            return null;
+        }
+
+        $branch = $this->context->branch()?->id;
+        // Cases still running, by the name of the treatment.
+        $running = fn (array $words): int => PatientTreatment::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)
+            ->whereIn('status', PatientTreatment::OPEN)
+            ->when($branch, fn ($query) => $query->where('branch_id', $branch))
+            ->where(function ($query) use ($words) {
+                foreach ($words as $word) {
+                    $query->orWhereRaw('lower(title) like ?', ["%{$word}%"]);
+                }
+            })->count();
+
+        $cases = [
+            ['key' => 'root_canal', 'label' => 'Root canal', 'count' => $running(['root canal', 'rct'])],
+            ['key' => 'implant', 'label' => 'Implant', 'count' => $running(['implant'])],
+            ['key' => 'braces', 'label' => 'Braces & aligners', 'count' => $running(['brace', 'aligner', 'orthodon'])],
+        ];
+
+        return array_sum(array_column($cases, 'count')) === 0 ? null : [
+            'state' => 'ready',
+            'cases' => $cases,
+            'href' => $this->link('clinic.treatment-plans.index'),
+        ];
+    }
 
     /**
      * How the practice is doing this month: patients registered against last month, how many booked visits were

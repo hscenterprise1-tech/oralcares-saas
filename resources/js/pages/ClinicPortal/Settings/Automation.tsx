@@ -15,7 +15,7 @@ type RecallRule = { procedure_id: number; months: number };
 const monthsLabel = (months: number) => (months === 0 ? 'No check-up' : months === 1 ? '1 month' : `${months} months`);
 
 type Props = {
-  patient: { auto_no_show: boolean; no_show_after_minutes: number; recall_months: number; recall_choices: number[]; recall_rules: RecallRule[]; recall_rule_choices: number[]; recall_treatments: { id: number; name: string }[];staff_alerts: boolean; morning_digest: boolean; day_summary: boolean; stock_alerts: boolean; payroll_draft: boolean; monthly_report: boolean; day_closing_alert: boolean; collection_drop_alert: boolean; auto_assign_doctor: boolean; whatsapp_replies: boolean; message_language: string };
+  patient: { auto_no_show: boolean; no_show_after_minutes: number; recall_months: number; recall_choices: number[]; recall_rules: RecallRule[]; recall_rule_choices: number[]; recall_treatments: { id: number; name: string }[];staff_alerts: boolean; morning_digest: boolean; day_summary: boolean; stock_alerts: boolean; payroll_draft: boolean; monthly_report: boolean; day_closing_alert: boolean; collection_drop_alert: boolean; auto_assign_doctor: boolean; whatsapp_replies: boolean; owner_whatsapp: boolean; message_language: string };
   whatsapp: {
     enabled: boolean;
     require_opt_in: boolean;
@@ -108,6 +108,7 @@ function AutomationPage({ patient, whatsapp, links, settings_links }: Props) {
       collection_drop_alert: patient.collection_drop_alert,
       auto_assign_doctor: patient.auto_assign_doctor,
       whatsapp_replies: patient.whatsapp_replies,
+      owner_whatsapp: patient.owner_whatsapp,
       message_language: patient.message_language,
     }),
     [patient],
@@ -210,6 +211,7 @@ function AutomationPage({ patient, whatsapp, links, settings_links }: Props) {
             <Switch checked={form.stock_alerts}onCheckedChange={(on) => setForm((current) => ({ ...current, stock_alerts: on }))} label="Stock alerts (9 pm) — items finished, running low, expired or expiring soon (once a week unless something changes)" />
             <Switch checked={form.payroll_draft} onCheckedChange={(on) => setForm((current) => ({ ...current, payroll_draft: on }))} label="Salaries (the 1st) — last month's payroll is worked out from attendance and leave, ready for you to check" />
             <Switch checked={form.monthly_report} onCheckedChange={(on) => setForm((current) => ({ ...current, monthly_report: on }))} label="Last month's report (the 1st) — money collected, expenses, salaries and profit" />
+            <Switch checked={form.owner_whatsapp} onCheckedChange={(on) => setForm((current) => ({ ...current, owner_whatsapp: on }))} label="Also send today's money and last month's report to my own WhatsApp (needs WhatsApp switched on and your mobile number saved on your profile)" />
           </div>
         </Panel>
       </div>

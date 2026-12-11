@@ -174,6 +174,8 @@ export interface CalendarProps {
   kpis: Kpis;
   days: Record<string, BranchDay>;
   dayWindows: Record<string, Window[]>;
+  /** The branch's chairs and rooms; only in Day view, and only when rooms are on. */
+  chairs: string[];
   providers: Provider[];
   services: Service[];
   settings: AppointmentSettings;

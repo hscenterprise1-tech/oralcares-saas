@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 interface Props {
   plan: { name: string; state: string | null; started_on: string | null; ends_on: string | null; days_left: number | null; monthly: number | null } | null;
   usage: { label: string; used: number; allowed: number | null }[];
+  bills: { id: number; number: string; issued_on: string | null; amount: number; paid: number; status: string; payments: { on: string | null; amount: number; method: string | null; receipt: string | null }[] }[];
   includes: string[];
   links: { support: string };
 }
@@ -30,7 +31,7 @@ export default function SubscriptionIndex(props: Props) {
   );
 }
 
-function Page({ plan, usage, includes, links }: Props) {
+function Page({ plan, usage, bills, includes, links }: Props) {
   const state = plan?.state ? STATES[plan.state] : undefined;
 
   return (
@@ -98,6 +99,40 @@ function Page({ plan, usage, includes, links }: Props) {
           );
         })}
       </div>
+
+      {bills.length > 0 && (
+        <section aria-label="Payments to OralCares" className={cn(SURFACE, 'p-5')}>
+          <h2 className="text-[15px] font-bold text-cx-nav-ink">Your bills and payments</h2>
+          <ul className="mt-3 divide-y divide-cx-line/60">
+            {bills.map((bill) => {
+              const settled = bill.paid >= bill.amount && bill.amount > 0;
+
+              return (
+                <li key={bill.id} className="py-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <p className="text-[14px] font-bold text-cx-nav-ink">Bill {bill.number}</p>
+                    <span className={cn('rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold', settled ? 'bg-cx-green-bg text-cx-green-ink' : bill.paid > 0 ? 'bg-cx-amber-bg text-cx-amber-ink' : 'bg-cx-rose-bg text-cx-rose-ink')}>
+                      {settled ? 'Paid' : bill.paid > 0 ? `${formatMoney(bill.amount - bill.paid)} left to pay` : 'Not paid yet'}
+                    </span>
+                    <p className="ml-auto text-[14px] font-bold tabular-nums text-cx-nav-ink">{formatMoney(bill.amount)}</p>
+                  </div>
+                  <p className="text-[12.5px] text-cx-text-2">{bill.issued_on ? `Made on ${day(bill.issued_on)}` : 'Date not set'}</p>
+                  {bill.payments.length > 0 && (
+                    <ul className="mt-2 space-y-1">
+                      {bill.payments.map((payment, index) => (
+                        <li key={index} className="flex flex-wrap items-center gap-x-3 rounded-xl bg-[#F0FDF4] px-3 py-1.5 text-[12.5px] text-cx-nav-ink">
+                          <span className="font-semibold tabular-nums">{formatMoney(payment.amount)}</span>
+                          <span>{[payment.on ? `paid on ${day(payment.on)}` : null, payment.method, payment.receipt ? `receipt ${payment.receipt}` : null].filter(Boolean).join(' · ')}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {includes.length > 0 && (
         <section className={cn(SURFACE, 'p-5')}>

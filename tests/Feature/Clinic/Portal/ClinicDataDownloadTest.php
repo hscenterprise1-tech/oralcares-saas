@@ -2,6 +2,7 @@
 
 use App\ClinicRole;
 use App\Models\BackupRun;
+use App\Models\CompanySupportTicket;
 use App\Models\SecurityAuditLog;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -56,4 +57,28 @@ test('the backup status says whether a recent copy exists', function () {
 
     $run->update(['finished_at' => now()->subHour()]);
     expect($state())->toBe('good');
+});
+
+test('the data page lists the clinic\'s own downloads, and the owner can ask for older data', function () {
+    ($this->asOwner)()->get('/clinic/admin/settings/data/download')->assertOk();
+
+    ($this->asOwner)()->get('/clinic/admin/settings/data')->assertInertia(fn (Assert $page) => $page
+        ->has('history.downloads', 1)
+        ->where('history.downloads.0.by', $this->f->owner->name));
+
+    ($this->asOwner)()->post('/clinic/admin/settings/data/restore', ['from_date' => '2026-10-10', 'note' => 'Deleted a day by mistake'])
+        ->assertRedirect()->assertSessionHasNoErrors();
+
+    $ticket = CompanySupportTicket::query()->where('clinic_id', $this->f->clinic->id)->first();
+    expect($ticket->subject)->toContain('10 Oct 2026')
+        ->and($ticket->priority->value)->toBe('high')
+        ->and(SecurityAuditLog::where('event', 'backup.restore_requested')->exists())->toBeTrue();
+
+    ($this->asOwner)()->post('/clinic/admin/settings/data/restore', ['from_date' => '2026-10-20'])->assertSessionHasErrors('from_date');
+});
+
+test('only the owner can ask for older data', function () {
+    [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+
+    $this->actingAs($admin)->withSession($session)->post('/clinic/admin/settings/data/restore', ['from_date' => '2026-10-10'])->assertForbidden();
 });

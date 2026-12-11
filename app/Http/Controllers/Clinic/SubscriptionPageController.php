@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Clinic;
 
 use App\Http\Controllers\Controller;
+use App\Models\CommercialInvoice;
+use App\Models\CommercialPayment;
 use App\Services\ClinicContext;
 use App\Services\Provisioning\EntitlementResolver;
 use App\Services\ResourceLimitService;
@@ -58,8 +60,38 @@ class SubscriptionPageController extends Controller
                 ['label' => 'All logins', 'used' => $this->limits->getCurrentUserCount($clinic), 'allowed' => $subscription ? $this->limits->getAllowedUsers($subscription) : null],
                 ['label' => 'Branches', 'used' => $this->limits->getCurrentBranchCount($clinic), 'allowed' => $subscription ? $this->limits->getAllowedBranches($subscription) : null],
             ])),
+            'bills' => $this->bills($clinic->id),
             'includes' => $subscription?->plan?->features()->pluck('name')->sort()->values() ?? [],
             'links' => ['support' => route('clinic.support.index')],
         ]);
+    }
+
+    /**
+     * What OralCares has billed this clinic and what has been paid against
+     * each bill, newest first. A payment since cancelled is not counted.
+     *
+     * @return list<array{id: int, number: string, issued_on: string|null, amount: float, paid: float, status: string, payments: list<array{on: string|null, amount: float, method: string|null, receipt: string|null}>}>
+     */
+    private function bills(int $clinicId): array
+    {
+        $day = fn (mixed $instant) => $instant ? CarbonImmutable::parse($instant)->setTimezone(ClinicClock::timezone())->toDateString() : null;
+
+        return CommercialInvoice::query()->where('clinic_id', $clinicId)->where('status', '!=', 'draft')
+            ->with(['payments' => fn ($payments) => $payments->inflows()->orderByDesc('paid_at')])
+            ->latest('issued_at')->latest('id')->limit(24)->get()
+            ->map(fn (CommercialInvoice $invoice) => [
+                'id' => $invoice->id,
+                'number' => (string) $invoice->invoice_number,
+                'issued_on' => $day($invoice->issued_at),
+                'amount' => (float) ($invoice->final_amount ?? $invoice->amount),
+                'paid' => (float) $invoice->payments->sum('amount'),
+                'status' => (string) $invoice->status,
+                'payments' => $invoice->payments->map(fn (CommercialPayment $payment) => [
+                    'on' => $day($payment->paid_at),
+                    'amount' => (float) $payment->amount,
+                    'method' => $payment->payment_method ? strtoupper((string) $payment->payment_method) : null,
+                    'receipt' => $payment->receipt_number,
+                ])->values()->all(),
+            ])->values()->all();
     }
 }

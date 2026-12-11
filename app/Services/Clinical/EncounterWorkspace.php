@@ -19,6 +19,7 @@ use App\Models\PatientTimelineEvent;
 use App\Models\PatientVisit;
 use App\QueueItemStatus;
 use App\Services\ClinicalPrescriptionService;
+use App\Services\Inventory\TreatmentMaterials;
 use App\Services\Numbering\ClinicDocumentNumbers;
 use App\Services\Patient\FollowUps;
 use App\Services\Patient\PatientCareGuard;
@@ -53,6 +54,7 @@ class EncounterWorkspace
         protected FollowUps $followUps,
         protected PatientSpecialties $patientSpecialties,
         protected SpecialtyEntitlements $entitlements,
+        protected TreatmentMaterials $materials,
     ) {}
 
     /**
@@ -290,6 +292,10 @@ class EncounterWorkspace
 
             $this->timeline($locked, 'encounter_finalized', ['encounter_number' => $locked->encounter_number]);
             $this->followUps->fromEncounter($locked);
+            // Stock keeping never stands between a doctor and signing.
+            if ($by = auth()->user() ?? $doctor->user) {
+                rescue(fn () => $this->materials->useFor($locked, $by));
+            }
             $this->audit->record('encounter.finalized', $locked, ['encounter_number' => $locked->encounter_number], ['clinic_id' => $locked->clinic_id]);
 
             return $locked;

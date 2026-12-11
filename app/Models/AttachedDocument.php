@@ -30,6 +30,8 @@ class AttachedDocument extends Model
         'removed_by',
         'removal_reason',
         'tooth_numbers',
+        'reviewed_at',
+        'reviewed_by',
     ];
 
     /** Only a document with this scan status is ever served. */
@@ -40,6 +42,7 @@ class AttachedDocument extends Model
         return [
             'scanned_at' => 'datetime',
             'tooth_numbers' => 'array',
+            'reviewed_at' => 'datetime',
         ];
     }
 
@@ -67,6 +70,12 @@ class AttachedDocument extends Model
     public function clinicalOrderItem(): BelongsTo
     {
         return $this->belongsTo(ClinicalOrderItem::class, 'clinical_order_item_id');
+    }
+
+    /** The doctor who said they have looked at it. */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 
     public function uploader(): BelongsTo
