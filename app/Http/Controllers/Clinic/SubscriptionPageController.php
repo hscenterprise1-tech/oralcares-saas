@@ -61,7 +61,8 @@ class SubscriptionPageController extends Controller
                 ['label' => 'Branches', 'used' => $this->limits->getCurrentBranchCount($clinic), 'allowed' => $subscription ? $this->limits->getAllowedBranches($subscription) : null],
             ])),
             'bills' => $this->bills($clinic->id),
-            'includes' => $subscription?->plan?->features()->pluck('name')->sort()->values() ?? [],
+            // "Lab" and "Laboratory" are two features in the catalogue but one thing to the owner.
+            'includes' => $subscription?->plan?->features()->pluck('name')->map(fn (string $name) => in_array($name, ['Lab', 'Laboratory'], true) ? 'Lab work' : $name)->unique()->sort()->values() ?? [],
             'links' => ['support' => route('clinic.support.index')],
         ]);
     }

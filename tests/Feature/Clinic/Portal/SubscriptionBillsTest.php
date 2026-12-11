@@ -2,6 +2,9 @@
 
 use App\Models\CommercialInvoice;
 use App\Models\CommercialPayment;
+use App\Models\CompanyFeature;
+use App\Models\CompanyPlan;
+use App\Models\CompanySubscription;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\ReceptionFixture;
 
@@ -27,4 +30,14 @@ test('the owner sees their own bills with what was paid on each, and not another
             ->where('bills.0.amount', 1180)
             ->where('bills.0.paid', 500)
             ->where('bills.0.payments.0.method', 'UPI'));
+});
+
+test('the plan lists lab work once, though the catalogue has it as two features', function () {
+    $f = ReceptionFixture::make('plan-features');
+    $plan = CompanyPlan::factory()->create();
+    $plan->features()->sync(collect([['Lab', 'lab'], ['Laboratory', 'laboratory'], ['Billing', 'billing']])->map(fn (array $row) => CompanyFeature::query()->updateOrCreate(['key' => $row[1]], ['name' => $row[0], 'is_active' => true])->id));
+    CompanySubscription::factory()->create(['clinic_id' => $f->clinic->id, 'company_plan_id' => $plan->id]);
+
+    $this->actingAs($f->owner)->withSession($f->session)->get(route('clinic.subscription.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('includes', ['Billing', 'Lab work']));
 });
