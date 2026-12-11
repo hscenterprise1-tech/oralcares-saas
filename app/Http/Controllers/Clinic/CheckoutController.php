@@ -14,6 +14,7 @@ use App\PaymentMethod;
 use App\Services\Billing\BillingRegister;
 use App\Services\Billing\BillInstalments;
 use App\Services\Billing\CheckInCharges;
+use App\Services\Billing\DiscountRequests;
 use App\Services\Billing\EncounterCheckout;
 use App\Services\Billing\PaymentMessages;
 use App\Services\ClinicContext;
@@ -235,8 +236,17 @@ class CheckoutController extends Controller
 
         // By reference: the key is kept only when the adjustment was recorded.
         $adjusted = false;
-        $take = function () use ($bill, $data, $request, &$adjusted): RedirectResponse {
+        $take = function () use ($bill, $data, $request, $clinic, &$adjusted): RedirectResponse {
             try {
+                $discounts = app(DiscountRequests::class);
+                // Everything already taken off this bill counts, so a big discount cannot be given in small pieces.
+                $takenOff = (float) $bill->discount_amount + (float) $bill->adjusted_amount + (float) $data['amount'];
+                if ($discounts->needsOwner($clinic, $request->user(), $takenOff, (float) $bill->total_amount)) {
+                    $discounts->ask($clinic, $bill->fresh(), (float) $data['amount'], $data['reason'], $request->user());
+                    $adjusted = true;
+
+                    return back()->with('success', 'Sent to the owner. The balance changes when they say yes.');
+                }
                 app(PaymentService::class)->recordAdjustment($bill, (float) $data['amount'], $data['reason'], $request->user());
             } catch (DomainException|InvalidArgumentException $e) {
                 return back()->withErrors(['billing' => $e->getMessage()]);
@@ -413,15 +423,27 @@ class CheckoutController extends Controller
             return back()->withErrors(['checkout' => 'Your login has no staff record at this clinic, so it cannot raise bills. Ask the administrator to add you under Staff.']);
         }
 
+        // A discount over the clinic's staff limit: the bill is raised in full and the owner is asked.
+        $discount = (float) ($validated['discount'] ?? 0);
+        $discounts = app(DiscountRequests::class);
+        $clinic = $this->clinicContext->clinic();
+        $gross = collect($discount > 0 ? $this->checkout->lines($encounter) : [])
+            ->filter(fn (array $line) => array_key_exists($line['key'], $validated['prices']))
+            ->sum(fn (array $line) => max(0, (float) ($validated['prices'][$line['key']] ?? $line['unit_price'])) * $line['quantity']);
+        $asks = $discounts->needsOwner($clinic, $user, $discount, (float) $gross);
+
         // By reference: the key is kept only when the bill was raised.
         $billed = false;
-        $take = function () use ($encounter, $validated, $payment, $method, $payments, $employee, &$billed): RedirectResponse {
+        $take = function () use ($encounter, $validated, $payment, $method, $payments, $employee, $discount, $discounts, $clinic, $asks, $user, &$billed): RedirectResponse {
             try {
-                [$bill, $receipt] = DB::transaction(function () use ($encounter, $validated, $payment, $method, $payments, $employee) {
-                    $bill = $this->checkout->bill($encounter, $validated['prices'], $employee, (float) ($validated['discount'] ?? 0));
+                [$bill, $receipt] = DB::transaction(function () use ($encounter, $validated, $payment, $method, $payments, $employee, $discount, $discounts, $clinic, $asks, $user) {
+                    $bill = $this->checkout->bill($encounter, $validated['prices'], $employee, $asks ? 0 : $discount);
                     $receipt = $payment !== null
                         ? $payments->recordPayment($bill->fresh(), $method, (float) $payment['amount'], $payment['reference'] ?? null, $employee)
                         : null;
+                    if ($asks) {
+                        $discounts->ask($clinic, $bill->fresh(), $discount, 'Asked while making the bill', $user);
+                    }
 
                     return [$bill->fresh(), $receipt];
                 });
@@ -429,6 +451,9 @@ class CheckoutController extends Controller
                 return back()->withErrors(['checkout' => $e->getMessage()]);
             }
             $billed = true;
+            if ($asks) {
+                return back()->with('success', "Bill {$bill->billing_number} raised in full. The discount is waiting for the owner's yes.");
+            }
 
             return back()->with('success', $receipt
                 ? "Bill {$bill->billing_number} raised and paid (receipt {$receipt->receipt_number})."

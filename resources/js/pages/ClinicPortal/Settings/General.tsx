@@ -34,6 +34,8 @@ interface Props {
     upi_id: string | null;
     print_colour: string;
     prescription_footer: string | null;
+    discount_limit_percent: number | null;
+    purchase_approval: boolean;
     options: { tax_modes: string[]; payment_methods: string[]; print_colours: Record<string, string> };
   };
   branding: { display_name: string | null; name: string; logo_url: string | null };
@@ -246,7 +248,7 @@ const TAX_LABEL: Record<string, string> = { none: 'No tax', exclusive: 'Tax adde
 
 function BillingSection({ billing, links }: Props) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
-  const initial = { tax_mode: billing.tax_mode, tax_percent: String(billing.tax_percent), payment_methods: billing.payment_methods, registration_fee: billing.registration_fee != null ? String(billing.registration_fee) : '', receipt_footer: billing.receipt_footer ?? '', upi_id: billing.upi_id ?? '', print_colour: billing.print_colour, prescription_footer: billing.prescription_footer ?? '' };
+  const initial = { tax_mode: billing.tax_mode, tax_percent: String(billing.tax_percent), payment_methods: billing.payment_methods, registration_fee: billing.registration_fee != null ? String(billing.registration_fee) : '', receipt_footer: billing.receipt_footer ?? '', upi_id: billing.upi_id ?? '', print_colour: billing.print_colour, prescription_footer: billing.prescription_footer ?? '', discount_limit_percent: billing.discount_limit_percent != null ? String(billing.discount_limit_percent) : '', purchase_approval: billing.purchase_approval };
   const [f, setF] = useState(initial);
   const [saving, setSaving] = useState(false);
   const dirty = JSON.stringify(f) !== JSON.stringify(initial);
@@ -259,7 +261,7 @@ function BillingSection({ billing, links }: Props) {
       saving={saving}
       dirty={dirty}
       onSave={() =>
-        router.put(links.billing, { ...f, tax_percent: f.tax_mode === 'none' ? 0 : Number(f.tax_percent), registration_fee: f.registration_fee === '' ? null : Number(f.registration_fee), receipt_footer: f.receipt_footer || null, upi_id: f.upi_id.trim() || null, prescription_footer: f.prescription_footer || null } as never, {
+        router.put(links.billing, { ...f, tax_percent: f.tax_mode === 'none' ? 0 : Number(f.tax_percent), registration_fee: f.registration_fee === '' ? null : Number(f.registration_fee), receipt_footer: f.receipt_footer || null, upi_id: f.upi_id.trim() || null, prescription_footer: f.prescription_footer || null, discount_limit_percent: f.discount_limit_percent === '' ? null : Number(f.discount_limit_percent) } as never, {
           preserveScroll: true,
           onStart: () => setSaving(true),
           onFinish: () => setSaving(false),
@@ -315,6 +317,15 @@ function BillingSection({ billing, links }: Props) {
       <Field label="Line at the bottom of every prescription" htmlFor="bl-rx-footer" className="mt-5" error={errors.prescription_footer}>
         <Textarea id="bl-rx-footer" value={f.prescription_footer} maxLength={300} onChange={(e) => setF({ ...f, prescription_footer: e.target.value })} placeholder="e.g. Please bring this paper on your next visit." />
       </Field>
+      <div className="mt-5 grid gap-4 border-t border-[#EEF2F6] pt-5 sm:grid-cols-2">
+        <Field label="Biggest discount staff can give on their own (%)" htmlFor="bl-discount-limit" hint="Anything bigger waits for your yes. Leave empty for no limit." error={errors.discount_limit_percent}>
+          <Input id="bl-discount-limit" type="number" min="0" max="100" step="0.5" inputMode="decimal" value={f.discount_limit_percent} onChange={(e) => setF({ ...f, discount_limit_percent: e.target.value })} placeholder="e.g. 10" />
+        </Field>
+        <label className="flex items-center gap-2 text-[13px] font-semibold text-cx-nav-ink sm:self-center">
+          <input type="checkbox" checked={f.purchase_approval} onChange={(e) => setF({ ...f, purchase_approval: e.target.checked })} className="h-4 w-4 rounded border-cx-line" />
+          Ask me before staff order from a supplier
+        </label>
+      </div>
     </Section>
   );
 }

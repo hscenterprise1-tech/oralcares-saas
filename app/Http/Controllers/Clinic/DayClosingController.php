@@ -32,12 +32,13 @@ class DayClosingController extends Controller
             'date' => ['required', 'date_format:Y-m-d'],
             'counted_cash' => ['required', 'numeric', 'min:0', 'max:99999999'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'opening_cash' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
         ]);
         $clinic = $this->clinicContext->clinic() ?? abort(403);
         $branch = $this->clinicContext->requireBranch();
 
         try {
-            $closed = $this->closing->close($clinic, $branch, $data['date'], (float) $data['counted_cash'], $data['notes'] ?? null, $this->clinicContext->currentEmployee(), $request->user());
+            $closed = $this->closing->close($clinic, $branch, $data['date'], (float) $data['counted_cash'], $data['notes'] ?? null, $this->clinicContext->currentEmployee(), $request->user(), (float) ($data['opening_cash'] ?? 0));
         } catch (DomainException|InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage(), 'errors' => ['counted_cash' => [$e->getMessage()]]], 422);
         }

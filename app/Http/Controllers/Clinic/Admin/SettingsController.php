@@ -618,6 +618,8 @@ class SettingsController extends Controller
             'registration_fee' => isset($stored['registration_fee']) ? (float) $stored['registration_fee'] : null,
             'receipt_footer' => $stored['receipt_footer'] ?? null,
             'upi_id' => $stored['upi_id'] ?? null,
+            'discount_limit_percent' => $stored['discount_limit_percent'] ?? null,
+            'purchase_approval' => (bool) ($stored['purchase_approval'] ?? false),
             'print_colour' => PrintDesign::name($clinic),
             'prescription_footer' => $stored['prescription_footer'] ?? null,
             'options' => [
@@ -644,6 +646,8 @@ class SettingsController extends Controller
             'receipt_footer' => ['nullable', 'string', 'max:300'],
             // Where patients pay: shown as a QR code when UPI is chosen at the desk.
             'upi_id' => ['sometimes', 'nullable', 'string', 'max:120', 'regex:/^[\w.\-]{2,}@[a-zA-Z][a-zA-Z0-9]+$/'],
+            'discount_limit_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'purchase_approval' => ['sometimes', 'boolean'],
             'print_colour' => ['sometimes', Rule::in(array_keys(PrintDesign::COLOURS))],
             'prescription_footer' => ['sometimes', 'nullable', 'string', 'max:300'],
         ], ['upi_id.regex' => 'Enter a UPI ID such as clinicname@bank.']);
@@ -657,7 +661,7 @@ class SettingsController extends Controller
             'registration_fee' => isset($data['registration_fee']) ? (float) $data['registration_fee'] : null,
             'receipt_footer' => $data['receipt_footer'] ?? null,
             ...(array_key_exists('upi_id', $data) ? ['upi_id' => $data['upi_id']] : []),
-            ...array_intersect_key($data, array_flip(['print_colour', 'prescription_footer'])),
+            ...array_intersect_key($data, array_flip(['print_colour', 'prescription_footer', 'discount_limit_percent', 'purchase_approval'])),
         ]]);
         app(SecurityAudit::class)->record('settings.billing_updated', $clinic, [
             'tax_mode' => [$before['tax_mode'], $data['tax_mode']], 'tax_percent' => [$before['tax_percent'], $data['tax_mode'] === 'none' ? 0 : (float) $data['tax_percent']],

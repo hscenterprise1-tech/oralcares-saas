@@ -19,6 +19,7 @@ class DailyCashClosing extends Model
         'business_date',
         'methods',
         'payments_count',
+        'opening_cash',
         'expected_cash',
         'counted_cash',
         'difference',
@@ -32,6 +33,7 @@ class DailyCashClosing extends Model
         return [
             'business_date' => 'date',
             'methods' => 'array',
+            'opening_cash' => 'decimal:2',
             'expected_cash' => 'decimal:2',
             'counted_cash' => 'decimal:2',
             'difference' => 'decimal:2',

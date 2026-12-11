@@ -8,7 +8,7 @@ import { PageHeader } from '@/clinic/ui/PageHeader';
 import { PillTabs } from '@/clinic/ui/Tabs';
 import { History } from './History';
 import { AdjustModal, ItemModal, ReceiveModal, SendModal, UseModal } from './ItemDialogs';
-import { NewOrderModal, Orders, SupplierModal, Suppliers, type Order, type Supplier } from './Purchasing';
+import { NewOrderModal, Orders, PaySupplierModal, SupplierModal, Suppliers, type Order, type Supplier } from './Purchasing';
 import { Stock, type ItemAction } from './Stock';
 import type { Batch, Item, Movement, Named, Option } from './types';
 
@@ -29,11 +29,11 @@ interface Props {
   categories: Option[];
   reasons: Option[];
   filters: { status: string | null; type: string | null };
-  can: { use: boolean; manage: boolean };
-  links: { index: string; items: string; item: string; receive: string; use: string; send: string; adjust: string; suppliers: string; supplier: string; orders: string; order_receive: string; order_cancel: string };
+  can: { owner: boolean; use: boolean; manage: boolean };
+  links: { index: string; items: string; item: string; receive: string; use: string; send: string; adjust: string; suppliers: string; supplier: string; orders: string; order_receive: string; order_cancel: string; order_approve: string; supplier_pay: string };
 }
 
-type Dialog = { kind: ItemAction; item: Item } | { kind: 'new-item' } | { kind: 'supplier'; supplier: Supplier | null } | { kind: 'order' } | null;
+type Dialog = { kind: ItemAction; item: Item } | { kind: 'new-item' } | { kind: 'supplier'; supplier: Supplier | null } | { kind: 'pay'; supplier: Supplier } | { kind: 'order' } | null;
 
 export default function InventoryIndex(props: Props) {
   return (
@@ -103,8 +103,9 @@ function InventoryPage(props: Props) {
           onOrder={can.manage ? () => setDialog(vendors.length ? { kind: 'order' } : { kind: 'supplier', supplier: null }) : null}
         />
       )}
-      {tab === 'orders' && <Orders orders={props.orders ?? []} canManage={can.manage} hasSuppliers={vendors.length > 0} receiveUrl={links.order_receive} cancelUrl={links.order_cancel} onNew={() => setDialog({ kind: 'order' })} onAddSupplier={() => setDialog({ kind: 'supplier', supplier: null })} />}
-      {tab === 'suppliers' && <Suppliers suppliers={props.suppliers ?? []} canManage={can.manage} onOpen={(supplier) => setDialog({ kind: 'supplier', supplier })} />}
+      {tab === 'orders' && <Orders orders={props.orders ?? []} canManage={can.manage} hasSuppliers={vendors.length > 0} receiveUrl={links.order_receive} cancelUrl={links.order_cancel} approveUrl={can.owner ? links.order_approve : null} onNew={() => setDialog({ kind: 'order' })} onAddSupplier={() => setDialog({ kind: 'supplier', supplier: null })} />}
+      {tab === 'suppliers' && <Suppliers suppliers={props.suppliers ?? []} canManage={can.manage} onOpen={(supplier) => setDialog({ kind: 'supplier', supplier })} onPay={can.owner ? (supplier) => setDialog({ kind: 'pay', supplier }) : null} />}
+      {dialog?.kind === 'pay' && <PaySupplierModal supplier={dialog.supplier} url={url(links.supplier_pay, dialog.supplier.id)} onClose={close} />}
       {tab === 'history' && <History history={props.history} type={filters.type} indexUrl={links.index} mostUsed={props.used_30_days} />}
 
       {dialog?.kind === 'order' && <NewOrderModal items={items} vendors={vendors} url={links.orders} onClose={close} />}

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { CalendarOff, Check, ReceiptText, X, type LucideIcon } from 'lucide-react';
+import { BadgePercent, CalendarOff, Check, ReceiptText, Truck, X, type LucideIcon } from 'lucide-react';
 import { Button } from '@/clinic/ui/Button';
 import { Field, Textarea } from '@/clinic/ui/controls';
 import { Modal } from '@/clinic/ui/Modal';
@@ -32,9 +32,25 @@ interface ExpenseRow {
   reject: string | null;
 }
 
+/** A discount or a purchase order staff may not allow themselves. */
+interface AskRow {
+  id: number;
+  title: string;
+  amount: number;
+  of: number | null;
+  by: string | null;
+  reason: string;
+  approve: string;
+  reject: string;
+}
+
+type Asks = { total: number; rows: AskRow[]; href: string } | null;
+
 export interface WaitingProps {
   leaves: { total: number; rows: LeaveRow[]; href: string } | null;
   expenses: { total: number; rows: ExpenseRow[]; href: string } | null;
+  discounts: Asks;
+  orders: Asks;
 }
 
 const dayName = (iso: string) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' }).format(new Date(`${iso}T00:00:00`));
@@ -54,11 +70,36 @@ export function Waiting({ waiting, currency }: { waiting: WaitingProps; currency
       onSuccess: () => setRejecting(null),
     });
 
-  const { leaves, expenses } = waiting;
-  if (!leaves && !expenses) {
+  const { leaves, expenses, discounts, orders } = waiting;
+  if (!leaves && !expenses && !discounts && !orders) {
     return null;
   }
-  const problem = errors.leave ?? errors.expense;
+  const problem = errors.leave ?? errors.expense ?? errors.discount ?? errors.inventory;
+  const asks = (title: string, icon: LucideIcon, list: Asks, tint: string) =>
+    list && (
+      <Box title={title} icon={icon} total={list.total} href={list.href} shown={list.rows.length} tint={tint}>
+        {list.rows.map((row) => (
+          <li key={row.id} className="px-4 py-3.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <p className="text-[14px] font-semibold text-cx-nav-ink">{row.title}</p>
+              <p className="text-[15px] font-bold tabular-nums text-cx-nav-ink">
+                {formatMoney(row.amount, currency)}
+                {row.of ? <span className="text-[12px] font-medium text-cx-text-2"> off {formatMoney(row.of, currency)}</span> : null}
+              </p>
+            </div>
+            <p className="mt-0.5 text-[13px] text-cx-text-2">{[row.reason, row.by ? `by ${row.by}` : null].filter(Boolean).join(' · ')}</p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <Button size="sm" tone="primary" icon={Check} loading={busy === row.approve} disabled={busy !== null} onClick={() => send(row.approve, {})}>
+                Say yes
+              </Button>
+              <Button size="sm" icon={X} loading={busy === row.reject} disabled={busy !== null} onClick={() => send(row.reject, {})}>
+                Say no
+              </Button>
+            </div>
+          </li>
+        ))}
+      </Box>
+    );
 
   return (
     <div className="mb-6 space-y-4">
@@ -69,6 +110,9 @@ export function Waiting({ waiting, currency }: { waiting: WaitingProps; currency
       )}
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
+        {asks('Discounts', BadgePercent, discounts, 'bg-[#FCE7F3] text-[#831843]')}
+        {asks('Purchase orders', Truck, orders, 'bg-[#DBEAFE] text-[#1E3A8A]')}
+
         {leaves && (
           <Box title="Leave requests" icon={CalendarOff} total={leaves.total} href={leaves.href} shown={leaves.rows.length} tint="bg-[#EDE9FE] text-[#4C1D95]">
             {leaves.rows.map((row) => (

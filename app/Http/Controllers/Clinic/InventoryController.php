@@ -13,10 +13,12 @@ use App\Models\InventoryItem;
 use App\Models\InventoryPurchaseOrder;
 use App\Models\InventoryVendor;
 use App\Services\ClinicContext;
+use App\Services\Governance\OwnerSignOff;
 use App\Services\Inventory\ClinicInventory;
 use App\Services\Inventory\ClinicPurchasing;
 use App\Services\Reception\IntakeSubmissions;
 use App\Support\ClinicAccess\ClinicAccess;
+use App\Support\ClinicClock;
 use Closure;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -93,6 +95,7 @@ class InventoryController extends Controller
                 'type' => $this->type($request->query('type')),
             ],
             'can' => [
+                'owner' => app(OwnerSignOff::class)->isOwner($clinic, $user),
                 'use' => $user->hasClinicPermission(ClinicPermission::InventoryUse),
                 'manage' => $user->hasClinicPermission(ClinicPermission::InventoryManage),
             ],
@@ -109,6 +112,8 @@ class InventoryController extends Controller
                 'orders' => route('clinic.inventory.orders.store', [], false),
                 'order_receive' => route('clinic.inventory.orders.receive', ['order' => '__ID__'], false),
                 'order_cancel' => route('clinic.inventory.orders.cancel', ['order' => '__ID__'], false),
+                'order_approve' => route('clinic.inventory.orders.approve', ['order' => '__ID__'], false),
+                'supplier_pay' => route('clinic.inventory.suppliers.pay', ['supplier' => '__ID__'], false),
             ],
         ]);
     }
@@ -207,6 +212,30 @@ class InventoryController extends Controller
         $record = $this->orderHere($order);
 
         return $this->attempt(fn () => $this->purchasing->cancel($clinic, $request->user(), $record), 'Order cancelled.');
+    }
+
+    public function approveOrder(Request $request, int $order): RedirectResponse
+    {
+        $this->requires(ClinicPermission::InventoryManage);
+        $clinic = $this->clinicContext->clinic() ?? abort(403);
+        $record = InventoryPurchaseOrder::query()->where('clinic_id', $clinic->id)->findOrFail($order);
+
+        return $this->attempt(fn () => $this->purchasing->approve($clinic, $request->user(), $record), 'Order approved. It can be sent to the supplier now.');
+    }
+
+    public function paySupplier(Request $request, int $supplier): RedirectResponse
+    {
+        $this->requires(ClinicPermission::InventoryManage);
+        $clinic = $this->clinicContext->clinic() ?? abort(403);
+        $vendor = InventoryVendor::query()->where('clinic_id', $clinic->id)->findOrFail($supplier);
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0', 'max:99999999'],
+            'paid_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.ClinicClock::today()->toDateString()],
+            'payment_method' => ['required', 'in:cash,upi,card,bank_transfer,cheque'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        return $this->attempt(fn () => $this->purchasing->pay($clinic, $request->user(), $vendor, (float) $data['amount'], $data['paid_on'], $data['payment_method'], $data['note'] ?? null), 'Payment to the supplier saved.');
     }
 
     /** An order of the branch being worked. */

@@ -97,7 +97,7 @@ class DayClosing
      *
      * @return array<string, mixed>
      */
-    public function close(Clinic $clinic, Branch $branch, string $date, float $countedCash, ?string $notes, ?ClinicEmployee $by, ?User $user = null): array
+    public function close(Clinic $clinic, Branch $branch, string $date, float $countedCash, ?string $notes, ?ClinicEmployee $by, ?User $user = null, float $openingCash = 0): array
     {
         $today = ClinicClock::now()->startOfDay();
         $day = CarbonImmutable::parse($date, ClinicClock::timezone())->startOfDay();
@@ -108,18 +108,20 @@ class DayClosing
             throw new InvalidArgumentException('That day is too far back to close from here.');
         }
         $counted = (int) round($countedCash * 100);
-        if ($counted < 0) {
-            throw new InvalidArgumentException('The cash counted cannot be negative.');
+        $opening = (int) round($openingCash * 100);
+        if ($counted < 0 || $opening < 0) {
+            throw new InvalidArgumentException('Cash cannot be negative.');
         }
 
-        return DB::transaction(function () use ($clinic, $branch, $date, $counted, $notes, $by) {
+        return DB::transaction(function () use ($clinic, $branch, $date, $counted, $opening, $notes, $by) {
             // The branch row serialises two desks closing the same day.
             Branch::query()->withoutGlobalScopes()->whereKey($branch->id)->lockForUpdate()->firstOrFail();
             if (DailyCashClosing::query()->withoutGlobalScopes()->where('branch_id', $branch->id)->whereDate('business_date', $date)->exists()) {
                 throw new DomainException('This day is already closed.');
             }
             $summary = $this->summary($clinic, $branch, $date);
-            $expected = (int) round($summary['expected_cash'] * 100);
+            // The drawer should hold what it started with plus the day's cash.
+            $expected = $opening + (int) round($summary['expected_cash'] * 100);
             $difference = $counted - $expected;
             $notes = trim((string) $notes);
             if ($difference !== 0 && $notes === '') {
@@ -129,7 +131,7 @@ class DayClosing
             try {
                 $row = DailyCashClosing::query()->create([
                     'clinic_id' => $clinic->id, 'branch_id' => $branch->id, 'business_date' => $date, 'methods' => $summary['methods'],
-                    'payments_count' => $summary['totals']['payments'], 'expected_cash' => $expected / 100, 'counted_cash' => $counted / 100,
+                    'payments_count' => $summary['totals']['payments'], 'opening_cash' => $opening / 100, 'expected_cash' => $expected / 100, 'counted_cash' => $counted / 100,
                     'difference' => $difference / 100, 'notes' => $notes !== '' ? $notes : null, 'closed_by' => $by?->id, 'closed_at' => now(),
                 ]);
             } catch (QueryException) {
@@ -145,7 +147,7 @@ class DayClosing
     private function present(DailyCashClosing $row): array
     {
         return [
-            'id' => $row->id, 'date' => $row->business_date->toDateString(), 'expected_cash' => (float) $row->expected_cash, 'counted_cash' => (float) $row->counted_cash,
+            'id' => $row->id, 'date' => $row->business_date->toDateString(), 'opening_cash' => (float) $row->opening_cash, 'expected_cash' => (float) $row->expected_cash, 'counted_cash' => (float) $row->counted_cash,
             'difference' => (float) $row->difference, 'notes' => $row->notes, 'by' => $row->closer?->name, 'closed_at' => $row->closed_at?->toIso8601String(),
         ];
     }

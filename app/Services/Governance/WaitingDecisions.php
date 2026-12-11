@@ -5,8 +5,11 @@ namespace App\Services\Governance;
 use App\ClinicPermission;
 use App\Models\Branch;
 use App\Models\ClinicExpense;
+use App\Models\DiscountRequest;
+use App\Models\InventoryPurchaseOrder;
 use App\Models\Leave;
 use App\Models\User;
+use App\PurchaseOrderStatus;
 use App\Services\ClinicContext;
 use App\Services\Staff\StaffDirectory;
 use App\Support\ClinicAccess\BranchReach;
@@ -24,6 +27,7 @@ class WaitingDecisions
     public function __construct(
         protected ClinicContext $context,
         protected StaffDirectory $directory,
+        protected OwnerSignOff $signOff,
     ) {}
 
     /**
@@ -33,7 +37,58 @@ class WaitingDecisions
      */
     public function for(User $user): array
     {
-        return ['leaves' => $this->leaves($user), 'expenses' => $this->expenses($user)];
+        $owner = $this->signOff->isOwner($this->context->clinic(), $user);
+
+        return [
+            'leaves' => $this->leaves($user),
+            'expenses' => $this->expenses($user),
+            'discounts' => $owner ? $this->discounts() : null,
+            'orders' => $owner ? $this->orders() : null,
+        ];
+    }
+
+    /** @return array{total: int, rows: list<array<string, mixed>>, href: string} */
+    private function discounts(): array
+    {
+        $query = DiscountRequest::query()->where('clinic_id', $this->context->clinic()->id)->where('status', DiscountRequest::PENDING);
+
+        return [
+            'total' => (clone $query)->count(),
+            'rows' => $query->with(['bill.patient', 'requester:id,name'])->orderBy('id')->limit(self::LIMIT)->get()
+                ->map(fn (DiscountRequest $row) => [
+                    'id' => $row->id,
+                    'title' => trim(($row->bill?->patient?->name ?? 'Patient').' · bill '.$row->bill?->billing_number),
+                    'amount' => (float) $row->amount,
+                    'of' => (float) $row->bill?->total_amount,
+                    'by' => $row->requester?->name,
+                    'reason' => $row->reason,
+                    'approve' => route('clinic.billing.discounts.approve', $row->id, false),
+                    'reject' => route('clinic.billing.discounts.reject', $row->id, false),
+                ])->values()->all(),
+            'href' => route('clinic.billing.index', [], false),
+        ];
+    }
+
+    /** @return array{total: int, rows: list<array<string, mixed>>, href: string} */
+    private function orders(): array
+    {
+        $query = InventoryPurchaseOrder::query()->where('clinic_id', $this->context->clinic()->id)->where('status', PurchaseOrderStatus::Requested);
+
+        return [
+            'total' => (clone $query)->count(),
+            'rows' => $query->with(['vendor', 'items.item', 'creator:id,name'])->orderBy('id')->limit(self::LIMIT)->get()
+                ->map(fn (InventoryPurchaseOrder $order) => [
+                    'id' => $order->id,
+                    'title' => $order->vendor?->name ?? 'Supplier',
+                    'amount' => round((float) $order->items->sum(fn ($line) => (float) $line->quantity_ordered * (float) $line->unit_cost), 2),
+                    'of' => null,
+                    'by' => $order->creator?->name,
+                    'reason' => $order->items->map(fn ($line) => (float) $line->quantity_ordered.' '.$line->item?->name)->implode(', '),
+                    'approve' => route('clinic.inventory.orders.approve', $order->id, false),
+                    'reject' => route('clinic.inventory.orders.cancel', $order->id, false),
+                ])->values()->all(),
+            'href' => route('clinic.inventory.index', ['tab' => 'orders'], false),
+        ];
     }
 
     /** @return array{total: int, rows: list<array<string, mixed>>, href: string}|null */

@@ -140,3 +140,34 @@ test('the suppliers tab shows what was bought from each, and two cannot share a 
         ->assertInertia(fn (AssertableInertia $page) => $page->where('suppliers.0.name', 'Dental Depot')->where('suppliers.0.bought', 900));
     ($this->asOwner)()->post(route('clinic.inventory.suppliers.store'), ['name' => 'Dental Depot'])->assertSessionHasErrors('inventory');
 });
+
+test('what is owed to a supplier goes down as the owner records payments, and never below nothing', function () {
+    $order = ($this->order)();
+    $this->buying->receive($this->f->clinic, $this->f->branch, $this->f->owner, $order, [['line_id' => $order->items()->sole()->id, 'quantity' => 2]]);
+    $pay = fn (float $amount) => ($this->asOwner)()->post(route('clinic.inventory.suppliers.pay', $this->supplier->id), ['amount' => $amount, 'paid_on' => '2026-10-15', 'payment_method' => 'upi']);
+
+    $pay(1000)->assertSessionHasErrors('inventory');
+    $pay(600)->assertSessionHasNoErrors();
+
+    ($this->asOwner)()->get(route('clinic.inventory.index', ['tab' => 'suppliers']))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('suppliers.0.bought', 900)->where('suppliers.0.paid', 600)->where('suppliers.0.due', 300));
+});
+
+test('when the owner asks for it, a staff order waits for their yes before goods can come in', function () {
+    $this->f->clinic->update(['billing_config' => ['purchase_approval' => true]]);
+    [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    $asAdmin = fn () => $this->actingAs($admin)->withSession($session);
+
+    $asAdmin()->post(route('clinic.inventory.orders.store'), ['vendor_id' => $this->supplier->id, 'lines' => [['item_id' => $this->item->id, 'quantity' => 3, 'unit_cost' => 450]]])->assertSessionHasNoErrors();
+    $order = InventoryPurchaseOrder::sole();
+    $receive = ['lines' => [['line_id' => $order->items()->sole()->id, 'quantity' => 1]]];
+    expect($order->status)->toBe(PurchaseOrderStatus::Requested);
+
+    $asAdmin()->post(route('clinic.inventory.orders.receive', $order->id), $receive)->assertSessionHasErrors('inventory');
+    $asAdmin()->post(route('clinic.inventory.orders.approve', $order->id))->assertSessionHasErrors('inventory');
+    ($this->asOwner)()->post(route('clinic.inventory.orders.approve', $order->id))->assertSessionHasNoErrors();
+    $asAdmin()->post(route('clinic.inventory.orders.receive', $order->id), $receive)->assertSessionHasNoErrors();
+
+    // The owner's own order never waits.
+    expect(($this->order)(1)->status)->toBe(PurchaseOrderStatus::Ordered);
+});

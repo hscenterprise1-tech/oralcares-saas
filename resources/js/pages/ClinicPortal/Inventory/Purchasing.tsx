@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { MessageCircle, PackageCheck, Phone, Plus, Trash2, Truck } from 'lucide-react';
+import { Check, IndianRupee, MessageCircle, PackageCheck,Phone, Plus, Trash2, Truck } from 'lucide-react';
 import { day, requestKey, when } from '@/clinic/billing/BillingFrame';
 import { Button } from '@/clinic/ui/Button';
 import { Field, Input, Select, Textarea } from '@/clinic/ui/controls';
@@ -44,6 +44,8 @@ export interface Supplier {
   notes: string | null;
   is_active: boolean;
   bought: number;
+  paid: number;
+  due: number;
   last_delivery: string | null;
 }
 
@@ -59,6 +61,7 @@ export interface OrderableItem {
 
 const SURFACE = 'rounded-2xl border border-cx-line/80 bg-white shadow-cx-card';
 const STATUS: Record<string, { label: string; chip: string }> = {
+  requested: { label: "Waiting for owner's yes", chip: 'bg-[#EDE9FE] text-[#4C1D95]' },
   ordered: { label: 'Waiting for goods', chip: 'bg-cx-amber-bg text-cx-amber-ink' },
   partially_received: { label: 'Partly arrived', chip: 'bg-cx-amber-bg text-cx-amber-ink' },
   received: { label: 'All arrived', chip: 'bg-cx-green-bg text-cx-green-ink' },
@@ -76,7 +79,7 @@ function whatsappLink(order: Order): string | null {
   return `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}?text=${encodeURIComponent(`Order ${order.number}\n${lines}`)}`;
 }
 
-export function Orders({ orders, canManage, hasSuppliers, receiveUrl, cancelUrl, onNew, onAddSupplier }: { orders: Order[]; canManage: boolean; hasSuppliers: boolean; receiveUrl: string; cancelUrl: string; onNew: () => void; onAddSupplier: () => void }) {
+export function Orders({ orders, canManage, hasSuppliers, receiveUrl, cancelUrl, approveUrl, onNew, onAddSupplier }: { orders: Order[]; canManage: boolean; hasSuppliers: boolean; receiveUrl: string; cancelUrl: string; approveUrl: string | null; onNew: () => void; onAddSupplier: () => void }) {
   const [receiving, setReceiving] = useState<Order | null>(null);
   const [cancelling, setCancelling] = useState<Order | null>(null);
 
@@ -95,7 +98,9 @@ export function Orders({ orders, canManage, hasSuppliers, receiveUrl, cancelUrl,
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,380px),1fr))] gap-4">
         {orders.map((order) => {
           const status = STATUS[order.status] ?? { label: order.status, chip: 'bg-cx-slate-bg text-cx-text-3' };
-          const link = order.open ? whatsappLink(order) : null;
+          const waiting = order.status === 'requested';
+          // An order the owner has not allowed yet is not sent to anyone.
+          const link = order.open && !waiting ? whatsappLink(order) : null;
 
           return (
             <li key={order.id} className={cn(SURFACE, 'flex flex-col p-4 sm:p-5')}>
@@ -135,9 +140,16 @@ export function Orders({ orders, canManage, hasSuppliers, receiveUrl, cancelUrl,
                       <Button tone="ghost" size="sm" onClick={() => setCancelling(order)}>
                         Cancel order
                       </Button>
-                      <Button tone="primary" size="sm" icon={PackageCheck} onClick={() => setReceiving(order)}>
-                        Goods arrived
-                      </Button>
+                      {!waiting && (
+                        <Button tone="primary" size="sm" icon={PackageCheck} onClick={() => setReceiving(order)}>
+                          Goods arrived
+                        </Button>
+                      )}
+                      {waiting && approveUrl && (
+                        <Button tone="primary" size="sm" icon={Check} onClick={() => router.post(approveUrl.replace('__ID__', String(order.id)), {}, { preserveScroll: true })}>
+                          Say yes
+                        </Button>
+                      )}
                     </>
                   )}
                 </span>
@@ -273,7 +285,44 @@ export function NewOrderModal({ items, vendors, url, onClose }: { items: Orderab
   );
 }
 
-export function Suppliers({ suppliers, canManage, onOpen }: { suppliers: Supplier[]; canManage: boolean; onOpen: (supplier: Supplier | null) => void }) {
+export function PaySupplierModal({ supplier, url, onClose }: { supplier: Supplier; url: string; onClose: () => void }) {
+  const errors = useErrors();
+  const [amount, setAmount] = useState(String(supplier.due));
+  const [paidOn, setPaidOn] = useState(() => new Date().toLocaleDateString('en-CA'));
+  const [method, setMethod] = useState('upi');
+  const [note, setNote] = useState('');
+
+  return (
+    <FormModal title={`Paid ${supplier.name}`} description={`You owe them ${formatMoney(supplier.due, 'INR')}.`} url={url} data={{ amount, paid_on: paidOn, payment_method: method, note }} onClose={onClose} submitLabel="Save payment">
+      <Field label="How much did you pay? (₹)" htmlFor="sp-amount" required error={errors.amount}>
+        <Input id="sp-amount" type="number" min="0.01" step="0.01" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} required autoFocus />
+      </Field>
+      <Field label="On which day" htmlFor="sp-date" required error={errors.paid_on}>
+        <Input id="sp-date" type="date" value={paidOn} onChange={(event) => setPaidOn(event.target.value)} required />
+      </Field>
+      <Field label="How" htmlFor="sp-method" error={errors.payment_method} className="sm:col-span-2">
+        <Select
+          id="sp-method"
+          value={method}
+          onChange={(event) => setMethod(event.target.value)}
+          options={[
+            { value: 'upi', label: 'UPI' },
+            { value: 'cash', label: 'Cash' },
+            { value: 'bank_transfer', label: 'Bank transfer' },
+            { value: 'card', label: 'Card' },
+            { value: 'cheque', label: 'Cheque' },
+          ]}
+        />
+      </Field>
+      <Field label="Note" htmlFor="sp-note" error={errors.note} className="sm:col-span-2">
+        <Input id="sp-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={255} placeholder="Optional" />
+      </Field>
+      {errors.inventory && <p role="alert" className="text-[13px] font-medium text-rose-700 sm:col-span-2">{errors.inventory}</p>}
+    </FormModal>
+  );
+}
+
+export function Suppliers({ suppliers, canManage, onOpen, onPay }: { suppliers: Supplier[]; canManage: boolean; onOpen: (supplier: Supplier | null) => void; onPay: ((supplier: Supplier) => void) | null }) {
   if (suppliers.length === 0) {
     return (
       <EmptyState
@@ -311,8 +360,18 @@ export function Suppliers({ suppliers, canManage, onOpen }: { suppliers: Supplie
               'Nothing received from them yet'
             )}
           </p>
+          {supplier.last_delivery && (
+            <p className={cn('mt-2 rounded-xl px-3 py-2 text-[13px] font-semibold', supplier.due > 0 ? 'bg-cx-amber-bg text-cx-amber-ink' : 'bg-cx-green-bg text-cx-green-ink')}>
+              {supplier.due > 0 ? `You have to pay ${formatMoney(supplier.due, 'INR')}` : 'Nothing left to pay'}
+            </p>
+          )}
           {canManage && (
-            <div className="mt-auto flex justify-end pt-3">
+            <div className="mt-auto flex flex-wrap justify-end gap-2 pt-3">
+              {onPay && supplier.due > 0 && (
+                <Button size="sm" tone="primary" icon={IndianRupee} onClick={() => onPay(supplier)}>
+                  I paid them
+                </Button>
+              )}
               <Button size="sm" onClick={() => onOpen(supplier)}>
                 Edit
               </Button>

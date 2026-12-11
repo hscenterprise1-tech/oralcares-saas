@@ -45,10 +45,12 @@ use App\Http\Controllers\Clinic\DayClosingController;
 use App\Http\Controllers\Clinic\DeletionRequestController;
 use App\Http\Controllers\Clinic\DentalController;
 use App\Http\Controllers\Clinic\DentalSpecialtyController;
+use App\Http\Controllers\Clinic\DiscountRequestController;
 use App\Http\Controllers\Clinic\DocumentLibraryController;
 use App\Http\Controllers\Clinic\ExpenseController;
 use App\Http\Controllers\Clinic\FollowUpBoardController;
 use App\Http\Controllers\Clinic\ImagingController;
+use App\Http\Controllers\Clinic\InsuranceClaimController;
 use App\Http\Controllers\Clinic\InventoryController;
 use App\Http\Controllers\Clinic\InvestigationController;
 use App\Http\Controllers\Clinic\LabController as ClinicLabController;
@@ -60,16 +62,15 @@ use App\Http\Controllers\Clinic\OwnerInvitationController as ClinicOwnerInvitati
 use App\Http\Controllers\Clinic\OwnerModeController;
 use App\Http\Controllers\Clinic\Patient360Controller;
 use App\Http\Controllers\Clinic\Patient360SectionController;
-use App\Http\Controllers\Clinic\InsuranceClaimController;
 use App\Http\Controllers\Clinic\PatientAdvanceController;
-use App\Http\Controllers\Clinic\PatientFamilyController;
-use App\Http\Controllers\Clinic\PatientPackageController;
 use App\Http\Controllers\Clinic\PatientClinicalEntryController;
 use App\Http\Controllers\Clinic\PatientConsentController;
 use App\Http\Controllers\Clinic\PatientController as ClinicPatientController;
 use App\Http\Controllers\Clinic\PatientDirectoryController;
+use App\Http\Controllers\Clinic\PatientFamilyController;
 use App\Http\Controllers\Clinic\PatientFollowUpController;
 use App\Http\Controllers\Clinic\PatientMessageShareController;
+use App\Http\Controllers\Clinic\PatientPackageController;
 use App\Http\Controllers\Clinic\PatientSafetyController;
 use App\Http\Controllers\Clinic\PatientTreatmentController;
 use App\Http\Controllers\Clinic\PayrollController as ClinicPayrollController;
@@ -1920,6 +1921,8 @@ $clinicRoutes = function () {
             Route::post('/orders', [InventoryController::class, 'storeOrder'])->middleware('clinic_permission:inventory.manage')->name('orders.store');
             Route::post('/orders/{order}/receive', [InventoryController::class, 'receiveOrder'])->whereNumber('order')->middleware('clinic_permission:inventory.manage')->name('orders.receive');
             Route::post('/orders/{order}/cancel', [InventoryController::class, 'cancelOrder'])->whereNumber('order')->middleware('clinic_permission:inventory.manage')->name('orders.cancel');
+            Route::post('/orders/{order}/approve', [InventoryController::class, 'approveOrder'])->whereNumber('order')->middleware('clinic_permission:inventory.manage')->name('orders.approve');
+            Route::post('/suppliers/{supplier}/pay', [InventoryController::class, 'paySupplier'])->whereNumber('supplier')->middleware('clinic_permission:inventory.manage')->name('suppliers.pay');
         });
 
         // ==========================================
@@ -1943,6 +1946,9 @@ $clinicRoutes = function () {
                 ->middleware('clinic_permission:refund.process')->name('refunds.store');
             Route::post('/bills/{bill}/adjustments', [CheckoutController::class, 'adjust'])
                 ->middleware('clinic_permission:discount.apply')->name('adjustments.store');
+            // The owner's answer to a discount staff asked for (checked in the service).
+            Route::post('/discounts/{discount}/approve', [DiscountRequestController::class, 'approve'])->whereNumber('discount')->name('discounts.approve');
+            Route::post('/discounts/{discount}/reject', [DiscountRequestController::class, 'reject'])->whereNumber('discount')->name('discounts.reject');
         });
         // Billing one patient's consultation, and paying or printing one bill: the desk's work, not the
         // clinic's ledger, so each needs its own right at the record's branch (checked again in the

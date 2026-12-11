@@ -6,6 +6,7 @@ use App\Models\ClinicalProcedure;
 use App\Models\ClinicalProcedurePrice;
 use App\Models\ClinicEmployee;
 use App\Models\DailyCashClosing;
+use App\Models\DiscountRequest;
 use App\Models\PatientBilling;
 use App\Models\PatientBillingPayment;
 use App\PaymentMethod;
@@ -166,4 +167,39 @@ test('a refund recorded before methods were kept is counted by the one way the b
         ->and($rows['unrecorded']['label'])->toBe('Method not recorded')
         ->and($rows['unrecorded']['returned'])->toEqual(100)
         ->and($mixed['expected_cash'])->toEqual(500);
+});
+
+test('cash already in the drawer when the day started is expected on top of the day\x27s cash', function () {
+    ($this->pay)('cash', 500);
+
+    ($this->close)(['counted_cash' => 1500, 'opening_cash' => 1000])->assertCreated()
+        ->assertJsonPath('closing.opening_cash', 1000)
+        ->assertJsonPath('closing.difference', 0);
+});
+
+test('a discount over the staff limit at checkout bills in full and waits for the owner', function () {
+    $this->f->clinic->update(['billing_config' => ['discount_limit_percent' => 10]]);
+    $patient = $this->f->patient('Meera', 'Iyer');
+    $this->travel(5)->minutes();
+    app(ReceptionCheckIn::class)->checkIn($this->f->clinic, $this->f->branch, $patient, doctor: $this->me);
+    $asDoctor = fn () => $this->actingAs($this->doctorUser)->withSession($this->doctorSession);
+    $asDoctor()->post(route('clinic.consultations.start-for-patient', $patient))->assertSessionHasNoErrors();
+    $encounter = ClinicalEncounter::withoutGlobalScopes()->where('patient_id', $patient->id)->latest('id')->first();
+    $asDoctor()->patchJson("/clinic/consultations/{$encounter->id}/draft", ['lock_version' => 0, 'chief_complaint' => 'Pain'])->assertOk();
+    $asDoctor()->post("/clinic/consultations/{$encounter->id}/procedures", ['clinical_procedure_id' => ClinicalProcedure::withoutGlobalScopes()->where('code', 'SCL')->value('id')])->assertSessionHasNoErrors();
+    $asDoctor()->post("/clinic/consultations/{$encounter->id}/finalize")->assertSessionHasNoErrors();
+    $lines = [];
+    ($this->asDesk)()->get(route('clinic.billing.checkout', $encounter))->assertInertia(function ($page) use (&$lines) {
+        $lines = $page->toArray()['props']['lines'];
+    });
+
+    ($this->asDesk)()->post(route('clinic.billing.checkout.store', $encounter), [
+        'prices' => collect($lines)->mapWithKeys(fn (array $line) => [$line['key'] => $line['unit_price']])->all(),
+        'discount' => 600,
+    ])->assertSessionHasNoErrors();
+
+    $bill = PatientBilling::withoutGlobalScopes()->where('patient_id', $patient->id)->sole();
+    expect((float) $bill->discount_amount)->toEqual(0)
+        ->and((float) $bill->outstanding_balance)->toEqual((float) $bill->total_amount)
+        ->and((float) DiscountRequest::query()->withoutGlobalScopes()->where('patient_billing_id', $bill->id)->sole()->amount)->toEqual(600);
 });

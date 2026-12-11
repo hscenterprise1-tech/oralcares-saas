@@ -5,7 +5,7 @@ import { DsButton, DsDialog, InlineNotice } from '@/clinic/ds';
 import { formatMoney } from '@/clinic/ui/visuals';
 
 /** `DayClosing::summary`: the ledger's day by method, and its closing if it has one. */
-type Closing = { id: number; date: string; expected_cash: number; counted_cash: number; difference: number; notes: string | null; by: string | null; closed_at: string | null };
+type Closing = { id: number; date: string; opening_cash: number; expected_cash: number; counted_cash: number; difference: number; notes: string | null; by: string | null; closed_at: string | null };
 type Summary = {
   date: string;
   methods: { method: string; label: string; collected: number; returned: number; net: number; count: number }[];
@@ -31,6 +31,7 @@ export function DayClosingDialog({ url, currency, initialDate, onClose }: { url:
   const [summary, setSummary] = useState<Summary | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [counted, setCounted] = useState('');
+  const [opening, setOpening] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -42,6 +43,7 @@ export function DayClosingDialog({ url, currency, initialDate, onClose }: { url:
       .then((data) => {
         setSummary(data);
         setCounted('');
+        setOpening('');
         setNotes('');
         setProblem(null);
       })
@@ -50,7 +52,9 @@ export function DayClosingDialog({ url, currency, initialDate, onClose }: { url:
   useEffect(load, [load]);
 
   const value = counted.trim() === '' ? null : Number(counted);
-  const difference = summary && value !== null && !Number.isNaN(value) ? Math.round((value - summary.expected_cash) * 100) / 100 : null;
+  const started = Number(opening) || 0;
+  const expected = (summary?.expected_cash ?? 0) + started;
+  const difference = summary && value !== null && !Number.isNaN(value) ? Math.round((value - expected) * 100) / 100 : null;
   const reasonMissing = difference !== null && difference !== 0 && notes.trim() === '';
 
   const close = () => {
@@ -66,7 +70,7 @@ export function DayClosingDialog({ url, currency, initialDate, onClose }: { url:
     }
     setBusy(true);
     setProblem(null);
-    requestJson<{ summary: Summary }>('POST', url, { body: { date, counted_cash: value, notes: notes.trim() || null } })
+    requestJson<{ summary: Summary }>('POST', url, { body: { date, counted_cash: value, opening_cash: started, notes: notes.trim() || null } })
       .then((data) => setSummary(data.summary))
       .catch((error) => {
         const body = error instanceof ClinicHttpError ? (error.body as { message?: string } | null) : null;
@@ -145,7 +149,7 @@ export function DayClosingDialog({ url, currency, initialDate, onClose }: { url:
                 <div className="flex items-start gap-2 rounded-xl bg-[#E2F5EC] px-3.5 py-3 text-[#1E6F51]">
                   <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <p>
-                    Closed{summary.closing.by ? ` by ${summary.closing.by}` : ''}. Cash expected {money(summary.closing.expected_cash)}, counted {money(summary.closing.counted_cash)}
+                    Closed{summary.closing.by ? ` by ${summary.closing.by}` : ''}. {summary.closing.opening_cash > 0 ? `Started with ${money(summary.closing.opening_cash)}. ` : ''}Cash expected {money(summary.closing.expected_cash)}, counted {money(summary.closing.counted_cash)}
                     {summary.closing.difference !== 0 ? `, ${summary.closing.difference > 0 ? 'over' : 'short'} by ${money(Math.abs(summary.closing.difference))}` : ', no difference'}.
                     {summary.closing.notes ? ` “${summary.closing.notes}”` : ''}
                   </p>
@@ -159,8 +163,12 @@ export function DayClosingDialog({ url, currency, initialDate, onClose }: { url:
               </div>
             ) : (
               <div className="space-y-3">
+                <label className="block text-[12px] font-semibold uppercase tracking-wide text-[#64748B]">
+                  Cash in the drawer when the day started
+                  <input inputMode="decimal" value={opening} onChange={(event) => setOpening(event.target.value)} disabled={busy} placeholder="0" className="mt-1 block h-11 w-full rounded-xl border border-[#D5DDE7] bg-white px-3 text-[15px] normal-case tracking-normal text-[#07364F]" />
+                </label>
                 <p className="rounded-xl bg-[#F6F8FC] px-3.5 py-3">
-                  Cash the ledger expects in the drawer: <strong className="tabular-nums">{money(summary.expected_cash)}</strong>
+                  Cash that should be in the drawer now: <strong className="tabular-nums">{money(expected)}</strong>
                 </p>
                 <label className="block text-[12px] font-semibold uppercase tracking-wide text-[#64748B]">
                   Cash counted

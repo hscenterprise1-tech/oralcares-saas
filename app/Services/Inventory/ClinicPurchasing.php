@@ -11,8 +11,10 @@ use App\Models\InventoryPurchaseOrder;
 use App\Models\InventoryPurchaseOrderItem;
 use App\Models\InventoryTransaction;
 use App\Models\InventoryVendor;
+use App\Models\InventoryVendorPayment;
 use App\Models\User;
 use App\PurchaseOrderStatus;
+use App\Services\Governance\OwnerSignOff;
 use App\Services\Security\SecurityAudit;
 use Carbon\CarbonImmutable;
 use DomainException;
@@ -31,7 +33,58 @@ class ClinicPurchasing
     public function __construct(
         protected ClinicInventory $inventory,
         protected SecurityAudit $audit,
+        protected OwnerSignOff $signOff,
     ) {}
+
+    /** Whether this person's order waits for the owner's yes (a clinic setting, off unless turned on). */
+    public function needsOwner(Clinic $clinic, User $user): bool
+    {
+        return (bool) ($clinic->billing_config['purchase_approval'] ?? false) && ! $this->signOff->isOwner($clinic, $user);
+    }
+
+    /**
+     * The owner's yes to an order a staff member wrote.
+     *
+     * @throws DomainException
+     */
+    public function approve(Clinic $clinic, User $user, InventoryPurchaseOrder $order): void
+    {
+        if (! $this->signOff->isOwner($clinic, $user)) {
+            throw new DomainException('Only the clinic owner can say yes to an order.');
+        }
+        if ($order->status !== PurchaseOrderStatus::Requested) {
+            throw new DomainException('This order is not waiting for approval.');
+        }
+
+        $order->update(['status' => PurchaseOrderStatus::Ordered]);
+        $this->audit->record('inventory.order_approved', $order, ['clinic_id' => $clinic->id, 'order' => $order->po_number], ['actor_user_id' => $user->id, 'clinic_id' => $clinic->id]);
+    }
+
+    /**
+     * Write down money paid to a supplier; never more than is still owed.
+     *
+     * @throws DomainException
+     */
+    public function pay(Clinic $clinic, User $user, InventoryVendor $vendor, float $amount, string $paidOn, string $method, ?string $note = null): void
+    {
+        if (! $this->signOff->isOwner($clinic, $user)) {
+            throw new DomainException('Only the clinic owner records payments to suppliers.');
+        }
+
+        DB::transaction(function () use ($clinic, $user, $vendor, $amount, $paidOn, $method, $note) {
+            InventoryVendor::query()->whereKey($vendor->id)->lockForUpdate()->firstOrFail();
+            $due = collect($this->suppliers($clinic))->firstWhere('id', $vendor->id)['due'] ?? 0;
+            if ((int) round($amount * 100) > (int) round($due * 100)) {
+                throw new DomainException('You owe this supplier only ₹'.number_format($due, 2).'.');
+            }
+
+            $payment = InventoryVendorPayment::create([
+                'clinic_id' => $clinic->id, 'vendor_id' => $vendor->id, 'amount' => $amount, 'paid_on' => $paidOn,
+                'payment_method' => $method, 'note' => $note ?: null, 'recorded_by' => $user->id,
+            ]);
+            $this->audit->record('inventory.supplier_paid', $payment, ['clinic_id' => $clinic->id, 'supplier' => $vendor->name, 'amount' => $amount], ['actor_user_id' => $user->id, 'clinic_id' => $clinic->id]);
+        });
+    }
 
     /**
      * Every supplier of the clinic with what has been bought from them.
@@ -45,6 +98,8 @@ class ClinicPurchasing
             ->groupBy('vendor_id')
             ->selectRaw('vendor_id, sum(quantity * coalesce(unit_cost, 0)) as total, max(created_at) as last_at')
             ->get()->keyBy('vendor_id');
+        $paid = InventoryVendorPayment::query()->where('clinic_id', $clinic->id)->groupBy('vendor_id')
+            ->selectRaw('vendor_id, sum(amount) as total')->pluck('total', 'vendor_id');
 
         return InventoryVendor::query()->where('clinic_id', $clinic->id)->orderByDesc('is_active')->orderBy('name')->get()
             ->map(fn (InventoryVendor $vendor) => [
@@ -58,6 +113,8 @@ class ClinicPurchasing
                 'notes' => $vendor->notes,
                 'is_active' => $vendor->is_active,
                 'bought' => round((float) ($bought->get($vendor->id)?->total ?? 0), 2),
+                'paid' => round((float) ($paid[$vendor->id] ?? 0), 2),
+                'due' => max(0, round((float) ($bought->get($vendor->id)?->total ?? 0) - (float) ($paid[$vendor->id] ?? 0), 2)),
                 'last_delivery' => ($last = $bought->get($vendor->id)?->last_at) ? CarbonImmutable::parse($last)->toIso8601String() : null,
             ])->values()->all();
     }
@@ -131,13 +188,15 @@ class ClinicPurchasing
             throw new DomainException('Choose each item once, from the stock list.');
         }
 
-        $order = DB::transaction(function () use ($clinic, $branch, $user, $supplier, $lines, $notes) {
+        $waits = $this->needsOwner($clinic, $user);
+
+        $order = DB::transaction(function () use ($clinic, $branch, $user, $supplier, $lines, $notes, $waits) {
             $order = InventoryPurchaseOrder::create([
                 'clinic_id' => $clinic->id,
                 'branch_id' => $branch->id,
                 'vendor_id' => $supplier->id,
                 'po_number' => 'PENDING-'.bin2hex(random_bytes(6)),
-                'status' => PurchaseOrderStatus::Ordered,
+                'status' => $waits ? PurchaseOrderStatus::Requested : PurchaseOrderStatus::Ordered,
                 'notes' => $notes ?: null,
                 'created_by' => ClinicEmployee::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('user_id', $user->id)->value('id'),
             ]);
@@ -155,6 +214,9 @@ class ClinicPurchasing
         });
 
         $this->audit->record('inventory.order_created', $order, ['clinic_id' => $clinic->id, 'order' => $order->po_number, 'supplier' => $supplier->name], ['actor_user_id' => $user->id, 'clinic_id' => $clinic->id]);
+        if ($waits) {
+            $this->signOff->ask($clinic, "purchase_approval:{$order->id}", "{$user->name} wants to order from {$supplier->name}", "Order {$order->po_number} is waiting for your yes.");
+        }
 
         return $order;
     }
@@ -173,6 +235,9 @@ class ClinicPurchasing
             $order = InventoryPurchaseOrder::query()->lockForUpdate()->findOrFail($order->id);
             if (! $this->isOpen($order)) {
                 throw new DomainException('This order is already closed.');
+            }
+            if ($order->status === PurchaseOrderStatus::Requested) {
+                throw new DomainException('The owner has not said yes to this order yet.');
             }
 
             $lines = $order->items()->with('item')->get()->keyBy('id');
