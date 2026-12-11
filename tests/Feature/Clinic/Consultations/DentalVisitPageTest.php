@@ -324,3 +324,30 @@ test('a treatment of one visit is still done and billed in one go, even when the
     $item = TreatmentRecord::withoutGlobalScopes()->where('patient_id', $this->patient->id)->sole();
     expect($item->status)->toBe(TreatmentStatus::Completed)->and($item->sittings()->count())->toBe(0)->and($item->sittings_total)->toBeNull();
 });
+
+test('what the dentist has typed is kept on the server, comes back on another screen and is cleared when the visit is signed', function () {
+    $draft = ['complaintText' => 'Pain, lower left', 'advice' => 'Soft food for two days'];
+
+    ($this->asDoctor)()->putJson("/clinic/consultations/{$this->encounter->id}/dental/draft", ['draft' => $draft])
+        ->assertOk()->assertJson(['saved' => true]);
+
+    expect($this->encounter->fresh()->workspace_draft)->toBe($draft);
+
+    ($this->asDoctor)()->get("/clinic/consultations/{$this->encounter->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('draft.complaintText', 'Pain, lower left')->where('links.draft', fn ($url) => str_ends_with($url, "/consultations/{$this->encounter->id}/dental/draft")));
+
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/finish", ['consultation' => ['complaint' => 'Pain, lower left']])
+        ->assertSessionHasNoErrors();
+
+    expect($this->encounter->fresh()->workspace_draft)->toBeNull();
+    ($this->asDoctor)()->putJson("/clinic/consultations/{$this->encounter->id}/dental/draft", ['draft' => $draft])->assertForbidden();
+});
+
+test('a draft from someone who cannot write dental notes is refused', function () {
+    [$reception, $session] = $this->f->memberWithRole(ClinicRole::Receptionist);
+
+    $this->actingAs($reception)->withSession($session)
+        ->putJson("/clinic/consultations/{$this->encounter->id}/dental/draft", ['draft' => ['advice' => 'x']])
+        ->assertForbidden();
+    expect($this->encounter->fresh()->workspace_draft)->toBeNull();
+});

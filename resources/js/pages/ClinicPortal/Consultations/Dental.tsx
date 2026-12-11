@@ -52,9 +52,11 @@ type Props = {
   };
   care: Parameters<typeof CarePanel>[0]['care'] | null;
   can_edit: boolean;
+  /** What was typed here and not yet signed, kept on the server (`workspace_draft`). */
+  draft?: Record<string, unknown> | null;
   /** Set when the desk runs this visit for a dentist who has no login. */
   desk: { dentist: string } | null;
-  links: { finish: string; summary: string; record: string | null; patient: string; calendar: string; today: string; checkout: string | null };
+  links: { finish: string; draft: string; summary: string; record: string | null; patient: string; calendar: string; today: string; checkout: string | null };
 };
 
 /** One line of the visit's work: an item of an open plan (`id`), or a new one from the clinic's services. */
@@ -123,7 +125,7 @@ type Tab = 'today' | 'specialty' | 'history' | 'treatments';
  * it, one tap away), the work done today, the diagnosis it adds up to, the prescription and the next visit. One bar at
  * the bottom signs the visit; nothing needs scrolling to find the way out.
  */
-function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit, desk, links }: Props) {
+function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit, draft: serverDraft, desk, links }: Props) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
   const readOnly = !canEdit || dental.finished;
   const [tab, setTab] = useState<Tab>('today');
@@ -288,7 +290,8 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
       if (readOnly) {
         window.localStorage.removeItem(draftKey);
       } else {
-        const raw = window.localStorage.getItem(draftKey);
+        // The server's copy comes first (it follows the visit to any screen); this browser's copy covers a dropped connection.
+        const raw = serverDraft ? JSON.stringify(serverDraft) : window.localStorage.getItem(draftKey);
         if (raw) {
           const d = JSON.parse(raw) as typeof snapshot;
           setComplaintKeys(d.complaintKeys ?? []);
@@ -332,16 +335,38 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
         // Not saving the draft must never get in the way of the visit.
       }
     }, 600);
+    const serverTimer = window.setTimeout(() => {
+      const token = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '');
+      fetch(links.draft, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': token },
+        body: JSON.stringify({ draft: serialised === pristine.current ? null : JSON.parse(serialised) }),
+      }).catch(() => {
+        // The copy in this browser still holds; the next change tries the server again.
+      });
+    }, 2000);
 
-    return () => window.clearTimeout(timer);
-  }, [serialised, readOnly, draftKey]);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(serverTimer);
+    };
+  }, [serialised, readOnly, draftKey, links.draft]);
   const discardDraft = () => {
     try {
       window.localStorage.removeItem(draftKey);
     } catch {
       // Nothing to remove.
     }
-    window.location.reload();
+    const token = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '');
+    fetch(links.draft, {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': token },
+      body: JSON.stringify({ draft: null }),
+    })
+      .catch(() => undefined)
+      .finally(() => window.location.reload());
   };
 
   const ageSex = [patient.age !== null ? `${patient.age} y` : null, patient.gender ? patient.gender[0].toUpperCase() + patient.gender.slice(1) : null].filter(Boolean).join(' · ');

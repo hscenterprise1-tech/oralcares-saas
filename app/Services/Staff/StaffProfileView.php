@@ -16,6 +16,8 @@ use App\Models\SecurityAuditLog;
 use App\Models\StaffDocumentType;
 use App\Models\User;
 use App\Services\ClinicContext;
+use App\Services\Patient\ClinicSpecialties;
+use App\Services\Physio\PhysioCareSummary;
 use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\ClinicClock;
 use App\Support\Specialty\PracticeAreas;
@@ -43,7 +45,11 @@ class StaffProfileView
      */
     public function staffTypeOptions(): array
     {
+        $clinic = app(ClinicContext::class)->clinic();
+        $hidePhysio = $clinic !== null && app(ClinicSpecialties::class)->active($clinic, PhysioCareSummary::SPECIALTY) === null;
+
         return collect(StaffDirectory::staffTypes())
+            ->reject(fn (array $meta, string $key) => $hidePhysio && in_array($key, StaffDirectory::PHYSIO_ONLY_TYPES, true))
             ->map(fn (array $meta, string $key) => ['value' => $key, 'label' => $meta['label'], 'clinical' => (bool) $meta['clinical']])
             ->values()->all();
     }

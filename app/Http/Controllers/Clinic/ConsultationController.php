@@ -260,10 +260,13 @@ class ConsultationController extends Controller
             // The treatments running for the patient (packages, stages, discharge), as in the full record; partial reloads ask for `care` alone.
             'care' => fn () => $care->build($encounter, $patient, $user, $canEdit && ! $encounter->isFinalized()),
             'can_edit' => $canEdit,
+            // What was typed here and not yet signed, kept on the server; only for someone who can still work the visit.
+            'draft' => $canEdit && ! $encounter->isFinalized() ? $encounter->workspace_draft : null,
             // The desk working for a dentist without a login: shown so, and the work is in the dentist's name.
             'desk' => $desk ? ['dentist' => $me->name] : null,
             'links' => [
                 'finish' => route($desk ? 'clinic.desk-dental.finish' : 'clinic.consultations.dental.finish', $encounter),
+                'draft' => route($desk ? 'clinic.desk-dental.draft' : 'clinic.consultations.dental.draft', $encounter),
                 // The full record is the clinical team's; the desk has Patient 360 instead.
                 'record' => $desk ? null : route('clinic.consultations.show', $encounter).'?record=1',
                 'patient' => route('clinic.patients.show', $patient->id),
@@ -277,6 +280,22 @@ class ConsultationController extends Controller
     }
 
     /** Finish a dental visit in one step: findings, plan, work done, signature, next visits. */
+    /**
+     * Keep what the dentist has typed or ticked on the server, so another screen or a lost browser does not lose it.
+     * Saved quietly: it is a draft, not the record. The visit signed clears it.
+     */
+    public function saveDentalDraft(Request $request, ClinicalEncounter $encounter): JsonResponse
+    {
+        $this->dentalGate($encounter);
+        $data = $request->validate(['draft' => ['nullable', 'array']]);
+        $draft = $data['draft'] ?? null;
+        abort_if($draft !== null && strlen((string) json_encode($draft)) > 100_000, 422, 'This draft is too large to keep.');
+
+        $encounter->forceFill(['workspace_draft' => $draft])->saveQuietly();
+
+        return response()->json(['saved' => true]);
+    }
+
     public function finishDental(Request $request, ClinicalEncounter $encounter, DentalConsultation $consultation): RedirectResponse
     {
         $me = $this->dentalGate($encounter);
@@ -324,6 +343,8 @@ class ConsultationController extends Controller
         } catch (DomainException|InvalidArgumentException $e) {
             return back()->withErrors(['dental' => $e->getMessage()]);
         }
+
+        $encounter->forceFill(['workspace_draft' => null])->saveQuietly();
 
         $message = 'Visit saved'.($result['done'] > 0 ? ' · '.$result['done'].' '.($result['done'] === 1 ? 'treatment' : 'treatments').' done' : '')
             .($result['planned'] > 0 ? ' · '.$result['planned'].' planned' : '')

@@ -7,6 +7,8 @@ use App\ClinicRole;
 use App\Models\Clinic;
 use App\Models\ClinicRolePermissionOverride;
 use App\Models\User;
+use App\Services\Patient\ClinicSpecialties;
+use App\Services\Physio\PhysioCareSummary;
 use App\Services\Security\SecurityAudit;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +32,24 @@ class ClinicRolePermissions
 {
     /** Never given to a role: only the owner holds them. */
     public const LOCKED = ['roles.manage', 'specialty.configure'];
+
+    /** Permissions that only mean something to a clinic that practises physiotherapy. */
+    public const PHYSIO_ONLY = ['physio.session.confirm', 'package.sell'];
+
+    /**
+     * The permissions a clinic's owner is not shown because the clinic does not
+     * practise the care they belong to.
+     *
+     * @return list<string>
+     */
+    public static function hiddenFor(?Clinic $clinic): array
+    {
+        if ($clinic === null || app(ClinicSpecialties::class)->active($clinic, PhysioCareSummary::SPECIALTY) !== null) {
+            return [];
+        }
+
+        return self::PHYSIO_ONLY;
+    }
 
     /** Shown with a warning: they touch money, other people's records or the clinic's setup. */
     public const SENSITIVE = [
@@ -206,6 +226,7 @@ class ClinicRolePermissions
     {
         $roles = collect(ClinicRole::cases());
         $overrides = $this->overrides($clinic->id);
+        $hidden = self::hiddenFor($clinic);
 
         return [
             'roles' => $roles->map(fn (ClinicRole $role) => [
@@ -216,7 +237,7 @@ class ClinicRolePermissions
             'areas' => collect(self::AREAS)->map(fn (array $area, string $key) => [
                 'key' => $key,
                 'label' => $area['label'],
-                'items' => collect($area['items'])->map(fn (array $text, string $permission) => [
+                'items' => collect($area['items'])->reject(fn ($text, string $permission) => in_array($permission, $hidden, true))->map(fn (array $text, string $permission) => [
                     'permission' => $permission,
                     'label' => $text[0],
                     'description' => $text[1],

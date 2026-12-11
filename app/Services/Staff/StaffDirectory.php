@@ -80,6 +80,8 @@ class StaffDirectory
      *
      * @return array<string, array{label: string, clinical: bool}>
      */
+    public const PHYSIO_ONLY_TYPES = ['physiotherapist', 'therapist'];
+
     public static function staffTypes(): array
     {
         return config('clinic_staff.staff_types', []);

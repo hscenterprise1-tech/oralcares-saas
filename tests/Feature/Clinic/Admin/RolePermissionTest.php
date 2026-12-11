@@ -102,3 +102,15 @@ test('one clinic\'s choices never reach another clinic', function () {
     expect($permissions->decide($this->f->clinic, ['Receptionist'], 'refund.process'))->toBeTrue()
         ->and($permissions->decide($other, ['Receptionist'], 'refund.process'))->toBeNull();
 });
+
+test('a dental clinic is not shown the physiotherapy permissions, a physiotherapy clinic is', function () {
+    $this->f->clinic->update(['specialties' => ['dental']]);
+    $hidden = fn () => collect(($this->asOwner)()->get('/clinic/admin/roles')->viewData('page')['props']['areas'])->flatMap(fn ($area) => collect($area['items'])->pluck('permission'))->all();
+
+    expect($hidden())->not->toContain('physio.session.confirm')->not->toContain('package.sell')->toContain('billing.create');
+
+    ClinicRolePermissions::flush();
+    $this->f->clinic->update(['specialties' => ['dental', 'physiotherapy']]);
+
+    expect($hidden())->toContain('physio.session.confirm')->toContain('package.sell');
+});

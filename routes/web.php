@@ -1762,6 +1762,7 @@ $clinicRoutes = function () {
             ->middleware(['clinic_entitled:patients', 'clinic_workspace:front_desk', 'clinic_permission:dental.desk.run'])->group(function () {
                 Route::get('/', [ConsultationController::class, 'deskDental'])->name('show');
                 Route::post('/finish', [ConsultationController::class, 'finishDental'])->middleware('throttle:30,1')->name('finish');
+                Route::put('/draft', [ConsultationController::class, 'saveDentalDraft'])->middleware('throttle:120,1')->name('draft');
                 Route::get('/summary', [ConsultationController::class, 'dentalSummary'])->name('summary');
             });
 
@@ -1787,6 +1788,7 @@ $clinicRoutes = function () {
                 Route::post('/{encounter}/finalize', [ConsultationController::class, 'finalize'])->name('finalize');
                 // A physiotherapy visit finished in one step: sessions, payment, signature, next visit.
                 Route::post('/{encounter}/dental/finish', [ConsultationController::class, 'finishDental'])->middleware('throttle:30,1')->name('dental.finish');
+                Route::put('/{encounter}/dental/draft', [ConsultationController::class, 'saveDentalDraft'])->middleware('throttle:120,1')->name('dental.draft');
                 Route::post('/{encounter}/physio/finish', [ConsultationController::class, 'finishPhysio'])->middleware('throttle:30,1')->name('physio.finish');
                 Route::post('/{encounter}/physio/problems', [ConsultationController::class, 'suggestPhysio'])->middleware('throttle:60,1')->name('physio.problems');
                 Route::post('/{encounter}/physio/plan', [ConsultationController::class, 'physioPlan'])->middleware('throttle:60,1')->name('physio.plan');

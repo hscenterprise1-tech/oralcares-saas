@@ -99,7 +99,7 @@ class CustomAccessController extends Controller
             'areas' => collect(ClinicRolePermissions::AREAS)->map(fn (array $area, string $key) => [
                 'key' => $key,
                 'label' => $area['label'],
-                'items' => collect($area['items'])->reject(fn ($text, string $permission) => in_array($permission, ClinicRolePermissions::LOCKED, true))
+                'items' => collect($area['items'])->reject(fn ($text, string $permission) => in_array($permission, [...ClinicRolePermissions::LOCKED, ...ClinicRolePermissions::hiddenFor($clinic)], true))
                     ->map(fn (array $text, string $permission) => ['permission' => $permission, 'label' => $text[0], 'description' => $text[1]])->values()->all(),
             ])->values()->all(),
             'links' => ['base' => route('admin.access.index'), 'roles' => route('admin.roles.index')],

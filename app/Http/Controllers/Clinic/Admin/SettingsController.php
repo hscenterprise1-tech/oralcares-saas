@@ -200,11 +200,13 @@ class SettingsController extends Controller
                 ['key' => 'phone', 'label' => 'Mobile', 'reason' => 'The mobile number finds an existing patient before a second record is made.'],
             ],
             'roles' => ClinicRole::values(),
-            'templates' => collect(PatientFieldConfigService::TEMPLATES)->map(fn (array $template, string $key) => ['key' => $key, 'label' => $template['label'], 'description' => $template['description']])->values()->all(),
+            'templates' => collect(PatientFieldConfigService::TEMPLATES)
+                ->reject(fn (array $template, string $key) => in_array($key, ['physio', 'combined'], true) && ! in_array(PhysioCareSummary::SPECIALTY, app(ClinicSpecialties::class)->activeKeys($clinic), true))
+                ->map(fn (array $template, string $key) => ['key' => $key, 'label' => $template['label'], 'description' => $template['description']])->values()->all(),
             'limits' => ['label' => PatientFieldConfigService::LABEL_MAX, 'help' => PatientFieldConfigService::HELP_MAX],
             'quick_care' => $this->patientFlowConfigService->quickCare($clinic),
             'visit_reason' => $this->patientFlowConfigService->checkIn($clinic)['visit_reason'],
-            'lists' => collect($lists)->mapWithKeys(fn (string $kind) => [$kind => $catalogue->effective($clinic->id, $kind, null, includeDisabled: true)])->all(),
+            'lists' => collect($lists)->mapWithKeys(fn (string $kind) => [$kind => $catalogue->effective($clinic->id, $kind, app(ClinicSpecialties::class)->activeKeys($clinic) ?: null, includeDisabled: true)])->all(),
             'links' => [
                 'fields' => route('admin.settings.patient-fields'),
                 'template' => route('admin.settings.patient-fields.template'),

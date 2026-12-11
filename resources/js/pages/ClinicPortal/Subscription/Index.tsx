@@ -57,7 +57,7 @@ function Page({ plan, usage, bills, includes, links }: Props) {
                 {state && <span className={cn('rounded-full px-2.5 py-0.5 text-[12px] font-semibold', state.tone)}>{state.text}</span>}
               </p>
               <p className="mt-1 text-[13px] text-cx-text-2">
-                {[plan.monthly ? `${formatMoney(plan.monthly)} a month` : null, plan.started_on ? `Since ${day(plan.started_on)}` : null].filter(Boolean).join(' · ')}
+                {[plan.monthly ? `${formatMoney(plan.monthly)} a month with GST` : null, plan.started_on ? `Since ${day(plan.started_on)}` : null].filter(Boolean).join(' · ')}
               </p>
             </div>
             <div className="flex items-center gap-3 rounded-2xl bg-[#E6F6F5] px-4 py-3">

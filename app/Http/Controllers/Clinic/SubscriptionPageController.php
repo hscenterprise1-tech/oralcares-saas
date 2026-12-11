@@ -52,7 +52,8 @@ class SubscriptionPageController extends Controller
                 'started_on' => $day($subscription->starts_at),
                 'ends_on' => $day($ends),
                 'days_left' => $window['days_remaining'] ?? null,
-                'monthly' => $subscription->mrr !== null && (float) $subscription->mrr > 0 ? (float) $subscription->mrr : null,
+                // MRR is kept before GST; the owner pays, and knows the plan by, the price with GST (18%).
+                'monthly' => $subscription->mrr !== null && (float) $subscription->mrr > 0 ? round((float) $subscription->mrr * 1.18) : null,
             ],
             'usage' => array_values(array_filter([
                 ['label' => 'Doctor logins', 'used' => $doctors, 'allowed' => $subscription ? $this->limits->getAllowedDoctors($subscription) : null],
