@@ -145,6 +145,11 @@ return [
             'variables' => ['clinic', 'patient', 'amount', 'number'],
             'body' => '{{1}}: Hello {{2}}, {{3}} on bill {{4}} is overdue. Please contact us to settle it.',
         ],
+        'payment_request' => [
+            'group' => 'billing', 'label' => 'Payment request', 'event' => 'payment.requested',
+            'variables' => ['clinic', 'patient', 'amount', 'link'],
+            'body' => '{{1}}: Hello {{2}}, {{3}} is due on your bill. Pay by UPI with this link: {{4}} Thank you.',
+        ],
         'payment_received' => [
             'group' => 'billing', 'label' => 'Payment received', 'event' => 'payment.completed',
             'variables' => ['clinic', 'patient', 'amount', 'balance'],

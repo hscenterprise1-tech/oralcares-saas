@@ -603,6 +603,8 @@ class Patient360Sections
             'instalments' => app(BillInstalments::class)->forBill($bill),
             'actions' => [
                 'pay_url' => $collect && $live && (float) $bill->outstanding_balance > 0 ? route('clinic.billing.payments.store', $bill) : null,
+                // Asks the patient to pay what is due by UPI, on WhatsApp (`ManualShare` kind payment_request).
+                'ask_to_pay_url' => $live && (float) $bill->outstanding_balance > 0 && $user->hasClinicPermission(ClinicPermission::BillingView) && filled(data_get($this->clinicContext->clinic()?->billing_config, 'upi_id')) ? route('clinic.patients.messages.share', $bill->patient_id) : null,
                 'instalments_url' => $collect && $live && (float) $bill->outstanding_balance > 0 ? route('clinic.billing.instalments.store', $bill) : null,
                 'refund_url' => $refund && $live && (float) $bill->paid_amount - (float) $bill->refunded_amount > 0 ? route('clinic.billing.refunds.store', $bill) : null,
                 // A concession or write-off on what is still due (`PaymentService::recordAdjustment`).

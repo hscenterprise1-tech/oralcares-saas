@@ -153,6 +153,11 @@ return [
             'subject' => 'Payment due at {{clinic}}',
             'content' => 'Hello {{patient}}, {{amount}} is due on bill {{number}} at {{clinic}}.',
         ],
+        'payment_request' => [
+            'name' => 'Payment request',
+            'subject' => 'Pay your bill at {{clinic}}',
+            'content' => 'Hello {{patient}}, {{amount}} is due on your bill at {{clinic}}. Pay by UPI with this link: {{link}}',
+        ],
         'payment_overdue' => [
             'name' => 'Payment overdue',
             'subject' => 'Payment overdue at {{clinic}}',

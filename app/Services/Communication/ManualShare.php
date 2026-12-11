@@ -2,6 +2,7 @@
 
 namespace App\Services\Communication;
 
+use App\BillingStatus;
 use App\ClinicPermission;
 use App\Models\Appointment;
 use App\Models\Clinic;
@@ -12,6 +13,7 @@ use App\Models\PatientBillingPayment;
 use App\Models\PatientFollowUp;
 use App\Models\Prescription;
 use App\Models\User;
+use App\Services\Billing\PaymentRequestLink;
 use App\Services\Patient\Patient360\Patient360Access;
 use App\Services\Patient\Patient360\Patient360Summary;
 use App\Services\WhatsApp\ClinicWhatsApp;
@@ -44,6 +46,7 @@ class ManualShare
     public const KINDS = [
         'prescription' => ['code' => 'prescription_ready', 'label' => 'Prescription ready'],
         'bill' => ['code' => 'bill_invoice', 'label' => 'Bill'],
+        'payment_request' => ['code' => 'payment_request', 'label' => 'Payment request'],
         'receipt' => ['code' => 'payment_receipt', 'label' => 'Payment receipt'],
         'report' => ['code' => 'report_ready', 'label' => 'Report ready'],
         'appointment' => ['code' => 'appointment_confirmed', 'label' => 'Appointment details'],
@@ -129,6 +132,11 @@ class ManualShare
         if ($this->access->canViewBilling($user) && $user->hasClinicPermission(ClinicPermission::BillingView)) {
             foreach ($this->summary->bills($patient)->where('status', '!=', 'cancelled')->latest('id')->limit(3)->get() as $bill) {
                 $rows[] = ['bill', $bill->id, "Bill {$bill->billing_number}", [...$base, 'number' => (string) $bill->billing_number, 'amount' => PatientMessaging::money((float) $bill->final_amount)], $bill->branch_id];
+            }
+            if (data_get(Clinic::query()->find($patient->clinic_id)?->billing_config, 'upi_id')) {
+                foreach ($this->summary->bills($patient)->whereIn('status', [BillingStatus::Pending, BillingStatus::PartiallyPaid])->where('outstanding_balance', '>', 0)->latest('id')->limit(3)->get() as $bill) {
+                    $rows[] = ['payment_request', $bill->id, "{$bill->billing_number}: ".PatientMessaging::money((float) $bill->outstanding_balance).' due', [...$base, 'amount' => PatientMessaging::money((float) $bill->outstanding_balance), 'link' => PaymentRequestLink::for($bill)], $bill->branch_id];
+                }
             }
             $billIds = $this->summary->bills($patient)->select('id');
             foreach (PatientBillingPayment::query()->whereIn('patient_billing_id', $billIds)->latest('id')->limit(3)->get() as $payment) {

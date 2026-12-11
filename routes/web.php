@@ -177,6 +177,7 @@ use App\Http\Controllers\NotificationViewController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Public\LeadIntakeController;
 use App\Http\Controllers\Public\OnlineBookingController;
+use App\Http\Controllers\Public\PaymentRequestController;
 use App\Http\Controllers\Public\QueueScreenController;
 use App\Http\Controllers\QuotationShareController;
 use App\Http\Controllers\Webhooks\ClinicWhatsAppWebhookController;
@@ -245,6 +246,9 @@ Route::post('webhooks/clinic-whatsapp', [ClinicWhatsAppWebhookController::class,
  * online booking on. Each has its own rate limit, so looking through days
  * does not use up the few bookings a visitor may send.
  */
+/* Where a patient pays one bill by UPI, from the link the clinic sent: signed, expiring, no login. */
+Route::get('pay/{bill}', [PaymentRequestController::class, 'show'])->whereNumber('bill')->middleware(['signed', 'throttle:60,1,pay-page'])->name('public.pay');
+Route::post('pay/{bill}/paid', [PaymentRequestController::class, 'paid'])->whereNumber('bill')->middleware(['signed', 'throttle:6,1,pay-claim'])->name('public.pay.paid');
 Route::get('book/{slug}', [OnlineBookingController::class, 'show'])->middleware('throttle:60,1,booking-page')->name('public.booking');
 Route::post('book/{slug}', [OnlineBookingController::class, 'store'])->middleware('throttle:6,1,booking-send')->name('public.booking.store');
 

@@ -33,6 +33,7 @@ return [
     'physio_package_expiry' => ['subject' => '{{clinic}} में आपका पैकेज', 'content' => 'नमस्ते {{patient}}, {{clinic}} में आपका पैकेज {{date}} तक चलेगा। बचे हुए सेशन उससे पहले ले लें।'],
     'bill_invoice' => ['subject' => '{{clinic}} से आपका बिल', 'content' => 'नमस्ते {{patient}}, {{clinic}} से {{amount}} का आपका बिल {{number}} तैयार है।'],
     'payment_due' => ['subject' => '{{clinic}} में भुगतान बाकी', 'content' => 'नमस्ते {{patient}}, {{clinic}} में बिल {{number}} के {{amount}} देने बाकी हैं।'],
+    'payment_request' => ['subject' => '{{clinic}} में बिल का भुगतान', 'content' => 'नमस्ते {{patient}}, {{clinic}} में आपके बिल के {{amount}} देने बाकी हैं। UPI से इस लिंक पर भुगतान करें: {{link}}'],
     'payment_overdue' => ['subject' => '{{clinic}} में भुगतान काफ़ी समय से बाकी', 'content' => 'नमस्ते {{patient}}, {{clinic}} में बिल {{number}} के {{amount}} की तारीख निकल चुकी है। कृपया हमसे बात करें।'],
     'payment_received' => ['subject' => '{{clinic}} को भुगतान मिला', 'content' => 'नमस्ते {{patient}}, {{clinic}} को {{amount}} मिल गए। बाकी रकम: {{balance}}।'],
     'payment_receipt' => ['subject' => '{{clinic}} से आपकी रसीद', 'content' => 'नमस्ते {{patient}}, {{clinic}} से {{amount}} की रसीद {{number}}। धन्यवाद।'],

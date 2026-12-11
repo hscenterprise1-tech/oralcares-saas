@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { usePage } from '@inertiajs/react';
-import { Printer, RotateCcw, Scissors, Wallet } from 'lucide-react';
+import { router, usePage } from '@inertiajs/react';
+import { MessageCircle, Printer, RotateCcw, Scissors, Wallet } from 'lucide-react';
 import { ClinicHttpError, ERROR_COPY, requestJson } from '../http';
 import { useOwnerModeStepUp } from '../ownerModeStepUp';
 import { StatusBadge } from '../ui/badges';
@@ -9,6 +9,7 @@ import { Field, Input, Select, Textarea } from '../ui/controls';
 import { Modal } from '../ui/Modal';
 import { Notice } from '../ui/Notice';
 import { Skeleton } from '../ui/Spinner';
+import { toast } from '../ui/Toast';
 import { formatMoney } from '../ui/visuals';
 import { when, requestKey } from './BillingFrame';
 import { PaymentPlan, type InstalmentRow } from './PaymentPlan';
@@ -36,7 +37,7 @@ interface BillDetail {
   /** Paid in more than one way: the refund must name how the money goes back. */
   refund_method_required?: boolean;
   instalments: InstalmentRow[];
-  actions: { pay_url: string | null; instalments_url?: string | null; refund_url: string | null; adjust_url: string | null; print_url: string; owner_mode_needed?: boolean };
+  actions: { pay_url: string | null; ask_to_pay_url?: string | null; instalments_url?: string | null; refund_url: string | null; adjust_url: string | null; print_url: string; owner_mode_needed?: boolean };
 }
 
 type Action = 'pay' | 'refund' | 'adjust' | null;
@@ -54,6 +55,18 @@ export function BillDetailDialog({ billId, url, onClose }: { billId: number; url
   const [failure, setFailure] = useState<string | null>(null);
   const [action, setAction] = useState<Action>(null);
   const stepUp = useOwnerModeStepUp();
+  const [asking, setAsking] = useState(false);
+
+  /** Sends the patient a WhatsApp message with a link to pay what is due by UPI. The server says why when it cannot. */
+  const askToPay = (shareUrl: string, id: number) =>
+    router.post(shareUrl, { kind: 'payment_request', id }, {
+      preserveScroll: true,
+      preserveState: true,
+      onStart: () => setAsking(true),
+      onFinish: () => setAsking(false),
+      onSuccess: () => toast.success('Payment request sent', 'The patient will get a WhatsApp message with a link to pay.'),
+      onError: (problems) => toast.error('Could not send it', problems.share ?? 'Please try again.'),
+    });
 
   const load = useCallback(() => {
     setFailure(null);
@@ -128,6 +141,11 @@ export function BillDetailDialog({ billId, url, onClose }: { billId: number; url
               {bill.actions.pay_url && (
                 <Button tone="primary" size="sm" icon={Wallet} onClick={() => setAction('pay')}>
                   Collect payment
+                </Button>
+              )}
+              {bill.actions.ask_to_pay_url && (
+                <Button size="sm" icon={MessageCircle} loading={asking} onClick={() => askToPay(bill.actions.ask_to_pay_url as string, bill.id)}>
+                  Ask to pay on WhatsApp
                 </Button>
               )}
               {bill.actions.refund_url && (
