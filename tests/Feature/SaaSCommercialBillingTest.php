@@ -135,10 +135,10 @@ test('commercial invoices generation calculates correct totals with tax', functi
     $invoiceService = app(CommercialInvoiceService::class);
     $invoice = $invoiceService->generateInvoice($subscription);
 
-    // Standard subtotal = 100.00, 18% tax = 18.00, discount = 0.00, final = 118.00
-    expect($invoice->amount)->toEqual(100.00)
-        ->and($invoice->tax_amount)->toEqual(18.00)
-        ->and($invoice->final_amount)->toEqual(118.00)
+    // The plan price is GST-inclusive: ₹100 is what the clinic pays, 100 / 1.18 = 84.75 taxable + 15.25 GST.
+    expect($invoice->amount)->toEqual(84.75)
+        ->and($invoice->tax_amount)->toEqual(15.25)
+        ->and($invoice->final_amount)->toEqual(100.00)
         ->and($invoice->invoice_number)->toStartWith('INV-SaaS-')
         ->and($invoice->status)->toBe('draft');
 
@@ -245,4 +245,26 @@ test('renewal engine automatically expires out-of-date accounts and generates in
         ->and($expiredSub->fresh()->status)->toBe(SubscriptionStatus::Expired)
         // Check that a commercial invoice was generated for upcoming sub
         ->and(CommercialInvoice::where('company_subscription_id', $upcomingSub->id)->exists())->toBeTrue();
+});
+
+test('a ₹2,500 plan is invoiced at ₹2,500 with the GST inside it, and exclusive pricing adds it on top only when configured', function () {
+    Event::fake([CommercialInvoiceGenerated::class]);
+
+    $plan = CompanyPlan::create(['name' => 'Dental Standard', 'key' => 'dental-standard-bill', 'price' => 2500, 'billing_period' => 'monthly', 'version' => '1.0']);
+    $subscription = CompanySubscription::create([
+        'clinic_id' => Clinic::factory()->create()->id, 'company_plan_id' => $plan->id, 'status' => SubscriptionStatus::Active,
+        'starts_at' => now(), 'ends_at' => now()->addMonth(), 'max_users' => 5, 'max_doctors' => 2, 'max_branches' => 1, 'storage_limit_gb' => 10,
+    ]);
+    $service = app(CommercialInvoiceService::class);
+
+    $inclusive = $service->generateInvoice($subscription);
+    expect($inclusive->amount)->toEqual(2118.64)
+        ->and($inclusive->tax_amount)->toEqual(381.36)
+        ->and($inclusive->final_amount)->toEqual(2500.00);
+
+    config(['commercial.prices_include_gst' => false]);
+    $exclusive = $service->generateInvoice($subscription);
+    expect($exclusive->amount)->toEqual(2500.00)
+        ->and($exclusive->tax_amount)->toEqual(450.00)
+        ->and($exclusive->final_amount)->toEqual(2950.00);
 });

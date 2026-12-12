@@ -80,7 +80,18 @@ const amountToday = (w: Work) => {
 
   return isLastSitting(w) ? Math.round((w.price - share * (w.visits - 1)) * 100) / 100 : share;
 };
-const QUICK_NOTES = ['Canals located', 'Cleaning done', 'Dressing placed', 'Obturation done', 'Impression taken', 'Crown fitted', 'Pain settled', 'Patient comfortable'];
+/** The phrases offered for a sitting's note follow the treatment, so a crown is not offered "Canals located". */
+const COMMON_NOTES = ['Pain settled', 'Patient comfortable'];
+const quickNotesFor = (label: string): string[] => {
+  const name = label.toLowerCase();
+  if (/root canal|rct|endodont|pulpectomy/.test(name)) return ['Canals located', 'Cleaning done', 'Dressing placed', 'Obturation done', ...COMMON_NOTES];
+  if (/crown|bridge|veneer|zirconia|ceramic cap/.test(name)) return ['Tooth prepared', 'Impression taken', 'Temporary placed', 'Crown fitted', 'Cemented', ...COMMON_NOTES];
+  if (/implant/.test(name)) return ['Implant placed', 'Healing checked', 'Abutment placed', 'Crown fitted', ...COMMON_NOTES];
+  if (/denture/.test(name)) return ['Impression taken', 'Try-in done', 'Denture delivered', ...COMMON_NOTES];
+  if (/wisdom|surg|flap|gum/.test(name)) return ['Surgery done', 'Sutures placed', 'Sutures removed', ...COMMON_NOTES];
+
+  return ['Treatment done', 'Dressing placed', ...COMMON_NOTES];
+};
 
 const CARD = 'rounded-2xl border border-cx-line/80 bg-white shadow-cx-card';
 const FIELD = 'w-full rounded-xl border border-[#E2E4F6] bg-white px-3 text-[13.5px] text-[#1D2E4A] placeholder:text-[#94A3B8] focus:border-[#0B7A75] focus:outline-none disabled:bg-[#F6F8FC]';
@@ -280,7 +291,7 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
    * dropped connection does not lose it. It is removed once the visit is signed, and the doctor can discard it.
    */
   const draftKey = `dental-draft:${encounter.id}`;
-  const snapshot = { complaintKeys, complaintText, findingsText, diagnosisText, diagnosisTouched, advice, findings, rxLines, allergyChecked, work: work.map((w) => ({ key: w.key, id: w.id, procedure_id: w.procedure_id, label: w.label, tooth: w.tooth, surfaces: w.surfaces, price: w.price, visits: w.visits, step: w.step, done: w.done, note: w.note, stages: w.stages })) };
+  const snapshot = { book, booking, touched, complaintKeys, complaintText, findingsText, diagnosisText, diagnosisTouched, advice, findings, rxLines, allergyChecked, work: work.map((w) => ({ key: w.key, id: w.id, procedure_id: w.procedure_id, label: w.label, tooth: w.tooth, surfaces: w.surfaces, price: w.price, visits: w.visits, step: w.step, done: w.done, note: w.note, stages: w.stages })) };
   const pristine = useRef<string | null>(null);
   pristine.current ??= JSON.stringify(snapshot);
   const hydrated = useRef(false);
@@ -304,6 +315,12 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
           setFindings(d.findings ?? {});
           setRxLines(d.rxLines ?? []);
           setAllergyChecked(Boolean(d.allergyChecked));
+          // The next visit the doctor chose, kept only while that day is still offered.
+          if (d.touched && (d.booking?.date === '' || dental.booking.days.some((day) => day.date === d.booking?.date && day.times.length > 0))) {
+            setTouched(true);
+            setBook(Boolean(d.book));
+            setBooking(d.booking);
+          }
           setWork((current) => {
             const saved = new Map((d.work ?? []).map((w) => [w.key, w]));
             const kept = current.map((w) => (saved.has(w.key) ? { ...w, done: saved.get(w.key)!.done, note: saved.get(w.key)!.note ?? '', visits: saved.get(w.key)!.visits } : w));
@@ -693,7 +710,7 @@ function SittingBlock({ w, readOnly, onPatch, lead = false }: { w: Work; readOnl
         <div className="flex flex-col gap-1.5">
           <input value={w.note} maxLength={500} onChange={(e) => onPatch({ note: e.target.value })} placeholder={last ? 'Note on the finished treatment (optional)' : 'Note for next time (optional)'} aria-label={`Note for ${w.label}`} className={cn(FIELD, 'h-9')} />
           <div className="flex flex-wrap gap-1.5">
-            {QUICK_NOTES.map((phrase) => <button key={phrase} type="button" onClick={() => onPatch({ note: w.note ? `${w.note.replace(/[.\s]+$/, '')}. ${phrase}` : phrase })} className={cn('inline-flex h-7 items-center rounded-full border border-[#E6EDF7] bg-white px-2.5 text-[11.5px] font-semibold text-cx-text-2 hover:border-[#B9C6D8]', FOCUS)}>{phrase}</button>)}
+            {quickNotesFor(w.label).map((phrase) => <button key={phrase} type="button" onClick={() => onPatch({ note: w.note ? `${w.note.replace(/[.\s]+$/, '')}. ${phrase}` : phrase })} className={cn('inline-flex h-7 items-center rounded-full border border-[#E6EDF7] bg-white px-2.5 text-[11.5px] font-semibold text-cx-text-2 hover:border-[#B9C6D8]', FOCUS)}>{phrase}</button>)}
           </div>
         </div>
       )}

@@ -41,3 +41,27 @@ test('the plan lists lab work once, though the catalogue has it as two features'
     $this->actingAs($f->owner)->withSession($f->session)->get(route('clinic.subscription.index'))
         ->assertInertia(fn (Assert $page) => $page->where('includes', ['Billing', 'Lab work']));
 });
+
+test('the plan shows the monthly price with GST put back by the configured rate, not the stored pre-GST figure', function () {
+    $f = ReceptionFixture::make('plan-price');
+    $plan = CompanyPlan::factory()->create(['price' => 2500, 'billing_period' => 'monthly']);
+    CompanySubscription::factory()->create(['clinic_id' => $f->clinic->id, 'company_plan_id' => $plan->id, 'mrr' => 2118.64]);
+    $show = fn () => $this->actingAs($f->owner)->withSession($f->session)->get(route('clinic.subscription.index'));
+
+    $show()->assertInertia(fn (Assert $page) => $page->where('plan.monthly', 2500)->where('plan.monthly_includes_gst', true));
+
+    config(['commercial.default_gst_rate' => 12.0]);
+    $show()->assertInertia(fn (Assert $page) => $page->where('plan.monthly', 2372.88));
+
+    config(['commercial.prices_include_gst' => false]);
+    $show()->assertInertia(fn (Assert $page) => $page->where('plan.monthly', 2118.64)->where('plan.monthly_includes_gst', false));
+});
+
+test('a subscription sold at its own price shows that price with GST, not the plan list price', function () {
+    $f = ReceptionFixture::make('plan-custom-price');
+    $plan = CompanyPlan::factory()->create(['price' => 2500, 'billing_period' => 'monthly']);
+    CompanySubscription::factory()->create(['clinic_id' => $f->clinic->id, 'company_plan_id' => $plan->id, 'mrr' => 1000]);
+
+    $this->actingAs($f->owner)->withSession($f->session)->get(route('clinic.subscription.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('plan.monthly', 1180));
+});

@@ -18,7 +18,7 @@ return [
         'procedure' => ['label' => 'Procedure', 'specialty' => null,
             'text' => 'The procedure, its purpose, its usual risks and the alternatives have been explained to me, and I agree to it.'],
         'communication' => ['label' => 'Communication', 'specialty' => null,
-            'text' => 'I agree that the clinic may contact me about my appointments, bills and care by phone, SMS, e-mail or WhatsApp.'],
+            'text' => 'I agree that the clinic may contact me about my appointments, bills and care by phone, e-mail or WhatsApp.'],
         'whatsapp' => ['label' => 'WhatsApp messages', 'specialty' => null,
             'text' => 'I agree to receive appointment, billing and care reminders from the clinic on WhatsApp. I can stop them at any time.'],
         'data_processing' => ['label' => 'Use of my health records', 'specialty' => null,

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CommercialInvoice;
 use App\Models\CommercialPayment;
 use App\Services\ClinicContext;
+use App\Services\CRM\GstCalculationService;
 use App\Services\Provisioning\EntitlementResolver;
 use App\Services\ResourceLimitService;
 use App\Support\ClinicClock;
@@ -52,8 +53,10 @@ class SubscriptionPageController extends Controller
                 'started_on' => $day($subscription->starts_at),
                 'ends_on' => $day($ends),
                 'days_left' => $window['days_remaining'] ?? null,
-                // MRR is kept before GST; the owner pays, and knows the plan by, the price with GST (18%).
-                'monthly' => $subscription->mrr !== null && (float) $subscription->mrr > 0 ? round((float) $subscription->mrr * 1.18) : null,
+                // MRR is what this subscription was sold for, before GST, per month. The owner knows the price with GST,
+                // put back by the same configured rate (and the same switch) that took it out.
+                'monthly' => $subscription->mrr !== null && (float) $subscription->mrr > 0 ? app(GstCalculationService::class)->listPriceOfNet((float) $subscription->mrr) : null,
+                'monthly_includes_gst' => (bool) config('commercial.prices_include_gst'),
             ],
             'usage' => array_values(array_filter([
                 ['label' => 'Doctor logins', 'used' => $doctors, 'allowed' => $subscription ? $this->limits->getAllowedDoctors($subscription) : null],

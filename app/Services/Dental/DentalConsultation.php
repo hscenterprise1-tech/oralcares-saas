@@ -219,9 +219,11 @@ class DentalConsultation
             if ($notes !== []) {
                 $this->workspace->autosave($fresh, $notes, (int) $fresh->lock_version);
             }
-            $diagnosis = trim((string) ($consultation['diagnosis'] ?? ''));
-            if ($diagnosis !== '' && ! $fresh->diagnoses()->withoutGlobalScopes()->where('description', $diagnosis)->exists()) {
-                $this->workspace->addDiagnosis($fresh, ['description' => $diagnosis, 'status' => 'confirmed']);
+            // "Dental caries, Dental abscess" is two diagnoses, the first the primary one, so each can be reported and coded on its own.
+            foreach (array_unique(array_filter(array_map('trim', preg_split('/[,;\n]+/', (string) ($consultation['diagnosis'] ?? '')) ?: []))) as $diagnosis) {
+                if (! $fresh->diagnoses()->withoutGlobalScopes()->where('description', $diagnosis)->exists()) {
+                    $this->workspace->addDiagnosis($fresh, ['description' => $diagnosis, 'status' => 'confirmed']);
+                }
             }
 
             foreach ($findings as $finding) {

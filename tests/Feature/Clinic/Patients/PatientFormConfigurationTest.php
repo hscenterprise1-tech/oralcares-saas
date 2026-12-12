@@ -47,8 +47,12 @@ test('the owner opens Patient form settings with every setting it saves, and no 
             ->where('quick_care', ['allergy_status' => 'optional', 'alerts' => true, 'alert_roles' => null, 'conditions_from_catalogue' => false])
             ->has('lists.visit_reason')->has('lists.surgery')->has('lists.family_history')->has('lists.medication')
             ->where('system_fields.0.key', 'first_name')->where('system_fields.1.key', 'phone')
-            ->has('templates', 3)
+            ->where('templates', fn ($t) => collect($t)->pluck('key')->all() === ['dental'])
             ->where('links.template', route('admin.settings.patient-fields.template')));
+
+    $this->f->clinic->update(['specialties' => ['dental', 'physiotherapy']]);
+    ($this->asOwner)()->get('/clinic/admin/settings/patient-form')
+        ->assertInertia(fn ($page) => $page->where('templates', fn ($t) => collect($t)->pluck('key')->all() === ['dental', 'physio', 'combined']));
 
     [$receptionist, $session] = $this->f->memberWithRole(ClinicRole::Receptionist);
     $this->actingAs($receptionist)->withSession($session)->get('/clinic/admin/settings/patient-form')->assertForbidden();

@@ -448,7 +448,8 @@ class Patient360DentalWorkspace
             'dmft' => $chart->isEmpty() ? null : ['decayed' => $decayed, 'missing' => $missing, 'filled' => $filled, 'total' => $decayed + $missing + $filled],
             'open_plans' => $open->count(),
             'items_to_do' => $toDo->count(),
-            'estimate_to_do' => round((float) $toDo->sum(fn (TreatmentRecord $item) => (float) $item->price), 2),
+            // What is still to be billed: a treatment in sittings has already billed the sittings done, so only the rest counts.
+            'estimate_to_do' => round((float) $toDo->sum(fn (TreatmentRecord $item) => max(0.0, (float) $item->price - (float) $item->sittings()->sum('charged'))), 2),
             'periodontal' => $latest ? ['bop_percent' => $latest->bop_percent, 'sites_4mm_plus' => $latest->sites_4mm_plus, 'stage' => $latest->stage, 'grade' => $latest->grade, 'date' => $latest->created_at?->toIso8601String()] : null,
         ];
     }

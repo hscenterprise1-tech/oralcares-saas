@@ -358,7 +358,8 @@ class PatientController extends Controller
             'conditionCatalogue' => $clinic ? array_map($catalogueItem, $this->catalogue->effective($clinic->id, DefaultClinicalCatalogue::KIND_CONDITION)) : [],
             'fieldConfig' => array_map(fn (array $field) => $field['state'], $this->fieldConfigService->effective($clinic, request()->user())),
             'specialties' => $clinic ? $this->specialtyOptions($clinic) : [],
-            'channels' => PatientProfile::CHANNELS,
+            // SMS is not part of the pilot (no provider is connected), so it is not offered; an old patient already on it still reads fine.
+            'channels' => array_values(array_diff(PatientProfile::CHANNELS, ['sms'])),
             'consentMethods' => ConsentRecord::METHODS,
         ];
     }

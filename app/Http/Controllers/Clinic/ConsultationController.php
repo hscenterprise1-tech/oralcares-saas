@@ -291,9 +291,12 @@ class ConsultationController extends Controller
         $draft = $data['draft'] ?? null;
         abort_if($draft !== null && strlen((string) json_encode($draft)) > 100_000, 422, 'This draft is too large to keep.');
 
-        $encounter->forceFill(['workspace_draft' => $draft])->saveQuietly();
+        // Written only while the visit is still open, in one statement, so a draft still on its way when the visit is
+        // signed can never put the cleared draft back.
+        $saved = ClinicalEncounter::query()->withoutGlobalScopes()->whereKey($encounter->id)->whereNull('finalized_at')
+            ->update(['workspace_draft' => $draft === null ? null : json_encode($draft)]);
 
-        return response()->json(['saved' => true]);
+        return response()->json(['saved' => $saved === 1]);
     }
 
     public function finishDental(Request $request, ClinicalEncounter $encounter, DentalConsultation $consultation): RedirectResponse
@@ -344,7 +347,7 @@ class ConsultationController extends Controller
             return back()->withErrors(['dental' => $e->getMessage()]);
         }
 
-        $encounter->forceFill(['workspace_draft' => null])->saveQuietly();
+        ClinicalEncounter::query()->withoutGlobalScopes()->whereKey($encounter->id)->update(['workspace_draft' => null]);
 
         $message = 'Visit saved'.($result['done'] > 0 ? ' · '.$result['done'].' '.($result['done'] === 1 ? 'treatment' : 'treatments').' done' : '')
             .($result['planned'] > 0 ? ' · '.$result['planned'].' planned' : '')

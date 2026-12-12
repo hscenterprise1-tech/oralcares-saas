@@ -2,6 +2,7 @@
 
 use App\ClinicRole;
 use App\Models\Appointment;
+use App\Models\ClinicalEncounter;
 use App\Models\ClinicalProcedure;
 use App\Models\ClinicalProcedurePrice;
 use App\Models\PatientClinicalEntry;
@@ -12,6 +13,7 @@ use App\Models\PatientTreatment;
 use App\Models\Prescription;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentRecord;
+use App\Models\TreatmentRecordSitting;
 use App\Services\Clinical\EncounterWorkspace;
 use App\Services\Clinical\PrescriptionAllergyCheck;
 use App\Services\Patient\PatientAutomation;
@@ -350,4 +352,63 @@ test('a draft from someone who cannot write dental notes is refused', function (
         ->putJson("/clinic/consultations/{$this->encounter->id}/dental/draft", ['draft' => ['advice' => 'x']])
         ->assertForbidden();
     expect($this->encounter->fresh()->workspace_draft)->toBeNull();
+});
+
+test('a draft saves while the visit is open, but no draft request can bring data back once it is signed', function () {
+    $url = "/clinic/consultations/{$this->encounter->id}/dental/draft";
+    $draft = ['complaintText' => 'Pain, lower left', 'advice' => 'Soft food'];
+
+    ($this->asDoctor)()->putJson($url, ['draft' => $draft])->assertOk()->assertJson(['saved' => true]);
+    expect($this->encounter->fresh()->workspace_draft)->toBe($draft);
+
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/finish", [
+        'consultation' => ['complaint' => 'Pain, lower left', 'diagnosis' => 'Pulpitis', 'advice' => 'Soft food'],
+        'findings' => [['tooth' => 36, 'condition' => 'caries', 'surfaces' => ['O']]],
+    ])->assertSessionHasNoErrors();
+
+    $signed = $this->encounter->fresh();
+    expect($signed->isFinalized())->toBeTrue()->and($signed->workspace_draft)->toBeNull();
+
+    // A late request, refused at the door...
+    ($this->asDoctor)()->putJson($url, ['draft' => ['advice' => 'LATE']])->assertForbidden();
+    // ...and one that was let in while the visit was still open and writes after it was signed: the write refuses it.
+    $armed = true;
+    ClinicalEncounter::retrieved(function (ClinicalEncounter $loaded) use (&$armed) {
+        if ($armed && $loaded->id === $this->encounter->id) {
+            $armed = false;
+            $loaded->setRawAttributes([...$loaded->getAttributes(), 'finalized_at' => null, 'status' => 'in_progress', 'workspace_draft' => null], true);
+        }
+    });
+    ($this->asDoctor)()->putJson($url, ['draft' => ['advice' => 'LATE']])->assertOk()->assertJson(['saved' => false]);
+    expect($armed)->toBeFalse();
+
+    $after = $this->encounter->fresh();
+    expect($after->workspace_draft)->toBeNull()
+        ->and($after->isFinalized())->toBeTrue()
+        ->and($after->chief_complaint)->toBe('Pain, lower left')
+        ->and(PatientDentalChart::withoutGlobalScopes()->where('patient_id', $this->patient->id)->pluck('tooth_number')->all())->toContain(36);
+});
+
+test('a diagnosis list typed with commas is saved as one diagnosis each, the first as the primary', function () {
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/finish", [
+        'consultation' => ['complaint' => 'Pain', 'diagnosis' => 'Dental caries, Dental abscess,  Dental caries'],
+    ])->assertSessionHasNoErrors();
+
+    $rows = $this->encounter->diagnoses()->withoutGlobalScopes()->orderBy('id')->get();
+
+    expect($rows->pluck('description')->all())->toBe(['Dental caries', 'Dental abscess'])
+        ->and($rows->pluck('is_primary')->map(fn ($primary) => (bool) $primary)->all())->toBe([true, false]);
+});
+
+test('Still to do counts only what is left to bill of a treatment already billed in sittings', function () {
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/plans", [
+        'title' => 'Crown', 'items' => [['clinical_procedure_id' => $this->filling->id, 'tooth_number' => 36, 'surfaces' => ['O']]],
+    ])->assertSessionHasNoErrors();
+    $item = TreatmentRecord::withoutGlobalScopes()->where('patient_id', $this->patient->id)->sole();
+    $item->update(['price' => 9000, 'sittings_total' => 2]);
+    TreatmentRecordSitting::query()->create(['clinic_id' => $item->clinic_id, 'treatment_record_id' => $item->id, 'encounter_id' => $this->encounter->id, 'number' => 1, 'stage' => 'Preparation', 'charged' => 4500, 'done_at' => now()]);
+
+    $response = ($this->asDoctor)()->getJson("/clinic/patients/{$this->patient->id}/360/dental")->assertOk();
+
+    expect((float) $response->json('summary.estimate_to_do'))->toBe(4500.0)->and($response->json('summary.items_to_do'))->toBe(1);
 });

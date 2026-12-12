@@ -374,3 +374,30 @@ test('the patients report counts only the chosen branch\'s money for a patient s
         ->and($summary['Collected'])->toEqual(500)
         ->and($summary['Still owed'])->toEqual(500);
 });
+
+test('the branch comparison puts every branch\'s billed, paid and share side by side, and is not offered to a member limited to one branch', function () {
+    $other = Branch::factory()->create(['clinic_id' => $this->f->clinic->id, 'name' => 'Second Branch', 'status' => BranchStatus::Active]);
+    $patient = $this->f->patient('Compare', 'Wise');
+    $billing = app(BillingService::class);
+    $billing->createBill($this->f->clinic, $patient, $this->f->branch, [['description' => 'Filling', 'quantity' => 1, 'unit_price' => 1000]]);
+    $bill = $billing->createBill($this->f->clinic, $patient, $other, [['description' => 'Crown', 'quantity' => 1, 'unit_price' => 3000]]);
+    app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Cash, 1000);
+
+    $result = ($this->report)('finance_by_branch');
+    $rows = collect($result['rows'])->keyBy('branch');
+
+    expect($rows[$other->name])->toMatchArray(['bills' => 1, 'billed' => 3000.0, 'paid' => 1000.0, 'balance' => 2000.0, 'share' => 75.0])
+        ->and($rows[$this->f->branch->name])->toMatchArray(['billed' => 1000.0, 'paid' => 0.0, 'share' => 25.0])
+        ->and(collect($result['rows'])->pluck('branch')->first())->toBe($other->name);
+
+    [$member, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    $membership = ClinicMembership::query()->where('user_id', $member->id)->firstOrFail();
+    $membership->forceFill(['has_all_branches_access' => false])->save();
+    $membership->syncAssignedBranches(collect([$this->f->branch]));
+
+    $keys = [];
+    $this->actingAs($member)->withSession($session)->get('/clinic/reports')->assertOk()->assertInertia(function (Assert $page) use (&$keys) {
+        $keys = collect($page->toArray()['props']['reports'])->pluck('key')->all();
+    });
+    expect($keys)->not->toContain('finance_by_branch');
+});

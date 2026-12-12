@@ -60,6 +60,7 @@ class ClinicReports
             'finance_revenue' => ['group' => 'Money', 'label' => 'Collection by day and method', 'description' => 'Billed, discounts, collected by method, refunds, by day.', 'permission' => 'billing.view', 'filters' => $common],
             'finance_outstanding' => ['group' => 'Money', 'label' => 'Outstanding', 'description' => 'Every open balance, oldest first, with how long it is overdue.', 'permission' => 'billing.view', 'filters' => ['branch']],
             'finance_by_doctor' => ['group' => 'Money', 'label' => 'Revenue by doctor', 'description' => 'For each doctor: lines billed, patients, billed, discounts, paid and balance.', 'permission' => 'billing.view', 'filters' => $common],
+            'finance_by_branch' => ['group' => 'Money', 'label' => 'Branch comparison', 'description' => 'For each branch side by side: bills, patients, billed, discounts, paid, balance and its share of what was billed.', 'permission' => 'billing.view', 'every_branch' => true, 'filters' => ['period']],
             'finance_by_service' => ['group' => 'Money', 'label' => 'Revenue by service', 'description' => 'For each service or treatment billed: how often, billed, discounts, paid and balance.', 'permission' => 'billing.view', 'filters' => [...$common, 'practitioner']],
             'finance_items' => ['group' => 'Money', 'label' => 'What was billed', 'description' => 'Every line billed: patient, what it was for, the treatment, the doctor, amount, and how much of its bill is paid.', 'permission' => 'billing.view', 'filters' => [...$common, 'practitioner'], 'facets' => ['payment', 'treatment_name', 'item_type']],
             'expenses' => ['group' => 'Money', 'label' => 'Expenses', 'description' => 'Approved and paid spending by category, vendor and branch.', 'permission' => 'expense.manage', 'filters' => $common],
@@ -796,6 +797,38 @@ class ClinicReports
             $rows->map(fn ($r) => [
                 'doctor' => $r->doctor ?? 'Not assigned to a doctor', 'lines' => (int) $r->n, 'patients' => (int) $r->patients, 'billed' => round((float) $r->billed, 2),
                 'discounts' => round((float) $r->discounts, 2), 'paid' => round((float) $r->paid, 2), 'balance' => round(max(0, (float) $r->billed - (float) $r->paid), 2),
+            ])->values()->all(),
+            $total > $limit,
+        );
+    }
+
+    /**
+     * Branch comparison: the same money figures side by side for every branch, so the owner sees which branch earns,
+     * discounts and still waits for what. Whole-clinic, so a member limited to one branch does not get it.
+     */
+    protected function reportFinanceByBranch(Clinic $clinic, array $f, int $limit): array
+    {
+        $rows = $this->liveItems(DB::table('patient_billing_items as i'), $clinic)
+            ->leftJoin('branches as br', 'br.id', '=', 'b.branch_id')
+            ->where('b.issued_at', '>=', $this->start($f))->where('b.issued_at', '<', $this->end($f))
+            ->groupBy('br.id', 'br.name')
+            ->selectRaw('br.id as branch_id, br.name as branch, count(distinct b.id) as bills, count(distinct b.patient_id) as patients, sum(i.final_amount) as billed, sum(i.discount_amount) as discounts, sum('.self::PAID_SHARE.') as paid')
+            ->orderByRaw('sum(i.final_amount) desc')->limit($limit + 1)->get();
+        $total = $rows->count();
+        $rows = $rows->take($limit);
+        $billed = round((float) $rows->sum('billed'), 2);
+        $paid = round((float) $rows->sum('paid'), 2);
+
+        return $this->result(
+            [['label' => 'Branches', 'value' => $rows->count()], ['label' => 'Bills', 'value' => (int) $rows->sum('bills')], ['label' => 'Billed', 'value' => $billed, 'format' => 'money'],
+                ['label' => 'Paid', 'value' => $paid, 'format' => 'money'], ['label' => 'Balance', 'value' => round(max(0, $billed - $paid), 2), 'format' => 'money']],
+            [['key' => 'branch', 'label' => 'Branch'], ['key' => 'bills', 'label' => 'Bills', 'format' => 'number'], ['key' => 'patients', 'label' => 'Patients', 'format' => 'number'], ['key' => 'billed', 'label' => 'Billed', 'format' => 'money'],
+                ['key' => 'discounts', 'label' => 'Discounts', 'format' => 'money'], ['key' => 'paid', 'label' => 'Paid', 'format' => 'money'], ['key' => 'balance', 'label' => 'Balance', 'format' => 'money'],
+                ['key' => 'share', 'label' => 'Share of billed (%)', 'format' => 'number']],
+            $rows->map(fn ($r) => [
+                'branch' => $r->branch ?? 'No branch', 'bills' => (int) $r->bills, 'patients' => (int) $r->patients, 'billed' => round((float) $r->billed, 2),
+                'discounts' => round((float) $r->discounts, 2), 'paid' => round((float) $r->paid, 2), 'balance' => round(max(0, (float) $r->billed - (float) $r->paid), 2),
+                'share' => $billed > 0 ? round((float) $r->billed / $billed * 100, 1) : 0.0,
             ])->values()->all(),
             $total > $limit,
         );

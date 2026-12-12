@@ -156,7 +156,7 @@ function AttendancePage(props: Props) {
             tabs={[
               { key: 'day', label: 'Day by day', href: links.index, active: view === 'day' },
               { key: 'month', label: 'Month', href: `${links.index}?view=month`, active: view === 'month' },
-              { key: 'roster', label: 'Duty hours', href: `${links.index}?view=roster`, active: view === 'roster' },
+              { key: 'roster', label: 'Shifts (duty hours)', href: `${links.index}?view=roster`, active: view === 'roster' },
             ]}
           />
           {people.length === 0 ? (
