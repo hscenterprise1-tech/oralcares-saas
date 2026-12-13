@@ -6,6 +6,7 @@ use App\ClinicPermission;
 use App\Http\Controllers\Controller;
 use App\Models\ClinicAttendance;
 use App\Models\ClinicEmployee;
+use App\Models\ClinicShift;
 use App\Models\User;
 use App\Services\ClinicContext;
 use App\Services\Staff\AttendanceBook;
@@ -62,8 +63,13 @@ class AttendanceController extends Controller
             'days' => $manager && $view === 'day' ? $this->book->day($team, $date) : [],
             'months' => $manager && $view === 'month' ? (object) $this->book->month($team, $month) : null,
             'rosters' => $manager && $view === 'roster' ? (object) $this->rosterRows($team) : null,
+            'shifts' => $manager && $view === 'roster' ? ClinicShift::withoutGlobalScopes()->where('clinic_id', $this->context->clinic()->id)->orderBy('starts_at')->get()->map(fn (ClinicShift $shift) => [
+                'id' => $shift->id, 'name' => $shift->name, 'from' => substr((string) $shift->starts_at, 0, 5), 'to' => substr((string) $shift->ends_at, 0, 5),
+                'save_url' => route('clinic.attendance.shifts.update', $shift->id, false), 'delete_url' => route('clinic.attendance.shifts.delete', $shift->id, false),
+            ])->values() : [],
             'can' => ['manage' => $manager],
             'links' => [
+                'new_shift' => route('clinic.attendance.shifts.save', [], false),
                 'index' => route('clinic.attendance.index', [], false),
                 'check_in' => route('clinic.attendance.check-in', [], false),
                 'check_out' => route('clinic.attendance.check-out', [], false),
@@ -112,10 +118,40 @@ class AttendanceController extends Controller
             'days.*' => ['integer', 'between:0,6'],
             'from' => ['nullable', 'date_format:H:i'],
             'to' => ['nullable', 'date_format:H:i'],
+            'shift_id' => ['nullable', 'integer'],
         ]);
-        $this->book->setRoster($person, $data['days'] ?? [], $data['from'] ?? null, $data['to'] ?? null, $request->user());
+        $shift = isset($data['shift_id']) ? ClinicShift::withoutGlobalScopes()->where('clinic_id', $this->context->clinic()->id)->findOrFail($data['shift_id']) : null;
+        $this->book->setRoster($person, $data['days'] ?? [], $data['from'] ?? null, $data['to'] ?? null, $request->user(), $shift);
 
         return back()->with('success', "Duty hours saved for {$person->name}.");
+    }
+
+    public function saveShift(Request $request, ?int $shift = null): RedirectResponse
+    {
+        abort_unless($this->manages($request->user()), 403);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60'],
+            'from' => ['required', 'date_format:H:i'],
+            'to' => ['required', 'date_format:H:i'],
+        ]);
+        $existing = $shift ? $this->shift($shift) : null;
+        $saved = $this->book->saveShift($this->context->clinic()->id, trim($data['name']), $data['from'], $data['to'], $request->user(), $existing);
+
+        return back()->with('success', "Shift {$saved->name} saved.");
+    }
+
+    public function deleteShift(Request $request, int $shift): RedirectResponse
+    {
+        abort_unless($this->manages($request->user()), 403);
+        $found = $this->shift($shift);
+        $this->book->deleteShift($found, $request->user());
+
+        return back()->with('success', "Shift {$found->name} removed.");
+    }
+
+    private function shift(int $id): ClinicShift
+    {
+        return ClinicShift::withoutGlobalScopes()->where('clinic_id', $this->context->clinic()->id)->findOrFail($id);
     }
 
     private function manages(User $user): bool
@@ -151,6 +187,7 @@ class AttendanceController extends Controller
             'days' => $rows->pluck('day_of_week')->values()->all(),
             'from' => substr((string) $rows->first()->starts_at, 0, 5),
             'to' => substr((string) $rows->first()->ends_at, 0, 5),
+            'shift_id' => $rows->first()->clinic_shift_id,
         ])->all();
     }
 

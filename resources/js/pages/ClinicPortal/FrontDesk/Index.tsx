@@ -111,10 +111,12 @@ function FrontDesk({ desk, billing, follow_ups, lab, intake, can, links }: Props
   };
 
   const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
+  // Who came today: new patients, returning ones, and how many walked in without a booking.
+  const arrivals = `${formatNumber(counts.new)} new · ${formatNumber(counts.repeat)} repeat · ${plural(counts.walk_ins, 'walk-in', 'walk-ins')}`;
   // The day on the Owner Dashboard's own cards; each of the middle three shows its lane below. A physio desk keeps no waiting queue.
   const tiles = mode.physioOnly
     ? [
-        <KpiCard key="today" {...rise(1)} tone="blue" icon={Users} label="Patients" period="Today" description="Patients today" value={formatNumber(counts.today)} note={plural(counts.walk_ins, 'walk-in', 'walk-ins')} href={null} />,
+        <KpiCard key="today" {...rise(1)} tone="blue" icon={Users} label="Patients" period="Today" description="Patients today" value={formatNumber(counts.today)} note={arrivals} href={null} />,
         <KpiCard
           key="arrived"
           {...rise(2)}
@@ -132,7 +134,7 @@ function FrontDesk({ desk, billing, follow_ups, lab, intake, can, links }: Props
         <KpiCard key="done" {...rise(3)} tone="mint" icon={CircleCheck} label="Completed" period="Today" description="Completed today" value={formatNumber(counts.done)} note="Sessions finished" href={null} active={lane === 'done'} onSelect={() => showLane('done')} />,
       ]
     : [
-        <KpiCard key="today" {...rise(1)} tone="blue" icon={Users} label="Patients" period="Today" description="Patients today" value={formatNumber(counts.today)} note={plural(counts.walk_ins, 'walk-in', 'walk-ins')} href={null} />,
+        <KpiCard key="today" {...rise(1)} tone="blue" icon={Users} label="Patients" period="Today" description="Patients today" value={formatNumber(counts.today)} note={arrivals} href={null} />,
         <KpiCard
           key="arrived"
           {...rise(2)}

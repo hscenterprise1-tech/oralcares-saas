@@ -50,6 +50,12 @@ export type DirectoryPatient = {
   treatment_progress: 'ongoing' | 'complete' | null;
   critical_alerts: number;
   registered_on: string | null;
+  /** A doctor's list only: the next upcoming booking (clinic wall-clock time) and the doctor it is with; null when none. */
+  next_appointment: { at: string; doctor: string | null } | null;
+  /** A doctor's list only: what is still open for this doctor on the patient; null outside a doctor's list. */
+  clinical_tasks: { follow_ups_due: number; draft_notes: number; lab_open: number } | null;
+  /** A doctor's list only: the date of this doctor's next follow-up still to come. */
+  next_follow_up?: string | null;
 };
 
 export type DirectoryPage = {
@@ -82,6 +88,8 @@ export type DirectoryFilters = {
   last_visit_to: string;
   /** '1': only patients who still owe money. */
   has_due: string;
+  /** '1': only patients with a follow-up due today or overdue (a doctor's own, in a doctor's list). */
+  follow_up_due: string;
   view: DirectoryView;
 };
 

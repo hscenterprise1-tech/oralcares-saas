@@ -41,16 +41,18 @@ const SURFACE = 'rounded-2xl border border-cx-line/80 bg-white shadow-cx-card';
 const TITLES: Record<View, string> = {
   waiting: 'Waiting for the patient to say yes',
   running: 'Treatment under way',
-  paused: 'Paused',
+  paused: 'On hold',
   completed: 'Finished',
-  dropped: 'Declined or cancelled',
+  dropped: 'Declined, cancelled or referred',
 };
 const CHIP: Record<string, { text: string; tone: string }> = {
   draft: { text: 'Being written', tone: 'bg-cx-amber-bg text-cx-amber-ink' },
   proposed: { text: 'Waiting for yes', tone: 'bg-cx-amber-bg text-cx-amber-ink' },
+  presented: { text: 'Shown, waiting for yes', tone: 'bg-cx-amber-bg text-cx-amber-ink' },
+  referred: { text: 'Referred', tone: 'bg-cx-violet-bg text-cx-violet-ink' },
   accepted: { text: 'Said yes', tone: 'bg-[#E0EEFF] text-[#1D4ED8]' },
   active: { text: 'Under way', tone: 'bg-[#E0EEFF] text-[#1D4ED8]' },
-  paused: { text: 'Paused', tone: 'bg-cx-violet-bg text-cx-violet-ink' },
+  paused: { text: 'On hold', tone: 'bg-cx-violet-bg text-cx-violet-ink' },
   completed: { text: 'Finished', tone: 'bg-cx-green-bg text-cx-green-ink' },
   declined: { text: 'Declined', tone: 'bg-cx-rose-bg text-cx-rose-ink' },
   cancelled: { text: 'Cancelled', tone: 'bg-cx-rose-bg text-cx-rose-ink' },
@@ -84,7 +86,7 @@ function Page({ plans, counts, acceptance, filters }: Props) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard tone="amber" icon={Hourglass} label="Waiting for yes" period="Now" description="Plans waiting for the patient" value={String(counts.waiting)} note="Call and explain" href={null} onSelect={() => show('waiting')} active={filters.view === 'waiting'} />
         <KpiCard tone="blue" icon={Stethoscope} label="Under way" period="Now" description="Plans under way" value={String(counts.running)} note="Sittings still left" href={null} onSelect={() => show('running')} active={filters.view === 'running'} />
-        <KpiCard tone="violet" icon={PauseCircle} label="Paused" period="Now" description="Paused plans" value={String(counts.paused)} note="Stopped for now" href={null} onSelect={() => show('paused')} active={filters.view === 'paused'} />
+        <KpiCard tone="violet" icon={PauseCircle} label="On hold" period="Now" description="Plans on hold" value={String(counts.paused)} note="Stopped for now" href={null} onSelect={() => show('paused')} active={filters.view === 'paused'} />
         <KpiCard tone="mint" icon={CheckCircle2} label="Finished" period="All dates" description="Finished plans" value={String(counts.completed)} note="Treatment done" href={null} onSelect={() => show('completed')} active={filters.view === 'completed'} />
       </div>
 
@@ -95,10 +97,10 @@ function Page({ plans, counts, acceptance, filters }: Props) {
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {counts.dropped > 0 && filters.view !== 'dropped' && (
             <Button tone="ghost" size="sm" icon={XCircle} onClick={() => show('dropped')}>
-              Declined or cancelled ({counts.dropped})
+              Declined, cancelled or referred ({counts.dropped})
             </Button>
           )}
-          <form role="search" onSubmit={find} className="flex min-w-0 flex-1 gap-2 sm:flex-none">
+          <form role="search" onSubmit={find} className="flex w-full min-w-0 gap-2 sm:w-auto">
             <SearchPill label="Find a patient" placeholder="Patient name or mobile" value={q} onChange={setQ} className="min-w-0 sm:w-72" />
             <Button type="submit" tone="primary" icon={Search} className="!h-11 shrink-0">
               Find

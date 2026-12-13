@@ -4,7 +4,7 @@ import { ChevronRight, Stethoscope } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FOCUS_RING, Shimmer, type DsTone } from '@/clinic/ds';
 import type { DeskMode } from '@/pages/ClinicPortal/FrontDesk/components/desk';
-import { lastSeen } from '../format';
+import { bookingWhen, lastSeen } from '../format';
 import { LifecycleBadge, MaskedMobile, PatientAvatar } from '../patientVisuals';
 import { money } from '../patient360/v2/ui';
 import type { DirectoryPatient } from '../types';
@@ -60,14 +60,19 @@ export function PatientTable({
   mode,
   actions,
   busy,
+  today,
 }: {
   patients: DirectoryPatient[];
   mode: DeskMode;
   actions: RowActions;
   busy: boolean;
+  /** The clinic's own date, for "Today" and "Tomorrow" on the next booking. */
+  today: string;
 }) {
   // The server sends a balance only to members who may see bills.
   const showDue = patients.some((patient) => patient.balance !== null);
+  // A doctor's list: the next booking and what is waiting replace the case column.
+  const clinical = patients.some((patient) => patient.clinical_tasks !== null);
 
   return (
     <div className={cn(busy && 'pointer-events-none opacity-60 motion-safe:transition-opacity')}>
@@ -76,24 +81,36 @@ export function PatientTable({
         <caption className="sr-only">Patients Directory</caption>
         <thead>
           <tr className="border-b border-[#E6EBF1] bg-[#F8FAFD]/90 text-[12px] font-semibold text-[#5F6B7E]">
-            <ColumnHead dot="bg-[#0B7A75]" className={cn('pl-5', showDue ? 'w-[22%]' : 'w-[28%]')}>
+            <ColumnHead dot="bg-[#0B7A75]" className={cn('pl-5', clinical ? 'w-[22%]' : showDue ? 'w-[22%]' : 'w-[28%]')}>
               Patient
             </ColumnHead>
-            <ColumnHead dot="bg-[#2B6FD8]" className={showDue ? 'w-[17%]' : 'w-[18%]'}>
+            <ColumnHead dot="bg-[#2B6FD8]" className={clinical ? 'w-[14%]' : showDue ? 'w-[17%]' : 'w-[18%]'}>
               Mobile
             </ColumnHead>
-            <ColumnHead dot="bg-[#6B48DE]" className={showDue ? 'w-[12%]' : 'w-[15%]'}>
-              Active Case
-            </ColumnHead>
-            <ColumnHead dot="bg-[#0E9F87]" className={showDue ? 'w-[13%]' : 'w-[15%]'}>
+            {!clinical && (
+              <ColumnHead dot="bg-[#6B48DE]" className={showDue ? 'w-[12%]' : 'w-[15%]'}>
+                Active Case
+              </ColumnHead>
+            )}
+            <ColumnHead dot="bg-[#0E9F87]" className={clinical ? 'w-[12%]' : showDue ? 'w-[13%]' : 'w-[15%]'}>
               {mode.doctor}
             </ColumnHead>
-            <ColumnHead dot="bg-[#10B981]" className={showDue ? 'w-[10%]' : 'w-[12%]'}>
+            <ColumnHead dot="bg-[#10B981]" className={clinical ? 'w-[11%]' : showDue ? 'w-[10%]' : 'w-[12%]'}>
               Treatment
             </ColumnHead>
-            <ColumnHead dot="bg-[#0891B2]" className={showDue ? 'w-[10%]' : 'w-[12%]'}>
+            <ColumnHead dot="bg-[#0891B2]" className={clinical ? 'w-[11%]' : showDue ? 'w-[10%]' : 'w-[12%]'}>
               Last visit
             </ColumnHead>
+            {clinical && (
+              <>
+                <ColumnHead dot="bg-[#6B48DE]" className="w-[13%]">
+                  Next visit
+                </ColumnHead>
+                <ColumnHead dot="bg-[#D97706]" className="w-[15%]">
+                  Waiting on you
+                </ColumnHead>
+              </>
+            )}
             {showDue && (
               <ColumnHead dot="bg-[#D97706]" className="w-[14%]">
                 Money
@@ -124,9 +141,11 @@ export function PatientTable({
                 <td className="px-3 py-3.5 align-middle text-[13px] font-medium text-[#07364F] whitespace-nowrap">
                   <MaskedMobile name={patient.name} phone={patient.phone} lastDigits={patient.phone_last_digits} />
                 </td>
-                <td className="px-3 py-3.5 align-middle">
-                  <CaseType patient={patient} />
-                </td>
+                {!clinical && (
+                  <td className="px-3 py-3.5 align-middle">
+                    <CaseType patient={patient} />
+                  </td>
+                )}
                 <td className="px-3 py-3.5 align-middle">
                   <Clinician patient={patient} />
                 </td>
@@ -136,6 +155,16 @@ export function PatientTable({
                 <td className="px-3 py-3.5 align-middle">
                   <LastVisit patient={patient} />
                 </td>
+                {clinical && (
+                  <>
+                    <td className="px-3 py-3.5 align-middle">
+                      <NextVisit patient={patient} today={today} />
+                    </td>
+                    <td className="px-3 py-3.5 align-middle">
+                      <Waiting patient={patient} />
+                    </td>
+                  </>
+                )}
                 {showDue && (
                   <td className="px-3 py-3.5 align-middle">
                     <Money patient={patient} />
@@ -177,9 +206,11 @@ export function PatientTable({
                 <Fact label="Mobile">
                   <MaskedMobile name={patient.name} phone={patient.phone} lastDigits={patient.phone_last_digits} />
                 </Fact>
-                <Fact label="Active Case">
-                  <CaseType patient={patient} />
-                </Fact>
+                {!clinical && (
+                  <Fact label="Active Case">
+                    <CaseType patient={patient} />
+                  </Fact>
+                )}
                 <Fact label={mode.doctor}>
                   <Clinician patient={patient} />
                 </Fact>
@@ -189,6 +220,16 @@ export function PatientTable({
                 <Fact label="Last visit">
                   <LastVisit patient={patient} />
                 </Fact>
+                {clinical && (
+                  <>
+                    <Fact label="Next visit">
+                      <NextVisit patient={patient} today={today} />
+                    </Fact>
+                    <Fact label="Waiting on you">
+                      <Waiting patient={patient} />
+                    </Fact>
+                  </>
+                )}
                 {showDue && (
                   <Fact label="Money">
                     <Money patient={patient} />
@@ -224,9 +265,11 @@ export function PatientTable({
                 <Fact label="Mobile">
                   <MaskedMobile name={patient.name} phone={patient.phone} lastDigits={patient.phone_last_digits} />
                 </Fact>
-                <Fact label="Active Case">
-                  <CaseType patient={patient} />
-                </Fact>
+                {!clinical && (
+                  <Fact label="Active Case">
+                    <CaseType patient={patient} />
+                  </Fact>
+                )}
                 <Fact label={mode.doctor}>
                   <Clinician patient={patient} />
                 </Fact>
@@ -236,6 +279,16 @@ export function PatientTable({
                 <Fact label="Last visit">
                   <LastVisit patient={patient} />
                 </Fact>
+                {clinical && (
+                  <>
+                    <Fact label="Next visit">
+                      <NextVisit patient={patient} today={today} />
+                    </Fact>
+                    <Fact label="Waiting on you">
+                      <Waiting patient={patient} />
+                    </Fact>
+                  </>
+                )}
                 {showDue && (
                   <Fact label="Money">
                     <Money patient={patient} />
@@ -252,6 +305,8 @@ export function PatientTable({
 
 function PatientIdentity({ patient, href }: { patient: DirectoryPatient; href: string | null }) {
   const marker = recordMarker(patient.status);
+  // In a doctor's list the case column gives way to the next visit, so New or Repeat sits with the ID.
+  const caseValue = patient.clinical_tasks !== null && patient.case_type ? CASE[patient.case_type] : null;
   const demographics = [
     patient.age !== null && patient.age !== undefined ? `${patient.age}y` : null,
     patient.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1).toLowerCase() : null,
@@ -297,6 +352,16 @@ function PatientIdentity({ patient, href }: { patient: DirectoryPatient; href: s
             {patient.uhid ?? 'No UHID'}
           </span>
           {demographics ? <span className="font-medium text-[#5F6B7E]">• {demographics}</span> : null}
+          {caseValue && (
+            <span
+              className={cn(
+                'rounded-full border px-2 py-0.5 text-[10.5px] font-bold',
+                caseValue.tone === 'blue' ? 'border-blue-200/90 bg-blue-50/90 text-blue-700' : 'border-purple-200/90 bg-purple-50/90 text-purple-700',
+              )}
+            >
+              {caseValue.label}
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -386,6 +451,50 @@ function Clinician({ patient }: { patient: DirectoryPatient }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** The next upcoming booking with this patient, in the clinic's own time, and the doctor's next follow-up. */
+function NextVisit({ patient, today }: { patient: DirectoryPatient; today: string }) {
+  const when = patient.next_appointment ? bookingWhen(patient.next_appointment.at, today) : null;
+  const followUp = patient.next_follow_up
+    ? new Date(`${patient.next_follow_up}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+    : null;
+  if (!when && !followUp) {
+    return <Quiet>None booked</Quiet>;
+  }
+
+  return (
+    <div className="min-w-0 leading-tight">
+      {when && <p className="whitespace-nowrap text-[12.5px] font-semibold text-[#07364F]">{when.day}</p>}
+      {when && <p className="whitespace-nowrap text-[11.5px] text-[#5F6B7E]">{when.time}</p>}
+      {followUp && <p className="whitespace-nowrap text-[11.5px] font-semibold text-[#92400E]">Follow-up {followUp}</p>}
+    </div>
+  );
+}
+
+/** What is still open for the viewing doctor on this patient: follow-ups due, notes not signed, lab cases not fitted. */
+function Waiting({ patient }: { patient: DirectoryPatient }) {
+  const tasks = patient.clinical_tasks;
+  const items = tasks
+    ? [
+        { n: tasks.follow_ups_due, one: 'follow-up due', many: 'follow-ups due', tone: 'border-amber-200/90 bg-amber-50/90 text-amber-800' },
+        { n: tasks.draft_notes, one: 'note to sign', many: 'notes to sign', tone: 'border-purple-200/90 bg-purple-50/90 text-purple-700' },
+        { n: tasks.lab_open, one: 'lab case', many: 'lab cases', tone: 'border-blue-200/90 bg-blue-50/90 text-blue-700' },
+      ].filter((item) => item.n > 0)
+    : [];
+  if (items.length === 0) {
+    return <Quiet>Nothing waiting</Quiet>;
+  }
+
+  return (
+    <ul className="flex min-w-0 flex-wrap gap-1">
+      {items.map((item) => (
+        <li key={item.one} className={cn('whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold', item.tone)}>
+          {item.n} {item.n === 1 ? item.one : item.many}
+        </li>
+      ))}
+    </ul>
   );
 }
 

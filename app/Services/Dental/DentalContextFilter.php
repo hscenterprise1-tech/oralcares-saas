@@ -34,7 +34,7 @@ class DentalContextFilter
     private const UNDER_WAY = ['started', 'paused', 'resumed'];
 
     /** Lab cases still with the lab or awaiting fitting. */
-    private const LAB_OPEN = ['draft', 'requested', 'accepted', 'in_production', 'quality_check', 'ready_for_delivery', 'delivered'];
+    private const LAB_OPEN = ['draft', 'requested', 'accepted', 'in_production', 'quality_check', 'ready_for_delivery', 'delivered', 'trial', 'trial_accepted'];
 
     /** @var array<string, array<string, mixed>> */
     private array $cache = [];
@@ -52,7 +52,7 @@ class DentalContextFilter
         return $this->cache[spl_object_id(request()).':'.$patient->id] ??= [
             'chart' => $this->dental->chart($patient),
             'plans' => TreatmentPlan::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
-                ->with(['records' => fn ($query) => $query->orderBy('sort_order'), 'author:id,name'])->latest('id')->limit(20)->get(),
+                ->with(['records' => fn ($query) => $query->orderBy('sort_order'), 'records.sittings', 'author:id,name'])->latest('id')->limit(20)->get(),
             'endo' => EndodonticRecord::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
                 ->whereNull('voided_at')->with('author:id,name')->latest('id')->limit(30)->get(),
             'implants' => ImplantRecord::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
@@ -212,6 +212,8 @@ class DentalContextFilter
             'requested', 'accepted' => 'Sent to lab',
             'in_production', 'quality_check', 'ready_for_delivery' => 'In progress at lab',
             'delivered' => 'Received — awaiting fitting',
+            'trial' => 'Tried in — awaiting approval',
+            'trial_accepted' => 'Trial accepted — awaiting fitting',
             'fitted' => 'Fitted',
             'completed' => 'Completed',
             'cancelled' => 'Cancelled',

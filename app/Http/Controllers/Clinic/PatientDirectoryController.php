@@ -36,6 +36,7 @@ class PatientDirectoryController extends Controller
             'status' => ['nullable', 'string'],
             'treatment_status' => ['nullable', 'string', Rule::in(['ongoing', 'completed', 'not_started'])],
             'active_care' => ['nullable', 'boolean'],
+            'follow_up_due' => ['nullable', 'boolean'],
             'patient_type' => ['nullable', 'string', Rule::in(['new', 'repeat'])],
             'age_min' => ['nullable', 'integer', 'min:0', 'max:130'],
             'age_max' => array_values(array_filter(['nullable', 'integer', 'min:0', 'max:130', $request->filled('age_min') ? 'gte:age_min' : null])),
@@ -49,12 +50,14 @@ class PatientDirectoryController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
         unset($filters['status']);
-        if (array_key_exists('active_care', $filters)) {
-            $filters['active_care'] = (bool) $filters['active_care'];
+        foreach (['active_care', 'follow_up_due'] as $flag) {
+            if (array_key_exists($flag, $filters)) {
+                $filters[$flag] = (bool) $filters[$flag];
+            }
         }
         $scope = $audience->filtersFor($audience->resolveView($filters['view'] ?? PatientDirectoryAudience::VIEW_ALL));
         unset($filters['view']);
-        if (isset($scope['practitioner_id'])) {
+        if (isset($scope['own_doctor_id'])) {
             unset($filters['practitioner_id']);
         }
 

@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Services\ClinicContext;
 use App\Support\ClinicAccess\ClinicAccess;
+use App\Support\Specialty\SpecialtyRegistry;
 
 /**
  * The one definition of the Clinic Portal's navigation: the sidebar's
@@ -49,6 +51,81 @@ class ClinicNavigation
     ];
 
     /**
+     * The owner's sidebar: whoever runs the clinic (Command Center) sees the destinations grouped by what the owner is
+     * responsible for, in this order. A destination not listed is not in the sidebar (it is a tab, a top-bar item or
+     * the account menu's). Everyone else keeps the plain Main / Manage list, exactly as before.
+     * key => [group, label in the sidebar, position inside the group].
+     *
+     * @var array<string, array{0: string, 1: string, 2: int}>
+     */
+    public const OWNER_SIDEBAR = [
+        'dashboard' => ['overview', 'Command Center', 10],
+        'appointments' => ['overview', 'Calendar', 20],
+        'patients' => ['operations', 'Patients', 10],
+        'front_desk' => ['operations', 'Front Desk & Queue', 20],
+        'visits' => ['operations', 'Visits', 30],
+        'treatment_plans' => ['operations', 'Treatment Plans', 40],
+        'lab' => ['operations', 'Lab & Investigations', 50],
+        'imaging' => ['operations', 'X-Ray & Imaging', 60],
+        'inventory' => ['operations', 'Inventory', 70],
+        'follow_ups' => ['operations', 'Follow-ups', 80],
+        'billing' => ['finance', 'Billing & Payments', 10],
+        'expenses' => ['finance', 'Expenses', 20],
+        'payroll' => ['finance', 'Payroll', 30],
+        'staff' => ['team', 'Staff & Doctors', 10],
+        'attendance' => ['team', 'Attendance & Shifts', 20],
+        'roles' => ['team', 'Roles & Permissions', 30],
+        'reports' => ['management', 'Reports & Analytics', 10],
+        'branches' => ['management', 'Branches & Rooms', 20],
+        'messages' => ['management', 'Communications', 30],
+        'approvals' => ['management', 'Approvals', 40],
+        'tasks' => ['management', 'Tasks', 50],
+        'settings' => ['configuration', 'Clinic Settings', 10],
+        'services' => ['configuration', 'Services & Prices', 20],
+        'documents' => ['configuration', 'Documents', 30],
+        'activity' => ['configuration', 'Activity Log', 40],
+        'subscription' => ['configuration', 'My Plan & Usage', 50],
+    ];
+
+    /** The practitioner's own names for the shared pages, in their sidebar only. */
+    public const DOCTOR_SIDEBAR_LABELS = ['dashboard' => 'My dashboard', 'appointments' => 'My schedule', 'patients' => 'My patients', 'front_desk' => 'Patient queue'];
+
+    /** The pages the practitioner's "Clinical work" group holds. */
+    public const DOCTOR_CLINICAL_WORK = ['treatment_plans', 'lab', 'imaging', 'follow_ups', 'investigations'];
+
+    /** Pages a practitioner may still open and search for, but that are not their work: left out of their sidebar and phone dock. */
+    public const DOCTOR_NOT_IN_SIDEBAR = ['inventory'];
+
+    /**
+     * The dentist's whole menu, in order: key => label. Lab work and prescriptions have no entry of their own — both
+     * belong to the patient and the visit, and lab cases still open are listed on the dashboard. Everything else the
+     * member may open stays reachable (dashboard links, tabs, search, the account menu).
+     *
+     * @var array<string, string>
+     */
+    public const DENTIST_SIDEBAR = [
+        'dashboard' => 'Dashboard',
+        'patients' => 'My Patients',
+        'my_queue' => 'My Queue',
+        'treatment_plans' => 'Treatment Plans',
+        'follow_ups' => 'Follow-ups',
+        'reports' => 'My Reports',
+    ];
+
+    /** Owner-sidebar pages that are a tab of another destination: the sidebar item to light up when they are open. */
+    public const OWNER_SIDEBAR_PARENT = ['investigations' => 'lab', 'leave' => 'attendance'];
+
+    /** The owner sidebar's groups: key => heading, in the order shown. */
+    public const OWNER_SIDEBAR_GROUPS = [
+        'overview' => 'Overview',
+        'operations' => 'Clinic Operations',
+        'finance' => 'Finance',
+        'team' => 'Team',
+        'management' => 'Management',
+        'configuration' => 'Configuration',
+    ];
+
+    /**
      * @var list<array{key: string, label: string, icon: string, section: string, order: int, route: string|null, query?: array<string, string>, requires?: array<string, mixed>, keywords?: list<string>}>
      */
     public const DOMAINS = [
@@ -56,6 +133,12 @@ class ClinicNavigation
             'key' => 'dashboard', 'label' => 'Home', 'icon' => 'dashboard', 'section' => 'main', 'order' => 10,
             'route' => 'clinic.dashboard',
             'keywords' => ['home', 'overview', 'command center', 'today'],
+        ],
+        [
+            // The dentist's patients for today, by where each stands (`for()` drops it for anyone else).
+            'key' => 'my_queue', 'label' => 'My Queue', 'icon' => 'waiting', 'section' => 'main', 'order' => 35,
+            'route' => 'clinic.consultations.queue', 'requires' => ['workspace' => ['today'], 'permissions' => ['clinical.view'], 'module' => 'patients'],
+            'keywords' => ['my queue', 'waiting', 'in consultation', 'completed', 'no show'],
         ],
         [
             'key' => 'appointments', 'label' => 'Calendar', 'icon' => 'appointments', 'section' => 'main', 'order' => 20,
@@ -86,8 +169,14 @@ class ClinicNavigation
             'keywords' => ['analytics', 'insights'],
         ],
         [
+            // A practitioner's own staff record, read-only. Only in the practitioner's sidebar (`for()` drops it for anyone else).
+            'key' => 'profile', 'label' => 'My profile', 'icon' => 'profile', 'section' => 'main', 'order' => 62,
+            'route' => 'clinic.my-profile.show', 'requires' => ['workspace' => ['today']],
+            'keywords' => ['my details', 'registration', 'qualifications', 'my hours', 'my schedule hours', 'account'],
+        ],
+        [
             // Every visit at the branch, newest first (`visit.view`).
-            'key' => 'visits', 'label' => 'Visits', 'icon' => 'notes', 'section' => 'group', 'order' => 65, 'group' => 'patients',
+            'key' => 'visits', 'label' => 'Visits', 'icon' => 'visits', 'section' => 'group', 'order' => 65, 'group' => 'patients',
             'route' => 'clinic.visits.index', 'requires' => ['permissions' => ['visit.view'], 'module' => 'patients'],
             'keywords' => ['visit log', 'history', 'attended', 'check in'],
         ],
@@ -112,19 +201,19 @@ class ClinicNavigation
         ],
         [
             // Every dental treatment plan, by where it stands (`TreatmentPlanListController`).
-            'key' => 'treatment_plans', 'label' => 'Treatment plans', 'icon' => 'notes', 'section' => 'group', 'order' => 76, 'group' => 'patients',
+            'key' => 'treatment_plans', 'label' => 'Treatment plans', 'icon' => 'treatment-plans', 'section' => 'group', 'order' => 76, 'group' => 'patients',
             'route' => 'clinic.treatment-plans.index', 'requires' => ['permissions' => ['clinical.view', 'billing.view'], 'extensions' => ['odontogram'], 'module' => 'patients'],
             'keywords' => ['plan', 'estimate', 'accepted', 'pending treatment'],
         ],
         [
             // Every X-ray and tooth photo (plan capability `xray`).
-            'key' => 'imaging', 'label' => 'X-rays', 'icon' => 'lab', 'section' => 'group', 'order' => 77, 'group' => 'patients',
+            'key' => 'imaging', 'label' => 'X-rays', 'icon' => 'imaging', 'section' => 'group', 'order' => 77, 'group' => 'patients',
             'route' => 'clinic.imaging.index', 'requires' => ['permissions' => ['clinical.view'], 'capabilities' => ['xray'], 'module' => 'patients'],
             'keywords' => ['xray', 'x-ray', 'opg', 'imaging', 'photo', 'radiograph'],
         ],
         [
             // Every message to a patient: sent, waiting, not sent (`MessageCentreController`).
-            'key' => 'messages', 'label' => 'Messages', 'icon' => 'notifications', 'section' => 'group', 'order' => 78, 'group' => 'patients',
+            'key' => 'messages', 'label' => 'Messages', 'icon' => 'messages', 'section' => 'group', 'order' => 78, 'group' => 'patients',
             'route' => 'clinic.messages.index', 'requires' => ['permissions' => ['patient.view'], 'workspace' => ['command_center', 'front_desk'], 'module' => 'patients'],
             'keywords' => ['whatsapp', 'sms', 'reminder', 'failed', 'sent'],
         ],
@@ -141,6 +230,18 @@ class ClinicNavigation
             'keywords' => ['help', 'ticket', 'contact', 'issue', 'problem'],
         ],
         [
+            // Spending the clinic records and approves. A tab of Billing for whoever opens it from there; the owner's sidebar lists it too.
+            'key' => 'expenses', 'label' => 'Expenses', 'icon' => 'expenses', 'section' => 'group', 'order' => 52,
+            'route' => 'clinic.expenses.index', 'requires' => ['permissions' => ['expense.manage']],
+            'keywords' => ['spending', 'rent', 'supplies', 'bills paid'],
+        ],
+        [
+            // The investigations worklist: a tab beside Lab work, for whoever runs the clinic.
+            'key' => 'investigations', 'label' => 'Investigations', 'icon' => 'orders', 'section' => 'group', 'order' => 76, 'group' => 'patients', 'tab' => 'Investigations',
+            'route' => 'clinic.orders.index', 'requires' => ['permissions' => ['clinical.view'], 'workspace' => ['command_center'], 'module' => 'patients'],
+            'keywords' => ['tests', 'orders', 'results', 'blood', 'investigation'],
+        ],
+        [
             // Owner-approved deletions; the audience that decides or answers them.
             'key' => 'approvals', 'label' => 'Approvals', 'icon' => 'shield', 'section' => 'manage', 'order' => 100,
             'route' => 'clinic.approvals.index', 'requires' => ['workspace' => ['command_center']],
@@ -153,13 +254,13 @@ class ClinicNavigation
         ],
         [
             // Check-in and check-out for everyone; the team's days and duty hours for whoever manages them.
-            'key' => 'attendance', 'label' => 'Attendance', 'icon' => 'leave', 'section' => 'admin', 'order' => 114, 'group' => 'team',
+            'key' => 'attendance', 'label' => 'Attendance', 'icon' => 'attendance', 'section' => 'admin', 'order' => 114, 'group' => 'team',
             'route' => 'clinic.attendance.index', 'requires' => ['permissions' => ['leave.request', 'leave.approve', 'staff.manage']],
             'keywords' => ['present', 'absent', 'check in', 'check out', 'duty', 'roster', 'shift', 'late'],
         ],
         [
             // Work given to staff. Every member has their own list.
-            'key' => 'tasks', 'label' => 'Tasks', 'icon' => 'notes', 'section' => 'admin', 'order' => 116, 'group' => 'team',
+            'key' => 'tasks', 'label' => 'Tasks', 'icon' => 'tasks', 'section' => 'admin', 'order' => 116, 'group' => 'team',
             'route' => 'clinic.tasks.index',
             'keywords' => ['to do', 'todo', 'assign', 'pending work'],
         ],
@@ -177,25 +278,25 @@ class ClinicNavigation
         ],
         [
             // What each role may do at this clinic. Only the primary owner (the page checks).
-            'key' => 'roles', 'label' => 'Roles & permissions', 'icon' => 'shield', 'section' => 'admin', 'order' => 112, 'group' => 'team', 'tab' => 'Roles',
+            'key' => 'roles', 'label' => 'Roles & permissions', 'icon' => 'roles', 'section' => 'admin', 'order' => 112, 'group' => 'team', 'tab' => 'Roles',
             'route' => 'admin.roles.index', 'requires' => ['permissions' => ['specialty.configure']],
             'keywords' => ['permissions', 'access', 'role', 'who can', 'rights'],
         ],
         [
             // The clinic's own papers; staff see the ones shared with them.
-            'key' => 'documents', 'label' => 'Documents', 'icon' => 'notes', 'section' => 'admin', 'order' => 119, 'group' => 'team',
+            'key' => 'documents', 'label' => 'Documents', 'icon' => 'documents', 'section' => 'admin', 'order' => 119, 'group' => 'team',
             'route' => 'clinic.documents.index',
             'keywords' => ['files', 'licence', 'registration', 'agreement', 'certificate', 'forms'],
         ],
         [
             // Who did what and when. Only the primary owner (the page checks).
-            'key' => 'activity', 'label' => 'Activity log', 'icon' => 'notes', 'section' => 'admin', 'order' => 135,
+            'key' => 'activity', 'label' => 'Activity log', 'icon' => 'activity', 'section' => 'admin', 'order' => 135,
             'route' => 'clinic.activity.index', 'requires' => ['permissions' => ['specialty.configure']],
             'keywords' => ['audit', 'history', 'who changed', 'log'],
         ],
         [
             // The clinic's plan with OralCares: logins, branches, renewal. Only the primary owner.
-            'key' => 'subscription', 'label' => 'My plan', 'icon' => 'wallet', 'section' => 'admin', 'order' => 136,
+            'key' => 'subscription', 'label' => 'My plan', 'icon' => 'plan', 'section' => 'admin', 'order' => 136,
             'route' => 'clinic.subscription.index', 'requires' => ['permissions' => ['specialty.configure']],
             'keywords' => ['subscription', 'renewal', 'seats', 'logins', 'upgrade'],
         ],
@@ -238,13 +339,27 @@ class ClinicNavigation
         $receptionHome = ClinicWorkspaces::receptionHome($access);
         $commandCenter = ClinicWorkspaces::commandCenter($access);
         $doctorHome = ClinicWorkspaces::doctorHome($access);
+        $dentist = $doctorHome && ! $commandCenter && self::dentalPractitioner($access);
+        // Nurses and dental assistants: their Dashboard is the branch's patients today. Lab technicians: Lab work.
+        $supportHome = ClinicWorkspaces::supportHome($access);
+        $labHome = ClinicWorkspaces::labHome($access);
+        // Billing staff and accountants: their home is Billing.
+        $billingDesk = ! $commandCenter && ! $receptionHome && ! $doctorHome && $access->primaryWorkspace() === 'billing';
 
         $resolved = [];
         foreach ($domains as $domain) {
             if ($receptionHome && $domain['key'] === 'front_desk') {
                 continue;
             }
-            if ($domain['key'] === 'dashboard' && ! $commandCenter && ! $receptionHome && ! $doctorHome) {
+            // My Queue is the dentist's own; the dentist has no separate Lab page (cases live on the patient and visit).
+            if (($domain['key'] === 'my_queue' && ! $dentist) || ($domain['key'] === 'lab' && $dentist)) {
+                continue;
+            }
+            if ($domain['key'] === 'dashboard' && ! $commandCenter && ! $receptionHome && ! $doctorHome && ! $supportHome) {
+                continue;
+            }
+            // "My profile" is the practitioner's own sidebar entry; the owner keeps the Staff page for everyone's.
+            if ($domain['key'] === 'profile' && (! $doctorHome || $commandCenter)) {
                 continue;
             }
             // A practitioner's Dashboard is their day of patients (the Doctor Dashboard).
@@ -254,6 +369,16 @@ class ClinicNavigation
             // A practitioner without the clinic's reports gets their own: their work, scoped to them (`ClinicReports::scopedPractitioner`).
             if ($doctorHome && ! $commandCenter && $domain['key'] === 'reports') {
                 $domain = ['label' => 'My reports', 'requires' => ['workspace' => ['today']], 'keywords' => [...($domain['keywords'] ?? []), 'my work', 'my patients', 'my treatments']] + $domain;
+            }
+            if ($supportHome && $domain['key'] === 'dashboard') {
+                $domain = ['route' => 'clinic.consultations.index', 'label' => 'Today', 'requires' => ['permissions_all' => ['clinical.view', 'queue.manage'], 'module' => 'patients']] + $domain;
+            }
+            if ($labHome && $domain['key'] === 'lab') {
+                $domain = ['section' => 'main'] + $domain;
+            }
+            // The books are read from the money reports (`ClinicReports::seesMoneyReports`).
+            if ($billingDesk && $domain['key'] === 'reports') {
+                $domain = ['requires' => ['permissions_all' => ['reports.view', 'billing.view'], 'workspace' => ['billing']]] + $domain;
             }
             if ($receptionHome && $domain['key'] === 'dashboard') {
                 $domain = ['route' => 'clinic.reception', 'group' => 'patients', 'tab' => 'Queue', 'requires' => ['workspace' => ['front_desk'], 'module' => 'patients'], 'keywords' => [...($domain['keywords'] ?? []), 'reception', 'front desk', 'queue', 'waiting', 'check in']] + $domain;
@@ -265,9 +390,53 @@ class ClinicNavigation
             }
 
             $section = $domain['section'] ?? 'main';
+            // Stock is not a practitioner's work: still searchable and reachable, but not in their sidebar or phone dock.
+            if ($doctorHome && ! $commandCenter && in_array($domain['key'], self::DOCTOR_NOT_IN_SIDEBAR, true)) {
+                $section = 'group';
+            }
+            // The billing desk keeps its own money pages in the sidebar, not behind the account menu.
+            if ($billingDesk && in_array($domain['key'], ['reports', 'expenses', 'payroll'], true)) {
+                $section = 'manage';
+            }
+            // The owner's sidebar is grouped by responsibility; everyone else's is the plain Main / Manage list (`section`).
+            if ($commandCenter) {
+                [$sidebarGroup, $sidebarLabel, $sidebarOrder] = self::OWNER_SIDEBAR[$domain['key']] ?? [null, $domain['label'], 0];
+                $sidebarGroupLabel = self::OWNER_SIDEBAR_GROUPS[$sidebarGroup] ?? null;
+            } else {
+                $sidebarGroup = in_array($section, ['main', 'manage'], true) ? $section : null;
+                $sidebarGroupLabel = self::SECTIONS[$section] ?? null;
+                $sidebarLabel = $domain['label'];
+                $sidebarOrder = $domain['order'] ?? 0;
+                // A dentist's sidebar is exactly their six destinations; the rest keeps its place elsewhere.
+                if ($dentist) {
+                    $position = array_search($domain['key'], array_keys(self::DENTIST_SIDEBAR), true);
+                    if ($position === false) {
+                        $sidebarGroup = $sidebarGroupLabel = null;
+                        // Out of the phone dock too, which takes the first of the main pages.
+                        $section = in_array($section, ['main', 'manage'], true) ? ($domain['key'] === 'profile' ? 'admin' : 'group') : $section;
+                    } else {
+                        [$sidebarGroup, $sidebarGroupLabel, $sidebarOrder] = ['main', 'My workspace', $position];
+                        $sidebarLabel = self::DENTIST_SIDEBAR[$domain['key']];
+                    }
+                } elseif ($doctorHome) {
+                    // A practitioner's sidebar is their own workspace, then their clinical work (plans, lab, X-rays, follow-ups).
+                    $sidebarLabel = self::DOCTOR_SIDEBAR_LABELS[$domain['key']] ?? $sidebarLabel;
+                    if (in_array($domain['key'], self::DOCTOR_CLINICAL_WORK, true)) {
+                        [$sidebarGroup, $sidebarGroupLabel] = ['clinical', 'Clinical work'];
+                    } elseif ($sidebarGroup === 'main') {
+                        $sidebarGroupLabel = 'My workspace';
+                    }
+                }
+            }
             $resolved[] = [
                 'key' => $domain['key'],
                 'label' => $domain['label'],
+                'sidebar_group' => $sidebarGroup,
+                'sidebar_group_label' => $sidebarGroup === null ? null : $sidebarGroupLabel,
+                'sidebar_group_order' => $sidebarGroup === null ? 0 : (int) array_search($sidebarGroup, array_keys($commandCenter ? self::OWNER_SIDEBAR_GROUPS : ['main' => 1, 'clinical' => 1, 'manage' => 1]), true),
+                'sidebar_label' => $sidebarLabel,
+                'sidebar_order' => $sidebarOrder,
+                'sidebar_parent' => $commandCenter ? (self::OWNER_SIDEBAR_PARENT[$domain['key']] ?? null) : null,
                 'icon' => $domain['icon'],
                 'href' => $route === null ? null : route($route, $routeParameters + ($domain['query'] ?? []), false),
                 'section' => $section,
@@ -285,6 +454,26 @@ class ClinicNavigation
         }
 
         return $resolved;
+    }
+
+    /**
+     * Whether the signed-in practitioner practises dentistry, from their own
+     * practice areas (a physiotherapist at a dental clinic is not a dentist).
+     * A practitioner with no area set counts as one only where the clinic
+     * offers dentistry and no session-based therapy.
+     */
+    public static function dentalPractitioner(ClinicAccess $access): bool
+    {
+        $profile = app(ClinicContext::class)->currentEmployee()?->practitionerProfile;
+        if ($profile === null) {
+            return false;
+        }
+        $specialties = $profile->specialtyKeys();
+        if ($specialties === []) {
+            return $access->hasExtension('odontogram') && ! $access->hasExtension('session_packages');
+        }
+
+        return in_array('odontogram', app(SpecialtyRegistry::class)->extensionsFor($specialties), true);
     }
 
     /**

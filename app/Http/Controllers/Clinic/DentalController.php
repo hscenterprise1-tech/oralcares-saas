@@ -15,6 +15,7 @@ use App\Models\PatientToothStatusHistory;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentRecord;
 use App\Services\ClinicContext;
+use App\Services\Dental\DentalConsultation;
 use App\Services\Dental\DentalRecord;
 use App\Services\Dental\PeriodontalRecord;
 use App\Services\Patient\Patient360\Patient360SectionPolicy;
@@ -76,7 +77,8 @@ class DentalController extends Controller
             'notes' => $entry->notes,
             'doctor' => $entry->doctor?->name,
             'at' => $entry->created_at?->toIso8601String(),
-        ])->values()]);
+            'voided' => $entry->voided_at !== null,
+        ])->values(), ...$this->dental->toothRecord($patient, $tooth)]);
     }
 
     public function proposePlan(ProposeTreatmentPlanRequest $request, ClinicalEncounter $encounter): RedirectResponse
@@ -90,15 +92,31 @@ class DentalController extends Controller
         });
     }
 
-    public function acceptPlan(ClinicalEncounter $encounter, TreatmentPlan $plan): RedirectResponse
+    public function acceptPlan(Request $request, ClinicalEncounter $encounter, TreatmentPlan $plan): RedirectResponse
+    {
+        $this->authorize('writeExtension', [$encounter, self::EXTENSION]);
+        $this->assertSamePatient($encounter, $plan);
+        $consent = $this->consentFrom($request);
+
+        return $this->attempt(function () use ($plan, $consent, $request) {
+            $this->dental->acceptPlan($plan, $consent, $request->user());
+
+            return back()->with('success', 'Treatment plan accepted.');
+        });
+    }
+
+    /**
+     * Start one treatment of an accepted plan in this consultation: it is in progress from now, by this doctor.
+     */
+    public function startItem(ClinicalEncounter $encounter, TreatmentPlan $plan, TreatmentRecord $item): RedirectResponse
     {
         $this->authorize('writeExtension', [$encounter, self::EXTENSION]);
         $this->assertSamePatient($encounter, $plan);
 
-        return $this->attempt(function () use ($plan) {
-            $this->dental->acceptPlan($plan);
+        return $this->attempt(function () use ($encounter, $plan, $item) {
+            $this->dental->startItem($plan, $item, $encounter, $this->doctor());
 
-            return back()->with('success', 'Treatment plan accepted.');
+            return back()->with('success', 'Treatment started.');
         });
     }
 
@@ -115,6 +133,31 @@ class DentalController extends Controller
             $this->dental->completeItem($plan, $item, $encounter, $this->doctor(), $validated['resulting_condition'] ?? null, $validated['note'] ?? null);
 
             return back()->with('success', 'Treatment recorded in this consultation.');
+        });
+    }
+
+    /**
+     * The doctor completes a treatment of several sittings once all of them are done: final notes, how it turned out, what the
+     * patient is told for after, the follow-up date and the doctor's sign-off. Its last sitting does not close it.
+     */
+    public function finishItem(Request $request, ClinicalEncounter $encounter, TreatmentPlan $plan, TreatmentRecord $item): RedirectResponse
+    {
+        $this->authorize('writeExtension', [$encounter, self::EXTENSION]);
+        $this->assertSamePatient($encounter, $plan);
+        $validated = $request->validate([
+            'final_notes' => ['required', 'string', 'min:3', 'max:2000'],
+            'outcome' => ['required', Rule::in(array_keys(config('clinic_dental.outcomes')))],
+            'post_instructions' => ['nullable', 'string', 'max:2000'],
+            'follow_up_on' => ['nullable', 'date', 'after_or_equal:today'],
+            'resulting_condition' => ['nullable', Rule::in(array_keys(config('clinic_dental.conditions')))],
+            'signed_off' => ['required', 'accepted'],
+        ]);
+
+        return $this->attempt(function () use ($encounter, $plan, $item, $validated) {
+            $this->dental->completeTreatment($plan, $item, $encounter, $this->doctor(), [...$validated, 'resulting_condition' => $validated['resulting_condition'] ?? DentalConsultation::resultingCondition($item)]);
+            app(SecurityAudit::class)->record('dental.treatment.completed', $item, ['patient_id' => $encounter->patient_id, 'treatment_plan_id' => $plan->id, 'outcome' => $validated['outcome']]);
+
+            return back()->with('success', 'Treatment completed and signed off.');
         });
     }
 
@@ -200,25 +243,50 @@ class DentalController extends Controller
         abort_unless($patient->clinic_id === $this->clinicContext->clinic()?->id, 404);
         abort_unless($plan->clinic_id === $patient->clinic_id && $plan->patient_id === $patient->id, 404);
         abort_unless(app(Patient360SectionPolicy::class)->field($request->user(), $patient, 'dental'), 403);
-        $reason = in_array($transition, ['pause', 'decline', 'cancel'], true)
+        $reason = in_array($transition, ['pause', 'decline', 'cancel', 'refer'], true)
             ? $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason']
             : '';
+        $referredTo = $transition === 'refer' ? $request->validate(['referred_to' => ['required', 'string', 'min:2', 'max:150']])['referred_to'] : '';
+        $consent = $transition === 'accept' ? $this->consentFrom($request) : null;
 
-        return $this->attempt(function () use ($plan, $transition, $reason, $patient) {
+        return $this->attempt(function () use ($plan, $transition, $reason, $patient, $referredTo, $consent, $request) {
             match ($transition) {
-                'accept' => $this->dental->acceptPlan($plan),
+                'accept' => $this->dental->acceptPlan($plan, $consent, $request->user()),
+                'present' => $this->dental->presentPlan($plan, $this->doctor()),
+                'refer' => $this->dental->referPlan($plan, $referredTo, $reason),
                 'pause' => $this->dental->pausePlan($plan, $reason),
                 'resume' => $this->dental->resumePlan($plan),
                 'decline' => $this->dental->declinePlan($plan, $reason),
                 'cancel' => $this->dental->cancelPlan($plan, $reason),
             };
-            app(SecurityAudit::class)->record("dental.plan.{$transition}", $plan, ['patient_id' => $patient->id, 'reason' => $reason ?: null]);
+            app(SecurityAudit::class)->record("dental.plan.{$transition}", $plan, ['patient_id' => $patient->id, 'reason' => $reason ?: null, 'referred_to' => $referredTo ?: null, 'consent' => $consent['method'] ?? null]);
 
             return back()->with('success', match ($transition) {
-                'accept' => 'Plan accepted.', 'pause' => 'Plan paused.', 'resume' => 'Plan resumed.',
+                'accept' => 'Plan accepted.', 'present' => 'Plan marked as presented to the patient.', 'refer' => 'Plan marked as referred.',
+                'pause' => 'Plan put on hold.', 'resume' => 'Plan resumed.',
                 'decline' => 'Plan marked declined.', 'cancel' => 'Plan cancelled.',
             });
         });
+    }
+
+    /**
+     * How the patient agreed, from the request: nothing, or a method (verbal, written, digital) and who agreed when it was
+     * not the patient. Filing the clinic's consent record needs the consent permission.
+     *
+     * @return array{method: ?string, by: ?string}|null
+     */
+    private function consentFrom(Request $request): ?array
+    {
+        $validated = $request->validate([
+            'consent_method' => ['nullable', Rule::in(TreatmentPlan::CONSENT_METHODS)],
+            'consented_by' => ['nullable', 'string', 'max:120'],
+        ]);
+        if (blank($validated['consent_method'] ?? null)) {
+            return null;
+        }
+        abort_unless($request->user()->hasClinicPermission(ClinicPermission::ConsentManage), 403);
+
+        return ['method' => $validated['consent_method'], 'by' => $validated['consented_by'] ?? null];
     }
 
     private function assertSamePatient(ClinicalEncounter $encounter, TreatmentPlan $plan): void

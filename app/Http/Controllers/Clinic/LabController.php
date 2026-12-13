@@ -36,7 +36,7 @@ class LabController extends Controller
     private const STAGES = [
         'to_send' => ['draft'],
         'at_lab' => ['requested', 'accepted', 'in_production', 'quality_check', 'ready_for_delivery'],
-        'to_fit' => ['delivered'],
+        'to_fit' => ['delivered', 'trial', 'trial_accepted'],
         'done' => ['fitted', 'completed'],
     ];
 
@@ -48,7 +48,9 @@ class LabController extends Controller
         'in_production' => ['receive' => 'Mark arrived'],
         'quality_check' => ['receive' => 'Mark arrived'],
         'ready_for_delivery' => ['receive' => 'Mark arrived'],
-        'delivered' => ['fit' => 'Mark fitted', 'remake' => 'Send back'],
+        'delivered' => ['fit' => 'Mark fitted', 'trial' => 'Tried in', 'remake' => 'Send back'],
+        'trial' => ['accept' => 'Trial accepted', 'remake' => 'Send back'],
+        'trial_accepted' => ['fit' => 'Mark fitted', 'remake' => 'Send back'],
         'fitted' => ['complete' => 'Close case'],
     ];
 
@@ -95,6 +97,7 @@ class LabController extends Controller
                 'id' => $order->id,
                 'number' => $order->lab_order_number,
                 'stage' => $stage,
+                'trial' => ['trial' => 'Tried in', 'trial_accepted' => 'Trial accepted'][$status] ?? null,
                 'patient' => ['name' => trim($order->patient?->first_name.' '.$order->patient?->last_name), 'url' => route('clinic.patients.show', $order->patient_id)],
                 'work' => $order->restoration ?: 'Lab work',
                 'teeth' => array_values($order->requested_teeth ?? []),

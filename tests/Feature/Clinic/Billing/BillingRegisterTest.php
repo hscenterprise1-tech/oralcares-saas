@@ -1,12 +1,19 @@
 <?php
 
 use App\BranchStatus;
+use App\ClinicMembershipStatus;
+use App\ClinicPermission;
 use App\ClinicRole;
 use App\Models\Branch;
+use App\Models\ClinicMembership;
+use App\Models\User;
 use App\PaymentMethod;
 use App\Services\BillingService;
+use App\Services\ClinicContext;
 use App\Services\PaymentService;
+use App\Services\Staff\ClinicCustomAccess;
 use App\Support\ClinicFrontend;
+use App\UserType;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\ReceptionFixture;
@@ -74,6 +81,36 @@ test('a member sees only the branches where they hold billing, and another clini
     $foreign = ($this->props)(fn () => $this->actingAs($other->owner)->withSession(withOwnerMode($other->session)), '/clinic/billing');
     expect($foreign['bills']['total'])->toBe(0);
     $this->actingAs($other->owner)->withSession($other->session)->getJson("/clinic/billing/bills/{$this->main->id}")->assertNotFound();
+});
+
+test('the billing desk\'s home shows today\'s money for its own branches, and nobody else\'s home does', function () {
+    [$clerk, $session] = $this->f->memberWithRole(ClinicRole::BillingStaff);
+
+    $today = ($this->props)(fn () => $this->actingAs($clerk)->withSession($session), '/clinic/billing')['today'];
+    // The East branch's bill and its UPI money are not this desk's.
+    expect($today)->toMatchArray(['bills' => 1, 'billed' => 2000.0, 'collected' => 1500.0, 'refunded' => 200.0, 'net_collected' => 1300.0])
+        ->and(collect($today['by_method'])->pluck('total', 'method')->all())->toEqual(['cash' => 1500])
+        ->and(($this->props)($this->asOwner, '/clinic/billing')['today'])->toBeNull();
+});
+
+test('a custom role reads the money of the branches its login works at, until the owner takes that away', function () {
+    $user = User::factory()->create(['user_type' => UserType::ClinicUser]);
+    $membership = ClinicMembership::factory()->create([
+        'clinic_id' => $this->f->clinic->id, 'user_id' => $user->id, 'is_primary_owner' => false,
+        'has_all_branches_access' => false, 'status' => ClinicMembershipStatus::Active,
+    ]);
+    $membership->syncAssignedBranches(collect([$this->f->branch]), $this->f->owner->id);
+    $access = app(ClinicCustomAccess::class);
+    $access->assign($membership, [$access->create($this->f->clinic, 'Accounts', 'Accountant', $this->f->owner)->id], $this->f->owner);
+    $as = fn () => $this->actingAs($user)->withSession([ClinicContext::SESSION_CLINIC_MEMBERSHIP_ID => $membership->id, ClinicContext::SESSION_BRANCH_ID => $this->f->branch->id]);
+
+    $props = ($this->props)($as, '/clinic/billing');
+    expect(collect($props['bills']['data'])->pluck('patient')->all())->toBe(['Anil Rao'])
+        ->and($props['totals']['billed'])->toEqual(2000)
+        ->and(($this->props)($as, "/clinic/billing?branch={$this->east->id}")['bills']['total'])->toBe(0);
+
+    $access->setOverride($membership, ClinicPermission::BillingView, false, $this->f->owner);
+    $as()->get('/clinic/billing')->assertForbidden();
 });
 
 test('a bill opens in full only at a branch where the member holds billing', function () {

@@ -4,7 +4,8 @@ import { clean, Pager, when, type PagedList } from '@/clinic/billing/BillingFram
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
 import { CARD_COLOURS, ChoiceCard, Chips } from '@/clinic/ui/colourful';
-import { Input, Select } from '@/clinic/ui/controls';
+import { Select } from '@/clinic/ui/controls';
+import { DatePicker } from '@/clinic/ui/DatePicker';
 import { PageHeader } from '@/clinic/ui/PageHeader';
 import { EmptyState } from '@/clinic/ui/states';
 import { cn } from '@/lib/utils';
@@ -85,7 +86,9 @@ function Page({ entries, areas, people, signins, filters }: Props) {
           ))}
         <label className="flex items-center gap-2 text-[13px] font-semibold text-cx-text-2">
           One day
-          <Input aria-label="One day" type="date" value={filters.date ?? ''} onChange={(event) => go({ date: event.target.value || null })} className="w-44" />
+          <span className="w-44">
+            <DatePicker aria-label="One day" value={filters.date ?? ''} onChange={(value) => go({ date: value || null })} />
+          </span>
         </label>
         {filtered && (
           <Button tone="ghost" size="sm" onClick={() => go({ area: null, person: null, date: null })}>

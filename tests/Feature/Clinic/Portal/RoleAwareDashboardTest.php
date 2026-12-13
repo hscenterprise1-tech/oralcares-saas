@@ -3,11 +3,20 @@
 use App\BranchStatus;
 use App\ClinicPermission;
 use App\ClinicRole;
+use App\LabCaseStatus;
 use App\Models\Branch;
 use App\Models\ClinicEmployee;
+use App\Models\CompanyFeature;
+use App\Models\CompanyPlan;
+use App\Models\CompanySubscription;
+use App\Models\LabOrder;
 use App\Models\OnboardingProgress;
+use App\Models\Patient;
+use App\Models\PatientFollowUp;
+use App\Models\PractitionerSchedule;
 use App\Services\ClinicContext;
 use App\Services\ClinicRoleAssignmentService;
+use App\Services\Treatment\PatientTreatments;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
@@ -133,13 +142,128 @@ test('a doctor works from the Doctor Dashboard, with Appointments beside it: no 
     $doctor = ($this->doctorMember)();
     $page = ($this->page)(($this->as)($doctor));
 
-    // The Dashboard entry is the doctor's day (Today); Appointments stays where it was; Reports is their own work.
-    expect($page['nav'])->toBe(['dashboard', 'appointments', 'patients', 'reports', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents'])
+    // The Dashboard entry is the doctor's day (Today); a dentist has My Queue and no Lab entry; Reports is their own work.
+    expect($page['nav'])->toBe(['dashboard', 'appointments', 'patients', 'my_queue', 'reports', 'profile', 'visits', 'follow_ups', 'treatment_plans', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents'])
         ->and(collect($page['props']['clinic']['navigation'])->firstWhere('key', 'dashboard')['href'])->toBe('/clinic/consultations')
         ->and(collect($page['props']['clinic']['navigation'])->firstWhere('key', 'reports')['label'])->toBe('My reports');
     ($this->as)($doctor)->get('/clinic/dashboard')->assertRedirect(route('clinic.consultations.index'));
     ($this->as)($doctor)->get('/clinic/billing')->assertForbidden();
     ($this->as)($doctor)->getJson('/clinic/reception/intake')->assertForbidden();
+});
+
+test('a dentist\'s sidebar holds exactly their six destinations, and the dashboard lists pending work', function () {
+    $doctor = ($this->doctorMember)();
+    $navigation = collect(($this->page)(($this->as)($doctor))['props']['clinic']['navigation']);
+    $sidebar = $navigation->filter(fn (array $item) => $item['sidebar_group'] !== null)->sortBy('sidebar_order');
+
+    expect($sidebar->pluck('sidebar_label')->values()->all())->toBe(['Dashboard', 'My Patients', 'My Queue', 'Treatment Plans', 'Follow-ups', 'My Reports'])
+        ->and($navigation->firstWhere('key', 'my_queue')['href'])->toBe('/clinic/consultations/queue')
+        // Lab work belongs to the patient and the visit: no entry anywhere in the dentist's menu.
+        ->and($navigation->pluck('key')->all())->not->toContain('lab');
+
+    $dashboard = ($this->as)($doctor)->get('/clinic/consultations')->assertOk();
+    $keys = collect($dashboard->viewData('page')['props']['pending_work'] ?? null)->pluck('key')->all();
+    expect($keys)->toBe(['drafts', 'plans', 'xrays', 'prescriptions']);
+});
+
+test('a physiotherapist at the same clinic keeps the practitioner menu: no My Queue page of the dentist', function () {
+    $member = ($this->doctorMember)();
+    $this->doctor->practitionerProfile()->withoutGlobalScopes()->update(['specialty' => 'Physiotherapist']);
+
+    $navigation = collect(($this->page)(($this->as)($member))['props']['clinic']['navigation']);
+    $dashboard = ($this->as)($member)->get('/clinic/consultations')->assertOk()->viewData('page')['props'];
+
+    expect($navigation->pluck('key')->all())->not->toContain('my_queue')
+        ->and($navigation->firstWhere('key', 'dashboard')['sidebar_label'])->toBe('My dashboard')
+        ->and($navigation->firstWhere('key', 'appointments')['sidebar_label'])->toBe('My schedule')
+        ->and($dashboard['lab_pending'])->toBeNull()
+        ->and($dashboard['links']['queue'])->toBeNull();
+});
+
+test('a dentist\'s phone dock holds their main pages; My profile is in the account menu and Stock stays searchable', function () {
+    $plan = CompanyPlan::factory()->create();
+    $plan->features()->sync(collect(['patients', 'appointments', 'billing', 'inventory'])->map(fn (string $key) => (CompanyFeature::where('key', $key)->first() ?? CompanyFeature::factory()->create(['key' => $key]))->id)->all());
+    CompanySubscription::factory()->create(['clinic_id' => $this->f->clinic->id, 'company_plan_id' => $plan->id]);
+    $doctor = ($this->doctorMember)();
+
+    $navigation = collect(($this->page)(($this->as)($doctor))['props']['clinic']['navigation']);
+    $inDock = $navigation->filter(fn (array $item) => $item['section'] === 'main')->pluck('key')->all();
+
+    expect($navigation->firstWhere('key', 'profile'))->toMatchArray(['label' => 'My profile', 'section' => 'admin', 'sidebar_group' => null, 'available' => true])
+        ->and($navigation->firstWhere('key', 'inventory'))->toMatchArray(['section' => 'group', 'sidebar_group' => null, 'available' => true])
+        ->and($inDock)->toBe(['dashboard', 'patients', 'my_queue', 'reports']);
+    ($this->as)($doctor)->get('/clinic/inventory')->assertOk();
+
+    // The owner's sidebar is unchanged: Stock stays under Inventory, and My profile is the practitioner's own entry.
+    $owner = collect(($this->page)(($this->asOwner)(), '/clinic/dashboard')['props']['clinic']['navigation']);
+    expect($owner->firstWhere('key', 'inventory')['sidebar_group'])->toBe('operations')
+        ->and($owner->pluck('key')->all())->not->toContain('profile');
+});
+
+test('My profile is the signed-in member\'s own record, read-only, with no fee and nobody else\'s details', function () {
+    $doctor = ($this->doctorMember)();
+    $other = $this->f->doctor('Dr. Someone Else');
+    PractitionerSchedule::create(['clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'clinic_employee_id' => $this->doctor->id, 'day_of_week' => 1, 'start_time' => '09:00:00', 'end_time' => '13:00:00', 'is_available' => true]);
+    $this->doctor->practitionerProfile()->withoutGlobalScopes()->update(['registration_number' => 'KA-12345', 'consultation_fee' => 700]);
+
+    $props = ($this->as)($doctor)->get('/clinic/my-profile')->assertOk()->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/MyProfile/Show'))->viewData('page')['props'];
+    $monday = collect($props['schedule'][0]['days'])->firstWhere('day', 'Monday');
+
+    expect($props['employee']['name'])->toBe('Dr. Dashboard')
+        ->and($props['practitioner']['registration']['number'])->toBe('KA-12345')
+        ->and($props['practitioner'])->not->toHaveKeys(['consultation_fee', 'id'])
+        ->and($monday['shifts'])->toBe(['09:00 to 13:00'])
+        ->and(json_encode($props))->not->toContain('Dr. Someone Else')
+        ->and($other->name)->toBe('Dr. Someone Else');
+    // There is no way to name another member's record, and nothing here writes.
+    ($this->as)($doctor)->get("/clinic/my-profile/{$other->id}")->assertNotFound();
+    ($this->as)($doctor)->put('/clinic/my-profile')->assertStatus(405);
+});
+
+test('the doctor dashboard shows only this doctor\'s own treatments, follow-ups and lab cases, and no clinic money', function () {
+    $doctor = ($this->doctorMember)();
+    $other = $this->f->doctor('Dr. Someone Else');
+    $patient = $this->f->patient('Meera', 'Nair');
+    $stranger = $this->f->patient('Other', 'Person');
+    $branch = $this->f->branch;
+    $this->t->actAsOwner();
+    $treatments = app(PatientTreatments::class);
+    $treatments->startAdHoc($patient, 'dental', 'Zirconia crown', $this->doctor, $branch, $this->f->owner, ['sessions_planned' => 2]);
+    $treatments->startAdHoc($stranger, 'dental', 'Braces', $other, $branch, $this->f->owner);
+
+    $followUp = fn (Patient $for, ClinicEmployee $by, string $due, string $reason) => PatientFollowUp::create([
+        'clinic_id' => $this->f->clinic->id, 'branch_id' => $branch->id, 'patient_id' => $for->id, 'practitioner_id' => $by->id,
+        'due_on' => $due, 'reason' => $reason, 'status' => PatientFollowUp::DUE, 'created_by' => $this->f->owner->id,
+    ]);
+    $followUp($patient, $this->doctor, '2026-10-12', 'Crown fitting review');
+    $followUp($patient, $this->doctor, '2026-10-05', 'Missed check');
+    $followUp($patient, $this->doctor, '2026-10-16', 'Suture check');
+    $followUp($patient, $this->doctor, '2026-11-20', 'Far away');
+    $followUp($stranger, $other, '2026-10-12', 'Not mine');
+
+    $lab = fn (ClinicEmployee $by, LabCaseStatus $status, ?string $due, string $number) => LabOrder::create([
+        'clinic_id' => $this->f->clinic->id, 'branch_id' => $branch->id, 'patient_id' => $patient->id, 'requesting_doctor_id' => $by->id,
+        'lab_order_number' => $number, 'status' => $status, 'delivery_due_date' => $due,
+    ]);
+    $lab($this->doctor, LabCaseStatus::InProduction, '2026-10-20', 'LB-1');
+    $lab($this->doctor, LabCaseStatus::InProduction, '2026-10-08', 'LB-2');
+    $lab($this->doctor, LabCaseStatus::ReadyForDelivery, '2026-10-15', 'LB-3');
+    $lab($this->doctor, LabCaseStatus::Delivered, null, 'LB-4');
+    $lab($other, LabCaseStatus::Requested, null, 'LB-5');
+
+    $props = ($this->as)($doctor)->get('/clinic/consultations')->assertOk()->viewData('page')['props'];
+
+    expect($props['active_treatments']['total'])->toBe(1)
+        ->and($props['active_treatments']['rows'])->toHaveCount(1)
+        ->and($props['active_treatments']['rows'][0])->toMatchArray(['title' => 'Zirconia crown', 'status' => 'in_progress'])
+        ->and($props['active_treatments']['rows'][0]['patient']['name'])->toBe('Meera Nair')
+        ->and($props['active_treatments']['rows'][0]['progress'])->toMatchArray(['done' => 0, 'total' => 2])
+        ->and($props['follow_ups'])->toMatchArray(['today' => 1, 'overdue' => 1, 'upcoming' => 1])
+        ->and(collect($props['follow_ups']['rows'])->pluck('reason')->all())->toBe(['Missed check', 'Crown fitting review', 'Suture check'])
+        ->and($props['lab_cases'])->toBe(['pending' => 2, 'ready' => 1, 'received' => 1, 'delayed' => 1])
+        ->and(array_keys($props['performance']))->toBe(['consultations_week', 'consultations_month', 'treatments_month'])
+        // The dashboard is clinical: nothing here is a clinic figure in rupees.
+        ->and($props)->not->toHaveKeys(['revenue', 'expenses', 'payroll', 'branches_compare']);
 });
 
 test('the owner looks across all branches or drills into one; the server alone decides who may see all', function () {
@@ -169,7 +293,7 @@ test('the sidebar lists only what the user may open, and says which destinations
     $owner = ($this->page)(($this->asOwner)(), '/clinic/dashboard')['props']['clinic']['navigation'];
     $byKey = collect($owner)->keyBy('key');
 
-    expect($byKey->keys()->all())->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'reports', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'approvals', 'staff', 'roles', 'attendance', 'leave', 'tasks', 'payroll', 'documents', 'branches','services', 'settings', 'activity', 'subscription'])
+    expect($byKey->keys()->all())->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'expenses', 'reports', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'investigations', 'messages', 'notifications', 'support', 'approvals', 'staff', 'roles', 'attendance', 'leave', 'tasks', 'payroll', 'documents', 'branches', 'services', 'settings', 'activity', 'subscription'])
         ->and($byKey['support']['available'])->toBeTrue()
         ->and($byKey['notifications']['available'])->toBeTrue()
         ->and($byKey)->not->toHaveKey('daily_closing')

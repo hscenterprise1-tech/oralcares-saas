@@ -32,6 +32,9 @@ class AttachedDocument extends Model
         'tooth_numbers',
         'reviewed_at',
         'reviewed_by',
+        'taken_on',
+        'image_kind',
+        'remarks',
     ];
 
     /** Only a document with this scan status is ever served. */
@@ -43,6 +46,9 @@ class AttachedDocument extends Model
             'scanned_at' => 'datetime',
             'tooth_numbers' => 'array',
             'reviewed_at' => 'datetime',
+            'taken_on' => 'date',
+            // [{text, by, by_name, at}, ...], oldest first; only ever added to.
+            'remarks' => 'array',
         ];
     }
 

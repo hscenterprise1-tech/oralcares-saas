@@ -19,8 +19,11 @@ use App\PatientStatus;
 use App\Services\Billing\ClinicPackages;
 use App\Services\Billing\PatientAdvanceSummary;
 use App\Services\Clinical\ClinicalCatalogue;
+use App\Services\Clinical\ImageRecord;
 use App\Services\ClinicContext;
 use App\Services\Patient\Patient360\Patient360Access;
+use App\Services\Patient\Patient360\Patient360DoctorVisit;
+use App\Services\Patient\Patient360\Patient360Printables;
 use App\Services\Patient\Patient360\Patient360SectionPolicy;
 use App\Services\Patient\Patient360\Patient360Sections;
 use App\Services\Patient\Patient360\Patient360Summary;
@@ -34,11 +37,13 @@ use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\Clinical\DefaultClinicalCatalogue;
 use App\Support\ClinicClock;
 use App\Support\ClinicFrontend;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -128,7 +133,9 @@ class Patient360Controller extends Controller
                 'owner' => $lens['owner'],
                 'owner_mode' => $lens['owner_mode'],
                 'governance' => $lens['governance'],
-                'fields' => collect($fields)->only(['clinical', 'clinical_write', 'financial', 'refunds', 'investigation_results', 'dental', 'physio'])->all(),
+                'fields' => collect($fields)->only(['clinical', 'clinical_write', 'financial', 'refunds', 'investigation_results', 'dental', 'physio', 'appointments'])->all()
+                    // The front desk prints a signed prescription without reading the consultation.
+                    + ['prescription_print' => $fields['clinical'] || $user->hasClinicPermission(ClinicPermission::FrontOffice)],
                 'pending_requests' => $pending,
                 // Records with a request already waiting on the owner, as "action:target".
                 'open_requests' => DeletionRequest::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
@@ -138,6 +145,25 @@ class Patient360Controller extends Controller
             'sections' => $sections,
             // The seven zones (`Patient360SectionPolicy::ZONES`), each with the sections this member may open.
             'zones' => Patient360SectionPolicy::zonesFor($built),
+            // A dentist reads the patient through six sections instead (`Patient360SectionPolicy::DOCTOR_TABS`); null for every other role.
+            'doctor_tabs' => Patient360SectionPolicy::doctorTabsFor($lens['persona'], $built),
+            // Their header and Today card: today's queue entry and visit count (`Patient360DoctorVisit`).
+            'doctor_visit' => $lens['persona'] === 'dental'
+                ? app(Patient360DoctorVisit::class)->build($patient, $this->clinicContext->branch(), $this->clinicContext->currentEmployee())
+                : null,
+            // Everyone else gets their role's own tabs (`Patient360SectionPolicy::ROLE_TABS`) and the patient's place in today's queue.
+            'role_tabs' => $lens['persona'] === 'dental' ? null : Patient360SectionPolicy::roleTabsFor($lens['persona'], $built),
+            'role_today' => $lens['persona'] !== 'dental' && $this->access->canViewAppointments($user)
+                ? app(Patient360DoctorVisit::class)->build($patient, $this->clinicContext->branch(), null)
+                : null,
+            // Print & Send: what this member may print or send on WhatsApp (`Patient360Printables`), fetched when opened.
+            'print_send_url' => route('clinic.patients.print-and-send', $patient, false),
+            // The one medical-history form (`PatientSafetyController::updateHistory`, which checks the same again).
+            'medical_editor' => $user->can('writeClinicalData', $patient)
+                ? [
+                    'url' => route('clinic.patients.medical-history.update', $patient, false),
+                    'custom_allowed' => ! app(PatientClinicalEntries::class)->conditionsFromCatalogue($patient->clinic_id),
+                ] : null,
             // Above the zones, on every one: the patient's open cases (modules the clinic offers).
             'active_cases' => $this->policy->allows($user, $patient, 'cases') ? app(Patient360Sections::class)->activeCases($patient, $user) : [],
             // Every role opens on the Overview; its own sections are one tap away.
@@ -170,6 +196,9 @@ class Patient360Controller extends Controller
                 ->map(fn (array $action) => [...$action, 'available' => $this->actionAvailable($action)])->values()->all(),
             'links' => [
                 'index' => route('clinic.patients.index'),
+                // Booking this patient on the Calendar, for members who may book.
+                'calendar' => $fields['appointments'] && $user->hasClinicPermission(ClinicPermission::AppointmentCreate) && ClinicFrontend::available('clinic.appointments.index')
+                    ? route('clinic.appointments.index', [], false) : null,
                 // The Billing register filtered to this patient, for members it admits (money, billing.view, a billing workspace).
                 'bills' => $this->access->canViewBilling($user) && $user->hasClinicPermission(ClinicPermission::BillingView)
                     && array_intersect(['command_center', 'front_desk', 'billing'], app(ClinicAccess::class)->workspaces()) !== [] && filled($patient->uhid)
@@ -209,6 +238,29 @@ class Patient360Controller extends Controller
      * The printable patient summary: the page's own data for this member
      * (the same role and branch rules), on paper. Audited.
      */
+    /** Print & Send: the papers and WhatsApp messages this member may give this patient. */
+    public function printables(Request $request, Patient $patient, Patient360Printables $printables): JsonResponse
+    {
+        $this->authorize('view', $patient);
+        $this->assertInClinic($patient);
+
+        return response()->json($printables->for($patient, $request->user()));
+    }
+
+    /** The slip for the patient's next booked visit. */
+    public function appointmentSlip(Request $request, Patient $patient, Patient360Printables $printables): \Illuminate\Http\Response
+    {
+        $this->authorize('view', $patient);
+        $clinic = $this->assertInClinic($patient);
+        abort_unless($this->access->canViewAppointments($request->user()), 403);
+        $appointment = $printables->nextAppointment($patient) ?? abort(404, 'No appointment is booked for this patient.');
+        app(SecurityAudit::class)->record('patient.appointment_slip_printed', $patient, ['appointment_id' => $appointment->id]);
+
+        return response()->view('clinic.appointment_slip_printable', [
+            'clinic' => $clinic, 'patient' => $patient, 'appointment' => $appointment, 'printedAt' => ClinicClock::now(),
+        ]);
+    }
+
     public function print(Request $request, Patient $patient): \Illuminate\Http\Response|RedirectResponse
     {
         $this->authorize('view', $patient);
@@ -243,10 +295,10 @@ class Patient360Controller extends Controller
         'prescribe' => 'clinic.consultations.show',
         'order_investigation' => 'clinic.consultations.show',
         'treatment_plan' => 'clinic.consultations.show',
-        'book' => 'clinic.appointments.store',
+        'book' => 'clinic.appointments.index',
         'edit' => 'clinic.patients.edit',
         'transfer' => 'clinic.patients.transfer',
-        'upload_document' => 'clinic.patients.documents.store',
+        'collect_payment' => 'clinic.billing.index',
         'approvals' => 'clinic.approvals.index',
         'checkout' => 'clinic.billing.checkout',
     ];
@@ -312,8 +364,8 @@ class Patient360Controller extends Controller
         return match (true) {
             // Check-in opens the desk's intake popup; Assign doctor is a dialog on this page; the summary prints from its own route.
             in_array($action['key'], ['check_in', 'transfer', 'print'], true) => true,
-            // The Billing section reads; collecting a payment stays on the Billing page.
-            $action['key'] === 'collect_payment' => false,
+            // Uploading happens in the Documents section on this page.
+            $action['key'] === 'upload_document' => ClinicFrontend::patient360Section('documents'),
             isset($action['section']) => ClinicFrontend::patient360Section($action['section']),
             default => isset(self::ACTION_PAGES[$action['key']]) && ClinicFrontend::available(self::ACTION_PAGES[$action['key']]),
         };
@@ -336,12 +388,19 @@ class Patient360Controller extends Controller
             'tooth_numbers' => ['nullable', 'array', 'max:32'],
             'tooth_numbers.*' => ['integer', 'between:11,85'],
             'title' => ['nullable', 'string', 'max:255'],
+            // An image's own date (not the day it was filed) and, for an X-ray, what kind it is; a doctor may add remarks with it.
+            'taken_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'image_kind' => ['nullable', Rule::in(array_keys(config('clinic_dental.image_kinds')))],
+            'remarks' => ['nullable', 'string', 'min:3', 'max:1000'],
             'encounter_id' => ['nullable', 'integer'],
             'clinical_order_item_id' => ['nullable', 'integer'],
         ]);
 
         // X-ray records are a plan capability: a clinic whose plan lacks it cannot file them.
         abort_if(($validated['document_type'] ?? null) === 'xray' && ! app(ClinicAccess::class)->allows(['capabilities' => ['xray']]), 403, 'X-ray records are not part of this clinic\'s plan.');
+
+        $isImage = array_key_exists($validated['document_type'] ?? '', ImageRecord::TYPES);
+        abort_if(filled($validated['remarks'] ?? null) && ! $request->user()->hasClinicPermission(ClinicPermission::ClinicalEdit), 403, 'Only a clinician writes remarks on an image.');
 
         $encounterId = null;
         if (! empty($validated['encounter_id'])) {
@@ -381,7 +440,12 @@ class Patient360Controller extends Controller
             'scanner' => $admitted['scanner'],
             'file_sha256' => $admitted['sha256'],
             'tooth_numbers' => ! empty($validated['tooth_numbers']) ? array_values(array_unique(array_map('intval', $validated['tooth_numbers']))) : null,
+            'taken_on' => $isImage ? ($validated['taken_on'] ?? ClinicClock::now()->toDateString()) : null,
+            'image_kind' => ($validated['document_type'] ?? null) === 'xray' ? ($validated['image_kind'] ?? null) : null,
         ]);
+        if ($isImage && filled($validated['remarks'] ?? null)) {
+            app(ImageRecord::class)->addRemark($doc, $request->user(), $validated['remarks']);
+        }
 
         PatientTimelineEvent::create([
             'organization_id' => $clinic->organization_id,

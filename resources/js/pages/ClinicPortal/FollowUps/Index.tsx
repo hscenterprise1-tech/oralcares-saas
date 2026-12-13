@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { InfiniteScroll, Link, router } from '@inertiajs/react';
-import { AlarmClock, CalendarCheck2, CalendarClock, CalendarPlus, CheckCircle2, CircleSlash, History, PhoneCall, UserRound, type LucideIcon } from 'lucide-react';
+import { AlarmClock, BellRing, CalendarCheck2,CalendarClock, CalendarPlus, CheckCircle2, CircleSlash, History, PhoneCall, UserRound, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
@@ -27,7 +27,16 @@ type FollowUp = {
   last_call: { label: string; note: string | null; on: string; by: string | null } | null;
   /** Calls in a row, newest first, that nobody picked up. */
   unanswered_calls: number;
+  /** Where the patient's reminder for this date stands; null once the follow-up is closed. */
+  reminder?: { state: 'scheduled' | 'sent' | 'failed' | 'none'; on: string | null } | null;
   links: { patient: string; complete: string; cancel: string; reschedule: string; annotate: string; book: string; call: string };
+};
+
+const REMINDER: Record<'scheduled' | 'sent' | 'failed' | 'none', string> = {
+  scheduled: 'Reminder goes out',
+  sent: 'Reminder sent',
+  failed: 'Reminder could not be sent',
+  none: 'No reminder queued',
 };
 
 /** `FollowUpBoardController::index`: the server is the contract. */
@@ -187,6 +196,13 @@ function FollowUpRow({ followUp, tab, onCall, onMove, onCancel }: { followUp: Fo
             {followUp.patient?.phone && <ContactMobile name={followUp.patient.name} phone={followUp.patient.phone} />}
             {!open && followUp.due_on && <span>Due {day(followUp.due_on)}</span>}
           </p>
+          {followUp.reminder && (
+            <p className={cn('mt-1 text-[12px]', followUp.reminder.state === 'failed' ? 'font-semibold text-cx-rose-ink' : 'text-cx-text-2')}>
+              <BellRing className="mr-1 inline h-3 w-3 align-[-1px]" aria-hidden="true" />
+              {REMINDER[followUp.reminder.state]}
+              {followUp.reminder.on ? ` ${day(followUp.reminder.on)}` : ''}
+            </p>
+          )}
           {followUp.last_call && (
             <p className="mt-1 text-[12px] text-cx-text-2 [overflow-wrap:anywhere]">
               <PhoneCall className="mr-1 inline h-3 w-3 align-[-1px]" aria-hidden="true" />

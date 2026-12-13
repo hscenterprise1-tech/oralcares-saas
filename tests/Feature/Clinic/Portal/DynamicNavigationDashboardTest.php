@@ -182,11 +182,13 @@ it('shows Billing once its page exists and the plan includes it', function () {
     expect(dynamicDashboard(dynamicMember(owner: true))['navigation'])->toContain('billing');
 });
 
-it('lists Reports for whoever runs the clinic, and not for billing staff', function () {
+it('lists Reports for whoever runs the clinic and the billing desk, and not for reception', function () {
     expect(Route::has('clinic.reports.index'))->toBeTrue()
         ->and(dynamicDashboard(dynamicMember(owner: true))['navigation'])->toContain('reports')
         ->and(dynamicDashboard(dynamicMember(roles: [ClinicRole::ClinicAdmin]))['navigation'])->toContain('reports')
-        ->and(dynamicDashboard(dynamicMember(roles: [ClinicRole::BillingStaff]))['navigation'])->not->toContain('reports');
+        // The billing desk reads the day-to-day money reports (`ClinicReports::seesMoneyReports`).
+        ->and(dynamicDashboard(dynamicMember(roles: [ClinicRole::BillingStaff]))['navigation'])->toContain('reports')
+        ->and(dynamicDashboard(dynamicMember(roles: [ClinicRole::Receptionist]))['navigation'])->not->toContain('reports');
 
     actAsDynamic(dynamicMember(owner: true))->get('/clinic/reports')->assertOk();
 });
@@ -518,4 +520,70 @@ it('loads every widget the owner and an administrator see, without one failing',
 
     // A cancelled booking is not today's appointment.
     expect(collect($sections['today']['figures'])->firstWhere('key', 'appointments_today')['value'])->toBe(0);
+});
+
+/*
+ * The owner's grouped sidebar
+ */
+
+/** @return list<array<string, mixed>> The navigation exactly as the shell receives it. */
+function dynamicNavigationPayload(array $member): array
+{
+    $navigation = [];
+    actAsDynamic($member)->followingRedirects()->get('/clinic/dashboard')->assertOk()
+        ->assertInertia(function (AssertableInertia $page) use (&$navigation) {
+            $navigation = $page->toArray()['props']['clinic']['navigation'];
+        });
+
+    return $navigation;
+}
+
+it('groups the owner\'s sidebar by responsibility, each destination once, with the owner\'s own names', function () {
+    dynamicPlan(['patients', 'appointments', 'billing']);
+    $sidebar = collect(dynamicNavigationPayload(dynamicMember(owner: true)))->filter(fn (array $entry) => $entry['sidebar_group'] !== null);
+
+    $groups = $sidebar->groupBy('sidebar_group')->map(fn ($entries) => $entries->sortBy('sidebar_order')->pluck('sidebar_label')->all());
+
+    $order = $sidebar->pluck('sidebar_group_order', 'sidebar_group')->sort()->keys()->all();
+    expect($order)->toBe(array_values(array_intersect(array_keys(ClinicNavigation::OWNER_SIDEBAR_GROUPS), $order)));
+
+    expect($sidebar->pluck('key')->duplicates()->all())->toBe([])
+        ->and($sidebar->pluck('href')->filter()->duplicates()->all())->toBe([])
+        ->and(array_keys($groups->all()))->each->toBeIn(array_keys(ClinicNavigation::OWNER_SIDEBAR_GROUPS))
+        ->and($groups['overview'])->toBe(['Command Center', 'Calendar'])
+        ->and($groups['operations'])->toContain('Patients', 'Front Desk & Queue')
+        ->and($groups['finance'])->toContain('Billing & Payments', 'Expenses', 'Payroll')
+        ->and($groups['team'])->toContain('Staff & Doctors', 'Attendance & Shifts', 'Roles & Permissions')
+        ->and($groups['management'])->toContain('Reports & Analytics', 'Approvals', 'Tasks')
+        ->and($groups['configuration'])->toContain('Clinic Settings', 'Services & Prices', 'My Plan & Usage');
+});
+
+it('keeps the owner\'s tab-only pages out of the sidebar and points them at the item they belong to', function () {
+    dynamicPlan(['patients', 'appointments', 'billing']);
+    $navigation = collect(dynamicNavigationPayload(dynamicMember(owner: true)))->keyBy('key');
+
+    expect($navigation['investigations']['sidebar_group'])->toBeNull()
+        ->and($navigation['investigations']['sidebar_parent'])->toBe('lab')
+        ->and($navigation['leave']['sidebar_parent'])->toBe('attendance')
+        ->and($navigation['notifications']['sidebar_group'])->toBeNull();
+});
+
+it('leaves everyone else\'s sidebar as the plain Main and Manage list, and gives the owner\'s extra entries to nobody else', function () {
+    dynamicPlan(['patients', 'appointments', 'billing']);
+    $navigation = collect(dynamicNavigationPayload(dynamicMember(roles: [ClinicRole::Receptionist])));
+
+    expect($navigation->pluck('sidebar_group')->filter()->unique()->values()->all())->each->toBeIn(['main', 'manage'])
+        ->and($navigation->pluck('key')->all())->not->toContain('investigations', 'expenses')
+        ->and($navigation->filter(fn (array $entry) => $entry['sidebar_parent'] !== null)->count())->toBe(0);
+});
+
+it('gives each sidebar destination of the owner its own icon', function () {
+    dynamicPlan(['patients', 'appointments', 'billing']);
+    $icons = collect(dynamicNavigationPayload(dynamicMember(owner: true)))->filter(fn (array $entry) => $entry['sidebar_group'] !== null)->pluck('icon', 'key');
+    $known = file_get_contents(resource_path('js/clinic/ui/visuals.ts'));
+
+    expect($icons->duplicates()->all())->toBe([]);
+    foreach ($icons->unique() as $icon) {
+        expect($known)->toMatch("/^\\s*(['\"]?)".preg_quote($icon, '/').'\\1:/m');
+    }
 });

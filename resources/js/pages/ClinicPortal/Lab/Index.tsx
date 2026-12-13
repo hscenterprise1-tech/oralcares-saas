@@ -19,6 +19,8 @@ interface LabCase {
   id: number;
   number: string;
   stage: Stage;
+  /** Where a try-in stands, for a case that has had one. */
+  trial?: string | null;
   patient: { name: string; url: string };
   work: string;
   teeth: number[];
@@ -65,7 +67,7 @@ function status(item: LabCase): { text: string; tone: string } {
   return {
     to_send: { text: 'Not sent yet', tone: 'bg-cx-amber-bg text-cx-amber-ink' },
     at_lab: { text: 'At the lab', tone: 'bg-[#E0EEFF] text-[#1D4ED8]' },
-    to_fit: { text: 'Arrived', tone: 'bg-cx-violet-bg text-cx-violet-ink' },
+    to_fit: { text: item.trial ?? 'Arrived', tone: 'bg-cx-violet-bg text-cx-violet-ink' },
     done: { text: 'Fitted', tone: 'bg-cx-green-bg text-cx-green-ink' },
   }[item.stage];
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\AppointmentStatus;
 use App\ClinicRole;
 use App\Models\Appointment;
 use App\Models\ClinicalEncounter;
@@ -16,7 +17,10 @@ use App\Models\TreatmentRecord;
 use App\Models\TreatmentRecordSitting;
 use App\Services\Clinical\EncounterWorkspace;
 use App\Services\Clinical\PrescriptionAllergyCheck;
+use App\Services\Dental\DentalRecord;
 use App\Services\Patient\PatientAutomation;
+use App\Services\Reception\ReceptionCheckIn;
+use App\Services\Reception\VisitContext;
 use App\TreatmentStatus;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -60,11 +64,16 @@ test('finishing charts the findings, does today\'s work, plans the rest and sign
         ],
     ])->assertSessionHasNoErrors();
 
-    $plan = TreatmentPlan::withoutGlobalScopes()->where('patient_id', $this->patient->id)->sole();
-    $records = $plan->records()->orderBy('sort_order')->get();
+    // What was done today is on a plan accepted in the visit; what was only planned waits on its own plan for the patient's answer.
+    $done = TreatmentPlan::withoutGlobalScopes()->where('patient_id', $this->patient->id)->where('title', 'like', 'Visit %')->sole();
+    $later = TreatmentPlan::withoutGlobalScopes()->where('patient_id', $this->patient->id)->where('title', 'like', 'Planned on %')->sole();
 
-    expect($records[0]->status)->toBe(TreatmentStatus::Completed)
-        ->and($records[1]->status)->toBe(TreatmentStatus::Planned)
+    expect($done->status)->toBe(TreatmentPlan::COMPLETED)
+        ->and($done->consent_method)->toBe(TreatmentPlan::CHAIRSIDE)
+        ->and($done->records()->sole()->status)->toBe(TreatmentStatus::Completed)
+        ->and($later->status)->toBe(TreatmentPlan::PROPOSED)
+        ->and($later->accepted_at)->toBeNull()
+        ->and($later->records()->sole()->status)->toBe(TreatmentStatus::Proposed)
         ->and(PatientProcedure::withoutGlobalScopes()->where('encounter_id', $this->encounter->id)->count())->toBe(1)
         ->and(PatientDentalChart::withoutGlobalScopes()->where('patient_id', $this->patient->id)->pluck('tooth_number')->all())->toContain(36)
         ->and($this->encounter->fresh()->isFinalized())->toBeTrue()
@@ -211,6 +220,19 @@ test('the visit screen carries the patient\'s allergy and what is usually done f
             ->where('dental.suggestions.caries.services.0', 'filling'));
 });
 
+test('the visit screen shows the safety alerts staff recorded, the most severe first, and not removed ones', function () {
+    $alert = fn (string $description, string $severity) => $this->patient->alerts()->create(['clinic_id' => $this->f->clinic->id, 'type' => 'manual', 'description' => $description, 'severity' => $severity]);
+    $alert('Faints at needles', 'moderate');
+    $alert('On blood thinners', 'critical');
+    $alert('Old warning', 'critical')->forceFill(['resolved_at' => now()])->save();
+
+    ($this->asDoctor)()->get("/clinic/consultations/{$this->encounter->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('dental.alerts', [
+            ['kind' => 'alert', 'label' => 'On blood thinners', 'severity' => 'critical'],
+            ['kind' => 'alert', 'label' => 'Faints at needles', 'severity' => 'moderate'],
+        ]));
+});
+
 test('a prescription written on the visit screen is issued with the visit', function () {
     $line = ['drug_name' => 'Amoxicillin 500 mg', 'dosage' => '1 capsule', 'frequency' => 'Three times a day', 'duration' => '5 days'];
 
@@ -223,6 +245,19 @@ test('a prescription written on the visit screen is issued with the visit', func
     expect($prescription->status)->toBe(Prescription::FINALIZED)
         ->and($prescription->items()->count())->toBe(1)
         ->and($this->encounter->fresh()->isFinalized())->toBeTrue();
+});
+
+test('the next visit shows what was prescribed here lately and what was done last time', function () {
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/finish", [
+        'consultation' => ['complaint' => 'Pain'],
+        'prescription' => ['items' => [['drug_name' => 'Amoxicillin 500 mg', 'dosage' => '1 capsule', 'frequency' => 'Three times a day', 'duration' => '5 days']]],
+    ])->assertSessionHasNoErrors();
+    $next = app(EncounterWorkspace::class)->startForPatient($this->patient, $this->f->branch, $this->me);
+
+    ($this->asDoctor)()->get("/clinic/consultations/{$next->id}")->assertInertia(fn (Assert $page) => $page
+        ->where('dental.medical.record.recent_medicines', ['Amoxicillin 500 mg'])
+        ->where('dental.context.previous_visit.complaint', 'Pain')
+        ->where('dental.context.previous_visit.work', []));
 });
 
 test('with a documented allergy the prescription is refused until the allergy list is reviewed, and nothing is signed', function () {
@@ -255,7 +290,7 @@ test('every one-tap prescription template fits what a prescription line can hold
     expect(Prescription::withoutGlobalScopes()->where('encounter_id', $this->encounter->id)->sole()->items()->count())->toBe(count($lines));
 });
 
-test('a root canal done over three visits is billed in three shares, resumes at the right stage and closes on the last', function () {
+test('a root canal done over three visits is billed in three shares, resumes at the right stage and stays open after the last until it is signed off', function () {
     ClinicalProcedurePrice::create(['clinic_id' => $this->f->clinic->id, 'branch_id' => null, 'clinical_procedure_id' => $this->rct->id, 'price' => 6500, 'is_available' => true]);
 
     $visit = function (array $row, $encounter) {
@@ -281,7 +316,8 @@ test('a root canal done over three visits is billed in three shares, resumes at 
     $visit(['id' => $item->id, 'done' => true, 'visits' => 3, 'condition' => 'root_canal'], $third);
 
     $sittings = $item->fresh()->sittings;
-    expect($item->fresh()->status)->toBe(TreatmentStatus::Completed)
+    // The last sitting does not close the treatment: the doctor signs it off (MultiSittingTreatmentTest).
+    expect($item->fresh()->status)->toBe(TreatmentStatus::Started)
         ->and($sittings->pluck('stage')->all())->toBe(['Access opening and cleaning', 'Cleaning and dressing', 'Obturation'])
         ->and(round((float) $sittings->sum('charged'), 2))->toBe(6500.0)
         ->and(round((float) PatientProcedure::withoutGlobalScopes()->where('patient_id', $this->patient->id)->sum('charged_amount'), 2))->toBe(6500.0)
@@ -411,4 +447,147 @@ test('Still to do counts only what is left to bill of a treatment already billed
     $response = ($this->asDoctor)()->getJson("/clinic/patients/{$this->patient->id}/360/dental")->assertOk();
 
     expect((float) $response->json('summary.estimate_to_do'))->toBe(4500.0)->and($response->json('summary.items_to_do'))->toBe(1);
+});
+
+test('the workspace tells the doctor who the visit is for: doctor, booking, last visit and open plans, and offers the examination vocabulary', function () {
+    $earlier = app(EncounterWorkspace::class)->startForPatient($this->patient, $this->f->branch, $this->me);
+    ($this->asDoctor)()->post("/clinic/consultations/{$earlier->id}/dental/finish", ['consultation' => ['complaint' => 'Sensitivity to cold', 'diagnosis' => 'Dentine hypersensitivity']])->assertSessionHasNoErrors();
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/plans", [
+        'title' => 'Restore', 'items' => [['clinical_procedure_id' => $this->filling->id, 'tooth_number' => 37, 'surfaces' => ['O']]],
+    ])->assertSessionHasNoErrors();
+    $booking = Appointment::create([
+        'clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $this->patient->id, 'practitioner_id' => $this->me->id,
+        'scheduled_at' => '2026-10-02 10:30:00', 'duration_minutes' => 30, 'status' => AppointmentStatus::Scheduled, 'appointment_type' => 'follow_up',
+    ]);
+    $item = app(ReceptionCheckIn::class)->checkIn(
+        $this->f->clinic, $this->f->branch, $this->patient, appointment: $booking, doctor: $this->me,
+        context: VisitContext::fromInput($this->f->clinic, ['visit_specialty' => 'dental', 'visit_reason' => 'Crown fitting']),
+    );
+    ($this->asDoctor)()->post("/clinic/consultations/queue/{$item->id}")->assertRedirect();
+    $visit = ClinicalEncounter::withoutGlobalScopes()->where('patient_id', $this->patient->id)->whereNull('finalized_at')->latest('id')->first();
+
+    ($this->asDoctor)()->get("/clinic/consultations/{$visit->id}")->assertInertia(fn (Assert $page) => $page
+        ->where('dental.context.doctor', 'Dr. Me')
+        ->where('dental.context.appointment', ['at' => '2026-10-02T10:30:00', 'type' => 'Follow-up'])
+        ->where('dental.context.previous_visit.complaint', 'Sensitivity to cold')
+        ->where('dental.context.open_plans.0.title', 'Restore')
+        ->where('dental.context.open_plans.0.open', 1)
+        // The spec's complaints, several at once, with Other.
+        ->where('dental.complaints', fn ($rows) => collect($rows)->pluck('label')->intersect(['Tooth pain', 'Sensitivity', 'Swelling', 'Bleeding gums', 'Broken tooth', 'Missing tooth', 'Difficulty chewing', 'Cosmetic concern', 'Other'])->count() === 9)
+        ->where('dental.examination.parts', fn ($parts) => collect($parts)->pluck('key')->all() === ['intraoral', 'extraoral', 'mobility', 'caries', 'periodontal', 'soft_tissue', 'restorations', 'other'])
+        ->where('dental.examination.saved', [])
+        ->where('dental.diagnosis.priorities', fn ($rows) => collect($rows)->pluck('key')->all() === ['urgent', 'high', 'routine', 'elective']));
+});
+
+test('finishing keeps the examination by part with its tooth or region, and several diagnoses each with teeth, severity, priority and proposed procedure', function () {
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/finish", [
+        'consultation' => ['complaint' => 'Tooth pain, Swelling', 'findings' => 'Patient anxious', 'advice' => 'Review in a week; soft diet'],
+        'examination' => [
+            ['part' => 'mobility', 'finding' => 'Mobile', 'tooth' => 36, 'grade' => '2'],
+            ['part' => 'soft_tissue', 'finding' => 'Swelling', 'region' => 'Lower left'],
+            ['part' => 'caries', 'finding' => 'Deep caries near pulp', 'tooth' => 46],
+        ],
+        'diagnoses' => [
+            ['description' => 'Irreversible pulpitis', 'teeth' => [46], 'severity' => 'severe', 'priority' => 'urgent', 'procedure_id' => $this->rct->id, 'notes' => 'Night pain'],
+            ['description' => 'Chronic periodontitis', 'teeth' => [36, 37], 'severity' => 'moderate', 'priority' => 'routine'],
+        ],
+    ])->assertSessionHasNoErrors();
+
+    $encounter = $this->encounter->fresh();
+    $rows = $encounter->diagnoses()->withoutGlobalScopes()->orderBy('id')->get();
+
+    expect($encounter->examination_findings)->toHaveCount(3)
+        ->and($encounter->examination_findings[0])->toBe(['part' => 'mobility', 'finding' => 'Mobile', 'tooth' => 36, 'region' => null, 'grade' => '2'])
+        ->and($encounter->examination)->toContain("Tooth mobility: Mobile (Grade 2 · up to 1 mm) — tooth 36\nSoft tissue findings: Swelling — Lower left\nCaries: Deep caries near pulp — tooth 46")
+        ->and($encounter->examination)->toEndWith('Patient anxious')
+        ->and($rows->pluck('description')->all())->toBe(['Irreversible pulpitis', 'Chronic periodontitis'])
+        ->and($rows->pluck('is_primary')->map(fn ($primary) => (bool) $primary)->all())->toBe([true, false])
+        ->and($rows[0]->details)->toBe(['teeth' => [46], 'severity' => 'severe', 'priority' => 'urgent', 'procedure' => ['id' => $this->rct->id, 'name' => 'Root canal treatment'], 'notes' => 'Night pain'])
+        ->and($rows[1]->details)->toBe(['teeth' => [36, 37], 'severity' => 'moderate', 'priority' => 'routine'])
+        ->and($encounter->follow_up_note)->toBe('Review in a week; soft diet')
+        ->and(app(EncounterWorkspace::class)->signatureIsIntact($encounter))->toBeTrue();
+
+    // The signed visit reads back exactly what was recorded.
+    ($this->asDoctor)()->get("/clinic/consultations/{$this->encounter->id}")->assertInertia(fn (Assert $page) => $page
+        ->where('dental.finished', true)
+        ->where('dental.consultation.findings', 'Patient anxious')
+        ->has('dental.examination.saved', 3)
+        ->where('dental.diagnosis.saved.0', ['description' => 'Irreversible pulpitis', 'status' => 'confirmed', 'teeth' => [46], 'severity' => 'severe', 'priority' => 'urgent', 'procedure_id' => $this->rct->id, 'procedure' => 'Root canal treatment', 'notes' => 'Night pain'])
+        ->where('dental.diagnosis.saved.1.teeth', [36, 37]));
+});
+
+test('what is signed cannot be changed underneath: editing the examination or a diagnosis after signing breaks the signature', function () {
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/finish", [
+        'examination' => [['part' => 'caries', 'finding' => 'Moderate caries', 'tooth' => 46]],
+        'diagnoses' => [['description' => 'Dental caries', 'teeth' => [46], 'severity' => 'mild']],
+    ])->assertSessionHasNoErrors();
+    $workspace = app(EncounterWorkspace::class);
+    expect($workspace->signatureIsIntact($this->encounter->fresh()))->toBeTrue();
+
+    $diagnosis = $this->encounter->diagnoses()->withoutGlobalScopes()->sole();
+    $diagnosis->forceFill(['details' => ['teeth' => [46], 'severity' => 'severe']])->saveQuietly();
+    expect($workspace->signatureIsIntact($this->encounter->fresh()))->toBeFalse();
+
+    $diagnosis->forceFill(['details' => ['teeth' => [46], 'severity' => 'mild']])->saveQuietly();
+    expect($workspace->signatureIsIntact($this->encounter->fresh()))->toBeTrue();
+
+    ClinicalEncounter::withoutGlobalScopes()->whereKey($this->encounter->id)->update(['examination_findings' => json_encode([['part' => 'caries', 'finding' => 'Healthy', 'tooth' => 46, 'region' => null, 'grade' => null]])]);
+    expect($workspace->signatureIsIntact($this->encounter->fresh()))->toBeFalse();
+});
+
+test('a visit signed with a plain diagnosis, as before, still verifies and keeps no structure', function () {
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/finish", ['consultation' => ['complaint' => 'Pain', 'diagnosis' => 'Dental caries']])->assertSessionHasNoErrors();
+
+    $encounter = $this->encounter->fresh();
+
+    expect($encounter->examination_findings)->toBeNull()
+        ->and($encounter->diagnoses()->withoutGlobalScopes()->sole()->details)->toBeNull()
+        ->and(app(EncounterWorkspace::class)->signatureIsIntact($encounter))->toBeTrue();
+});
+
+test('the visit tells the screen where a tooth\'s record is, when it was charted, and whether an image may be filed for it', function () {
+    app(DentalRecord::class)->recordFinding($this->encounter, 36, 'caries', ['O'], null, $this->me);
+
+    ($this->asDoctor)()->get("/clinic/consultations/{$this->encounter->id}")->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('links.tooth', url("/clinic/consultations/{$this->encounter->id}/dental/teeth/__TOOTH__"))
+        ->where('dental.teeth.0.tooth', 36)
+        ->where('dental.teeth.0.at', fn ($at) => str_starts_with((string) $at, '2026-10-02'))
+        ->where('attach.url', route('clinic.patients.documents.store', $this->patient->id))
+        ->where('attach.types', fn ($types) => collect($types)->pluck('key')->contains('intraoral_photo')));
+
+    // A signed visit takes no more images: there is nothing to attach them to.
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/finish", ['consultation' => ['complaint' => 'Pain']])->assertSessionHasNoErrors();
+    ($this->asDoctor)()->get("/clinic/consultations/{$this->encounter->id}")->assertInertia(fn (Assert $page) => $page->where('attach', null));
+});
+
+test('a note on a tooth is kept with that finding in the chart and in its history', function () {
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/finish", [
+        'consultation' => ['complaint' => 'Pain'],
+        'findings' => [['tooth' => 36, 'condition' => 'caries', 'surfaces' => ['O', 'D'], 'note' => 'Deep, near the pulp'], ['tooth' => 85, 'condition' => 'caries', 'surfaces' => ['O']]],
+    ])->assertSessionHasNoErrors();
+
+    $chart = PatientDentalChart::withoutGlobalScopes()->where('patient_id', $this->patient->id)->orderBy('tooth_number')->get();
+
+    // A child tooth (FDI 85) is charted as readily as an adult one.
+    expect($chart->pluck('tooth_number')->all())->toBe([36, 85])
+        ->and($chart[0]->notes)->toBe('Deep, near the pulp')
+        ->and($chart[0]->surfaces)->toBe(['O', 'D'])
+        ->and($chart[1]->notes)->toBeNull();
+
+    ($this->asDoctor)()->getJson("/clinic/consultations/{$this->encounter->id}/dental/teeth/36")->assertOk()->assertJsonPath('data.0.notes', 'Deep, near the pulp');
+});
+
+test('an examination part, severity or priority outside the vocabulary, or a finding tied to nothing, is refused', function () {
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/finish", [
+        'consultation' => ['complaint' => 'Pain'],
+        'examination' => [['part' => 'bogus', 'finding' => 'x']],
+        'diagnoses' => [['description' => 'Caries', 'severity' => 'dire', 'priority' => 'whenever', 'teeth' => [99]]],
+    ])->assertSessionHasErrors(['examination.0.part', 'diagnoses.0.severity', 'diagnoses.0.priority', 'diagnoses.0.teeth.0']);
+
+    ($this->asDoctor)()->post("/clinic/consultations/{$this->encounter->id}/dental/finish", [
+        'consultation' => ['complaint' => 'Pain'],
+        'examination' => [['part' => 'caries', 'finding' => 'Deep caries']],
+    ])->assertSessionHasErrors(['examination.0.tooth', 'examination.0.region']);
+
+    expect($this->encounter->fresh()->isFinalized())->toBeFalse();
 });

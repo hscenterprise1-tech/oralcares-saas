@@ -113,6 +113,7 @@ class PatientController extends Controller
             'last_visit_from' => ['nullable', 'date'],
             'last_visit_to' => array_values(array_filter(['nullable', 'date', $request->filled('last_visit_from') ? 'after_or_equal:last_visit_from' : null])),
             'has_due' => ['nullable', 'boolean'],
+            'follow_up_due' => ['nullable', 'boolean'],
             'view' => ['nullable', Rule::in([PatientDirectoryAudience::VIEW_MINE, PatientDirectoryAudience::VIEW_TODAY, PatientDirectoryAudience::VIEW_ALL])],
             // The earlier "My patients / All patients" switch, kept for old links.
             'tab' => ['nullable', Rule::in(['mine', 'all'])],
@@ -123,7 +124,7 @@ class PatientController extends Controller
         $view = $audience->resolveView($validated['view'] ?? $validated['tab'] ?? null);
         $scope = $audience->filtersFor($view);
         // In a doctor's own list the doctor is the filter; nobody else's patients can be asked for.
-        $practitioner = isset($scope['practitioner_id']) ? null : ($validated['practitioner_id'] ?? null);
+        $practitioner = isset($scope['own_doctor_id']) ? null : ($validated['practitioner_id'] ?? null);
 
         $filters = array_filter([
             'q' => trim((string) ($validated['q'] ?? '')),
@@ -143,6 +144,7 @@ class PatientController extends Controller
             'last_visit_to' => $validated['last_visit_to'] ?? null,
             // Who owes money is billing information: ignored for anyone who may not see bills.
             'has_due' => ($validated['has_due'] ?? false) && $request->user()->hasClinicPermission(ClinicPermission::BillingView) ? true : null,
+            'follow_up_due' => ($validated['follow_up_due'] ?? false) ? true : null,
         ], fn ($value) => $value !== null && $value !== '');
 
         $canSeeContact = $audience->canSeeContact($request->user());
@@ -167,6 +169,7 @@ class PatientController extends Controller
                 'last_visit_from' => $filters['last_visit_from'] ?? '',
                 'last_visit_to' => $filters['last_visit_to'] ?? '',
                 'has_due' => isset($filters['has_due']) ? '1' : '',
+                'follow_up_due' => isset($filters['follow_up_due']) ? '1' : '',
                 'view' => $view,
             ],
             'options' => [

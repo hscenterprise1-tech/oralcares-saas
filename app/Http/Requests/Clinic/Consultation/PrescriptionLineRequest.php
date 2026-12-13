@@ -30,6 +30,7 @@ class PrescriptionLineRequest extends FormRequest
             'dosage' => ['required', 'string', 'max:60'],
             'frequency' => ['required', 'string', 'max:30'],
             'duration' => ['required', 'string', 'max:40'],
+            'quantity' => ['nullable', 'string', 'max:40'],
             'route' => ['nullable', Rule::in(array_keys(config('clinic_prescriptions.routes')))],
             'timing' => ['nullable', Rule::in(array_keys(config('clinic_prescriptions.timings')))],
             'instructions' => ['nullable', 'string', 'max:255'],

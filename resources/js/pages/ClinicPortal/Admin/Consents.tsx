@@ -48,7 +48,7 @@ function ConsentsPage({ types, specialties, settings_links, links }: Props) {
     router.post(`${links.base}/${type.id}/active`, { active } as never, { preserveScroll: true, onStart: () => setBusyId(type.id), onFinish: () => setBusyId(null) });
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] pb-12">
+    <div className="w-full pb-12">
       <SettingsTabs active="consents" links={settings_links} />
       <PageHeader
         icon={FileSignature}

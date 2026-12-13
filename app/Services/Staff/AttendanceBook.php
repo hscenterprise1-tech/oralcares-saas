@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\ClinicAttendance;
 use App\Models\ClinicDutyHour;
 use App\Models\ClinicEmployee;
+use App\Models\ClinicShift;
 use App\Models\Leave;
 use App\Models\User;
 use App\Services\Security\SecurityAudit;
@@ -223,23 +224,56 @@ class AttendanceBook
      *
      * @param  list<int>  $days
      */
-    public function setRoster(ClinicEmployee $employee, array $days, ?string $from, ?string $to, User $by): void
+    public function setRoster(ClinicEmployee $employee, array $days, ?string $from, ?string $to, User $by, ?ClinicShift $shift = null): void
     {
+        if ($shift !== null) {
+            $from = substr((string) $shift->starts_at, 0, 5);
+            $to = substr((string) $shift->ends_at, 0, 5);
+        }
         $days = array_values(array_unique(array_map('intval', $days)));
         if ($days !== [] && (! $from || ! $to || $to <= $from)) {
             throw ValidationException::withMessages(['to' => 'The duty must end after it starts.']);
         }
 
-        DB::transaction(function () use ($employee, $days, $from, $to) {
+        DB::transaction(function () use ($employee, $days, $from, $to, $shift) {
             ClinicDutyHour::query()->withoutGlobalScopes()->where('clinic_employee_id', $employee->id)->delete();
             foreach ($days as $day) {
                 ClinicDutyHour::query()->withoutGlobalScopes()->create([
-                    'clinic_id' => $employee->clinic_id, 'clinic_employee_id' => $employee->id,
+                    'clinic_id' => $employee->clinic_id, 'clinic_employee_id' => $employee->id, 'clinic_shift_id' => $shift?->id,
                     'day_of_week' => $day, 'starts_at' => $from.':00', 'ends_at' => $to.':00',
                 ]);
             }
         });
         $this->audit->record('attendance.roster_set', $employee, ['days' => count($days), 'changed_by' => $by->id], ['clinic_id' => $employee->clinic_id]);
+    }
+
+    /**
+     * Add a shift (no `$shift`) or change one; the duty hours that follow it move with it.
+     */
+    public function saveShift(int $clinicId, string $name, string $from, string $to, User $by, ?ClinicShift $shift = null): ClinicShift
+    {
+        if ($to <= $from) {
+            throw ValidationException::withMessages(['to' => 'The shift must end after it starts.']);
+        }
+        if (ClinicShift::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)->where('name', $name)->when($shift, fn ($q) => $q->whereKeyNot($shift->id))->exists()) {
+            throw ValidationException::withMessages(['name' => 'A shift with this name already exists.']);
+        }
+
+        return DB::transaction(function () use ($clinicId, $name, $from, $to, $by, $shift) {
+            $shift ??= new ClinicShift(['clinic_id' => $clinicId]);
+            $shift->fill(['name' => $name, 'starts_at' => $from.':00', 'ends_at' => $to.':00'])->save();
+            ClinicDutyHour::query()->withoutGlobalScopes()->where('clinic_shift_id', $shift->id)->update(['starts_at' => $from.':00', 'ends_at' => $to.':00']);
+            $this->audit->record('attendance.shift_saved', $shift, ['changed_by' => $by->id], ['clinic_id' => $clinicId]);
+
+            return $shift;
+        });
+    }
+
+    /** Remove a shift; people on it keep the hours it gave them, now as their own. */
+    public function deleteShift(ClinicShift $shift, User $by): void
+    {
+        $this->audit->record('attendance.shift_deleted', $shift, ['changed_by' => $by->id], ['clinic_id' => $shift->clinic_id]);
+        $shift->delete();
     }
 
     /**

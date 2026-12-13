@@ -108,6 +108,35 @@ return [
     ],
 
     /*
+    | The clinical examination, one part at a time. `link` says what a finding of the part is tied to: a `tooth` (FDI number),
+    | a `region` of the mouth or face, or `either`. `presets` are the usual findings, one tap each; a doctor may always type
+    | their own. `grades` (tooth mobility) are Miller's classes.
+    */
+    'examination' => [
+        'intraoral' => ['label' => 'Intraoral examination', 'link' => 'region', 'presets' => ['Oral hygiene good', 'Oral hygiene fair', 'Oral hygiene poor', 'Calculus present', 'Stains present', 'Occlusion normal', 'Malocclusion', 'Reduced mouth opening']],
+        'extraoral' => ['label' => 'Extraoral examination', 'link' => 'region', 'presets' => ['Face symmetrical', 'Facial swelling', 'Lymph nodes tender', 'Lymph nodes enlarged', 'TMJ clicking', 'TMJ pain', 'Mouth opening normal']],
+        'mobility' => ['label' => 'Tooth mobility', 'link' => 'tooth', 'presets' => [], 'grades' => ['1' => 'Grade 1 · slight', '2' => 'Grade 2 · up to 1 mm', '3' => 'Grade 3 · moves with pressure']],
+        'caries' => ['label' => 'Caries', 'link' => 'tooth', 'presets' => ['Incipient caries', 'Moderate caries', 'Deep caries near pulp', 'Pit and fissure caries', 'Root caries']],
+        'periodontal' => ['label' => 'Periodontal condition', 'link' => 'either', 'presets' => ['Gingivitis', 'Bleeding on probing', 'Pocketing', 'Gingival recession', 'Calculus', 'Furcation involvement']],
+        'soft_tissue' => ['label' => 'Soft tissue findings', 'link' => 'region', 'presets' => ['Normal', 'Ulcer', 'White patch', 'Red patch', 'Swelling', 'Sinus tract']],
+        'restorations' => ['label' => 'Existing restorations', 'link' => 'tooth', 'presets' => ['Filling', 'Crown', 'Bridge', 'Root canal treated', 'Implant', 'Defective margin', 'Failed restoration']],
+        'other' => ['label' => 'Other observations', 'link' => 'either', 'presets' => []],
+    ],
+
+    /** Regions a finding can be tied to when it is not on one tooth. */
+    'regions' => [
+        'Whole mouth', 'Upper right', 'Upper left', 'Lower right', 'Lower left', 'Upper front', 'Lower front',
+        'Tongue', 'Floor of mouth', 'Palate', 'Cheek (buccal mucosa)', 'Lips', 'Gums', 'Face', 'Neck', 'TMJ',
+    ],
+
+    /** How severe a diagnosis is, and how soon it needs treatment. */
+    'severities' => ['mild' => 'Mild', 'moderate' => 'Moderate', 'severe' => 'Severe'],
+    'priorities' => ['urgent' => 'Urgent', 'high' => 'High', 'routine' => 'Routine', 'elective' => 'Elective'],
+
+    /** How a treatment of several sittings turned out, as the doctor signs it off. */
+    'outcomes' => ['as_planned' => 'Done as planned', 'with_changes' => 'Done, with changes to the plan', 'with_complication' => 'Done, with a complication'],
+
+    /*
     | What a doctor usually does about a finding: words matched against the clinic's own service names, so the visit screen
     | offers them as one-tap chips (a clinic that names a service differently simply gets fewer). `diagnosis` is the
     | wording a finding adds to the visit's diagnosis.
@@ -155,19 +184,31 @@ return [
     */
     'prescription_templates' => [
         ['key' => 'pain_antibiotic', 'label' => 'Pain and antibiotic', 'lines' => [
-            ['drug_name' => 'Amoxicillin 500 mg', 'dosage' => '1 capsule', 'frequency' => 'Three times a day', 'duration' => '5 days', 'instructions' => 'After food'],
-            ['drug_name' => 'Ibuprofen 400 mg', 'dosage' => '1 tablet', 'frequency' => 'When in pain, max 3 a day', 'duration' => '3 days', 'instructions' => 'After food'],
+            ['drug_name' => 'Amoxicillin 500 mg', 'dosage' => '1 capsule', 'frequency' => 'Three times a day', 'duration' => '5 days', 'quantity' => '15 capsules', 'timing' => 'after_food', 'instructions' => null],
+            ['drug_name' => 'Ibuprofen 400 mg', 'dosage' => '1 tablet', 'frequency' => 'When in pain, max 3 a day', 'duration' => '3 days', 'quantity' => '9 tablets', 'timing' => 'after_food', 'instructions' => null],
         ]],
         ['key' => 'after_extraction', 'label' => 'After extraction', 'lines' => [
-            ['drug_name' => 'Paracetamol 650 mg', 'dosage' => '1 tablet', 'frequency' => 'When in pain, max 3 a day', 'duration' => '3 days', 'instructions' => 'After food'],
-            ['drug_name' => 'Chlorhexidine 0.2% mouthwash', 'dosage' => '10 ml', 'frequency' => 'Twice a day', 'duration' => '7 days', 'instructions' => 'Start the day after'],
+            ['drug_name' => 'Paracetamol 650 mg', 'dosage' => '1 tablet', 'frequency' => 'When in pain, max 3 a day', 'duration' => '3 days', 'quantity' => '9 tablets', 'timing' => 'after_food', 'instructions' => null],
+            ['drug_name' => 'Chlorhexidine 0.2% mouthwash', 'dosage' => '10 ml', 'frequency' => 'Twice a day', 'duration' => '7 days', 'quantity' => '1 bottle', 'timing' => null, 'instructions' => 'Start the day after'],
         ]],
         ['key' => 'gum_care', 'label' => 'Gum care', 'lines' => [
-            ['drug_name' => 'Metronidazole 400 mg', 'dosage' => '1 tablet', 'frequency' => 'Three times a day', 'duration' => '5 days', 'instructions' => 'After food'],
-            ['drug_name' => 'Chlorhexidine 0.2% mouthwash', 'dosage' => '10 ml', 'frequency' => 'Twice a day', 'duration' => '14 days', 'instructions' => null],
+            ['drug_name' => 'Metronidazole 400 mg', 'dosage' => '1 tablet', 'frequency' => 'Three times a day', 'duration' => '5 days', 'quantity' => '15 tablets', 'timing' => 'after_food', 'instructions' => null],
+            ['drug_name' => 'Chlorhexidine 0.2% mouthwash', 'dosage' => '10 ml', 'frequency' => 'Twice a day', 'duration' => '14 days', 'quantity' => '1 bottle', 'timing' => null, 'instructions' => null],
         ]],
         ['key' => 'sensitivity', 'label' => 'Sensitivity', 'lines' => [
-            ['drug_name' => 'Desensitising toothpaste', 'dosage' => 'Pea-sized amount', 'frequency' => 'Twice a day', 'duration' => '4 weeks', 'instructions' => 'Do not rinse straight after'],
+            ['drug_name' => 'Desensitising toothpaste', 'dosage' => 'Pea-sized amount', 'frequency' => 'Twice a day', 'duration' => '4 weeks', 'quantity' => '1 tube', 'timing' => null, 'instructions' => 'Do not rinse straight after'],
         ]],
+    ],
+
+    /**
+     * What kind of X-ray an image is, kept with the image (an X-ray only; a photo is a photo).
+     */
+    'image_kinds' => [
+        'iopa' => 'IOPA (single tooth)',
+        'bitewing' => 'Bitewing',
+        'occlusal' => 'Occlusal',
+        'opg' => 'OPG (full mouth)',
+        'cbct' => 'CBCT (3D)',
+        'ceph' => 'Cephalometric',
     ],
 ];

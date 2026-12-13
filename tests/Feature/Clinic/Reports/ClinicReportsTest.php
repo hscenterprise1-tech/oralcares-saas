@@ -1,7 +1,9 @@
 <?php
 
 use App\BranchStatus;
+use App\ClinicMembershipStatus;
 use App\ClinicRole;
+use App\LabCaseStatus;
 use App\Models\Branch;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicExpense;
@@ -11,18 +13,25 @@ use App\Models\ClinicSalaryStructure;
 use App\Models\CompanyFeature;
 use App\Models\CompanyPlan;
 use App\Models\CompanySubscription;
+use App\Models\DailyCashClosing;
+use App\Models\LabOrder;
 use App\Models\PatientVisit;
+use App\Models\User;
 use App\PaymentMethod;
 use App\Services\BillingService;
 use App\Services\Business\ClinicExpenses;
 use App\Services\Business\ClinicPayroll;
+use App\Services\ClinicContext;
 use App\Services\PaymentService;
 use App\Services\Physio\SessionPackages;
 use App\Services\Reports\ClinicReports;
+use App\Services\Staff\ClinicCustomAccess;
 use App\Services\Treatment\PatientTreatments;
+use App\UserType;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\ReceptionFixture;
 use Tests\Support\TreatmentFixture;
 
 /**
@@ -37,6 +46,17 @@ beforeEach(function () {
     $this->t = TreatmentFixture::make();
     $this->f = $this->t->f;
     $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession($this->f->session);
+    $this->accountant = function (): array {
+        $user = User::factory()->create(['user_type' => UserType::ClinicUser]);
+        $membership = ClinicMembership::factory()->create([
+            'clinic_id' => $this->f->clinic->id, 'user_id' => $user->id, 'is_primary_owner' => false,
+            'has_all_branches_access' => true, 'status' => ClinicMembershipStatus::Active,
+        ]);
+        $access = app(ClinicCustomAccess::class);
+        $access->assign($membership, [$access->create($this->f->clinic, 'Accounts', 'Accountant', $this->f->owner)->id], $this->f->owner);
+
+        return [$user, [ClinicContext::SESSION_CLINIC_MEMBERSHIP_ID => $membership->id, ClinicContext::SESSION_BRANCH_ID => $this->f->branch->id]];
+    };
     $this->t->actAsOwner();
     $this->report = function (string $key, array $query = [], ?callable $as = null): array {
         $result = null;
@@ -93,11 +113,57 @@ test('a dental clinic has no physiotherapy reports, even by address', function (
     ($this->asOwner)()->get('/clinic/reports?report=physio_packages')->assertNotFound();
 });
 
-test('the clinic\'s reports are the owner\'s and administrator\'s; billing staff, front desk and a doctor with no practitioner profile are refused', function (ClinicRole $role) {
+test('the clinic\'s reports are refused to the front desk and to a doctor with no practitioner profile', function (ClinicRole $role) {
     [$user, $session] = $this->f->memberWithRole($role);
 
     $this->actingAs($user)->withSession($session)->get('/clinic/reports')->assertForbidden();
-})->with([ClinicRole::BillingStaff, ClinicRole::Receptionist, ClinicRole::Doctor]);
+})->with([ClinicRole::Receptionist, ClinicRole::Doctor]);
+
+test('billing staff read and export the day-to-day money reports only', function () {
+    [$user, $session] = $this->f->memberWithRole(ClinicRole::BillingStaff);
+    $as = fn () => $this->actingAs($user)->withSession($session);
+
+    $as()->get('/clinic/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('reports', fn ($reports) => collect($reports)->pluck('key')->all() === ['finance_revenue', 'finance_outstanding', 'finance_items'])
+        ->where('clinic.navigation', fn ($items) => collect($items)->firstWhere('key', 'reports')['sidebar_group'] === 'manage'));
+    $as()->get('/clinic/reports/file?report=finance_revenue')->assertOk();
+    // Nothing about patients, staff or the business as a whole, even by address.
+    foreach (['patients_list', 'staff_workload', 'finance_by_doctor', 'finance_profit', 'expenses'] as $report) {
+        $as()->get("/clinic/reports?report={$report}")->assertNotFound();
+        $as()->get("/clinic/reports/file?report={$report}")->assertNotFound();
+    }
+});
+
+test('the day closings report shows each counted day with its difference and reason, to the accountant', function () {
+    [$user, $session] = ($this->accountant)();
+    DailyCashClosing::create([
+        'clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'business_date' => now()->toDateString(), 'methods' => [], 'payments_count' => 2,
+        'opening_cash' => 0, 'expected_cash' => 500, 'counted_cash' => 450, 'difference' => -50, 'notes' => 'Change given from the drawer', 'closed_at' => now(),
+    ]);
+
+    // Another clinic's closing on the same day is never part of this one's report.
+    $other = ReceptionFixture::make('reports-other-clinic');
+    DailyCashClosing::create([
+        'clinic_id' => $other->clinic->id, 'branch_id' => $other->branch->id, 'business_date' => now()->toDateString(), 'methods' => [], 'payments_count' => 9,
+        'opening_cash' => 0, 'expected_cash' => 9000, 'counted_cash' => 9000, 'difference' => 0, 'closed_at' => now(),
+    ]);
+
+    $this->actingAs($user)->withSession($session)->get('/clinic/reports?report=finance_closings')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('result.rows', fn ($rows) => collect($rows)->map(fn ($row) => [(float) $row['counted'], (float) $row['difference'], $row['note']])->all() === [[450.0, -50.0, 'Change given from the drawer']])
+        ->where('result.summary.1.value', 1));
+});
+
+test('an accountant reads every money report and the financial summary, and no other kind', function () {
+    [$user, $session] = ($this->accountant)();
+    $as = fn () => $this->actingAs($user)->withSession($session);
+
+    $as()->get('/clinic/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('reports', fn ($reports) => collect($reports)->pluck('group')->unique()->values()->all() === ['Money']
+            && collect(['finance_by_doctor', 'finance_profit', 'expenses', 'staff_payroll'])->diff(collect($reports)->pluck('key'))->isEmpty())
+        ->where('clinic.navigation', fn ($items) => collect($items)->where('sidebar_group', 'manage')->pluck('key')->sort()->values()->all() === ['expenses', 'payroll', 'reports']));
+    $as()->get('/clinic/billing/summary')->assertOk();
+    $as()->get('/clinic/reports?report=patients_list')->assertNotFound();
+});
 
 test('an export is queued, written privately, guarded against spreadsheet formulas, and only its owner downloads it', function () {
     $this->f->patient('=HYPERLINK("x")', 'Evil');
@@ -140,6 +206,28 @@ test('a doctor gets their own reports only: their consultations and treatments, 
     // The owner sees both, and may choose the practitioner.
     expect(($this->report)('clinical_consultations')['rows'])->toHaveCount(2)
         ->and(($this->report)('clinical_consultations', ['practitioner_id' => $this->f->doctorA->id])['rows'])->toHaveCount(1);
+});
+
+test('the lab work report lists the period\'s cases with the late ones counted, and a doctor reads only their own', function () {
+    $this->f->clinic->update(['specialties' => ['dental']]);
+    [$doctorUser, $session] = $this->f->memberWithRole(ClinicRole::Doctor);
+    $me = $this->f->doctor('Dr. Mine', $doctorUser);
+    $patient = $this->f->patient('Lab', 'Patient');
+    $case = fn ($doctor, array $extra = []) => LabOrder::query()->withoutGlobalScopes()->forceCreate([
+        'clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $patient->id, 'requesting_doctor_id' => $doctor->id,
+        'lab_order_number' => 'LAB-'.fake()->unique()->numerify('######'), 'status' => LabCaseStatus::Requested, 'restoration' => 'Zirconia crown',
+        'requested_teeth' => [26], 'delivery_due_date' => '2026-10-10', ...$extra,
+    ]);
+    $case($me);
+    $case($this->f->doctorA, ['status' => LabCaseStatus::Fitted]);
+
+    $mine = ($this->report)('dental_lab', ['practitioner_id' => $this->f->doctorA->id], fn () => $this->actingAs($doctorUser)->withSession($session));
+    $all = ($this->report)('dental_lab');
+
+    expect(array_column($mine['summary'], 'value', 'label'))->toMatchArray(['Ordered' => 1, 'Still pending' => 1, 'Late' => 1, 'Fitted or completed' => 0])
+        ->and($mine['rows'])->toHaveCount(1)
+        ->and($mine['rows'][0])->toMatchArray(['patient' => 'Lab Patient', 'work' => 'Zirconia crown', 'teeth' => '26', 'doctor' => 'Dr. Mine', 'due' => '2026-10-10'])
+        ->and($all['rows'])->toHaveCount(2);
 });
 
 test('the treatments report lists each treatment started, with its status and sessions', function () {

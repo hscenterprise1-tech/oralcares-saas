@@ -14,7 +14,7 @@ const SUB = 'block break-words text-[12.5px] leading-5 text-[#5B6478]';
 /** Soft background and strong text, one pair per person, so a list of names can be scanned by colour. */
 const FACES = ['bg-[#DBEAFE] text-[#1D4ED8]', 'bg-[#DCFCE7] text-[#15803D]', 'bg-[#FCE7F3] text-[#BE185D]', 'bg-[#EDE9FE] text-[#6D28D9]', 'bg-[#FFEDD5] text-[#C2410C]', 'bg-[#CCFBF1] text-[#0F766E]'];
 
-function Face({ name }: { name: string }) {
+export function Face({ name }: { name: string }) {
   const words = name.replace(/^Dr\.?\s+/i, '').trim().split(/\s+/);
   const initials = ((words[0]?.[0] ?? '') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
   const colour = [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % FACES.length;
@@ -66,12 +66,12 @@ const KINDS: { match: RegExp; icon: LucideIcon; tint: string }[] = [
 ];
 
 /** Short rows that each open the page where the thing is done: approvals waiting, or setup still missing. */
-export function ActionList({ rows }: { rows: { id: string; title: string; detail?: string; count?: number; href: string | null }[] }) {
+export function ActionList({ rows, single = false }: { rows: { id: string; title: string; detail?: string; count?: number; href: string | null; icon?: LucideIcon; tint?: string }[]; single?: boolean }) {
   return (
-    // Two across on a wide screen, so the whole list stays short enough to be seen without scrolling far.
-    <ul className="grid flex-1 gap-x-8 lg:grid-cols-2">
+    // Two across on a wide screen, so the whole list stays short enough to be seen without scrolling far (one across in a narrow card).
+    <ul className={cn('grid flex-1 gap-x-8', !single && 'lg:grid-cols-2')}>
       {rows.map((row) => {
-        const kind = KINDS.find((item) => item.match.test(row.title)) ?? { icon: AlertCircle, tint: 'bg-[#FEF3C7] text-[#92400E]' };
+        const kind = row.icon && row.tint ? { icon: row.icon, tint: row.tint } : (KINDS.find((item) => item.match.test(row.title)) ?? { icon: AlertCircle, tint: 'bg-[#FEF3C7] text-[#92400E]' });
         const body = (
           <>
             <span aria-hidden="true" className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-2xl', kind.tint)}>

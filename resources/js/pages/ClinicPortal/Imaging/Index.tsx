@@ -1,11 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Camera, Check, ChevronLeft, ChevronRight, Columns2, Download, FileText, Maximize2, RotateCw, ScanLine, Search, ZoomIn, ZoomOut } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ChevronRight, Columns2, Download, FileText, Maximize2, MessageSquarePlus, RotateCw, ScanLine, Search, ZoomIn, ZoomOut } from 'lucide-react';
 import { clean, day, Pager, type PagedList } from '@/clinic/billing/BillingFrame';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button, IconButton } from '@/clinic/ui/Button';
 import { SearchPill } from '@/clinic/ui/colourful';
-import { Input } from '@/clinic/ui/controls';
+import { Field, Input, Textarea } from '@/clinic/ui/controls';
 import { Modal } from '@/clinic/ui/Modal';
 import { PageHeader } from '@/clinic/ui/PageHeader';
 import { EmptyState } from '@/clinic/ui/states';
@@ -19,6 +19,14 @@ interface Scan {
   name: string;
   type: Exclude<Kind, 'all'>;
   type_label: string;
+  /** Which kind of X-ray (bitewing, OPG, ...), when it was said. */
+  kind_label: string | null;
+  /** The day the picture was taken, which is not always the day it was filed. */
+  taken_on: string | null;
+  /** What doctors wrote about it, newest first. */
+  remarks: { text: string; by: string | null; at: string | null }[];
+  /** Present when this person may write remarks. */
+  remark_url: string | null;
   patient: { name: string; url: string };
   teeth: number[];
   added_on: string | null;
@@ -57,6 +65,7 @@ function Page({ files, counts, filters, waiting_count }: Props) {
   const [q, setQ] = useState(filters.q);
   const [tooth, setTooth] = useState(filters.tooth ? String(filters.tooth) : '');
   const [open, setOpen] = useState<number | null>(null);
+  const [remarking, setRemarking] = useState<Scan | null>(null);
   // Two pictures picked to look at side by side.
   const [picked, setPicked] = useState<Scan[]>([]);
   const [comparing, setComparing] = useState(false);
@@ -134,7 +143,7 @@ function Page({ files, counts, filters, waiting_count }: Props) {
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[14px] font-bold">{scan.type_label}</p>
+                    <p className="text-[14px] font-bold">{scan.kind_label ?? scan.type_label}</p>
                     <p className="text-[12px] text-white/90">{scan.teeth.length ? `Tooth ${scan.teeth.join(', ')}` : 'No tooth marked'}</p>
                   </div>
                 </div>
@@ -143,13 +152,24 @@ function Page({ files, counts, filters, waiting_count }: Props) {
                     {scan.patient.name}
                   </Link>
                   <p className="break-all text-[12.5px] text-cx-text-2">{scan.name}</p>
-                  <p className="text-[12.5px] text-cx-text-2">{[scan.added_on ? day(scan.added_on) : null, scan.added_by].filter(Boolean).join(' · ')}</p>
+                  <p className="text-[12.5px] text-cx-text-2">{[scan.taken_on ? `Taken ${day(scan.taken_on)}` : null, scan.added_by ? `filed by ${scan.added_by}` : null].filter(Boolean).join(' · ')}</p>
+                  {scan.remarks.length > 0 && (
+                    <p className="mt-1 rounded-xl bg-cx-blue-bg px-3 py-1.5 text-[12.5px] text-cx-blue-ink">
+                      “{scan.remarks[0].text}”
+                      <span className="block text-[11.5px] opacity-80">{[scan.remarks[0].by, scan.remarks[0].at ? day(scan.remarks[0].at) : null].filter(Boolean).join(' · ')}{scan.remarks.length > 1 ? ` · ${scan.remarks.length - 1} earlier` : ''}</span>
+                    </p>
+                  )}
                   {scan.seen && <p className="mt-1 rounded-xl bg-cx-green-bg px-3 py-1.5 text-[12.5px] font-semibold text-cx-green-ink">Seen by {scan.seen.by ?? 'a doctor'} · {day(scan.seen.on)}</p>}
                   {scan.type === 'xray' && !scan.seen && <p className="mt-1 rounded-xl bg-cx-amber-bg px-3 py-1.5 text-[12.5px] font-semibold text-cx-amber-ink">Doctor has not seen this yet</p>}
                   <div className="mt-auto flex flex-wrap gap-2 pt-3">
                     {scan.review_url && (
                       <Button size="sm" icon={Check} className="w-full" onClick={() => markSeen(scan.review_url as string)}>
                         I have seen it
+                      </Button>
+                    )}
+                    {scan.remark_url && (
+                      <Button size="sm" icon={MessageSquarePlus} className="w-full" onClick={() => setRemarking(scan)}>
+                        Add remarks
                       </Button>
                     )}
                     {!scan.ready &&<span className="rounded-full bg-cx-amber-bg px-2.5 py-1 text-[12px] font-semibold text-cx-amber-ink">Safety check pending</span>}
@@ -183,7 +203,52 @@ function Page({ files, counts, filters, waiting_count }: Props) {
       <Pager page={files} query={query} />
       {open !== null && pictures[open] && <Viewer scans={pictures} index={open} onMove={setOpen} onClose={() => setOpen(null)} />}
       {comparing && picked.length === 2 && <Compare scans={picked} onClose={() => setComparing(false)} />}
+      {remarking && <RemarkDialog scan={remarking} onClose={() => setRemarking(null)} />}
     </div>
+  );
+}
+
+/** A doctor's remark is added to what is already written; the first one on an X-ray also marks it seen. */
+function RemarkDialog({ scan, onClose }: { scan: Scan; onClose: () => void }) {
+  const [text, setText] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = () => {
+    if (text.trim().length < 3) {
+      setProblem('Write what you see on this image.');
+
+      return;
+    }
+    router.post(scan.remark_url as string, { remarks: text.trim() } as never, {
+      preserveScroll: true,
+      preserveState: true,
+      onStart: () => setBusy(true),
+      onFinish: () => setBusy(false),
+      onError: (errors) => setProblem(Object.values(errors as Record<string, string>)[0] ?? 'The remark was not saved.'),
+      onSuccess: onClose,
+    });
+  };
+
+  return (
+    <Modal
+      open
+      onOpenChange={(next) => !next && onClose()}
+      size="md"
+      title="Add remarks"
+      description={`${scan.patient.name} · ${scan.kind_label ?? scan.type_label}${scan.teeth.length ? ` · tooth ${scan.teeth.join(', ')}` : ''}. Earlier remarks stay as they are.`}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button tone="primary" loading={busy} onClick={submit}>
+            Save remarks
+          </Button>
+        </>
+      }
+    >
+      <Field label="What you see" htmlFor="scan-remark" error={problem}>
+        <Textarea id="scan-remark" rows={4} maxLength={1000} value={text} onChange={(event) => setText(event.target.value)} />
+      </Field>
+    </Modal>
   );
 }
 
@@ -193,7 +258,7 @@ const fullScreen = (element: HTMLElement | null) => void element?.requestFullscr
 /** Two pictures next to each other, the older one on the left. */
 function Compare({ scans, onClose }: { scans: Scan[]; onClose: () => void }) {
   const frame = useRef<HTMLDivElement>(null);
-  const ordered = [...scans].sort((a, b) => (a.added_on ?? '').localeCompare(b.added_on ?? ''));
+  const ordered = [...scans].sort((a, b) => (a.taken_on ?? a.added_on ?? '').localeCompare(b.taken_on ?? b.added_on ?? ''));
 
   return (
     <Modal
@@ -213,7 +278,8 @@ function Compare({ scans, onClose }: { scans: Scan[]; onClose: () => void }) {
           <figure key={scan.id} className="flex min-h-0 flex-col gap-1">
             <img src={scan.view_url as string} alt={`${scan.type_label} of ${scan.patient.name}`} className="min-h-0 w-full flex-1 object-contain" />
             <figcaption className="text-center text-[12.5px] font-semibold text-white">
-              {[scan.patient.name, scan.added_on ? day(scan.added_on) : null, scan.teeth.length ? `tooth ${scan.teeth.join(', ')}` : null].filter(Boolean).join(' · ')}
+              {[scan.patient.name, scan.taken_on ? day(scan.taken_on) : null, scan.teeth.length ? `tooth ${scan.teeth.join(', ')}` : null].filter(Boolean).join(' · ')}
+              {scan.remarks[0] && <span className="block text-[11.5px] font-normal opacity-80">“{scan.remarks[0].text}”</span>}
             </figcaption>
           </figure>
         ))}

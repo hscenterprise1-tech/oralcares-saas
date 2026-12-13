@@ -64,7 +64,7 @@ class ClinicalPrescriptionService
     }
 
     /**
-     * @param  array{medicine_id?: ?int, drug_name?: ?string, form?: ?string, strength?: ?string, dosage: string, frequency: string, duration: string, route?: ?string, timing?: ?string, instructions?: ?string}  $line
+     * @param  array{medicine_id?: ?int, drug_name?: ?string, form?: ?string, strength?: ?string, dosage: string, frequency: string, duration: string, quantity?: ?string, route?: ?string, timing?: ?string, instructions?: ?string}  $line
      */
     public function addItem(Prescription $prescription, array $line): PrescriptionItem
     {
@@ -204,7 +204,7 @@ class ClinicalPrescriptionService
             $prescription->signature_hash = hash('sha256', json_encode([
                 $prescription->id, $prescription->prescription_number, $prescription->clinic_id, $prescription->patient_id,
                 $prescription->prescriber_id, $prescription->notes, $now->toImmutable()->utc()->toIso8601String(),
-                $lines->map(fn (PrescriptionItem $line) => $line->only(['drug_name', 'form', 'strength', 'dosage', 'frequency', 'duration', 'route', 'timing', 'instructions']))->all(),
+                $lines->map(fn (PrescriptionItem $line) => $line->only(['drug_name', 'form', 'strength', 'dosage', 'frequency', 'duration', 'quantity', 'route', 'timing', 'instructions']))->all(),
             ]));
             $prescription->save();
 
@@ -222,6 +222,7 @@ class ClinicalPrescriptionService
                     'prescription_number' => $prescription->prescription_number,
                     'item_count' => $lines->count(),
                     'allergy_status' => $allergies['status'],
+                    'repeated_from' => $prescription->details['repeated_from']['number'] ?? null,
                 ],
             ]);
 
@@ -355,6 +356,7 @@ class ClinicalPrescriptionService
             'dosage' => trim((string) $line['dosage']),
             'frequency' => trim((string) $line['frequency']),
             'duration' => trim((string) $line['duration']),
+            'quantity' => $clean('quantity'),
             'route' => $clean('route'),
             'timing' => $clean('timing'),
             'instructions' => $clean('instructions'),

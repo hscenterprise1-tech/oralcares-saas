@@ -118,8 +118,8 @@ test('the latest documents are the ones the member may open, each through its au
 
 test('Edit, Print and Assign doctor are offered where they work, and Print shows only what the member may see', function () {
     $available = fn (array $props) => collect($props['actions'])->where('available', true)->pluck('key')->sort()->values()->all();
-    expect($available(($this->props)(($this->asRole)(ClinicRole::Receptionist))))->toBe(['check_in', 'communication', 'edit', 'follow_up', 'print', 'transfer'])
-        ->and($available(($this->props)(($this->asRole)(ClinicRole::BillingStaff))))->toBe(['print']);
+    expect($available(($this->props)(($this->asRole)(ClinicRole::Receptionist))))->toBe(['book', 'check_in', 'collect_payment', 'communication', 'edit', 'follow_up', 'print', 'transfer', 'upload_document'])
+        ->and($available(($this->props)(($this->asRole)(ClinicRole::BillingStaff))))->toBe(['collect_payment', 'print']);
 
     $owner = ($this->asOwner)()->get(route('clinic.patients.print', $this->patient))->assertOk();
     $owner->assertSee('Meera Iyer')->assertSee('9811122334')->assertSee('Anxious about injections');

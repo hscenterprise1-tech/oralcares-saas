@@ -60,7 +60,7 @@ class LegacyTreatmentMirror
             $status = self::TREATMENT_STATUS[$recordStatus] ?? PatientTreatment::PLANNED;
             if (! in_array($status, PatientTreatment::CLOSED, true) && $plan) {
                 $status = match ($plan->status) {
-                    TreatmentPlan::DECLINED, TreatmentPlan::CANCELLED => PatientTreatment::CANCELLED,
+                    TreatmentPlan::DECLINED, TreatmentPlan::CANCELLED, TreatmentPlan::REFERRED => PatientTreatment::CANCELLED,
                     TreatmentPlan::PAUSED => PatientTreatment::PAUSED,
                     default => $status,
                 };
@@ -95,7 +95,7 @@ class LegacyTreatmentMirror
                 'stages_completed' => in_array($recordStatus, ['completed', 'aborted'], true) ? $visits : min($visits, $visitsDone),
                 'started_at' => $plan?->accepted_at,
                 'completed_at' => $recordStatus === 'completed' ? $record->completed_at : null,
-                'cancelled_at' => $status === PatientTreatment::CANCELLED ? ($plan?->cancelled_at ?? $plan?->declined_at) : null,
+                'cancelled_at' => $status === PatientTreatment::CANCELLED ? ($plan?->cancelled_at ?? $plan?->declined_at ?? $plan?->referred_at) : null,
                 'status_reason' => $status === PatientTreatment::CANCELLED || $status === PatientTreatment::PAUSED ? $plan?->status_reason : null,
             ])->save();
 

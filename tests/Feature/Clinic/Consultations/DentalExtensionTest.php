@@ -1,6 +1,7 @@
 <?php
 
 use App\ClinicRole;
+use App\Models\AttachedDocument;
 use App\Models\ClinicalProcedure;
 use App\Models\PatientDentalChart;
 use App\Models\PatientToothStatusHistory;
@@ -48,6 +49,42 @@ test('charting a tooth keeps its current state and every change in its history',
 
     ($this->asDoctor)()->getJson("/clinic/consultations/{$this->encounter->id}/dental/teeth/36")
         ->assertOk()->assertJsonPath('data.0.status', 'filled')->assertJsonPath('data.1.status', 'caries');
+});
+
+test('a tooth\'s record in the consultation holds its history, what is planned and done on it, and the images filed for it', function () {
+    $dental = app(DentalRecord::class);
+    $dental->recordFinding($this->encounter, 36, 'caries', ['O'], 'Deep, near pulp', $this->me);
+    $plan = $dental->proposePlan($this->encounter, 'Lower left', [
+        ['clinical_procedure_id' => $this->rct->id, 'tooth_number' => 36],
+        ['clinical_procedure_id' => $this->filling->id, 'tooth_number' => 37, 'surfaces' => ['O']],
+    ], null, $this->me);
+    $dental->acceptPlan($plan);
+    $dental->completeItem($plan, $plan->records()->where('tooth_number', 36)->sole(), $this->encounter, $this->me, 'root_canal');
+    $plan->records()->where('tooth_number', 37)->update(['status' => TreatmentStatus::Planned->value]);
+
+    $file = fn (array $attributes) => AttachedDocument::create([
+        'clinic_id' => $this->f->clinic->id, 'patient_id' => $this->patient->id, 'file_name' => 'bitewing.jpg', 'file_path' => 'x/bitewing.jpg', 'file_size_bytes' => 10,
+        'document_type' => 'xray', 'scan_status' => AttachedDocument::SCAN_CLEAN, 'tooth_numbers' => [36], ...$attributes,
+    ]);
+    $file([]);
+    $file(['file_name' => 'waiting.jpg', 'scan_status' => 'pending']);
+    $file(['file_name' => 'other-tooth.jpg', 'tooth_numbers' => [46]]);
+
+    $record = ($this->asDoctor)()->getJson("/clinic/consultations/{$this->encounter->id}/dental/teeth/36")->assertOk();
+
+    $record->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.kind', 'treatment')->assertJsonPath('data.0.status', 'root_canal')->assertJsonPath('data.0.voided', false)
+        ->assertJsonPath('data.1.notes', 'Deep, near pulp')
+        ->assertJsonPath('done.0.name', 'Root canal treatment')
+        ->assertJsonCount(2, 'images')
+        ->assertJsonMissing(['name' => 'other-tooth.jpg']);
+    expect(collect($record->json('images'))->firstWhere('name', 'bitewing.jpg')['url'])->toContain("/clinic/patients/{$this->patient->id}/documents/")
+        ->and(collect($record->json('images'))->firstWhere('name', 'waiting.jpg')['url'])->toBeNull();
+
+    // Treatment still to do is what is open: tooth 37's filling, not the root canal already done on 36.
+    $other = ($this->asDoctor)()->getJson("/clinic/consultations/{$this->encounter->id}/dental/teeth/37")->assertOk();
+    $other->assertJsonCount(1, 'planned')->assertJsonPath('planned.0.description', 'Composite filling')->assertJsonPath('planned.0.plan', 'Lower left')->assertJsonCount(0, 'done');
+    $record->assertJsonCount(0, 'planned');
 });
 
 test('the FDI chart refuses an unknown tooth, a surface on a whole-tooth condition, and a signed consultation', function () {

@@ -24,11 +24,11 @@ use Inertia\Response;
 class TreatmentPlanListController extends Controller
 {
     private const VIEWS = [
-        'waiting' => [TreatmentPlan::PROPOSED, TreatmentPlan::DRAFT],
+        'waiting' => [TreatmentPlan::PROPOSED, TreatmentPlan::PRESENTED, TreatmentPlan::DRAFT],
         'running' => [TreatmentPlan::ACCEPTED, TreatmentPlan::ACTIVE],
         'paused' => [TreatmentPlan::PAUSED],
         'completed' => [TreatmentPlan::COMPLETED],
-        'dropped' => [TreatmentPlan::DECLINED, TreatmentPlan::CANCELLED],
+        'dropped' => [TreatmentPlan::DECLINED, TreatmentPlan::CANCELLED, TreatmentPlan::REFERRED],
     ];
 
     public function __construct(

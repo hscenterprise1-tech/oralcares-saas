@@ -91,7 +91,7 @@ export interface DoctorRow {
 
 export interface Desk {
   now: string;
-  counts: { today: number; walk_ins: number; waiting: number; with_doctor: number; done: number; not_present: number; appointments: number; booked_not_arrived: number };
+  counts: { today: number; walk_ins: number; new: number; repeat: number; waiting: number; with_doctor: number; done: number; not_present: number; appointments: number; booked_not_arrived: number };
   waiting: QueueRow[];
   with_doctor: QueueRow[];
   done: QueueRow[];

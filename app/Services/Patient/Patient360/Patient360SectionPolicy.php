@@ -98,6 +98,79 @@ class Patient360SectionPolicy
             ->values()->all();
     }
 
+    /**
+     * The dentist's Patient 360: six sections, in the order a doctor reads a
+     * patient, in place of the seven zones above. Each is drawn from sections
+     * that already exist (and are already gated), so it is shown when the
+     * member may open at least one of them. Billing is not one of them: a
+     * dentist sees no ledger, and what they may know of money stays on the
+     * pages that already carry it.
+     */
+    public const DOCTOR_TABS = [
+        'overview' => ['Overview', ['overview']],
+        'records' => ['Clinical Records', ['clinical', 'dental', 'visits', 'follow-ups']],
+        'chart' => ['Dental Chart', ['dental']],
+        'plans' => ['Treatment Plans', ['dental', 'treatment', 'cases']],
+        'prescriptions' => ['Prescriptions', ['prescriptions']],
+        'files' => ['Files & Timeline', ['documents', 'consents', 'investigations', 'timeline', 'dental']],
+    ];
+
+    /**
+     * The doctor tabs for a dental practitioner, or null for everyone else
+     * (who keep the zones). Physiotherapists and general doctors are not
+     * given this layout.
+     *
+     * @param  list<string>  $openKeys  sections the member may open and whose screen is built
+     * @return list<array{key: string, label: string, sections: list<string>}>|null
+     */
+    public static function doctorTabsFor(string $persona, array $openKeys): ?array
+    {
+        if ($persona !== 'dental') {
+            return null;
+        }
+        $tabs = collect(self::DOCTOR_TABS)
+            ->map(fn (array $tab, string $key) => ['key' => $key, 'label' => $tab[0], 'sections' => array_values(array_intersect($tab[1], $openKeys))])
+            ->filter(fn (array $tab) => $tab['sections'] !== [])
+            ->values()->all();
+
+        return $tabs === [] ? null : $tabs;
+    }
+
+    /**
+     * Patient 360 for everyone but a dentist: tabs made of the same sections
+     * (their endpoints and gates unchanged). A tab is shown when the member
+     * may open at least one of its sections.
+     */
+    public const ROLE_TABS = [
+        'overview' => ['Overview', ['overview']],
+        'clinical' => ['Clinical Records', ['clinical', 'physio']],
+        'treatment' => ['Treatment', ['dental', 'cases', 'treatment']],
+        'visits' => ['Appointments', ['appointments', 'visits', 'follow-ups']],
+        'billing' => ['Billing', ['billing']],
+        'papers' => ['Documents', ['documents', 'prescriptions', 'investigations', 'consents']],
+        'activity' => ['Messages & History', ['communication', 'timeline', 'requests', 'audit']],
+    ];
+
+    /** The order each role reads them in. */
+    private const ROLE_ORDER = [
+        'reception' => ['overview', 'visits', 'billing', 'treatment', 'papers', 'clinical', 'activity'],
+        'billing' => ['overview', 'billing', 'treatment', 'papers', 'activity', 'visits', 'clinical'],
+        'staff' => ['overview', 'visits', 'papers', 'activity', 'treatment', 'clinical', 'billing'],
+        'default' => ['overview', 'clinical', 'treatment', 'visits', 'billing', 'papers', 'activity'],
+    ];
+
+    /**
+     * @param  list<string>  $openKeys  sections the member may open and whose screen is built
+     * @return list<array{key: string, label: string, sections: list<string>}>
+     */
+    public static function roleTabsFor(string $persona, array $openKeys): array
+    {
+        return collect(self::ROLE_ORDER[$persona] ?? self::ROLE_ORDER['default'])
+            ->map(fn (string $key) => ['key' => $key, 'label' => self::ROLE_TABS[$key][0], 'sections' => array_values(array_intersect(self::ROLE_TABS[$key][1], $openKeys))])
+            ->filter(fn (array $tab) => $tab['sections'] !== [])
+            ->values()->all();
+    }
+
     private const DEFAULT_SECTION = ['billing' => 'billing', 'dental' => 'dental', 'physio' => 'physio'];
 
     /** Document types that belong to the clinical record. */
@@ -372,7 +445,8 @@ class Patient360SectionPolicy
      */
     private function persona(User $user, array $fields): string
     {
-        if ($this->ownerMode->isOwner()) {
+        // A doctor-owner is a doctor here until they enter Owner Mode (`OwnerMode`).
+        if ($this->ownerMode->authorized()) {
             return 'owner';
         }
         if ($user->hasClinicPermission(ClinicPermission::SettingsManage)) {

@@ -2,15 +2,21 @@
 
 namespace App\Services\Patient;
 
+use App\AppointmentStatus;
 use App\BillingStatus;
 use App\EmploymentStatus;
+use App\LabCaseStatus;
+use App\Models\Appointment;
 use App\Models\Branch;
+use App\Models\ClinicalEncounter;
 use App\Models\ClinicEmployee;
+use App\Models\LabOrder;
 use App\Models\Patient;
 use App\Models\PatientAlert;
 use App\Models\PatientBilling;
 use App\Models\PatientBranchActivity;
 use App\Models\PatientCase;
+use App\Models\PatientFollowUp;
 use App\Models\PatientSpecialty;
 use App\Models\PatientTreatment;
 use App\Models\PatientVisit;
@@ -18,10 +24,14 @@ use App\PatientStatus;
 use App\Services\Treatment\TreatmentReadModel;
 use App\Support\ClinicClock;
 use App\VisitRegistrationType;
+use App\VisitStatus;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\CursorPaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The patient directory for any clinic size.
@@ -45,19 +55,24 @@ class PatientDirectory
      */
     public const ATTENDED = ['checked_in', 'in_queue', 'waiting', 'with_doctor', 'in_progress', 'completed'];
 
+    /** The visit statuses that mean the doctor has actually seen the patient. */
+    private const SEEN = ['with_doctor', 'in_progress', 'completed'];
+
     public function __construct(
         protected PatientBranchAccess $branchAccess,
         protected TreatmentReadModel $treatments,
     ) {}
 
     /**
-     * @param  array{q?: ?string, specialty?: ?string, branch_id?: ?int, practitioner_id?: int|string|null, active_care?: ?bool, registered_from?: ?string, registered_to?: ?string, view?: ?string, today_doctor_id?: ?int}  $filters
+     * @param  array{q?: ?string, specialty?: ?string, branch_id?: ?int, practitioner_id?: int|string|null, active_care?: ?bool, registered_from?: ?string, registered_to?: ?string, view?: ?string, today_doctor_id?: ?int, own_doctor_id?: ?int}  $filters
      * @param  bool  $withContact  whether the member may see the full mobile number and email
      * @param  bool  $withBilling  whether the member may see the outstanding balance
      * @return array{data: list<array<string, mixed>>, next_cursor: ?string, prev_cursor: ?string, per_page: int}
      */
     public function page(int $clinicId, array $filters, ?string $cursor = null, int $perPage = self::PER_PAGE, bool $withContact = false, bool $withBilling = false): array
     {
+        // A practitioner's list (`task_doctor_id`) also carries the next booking and what is still open for that doctor.
+        $withClinical = filled($filters['task_doctor_id'] ?? null);
         $perPage = max(1, min($perPage, 100));
         $branchIds = $this->branchAccess->branchIds();
         $clinicToday = ClinicClock::today();
@@ -112,6 +127,8 @@ class PatientDirectory
             ->where('clinic_id', $clinicId)->whereIn('patient_id', $ids)->whereIn('status', PatientCase::OPEN)
             ->when($branchIds !== null, fn ($q) => $q->whereIn('branch_id', $branchIds ?: [0]))
             ->orderByDesc('opened_at')->get(['patient_id', 'case_number', 'title', 'specialty'])->keyBy('patient_id');
+
+        [$nextAppointments, $tasks, $nextFollowUps] = $withClinical ? $this->clinicalColumns($clinicId, (int) $filters['task_doctor_id'], $ids, $branchIds, $today) : [collect(), collect(), collect()];
 
         // Billed and paid over every bill that was not cancelled: one query for the page, for the same members.
         $totals = ! $withBilling || $ids === [] ? collect() : PatientBilling::query()->withoutGlobalScopes()
@@ -169,11 +186,87 @@ class PatientDirectory
                 'billed' => $withBilling ? round((float) ($totals[$p->id]->billed ?? 0), 2) : null,
                 'paid' => $withBilling ? round((float) ($totals[$p->id]->paid ?? 0), 2) : null,
                 'registered_on' => $p->created_at?->toDateString(),
+                // A practitioner's list only: the next booking and what is still open for this patient.
+                'next_appointment' => $withClinical ? ($nextAppointments[$p->id] ?? null) : null,
+                'clinical_tasks' => $withClinical ? ($tasks[$p->id] ?? ['follow_ups_due' => 0, 'draft_notes' => 0, 'lab_open' => 0]) : null,
+                'next_follow_up' => $withClinical && isset($nextFollowUps[$p->id]) ? substr((string) $nextFollowUps[$p->id], 0, 10) : null,
             ])->values()->all(),
             'next_cursor' => $page->nextCursor()?->encode(),
             'prev_cursor' => $page->previousCursor()?->encode(),
             'per_page' => $perPage,
         ];
+    }
+
+    /**
+     * A practitioner's extra columns, two batched reads for the page: each patient's next upcoming booking, and what is
+     * still open for them (follow-ups due, consultation notes not signed, lab cases not yet fitted).
+     *
+     * @param  list<int>  $ids
+     * @param  list<int>|null  $branchIds
+     * @return array{0: Collection<int, array{at: string, doctor: ?string}>, 1: Collection<int, array{follow_ups_due: int, draft_notes: int, lab_open: int}>, 2: Collection<int, string>}
+     */
+    private function clinicalColumns(int $clinicId, int $doctorId, array $ids, ?array $branchIds, string $today): array
+    {
+        if ($ids === []) {
+            return [collect(), collect(), collect()];
+        }
+
+        $upcoming = array_map(fn (AppointmentStatus $status) => $status->value, AppointmentStatus::checkable());
+        $next = Appointment::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)->whereIn('patient_id', $ids)
+            ->whereIn('status', $upcoming)->where('scheduled_at', '>=', ClinicClock::now()->format('Y-m-d H:i:s'))
+            ->when($branchIds !== null, fn ($q) => $q->whereIn('branch_id', $branchIds ?: [0]))
+            ->with('practitioner:id,name')->orderBy('scheduled_at')->get()
+            ->groupBy('patient_id')
+            ->map(fn (Collection $rows) => ['at' => $rows->first()->scheduled_at->format('Y-m-d\TH:i:s'), 'doctor' => $rows->first()->practitioner?->name]);
+
+        $followUps = PatientFollowUp::query()->where('clinic_id', $clinicId)->where('practitioner_id', $doctorId)->whereIn('patient_id', $ids)->where('status', PatientFollowUp::DUE)
+            ->whereDate('due_on', '<=', $today)->groupBy('patient_id')->selectRaw('patient_id, count(*) as n')->pluck('n', 'patient_id');
+        // The doctor's next follow-up still to come, for patients with no booking yet or beside it.
+        $nextFollowUps = PatientFollowUp::query()->where('clinic_id', $clinicId)->where('practitioner_id', $doctorId)->whereIn('patient_id', $ids)
+            ->whereIn('status', [PatientFollowUp::DUE, PatientFollowUp::BOOKED])->whereDate('due_on', '>=', $today)
+            ->when($branchIds !== null, fn ($q) => $q->whereIn('branch_id', $branchIds ?: [0]))
+            ->groupBy('patient_id')->selectRaw('patient_id, min(due_on) as due')->pluck('due', 'patient_id');
+        $drafts = ClinicalEncounter::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)->where('doctor_id', $doctorId)->whereIn('patient_id', $ids)
+            ->whereNull('finalized_at')->whereNull('voided_at')->where('status', '!=', VisitStatus::Cancelled->value)
+            ->groupBy('patient_id')->selectRaw('patient_id, count(*) as n')->pluck('n', 'patient_id');
+        $labs = LabOrder::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)->where('requesting_doctor_id', $doctorId)->whereIn('patient_id', $ids)
+            ->whereIn('status', [LabCaseStatus::Requested, LabCaseStatus::Accepted, LabCaseStatus::InProduction, LabCaseStatus::QualityCheck, LabCaseStatus::ReadyForDelivery, LabCaseStatus::Delivered, LabCaseStatus::Trial, LabCaseStatus::TrialAccepted])
+            ->groupBy('patient_id')->selectRaw('patient_id, count(*) as n')->pluck('n', 'patient_id');
+
+        $tasks = collect($ids)->mapWithKeys(fn (int $id) => [$id => [
+            'follow_ups_due' => (int) ($followUps[$id] ?? 0),
+            'draft_notes' => (int) ($drafts[$id] ?? 0),
+            'lab_open' => (int) ($labs[$id] ?? 0),
+        ]]);
+
+        return [$next, $tasks, $nextFollowUps];
+    }
+
+    /**
+     * The patients who are this doctor's own: assigned to them, in a
+     * consultation of theirs that still stands, on a visit they saw them
+     * on (someone only checked in and waiting is on Today, not yet theirs),
+     * with a treatment of theirs still open, or with a follow-up of theirs
+     * still to come. Everything but the assignment counts only at the
+     * member's branches.
+     *
+     * @param  list<int>|null  $branchIds
+     */
+    private function ownPatientIds(int $clinicId, int $doctorId, ?array $branchIds): QueryBuilder
+    {
+        $atBranches = fn (QueryBuilder $rows) => $rows->when($branchIds !== null, fn (QueryBuilder $q) => $q->whereIn('branch_id', $branchIds ?: [0]));
+
+        $assigned = DB::table('patients')->select('id')->where('clinic_id', $clinicId)->where('current_practitioner_id', $doctorId);
+        $consulted = $atBranches(DB::table('clinical_encounters')->select('patient_id')->where('clinic_id', $clinicId)->where('doctor_id', $doctorId)
+            ->where('status', '!=', VisitStatus::Cancelled->value)->whereNull('voided_at'));
+        $visited = $atBranches(DB::table('patient_visits')->select('patient_id')->where('clinic_id', $clinicId)->where('doctor_id', $doctorId)
+            ->whereIn('visit_status', self::SEEN));
+        $treating = $atBranches(DB::table('patient_treatments')->select('patient_id')->where('clinic_id', $clinicId)->where('practitioner_id', $doctorId)
+            ->whereIn('status', TreatmentReadModel::OPEN));
+        $following = $atBranches(DB::table('patient_follow_ups')->select('patient_id')->where('clinic_id', $clinicId)->where('practitioner_id', $doctorId)
+            ->whereIn('status', [PatientFollowUp::DUE, PatientFollowUp::BOOKED]));
+
+        return $assigned->union($consulted)->union($visited)->union($treating)->union($following);
     }
 
     /**
@@ -191,11 +284,14 @@ class PatientDirectory
         $practitioner = $filters['practitioner_id'] ?? null;
         $today = ($filters['view'] ?? null) === 'today';
         $clinicToday = ClinicClock::today();
+        $ownDoctorId = isset($filters['own_doctor_id']) ? (int) $filters['own_doctor_id'] : null;
 
         return $this->branchAccess->restrict(Patient::query()->withoutGlobalScopes()->where('patients.clinic_id', $clinicId))
             // Every patient record, whatever status an old row carries; only a merged duplicate (kept for its survivor) is left out.
             ->whereIn('status', PatientStatus::working())
             ->when($q !== '', fn (Builder $b) => $b->matchingSearch($q))
+            // A doctor's own patients. It only narrows: the clinic and branch limits above and below still hold.
+            ->when($ownDoctorId !== null, fn (Builder $b) => $b->whereIn('patients.id', $this->ownPatientIds($clinicId, $ownDoctorId, $branchIds)))
             ->when($practitioner === 'none', fn (Builder $b) => $b->whereNull('current_practitioner_id'))
             ->when(filled($practitioner) && $practitioner !== 'none', fn (Builder $b) => $b->where('current_practitioner_id', (int) $practitioner))
             ->when(filled($filters['gender'] ?? null), fn (Builder $b) => $b->where('gender', $filters['gender']))
@@ -234,6 +330,11 @@ class PatientDirectory
             ->when(($filters['treatment_status'] ?? null) === 'not_started', fn (Builder $b) => $b->whereNotExists(fn ($s) => $s->selectRaw('1')->from('patient_treatments as pt')
                 ->whereColumn('pt.patient_id', 'patients.id')->where('pt.clinic_id', $clinicId)
                 ->when($branchIds !== null, fn ($t) => $t->where(fn ($w) => $w->whereIn('pt.branch_id', $branchIds ?: [0])->orWhereNull('pt.branch_id')))))
+            // A follow-up is due (today or overdue), the viewing doctor's own when it is a doctor's list.
+            ->when($filters['follow_up_due'] ?? false, fn (Builder $b) => $b->whereExists(fn ($s) => $s->selectRaw('1')->from('patient_follow_ups as fu')
+                ->whereColumn('fu.patient_id', 'patients.id')->where('fu.clinic_id', $clinicId)->where('fu.status', PatientFollowUp::DUE)
+                ->when(filled($filters['task_doctor_id'] ?? null), fn ($f) => $f->where('fu.practitioner_id', (int) $filters['task_doctor_id']))
+                ->whereDate('fu.due_on', '<=', $clinicToday->toDateString())))
             // Patient type: new / repeat
             ->when(filled($filters['patient_type'] ?? null), function (Builder $b) use ($filters, $clinicId, $branchIds) {
                 $type = $filters['patient_type'];

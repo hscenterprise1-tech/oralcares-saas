@@ -25,7 +25,7 @@ export function AccountMenu({ user, clinic, links }: { user: AuthUser; clinic: C
   const ownerMode = clinic.owner_mode;
   const inOwnerMode = ownerMode.available && ownerMode.active;
   // Only built pages: an administration page still to come is not offered here at all.
-  const administration = clinic.navigation.filter((item) => item.section === 'admin' && item.available && item.href !== null);
+  const administration = clinic.navigation.filter((item) => item.section === 'admin' && !item.sidebar_group && item.available && item.href !== null);
   const support = clinic.navigation.find((item) => item.key === 'support' && item.available && item.href !== null);
 
   return (

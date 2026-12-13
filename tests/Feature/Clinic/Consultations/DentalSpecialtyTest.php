@@ -11,8 +11,10 @@ use App\Models\OrthodonticCase;
 use App\Models\PeriodontalExam;
 use App\Models\SecurityAuditLog;
 use App\Models\TreatmentPlan;
+use App\Models\TreatmentRecord;
 use App\Services\Clinical\EncounterWorkspace;
 use App\Services\Dental\DentalRecord;
+use App\TreatmentStatus;
 use Carbon\CarbonImmutable;
 use Tests\Support\ReceptionFixture;
 
@@ -73,6 +75,46 @@ test('lab work runs ordered → sent → received → fitted → completed; the 
 
     expect($order->fresh())->status->toBe(LabCaseStatus::Completed)->sent_at->not->toBeNull()->received_at->not->toBeNull()->fitted_at->not->toBeNull();
     $desk()->getJson("/clinic/patients/{$this->patient->id}/360/dental")->assertJsonPath('view', 'operational')->assertJsonPath('lab.0.status_label', 'Completed');
+});
+
+test('a lab case can be ordered for one of the patient\'s open treatments, never another patient\'s', function () {
+    $item = TreatmentRecord::create([
+        'clinic_id' => $this->f->clinic->id, 'patient_id' => $this->patient->id, 'encounter_id' => $this->encounter->id,
+        'code' => 'CRN', 'description' => 'Zirconia crown', 'tooth_number' => 26, 'status' => TreatmentStatus::Planned,
+    ]);
+    $theirs = TreatmentRecord::create([
+        'clinic_id' => $this->f->clinic->id, 'patient_id' => $this->f->patient('Other', 'Person')->id, 'encounter_id' => $this->encounter->id,
+        'code' => 'BRG', 'description' => 'Bridge', 'status' => TreatmentStatus::Planned,
+    ]);
+
+    ($this->asDoctor)()->post(($this->c)('lab'), ['teeth' => [26], 'restoration' => 'Crown', 'treatment_record_id' => $theirs->id])->assertSessionHasErrors('dental');
+    ($this->asDoctor)()->post(($this->c)('lab'), ['teeth' => [26], 'restoration' => 'Crown', 'treatment_record_id' => $item->id])->assertSessionHasNoErrors();
+
+    $specialty = ($this->asDoctor)()->get("/clinic/consultations/{$this->encounter->id}")->assertOk()->viewData('page')['props']['dental']['specialty'];
+
+    expect(LabOrder::sole()->treatment_record_id)->toBe($item->id)
+        ->and($specialty['treatments'])->toBe([['id' => $item->id, 'label' => 'Zirconia crown · tooth 26', 'tooth' => 26]])
+        ->and($specialty['lab'][0]['treatment'])->toBe('Zirconia crown');
+});
+
+test('a received case can be tried in and the trial accepted before fitting; only clinicians record the trial', function () {
+    ($this->asDoctor)()->post(($this->c)('lab'), ['teeth' => [26], 'restoration' => 'Complete denture'])->assertSessionHasNoErrors();
+    $order = LabOrder::sole();
+    [$receptionUser, $receptionSession] = $this->f->memberWithRole(ClinicRole::Receptionist);
+    $desk = fn () => $this->actingAs($receptionUser)->withSession($receptionSession);
+    $step = fn (string $s) => "/clinic/patients/{$this->patient->id}/dental/lab/{$order->id}/{$s}";
+
+    $desk()->post($step('send'))->assertSessionHasNoErrors();
+    ($this->asDoctor)()->post($step('trial'))->assertSessionHasErrors('dental'); // not received yet
+    $desk()->post($step('receive'))->assertSessionHasNoErrors();
+    $desk()->post($step('trial'))->assertForbidden();
+    ($this->asDoctor)()->post($step('trial'))->assertSessionHasNoErrors();
+    expect($order->fresh()->status)->toBe(LabCaseStatus::Trial);
+    ($this->asDoctor)()->post($step('fit'))->assertSessionHasErrors('dental'); // the trial has not been accepted
+    ($this->asDoctor)()->post($step('accept'))->assertSessionHasNoErrors();
+    ($this->asDoctor)()->post($step('fit'))->assertSessionHasNoErrors();
+
+    expect($order->fresh()->status)->toBe(LabCaseStatus::Fitted);
 });
 
 test('a lab step on another patient\'s case is not found', function () {

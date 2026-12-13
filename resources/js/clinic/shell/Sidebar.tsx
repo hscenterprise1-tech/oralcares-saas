@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import * as Popover from '@radix-ui/react-popover';
-import { AlertTriangle, Building2, CalendarClock, ChevronsUpDown, MapPin } from 'lucide-react';
+import * as Tooltip from '@radix-ui/react-tooltip';
+import { AlertTriangle, Building2, CalendarClock, ChevronDown, ChevronsUpDown, MapPin, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { clinicDisplayName, isCurrent } from '../context';
 import { specialtyTone, TONE } from '../ds/tones';
@@ -9,15 +10,82 @@ import type { ClinicContextProps, NavDestination, OwnerSubscription, PortalLinks
 import { iconFor } from '../ui/visuals';
 import { BranchList } from './BranchSwitcher';
 
-const SIDEBAR_SECTIONS = ['main', 'manage'] as const;
+interface SidebarGroup {
+  key: string;
+  label: string;
+  order: number;
+  items: NavDestination[];
+}
 
-/** The server's sidebar entries (`ClinicNavigation`) grouped by section, in order; `admin` belongs to the account menu. */
-function bySection(entries: NavDestination[]): { key: string; label: string; items: NavDestination[] }[] {
-  return SIDEBAR_SECTIONS.map((key) => {
-    const items = entries.filter((entry) => entry.section === key);
+/**
+ * The server's sidebar entries (`ClinicNavigation`) grouped as it says (`sidebar_group`: the owner's responsibilities,
+ * or Main / Manage for everyone else), each group in the server's order; an entry with no group is not in the sidebar.
+ */
+function groupsOf(entries: NavDestination[]): SidebarGroup[] {
+  const groups: SidebarGroup[] = [];
 
-    return { key, label: items[0]?.section_label ?? '', items };
-  }).filter((section) => section.items.length > 0);
+  for (const entry of entries) {
+    if (!entry.sidebar_group) {
+      continue;
+    }
+
+    let group = groups.find((candidate) => candidate.key === entry.sidebar_group);
+    if (!group) {
+      group = { key: entry.sidebar_group, label: entry.sidebar_group_label ?? '', order: entry.sidebar_group_order, items: [] };
+      groups.push(group);
+    }
+    group.items.push(entry);
+  }
+
+  return groups.sort((a, b) => a.order - b.order).map((group) => ({ ...group, items: [...group.items].sort((a, b) => a.sidebar_order - b.sidebar_order) }));
+}
+
+/** The one sidebar item the open page belongs to: the entry with the longest matching address, or the destination it is a tab of. */
+function currentKeyOf(entries: NavDestination[], currentUrl: string): string | null {
+  const length = (href: string): number => {
+    try {
+      return new URL(href, 'http://x').pathname.replace(/\/+$/, '').length;
+    } catch {
+      return href.length;
+    }
+  };
+  const match = entries
+    .filter((entry) => entry.available && entry.href !== null && isCurrent(entry.href, currentUrl))
+    .sort((a, b) => length(b.href as string) - length(a.href as string))[0];
+
+  return match ? (match.sidebar_group ? match.key : match.sidebar_parent) : null;
+}
+
+const COLLAPSED_KEY = 'clinic.sidebar.collapsed-groups';
+
+/** Which groups the member has folded, kept in this browser only; the group holding the open page is always open. */
+function useFoldedGroups(): [string[], (key: string) => void] {
+  const [folded, setFolded] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(COLLAPSED_KEY) ?? '[]');
+      if (Array.isArray(saved)) {
+        setFolded(saved.filter((key): key is string => typeof key === 'string'));
+      }
+    } catch {
+      // A blocked or damaged store only means nothing is folded.
+    }
+  }, []);
+
+  const toggle = (key: string) =>
+    setFolded((current) => {
+      const next = current.includes(key) ? current.filter((candidate) => candidate !== key) : [...current, key];
+      try {
+        window.localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
+      } catch {
+        // Not saved; it still folds for this visit.
+      }
+
+      return next;
+    });
+
+  return [folded, toggle];
 }
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5A4] focus-visible:ring-offset-2';
@@ -40,9 +108,13 @@ const CARD = 'bg-gradient-to-br from-[#ECFEFF] to-[#EFF6FF] ring-1 ring-inset ri
  *
  * The column scrolls as one only when the window is too short to hold it; nothing is ever hidden.
  */
-export function Sidebar({ clinic, links, currentUrl, onNavigate, inDrawer = false, compact = false }: { clinic: ClinicContextProps; links: PortalLinks; currentUrl: string; onNavigate?: () => void; inDrawer?: boolean; compact?: boolean }) {
+export function Sidebar({ clinic, links, currentUrl, onNavigate, inDrawer = false, compact = false, onToggleRail }: { clinic: ClinicContextProps; links: PortalLinks; currentUrl: string; onNavigate?: () => void; inDrawer?: boolean; compact?: boolean; onToggleRail?: () => void }) {
   const name = clinicDisplayName(clinic);
-  const sections = bySection(clinic.navigation);
+  const groups = groupsOf(clinic.navigation);
+  const currentKey = currentKeyOf(clinic.navigation, currentUrl);
+  const [folded, toggleFolded] = useFoldedGroups();
+  // Only a grouped sidebar (the owner's) folds; the plain Main / Manage list of everyone else stays as it was.
+  const foldable = groups.length > 2;
   // The branch being worked, from the server's active branch (its display name, else its name). With one branch,
   // only a name somebody chose is worth saying — not provisioning's fallback (`name_is_default`); with several, always.
   // With none: the owner's all-branches view says so; anyone else shows no branch rather than a made-up one.
@@ -60,24 +132,57 @@ export function Sidebar({ clinic, links, currentUrl, onNavigate, inDrawer = fals
       className={cn('flex h-full flex-col overflow-y-auto overscroll-contain bg-white text-cx-nav-ink [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', !inDrawer && 'border-r border-[#E6EDF3]')}
     >
       {/* The wordmark: type alone, no symbol, level with the middle of the top bar. */}
-      <div className={cn('flex shrink-0 items-center', inDrawer ? 'h-16' : 'h-[76px] pt-3', compact ? 'justify-center px-1' : 'px-6', inDrawer && 'pr-16')}>
-        <span className={cn('font-bold leading-none tracking-[-0.02em] text-[#0F766E]', compact ? 'text-[13px]' : 'text-[21px]')}>OralCares</span>
+      <div className={cn('flex shrink-0 items-center', inDrawer ? 'h-16' : 'h-[60px] pt-2', compact ? 'flex-col justify-center gap-1 px-1' : 'px-4', inDrawer && 'pr-16')}>
+        <span className={cn('font-bold leading-none tracking-[-0.02em] text-[#0F766E]', compact ? 'text-[13px]' : 'text-[19px]')}>OralCares</span>
+        {onToggleRail && !inDrawer && (
+          <button
+            type="button"
+            onClick={onToggleRail}
+            aria-label={compact ? 'Expand the sidebar' : 'Collapse the sidebar to icons'}
+            className={cn('hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-cx-nav-muted hover:bg-[#F0F9FA] hover:text-[#0F766E] lg:flex', FOCUS, !compact && 'ml-auto')}
+          >
+            {compact ? <PanelLeftOpen className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" /> : <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />}
+          </button>
+        )}
       </div>
 
-      <nav aria-label="Main" className={cn('flex-1 pb-4', compact ? 'px-2' : 'px-3')}>
-        {sections.map((section, index) => (
-          <div key={section.key} className={cn(index > 0 && (compact ? 'mt-3 border-t border-[#EAF0F5] pt-3' : 'mt-5'))}>
-            {!compact && <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8A97A8]">{section.label}</p>}
-            <ul className="space-y-1">
-              {section.items.map((item) => (
-                <li key={item.key}>
-                  <SidebarItem item={item} compact={compact} current={item.available && item.href !== null && isCurrent(item.href, currentUrl)} onNavigate={onNavigate} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </nav>
+      <Tooltip.Provider delayDuration={150}>
+        <nav aria-label="Main" className={cn('flex-1 pb-4', compact ? 'px-2' : 'px-2.5')}>
+          {groups.map((group, index) => {
+            const holdsCurrent = group.items.some((item) => item.key === currentKey);
+            const open = !foldable || compact || holdsCurrent || !folded.includes(group.key);
+
+            return (
+              <div key={group.key} className={cn(index > 0 && (compact ? 'mt-3 border-t border-[#EAF0F5] pt-3' : foldable ? 'mt-2' : 'mt-4'))}>
+                {!compact &&
+                  (foldable ? (
+                    <button
+                      type="button"
+                      onClick={() => !holdsCurrent && toggleFolded(group.key)}
+                      aria-expanded={open}
+                      aria-controls={`sidebar-group-${group.key}`}
+                      className={cn('flex w-full items-center justify-between rounded-lg px-2.5 py-1 text-left text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#6B7A8C] hover:text-[#0F766E]', FOCUS)}
+                    >
+                      {group.label}
+                      <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 motion-safe:transition-transform', !open && '-rotate-90')} strokeWidth={2} />
+                    </button>
+                  ) : (
+                    <p className="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#8A97A8]">{group.label}</p>
+                  ))}
+                {open && (
+                  <ul id={`sidebar-group-${group.key}`} className="mt-0.5 space-y-0.5">
+                    {group.items.map((item) => (
+                      <li key={item.key}>
+                        <SidebarItem item={item} compact={compact} current={item.key === currentKey} onNavigate={onNavigate} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </nav>
+      </Tooltip.Provider>
 
       {/* The clinic being worked, from the server's clinic and branch context; the plan only when it needs the owner. */}
       {!compact && <ClinicIdentity
@@ -92,35 +197,49 @@ export function Sidebar({ clinic, links, currentUrl, onNavigate, inDrawer = fals
 }
 
 /**
- * One destination: a line icon and its name (under the icon in the tablet's rail). A page not built yet is muted with
- * a small "Soon" tag and is not a link.
+ * One destination: a line icon and its name. In the rail it is the icon alone, named by a tooltip (and for screen
+ * readers). A page not built yet is muted with a small "Soon" tag and is not a link.
  */
 function SidebarItem({ item, current, compact, onNavigate }: { item: NavDestination; current: boolean; compact: boolean; onNavigate?: () => void }) {
   const Icon = iconFor(item.icon);
-  const base = cn('flex w-full rounded-xl font-medium', compact ?'min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-[10.5px]' : 'h-11 items-center gap-3 px-3 text-[14px]');
-  const tile = <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />;
-  const label = <span className={cn('min-w-0 truncate', compact ? 'max-w-full' : 'flex-1')}>{item.label}</span>;
+  const name = item.sidebar_label || item.label;
+  const base = cn('flex w-full rounded-lg font-medium', compact ? 'mx-auto h-11 w-11 items-center justify-center' : 'h-9 items-center gap-2.5 px-2.5 text-[13px]');
+  const tile = <Icon aria-hidden="true" className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />;
+  const label = compact ? <span className="sr-only">{name}</span> : <span className="min-w-0 flex-1 truncate">{name}</span>;
 
-  if (!item.available || item.href === null) {
-    return (
-      <span aria-disabled="true" title={`${item.label}: coming soon`} className={cn(base, 'cursor-default text-cx-nav-muted opacity-60')}>
+  const entry =
+    !item.available || item.href === null ? (
+      <span aria-disabled="true" title={compact ? undefined : `${name}: coming soon`} className={cn(base, 'cursor-default text-cx-nav-muted opacity-60')}>
         {tile}
         {label}
         {!compact && <span className="rounded-full bg-[#EEF2F7] px-2 py-0.5 text-[10.5px]">Soon</span>}
       </span>
+    ) : (
+      <Link
+        href={item.href}
+        onClick={onNavigate}
+        aria-current={current ? 'page' : undefined}
+        title={compact ? undefined : name}
+        className={cn(base, FOCUS, 'motion-safe:transition-colors motion-safe:duration-150', current ? 'bg-gradient-to-r from-[#0F766E] to-[#0891B2] font-semibold text-white shadow-[0_12px_20px_-12px_#0891B2]' : 'text-[#334155] hover:bg-[#F0F9FA] hover:text-[#0F766E]')}
+      >
+        {tile}
+        {label}
+      </Link>
     );
+
+  if (!compact) {
+    return entry;
   }
 
   return (
-    <Link
-      href={item.href}
-      onClick={onNavigate}
-      aria-current={current ? 'page' : undefined}
-      className={cn(base, FOCUS, 'motion-safe:transition-colors motion-safe:duration-150', current ? 'bg-gradient-to-r from-[#0F766E] to-[#0891B2] font-semibold text-white shadow-[0_12px_20px_-12px_#0891B2]' : 'text-[#334155] hover:bg-[#F0F9FA] hover:text-[#0F766E]')}
-    >
-      {tile}
-      {label}
-    </Link>
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>{entry}</Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content side="right" sideOffset={10} className="z-[70] rounded-lg bg-cx-navy px-2.5 py-1.5 text-[12px] font-semibold text-white shadow-cx-raised">
+          {!item.available || item.href === null ? `${name}: coming soon` : name}
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   );
 }
 

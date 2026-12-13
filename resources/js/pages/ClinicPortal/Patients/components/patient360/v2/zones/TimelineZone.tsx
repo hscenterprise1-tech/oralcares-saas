@@ -54,6 +54,20 @@ export const CATEGORY_LABEL: Record<string, string> = {
 };
 const DOT: Record<Tone, string> = { teal: 'bg-[#0E9F87]', blue: 'bg-[#2B6FD8]', violet: 'bg-[#6B48DE]', amber: 'bg-[#E9821A]', rose: 'bg-[#E5484D]', mint: 'bg-[#12A877]', slate: 'bg-[#64748B]' };
 
+/** Messages that follow one another are kept together, so the record is not buried under them. */
+function bundle(rows: TimelineRow[], together: boolean): TimelineRow[][] {
+  return rows.reduce<TimelineRow[][]>((list, row) => {
+    const last = list[list.length - 1];
+    if (together && row.type === 'message_queued' && last?.[0].type === 'message_queued') {
+      last.push(row);
+    } else {
+      list.push([row]);
+    }
+
+    return list;
+  }, []);
+}
+
 function Activity({ endpoint }: { endpoint: string }) {
   const [page, setPage] = useState(1);
   const [category, setCategory] = useState<string | null>(null);
@@ -109,7 +123,27 @@ function Activity({ endpoint }: { endpoint: string }) {
             <section key={group.day}>
               <p className="mb-2 text-[11.5px] font-semibold uppercase tracking-wide text-cx-text-3">{group.day}</p>
               <ol className="relative space-y-3 border-l border-cx-line pl-5">
-                {group.rows.map((row) => {
+                {bundle(group.rows, category === null).map((entry) => {
+                  if (entry.length > 2) {
+                    return (
+                      <li key={`run-${entry[0].id}`} className="relative">
+                        <span className={cn('absolute -left-[26px] top-4 h-2.5 w-2.5 rounded-full ring-4 ring-white', DOT[CATEGORY_TONE[entry[0].category] ?? 'slate'])} aria-hidden="true" />
+                        <details className="rounded-2xl border border-[#EDF1F7] bg-[#FBFCFE] px-3.5 py-3">
+                          <summary className="cursor-pointer text-[13.5px] font-semibold text-cx-nav-ink">{entry.length} messages to the patient</summary>
+                          <ul className="mt-2 space-y-1 text-[12.5px] text-cx-text-2">
+                            {entry.map((item) => (
+                              <li key={item.id} className="flex justify-between gap-3">
+                                <span className="min-w-0 [overflow-wrap:anywhere]">{item.description}</span>
+                                <span className="shrink-0 text-[11.5px] tabular-nums text-cx-text-3">{item.at ? new Date(item.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : ''}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      </li>
+                    );
+                  }
+
+                  return entry.map((row) => {
                   const tone = CATEGORY_TONE[row.category] ?? 'slate';
 
                   return (
@@ -135,6 +169,7 @@ function Activity({ endpoint }: { endpoint: string }) {
                       </div>
                     </li>
                   );
+                  });
                 })}
               </ol>
             </section>

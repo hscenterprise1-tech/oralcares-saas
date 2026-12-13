@@ -61,6 +61,15 @@ interface Props {
   links: { bill: string; closing: string | null };
   currency: string;
   close_day: string | null;
+  today: {
+    date: string;
+    bills: number;
+    billed: number;
+    collected: number;
+    refunded: number;
+    net_collected: number;
+    by_method: { method: string; count: number; total: number }[];
+  } | null;
 }
 
 /**
@@ -68,7 +77,7 @@ interface Props {
  * paged on the server, with totals that are the sums of the rows the filters
  * select. A bill opens in full with only the actions the server offers.
  */
-export default function BillingIndex({ view, bills, collections, totals, ready, filters, statuses, methods, branches, tabs, links, currency, close_day: closeDay }: Props) {
+export default function BillingIndex({ view, bills, collections, totals, ready, filters, statuses, methods, branches, tabs, links, currency, close_day: closeDay, today }: Props) {
   const [draft, setDraft] = useState(filters);
   const [open, setOpen] = useState<number | null>(null);
   const [closing, setClosing] = useState(closeDay !== null && links.closing !== null);
@@ -92,6 +101,27 @@ export default function BillingIndex({ view, bills, collections, totals, ready, 
         }
       />
       <BillingTabs tabs={tabs} current="bills" />
+
+      {today && (
+        <Card className="mb-4 p-4">
+          <h2 className="text-[14px] font-semibold text-cx-text">Today, {day(today.date)}</h2>
+          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Figure period="Today" label="Billed today" value={today.billed} tone="brand" note={`${formatNumber(today.bills)} ${today.bills === 1 ? 'bill' : 'bills'}`} />
+            <Figure period="Today" label="Collected today" value={today.collected} tone="green" />
+            <Figure period="Today" label="Refunded today" value={today.refunded} tone="slate" />
+            <Figure period="Today" label="Net collected" value={today.net_collected} tone="green" />
+          </div>
+          {today.by_method.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-2" aria-label="Collected today by method">
+              {today.by_method.map((row) => (
+                <li key={row.method} className="rounded-full border border-cx-line px-3 py-1.5 text-[12.5px] text-cx-text-2">
+                  <span className="font-semibold text-cx-text">{methods.find((method) => method.value === row.method)?.label ?? row.method}</span> {formatMoney(row.total, currency)} · {formatNumber(row.count)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
 
       <PillTabs label="Show" className="mb-4" value={view} onChange={switchView} options={[{ key: 'bills', label: 'Bills' }, { key: 'collections', label: 'Collections' }]} />
 
@@ -164,7 +194,7 @@ export default function BillingIndex({ view, bills, collections, totals, ready, 
             <ul className="divide-y divide-cx-line" aria-label="Bills">
               {bills.data.map((bill) => (
                 <li key={bill.id}>
-                  <button type="button" onClick={() => setOpen(bill.id)} className="grid w-full grid-cols-1 gap-x-4 gap-y-1 px-5 py-3.5 text-left hover:bg-cx-nav-bg/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cx-nav-teal sm:grid-cols-[1.2fr_1fr_auto_auto] sm:items-center">
+                  <button type="button" onClick={() => setOpen(bill.id)} className="grid w-full grid-cols-1 gap-x-4 gap-y-1 px-5 py-3.5 text-left hover:bg-cx-nav-bg/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cx-nav-teal sm:grid-cols-[1.2fr_11rem_8rem_7.5rem] sm:items-center">
                     <span className="min-w-0">
                       <span className="block truncate text-[14px] font-semibold text-cx-nav-ink">{bill.patient || 'Patient'}</span>
                       <span className="block truncate text-[12.5px] text-cx-nav-muted">
@@ -188,7 +218,7 @@ export default function BillingIndex({ view, bills, collections, totals, ready, 
           <ul className="divide-y divide-cx-line" aria-label="Payments">
             {collections?.data.map((payment) => (
               <li key={payment.id}>
-                <button type="button" onClick={() => setOpen(payment.bill_id)} className="grid w-full grid-cols-1 gap-x-4 gap-y-1 px-5 py-3.5 text-left hover:bg-cx-nav-bg/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cx-nav-teal sm:grid-cols-[1.2fr_1fr_auto] sm:items-center">
+                <button type="button" onClick={() => setOpen(payment.bill_id)} className="grid w-full grid-cols-1 gap-x-4 gap-y-1 px-5 py-3.5 text-left hover:bg-cx-nav-bg/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cx-nav-teal sm:grid-cols-[1.2fr_1fr_8rem] sm:items-center">
                   <span className="min-w-0">
                     <span className="block truncate text-[14px] font-semibold text-cx-nav-ink">{payment.patient || 'Patient'}</span>
                     <span className="block truncate text-[12.5px] text-cx-nav-muted">{[payment.receipt, `Bill ${payment.bill_number}`, payment.branch].filter(Boolean).join(' · ')}</span>

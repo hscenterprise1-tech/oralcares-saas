@@ -21,7 +21,11 @@ type PrescriptionRow = {
   notes: string | null;
   cancellation_reason: string | null;
   consultation: string | null;
-  items: { name: string; strength: string | null; form: string | null; dosage: string | null; frequency: string | null; duration: string | null; timing: string | null; instructions: string | null }[];
+  /** The number of the earlier prescription this one was repeated from, when the doctor repeated one. */
+  repeated_from?: string | null;
+  /** What was known about allergies when it was signed. */
+  allergy?: string | null;
+  items: { name: string; strength: string | null; form: string | null; dosage: string | null; frequency: string | null; duration: string | null; quantity?: string | null; timing: string | null; instructions: string | null }[];
   print_url: string | null;
   pdf_url: string | null;
 };
@@ -294,7 +298,8 @@ function Prescriptions({ endpoint }: { endpoint: string }) {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-[13.5px] font-semibold text-cx-nav-ink">{[rx.number, day(rx.date)].filter(Boolean).join(' · ')}</p>
-                  <p className="text-[12px] text-cx-text-2">{[rx.practitioner, rx.consultation ? `Consultation ${rx.consultation}` : null].filter(Boolean).join(' · ')}</p>
+                  <p className="text-[12px] text-cx-text-2">{[rx.practitioner, rx.consultation ? `Consultation ${rx.consultation}` : null, rx.repeated_from ? `Repeat of ${rx.repeated_from}` : null].filter(Boolean).join(' · ')}</p>
+                  {rx.allergy && <p className="text-[12px] text-cx-text-2">{rx.allergy}</p>}
                 </div>
                 <span className="flex flex-wrap gap-1.5">
                   <Pill tone={rx.status === 'cancelled' ? 'slate' : 'mint'}>{humanize(rx.status)}</Pill>
@@ -314,7 +319,7 @@ function Prescriptions({ endpoint }: { endpoint: string }) {
                 {rx.items.map((item, index) => (
                   <li key={index} className="px-3 py-2 text-[12.5px]">
                     <span className="font-semibold text-cx-nav-ink">{[item.name, item.strength, item.form].filter(Boolean).join(' ')}</span>
-                    <span className="block text-cx-text-2">{[item.dosage, item.frequency, item.duration, item.timing ? humanize(item.timing) : null, item.instructions].filter(Boolean).join(' · ')}</span>
+                    <span className="block text-cx-text-2">{[item.dosage, item.frequency, item.duration, item.quantity ? `Qty ${item.quantity}` : null, item.timing ? humanize(item.timing) : null, item.instructions].filter(Boolean).join(' · ')}</span>
                   </li>
                 ))}
               </ul>

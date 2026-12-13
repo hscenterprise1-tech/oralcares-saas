@@ -105,7 +105,7 @@ function WhatsAppPage({ settings_links, status, settings, automations, summary, 
     router.put(links.update, { enabled, mode, require_opt_in: optIn, automations: Array.from(picked) } as never, { preserveScroll: true, onStart: () => setSaving(true), onFinish: () => setSaving(false) });
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] pb-12">
+    <div className="w-full pb-12">
       <SettingsTabs active="whatsapp" links={settings_links} />
       <PageHeader
         icon={MessageCircle}

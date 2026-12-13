@@ -19,8 +19,18 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
+    Odontogram,
+    dentitionFor,
+    isChildTooth,
+    markOf,
+    type Dentition,
+    type ToothLook,
+} from "@/clinic/ui/Odontogram";
+import {
+    AcceptPlanDialog,
     CompleteDialog,
     ReasonDialog,
+    ReferPlanDialog,
     normalize,
     type DentalPayload,
     type PlanItem,
@@ -29,6 +39,7 @@ import { LabSteps, SpecialtyPanels } from "../../DentalSpecialtyPanels";
 import { SellPackage, type Physio } from "../../PhysioSection";
 import type { Patient360Props } from "../../types";
 import { useEndpoint } from "../store";
+import { ImagingPanel } from "./ImagingPanel";
 import {
     BTN_SM,
     COLUMN,
@@ -67,7 +78,7 @@ const ENCOUNTER: Record<string, [string, Tone]> = {
     voided: ["Voided", "rose"],
 };
 
-function Consultations({ endpoint }: { endpoint: string }) {
+export function Consultations({ endpoint }: { endpoint: string }) {
     const [page, setPage] = useState(1);
     const state = useEndpoint<Paged<EncounterRow>>(
         endpoint,
@@ -223,10 +234,10 @@ function Consultations({ endpoint }: { endpoint: string }) {
 
 /* ------------------------------------------------------------------ dental */
 
-const UPPER = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
-const LOWER = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const PLAN_TONE: Record<string, Tone> = {
     proposed: "slate",
+    presented: "teal",
+    referred: "amber",
     accepted: "blue",
     active: "violet",
     paused: "amber",
@@ -235,7 +246,194 @@ const PLAN_TONE: Record<string, Tone> = {
     cancelled: "slate",
 };
 
-function DentalView({ endpoint }: { endpoint: string }) {
+const PLAN_LABEL: Record<string, string> = {
+    presented: "Presented to patient",
+    active: "In progress",
+    paused: "On hold",
+};
+
+type PlanRow = NonNullable<DentalPayload["plans"]>[number];
+
+/** The status a doctor reads: an accepted plan with a visit booked is scheduled. */
+export const planLabel = (plan: PlanRow): string =>
+    plan.status === "accepted" && plan.scheduled_for
+        ? "Scheduled"
+        : (PLAN_LABEL[plan.status] ?? humanize(plan.status));
+
+/** Where the patient's approval stands, apart from any treatment having begun. */
+export const approvalLine = (plan: PlanRow): string => {
+    if (plan.status === "referred") {
+        return `Referred to ${plan.referred_to ?? "another clinician"}${plan.status_reason ? ` · ${plan.status_reason}` : ""}`;
+    }
+    if (!plan.accepted_at) {
+        return plan.presented_at
+            ? `Shown to the patient ${day(plan.presented_at)}, waiting for their answer.`
+            : plan.status === "proposed"
+              ? "Proposed, not yet shown to the patient."
+              : "";
+    }
+    const consent = plan.consent;
+    const how =
+        !consent || consent.method === "chairside" || !consent.method
+            ? "accepted in the visit, no consent form"
+            : `consent recorded (${consent.method})${consent.by ? `, agreed by ${consent.by}` : ""}${consent.withdrawn ? " · consent withdrawn" : ""}`;
+
+    return [
+        `Accepted ${day(plan.accepted_at)}, ${how}`,
+        plan.scheduled_for ? `next visit ${day(plan.scheduled_for)}` : null,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+};
+
+const PRIORITY_TONE: Record<string, Tone> = {
+    urgent: "rose",
+    high: "amber",
+    routine: "slate",
+    elective: "slate",
+};
+
+/** What the doctor decided about one treatment: how soon, how long, why, and when it began. */
+export function ItemDetails({ item }: { item: PlanItem }) {
+    const bits = [
+        item.diagnosis ? `for ${item.diagnosis}` : null,
+        item.duration ? `about ${item.duration}` : null,
+        item.sittings && item.sittings > 1 ? `${item.sittings} sittings` : null,
+        item.started_at && item.status !== "completed" ? `started ${day(item.started_at)}` : null,
+    ].filter(Boolean);
+
+    if (!item.priority && bits.length === 0 && !item.remarks) {
+        return null;
+    }
+
+    return (
+        <span className="mt-0.5 block text-[11.5px] text-cx-text-3">
+            {item.priority && (
+                <Pill tone={PRIORITY_TONE[item.priority] ?? "slate"}>
+                    {humanize(item.priority)}
+                </Pill>
+            )}
+            {bits.length > 0 && <span className={item.priority ? "ml-1.5" : ""}>{bits.join(" · ")}</span>}
+            {item.remarks && <span className="block italic">{item.remarks}</span>}
+        </span>
+    );
+}
+
+/**
+ * A treatment of several sittings as the record keeps it: how far it is, each sitting (when, who, what was done, the materials,
+ * what was left for the next and what the patient was told), and the doctor's sign-off once it is complete.
+ */
+export function SittingLog({ item, defaultOpen = false }: { item: PlanItem; defaultOpen?: boolean }) {
+    const [open, setOpen] = useState(defaultOpen);
+    const log = item.sitting_log ?? [];
+    const completion = item.completion ?? null;
+
+    if (log.length === 0 && !completion) {
+        return null;
+    }
+
+    return (
+        <span className="mt-1 block text-[11.5px] text-cx-text-2">
+            {log.length > 0 && (
+                <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setOpen((value) => !value)}
+                    className="font-bold text-[#0B7A75] hover:underline"
+                >
+                    {open ? "Hide sittings" : `${log.length}${item.sittings && item.sittings > 1 ? ` of ${item.sittings}` : ""} ${log.length === 1 ? "sitting" : "sittings"} done`}
+                </button>
+            )}
+            {open && (
+                <ol className="mt-1.5 flex flex-col gap-1.5 border-l-2 border-cx-line pl-3">
+                    {log.map((sitting) => (
+                        <li key={sitting.number}>
+                            <span className="font-semibold text-cx-nav-ink">
+                                {sitting.number} · {sitting.stage}
+                            </span>
+                            <span className="text-cx-text-3">
+                                {[sitting.at ? day(sitting.at) : null, sitting.doctor].filter(Boolean).map((part) => ` · ${part}`).join("")}
+                            </span>
+                            {sitting.note && <span className="block">Done: {sitting.note}</span>}
+                            {sitting.materials && <span className="block">Materials: {sitting.materials}</span>}
+                            {sitting.next_plan && <span className="block">Left for next: {sitting.next_plan}</span>}
+                            {sitting.next_instructions && <span className="block">Patient told: {sitting.next_instructions}</span>}
+                            {sitting.next_visit_on && <span className="block">Due back {day(sitting.next_visit_on)}</span>}
+                            {(sitting.chart ?? []).length > 0 && <span className="block">Tooth chart: {(sitting.chart ?? []).map((entry) => `${entry.label}${entry.surfaces.length ? ` on ${entry.surfaces.join('')}` : ''}`).join(', ')}</span>}
+                            {(sitting.prescriptions ?? []).length > 0 && (
+                                <span className="block">
+                                    Prescription:{" "}
+                                    {(sitting.prescriptions ?? []).map((rx, index) => (
+                                        <span key={rx.print_url}>
+                                            {index > 0 ? ", " : ""}
+                                            <a href={rx.print_url} target="_blank" rel="noopener" className="font-semibold text-[#0B7A75] hover:underline">{rx.number ?? "Print"}</a>
+                                        </span>
+                                    ))}
+                                </span>
+                            )}
+                            {(sitting.images ?? []).length > 0 && (
+                                <span className="block">
+                                    Images:{" "}
+                                    {(sitting.images ?? []).map((image, index) => (
+                                        <span key={image.id}>
+                                            {index > 0 ? ", " : ""}
+                                            {image.url ? (
+                                                <a href={image.url} target="_blank" rel="noopener" className="font-semibold text-[#0B7A75] hover:underline">
+                                                    {image.label}
+                                                </a>
+                                            ) : (
+                                                image.label
+                                            )}
+                                            {image.taken_on ? ` (${day(image.taken_on)})` : ""}
+                                        </span>
+                                    ))}
+                                </span>
+                            )}
+                        </li>
+                    ))}
+                </ol>
+            )}
+            {completion && (
+                <span className="mt-1.5 block rounded-xl bg-cx-green-bg px-2.5 py-1.5">
+                    <span className="font-bold text-cx-green-ink">
+                        Completed {completion.at ? day(completion.at) : ""}
+                        {completion.doctor ? ` · signed off by ${completion.doctor}` : ""}
+                        {completion.outcome_label ? ` · ${completion.outcome_label}` : ""}
+                    </span>
+                    {completion.final_notes && <span className="block">Final notes: {completion.final_notes}</span>}
+                    {completion.post_instructions && <span className="block">After: {completion.post_instructions}</span>}
+                    {completion.follow_up_on && <span className="block">Follow-up {day(completion.follow_up_on)}</span>}
+                </span>
+            )}
+        </span>
+    );
+}
+
+/** The cards of the dental view, so a tab can draw just its own (the doctor's tabs); none given draws them all. */
+export type DentalPart =
+    | "summary"
+    | "chart"
+    | "plans"
+    | "procedures"
+    | "ongoing"
+    | "imaging"
+    | "specialty"
+    | "lab"
+    | "gums"
+    | "recalls";
+
+export function DentalView({
+    endpoint,
+    parts,
+    empty,
+    emptyTitle,
+}: {
+    endpoint: string;
+    parts?: DentalPart[];
+    /** Said when none of `parts` has anything recorded yet, under `emptyTitle`. */
+    empty?: string;
+    emptyTitle?: string;
+}) {
     const state = useEndpoint<DentalPayload>(endpoint);
     const data = useMemo(
         () => (state.data ? normalize(state.data) : null),
@@ -247,7 +445,14 @@ function DentalView({ endpoint }: { endpoint: string }) {
         label: string;
     } | null>(null);
     const [completing, setCompleting] = useState<PlanItem | null>(null);
+    const [accepting, setAccepting] = useState<{
+        url: string;
+        title: string;
+        canConsent: boolean;
+    } | null>(null);
+    const [referring, setReferring] = useState<{ url: string } | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
+    const [dentition, setDentition] = useState<Dentition | null>(null);
     const act = (url: string, body: Record<string, unknown> = {}) =>
         router.post(url, body as never, {
             preserveScroll: true,
@@ -261,6 +466,8 @@ function DentalView({ endpoint }: { endpoint: string }) {
                 setProblem(null);
                 setReasonFor(null);
                 setCompleting(null);
+                setAccepting(null);
+                setReferring(null);
                 void state.reload();
             },
         });
@@ -272,6 +479,39 @@ function DentalView({ endpoint }: { endpoint: string }) {
             </Card>
         );
     }
+    // The tooth chart is the clinician's; the desk and billing read the same work as lists.
+    const show = (part: DentalPart) => (!parts || parts.includes(part)) && (part !== "chart" || data.view === "clinical");
+    const present: Record<DentalPart, boolean> = {
+        summary: Boolean(data.summary),
+        chart: true,
+        plans: (data.plans ?? []).length > 0 || data.view === "clinical",
+        procedures: (data.procedures ?? []).length > 0,
+        ongoing: (data.ongoing ?? []).length > 0,
+        imaging:
+            (data.imaging ?? []).length > 0 || (data.images ?? []).length > 0,
+        specialty:
+            (data.endodontic ?? []).length > 0 ||
+            (data.implants ?? []).length > 0 ||
+            Boolean(data.orthodontic),
+        lab: (data.lab ?? []).length > 0,
+        gums: Boolean(data.periodontal?.latest),
+        recalls: (data.recall?.open ?? []).length > 0,
+    };
+    const wanted = parts ?? (data.view === "clinical" ? null : (Object.keys(present) as DentalPart[]));
+    if (wanted && !wanted.some((part) => show(part) && present[part])) {
+        return (
+            <Card title={emptyTitle ?? "Nothing recorded yet"} icon={Smile} tone="blue">
+                <Empty>{empty ?? "Nothing is recorded here yet."}</Empty>
+            </Card>
+        );
+    }
+    const used_ = (part: DentalPart) => show(part) && (data.view === "clinical" || present[part]);
+    const leftUsed = (["chart", "plans", "procedures"] as DentalPart[]).some(used_);
+    const rightUsed = (
+        ["ongoing", "imaging", "specialty", "lab", "gums", "recalls"] as DentalPart[]
+    ).some(used_);
+    const leftSpan = rightUsed ? "xl:col-span-8" : "xl:col-span-12";
+    const rightSpan = leftUsed ? "xl:col-span-4" : "xl:col-span-12";
     const styleOf = (number: number) => {
         const key = data.states[String(number)];
 
@@ -287,39 +527,39 @@ function DentalView({ endpoint }: { endpoint: string }) {
     const toothImages = (data.images ?? []).filter(
         (image) => tooth !== null && image.teeth.includes(tooth),
     );
-    const toothButton = (number: number) => {
+    /** How a tooth is drawn: the findings on its surfaces, or over the whole tooth, in the colour of its state. */
+    const lookOf = (number: number): ToothLook => {
         const style = styleOf(number);
+        const row = data.teeth?.find((r) => r.tooth === number);
+        const definition = row ? data.conditions?.[row.status] : undefined;
+        const surfaces = row?.surfaces ?? [];
+        const onSurfaces = Boolean(definition?.surface) && surfaces.length > 0;
+        const stroke = style?.stroke ?? "#94A3B8";
+        const charted = Boolean(row) && row?.status !== "sound";
 
-        return (
-            <button
-                key={number}
-                type="button"
-                onClick={() => setTooth(tooth === number ? null : number)}
-                aria-pressed={tooth === number}
-                aria-label={`Tooth ${number}${style ? `: ${style.label}` : ""}`}
-                className={cn(
-                    "flex h-12 flex-col items-center justify-center rounded-[12px] border-2 text-[12px] font-bold tabular-nums transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/40",
-                    tooth === number && "ring-2 ring-[#0B7A75]/50",
-                )}
-                style={{
-                    background: style?.fill ?? "#FFFFFF",
-                    borderColor: style?.stroke ?? "#E3E8EF",
-                    color: "#1D2E4A",
-                }}
-            >
-                <svg
-                    viewBox="0 0 24 24"
-                    className="h-4 w-4 opacity-70"
-                    aria-hidden="true"
-                >
-                    <path
-                        d="M7 3c-2.2 0-4 1.8-4 4.5 0 3 1.2 4.6 2 7.5.6 2.4 1 6 2.6 6 1.5 0 1.4-3.2 2.4-4.8.3-.5.7-.7 2-.7s1.7.2 2 .7c1 1.6.9 4.8 2.4 4.8 1.6 0 2-3.6 2.6-6 .8-2.9 2-4.5 2-7.5C21 4.8 19.2 3 17 3c-2 0-3 1-5 1S9 3 7 3z"
-                        fill="currentColor"
-                    />
-                </svg>
-                {number}
-            </button>
-        );
+        return {
+            stroke,
+            fill: style?.fill ?? "#FFFFFF",
+            surfaces: onSurfaces ? surfaces : [],
+            surfaceFill: stroke,
+            whole: Boolean(style) && !onSurfaces && (charted || data.states[String(number)] !== "healthy"),
+            mark: markOf(row?.status),
+            label: [
+                definition?.label ?? (row ? humanize(row.status) : null),
+                onSurfaces ? `on ${surfaces.join("")}` : null,
+                style && data.states[String(number)] !== "healthy" ? style.label : null,
+            ]
+                .filter(Boolean)
+                .join(" · ") || "nothing charted",
+        };
+    };
+    const chartedNumbers = (data.teeth ?? [])
+        .filter((row) => row.status !== "sound")
+        .map((row) => row.tooth);
+    const shownDentition = dentition ?? dentitionFor(null, chartedNumbers);
+    const chartedCounts: Record<Dentition, number> = {
+        adult: chartedNumbers.filter((n) => !isChildTooth(n)).length,
+        child: chartedNumbers.filter(isChildTooth).length,
     };
 
     return (
@@ -332,7 +572,7 @@ function DentalView({ endpoint }: { endpoint: string }) {
                     {problem}
                 </p>
             )}
-            {data.summary && (
+            {show("summary") && data.summary && (
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <Figure
                         icon={Smile}
@@ -373,7 +613,10 @@ function DentalView({ endpoint }: { endpoint: string }) {
             )}
 
             <div className="grid items-stretch gap-5 xl:grid-cols-12">
-                <div className={cn(COLUMN, "xl:col-span-8")}>
+                <div
+                    className={cn(COLUMN, leftSpan, !leftUsed && "hidden")}
+                >
+                    {show("chart") && (
                     <Card
                         title="Tooth chart (FDI)"
                         caption="Choose a tooth to see its record"
@@ -391,23 +634,16 @@ function DentalView({ endpoint }: { endpoint: string }) {
                             ) : undefined
                         }
                     >
-                        <div className="overflow-x-auto pb-1">
-                            <div className="min-w-[560px] space-y-2">
-                                <p className="text-[11px] font-semibold uppercase tracking-wide text-cx-text-3">
-                                    Upper · right → left
-                                </p>
-                                <div className="grid grid-cols-[repeat(16,minmax(0,1fr))] gap-1">
-                                    {UPPER.map(toothButton)}
-                                </div>
-                                <div className="my-1 border-t border-dashed border-cx-line" />
-                                <div className="grid grid-cols-[repeat(16,minmax(0,1fr))] gap-1">
-                                    {LOWER.map(toothButton)}
-                                </div>
-                                <p className="text-[11px] font-semibold uppercase tracking-wide text-cx-text-3">
-                                    Lower · right → left
-                                </p>
-                            </div>
-                        </div>
+                        <Odontogram
+                            dentition={shownDentition}
+                            onDentition={setDentition}
+                            charted={chartedCounts}
+                            look={lookOf}
+                            selected={tooth}
+                            onSelect={(number) =>
+                                setTooth(tooth === number ? null : number)
+                            }
+                        />
                         {used.length > 0 && (
                             <ul
                                 className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[12px] text-cx-text-2"
@@ -502,7 +738,8 @@ function DentalView({ endpoint }: { endpoint: string }) {
                                                         className="h-3.5 w-3.5"
                                                         aria-hidden="true"
                                                     />{" "}
-                                                    {image.name}
+                                                    {image.kind_label ?? image.type_label}
+                                                    {image.taken_on ? ` · ${day(image.taken_on)}` : ""}
                                                 </a>
                                             ) : null,
                                         )}
@@ -511,9 +748,11 @@ function DentalView({ endpoint }: { endpoint: string }) {
                             </div>
                         )}
                     </Card>
+                    )}
 
-                    {(data.plans ?? []).length > 0 ||
-                    data.view === "clinical" ? (
+                    {show("plans") &&
+                    ((data.plans ?? []).length > 0 ||
+                    data.view === "clinical") ? (
                         <Card
                             title="Treatment plans"
                             icon={ListChecks}
@@ -551,9 +790,7 @@ function DentalView({ endpoint }: { endpoint: string }) {
                                                                     ] ?? "slate"
                                                                 }
                                                             >
-                                                                {humanize(
-                                                                    plan.status,
-                                                                )}
+                                                                {planLabel(plan)}
                                                             </Pill>
                                                         </p>
                                                         <p className="text-[12px] text-cx-text-2">
@@ -569,6 +806,7 @@ function DentalView({ endpoint }: { endpoint: string }) {
                                                                 .filter(Boolean)
                                                                 .join(" · ")}
                                                         </p>
+                                                        <p className="text-[12px] text-cx-text-2">{approvalLine(plan)}</p>
                                                     </div>
                                                     <div className="flex flex-wrap gap-1.5">
                                                         {plan.actions?.estimate_url && (
@@ -581,22 +819,18 @@ function DentalView({ endpoint }: { endpoint: string }) {
                                                                 Estimate
                                                             </a>
                                                         )}
-                                                        {plan.actions
-                                                            ?.accept_url && (
+                                                        {plan.actions?.present_url && (
+                                                            <button type="button" className={BTN_SM} onClick={() => act(plan.actions!.present_url!)}>
+                                                                Show to patient
+                                                            </button>
+                                                        )}
+                                                        {plan.actions?.accept_url && (
                                                             <button
                                                                 type="button"
-                                                                className={
-                                                                    BTN_SM
-                                                                }
-                                                                onClick={() =>
-                                                                    act(
-                                                                        plan
-                                                                            .actions!
-                                                                            .accept_url!,
-                                                                    )
-                                                                }
+                                                                className={BTN_SM}
+                                                                onClick={() => setAccepting({ url: plan.actions!.accept_url!, title: plan.title, canConsent: plan.actions?.can_record_consent === true })}
                                                             >
-                                                                Accept
+                                                                Patient accepts
                                                             </button>
                                                         )}
                                                         {plan.actions
@@ -635,7 +869,7 @@ function DentalView({ endpoint }: { endpoint: string }) {
                                                                     )
                                                                 }
                                                             >
-                                                                Pause
+                                                                Put on hold
                                                             </button>
                                                         )}
                                                         {plan.actions
@@ -657,6 +891,15 @@ function DentalView({ endpoint }: { endpoint: string }) {
                                                                 }
                                                             >
                                                                 Decline
+                                                            </button>
+                                                        )}
+                                                        {plan.actions?.refer_url && (
+                                                            <button
+                                                                type="button"
+                                                                className={BTN_SM}
+                                                                onClick={() => setReferring({ url: plan.actions!.refer_url! })}
+                                                            >
+                                                                Refer
                                                             </button>
                                                         )}
                                                         {plan.actions
@@ -701,16 +944,12 @@ function DentalView({ endpoint }: { endpoint: string }) {
                                                             className="flex flex-wrap items-center justify-between gap-2 py-2 text-[12.5px]"
                                                         >
                                                             <span className="min-w-0">
-                                                                <span className="font-semibold text-cx-nav-ink">
-                                                                    {
-                                                                        item.description
-                                                                    }
-                                                                </span>
+                                                                <span className="font-semibold text-cx-nav-ink">{item.description}</span>
                                                                 <span className="text-cx-text-2">
-                                                                    {item.tooth
-                                                                        ? ` · tooth ${item.tooth}${item.surfaces.length ? ` (${item.surfaces.join("")})` : ""}`
-                                                                        : ""}
+                                                                    {item.tooth ? ` · tooth ${item.tooth}${item.surfaces.length ? ` (${item.surfaces.join("")})` : ""}` : ""}
                                                                 </span>
+                                                                <ItemDetails item={item} />
+                                                                <SittingLog item={item} />
                                                             </span>
                                                             <span className="flex items-center gap-1.5">
                                                                 {item.price !==
@@ -736,6 +975,11 @@ function DentalView({ endpoint }: { endpoint: string }) {
                                                                         item.status,
                                                                     )}
                                                                 </Pill>
+                                                                {item.ready_to_complete && (
+                                                                    <Pill tone="amber">
+                                                                        Ready to complete
+                                                                    </Pill>
+                                                                )}
                                                                 {item.complete_url &&
                                                                     item.status !==
                                                                         "completed" && (
@@ -766,7 +1010,7 @@ function DentalView({ endpoint }: { endpoint: string }) {
                         </Card>
                     ) : null}
 
-                    {(data.procedures ?? []).length > 0 && (
+                    {show("procedures") && (data.procedures ?? []).length > 0 && (
                         <Card
                             title="Procedures done"
                             icon={ClipboardCheck}
@@ -808,8 +1052,10 @@ function DentalView({ endpoint }: { endpoint: string }) {
                     )}
                 </div>
 
-                <div className={cn(COLUMN, "xl:col-span-4")}>
-                    {(data.ongoing ?? []).length > 0 && (
+                <div
+                    className={cn(COLUMN, rightSpan, !rightUsed && "hidden")}
+                >
+                    {show("ongoing") && (data.ongoing ?? []).length > 0 && (
                         <Card title="Under way" icon={Activity} tone="amber">
                             <ul className="space-y-2 text-[12.5px]">
                                 {(data.ongoing ?? []).map((row) => (
@@ -836,30 +1082,19 @@ function DentalView({ endpoint }: { endpoint: string }) {
                             </ul>
                         </Card>
                     )}
-                    {((data.imaging ?? []).length > 0 ||
-                        (data.images ?? []).length > 0) && (
-                        <Card title="Imaging" icon={ImageIcon} tone="blue">
+                    {show("imaging") &&
+                        ((data.images ?? []).length > 0 ||
+                        data.imaging_tools?.upload) && (
+                        <ImagingPanel
+                            images={data.images ?? []}
+                            tools={data.imaging_tools ?? null}
+                            onChanged={() => void state.reload()}
+                        />
+                    )}
+                    {show("imaging") &&
+                        (data.imaging ?? []).length > 0 && (
+                        <Card title="Imaging ordered" icon={ImageIcon} tone="blue">
                             <ul className="space-y-2 text-[12.5px]">
-                                {(data.images ?? []).map((image) => (
-                                    <li
-                                        key={`i-${image.id}`}
-                                        className="flex justify-between gap-2"
-                                    >
-                                        <span className="min-w-0 truncate font-semibold text-cx-nav-ink">
-                                            {image.name}
-                                        </span>
-                                        {image.preview_url && (
-                                            <a
-                                                href={image.preview_url}
-                                                target="_blank"
-                                                rel="noopener"
-                                                className="shrink-0 font-semibold text-cx-primary hover:underline"
-                                            >
-                                                View
-                                            </a>
-                                        )}
-                                    </li>
-                                ))}
                                 {(data.imaging ?? []).map((row, index) => (
                                     <li key={`r-${index}`}>
                                         <span className="font-semibold text-cx-nav-ink">
@@ -887,20 +1122,22 @@ function DentalView({ endpoint }: { endpoint: string }) {
                             </ul>
                         </Card>
                     )}
-                    <SpecialtyPanels
-                        endodontic={data.endodontic}
-                        implants={data.implants}
-                        orthodontic={data.orthodontic ?? null}
-                        visitUrl={data.open_consultation?.url ?? null}
-                    />
-                    {(data.lab ?? []).length > 0 && (
+                    {show("specialty") && (
+                        <SpecialtyPanels
+                            endodontic={data.endodontic}
+                            implants={data.implants}
+                            orthodontic={data.orthodontic ?? null}
+                            visitUrl={data.open_consultation?.url ?? null}
+                        />
+                    )}
+                    {show("lab") && (data.lab ?? []).length > 0 && (
                         <Card
                             title="Lab work"
                             icon={FlaskConical}
                             tone="violet"
                         >
                             <ul className="space-y-2 text-[12.5px]">
-                                {(data.lab ?? []).map((row, index) => (
+                                {[...(data.lab ?? [])].sort((a, b) => Number(['fitted', 'completed', 'cancelled'].includes(a.status ?? '')) - Number(['fitted', 'completed', 'cancelled'].includes(b.status ?? ''))).map((row, index) => (
                                     <li
                                         key={row.id ?? index}
                                         className="rounded-xl bg-cx-violet-bg/40 px-3 py-2"
@@ -938,7 +1175,7 @@ function DentalView({ endpoint }: { endpoint: string }) {
                             </ul>
                         </Card>
                     )}
-                    {data.periodontal?.latest && (
+                    {show("gums") && data.periodontal?.latest && (
                         <Card title="Gum health" icon={HeartPulse} tone="rose">
                             <p className="text-[13px] text-cx-nav-ink">
                                 {[
@@ -965,7 +1202,7 @@ function DentalView({ endpoint }: { endpoint: string }) {
                             </p>
                         </Card>
                     )}
-                    {(data.recall?.open ?? []).length > 0 && (
+                    {show("recalls") && (data.recall?.open ?? []).length > 0 && (
                         <Card title="Recalls" icon={CalendarRange} tone="teal">
                             <ul className="space-y-1.5 text-[12.5px]">
                                 {(data.recall?.open ?? []).map((row) => (
@@ -990,6 +1227,20 @@ function DentalView({ endpoint }: { endpoint: string }) {
                     title={reasonFor.label}
                     onClose={() => setReasonFor(null)}
                     onConfirm={(reason) => act(reasonFor.url, { reason })}
+                />
+            )}
+            {accepting && (
+                <AcceptPlanDialog
+                    title={accepting.title}
+                    canRecordConsent={accepting.canConsent}
+                    onClose={() => setAccepting(null)}
+                    onConfirm={(body) => act(accepting.url, body)}
+                />
+            )}
+            {referring && (
+                <ReferPlanDialog
+                    onClose={() => setReferring(null)}
+                    onConfirm={(body) => act(referring.url, body)}
                 />
             )}
             {completing?.complete_url && data.conditions && (

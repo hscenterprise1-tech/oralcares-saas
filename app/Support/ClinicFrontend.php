@@ -26,6 +26,10 @@ class ClinicFrontend
         'clinic.patients.edit',
         // The Doctor Dashboard (Today): the practitioner's queue beside their appointments panel.
         'clinic.consultations.index',
+        // My Queue: the dentist's patients for today, by where each stands.
+        'clinic.consultations.queue',
+        // "My profile": a member's own staff record, read-only.
+        'clinic.my-profile.show',
         // The consultation workspace (Patient 360 → consultations, prescribing with the allergy review).
         'clinic.consultations.show',
         // Investigations: the worklist and one order (result entry, review, cancellation).

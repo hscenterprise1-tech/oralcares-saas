@@ -39,7 +39,11 @@ export function HospitalArt({ className }: { className?: string }) {
 const WAITING = ['arrived', 'checked_in'];
 const TO_COME = ['scheduled', 'confirmed'];
 
-export function HospitalHero({ name, clinicName, waiting }: { name: string | null; clinicName: string | null; waiting: number | null }) {
+/**
+ * `note` replaces the "things need your attention" sentence when a role has its own line to say (the doctor's
+ * waiting room); `children` is a row of actions under it.
+ */
+export function HospitalHero({ name, clinicName, waiting, note, children }: { name: string | null; clinicName: string | null; waiting: number | null; note?: ReactNode; children?: ReactNode }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
@@ -61,19 +65,27 @@ export function HospitalHero({ name, clinicName, waiting }: { name: string | nul
         </h1>
         <p className="mt-1.5 text-[14.5px] text-white/90">
           {clinicName}
-          {waiting !== null && (
+          {note ? (
             <>
               {' · '}
-              {waiting > 0 ? (
-                <a href="#attention-title" className="font-semibold underline underline-offset-4">
-                  {waiting} {waiting === 1 ? 'thing needs' : 'things need'} your attention today
-                </a>
-              ) : (
-                'Nothing is waiting on you right now.'
-              )}
+              {note}
             </>
+          ) : (
+            waiting !== null && (
+              <>
+                {' · '}
+                {waiting > 0 ? (
+                  <a href="#attention-title" className="font-semibold underline underline-offset-4">
+                    {waiting} {waiting === 1 ? 'thing needs' : 'things need'} your attention today
+                  </a>
+                ) : (
+                  'Nothing is waiting on you right now.'
+                )}
+              </>
+            )
           )}
         </p>
+        {children}
       </div>
     </header>
   );
@@ -87,31 +99,66 @@ export function TodayCounts({ schedule }: { schedule: ScheduleSection }) {
   const count = (statuses: string[]) => schedule.rows.filter((row) => statuses.includes(row.status)).length;
   const waiting = count(WAITING);
   const inside = count(['in_consultation']);
-  const cells: { label: string; value: number; note: string; icon: LucideIcon; tint: string }[] = [
-    { label: 'Treatment done', value: count(['completed']), note: 'Seen and gone', icon: CheckCircle2, tint: 'bg-[#DCFCE7] text-[#166534]' },
-    { label: 'In the clinic now', value: waiting + inside, note: `${waiting} waiting, ${inside} with doctor`, icon: Clock3, tint: 'bg-[#FEF3C7] text-[#92400E]' },
-    { label: 'Yet to come', value: count(TO_COME), note: 'Coming later today', icon: CalendarClock, tint: 'bg-[#DBEAFE] text-[#1E40AF]' },
-    { label: 'Did not come', value: count(['no_show']), note: 'Missed their time', icon: UserX, tint: 'bg-[#FFE4E6] text-[#9F1239]' },
-  ];
 
   return (
-    <section aria-labelledby="today-count-title" className="rounded-[24px] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-22px_rgba(15,60,90,0.45)]">
-      <h2 id="today-count-title" className="flex items-center gap-2.5 text-[17px] font-semibold text-[#10132B]">
+    <CountsCard
+      title={`${formatNumber(schedule.total)} ${schedule.total === 1 ? 'appointment' : 'appointments'} today`}
+      cells={[
+        { label: 'Treatment done', value: count(['completed']), note: 'Seen and gone', icon: CheckCircle2, tint: 'bg-[#DCFCE7] text-[#166534]' },
+        { label: 'In the clinic now', value: waiting + inside, note: `${waiting} waiting, ${inside} with doctor`, icon: Clock3, tint: 'bg-[#FEF3C7] text-[#92400E]' },
+        { label: 'Yet to come', value: count(TO_COME), note: 'Coming later today', icon: CalendarClock, tint: 'bg-[#DBEAFE] text-[#1E40AF]' },
+        { label: 'Did not come', value: count(['no_show']), note: 'Missed their time', icon: UserX, tint: 'bg-[#FFE4E6] text-[#9F1239]' },
+      ]}
+    />
+  );
+}
+
+type CountCell = { label: string; value: number; note: string; icon: LucideIcon; tint: string; onClick?: () => void; active?: boolean };
+
+/**
+ * A white card of four tinted count boxes: the owner's "today" card, and the doctor's "your day", where each box is
+ * a button that filters the list below it (`onClick`, `active`).
+ */
+export function CountsCard({ title, cells, compact = false }: { title: string; cells: CountCell[]; compact?: boolean }) {
+  return (
+    <section aria-labelledby="today-count-title" className={cn('rounded-[24px] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-22px_rgba(15,60,90,0.45)]', compact ? 'p-3.5' : 'p-5')}>
+      <h2 id="today-count-title" className={cn('flex items-center gap-2.5 text-[17px] font-semibold text-[#10132B]', compact && 'sr-only')}>
         <CalendarCheck2 className="h-5 w-5 text-[#0F766E]" aria-hidden="true" />
-        {formatNumber(schedule.total)} {schedule.total === 1 ? 'appointment' : 'appointments'} today
+        {title}
       </h2>
-      <dl className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {cells.map((cell) => (
-          <div key={cell.label} className={cn('min-w-0 rounded-[18px] p-4', cell.tint)}>
-            <dt className="flex items-center gap-2 text-[14px] font-semibold leading-5">
-              <cell.icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-              {cell.label}
-            </dt>
-            <dd className="mt-2 text-[34px] font-bold leading-none tabular-nums">{formatNumber(cell.value)}</dd>
-            <dd className="mt-1.5 text-[12.5px] leading-4 text-[#334155]">{cell.note}</dd>
-          </div>
-        ))}
-      </dl>
+      {cells.some((cell) => cell.onClick) ? (
+        <div role="group" aria-label={title} className={cn('grid grid-cols-2 gap-3 xl:grid-cols-4', !compact && 'mt-4')}>
+          {cells.map((cell) => (
+            <button
+              key={cell.label}
+              type="button"
+              onClick={cell.onClick}
+              aria-pressed={cell.active}
+              className={cn('block min-w-0 rounded-[18px] text-left transition-shadow hover:shadow-md', compact ? 'px-4 py-3' : 'p-4', cell.tint, FOCUS, cell.active && 'ring-2 ring-[#0F766E] ring-offset-2')}
+            >
+              <span className="flex items-center gap-2 text-[14px] font-semibold leading-5">
+                <cell.icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                {cell.label}
+              </span>
+              <span className={cn('block font-bold leading-none tabular-nums', compact ? 'mt-1.5 text-[30px]' : 'mt-2 text-[34px]')}>{formatNumber(cell.value)}</span>
+              <span className={cn('block truncate text-[12.5px] leading-4 text-[#334155]', compact ? 'mt-1' : 'mt-1.5')}>{cell.note}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <dl className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {cells.map((cell) => (
+            <div key={cell.label} className={cn('min-w-0 rounded-[18px] p-4', cell.tint)}>
+              <dt className="flex items-center gap-2 text-[14px] font-semibold leading-5">
+                <cell.icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                {cell.label}
+              </dt>
+              <dd className="mt-2 text-[34px] font-bold leading-none tabular-nums">{formatNumber(cell.value)}</dd>
+              <dd className="mt-1.5 text-[12.5px] leading-4 text-[#334155]">{cell.note}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </section>
   );
 }

@@ -118,11 +118,14 @@ class ConsultationController extends Controller
         $requested = is_string($request->query('date')) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $request->query('date')) ? CarbonImmutable::createFromFormat('!Y-m-d', $request->query('date'), ClinicClock::timezone()) : null;
         $day = $requested && abs($requested->diffInDays($clinicToday)) <= 366 ? $requested : $clinicToday;
         $calendar = $isDoctor && ClinicFrontend::available('clinic.appointments.index') && app(ClinicAccess::class)->allows(ClinicNavigation::CALENDAR);
+        // What only a dentist's dashboard shows: My Queue, the open lab cases and the recent patients.
+        $dentist = $isDoctor && ClinicNavigation::dentalPractitioner(app(ClinicAccess::class));
 
         return Inertia::render('ClinicPortal/Today/Index', [
             'branch' => ['id' => $branch->id, 'name' => $branch->name],
             'is_doctor' => $isDoctor,
             'doctor' => $isDoctor ? ['name' => $me->name, 'practice' => $me->practitionerProfile?->specialty] : null,
+            'me' => ['name' => $me?->name ?? $request->user()->name],
             'today' => fn () => $today->build($clinic, $branch, $isDoctor ? $me : null),
             // The doctor's booked day for the panel beside the queue; the day changes without reloading the queue.
             'schedule' => $calendar ? [
@@ -146,6 +149,15 @@ class ConsultationController extends Controller
             'earnings' => $isDoctor && request()->user()->hasClinicPermission(ClinicPermission::BillingViewOwnFees) ? fn () => app(DoctorOwnFees::class)->for($clinic, $me) : null,
             // Results back for the orders they placed, waiting for their review.
             'results' => $isDoctor ? fn () => $today->resultsToReview($clinic, request()->user()) : null,
+            'pending_work' => $isDoctor ? fn () => $today->pendingWork($clinic, $me, $request->user()) : null,
+            // Today's bookings who have not arrived yet: they belong to the doctor's day before they reach the queue.
+            'scheduled_today' => $calendar ? fn () => collect($today->appointments($clinic, $branch, $me, $clinicToday))->whereIn('status', ['scheduled', 'confirmed'])->values()->all() : null,
+            'active_treatments' => $isDoctor ? fn () => $today->activeTreatments($clinic, $me) : null,
+            'follow_ups' => $isDoctor ? fn () => $today->followUps($clinic, $me) : null,
+            'lab_cases' => $isDoctor ? fn () => $today->labCases($clinic, $me) : null,
+            'lab_pending' => $dentist ? fn () => $today->pendingLabCases($clinic, $me) : null,
+            'recent_patients' => $dentist ? fn () => $today->recentPatients($clinic, $branch, $me) : null,
+            'performance' => $isDoctor ? fn () => $today->performance($clinic, $me) : null,
             'encounter_label' => $this->specialties->encounterLabel($this->specialties->forBranch($branch, $clinic)),
             'links' => [
                 'self' => route('clinic.consultations.index'),
@@ -153,7 +165,35 @@ class ConsultationController extends Controller
                 'calendar' => $calendar ? route('clinic.appointments.index', ['view' => 'day', 'date' => $day->toDateString()]) : null,
                 // Linked only once their page is built (`ClinicFrontend::AVAILABLE`).
                 'follow_ups' => ClinicFrontend::available('clinic.follow-ups.index') ? route('clinic.follow-ups.index') : null,
+                'patients' => ClinicFrontend::available('clinic.patients.index') ? route('clinic.patients.index') : null,
+                'treatment_plans' => ClinicFrontend::available('clinic.treatment-plans.index') ? route('clinic.treatment-plans.index') : null,
+                'lab' => ! $dentist && ClinicFrontend::available('clinic.lab.index') ? route('clinic.lab.index') : null,
+                'queue' => $dentist ? route('clinic.consultations.queue') : null,
             ],
+        ]);
+    }
+
+    /**
+     * My Queue: the practitioner's own patients for today at the working
+     * branch, by where each stands, with those who were cancelled or did not
+     * come. Whoever is not a practitioner is sent to the dashboard.
+     */
+    public function queue(DoctorToday $today): Response|RedirectResponse
+    {
+        $this->authorize('viewAny', ClinicalEncounter::class);
+        $clinic = $this->clinicContext->clinic() ?? abort(403);
+        $branch = $this->clinicContext->requireBranch();
+        $me = $this->clinicContext->currentEmployee();
+        if ($me?->practitionerProfile === null) {
+            return redirect()->route('clinic.consultations.index');
+        }
+
+        return Inertia::render('ClinicPortal/Today/Queue', [
+            'branch' => ['id' => $branch->id, 'name' => $branch->name],
+            'doctor' => ['name' => $me->name],
+            'today' => fn () => $today->build($clinic, $branch, $me),
+            'gone' => fn () => $today->gone($clinic, $branch, $me),
+            'links' => ['dashboard' => route('clinic.consultations.index')],
         ]);
     }
 
@@ -182,8 +222,13 @@ class ConsultationController extends Controller
     public function startForPatient(Request $request, Patient $patient): RedirectResponse
     {
         $this->authorize('start', [ClinicalEncounter::class, $patient]);
-        $validated = $request->validate(['specialty' => ['nullable', 'string', 'max:40']]);
+        $validated = $request->validate([
+            'specialty' => ['nullable', 'string', 'max:40'],
+            // "Repeat" on Patient 360: the visit opens with that signed prescription copied in for the doctor to check.
+            'repeat' => ['nullable', 'integer', 'min:1'],
+        ]);
         $branch = $this->clinicContext->requireBranch();
+        $visitUrl = fn (ClinicalEncounter $encounter) => route('clinic.consultations.show', array_filter([$encounter, 'repeat' => $validated['repeat'] ?? null]));
 
         // A patient checked in here today is seen from their queue entry, so the
         // consultation, today's visit (and its check-in charge) and the queue stay one.
@@ -194,16 +239,16 @@ class ConsultationController extends Controller
                 return back()->withErrors(['consultation' => 'This patient is waiting for another doctor today. Ask the front desk to reassign them first.']);
             }
 
-            return $this->attempt(fn () => redirect()->route('clinic.consultations.show', $this->workspace->startFromQueue($queued, $doctor, $validated['specialty'] ?? null)));
+            return $this->attempt(fn () => redirect($visitUrl($this->workspace->startFromQueue($queued, $doctor, $validated['specialty'] ?? null))));
         }
 
-        return $this->attempt(fn () => redirect()->route('clinic.consultations.show', $this->workspace->startForPatient(
+        return $this->attempt(fn () => redirect($visitUrl($this->workspace->startForPatient(
             $patient,
             $branch,
             $this->doctor(),
             null,
             $validated['specialty'] ?? null,
-        )));
+        ))));
     }
 
     /**
@@ -275,7 +320,19 @@ class ConsultationController extends Controller
                 'calendar' => route('clinic.appointments.index'),
                 'today' => $desk ? route('clinic.reception') : route('clinic.consultations.index'),
                 'checkout' => $user->hasClinicPermission(ClinicPermission::BillingCreate) ? route('clinic.billing.checkout', $encounter) : null,
+                // A tooth's history, what is planned, done and filed for it (`__TOOTH__` is replaced by the tooth number); the desk has Patient 360 instead.
+                'tooth' => $desk ? null : route('clinic.consultations.dental.tooth', [$encounter, '__TOOTH__']),
             ],
+            // Filing an X-ray or a photo against a tooth, for someone who may file documents; an X-ray only where the plan has it.
+            'attach' => ! $desk && $canEdit && ! $encounter->isFinalized() && $user->hasClinicPermission(ClinicPermission::DocumentsManage) ? [
+                'url' => route('clinic.patients.documents.store', $patient->id),
+                'types' => array_values(array_filter([
+                    app(ClinicAccess::class)->allows(['capabilities' => ['xray']]) ? ['key' => 'xray', 'label' => 'X-ray'] : null,
+                    ['key' => 'intraoral_photo', 'label' => 'Photo'],
+                ])),
+                // What kind of X-ray it is, kept with the image.
+                'kinds' => collect(config('clinic_dental.image_kinds'))->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label])->values()->all(),
+            ] : null,
         ]);
     }
 
@@ -309,6 +366,22 @@ class ConsultationController extends Controller
             'consultation.findings' => ['nullable', 'string', 'max:5000'],
             'consultation.diagnosis' => ['nullable', 'string', 'max:255'],
             'consultation.advice' => ['nullable', 'string', 'max:2000'],
+            'examination' => ['nullable', 'array', 'max:60'],
+            'examination.*.part' => ['required', Rule::in(array_keys(config('clinic_dental.examination')))],
+            'examination.*.finding' => ['required', 'string', 'max:300'],
+            // Every finding is tied to a tooth or to a region of the mouth.
+            'examination.*.tooth' => ['nullable', 'integer', 'between:11,85', 'required_without:examination.*.region'],
+            'examination.*.region' => ['nullable', 'string', 'max:60', 'required_without:examination.*.tooth'],
+            'examination.*.grade' => ['nullable', 'string', 'max:2'],
+            'diagnoses' => ['nullable', 'array', 'max:20'],
+            'diagnoses.*.description' => ['required', 'string', 'max:255'],
+            'diagnoses.*.status' => ['nullable', Rule::in(['confirmed', 'provisional'])],
+            'diagnoses.*.teeth' => ['nullable', 'array', 'max:32'],
+            'diagnoses.*.teeth.*' => ['integer', 'between:11,85'],
+            'diagnoses.*.severity' => ['nullable', Rule::in(array_keys(config('clinic_dental.severities')))],
+            'diagnoses.*.priority' => ['nullable', Rule::in(array_keys(config('clinic_dental.priorities')))],
+            'diagnoses.*.procedure_id' => ['nullable', 'integer'],
+            'diagnoses.*.notes' => ['nullable', 'string', 'max:500'],
             'findings' => ['nullable', 'array', 'max:40'],
             'findings.*.tooth' => ['required', 'integer', 'between:11,85'],
             'findings.*.condition' => ['required', Rule::in(array_keys(config('clinic_dental.conditions')))],
@@ -325,7 +398,21 @@ class ConsultationController extends Controller
             'work.*.done' => ['boolean'],
             'work.*.visits' => ['nullable', 'integer', 'between:1,8'],
             'work.*.sitting_note' => ['nullable', 'string', 'max:500'],
+            'work.*.priority' => ['nullable', Rule::in(array_keys(config('clinic_dental.priorities')))],
+            'work.*.duration' => ['nullable', 'string', 'max:60'],
+            'work.*.remarks' => ['nullable', 'string', 'max:500'],
+            'work.*.diagnosis' => ['nullable', 'string', 'max:255'],
             'work.*.condition' => ['nullable', Rule::in(array_keys(config('clinic_dental.conditions')))],
+            'work.*.materials' => ['nullable', 'string', 'max:300'],
+            'work.*.next_plan' => ['nullable', 'string', 'max:500'],
+            'work.*.next_instructions' => ['nullable', 'string', 'max:500'],
+            'work.*.complete' => ['nullable', 'array'],
+            'work.*.complete.final_notes' => ['nullable', 'string', 'max:2000'],
+            'work.*.complete.outcome' => ['nullable', Rule::in(array_keys(config('clinic_dental.outcomes')))],
+            'work.*.complete.post_instructions' => ['nullable', 'string', 'max:2000'],
+            'work.*.complete.follow_up_on' => ['nullable', 'date'],
+            'work.*.complete.resulting_condition' => ['nullable', Rule::in(array_keys(config('clinic_dental.conditions')))],
+            'work.*.complete.signed_off' => ['nullable', 'boolean'],
             'booking' => ['nullable', 'array'],
             'booking.date' => ['nullable', 'date_format:Y-m-d'],
             'booking.time' => ['nullable', 'date_format:H:i'],
@@ -338,6 +425,12 @@ class ConsultationController extends Controller
             'prescription.items.*.frequency' => ['required', 'string', 'max:30'],
             'prescription.items.*.duration' => ['required', 'string', 'max:40'],
             'prescription.items.*.instructions' => ['nullable', 'string', 'max:255'],
+            'prescription.items.*.form' => ['nullable', 'string', 'max:30'],
+            'prescription.items.*.strength' => ['nullable', 'string', 'max:40'],
+            'prescription.items.*.quantity' => ['nullable', 'string', 'max:40'],
+            'prescription.items.*.route' => ['nullable', Rule::in(array_keys(config('clinic_prescriptions.routes')))],
+            'prescription.items.*.timing' => ['nullable', Rule::in(array_keys(config('clinic_prescriptions.timings')))],
+            'prescription.repeated_from' => ['nullable', 'integer'],
             'prescription.allergy_fingerprint' => ['nullable', 'string', 'max:128'],
         ]);
 
@@ -1116,7 +1209,7 @@ class ConsultationController extends Controller
     private function dentalPayload(ClinicalEncounter $encounter, Patient $patient, bool $canWrite): array
     {
         $plans = TreatmentPlan::query()->where('clinic_id', $encounter->clinic_id)->where('patient_id', $patient->id)
-            ->whereIn('status', [TreatmentPlan::PROPOSED, TreatmentPlan::ACCEPTED])
+            ->whereIn('status', [TreatmentPlan::PROPOSED, TreatmentPlan::PRESENTED, TreatmentPlan::ACCEPTED])
             ->with(['records' => fn ($query) => $query->orderBy('sort_order')->orderBy('id')])
             ->latest('id')->limit(10)->get();
 

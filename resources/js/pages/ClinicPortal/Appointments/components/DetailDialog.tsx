@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import type { RequestPayload } from '@inertiajs/core';
-import { AlertTriangle, CalendarClock, CheckCircle2, Link2, LogIn, Phone, Repeat, UserPlus, UserRound, UserX, XCircle } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, FileText, History, Link2, LogIn, Phone, Repeat, Stethoscope, UserPlus, UserRound, UserX, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, buttonClasses } from '@/clinic/ui/Button';
 import { longDate, timeOf } from '../lib/dates';
 import { patientUrl } from '../lib/navigation';
 import { humanize, initials, providerTone, statusStyle } from '../lib/status';
-import { personName, type AppointmentItem, type CalendarProps, type PatientRef, type StatusValue } from '../lib/types';
+import { personName, type AppointmentBrief, type AppointmentItem, type CalendarProps, type PatientRef, type StatusValue } from '../lib/types';
 import { Modal } from '@/clinic/ui/Modal';
 import { PatientPicker } from '@/clinic';
 import { floorLabel } from '@/clinic/ui/visuals';
@@ -36,11 +36,29 @@ export function DetailDialog({
   const [error, setError] = useState<string | null>(null);
   const [linkTo, setLinkTo] = useState<PatientRef | null>(null);
   const { can, links, today } = props;
+  const [brief, setBrief] = useState<AppointmentBrief | null>(null);
+  const [briefFailed, setBriefFailed] = useState(false);
 
   useEffect(() => {
     setError(null);
     setLinkTo(null);
   }, [appointment?.id]);
+
+  // A doctor's booking opens with its brief: read fresh from the server each time, never kept in the calendar's props.
+  useEffect(() => {
+    setBrief(null);
+    setBriefFailed(false);
+    if (!appointment || !can.brief) {
+      return;
+    }
+    const controller = new AbortController();
+    fetch(links.brief.replace('__ID__', String(appointment.id)), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin', signal: controller.signal })
+      .then((response) => (response.ok ? (response.json() as Promise<AppointmentBrief>) : Promise.reject(new Error(String(response.status)))))
+      .then(setBrief)
+      .catch((reason: unknown) => !(reason instanceof DOMException && reason.name === 'AbortError') && setBriefFailed(true));
+
+    return () => controller.abort();
+  }, [appointment?.id, can.brief, links.brief]);
 
   if (!appointment) {
     return null;
@@ -67,6 +85,8 @@ export function DetailDialog({
     ['Date', longDate(appointment.start.slice(0, 10))],
     ['Time', `${timeOf(appointment.start)} – ${timeOf(appointment.end)}`],
     ['Duration', `${appointment.duration_minutes} min`],
+    ['Type', brief?.type ?? null],
+    ['Reason', brief?.reason ?? null],
     ['Service', appointment.service?.name ?? 'General appointment'],
     ['Branch', props.branch.name],
     ['Resource', appointment.resource ? `${appointment.resource.name}${appointment.resource.type ? ` · ${humanize(appointment.resource.type)}` : ''}${appointment.resource.floor ? ` · ${floorLabel(appointment.resource.floor)}` : ''}` : null],
@@ -160,6 +180,35 @@ export function DetailDialog({
         </div>
       )}
 
+      {can.brief && (
+        <div className="mt-4 rounded-2xl border border-clinic-border bg-clinic-canvas p-3.5" aria-live="polite">
+          <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-clinic-ink">
+            <History className="h-3.5 w-3.5" aria-hidden="true" /> Last visit
+          </p>
+          {brief === null && !briefFailed ? (
+            <p className="mt-1.5 text-[12.5px] text-clinic-secondary">Loading…</p>
+          ) : briefFailed ? (
+            <p className="mt-1.5 text-[12.5px] text-clinic-secondary">The last visit could not be loaded. Close this and open it again.</p>
+          ) : brief?.previous_visit ? (
+            <div className="mt-1.5 space-y-1 text-[12.5px] text-clinic-ink">
+              <p className="font-semibold">
+                {longDate(brief.previous_visit.date)}
+                {brief.previous_visit.doctor ? <span className="font-medium text-clinic-secondary"> · {brief.previous_visit.doctor}</span> : null}
+              </p>
+              {brief.previous_visit.complaint && <p>{brief.previous_visit.complaint}</p>}
+              {brief.previous_visit.diagnoses.length > 0 && <p className="text-clinic-secondary">Diagnosis: {brief.previous_visit.diagnoses.join(', ')}</p>}
+              {brief.previous_visit.url && (
+                <Link href={brief.previous_visit.url} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-clinic-primary hover:underline">
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" /> Open that consultation
+                </Link>
+              )}
+            </div>
+          ) : (
+            <p className="mt-1.5 text-[12.5px] text-clinic-secondary">{appointment.patient ? 'No earlier visit on record.' : 'A new case: no earlier visit.'}</p>
+          )}
+        </div>
+      )}
+
       {error && (
         <p role="alert" className="mt-3 rounded-xl bg-clinic-danger-soft px-3 py-2.5 text-[12.5px] font-semibold text-clinic-danger">
           {error}
@@ -167,6 +216,7 @@ export function DetailDialog({
       )}
 
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {brief && <ConsultationAction brief={brief} busy={busy === 'consult'} onStart={(url) => request('consult', 'post', url, {}, 'The consultation could not be started.')} />}
         {canCheckIn && (
           <Button
             tone="primary"
@@ -224,4 +274,36 @@ export function DetailDialog({
       </div>
     </Modal>
   );
+}
+
+/**
+ * The doctor's one action on a booking: start the consultation once the front desk has checked the patient in,
+ * continue one under way, or read a finished one. Before check-in it says why it waits.
+ */
+function ConsultationAction({ brief, busy, onStart }: { brief: AppointmentBrief; busy: boolean; onStart: (url: string) => void }) {
+  const { state, label, hint, url } = brief.consultation;
+
+  if (state === 'wait') {
+    return (
+      <div className="sm:col-span-2">
+        <Button icon={Stethoscope} disabled className="w-full">
+          {label}
+        </Button>
+        {hint && <p className="mt-1.5 text-[12px] text-clinic-secondary">{hint}</p>}
+      </div>
+    );
+  }
+  if (state === 'start' && url) {
+    return (
+      <Button tone="primary" icon={Stethoscope} loading={busy} onClick={() => onStart(url)}>
+        {label}
+      </Button>
+    );
+  }
+
+  return url ? (
+    <Link href={url} className={buttonClasses(state === 'continue' ? 'primary' : 'secondary', 'md')}>
+      <Stethoscope className="h-4 w-4" aria-hidden="true" /> {label}
+    </Link>
+  ) : null;
 }

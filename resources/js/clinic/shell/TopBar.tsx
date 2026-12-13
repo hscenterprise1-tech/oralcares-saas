@@ -38,7 +38,7 @@ function SupportLink({ href, currentUrl }: { href: string; currentUrl: string })
  * keeps their branch as the session's context. The selector appears only
  * when they may open more than one, or as a warning when they have none.
  */
-export function TopBar({ clinic, user, links, onOpenMenu, currentUrl }: { clinic: ClinicContextProps; user: AuthUser; links: PortalLinks; onOpenMenu: () => void; currentUrl: string }) {
+export function TopBar({ clinic, user, links, onOpenMenu, currentUrl, menuOnTablet = false }: { clinic: ClinicContextProps; user: AuthUser; links: PortalLinks; onOpenMenu: () => void; currentUrl: string; menuOnTablet?: boolean }) {
   const showsBranch = clinic.accessible_branch_count > 1 || !clinic.active_branch;
   const support = useNavigation().find((item) => item.key === 'support' && item.available && item.href !== null);
 
@@ -47,7 +47,7 @@ export function TopBar({ clinic, user, links, onOpenMenu, currentUrl }: { clinic
       {/* The page's colour behind the floating bar, so what scrolls under it never shows around its corners. */}
       <header className="sticky top-0 z-30 bg-gradient-to-b from-[#F4F8FB] from-70% to-[#F4F8FB]/0 px-3 pb-1.5 pt-2 sm:px-4 md:pt-3 lg:px-5">
         <div className="mx-auto flex h-16 w-full max-w-[1560px] items-center gap-1.5 rounded-[22px] bg-[linear-gradient(105deg,#0A3F4E_0%,#0E5F68_52%,#0F766E_100%)] px-2.5 text-white shadow-[0_18px_30px_-20px_rgba(6,63,78,0.85)] sm:gap-3 sm:px-3">
-          <button type="button" onClick={onOpenMenu} aria-label="Open navigation" aria-haspopup="dialog" className={cn(BAR_BUTTON, 'md:hidden')}>
+          <button type="button" onClick={onOpenMenu} aria-label="Open navigation" aria-haspopup="dialog" className={cn(BAR_BUTTON, menuOnTablet ? 'lg:hidden' : 'md:hidden')}>
             <MenuIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </button>
           {/* Without the sidebar, the bar says where you are; a branch choice (or an owner-doctor's mode) takes that place. */}

@@ -93,7 +93,7 @@ export default function BillingReversals({ reversals, totals, filters, branches,
           <ul className="divide-y divide-cx-line" aria-label="Refunds and adjustments">
             {reversals.data.map((row) => (
               <li key={row.key}>
-                <button type="button" onClick={() => setOpen(row.bill_id)} className="grid w-full grid-cols-1 gap-x-4 gap-y-1 px-5 py-3.5 text-left hover:bg-cx-nav-bg/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cx-nav-teal sm:grid-cols-[auto_1.2fr_1.2fr_auto] sm:items-center">
+                <button type="button" onClick={() => setOpen(row.bill_id)} className="grid w-full grid-cols-1 gap-x-4 gap-y-1 px-5 py-3.5 text-left hover:bg-cx-nav-bg/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cx-nav-teal sm:grid-cols-[6.5rem_1.2fr_1.2fr_7rem] sm:items-center">
                   <StatusBadge status={row.type === 'refund' ? 'info' : 'pending'} label={row.type === 'refund' ? 'Refund' : 'Adjustment'} className="justify-self-start" />
                   <span className="min-w-0">
                     <span className="block truncate text-[14px] font-semibold text-cx-nav-ink">{row.patient || 'Patient'}</span>

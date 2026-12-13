@@ -2,12 +2,16 @@
 
 namespace App\Services\Patient\Patient360;
 
+use App\AppointmentStatus;
 use App\BillingStatus;
 use App\ClinicPermission;
+use App\Models\Appointment;
 use App\Models\AttachedDocument;
+use App\Models\ClinicalDiagnosis;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicalOrderItem;
 use App\Models\ClinicalProcedure;
+use App\Models\ClinicEmployee;
 use App\Models\EndodonticRecord;
 use App\Models\ImplantRecord;
 use App\Models\LabOrder;
@@ -22,9 +26,11 @@ use App\Models\PatientToothStatusHistory;
 use App\Models\PatientTreatmentTooth;
 use App\Models\PeriodontalExam;
 use App\Models\PeriodontalTooth;
+use App\Models\Prescription;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentRecord;
 use App\Models\User;
+use App\Services\Clinical\ImageRecord;
 use App\Services\Dental\DentalContextFilter;
 use App\Services\Dental\DentalRecord;
 use App\Services\Dental\DentalSpecialtyRecords;
@@ -32,6 +38,7 @@ use App\Services\Dental\PeriodontalRecord;
 use App\Services\Governance\DeletionGovernance;
 use App\Services\LaboratoryWorkflowService;
 use App\Services\Treatment\TreatmentReadModel;
+use App\Support\ClinicAccess\ClinicAccess;
 use App\TreatmentStatus;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -158,6 +165,9 @@ class Patient360DentalWorkspace
         $chart = $this->context->record($patient)['chart'];
         $plans = $this->context->record($patient)['plans'];
         $billed = $this->billedProcedures($plans->flatMap->records->pluck('patient_procedure_id')->filter()->all());
+        $nextVisit = $plans->contains('status', TreatmentPlan::ACCEPTED) ? $this->nextVisit($patient) : null;
+        $sittingImages = $this->sittingImages($patient, $plans);
+        $sittingVisits = $this->sittingVisits($patient, $plans, $user);
 
         $planned = $plans->reject(fn (TreatmentPlan $plan) => in_array($plan->status, TreatmentPlan::CLOSED, true))
             ->flatMap->records->filter(fn (TreatmentRecord $item) => $item->tooth_number && in_array($item->status?->value, self::TO_DO, true))
@@ -216,12 +226,9 @@ class Patient360DentalWorkspace
                 'implant_statuses' => ImplantRecord::STATUSES, 'integration' => ImplantRecord::INTEGRATION, 'crown' => ImplantRecord::CROWN,
                 'appliances' => OrthodonticCase::APPLIANCES, 'phases' => OrthodonticCase::PHASES,
             ],
-            'images' => AttachedDocument::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
-                ->where(fn ($q) => $q->whereNotNull('tooth_numbers')->orWhere('document_type', 'xray'))
-                ->latest('id')->limit(20)->get()->map(fn (AttachedDocument $d) => [
-                    'id' => $d->id, 'name' => $d->file_name, 'teeth' => array_map('intval', $d->tooth_numbers ?? []), 'date' => $d->created_at?->toIso8601String(),
-                    'preview_url' => $d->isCleared() ? route('clinic.patients.documents.download', [$patient->id, $d->id, 'inline' => 1]) : null,
-                ])->values(),
+            // Every X-ray and photo, newest taken first, each with its own record; and what the doctor may do with them here.
+            'images' => $this->imageRecords($patient, $user),
+            'imaging_tools' => $this->imagingTools($patient, $user),
             'summary' => $this->summaryOf($chart, $plans, $latest),
             'teeth' => $chart->map(fn (PatientDentalChart $tooth) => [
                 'tooth' => $tooth->tooth_number,
@@ -240,7 +247,7 @@ class Patient360DentalWorkspace
             'categories' => config('clinic_dental.categories'),
             'overlay_styles' => config('clinic_dental.overlays'),
             'surfaces' => config('clinic_dental.surfaces'),
-            'plans' => $plans->map(fn (TreatmentPlan $plan) => $this->plan($patient, $plan, $user, $canChart ? $open : null, $billed))->values(),
+            'plans' => $plans->map(fn (TreatmentPlan $plan) => $this->plan($patient, $plan, $user, $canChart ? $open : null, $billed, $nextVisit, $sittingImages, $sittingVisits))->values(),
             'procedures' => $this->procedures($patient),
             'imaging' => $this->imaging($patient),
             'lab' => $r['lab']->map(fn (LabOrder $order) => [
@@ -330,9 +337,7 @@ class Patient360DentalWorkspace
                     'date' => ($procedure->performed_at ?? $procedure->created_at)?->toIso8601String(),
                 ])->values(),
             'imaging' => $this->imaging($patient)->filter(fn (array $study) => in_array($tooth, $study['teeth'], true))->values(),
-            'images' => AttachedDocument::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
-                ->whereJsonContains('tooth_numbers', $tooth)->latest('id')->limit(12)->get()
-                ->map(fn (AttachedDocument $d) => ['id' => $d->id, 'name' => $d->file_name, 'date' => $d->created_at?->toIso8601String(), 'preview_url' => $d->isCleared() ? route('clinic.patients.documents.download', [$patient->id, $d->id, 'inline' => 1]) : null])->values(),
+            'images' => $this->imageRecords($patient, $user)->filter(fn (array $image) => in_array($tooth, $image['teeth'], true))->take(12)->values(),
             'specialty' => [
                 'endodontic' => $this->context->record($patient)['endo']->where('tooth_number', $tooth)->map(fn (EndodonticRecord $e) => ['id' => $e->id, 'status' => $e->status, 'stage' => $e->stage, 'diagnosis' => $e->diagnosis, 'started_at' => $e->created_at?->toIso8601String()])->values(),
                 'implant' => $this->context->record($patient)['implants']->where('tooth_number', $tooth)->map(fn (ImplantRecord $i) => ['id' => $i->id, 'status' => $i->status, 'system' => $i->system, 'integration_status' => $i->integration_status, 'crown_status' => $i->crown_status])->values(),
@@ -458,12 +463,16 @@ class Patient360DentalWorkspace
      * @param  list<int>  $billed
      * @return array<string, mixed>
      */
-    private function plan(Patient $patient, TreatmentPlan $plan, User $user, ?ClinicalEncounter $open, array $billed): array
+    private function plan(Patient $patient, TreatmentPlan $plan, User $user, ?ClinicalEncounter $open, array $billed, ?string $nextVisit = null, ?Collection $sittingImages = null, array $sittingVisits = []): array
     {
         $live = $plan->records->reject(fn (TreatmentRecord $item) => $item->status === TreatmentStatus::Aborted);
         $write = $user->hasClinicPermission(ClinicPermission::ClinicalEdit) && $user->can('writeClinicalData', $patient);
         $transition = fn (string $name, array $from) => $write && in_array($plan->status, $from, true)
             ? route('clinic.patients.dental.plans.transition', [$patient->id, $plan->id, $name]) : null;
+        $open_ = [TreatmentPlan::PROPOSED, TreatmentPlan::PRESENTED];
+        $diagnoses = ClinicalDiagnosis::query()->withoutGlobalScopes()->whereIn('id', $plan->records->pluck('diagnosis_id')->filter()->all())->pluck('description', 'id');
+        $consent = $plan->consent_record_id ? $plan->consent()->withoutGlobalScopes()->first(['id', 'consent_type', 'consent_version', 'revoked_at']) : null;
+        $people = ClinicEmployee::query()->withoutGlobalScopes()->whereIn('id', $plan->records->flatMap(fn (TreatmentRecord $item) => [...$item->sittings->pluck('doctor_id')->all(), $item->completed_by])->filter()->unique()->all())->pluck('name', 'id');
 
         return [
             'id' => $plan->id,
@@ -473,6 +482,17 @@ class Patient360DentalWorkspace
             'author' => $plan->author?->name,
             'created_at' => $plan->created_at?->toIso8601String(),
             'accepted_at' => $plan->accepted_at?->toIso8601String(),
+            'presented_at' => $plan->presented_at?->toIso8601String(),
+            'referred_to' => $plan->referred_to,
+            // The patient's approval, apart from the clinical start: how they agreed, who for, and the clinic's consent record behind it.
+            'consent' => $plan->accepted_at ? [
+                'method' => $plan->consent_method,
+                'by' => $plan->consented_by_name,
+                'type' => $consent?->consent_type,
+                'withdrawn' => $consent?->revoked_at !== null,
+            ] : null,
+            // Accepted but not yet begun, with a visit already booked: the plan is scheduled.
+            'scheduled_for' => $plan->status === TreatmentPlan::ACCEPTED ? $nextVisit : null,
             'done' => $live->filter(fn (TreatmentRecord $item) => $item->status === TreatmentStatus::Completed)->count(),
             'total' => $live->count(),
             'estimate' => [
@@ -483,11 +503,15 @@ class Patient360DentalWorkspace
             'actions' => [
                 // The estimate the patient takes home: for whoever reads the plan (the server decides again).
                 'estimate_url' => route('clinic.patients.dental.plans.estimate', [$patient->id, $plan->id]),
-                'accept_url' => $transition('accept', [TreatmentPlan::PROPOSED]),
+                'present_url' => $transition('present', [TreatmentPlan::PROPOSED]),
+                'accept_url' => $transition('accept', $open_),
+                'refer_url' => $transition('refer', [...$open_, ...TreatmentPlan::WORKABLE, TreatmentPlan::PAUSED]),
                 'pause_url' => $transition('pause', TreatmentPlan::WORKABLE),
                 'resume_url' => $transition('resume', [TreatmentPlan::PAUSED]),
-                'decline_url' => $transition('decline', [TreatmentPlan::DRAFT, TreatmentPlan::PROPOSED]),
-                'cancel_url' => $transition('cancel', [TreatmentPlan::DRAFT, TreatmentPlan::PROPOSED, ...TreatmentPlan::WORKABLE, TreatmentPlan::PAUSED]),
+                'decline_url' => $transition('decline', [TreatmentPlan::DRAFT, ...$open_]),
+                'cancel_url' => $transition('cancel', [TreatmentPlan::DRAFT, ...$open_, ...TreatmentPlan::WORKABLE, TreatmentPlan::PAUSED]),
+                // Filing the clinic's consent record needs its own permission.
+                'can_record_consent' => $write && $user->hasClinicPermission(ClinicPermission::ConsentManage),
             ],
             'items' => $plan->records->map(fn (TreatmentRecord $item) => [
                 'id' => $item->id,
@@ -497,11 +521,46 @@ class Patient360DentalWorkspace
                 'status' => $item->status?->value,
                 'price' => $item->price !== null ? (float) $item->price : null,
                 'completed_at' => $item->completed_at?->toIso8601String(),
+                'started_at' => $item->started_at?->toIso8601String(),
+                'priority' => $item->priority,
+                'duration' => $item->expected_duration,
+                'remarks' => $item->remarks,
+                'diagnosis' => $item->diagnosis_id ? $diagnoses->get($item->diagnosis_id) : null,
+                'sittings' => $item->sittings_total !== null ? (int) $item->sittings_total : null,
+                'sittings_done' => $item->sittings->count(),
+                // Every sitting planned is done but the doctor has not signed the treatment off yet.
+                'ready_to_complete' => $item->sittings_total !== null && $item->sittings_total > 1 && $item->sittings->count() >= $item->sittings_total && in_array($item->status, [TreatmentStatus::Started, TreatmentStatus::Resumed], true),
+                // Each sitting's own record (no amounts: what was billed is for billing).
+                'sitting_log' => $item->sittings->map(fn ($sitting) => [
+                    'number' => (int) $sitting->number, 'stage' => $sitting->stage, 'at' => $sitting->done_at?->toIso8601String(), 'doctor' => $people->get($sitting->doctor_id),
+                    'note' => $sitting->note, 'materials' => $sitting->materials, 'next_plan' => $sitting->next_plan, 'next_instructions' => $sitting->next_instructions,
+                    'next_visit_on' => $sitting->next_visit_on?->toDateString(),
+                    'images' => $this->imagesOfSitting($patient, $item, $sitting, $sittingImages),
+                    // What the same visit changed on this tooth and prescribed.
+                    'chart' => $item->tooth_number !== null ? ($sittingVisits['chart'][$sitting->encounter_id.':'.(int) $item->tooth_number] ?? []) : [],
+                    'prescriptions' => $sittingVisits['prescriptions'][$sitting->encounter_id] ?? [],
+                ])->values(),
+                // The doctor's sign-off, kept for good once the treatment is complete.
+                'completion' => $item->signed_off_at ? [
+                    'at' => $item->completed_at?->toIso8601String(), 'doctor' => $people->get($item->completed_by), 'outcome' => $item->outcome,
+                    'outcome_label' => config("clinic_dental.outcomes.{$item->outcome}", $item->outcome), 'final_notes' => $item->final_notes,
+                    'post_instructions' => $item->post_instructions, 'follow_up_on' => $item->follow_up_on?->toDateString(),
+                ] : null,
                 'billed' => $item->patient_procedure_id !== null && in_array((int) $item->patient_procedure_id, $billed, true),
                 'complete_url' => $open && in_array($plan->status, TreatmentPlan::WORKABLE, true) && in_array($item->status?->value, ['proposed', 'planned'], true)
                     ? route('clinic.consultations.dental.plans.items.complete', [$open, $plan, $item]) : null,
             ])->values(),
         ];
+    }
+
+    /**
+     * The date of the patient's next booked visit, when there is one.
+     */
+    private function nextVisit(Patient $patient): ?string
+    {
+        return Appointment::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
+            ->where('scheduled_at', '>=', now())->whereIn('status', array_map(fn (AppointmentStatus $status) => $status->value, AppointmentStatus::awaitingArrival()))
+            ->orderBy('scheduled_at')->value('scheduled_at');
     }
 
     /**
@@ -520,6 +579,117 @@ class Patient360DentalWorkspace
             'surfaces' => $procedure->details['surfaces'] ?? [], 'date' => ($procedure->performed_at ?? $procedure->created_at)?->toIso8601String(),
             'consultation' => $procedure->encounter?->encounter_number, 'billed' => in_array($procedure->id, $billed, true),
         ])->values();
+    }
+
+    /**
+     * Every X-ray and photo of the patient with its own record, newest taken first.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function imageRecords(Patient $patient, User $user): Collection
+    {
+        $records = app(ImageRecord::class);
+        $canRemark = app(ClinicAccess::class)->allows(['capabilities' => ['xray']]) && $user->hasClinicPermission(ClinicPermission::ClinicalEdit);
+
+        return AttachedDocument::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
+            ->whereIn('document_type', array_keys(ImageRecord::TYPES))
+            ->with(ImageRecord::with())->latest('id')->limit(120)->get()
+            ->map(fn (AttachedDocument $document) => $records->row($document, $patient) + ['remark_url' => $canRemark && $document->isCleared() ? route('clinic.imaging.remarks', $document->id, false) : null])
+            ->sortByDesc(fn (array $row) => $row['taken_on'].'#'.str_pad((string) $row['id'], 10, '0', STR_PAD_LEFT))->values();
+    }
+
+    /**
+     * What a reader may do on the imaging tab: add an image (the same checked upload as the documents tab) and write remarks.
+     *
+     * @return array<string, mixed>
+     */
+    private function imagingTools(Patient $patient, User $user): array
+    {
+        $xray = app(ClinicAccess::class)->allows(['capabilities' => ['xray']]);
+        $types = collect(ImageRecord::TYPES)->except($xray ? [] : ['xray'])->map(fn (string $label, string $key) => ['value' => $key, 'label' => $label])->values()->all();
+
+        return [
+            'upload' => $user->hasClinicPermission(ClinicPermission::DocumentsManage) && $types !== [] ? [
+                'url' => route('clinic.patients.documents.store', $patient->id),
+                'types' => $types,
+                'kinds' => collect(config('clinic_dental.image_kinds'))->map(fn (string $label, string $key) => ['value' => $key, 'label' => $label])->values()->all(),
+                'max_mb' => 10,
+                'accept' => '.jpg,.jpeg,.png,.webp',
+                'can_remark' => $user->hasClinicPermission(ClinicPermission::ClinicalEdit),
+            ] : null,
+            'can_remark' => $xray && $user->hasClinicPermission(ClinicPermission::ClinicalEdit),
+        ];
+    }
+
+    /**
+     * The images filed in the visits that recorded sittings, by visit, so each sitting can show its own.
+     *
+     * @param  Collection<int, TreatmentPlan>  $plans
+     * @return Collection<int, Collection<int, AttachedDocument>>
+     */
+    private function sittingImages(Patient $patient, Collection $plans): Collection
+    {
+        $visits = $plans->flatMap->records->flatMap->sittings->pluck('encounter_id')->filter()->unique()->values()->all();
+
+        return $visits === [] ? collect() : AttachedDocument::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
+            ->whereIn('encounter_id', $visits)->whereIn('document_type', array_keys(ImageRecord::TYPES))->get()->groupBy('encounter_id');
+    }
+
+    /**
+     * What each sitting's visit charted (by visit and tooth) and the signed
+     * prescriptions written in it that the reader may print, read once for
+     * every plan.
+     *
+     * @param  Collection<int, TreatmentPlan>  $plans
+     * @return array{chart: array<string, list<array<string, mixed>>>, prescriptions: array<int, list<array<string, mixed>>>}
+     */
+    private function sittingVisits(Patient $patient, Collection $plans, User $user): array
+    {
+        $visits = $plans->flatMap->records->flatMap->sittings->pluck('encounter_id')->filter()->unique()->values()->all();
+        if ($visits === []) {
+            return ['chart' => [], 'prescriptions' => []];
+        }
+
+        $chart = PatientToothStatusHistory::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
+            ->whereIn('encounter_id', $visits)->whereNull('voided_at')->orderBy('id')->get()
+            ->groupBy(fn (PatientToothStatusHistory $row) => $row->encounter_id.':'.(int) $row->tooth_number)
+            ->map(fn (Collection $rows) => $rows->map(fn (PatientToothStatusHistory $row) => [
+                'label' => config("clinic_dental.conditions.{$row->status}.label", ucfirst(str_replace('_', ' ', (string) $row->status))),
+                'surfaces' => $row->surfaces ?? [],
+            ])->unique()->values()->all())->all();
+
+        $prescriptions = Prescription::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
+            ->whereIn('encounter_id', $visits)->where('status', Prescription::FINALIZED)->orderBy('id')->get()
+            ->filter(fn (Prescription $rx) => $user->can('print', $rx))
+            ->groupBy('encounter_id')
+            ->map(fn (Collection $rows) => $rows->map(fn (Prescription $rx) => [
+                'number' => $rx->prescription_number, 'print_url' => route('clinic.prescriptions.print', $rx),
+            ])->values()->all())->all();
+
+        return ['chart' => $chart, 'prescriptions' => $prescriptions];
+    }
+
+    /**
+     * The images taken in this sitting's visit of this treatment's tooth.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function imagesOfSitting(Patient $patient, TreatmentRecord $item, mixed $sitting, ?Collection $sittingImages): array
+    {
+        $tooth = $item->tooth_number !== null ? (int) $item->tooth_number : null;
+
+        return collect($sittingImages?->get($sitting->encounter_id) ?? [])
+            ->filter(function (AttachedDocument $document) use ($tooth) {
+                $teeth = array_map('intval', (array) ($document->tooth_numbers ?? []));
+
+                return $tooth === null ? $teeth === [] : in_array($tooth, $teeth, true);
+            })
+            ->map(fn (AttachedDocument $document) => [
+                'id' => $document->id,
+                'label' => ($document->image_kind ? config("clinic_dental.image_kinds.{$document->image_kind}") : null) ?? (ImageRecord::TYPES[$document->document_type] ?? 'Image'),
+                'taken_on' => ($document->taken_on ?? $document->created_at)?->toDateString(),
+                'url' => $document->isCleared() ? route('clinic.patients.documents.download', [$patient->id, $document->id, 'inline' => 1]) : null,
+            ])->values()->all();
     }
 
     /**

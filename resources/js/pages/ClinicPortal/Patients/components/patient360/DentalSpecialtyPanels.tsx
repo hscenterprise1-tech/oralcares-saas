@@ -36,9 +36,9 @@ const ENDO_LABEL: Record<string, string> = { diagnosis: 'Diagnosis', access: 'Ac
 const TONE: Record<string, string> = {
   planned: 'bg-cx-slate-bg text-cx-slate-ink', in_progress: 'bg-cx-blue-bg text-cx-blue-ink', completed: 'bg-cx-green-bg text-cx-green-ink', abandoned: 'bg-cx-rose-bg text-cx-rose-ink',
   placed: 'bg-cx-blue-bg text-cx-blue-ink', integrating: 'bg-cx-amber-bg text-cx-amber-ink', restored: 'bg-cx-green-bg text-cx-green-ink', failed: 'bg-cx-rose-bg text-cx-rose-ink', removed: 'bg-cx-slate-bg text-cx-slate-ink',
-  active: 'bg-cx-blue-bg text-cx-blue-ink', requested: 'bg-cx-amber-bg text-cx-amber-ink', in_production: 'bg-cx-amber-bg text-cx-amber-ink', delivered: 'bg-cx-blue-bg text-cx-blue-ink', fitted: 'bg-cx-green-bg text-cx-green-ink', cancelled: 'bg-cx-rose-bg text-cx-rose-ink',
+  active: 'bg-cx-blue-bg text-cx-blue-ink', requested: 'bg-cx-amber-bg text-cx-amber-ink', in_production: 'bg-cx-amber-bg text-cx-amber-ink', delivered: 'bg-cx-blue-bg text-cx-blue-ink', trial: 'bg-cx-amber-bg text-cx-amber-ink', trial_accepted: 'bg-cx-blue-bg text-cx-blue-ink', fitted: 'bg-cx-green-bg text-cx-green-ink', cancelled: 'bg-cx-rose-bg text-cx-rose-ink',
 };
-const STEP_LABEL: Record<string, string> = { send: 'Send to lab', start: 'Lab started', receive: 'Received from lab', fit: 'Fitted', complete: 'Complete', remake: 'Remake', cancel: 'Cancel' };
+const STEP_LABEL: Record<string, string> = { send: 'Send to lab', start: 'Lab started', receive: 'Received from lab', trial: 'Tried in', accept: 'Trial accepted', fit: 'Fitted', complete: 'Complete', remake: 'Remake', cancel: 'Cancel' };
 
 function Section({ title, hint, children, action }: { title: string; hint?: string; children: ReactNode; action?: ReactNode }) {
   return (

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { router } from '@inertiajs/react';
 import { WifiOff, X } from 'lucide-react';
 import type { FlashProps, SubscriptionWindowProps } from '../types';
 import { Notice } from '../ui/Notice';
+import { toast } from '../ui/Toast';
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
@@ -23,6 +25,15 @@ function useOnline(): boolean {
 /** Says so plainly when the device loses its connection, and goes away when it returns. */
 export function OfflineBanner() {
   const online = useOnline();
+
+  // A request that never reached the server would otherwise fail in silence.
+  useEffect(
+    () =>
+      router.on('networkError', () => {
+        toast.error('Could not reach the server', 'Nothing was changed. Check your connection and try again.');
+      }),
+    [],
+  );
 
   if (online) {
     return null;

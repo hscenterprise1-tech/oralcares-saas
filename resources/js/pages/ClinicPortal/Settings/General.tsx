@@ -90,7 +90,7 @@ function Section({ title, hint, children, onSave, saving, dirty }: { title: stri
 /** Settings that apply to the whole clinic: name and logo, the front desk, and how case numbers look. */
 function GeneralPage(props: Props) {
   return (
-    <div className="mx-auto w-full max-w-[1100px] pb-12">
+    <div className="w-full pb-12">
       <SettingsTabs active="general" links={props.settings_links} />
       <PageHeader icon={SettingsIcon} title="Settings" description="How the clinic appears to patients, and how the front desk works." />
       <div className="space-y-4">

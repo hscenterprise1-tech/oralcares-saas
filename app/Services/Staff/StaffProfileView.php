@@ -21,6 +21,7 @@ use App\Services\Physio\PhysioCareSummary;
 use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\ClinicClock;
 use App\Support\Specialty\PracticeAreas;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -239,6 +240,52 @@ class StaffProfileView
                 'appointments' => route('clinic.appointments.index'),
                 'documentSettings' => route('admin.staff-documents.settings'),
             ],
+        ];
+    }
+
+    /**
+     * A staff member's own record for "My profile": who they are, their registration, qualifications, the services they
+     * offer and the hours they work, read-only. No documents, pay, activity or other staff, and no photo route (that
+     * one belongs to staff managers); changes stay with the clinic admin.
+     *
+     * @return array<string, mixed>
+     */
+    public function own(ClinicEmployee $employee): array
+    {
+        $employee->load([
+            'branches:id,name',
+            'primaryBranch:id,name',
+            'services:id',
+            'practitionerProfile' => fn ($q) => $q->withoutGlobalScopes()->with(['qualificationRecords', 'primarySpecialty:id,name,practice_area_key', 'specialties' => fn ($s) => $s->withoutGlobalScopes()]),
+        ]);
+        $profile = $employee->practitionerProfile;
+        $branchNames = $employee->branches->pluck('name', 'id');
+        $days = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 0 => 'Sunday'];
+
+        return [
+            'employee' => [
+                'name' => $employee->name,
+                'email' => $employee->email,
+                'phone' => $employee->phone,
+                'staff_type_label' => StaffDirectory::typeLabel($employee->staff_type) ?? ($profile ? ($profile->profession ?: 'Practitioner') : null),
+                'joining_date' => $employee->joining_date?->toDateString(),
+                'primary_branch' => $employee->primaryBranch?->name ?? $employee->branches->first()?->name,
+                'branches' => $employee->branches->pluck('name')->values(),
+            ],
+            'practitioner' => $profile ? Arr::except($this->practitioner($profile, ClinicClock::today()), ['id', 'consultation_fee', 'is_active']) : null,
+            'services' => $profile
+                ? ClinicalProcedure::withoutGlobalScopes()->where('clinic_id', $employee->clinic_id)->whereIn('id', $employee->services->pluck('id'))->orderBy('category')->orderBy('name')->limit(100)->get(['name', 'category'])
+                    ->map(fn (ClinicalProcedure $service) => ['name' => $service->name, 'category' => $service->category])->values()->all()
+                : [],
+            'schedule' => $profile
+                ? collect($this->schedules->weekly($employee))->map(fn (array $weekdays, int|string $branchId) => [
+                    'branch' => $branchNames->get((int) $branchId, 'Branch'),
+                    'days' => collect($days)->map(fn (string $label, int $weekday) => [
+                        'day' => $label,
+                        'shifts' => collect($weekdays[$weekday] ?? [])->map(fn (array $shift) => "{$shift['start']} to {$shift['end']}")->values()->all(),
+                    ])->values()->all(),
+                ])->values()->all()
+                : [],
         ];
     }
 

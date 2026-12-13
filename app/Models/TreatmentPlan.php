@@ -34,11 +34,23 @@ class TreatmentPlan extends Model
 
     public const DECLINED = 'declined';
 
+    /** Sent to another clinician or clinic: the work is theirs now. */
+    public const REFERRED = 'referred';
+
+    /** Shown to the patient with its estimate and not yet answered. */
+    public const PRESENTED = 'presented';
+
+    /** How the patient can have agreed, with the clinic's consent record as evidence. */
+    public const CONSENT_METHODS = ['verbal', 'written', 'digital'];
+
+    /** Accepted in the visit itself (the work was planned or done there): no consent form behind it. */
+    public const CHAIRSIDE = 'chairside';
+
     /** Plans whose treatments can still be done. */
     public const WORKABLE = [self::ACCEPTED, self::ACTIVE];
 
     /** Plans that are finished one way or another. */
-    public const CLOSED = [self::COMPLETED, self::DECLINED, self::CANCELLED];
+    public const CLOSED = [self::COMPLETED, self::DECLINED, self::CANCELLED, self::REFERRED];
 
     protected $fillable = [
         'clinic_id',
@@ -49,6 +61,13 @@ class TreatmentPlan extends Model
         'notes',
         'created_by',
         'accepted_at',
+        'presented_at',
+        'presented_by',
+        'consent_record_id',
+        'consent_method',
+        'consented_by_name',
+        'referred_at',
+        'referred_to',
         'completed_at',
         'paused_at',
         'declined_at',
@@ -60,6 +79,8 @@ class TreatmentPlan extends Model
     {
         return [
             'accepted_at' => 'datetime',
+            'presented_at' => 'datetime',
+            'referred_at' => 'datetime',
             'completed_at' => 'datetime',
             'paused_at' => 'datetime',
             'declined_at' => 'datetime',
@@ -90,6 +111,12 @@ class TreatmentPlan extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(ClinicEmployee::class, 'created_by');
+    }
+
+    /** The consent record that is the evidence of the patient's agreement, when one was captured. */
+    public function consent(): BelongsTo
+    {
+        return $this->belongsTo(ConsentRecord::class, 'consent_record_id');
     }
 
     public function records(): HasMany

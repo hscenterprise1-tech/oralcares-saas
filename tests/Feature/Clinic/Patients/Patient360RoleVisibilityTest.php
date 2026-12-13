@@ -2,15 +2,20 @@
 
 use App\ClinicRole;
 use App\Models\AttachedDocument;
+use App\Models\ClinicalEncounter;
 use App\Models\ClinicalProcedure;
 use App\Models\ClinicalProcedurePrice;
 use App\Models\PatientMedicalHistory;
 use App\Models\PatientTimelineEvent;
+use App\Models\PatientVisit;
 use App\Models\SecurityAuditLog;
 use App\Services\Clinical\EncounterWorkspace;
 use App\Services\ClinicalOrderService;
 use App\Services\Dental\DentalRecord;
 use App\Services\LaboratoryCaseService;
+use App\Services\Patient\Patient360\Patient360SectionPolicy;
+use App\Services\Reception\ReceptionCheckIn;
+use App\Services\Reception\VisitContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -44,6 +49,76 @@ test('each role opens Patient 360 in its own persona, with its own default secti
     ($this->as)('doctor')->get("/clinic/patients/{$this->patient->id}")->assertInertia(fn (Assert $p) => $p->where('lens.persona', 'dental')->where('lens.default_section', 'dental'));
     ($this->as)('reception')->get("/clinic/patients/{$this->patient->id}")->assertInertia(fn (Assert $p) => $p->where('lens.persona', 'reception')->where('lens.default_section', 'overview'));
     ($this->as)('billing')->get("/clinic/patients/{$this->patient->id}")->assertInertia(fn (Assert $p) => $p->where('lens.persona', 'billing')->where('lens.default_section', 'billing'));
+});
+
+test('a dentist reads the patient through six sections and has no billing tab; every other role keeps the zones', function () {
+    ($this->as)('doctor')->get("/clinic/patients/{$this->patient->id}")->assertInertia(fn (Assert $p) => $p
+        ->where('doctor_tabs', fn ($tabs) => collect($tabs)->pluck('label')->all() === [
+            'Overview', 'Clinical Records', 'Dental Chart', 'Treatment Plans', 'Prescriptions', 'Files & Timeline',
+        ])
+        ->where('doctor_tabs', fn ($tabs) => collect($tabs)->pluck('key')->all() === ['overview', 'records', 'chart', 'plans', 'prescriptions', 'files'])
+        // The sections sit on what the page already carries, so nothing new is fetched or sent.
+        ->has('endpoints.dental')
+        ->has('endpoints.prescriptions'));
+
+    foreach (['reception', 'billing'] as $who) {
+        ($this->as)($who)->get("/clinic/patients/{$this->patient->id}")->assertInertia(fn (Assert $p) => $p->where('doctor_tabs', null)->where('doctor_visit', null)->has('zones'));
+    }
+});
+
+test('a doctor section is dropped when none of its parts is open, and only a dental practitioner gets the layout', function () {
+    $tabs = fn (string $persona, array $open) => collect(Patient360SectionPolicy::doctorTabsFor($persona, $open) ?? [])->pluck('key')->all();
+
+    // Prescriptions are closed here; the rest still have something to show.
+    expect($tabs('dental', ['overview', 'dental', 'timeline']))->toBe(['overview', 'records', 'chart', 'plans', 'files']);
+    expect($tabs('dental', ['clinical', 'visits']))->toBe(['records']);
+    expect(Patient360SectionPolicy::doctorTabsFor('dental', []))->toBeNull();
+
+    foreach (['physio', 'clinical', 'owner', 'admin', 'reception', 'billing', 'staff'] as $persona) {
+        expect(Patient360SectionPolicy::doctorTabsFor($persona, ['overview', 'dental', 'clinical']))->toBeNull();
+    }
+});
+
+test('the dentist\'s header reads today\'s own queue entry and the real visit count', function () {
+    $patient = $this->f->patient('Rahul', 'Patel');
+    $url = "/clinic/patients/{$patient->id}";
+
+    ($this->as)('doctor')->get($url)->assertInertia(fn (Assert $p) => $p
+        ->where('doctor_visit.today', null)
+        ->where('doctor_visit.visits', 0)
+        ->where('doctor_visit.registration_type', null)
+        ->where('doctor_visit.pending_investigations', 0));
+
+    $item = app(ReceptionCheckIn::class)->checkIn(
+        $this->f->clinic, $this->f->branch, $patient, doctor: $this->me,
+        context: VisitContext::fromInput($this->f->clinic, ['visit_specialty' => 'dental', 'visit_reason' => 'Crown fitting']),
+    );
+
+    ($this->as)('doctor')->get($url)->assertInertia(fn (Assert $p) => $p
+        ->where('doctor_visit.today.status', 'waiting')
+        ->where('doctor_visit.today.token', (int) $item->position)
+        ->where('doctor_visit.today.reason', 'Crown fitting')
+        ->where('doctor_visit.today.for_another_doctor', false)
+        ->where('doctor_visit.today.signed', false)
+        ->where('doctor_visit.visits', 1));
+});
+
+test('starting from Patient 360 uses today\'s visit, and Repeat carries the prescription to it', function () {
+    $patient = $this->f->patient('Rahul', 'Patel');
+    app(ReceptionCheckIn::class)->checkIn(
+        $this->f->clinic, $this->f->branch, $patient, doctor: $this->me,
+        context: VisitContext::fromInput($this->f->clinic, ['visit_specialty' => 'dental']),
+    );
+    $start = "/clinic/consultations/patients/{$patient->id}";
+
+    ($this->as)('doctor')->post($start, ['repeat' => 'last'])->assertSessionHasErrors('repeat');
+    $first = ($this->as)('doctor')->post($start, ['repeat' => 5]);
+    $encounter = ClinicalEncounter::withoutGlobalScopes()->where('patient_id', $patient->id)->sole();
+
+    $first->assertRedirect(route('clinic.consultations.show', [$encounter->id, 'repeat' => 5]));
+    ($this->as)('doctor')->post($start)->assertRedirect(route('clinic.consultations.show', $encounter->id));
+    expect(ClinicalEncounter::withoutGlobalScopes()->where('patient_id', $patient->id)->count())->toBe(1)
+        ->and(PatientVisit::withoutGlobalScopes()->where('patient_id', $patient->id)->count())->toBe(1);
 });
 
 test('reception and billing get allergies but never the medical history, which clinical roles get', function () {

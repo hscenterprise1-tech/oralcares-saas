@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doctor Dashboard redesign: OralCares design review</title>
+<!--
+  DESIGN REVIEW MOCKUP, NOT PRODUCTION CODE. Every name, time and figure is illustrative.
+  Idea: no stat-card grid. The day's numbers live inside the banner as one line, the page is the doctor's
+  work in the order they do it: the patient with them, who is waiting, the rest of the day, what is pending.
+-->
+<style>
+  :root { --canvas:#F5F8FC; --ink:#0F172A; --ink2:#475467; --line:#E6EAF1; --card:#fff;
+    --teal:#0EA394; --teal-soft:#DDF5F2; --teal-ink:#0A7368; --blue:#2B86D6; --blue-soft:#E1EFFB; --blue-ink:#1C5E9E;
+    --violet:#6B48DE; --violet-soft:#EEE9FD; --violet-ink:#5232C9; --rose:#E5484D; --rose-soft:#FFE8EA; --rose-ink:#B42318;
+    --amber:#F59E0B; --amber-soft:#FFF2D9; --amber-ink:#8F5200; --green-soft:#DCF5E6; --green-ink:#176B3A; }
+  * { box-sizing:border-box } body { margin:0; font:14px/1.45 Inter,ui-sans-serif,system-ui,'Segoe UI',sans-serif; color:var(--ink); background:var(--canvas) }
+  .app { display:grid; grid-template-columns:216px 1fr; min-height:100vh }
+  aside.side { background:#EEF5FB; border-right:1px solid #D6E3EF; padding:16px 12px }
+  .brand { font-weight:700; font-size:18px; margin:2px 8px 18px; color:#0B1F33 }
+  .grp { font-size:11px; letter-spacing:.06em; color:#4A5D73; margin:14px 8px 6px; font-weight:600 }
+  .nav a { display:block; height:36px; line-height:36px; padding:0 12px; border-radius:10px; color:#0B1F33; font-size:13px }
+  .nav a.on { background:linear-gradient(90deg,#0B7A75,#0E9AA0); color:#fff; font-weight:600 }
+  .top { display:flex; gap:10px; align-items:center; padding:12px 24px; background:linear-gradient(90deg,#0F5F63,#0B7A75); color:#fff; margin:12px 24px 0; border-radius:20px }
+  .top .s { flex:1; background:#fff; color:#667; border-radius:999px; padding:8px 16px; font-size:13px }
+  .top .b { background:#fff; color:#0B1F33; border-radius:999px; padding:8px 16px; font-weight:600; font-size:13px }
+  main { padding:20px 24px 40px; display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; align-items:start }
+  .banner { grid-column:1/-1; position:relative; border-radius:28px; padding:22px 28px; color:#fff;
+    background:linear-gradient(115deg,#0F766E 0%,#0891B2 52%,#3B82F6 100%); display:flex; align-items:center; justify-content:space-between; gap:24px; flex-wrap:wrap }
+  .banner h1 { margin:0; font-size:28px; letter-spacing:-.02em }
+  .banner p { margin:4px 0 0; opacity:.95 }
+  .pulse { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap }
+  .pulse span { background:rgba(255,255,255,.2); border-radius:999px; padding:6px 14px; font-size:13px }
+  .pulse b { font-size:16px; margin-right:4px }
+  .cta { background:#fff; color:#0B5F5B; border:0; border-radius:999px; padding:14px 26px; font-weight:700; font-size:15px; box-shadow:0 10px 24px -12px rgba(0,0,0,.45) }
+  .col { display:grid; gap:20px; min-width:0 }
+  .panel { background:var(--card); border-radius:22px; padding:18px 20px; box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -16px rgba(15,23,42,.18) }
+  .panel h2 { margin:0 0 12px; font-size:15px; display:flex; align-items:center; gap:10px; justify-content:space-between }
+  .panel h2 small { font-weight:500; color:var(--ink2); font-size:12px }
+  .now { background:linear-gradient(150deg,#F2EFFE,#E6E0FB); border:1px solid #D9D0F7 }
+  .who { display:flex; gap:14px; align-items:center }
+  .av { width:52px; height:52px; border-radius:16px; display:grid; place-items:center; font-weight:700; background:#fff; color:var(--violet-ink) }
+  .who h3 { margin:0; font-size:18px } .who p { margin:2px 0 0; color:var(--ink2); font-size:13px }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:12px 0 }
+  .chip { border-radius:999px; padding:3px 10px; font-size:12px; font-weight:600 }
+  .rose { background:var(--rose-soft); color:var(--rose-ink) } .amber { background:var(--amber-soft); color:var(--amber-ink) }
+  .teal { background:var(--teal-soft); color:var(--teal-ink) } .blue { background:var(--blue-soft); color:var(--blue-ink) } .green { background:var(--green-soft); color:var(--green-ink) }
+  .prog { display:grid; gap:8px; margin:6px 0 14px }
+  .prog div { display:flex; align-items:center; gap:10px; font-size:13px }
+  .bar { flex:1; height:8px; border-radius:99px; background:#fff; overflow:hidden } .bar i { display:block; height:100%; background:linear-gradient(90deg,#6B48DE,#2B86D6) }
+  .btns { display:flex; gap:10px } .btn { border-radius:999px; padding:10px 20px; font-weight:600; border:1px solid #D6E7EC; background:#fff; color:#0B1F33 }
+  .btn.p { background:#0B7A75; color:#fff; border-color:#0B7A75 }
+  .row { display:flex; align-items:center; gap:12px; padding:11px 12px; border-radius:14px; border-left:5px solid var(--teal); background:#F8FAFC; margin-bottom:8px }
+  .row.high { border-color:var(--rose) } .row.mid { border-color:var(--amber) }
+  .row .t { flex:1; min-width:0 } .row .t b { display:block } .row .t span { font-size:12px; color:var(--ink2) }
+  .wait { font-size:12px; font-weight:700; padding:4px 10px; border-radius:99px }
+  .tl { position:relative; margin:0; padding:0 0 0 22px; list-style:none }
+  .tl:before { content:""; position:absolute; left:6px; top:6px; bottom:6px; width:2px; background:var(--line) }
+  .tl li { position:relative; padding:6px 0 12px; display:flex; gap:12px } .tl li:before { content:""; position:absolute; left:-21px; top:11px; width:12px; height:12px; border-radius:50%; background:#fff; border:3px solid var(--blue) }
+  .tl li.done:before { border-color:#22A06B; background:#22A06B } .tl li.now:before { border-color:var(--violet); box-shadow:0 0 0 5px var(--violet-soft) }
+  .tl time { width:62px; font-weight:700; font-size:13px; color:var(--ink2) } .tl .t b { display:block } .tl .t span { font-size:12px; color:var(--ink2) }
+  .work a { display:flex; align-items:center; gap:12px; padding:10px 8px; border-radius:12px; color:inherit; text-decoration:none; font-weight:600 }
+  .work a:hover { background:#F8FAFC } .dot { width:34px; height:34px; border-radius:11px; display:grid; place-items:center; font-weight:700 }
+  .work em { margin-left:auto; font-style:normal; font-weight:700; border-radius:99px; padding:2px 10px; background:#F1F4F9; color:var(--ink2) }
+  .work em.hot { background:var(--amber-soft); color:var(--amber-ink) }
+  .fees { display:flex; justify-content:space-between; gap:8px; font-size:13px; color:var(--ink2) } .fees b { display:block; font-size:17px; color:var(--ink) }
+  .week { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; font-size:12px; color:var(--ink2) }
+  .week span { padding:8px 0; border-radius:12px } .week .on { background:var(--violet); color:#fff; font-weight:700 }
+  .nav a { text-decoration:none }
+  @media (max-width:1100px) { main { grid-template-columns:minmax(0,1fr) } .app { grid-template-columns:1fr } aside.side { display:none } .top, main { margin-left:12px; margin-right:12px } .top .s { white-space:nowrap; overflow:hidden } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">OralCares</div>
+    <div class="grp">MY WORKSPACE</div>
+    <nav class="nav"><a class="on" href="#">My dashboard</a><a href="#">My schedule</a><a href="#">My patients</a><a href="#">Patient queue</a><a href="#">My reports</a></nav>
+    <div class="grp">CLINICAL WORK</div>
+    <nav class="nav"><a href="#">Treatment plans</a><a href="#">Prescriptions</a><a href="#">X-rays</a><a href="#">Lab work</a><a href="#">Follow-ups</a></nav>
+  </aside>
+  <div>
+    <div class="top"><div class="s">Search patients, appointments…</div><div class="b">+ New</div><div class="b">Dr. Priya</div></div>
+    <main>
+      <section class="banner">
+        <div>
+          <h1>Good afternoon, Dr. Priya</h1>
+          <p>Dentist · Main Branch · Saturday, 12 December</p>
+          <div class="pulse"><span><b>2</b>waiting</span><span><b>1</b>with you</span><span><b>4</b>seen today</span><span><b>2</b>notes to finish</span><span><b>6</b>booked today</span></div>
+        </div>
+        <button class="cta">Call next patient</button>
+      </section>
+
+      <div class="col">
+        <section class="panel now">
+          <h2>With you now <small>started 3:42 pm · 18 min</small></h2>
+          <div class="who"><div class="av">AR</div><div><h3>Ananya Rao</h3><p>34 F · OC-00000001 · Repeat visit · Tooth pain, lower left</p></div></div>
+          <div class="chips"><span class="chip rose">Allergy: Penicillin</span><span class="chip rose">Diabetic</span><span class="chip amber">Last visit 14 Nov</span></div>
+          <div class="prog">
+            <div><span style="width:150px">Composite filling · 46</span><span class="bar"><i style="width:0"></i></span><small>0 of 1</small></div>
+            <div><span style="width:150px">Zirconia crown · 36</span><span class="bar"><i style="width:50%"></i></span><small>1 of 2</small></div>
+            <div><span style="width:150px">Root canal · 26</span><span class="bar"><i style="width:66%"></i></span><small>2 of 3</small></div>
+          </div>
+          <div class="btns"><button class="btn p">Resume consultation</button><button class="btn">Open patient record</button></div>
+        </section>
+
+        <section class="panel">
+          <h2>Waiting room <small>2 patients · longest 14 min</small></h2>
+          <div class="row high"><div class="t"><b>Meera Iyer</b><span>29 F · New case · Swelling, urgent</span></div><span class="wait rose">14 min</span><button class="btn p">Start</button></div>
+          <div class="row"><div class="t"><b>Rohan Shah</b><span>41 M · Repeat · Crown fitting (booked 4:15 pm)</span></div><span class="wait teal">6 min</span><button class="btn">Start</button></div>
+        </section>
+
+        <section class="panel">
+          <h2>Today’s timeline <small>6 booked</small></h2>
+          <ul class="tl">
+            <li class="done"><time>10:00</time><div class="t"><b>Kiran Patel</b><span>Scaling · seen</span></div></li>
+            <li class="done"><time>11:30</time><div class="t"><b>Neha Verma</b><span>Review after RCT · seen</span></div></li>
+            <li class="now"><time>3:30</time><div class="t"><b>Ananya Rao</b><span>With you now</span></div></li>
+            <li><time>4:15</time><div class="t"><b>Rohan Shah</b><span>Crown fitting · waiting</span></div></li>
+            <li><time>5:00</time><div class="t"><b>Sameer Khan</b><span>New case · to arrive</span></div></li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="panel work">
+          <h2>My pending work <small>7 things</small></h2>
+          <a href="#"><span class="dot violet" style="background:var(--violet-soft);color:var(--violet-ink)">3</span>Treatments in progress<em class="hot">3</em></a>
+          <a href="#"><span class="dot" style="background:var(--blue-soft);color:var(--blue-ink)">0</span>Plans awaiting decision<em>0</em></a>
+          <a href="#"><span class="dot" style="background:var(--amber-soft);color:var(--amber-ink)">4</span>Lab cases not fitted<em class="hot">4</em></a>
+          <a href="#"><span class="dot" style="background:var(--rose-soft);color:var(--rose-ink)">2</span>Notes to sign<em class="hot">2</em></a>
+          <a href="#"><span class="dot" style="background:var(--teal-soft);color:var(--teal-ink)">0</span>Follow-ups due<em>0</em></a>
+        </section>
+        <section class="panel">
+          <h2>This week <small>Open calendar</small></h2>
+          <div class="week"><span>Mon<br>7</span><span>Tue<br>8</span><span>Wed<br>9</span><span>Thu<br>10</span><span>Fri<br>11</span><span class="on">Sat<br>12</span><span>Sun<br>13</span></div>
+        </section>
+        <section class="panel">
+          <h2>My fees <small>only you see this</small></h2>
+          <div class="fees"><div>Today<b>₹6,500</b></div><div>This month<b>₹84,600</b></div><div>Unpaid<b style="color:var(--rose-ink)">₹38,000</b></div></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

@@ -134,7 +134,7 @@ test('Reception cannot open Today; a clinician\'s day list carries no clinical n
         ->where('today.waiting.0.safety.0.label', 'Penicillin')
         ->where('today.waiting.0', fn ($row) => collect($row)->keys()->diff([
             'key', 'queue_item_id', 'status', 'priority', 'patient', 'case', 'visit', 'doctor', 'floor', 'booked_for', 'checked_in_at', 'started_at',
-            'completed_at', 'wait_minutes', 'safety', 'safety_more', 'treatments', 'treatments_more', 'encounter', 'links',
+            'completed_at', 'wait_minutes', 'safety', 'safety_more', 'treatments', 'treatments_more', 'encounter', 'links', 'registration',
         ])->isEmpty()));
 });
 

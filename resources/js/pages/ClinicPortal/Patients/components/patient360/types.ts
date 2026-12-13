@@ -33,6 +33,7 @@ export type Patient360Identity = {
 
 export type NextAppointment = {
   id: number;
+  date: string;
   date_label: string;
   time_label: string;
   is_today: boolean;
@@ -60,6 +61,8 @@ export type Patient360Context = {
   };
   /** Medical-history conditions (clinical entries of kind `condition`), most severe first; clinical roles only. */
   medical_conditions: MedicalCondition[];
+  /** "No known allergy" was confirmed. */
+  no_known_allergy?: boolean;
   /** The medical history's notes (clinical roles only). */
   medical_notes: string | null;
   medical_notes_updated_on: string | null;
@@ -131,7 +134,7 @@ export type Patient360Overview = {
     /** Null for members who may not see appointments. */
     appointments: { upcoming: number; attended: number; missed: number } | null;
     /** Null for members who may not see money. */
-    finance: { billed: number; paid: number; outstanding: number; bills: number } | null;
+    finance: { billed: number; paid: number; outstanding: number; bills: number; refunded?: number } | null;
   };
   /** The latest documents this member may open; null when they may not open Documents. */
   documents: Patient360Document[] | null;
@@ -174,7 +177,7 @@ export type Patient360Overview = {
     payments: { id: number; number: string | null; outstanding: number }[];
   };
   recent: {
-    consultation: { id: number; number: string | null; date: string | null; practitioner: string | null; complaint: string | null; diagnosis: string | null; signed: boolean; url: string | null } | null;
+    consultation: { id: number; number: string | null; date: string | null; practitioner: string | null; complaint: string | null; diagnosis: string | null; other_diagnoses?: string[]; procedures?: string[]; signed: boolean; url: string | null } | null;
     prescription: { number: string | null; date: string | null; practitioner: string | null; status: string; medicines: string[]; print_url: string | null } | null;
     investigation: { name: string; status: string; date: string | null; summary: string | null; is_abnormal: boolean; url: string | null } | null;
     procedure: { name: string; tooth: number | string | null; date: string | null } | null;
@@ -184,6 +187,30 @@ export type Patient360Overview = {
 export type Patient360Section = { key: string; label: string; group: string; built: boolean };
 
 export type Patient360Zone = { key: 'overview' | 'clinical' | 'cases' | 'visits' | 'docs' | 'billing' | 'timeline'; label: string; sections: string[] };
+
+/** The dentist's six sections (`Patient360SectionPolicy::DOCTOR_TABS`): each with the open sections it is drawn from. */
+export type Patient360DoctorTab = {
+  key: 'overview' | 'records' | 'chart' | 'plans' | 'prescriptions' | 'files';
+  label: string;
+  sections: string[];
+};
+
+/** The dentist's header and Today card (`Patient360DoctorVisit`): today's queue entry and how often the patient came. */
+export type Patient360DoctorVisit = {
+  today: {
+    token: number;
+    status: 'waiting' | 'called' | 'in_consultation' | 'completed';
+    checked_in_at: string | null;
+    wait_minutes: number | null;
+    reason: string | null;
+    doctor: string | null;
+    for_another_doctor: boolean;
+    signed: boolean;
+  } | null;
+  visits: number;
+  registration_type: 'new' | 'repeat' | null;
+  pending_investigations: number;
+};
 
 export type CaseStatus = 'active' | 'completion_recommended' | 'closed';
 
@@ -252,6 +279,7 @@ export type Patient360Action = {
   section?: string;
 };
 
+export type Patient360RoleTab = { key: 'overview' | 'clinical' | 'treatment' | 'visits' | 'billing' | 'papers' | 'activity'; label: string; sections: string[] };
 export type Patient360Props = {
   patient: Patient360Identity;
   state: Patient360State;
@@ -271,11 +299,21 @@ export type Patient360Props = {
     governance: Record<string, 'direct' | 'request' | null>;
     /** Requests already waiting on the owner, as "action:target". */
     open_requests: string[];
-    fields: { clinical: boolean; clinical_write: boolean; financial: boolean; refunds: boolean; investigation_results: boolean; dental: boolean; physio: boolean };
+    fields: { clinical: boolean; clinical_write: boolean; financial: boolean; refunds: boolean; investigation_results: boolean; dental: boolean; physio: boolean; appointments: boolean; prescription_print: boolean };
   };
   sections: Patient360Section[];
   /** The seven zones (`Patient360SectionPolicy::ZONES`) this member gets, each with its open sections. */
   zones: Patient360Zone[];
+  /** A dentist's six sections, shown in place of the zones; null for every other role. */
+  doctor_tabs: Patient360DoctorTab[] | null;
+  doctor_visit: Patient360DoctorVisit | null;
+  /** Everyone but a dentist: their role's tabs, and the patient's place in today's queue. */
+  role_tabs: Patient360RoleTab[] | null;
+  role_today: Patient360DoctorVisit | null;
+  /** `Patient360Printables`: what this member may print or send, fetched when opened. */
+  print_send_url: string;
+  /** The one medical-history form; null when this member may not write it. */
+  medical_editor: { url: string; custom_allowed: boolean } | null;
   /** The persistent Active Cases bar: open cases of the modules the clinic offers. */
   active_cases: ActiveCase[];
   open_section: string;
@@ -283,7 +321,7 @@ export type Patient360Props = {
   /** Section endpoints, by section key (`visits`, ...), and the governance endpoints. */
   endpoints: Record<string, string | null>;
   /** `bills`: the Billing register filtered to this patient, for members it admits. */
-  links: { index: string; bills: string | null };
+  links: { index: string; bills: string | null; calendar?: string | null };
   condition_editor: ConditionEditor | null;
   /** Managing alerts and notes (`PatientSafetyController`); `resolve` holds `__ALERT__` for the alert id. */
   safety_editor: SafetyEditor | null;

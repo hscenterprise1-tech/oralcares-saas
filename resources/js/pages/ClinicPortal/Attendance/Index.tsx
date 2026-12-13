@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { router, useForm, usePage } from '@inertiajs/react';
-import { CalendarCheck, CalendarOff, ChevronLeft, ChevronRight, CircleHelp, LogIn, LogOut, Pencil, UserCheck, UserX } from 'lucide-react';
+import { CalendarCheck, CalendarOff, ChevronLeft, ChevronRight, CircleHelp, LogIn, LogOut, Pencil, Plus, Trash2, UserCheck, UserX } from 'lucide-react';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button, IconButton } from '@/clinic/ui/Button';
-import { Field, Input } from '@/clinic/ui/controls';
+import { Field, Input, Select } from '@/clinic/ui/controls';
+import { DatePicker } from '@/clinic/ui/DatePicker';
 import { Modal } from '@/clinic/ui/Modal';
 import { Notice } from '@/clinic/ui/Notice';
 import { PageHeader } from '@/clinic/ui/PageHeader';
@@ -48,6 +49,16 @@ interface Roster {
   days: number[];
   from: string;
   to: string;
+  shift_id: number | null;
+}
+
+interface Shift {
+  id: number;
+  name: string;
+  from: string;
+  to: string;
+  save_url: string;
+  delete_url: string;
 }
 
 /** `AttendanceController::index`: the server is the contract. */
@@ -63,8 +74,9 @@ interface Props {
   days: Day[];
   months: Record<string, Totals> | null;
   rosters: Record<string, Roster> | null;
+  shifts: Shift[];
   can: { manage: boolean };
-  links: { index: string; check_in: string; check_out: string };
+  links: { new_shift: string; index: string; check_in: string; check_out: string };
 }
 
 const SURFACE = 'rounded-2xl border border-cx-line/80 bg-white shadow-cx-card';
@@ -252,7 +264,9 @@ function DayView({ people, days, date, today, earliest, links }: Props) {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <IconButton icon={ChevronLeft} label="Day before" tone="secondary" disabled={date <= earliest} onClick={() => open(addDays(date, -1))} />
-        <Input type="date" aria-label="Day" value={date} min={earliest} max={today} onChange={(event) => event.target.value && open(event.target.value)} className="w-[165px]" />
+        <div className="w-[165px]">
+          <DatePicker aria-label="Day" value={date} min={earliest} max={today} onChange={(value) => value && open(value)} />
+        </div>
         <IconButton icon={ChevronRight} label="Day after" tone="secondary" disabled={date >= today} onClick={() => open(addDays(date, 1))} />
         {date !== today && <Button size="sm" onClick={() => open(today)}>Today</Button>}
         <h2 className="w-full text-[15px] font-bold text-cx-text sm:ml-2 sm:w-auto">{date === today ? `Today, ${longDay(date)}` : longDay(date)}</h2>
@@ -443,11 +457,35 @@ function MonthView({ people, months, month, today, links }: Props) {
   );
 }
 
-function RosterView({ people, rosters }: Props) {
+function RosterView({ people, rosters, shifts, links }: Props) {
   const [editing, setEditing] = useState<Person | null>(null);
+  const [shiftDialog, setShiftDialog] = useState<Shift | 'new' | null>(null);
 
   return (
     <>
+      <section aria-label="Shifts" className={cn(SURFACE, 'mb-4 p-4')}>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[14px] font-bold text-cx-text">Shifts</h2>
+            <p className="mt-0.5 text-[12.5px] text-cx-text-2">Name a shift once, then put people on it. Changing a shift changes the hours of everyone on it.</p>
+          </div>
+          <Button size="sm" icon={Plus} onClick={() => setShiftDialog('new')}>Add shift</Button>
+        </div>
+        {shifts.length === 0 ? (
+          <p className="mt-3 text-[12.5px] text-cx-text-2">No shifts yet, for example Morning 09:00 to 14:00 and Evening 14:00 to 20:00.</p>
+        ) : (
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {shifts.map((shift) => (
+              <li key={shift.id} className="flex items-center gap-2 rounded-xl bg-cx-slate-bg py-1.5 pl-3 pr-1.5">
+                <span className="text-[13px] font-bold text-cx-text">{shift.name}</span>
+                <span className="text-[12.5px] text-cx-text-2">{clock(shift.from)} to {clock(shift.to)}</span>
+                <IconButton label={`Change ${shift.name}`} icon={Pencil} onClick={() => setShiftDialog(shift)} />
+                <IconButton label={`Remove ${shift.name}`} icon={Trash2} onClick={() => window.confirm(`Remove the shift ${shift.name}? People on it keep their hours.`) && router.delete(shift.delete_url, { preserveScroll: true })} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <ul className={cn(SURFACE, 'divide-y divide-cx-line/60')}>
         {people.map((person) => {
           const roster = rosters?.[person.id];
@@ -458,7 +496,7 @@ function RosterView({ people, rosters }: Props) {
                 <PersonAvatar name={person.name} />
                 <div className="min-w-0">
                   <p className="break-words text-[14px] font-bold text-cx-text">{person.name}</p>
-                  <p className="mt-0.5 text-[12.5px] text-cx-text-2">{roster ? `${clock(roster.from)} to ${clock(roster.to)}` : 'Duty hours not set'}</p>
+                  <p className="mt-0.5 text-[12.5px] text-cx-text-2">{roster ? `${shifts.find((shift) => shift.id === roster.shift_id)?.name ?? 'Own hours'}: ${clock(roster.from)} to ${clock(roster.to)}` : 'Duty hours not set'}</p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -481,13 +519,21 @@ function RosterView({ people, rosters }: Props) {
         })}
       </ul>
       <p className="mt-3 text-[12.5px] text-cx-text-2">Anyone who checks in more than 15 minutes after their duty starts is shown as late.</p>
-      {editing && <RosterDialog person={editing} roster={rosters?.[editing.id]} onClose={() => setEditing(null)} />}
+      {editing && <RosterDialog person={editing} roster={rosters?.[editing.id]} shifts={shifts} onClose={() => setEditing(null)} />}
+      {shiftDialog && <ShiftDialog shift={shiftDialog === 'new' ? null : shiftDialog} newUrl={links.new_shift} onClose={() => setShiftDialog(null)} />}
     </>
   );
 }
 
-function RosterDialog({ person, roster, onClose }: { person: Person; roster: Roster | undefined; onClose: () => void }) {
-  const form = useForm({ days: roster?.days ?? [1, 2, 3, 4, 5, 6], from: roster?.from ?? '10:00', to: roster?.to ?? '19:00' });
+function RosterDialog({ person, roster, shifts, onClose }: { person: Person; roster: Roster | undefined; shifts: Shift[]; onClose: () => void }) {
+  const form = useForm<{ days: number[]; from: string; to: string; shift_id: number | null }>({
+    days: roster?.days ?? [1, 2, 3, 4, 5, 6], from: roster?.from ?? '10:00', to: roster?.to ?? '19:00', shift_id: roster?.shift_id ?? null,
+  });
+  const chosen = shifts.find((shift) => shift.id === form.data.shift_id) ?? null;
+  const pick = (value: string) => {
+    const shift = shifts.find((item) => String(item.id) === value) ?? null;
+    form.setData((data) => ({ ...data, shift_id: shift?.id ?? null, from: shift?.from ?? data.from, to: shift?.to ?? data.to }));
+  };
   const toggle = (number: number) =>
     form.setData('days', form.data.days.includes(number) ? form.data.days.filter((day) => day !== number) : [...form.data.days, number]);
   const submit = (event: FormEvent) => {
@@ -527,18 +573,71 @@ function RosterDialog({ person, roster, onClose }: { person: Person; roster: Ros
             );
           })}
         </div>
+        {shifts.length > 0 && (
+          <Field label="Shift" htmlFor="duty-shift">
+            <Select
+              id="duty-shift"
+              value={String(form.data.shift_id ?? '')}
+              onChange={(event) => pick(event.target.value)}
+              options={[{ value: '', label: 'Own hours' }, ...shifts.map((shift) => ({ value: String(shift.id), label: `${shift.name} (${clock(shift.from)} to ${clock(shift.to)})` }))]}
+            />
+          </Field>
+        )}
         {form.data.days.length === 0 ? (
           <p className="text-[12.5px] text-cx-text-2">No day chosen: saving removes the duty hours.</p>
         ) : (
           <div className="grid grid-cols-2 gap-3">
             <Field label="Starts" htmlFor="duty-from" error={form.errors.from}>
-              <Input id="duty-from" type="time" required value={form.data.from} onChange={(event) => form.setData('from', event.target.value)} />
+              <Input id="duty-from" type="time" required disabled={chosen !== null} value={form.data.from} onChange={(event) => form.setData('from', event.target.value)} />
             </Field>
             <Field label="Finishes" htmlFor="duty-to" error={form.errors.to}>
-              <Input id="duty-to" type="time" required value={form.data.to} onChange={(event) => form.setData('to', event.target.value)} />
+              <Input id="duty-to" type="time" required disabled={chosen !== null} value={form.data.to} onChange={(event) => form.setData('to', event.target.value)} />
             </Field>
           </div>
         )}
+      </form>
+    </Modal>
+  );
+}
+
+function ShiftDialog({ shift, newUrl, onClose }: { shift: Shift | null; newUrl: string; onClose: () => void }) {
+  const form = useForm({ name: shift?.name ?? '', from: shift?.from ?? '09:00', to: shift?.to ?? '14:00' });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const options = { preserveScroll: true, onSuccess: onClose };
+    if (shift) {
+      form.put(shift.save_url, options);
+    } else {
+      form.post(newUrl, options);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      onOpenChange={(open) => !open && onClose()}
+      size="sm"
+      title={shift ? `Change ${shift.name}` : 'Add a shift'}
+      description="A name and the hours it runs."
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button tone="primary" type="submit" form="shift-form" loading={form.processing}>Save</Button>
+        </>
+      }
+    >
+      <form id="shift-form" onSubmit={submit} className="space-y-4">
+        <Field label="Name" htmlFor="shift-name" error={form.errors.name}>
+          <Input id="shift-name" required maxLength={60} value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Starts" htmlFor="shift-from" error={form.errors.from}>
+            <Input id="shift-from" type="time" required value={form.data.from} onChange={(event) => form.setData('from', event.target.value)} />
+          </Field>
+          <Field label="Finishes" htmlFor="shift-to" error={form.errors.to}>
+            <Input id="shift-to" type="time" required value={form.data.to} onChange={(event) => form.setData('to', event.target.value)} />
+          </Field>
+        </div>
       </form>
     </Modal>
   );

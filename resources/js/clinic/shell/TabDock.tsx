@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { LayoutGrid } from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isCurrent } from '../context';
 import type { NavDestination } from '../types';
@@ -28,7 +28,7 @@ export function TabDock({ navigation, currentUrl, onMore }: { navigation: NavDes
           );
         })}
         <button type="button" onClick={onMore} className={cn(cell, 'text-cx-nav-muted')}>
-          <LayoutGrid className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          <Ellipsis className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
           More
         </button>
       </div>

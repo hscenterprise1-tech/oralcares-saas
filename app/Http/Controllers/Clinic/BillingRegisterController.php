@@ -75,6 +75,7 @@ class BillingRegisterController extends Controller
      */
     public function summary(Request $request): Response
     {
+        abort_unless(BillingTabs::seesSummary($this->access), 403);
         $clinic = $this->clinicContext->clinic() ?? abort(403);
         $reach = $this->register->reach(ClinicPermission::BillingView);
         $filters = $this->register->filters($request);

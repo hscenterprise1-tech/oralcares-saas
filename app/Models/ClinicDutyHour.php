@@ -14,7 +14,7 @@ class ClinicDutyHour extends Model
     /** @use HasFactory<ClinicDutyHourFactory> */
     use ClinicScoped, HasFactory;
 
-    protected $fillable = ['clinic_id', 'clinic_employee_id', 'day_of_week', 'starts_at', 'ends_at'];
+    protected $fillable = ['clinic_id', 'clinic_employee_id', 'clinic_shift_id', 'day_of_week', 'starts_at', 'ends_at'];
 
     protected function casts(): array
     {

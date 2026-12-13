@@ -27,6 +27,7 @@ use App\Support\Clinical\DefaultClinicalCatalogue;
 use App\Support\ClinicClock;
 use App\Support\ClinicFrontend;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 /**
  * The first screen of Patient 360: who the patient is, the state they are
@@ -160,30 +161,39 @@ class Patient360Summary
     }
 
     /**
+     * The precautions staff recorded (`flag` from the clinic's alert catalogue,
+     * `manual`), most severe first. `patient_alerts` is the one alert system.
+     * The copies `syncDerivedAlerts` keeps of allergies and high-severity
+     * conditions are not repeated here: those are shown (or, for allergies,
+     * deliberately not shown) as what they are. Nothing is reclassified.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function safetyAlerts(Patient $patient): Collection
+    {
+        $patient->loadMissing('alerts.creator:id,name');
+
+        return $patient->alerts->reject(fn (PatientAlert $alert) => in_array($alert->type, PatientClinicalEntries::DERIVED_ALERT_TYPES, true))
+            // Who recorded it and when, where that was stored (older alerts have no author).
+            ->map(fn (PatientAlert $alert) => ['id' => $alert->id, 'text' => $alert->description, 'severity' => $alert->severity, 'type' => $alert->type, 'recorded_on' => $alert->created_at ? ClinicClock::fromUtc($alert->created_at)->toDateString() : null, 'recorded_by' => $alert->creator?->name])
+            ->filter(fn (array $alert) => trim((string) $alert['text']) !== '')
+            ->sortBy(fn (array $alert) => [self::SEVERITY_RANK[$alert['severity']] ?? 9, $alert['text']])->values();
+    }
+
+    /**
      * The strip under the header. Only what is recorded.
      *
      * @return array<string, mixed>
      */
     public function context(Patient $patient, User $user): array
     {
-        $patient->loadMissing(['medicalHistory', 'alerts.creator:id,name']);
+        $patient->loadMissing('medicalHistory');
         $entries = app(PatientClinicalEntries::class);
 
         // Conditions, allergies and medications come from the clinical entries.
         $allergies = collect($entries->labelsFor($patient, DefaultClinicalCatalogue::KIND_ALLERGY));
 
-        // `patient_alerts` is the one alert system; the history's old
-        // `medical_alerts` column is folded into it by the foundation backfill.
-        // Safety alerts are the precautions staff recorded (`flag` from the
-        // clinic's alert catalogue, `manual`). The copies `syncDerivedAlerts`
-        // keeps of allergies and high-severity conditions are not repeated
-        // here: those are shown (or, for allergies, deliberately not shown)
-        // as what they are. Nothing is reclassified; most severe first.
-        $alerts = $patient->alerts->reject(fn (PatientAlert $alert) => in_array($alert->type, PatientClinicalEntries::DERIVED_ALERT_TYPES, true))
-            // Who recorded it and when, where that was stored (older alerts have no author).
-            ->map(fn (PatientAlert $alert) => ['id' => $alert->id, 'text' => $alert->description, 'severity' => $alert->severity, 'type' => $alert->type, 'recorded_on' => $alert->created_at ? ClinicClock::fromUtc($alert->created_at)->toDateString() : null, 'recorded_by' => $alert->creator?->name])
-            ->filter(fn (array $alert) => trim((string) $alert['text']) !== '')
-            ->sortBy(fn (array $alert) => [self::SEVERITY_RANK[$alert['severity']] ?? 9, $alert['text']])->values();
+        $alerts = $this->safetyAlerts($patient);
 
         $clinical = $this->access->canViewClinical($user);
 
@@ -209,6 +219,8 @@ class Patient360Summary
             'medical_notes' => $clinical && filled($patient->medicalHistory?->notes) ? (string) $patient->medicalHistory->notes : null,
             'medical_notes_updated_on' => $clinical && filled($patient->medicalHistory?->notes) ? ($patient->medicalHistory->notes_updated_at ?? $patient->medicalHistory->updated_at)?->toDateString() : null,
             'medical_notes_updated_by' => $clinical && $patient->medicalHistory?->notes_updated_by ? User::query()->whereKey($patient->medicalHistory->notes_updated_by)->value('name') : null,
+            // "No known allergy", confirmed by someone: not the same as nothing recorded.
+            'no_known_allergy' => $allergies->isEmpty() && $patient->profile()->value('allergy_status') === 'none_known',
             'clinical' => $clinical,
         ];
     }
@@ -312,6 +324,10 @@ class Patient360Summary
                     'practitioner' => $latestEncounter->doctor?->name,
                     'complaint' => $latestEncounter->chief_complaint,
                     'diagnosis' => $latestEncounter->diagnoses->first()?->description,
+                    'other_diagnoses' => $latestEncounter->diagnoses->slice(1, 3)->pluck('description')->filter()->values(),
+                    // What was done at that visit, with the tooth where one was recorded.
+                    'procedures' => $latestEncounter->procedures()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->orderBy('id')->limit(4)->get(['name', 'details'])
+                        ->map(fn (PatientProcedure $procedure) => trim($procedure->name.(empty($procedure->details['tooth_number']) ? '' : ' · tooth '.$procedure->details['tooth_number'])))->values(),
                     'signed' => $latestEncounter->isFinalized(),
                     // Linked once the consultation screen is built (`ClinicFrontend`).
                     'url' => ClinicFrontend::available('clinic.consultations.show') && $user->can('view', $latestEncounter) ? route('clinic.consultations.show', $latestEncounter) : null,
@@ -414,15 +430,16 @@ class Patient360Summary
      * What the patient was billed, has paid and still owes, across live bills
      * in the member's branches (cancelled bills are not counted).
      *
-     * @return array{billed: float, paid: float, outstanding: float, bills: int}
+     * @return array{billed: float, paid: float, outstanding: float, bills: int, refunded?: float}
      */
     private function financeSummary(Patient $patient): array
     {
         $totals = $this->bills($patient)->where('status', '!=', BillingStatus::Cancelled->value)
-            ->selectRaw('COALESCE(SUM(total_amount), 0) as billed, COALESCE(SUM(paid_amount), 0) as paid, COALESCE(SUM(outstanding_balance), 0) as outstanding, COUNT(*) as bills')
+            ->selectRaw('COALESCE(SUM(total_amount), 0) as billed, COALESCE(SUM(paid_amount), 0) as paid, COALESCE(SUM(outstanding_balance), 0) as outstanding, COALESCE(SUM(refunded_amount), 0) as refunded, COUNT(*) as bills')
             ->toBase()->first();
 
-        return ['billed' => (float) $totals->billed, 'paid' => (float) $totals->paid, 'outstanding' => (float) $totals->outstanding, 'bills' => (int) $totals->bills];
+        return ['billed' => (float) $totals->billed, 'paid' => (float) $totals->paid, 'outstanding' => (float) $totals->outstanding, 'bills' => (int) $totals->bills]
+            + ((float) $totals->refunded > 0 ? ['refunded' => (float) $totals->refunded] : []);
     }
 
     private function outstanding(Patient $patient): float
@@ -443,6 +460,7 @@ class Patient360Summary
 
         return $next ? [
             'id' => $next->id,
+            'date' => $next->scheduled_at->toDateString(),
             'date_label' => $next->scheduled_at->format('D, d M Y'),
             'time_label' => $next->scheduled_at->format('h:i A'),
             'is_today' => $next->scheduled_at->isSameDay($now),

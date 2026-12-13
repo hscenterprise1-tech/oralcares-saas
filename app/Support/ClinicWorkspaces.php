@@ -79,10 +79,34 @@ class ClinicWorkspaces
             self::receptionHome($access) => 'clinic.reception',
             self::doctorHome($access) => 'clinic.consultations.index',
             $access->primaryWorkspace() === 'billing' && $built('clinic.billing.index') => 'clinic.billing.index',
+            self::supportHome($access) => 'clinic.consultations.index',
+            self::labHome($access) => 'clinic.lab.index',
             $built('clinic.appointments.index') && $access->allows(ClinicNavigation::CALENDAR) => 'clinic.appointments.index',
             $built('clinic.patients.index') && $access->allows(['permissions' => ['patient.view'], 'module' => 'patients']) => 'clinic.patients.index',
             default => 'clinic.notifications.index',
         };
+    }
+
+    /**
+     * A nurse or dental assistant: reads clinical records and runs the queue
+     * without being a practitioner or running the desk. Their day is the
+     * branch's patients (nothing there can be started or signed by them). A
+     * doctor whose practitioner record is not set up yet starts treatments, so
+     * is not one.
+     */
+    public static function supportHome(ClinicAccess $access): bool
+    {
+        return $access->primaryWorkspace() === null && Route::has('clinic.consultations.index') && ClinicFrontend::available('clinic.consultations.index')
+            && $access->allows(['permissions_all' => ['clinical.view', 'queue.manage'], 'module' => 'patients'])
+            && ! $access->allows(['permissions' => ['treatment.start']]);
+    }
+
+    /** A lab technician: reads what is asked of the lab, and neither runs the queue nor writes in the record. */
+    public static function labHome(ClinicAccess $access): bool
+    {
+        return $access->primaryWorkspace() === null && Route::has('clinic.lab.index') && ClinicFrontend::available('clinic.lab.index')
+            && $access->allows(['permissions' => ['clinical.view'], 'extensions' => ['odontogram'], 'module' => 'patients'])
+            && ! $access->allows(['permissions' => ['queue.manage', 'clinical.edit', 'treatment.execute']]);
     }
 
     /** Whether this user has the Command Center, the one page `clinic.dashboard` still shows (`OwnerCommandCenter::appliesTo`). */

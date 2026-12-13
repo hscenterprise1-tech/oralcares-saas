@@ -111,7 +111,7 @@ export default function ExpensesIndex({ filters, summary, expenses, options: cho
     <ClinicPortalShell title="Expenses">
       <PageHeader
         icon={Wallet}
-        title="Billing"
+        title="Expenses"
         description="What the clinic spends: recorded, decided, then paid."
         actions={
           <Button tone="primary" icon={Plus} onClick={() => setRecording(true)}>
@@ -164,14 +164,14 @@ export default function ExpensesIndex({ filters, summary, expenses, options: cho
           />
         </Field>
         {draft.period !== 'all' && (
-          <>
+          <div className="flex gap-3">
             <Field label="From" htmlFor="expenses-from">
               <DatePicker id="expenses-from" value={draft.from ?? ''} onChange={(value) => setDraft({ ...draft, from: value || null })} max={draft.to ?? undefined} />
             </Field>
             <Field label="To" htmlFor="expenses-to">
               <DatePicker id="expenses-to" value={draft.to ?? ''} onChange={(value) => setDraft({ ...draft, to: value || null })} min={draft.from ?? undefined} />
             </Field>
-          </>
+          </div>
         )}
       </FilterBar>
 
@@ -193,7 +193,7 @@ export default function ExpensesIndex({ filters, summary, expenses, options: cho
           <ul className="divide-y divide-cx-line" aria-label="Expenses">
             {expenses.data.map((expense) => (
               <li key={expense.id}>
-                <button type="button" onClick={() => setOpen(expense)} className="grid w-full grid-cols-1 gap-x-4 gap-y-1 px-5 py-3.5 text-left hover:bg-cx-nav-bg/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cx-nav-teal sm:grid-cols-[1.4fr_1fr_auto_auto] sm:items-center">
+                <button type="button" onClick={() => setOpen(expense)} className="grid w-full grid-cols-1 gap-x-4 gap-y-1 px-5 py-3.5 text-left hover:bg-cx-nav-bg/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cx-nav-teal sm:grid-cols-[1.4fr_1fr_7.5rem_9rem] sm:items-center">
                   <span className="min-w-0">
                     <span className="block truncate text-[14px] font-semibold text-cx-nav-ink">
                       {expense.title}

@@ -13,8 +13,9 @@ use App\Support\ClinicAccess\ClinicAccess;
  * - Owner: the owner with the owner's privileges (always for an owner who
  *   does not treat patients, a doctor-owner only in Owner Mode), or a member
  *   who manages staff. Everyone at the clinic, by default.
- * - Doctor: a practitioner here. Their assigned patients by default, with
- *   today's visits to them and everyone they may open one tap away.
+ * - Doctor: a practitioner here. Their own patients by default (assigned to
+ *   them, or seen by them), with today's visits to them and everyone they may
+ *   open one tap away.
  * - Reception: the front desk. Everyone it may see by default, with
  *   today's patients one tap away.
  * - Staff: anyone else who may view patients (billing, assistants).
@@ -32,7 +33,7 @@ class PatientDirectoryAudience
 
     public const STAFF = 'staff';
 
-    /** Patients assigned to the doctor (`current_practitioner_id`). */
+    /** The doctor's own patients: assigned to them (`current_practitioner_id`), or seen by them. */
     public const VIEW_MINE = 'mine';
 
     /** Patients who attended today: a visit on the clinic's local date (`PatientDirectory::ATTENDED`), new or returning. */
@@ -99,16 +100,19 @@ class PatientDirectoryAudience
      * The directory filters a view adds: the doctor's own patients, or (for
      * a doctor's Today) the visits to them.
      *
-     * @return array{view: string, practitioner_id?: int, today_doctor_id?: int}
+     * @return array{view: string, own_doctor_id?: int, today_doctor_id?: int, task_doctor_id?: int}
      */
     public function filtersFor(string $view): array
     {
         $employeeId = $this->audience() === self::DOCTOR ? $this->context->currentEmployee()?->id : null;
 
+        // A doctor's list also shows their own open clinical work against each patient (`task_doctor_id`).
+        $tasks = $employeeId !== null ? ['task_doctor_id' => $employeeId] : [];
+
         return match (true) {
-            $view === self::VIEW_MINE && $employeeId !== null => ['view' => $view, 'practitioner_id' => $employeeId],
-            $view === self::VIEW_TODAY && $employeeId !== null => ['view' => $view, 'today_doctor_id' => $employeeId],
-            default => ['view' => $view],
+            $view === self::VIEW_MINE && $employeeId !== null => ['view' => $view, 'own_doctor_id' => $employeeId, ...$tasks],
+            $view === self::VIEW_TODAY && $employeeId !== null => ['view' => $view, 'today_doctor_id' => $employeeId, ...$tasks],
+            default => ['view' => $view, ...$tasks],
         };
     }
 

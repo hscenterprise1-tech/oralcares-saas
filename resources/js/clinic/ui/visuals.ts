@@ -1,6 +1,16 @@
 import {
   BadgeCheck,
   Bell,
+  ClipboardList,
+  FolderOpen,
+  History,
+  KeyRound,
+  ListChecks,
+  MessageSquare,
+  Package,
+  ReceiptText,
+  UserCheck,
+  UserRound,
   Banknote,
   Building2,
   ConciergeBell,
@@ -89,6 +99,19 @@ const ICONS: Record<string, LucideIcon> = {
   'follow-ups': CalendarClock,
   notifications: Bell,
   support: LifeBuoy,
+  // One icon each for the destinations that used to share one (the sidebar must tell them apart).
+  inventory: Package,
+  visits: ClipboardList,
+  'treatment-plans': ListChecks,
+  imaging: ScanLine,
+  tasks: ClipboardCheck,
+  documents: FolderOpen,
+  activity: History,
+  attendance: UserCheck,
+  profile: UserRound,
+  expenses: ReceiptText,
+  messages: MessageSquare,
+  roles: KeyRound,
 };
 
 export function iconFor(key: string): LucideIcon {
@@ -259,6 +282,7 @@ export function statusTone(status: string | null | undefined): Tone {
     case 'held':
     case 'quality_check':
     case 'ready_for_delivery':
+    case 'trial':
       return 'amber';
     case 'overdue':
     case 'alert':

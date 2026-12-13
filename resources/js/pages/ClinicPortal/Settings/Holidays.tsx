@@ -95,7 +95,7 @@ function HolidaysPage({ settings_links, holidays, legacy, branches, today, links
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] pb-12">
+    <div className="w-full pb-12">
       <SettingsTabs active="holidays" links={settings_links} />
       <PageHeader
         icon={CalendarOff}

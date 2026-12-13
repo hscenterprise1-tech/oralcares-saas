@@ -5,12 +5,14 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/clinic/ui/Button';
 import { Card } from '@/clinic/ui/Card';
 import { Field, Input, Select } from '@/clinic/ui/controls';
+export { AcceptPlanDialog, CONSENT_CHOICES, ReferPlanDialog } from '@/clinic/ui/PlanDialogs';
 import { Modal } from '@/clinic/ui/Modal';
 import { Skeleton } from '@/clinic/ui/Spinner';
 import { ErrorState, PermissionState } from '@/clinic/ui/states';
 import { formatMoney, humanize } from '@/clinic/ui/visuals';
 import { ERROR_COPY, errorKind, requestJson, type ClinicHttpErrorKind } from '@/clinic/http';
 import { shortDate } from '../format';
+import type { ImageEntry, ImagingTools } from './v2/zones/ImagingPanel';
 import { LabSteps, SpecialtyPanels, type EndoRecord, type ImplantRecordRow, type LabRow, type OrthoCaseRow } from './DentalSpecialtyPanels';
 
 /*
@@ -37,7 +39,48 @@ export type PlanItem = {
   completed_at: string | null;
   billed: boolean | null;
   complete_url: string | null;
+  /** What the doctor decided about the treatment, and when it was started (clinical view only). */
+  started_at?: string | null;
+  priority?: string | null;
+  duration?: string | null;
+  remarks?: string | null;
+  diagnosis?: string | null;
+  sittings?: number | null;
+  sittings_done?: number;
+  /** Every sitting planned is done, and the doctor has not signed the treatment off yet. */
+  ready_to_complete?: boolean;
+  /** Each sitting's own record (no amounts). */
+  sitting_log?: SittingRecord[];
+  /** The doctor's sign-off, once the treatment is complete. */
+  completion?: TreatmentCompletion | null;
 };
+export type SittingRecord = {
+  /** What was filed in this sitting's visit for its tooth. */
+  images?: { id: number; label: string; taken_on: string | null; url: string | null }[];
+  /** What the same visit charted on this tooth, and the prescriptions written in it. */
+  chart?: { label: string; surfaces: string[] }[];
+  prescriptions?: { number: string | null; print_url: string }[];
+  number: number;
+  stage: string;
+  at: string | null;
+  doctor: string | null;
+  note: string | null;
+  materials: string | null;
+  next_plan: string | null;
+  next_instructions: string | null;
+  next_visit_on: string | null;
+};
+export type TreatmentCompletion = {
+  at: string | null;
+  doctor: string | null;
+  outcome: string | null;
+  outcome_label: string | null;
+  final_notes: string | null;
+  post_instructions: string | null;
+  follow_up_on: string | null;
+};
+/** How the patient's agreement to a plan was recorded: apart from the clinical start of any treatment. */
+export type PlanConsent = { method: string | null; by: string | null; type: string | null; withdrawn: boolean };
 type Plan = {
   id: number;
   title: string;
@@ -45,11 +88,20 @@ type Plan = {
   author: string | null;
   created_at: string | null;
   accepted_at: string | null;
+  presented_at?: string | null;
+  referred_to?: string | null;
+  status_reason?: string | null;
+  consent?: PlanConsent | null;
+  /** The next booked visit, while an accepted plan has not begun. */
+  scheduled_for?: string | null;
   done: number;
   total: number;
   estimate?: { total: number; done: number; priced: boolean } | null;
   actions?: {
     estimate_url?: string | null;
+    present_url?: string | null;
+    refer_url?: string | null;
+    can_record_consent?: boolean;
     accept_url: string | null;
     pause_url: string | null;
     resume_url: string | null;
@@ -109,13 +161,9 @@ export type DentalPayload = {
     date: string | null;
     teeth: number[];
   }[];
-  images?: {
-    id: number;
-    name: string;
-    teeth: number[];
-    date: string | null;
-    preview_url: string | null;
-  }[];
+  /** Every X-ray and photo, newest taken first (`ImageRecord::row`). */
+  images?: ImageEntry[];
+  imaging_tools?: ImagingTools;
   lab?: LabRow[];
   endodontic?: EndoRecord[];
   implants?: ImplantRecordRow[];
@@ -149,6 +197,8 @@ export type DentalPayload = {
     url: string;
   } | null;
   outstanding?: number | null;
+  /** Clinical view: `tooth` holds tooth 0, to be replaced with the one asked about. */
+  links?: { tooth: string; chart: string | null; plans: string | null };
 };
 
 /**
@@ -171,6 +221,16 @@ export function normalize(payload: DentalPayload): DentalPayload {
         completed_at: item.completed_at ?? null,
         billed: item.billed ?? null,
         complete_url: item.complete_url ?? null,
+        started_at: item.started_at ?? null,
+        priority: item.priority ?? null,
+        duration: item.duration ?? null,
+        remarks: item.remarks ?? null,
+        diagnosis: item.diagnosis ?? null,
+        sittings: item.sittings ?? null,
+        sittings_done: item.sittings_done ?? 0,
+        ready_to_complete: item.ready_to_complete ?? false,
+        sitting_log: item.sitting_log ?? [],
+        completion: item.completion ?? null,
       }));
 
       return {
@@ -180,6 +240,11 @@ export function normalize(payload: DentalPayload): DentalPayload {
         author: plan.author ?? null,
         created_at: plan.created_at ?? null,
         accepted_at: plan.accepted_at ?? null,
+        presented_at: plan.presented_at ?? null,
+        referred_to: plan.referred_to ?? null,
+        status_reason: plan.status_reason ?? null,
+        consent: plan.consent ?? null,
+        scheduled_for: plan.scheduled_for ?? null,
         done: plan.done ?? items.filter((item) => item.status === 'completed').length,
         total: plan.total ?? items.length,
         estimate: plan.estimate ?? null,
@@ -261,8 +326,8 @@ export function DentalSection({ endpoint }: { endpoint: string }) {
             {data.images?.map((image) => (
               <li key={`i-${image.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0 [overflow-wrap:anywhere]">
-                  <span className="font-semibold text-cx-text">{image.name}</span>
-                  <span className="text-cx-text-2"> · {[image.teeth.length ? `Teeth ${image.teeth.join(', ')}` : null, shortDate(image.date)].filter(Boolean).join(' · ')}</span>
+                  <span className="font-semibold text-cx-text">{image.kind_label ?? image.type_label}</span>
+                  <span className="text-cx-text-2"> · {[image.teeth.length ? `Teeth ${image.teeth.join(', ')}` : null, shortDate(image.taken_on)].filter(Boolean).join(' · ')}</span>
                 </span>
                 {image.preview_url && (
                   <a href={image.preview_url} target="_blank" rel="noopener" className="text-[13px] font-semibold text-cx-blue-ink hover:underline">

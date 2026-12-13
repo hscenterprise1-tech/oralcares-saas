@@ -8,6 +8,8 @@ use App\Models\ClinicMembership;
 use App\Models\User;
 use App\Scopes\OrganizationScope;
 use App\Services\OwnerMode\OwnerMode;
+use App\Services\Staff\ClinicCustomAccess;
+use App\Services\Staff\ClinicRolePermissions;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -60,7 +62,11 @@ final class BranchReach
         $clinicBranches = Branch::query()->withoutGlobalScope(OrganizationScope::class)->where('clinic_id', $membership->clinic_id)->select('id');
         $tables = config('permission.table_names');
         $permissionId = DB::table($tables['permissions'])->where('name', $permission->value)->value('id');
-        if ($permissionId === null) {
+        $custom = app(ClinicCustomAccess::class);
+        // A choice for this login, or a custom role, holds at every branch the login works at.
+        $granted = $custom->apply($membership, $permission->value, false);
+        $revoked = ! $custom->apply($membership, $permission->value, true);
+        if ($revoked || ($permissionId === null && ! $granted)) {
             return new self([], false);
         }
 
@@ -71,6 +77,18 @@ final class BranchReach
         $direct = DB::table($tables['model_has_permissions'])->where('model_type', User::class)->where('model_id', $user->id)
             ->whereIn('branch_id', $clinicBranches)->where('permission_id', $permissionId)->pluck('branch_id');
         $permitted = $viaRoles->merge($direct)->map(fn ($id) => (int) $id)->unique();
+
+        // Where the owner has changed what a standard role may do, that decides for the branch.
+        $decisions = DB::table($tables['model_has_roles'])->join($tables['roles'], $tables['roles'].'.id', '=', $tables['model_has_roles'].'.role_id')
+            ->where('model_type', User::class)->where('model_id', $user->id)->whereIn($tables['model_has_roles'].'.branch_id', $clinicBranches)
+            ->get([$tables['model_has_roles'].'.branch_id', $tables['roles'].'.name'])->groupBy('branch_id')
+            ->map(fn ($rows) => app(ClinicRolePermissions::class)->decide($membership->clinic, $rows->pluck('name'), $permission->value));
+        $permitted = $permitted->reject(fn (int $id) => $decisions->get($id) === false)
+            ->merge($decisions->filter(fn (?bool $decision) => $decision === true)->keys()->map(fn ($id) => (int) $id))->unique();
+
+        if ($granted) {
+            $permitted = (clone $clinicBranches)->pluck('id')->map(fn ($id) => (int) $id);
+        }
 
         if (! $membership->has_all_branches_access) {
             $assigned = $membership->assignedBranches()->withoutGlobalScope(OrganizationScope::class)->pluck('branches.id')->map(fn ($id) => (int) $id);

@@ -3,7 +3,7 @@ import { ClipboardList } from 'lucide-react';
 import { Pager, type PagedList } from '@/clinic/billing/BillingFrame';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
-import { Input } from '@/clinic/ui/controls';
+import { DatePicker } from '@/clinic/ui/DatePicker';
 import { PageHeader } from '@/clinic/ui/PageHeader';
 import { PersonAvatar } from '@/clinic/ui/PersonAvatar';
 import { EmptyState } from '@/clinic/ui/states';
@@ -59,7 +59,9 @@ function VisitsPage({ visits, filters, links }: Props) {
       <div className={cn(SURFACE, 'mb-4 flex flex-wrap items-end gap-3 p-4')}>
         <label className="block">
           <span className="mb-1.5 block text-[12px] font-semibold text-[#07364F]">Day</span>
-          <Input type="date" value={filters.date ?? ''} onChange={(event) => go(event.target.value || null)} className="w-44" />
+          <div className="w-44">
+            <DatePicker aria-label="Day" value={filters.date ?? ''} onChange={(value) => go(value || null)} />
+          </div>
         </label>
         {filters.date && <Button onClick={() => go(null)}>Show all days</Button>}
       </div>
@@ -76,7 +78,7 @@ function VisitsPage({ visits, filters, links }: Props) {
                   <p className="truncate text-[14px] font-semibold text-cx-nav-ink">{visit.patient_name}</p>
                   <p className="truncate text-[12px] text-cx-text-3">{visit.patient_uhid} · {visit.case_number}</p>
                 </div>
-                <p className="w-40 truncate text-[12.5px] text-cx-text-2">{visit.practitioner_name}</p>
+                <p className="w-40 truncate text-[12.5px] text-cx-text-2">{visit.practitioner_name === 'Attending Provider' ? 'Doctor not assigned' : visit.practitioner_name}</p>
                 <p className="w-32 truncate text-[12.5px] text-cx-text-2">{visit.branch_name}</p>
                 <p className="w-28 text-[12.5px] text-cx-text-2">{visit.visit_date}</p>
                 <span className={cn('rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold', VISIT_TONE[visit.visit_status] ?? 'bg-cx-slate-bg text-cx-slate-ink')}>{humanize(visit.visit_status)}</span>

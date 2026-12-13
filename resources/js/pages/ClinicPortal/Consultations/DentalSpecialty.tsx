@@ -32,7 +32,7 @@ interface OrthoVisit { id: number; date: string | null; phase: string | null; up
 
 interface Lab {
   id: number; number: string | null; restoration: string | null; teeth: number[]; laboratory: string | null; shade: string | null; material: string | null; status: string;
-  due: string | null; notes: string | null; cancellation_reason: string | null; steps: { step: string; url: string }[];
+  due: string | null; notes: string | null; cancellation_reason: string | null; steps: { step: string; url: string }[]; treatment?: string | null; status_label?: string;
 }
 
 /** `DentalSpecialtyView::forVisit`: the server is the contract. */
@@ -42,6 +42,8 @@ export interface SpecialtyData {
   implants: Implant[];
   ortho: { case: OrthoCase | null; visits: OrthoVisit[] };
   lab: Lab[];
+  /** The patient's open treatments a new lab case can be ordered for. */
+  treatments?: { id: number; label: string; tooth: number | null }[];
   vocab: {
     endodontic: { statuses: string[]; stages: string[]; pulp: string[]; periapical: string[] };
     implant: { statuses: string[]; integration: string[]; crown: string[] };
@@ -60,15 +62,15 @@ const STATUS_TONE: Record<string, string> = {
   planned: 'bg-cx-slate-bg text-cx-slate-ink', in_progress: 'bg-cx-blue-bg text-cx-blue-ink', completed: 'bg-cx-green-bg text-cx-green-ink', abandoned: 'bg-cx-rose-bg text-cx-rose-ink',
   placed: 'bg-cx-blue-bg text-cx-blue-ink', integrating: 'bg-cx-amber-bg text-cx-amber-ink', restored: 'bg-cx-green-bg text-cx-green-ink', failed: 'bg-cx-rose-bg text-cx-rose-ink', removed: 'bg-cx-slate-bg text-cx-slate-ink',
   active: 'bg-cx-blue-bg text-cx-blue-ink', draft: 'bg-cx-slate-bg text-cx-slate-ink', requested: 'bg-cx-amber-bg text-cx-amber-ink', in_production: 'bg-cx-amber-bg text-cx-amber-ink',
-  delivered: 'bg-cx-blue-bg text-cx-blue-ink', fitted: 'bg-cx-green-bg text-cx-green-ink', cancelled: 'bg-cx-rose-bg text-cx-rose-ink',
+  delivered: 'bg-cx-blue-bg text-cx-blue-ink', trial: 'bg-cx-amber-bg text-cx-amber-ink', trial_accepted: 'bg-cx-blue-bg text-cx-blue-ink', fitted: 'bg-cx-green-bg text-cx-green-ink', cancelled: 'bg-cx-rose-bg text-cx-rose-ink',
 };
-const STEP_LABEL: Record<string, string> = { send: 'Send to lab', start: 'Lab started', receive: 'Received from lab', fit: 'Fitted', complete: 'Complete', remake: 'Remake', cancel: 'Cancel' };
+const STEP_LABEL: Record<string, string> = { send: 'Send to lab', start: 'Lab started', receive: 'Received from lab', trial: 'Tried in', accept: 'Trial accepted', fit: 'Fitted', complete: 'Complete', remake: 'Remake', cancel: 'Cancel' };
 const day = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const nul = (v: string) => (v.trim() === '' ? null : v.trim());
 const toothList = (text: string): number[] => Array.from(new Set(text.split(/[\s,]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 11 && n <= 85)));
 
-function Chip({ value }: { value: string }) {
-  return <span className={cn('rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold', STATUS_TONE[value] ?? 'bg-cx-slate-bg text-cx-slate-ink')}>{humanize(value)}</span>;
+function Chip({ value, label }: { value: string; label?: string }) {
+  return <span className={cn('rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold', STATUS_TONE[value] ?? 'bg-cx-slate-bg text-cx-slate-ink')}>{label ?? humanize(value)}</span>;
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -488,9 +490,9 @@ function LabSection({ data }: { data: SpecialtyData }) {
             <li key={lab.id} className="rounded-2xl border border-cx-line/80 p-4">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="min-w-0 flex-1"><p className="text-[14px] font-semibold text-cx-nav-ink">{lab.restoration}{lab.teeth.length > 0 ? ` · tooth ${lab.teeth.join(', ')}` : ''}</p><p className="text-[12px] text-cx-text-3">{[lab.number, lab.laboratory, lab.due && `due ${day(lab.due)}`].filter(Boolean).join(' · ')}</p></div>
-                <Chip value={lab.status} />
+                <Chip value={lab.status} label={lab.status_label} />
               </div>
-              <div className="mt-2 space-y-0.5"><Row label="Shade">{lab.shade}</Row><Row label="Material">{lab.material}</Row><Row label="Notes">{lab.notes}</Row><Row label="Cancelled because">{lab.cancellation_reason}</Row></div>
+              <div className="mt-2 space-y-0.5"><Row label="For">{lab.treatment}</Row><Row label="Shade">{lab.shade}</Row><Row label="Material">{lab.material}</Row><Row label="Notes">{lab.notes}</Row><Row label="Cancelled because">{lab.cancellation_reason}</Row></div>
               {lab.steps.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {lab.steps.map((s) => <Button key={s.step} size="sm" tone={s.step === 'cancel' ? 'danger' : 'secondary'} disabled={busyId === lab.id} onClick={() => advance(lab, s)}>{STEP_LABEL[s.step] ?? humanize(s.step)}</Button>)}
@@ -507,10 +509,15 @@ function LabSection({ data }: { data: SpecialtyData }) {
 }
 
 function LabDialog({ data, onClose }: { data: SpecialtyData; onClose: () => void }) {
-  const [f, setF] = useState({ restoration: '', teeth: '', laboratory_name: '', shade: '', material: '', delivery_due_date: '', notes: '' });
+  const [f, setF] = useState({ treatment: '', restoration: '', teeth: '', laboratory_name: '', shade: '', material: '', impression: '', delivery_due_date: '', notes: '' });
   const { busy, send } = usePost(onClose);
   const set = (key: keyof typeof f, value: string) => setF((c) => ({ ...c, [key]: value }));
   const teeth = toothList(f.teeth);
+  const treatments = data.treatments ?? [];
+  // Choosing the treatment fills its tooth, unless the doctor has typed teeth already.
+  const pickTreatment = (id: string) => setF((c) => ({ ...c, treatment: id, teeth: c.teeth.trim() === '' ? String(treatments.find((t) => String(t.id) === id)?.tooth ?? '') : c.teeth }));
+  // The impression or scan travels to the lab with the notes (the case has no field of its own for it).
+  const notes = [f.impression ? `Impression/scan: ${f.impression}.` : '', f.notes.trim()].filter(Boolean).join(' ');
 
   return (
     <Modal
@@ -518,9 +525,14 @@ function LabDialog({ data, onClose }: { data: SpecialtyData; onClose: () => void
       onOpenChange={(open) => !open && onClose()}
       size="md"
       title="Order lab work"
-      footer={<><Button onClick={onClose} disabled={busy}>Cancel</Button><Button tone="primary" loading={busy} disabled={f.restoration.trim() === '' || teeth.length === 0} onClick={() => send(data.links.lab, { restoration: f.restoration.trim(), teeth, laboratory_name: nul(f.laboratory_name), shade: nul(f.shade), material: nul(f.material), delivery_due_date: nul(f.delivery_due_date), notes: nul(f.notes) })}>Order</Button></>}
+      footer={<><Button onClick={onClose} disabled={busy}>Cancel</Button><Button tone="primary" loading={busy} disabled={f.restoration.trim() === '' || teeth.length === 0} onClick={() => send(data.links.lab, { restoration: f.restoration.trim(), teeth, laboratory_name: nul(f.laboratory_name), shade: nul(f.shade), material: nul(f.material), delivery_due_date: nul(f.delivery_due_date), notes: nul(notes), treatment_record_id: f.treatment ? Number(f.treatment) : null })}>Order</Button></>}
     >
       <div className="space-y-4">
+        {treatments.length > 0 && (
+          <Field label="For which treatment" htmlFor="lb-treatment">
+            <Select id="lb-treatment" value={f.treatment} onChange={(e) => pickTreatment(e.target.value)} options={[{ value: '', label: 'Not tied to a treatment' }, ...treatments.map((t) => ({ value: String(t.id), label: t.label }))]} />
+          </Field>
+        )}
         <Field label="What is needed" htmlFor="lb-rest" required><Input id="lb-rest" value={f.restoration} maxLength={150} onChange={(e) => set('restoration', e.target.value)} placeholder="e.g. Zirconia crown" /></Field>
         <Field label="Teeth" htmlFor="lb-teeth" required hint="Tooth numbers, separated by commas."><Input id="lb-teeth" value={f.teeth} onChange={(e) => set('teeth', e.target.value)} placeholder="e.g. 36" /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -528,6 +540,7 @@ function LabDialog({ data, onClose }: { data: SpecialtyData; onClose: () => void
           <Field label="Needed by" htmlFor="lb-due"><Input id="lb-due" type="date" value={f.delivery_due_date} onChange={(e) => set('delivery_due_date', e.target.value)} /></Field>
           <Field label="Shade" htmlFor="lb-shade"><Input id="lb-shade" value={f.shade} maxLength={60} onChange={(e) => set('shade', e.target.value)} placeholder="e.g. A2" /></Field>
           <Field label="Material" htmlFor="lb-mat"><Input id="lb-mat" value={f.material} maxLength={100} onChange={(e) => set('material', e.target.value)} /></Field>
+          <Field label="Impression or scan" htmlFor="lb-imp"><Input id="lb-imp" value={f.impression} maxLength={150} onChange={(e) => set('impression', e.target.value)} placeholder="e.g. Digital scan sent" /></Field>
         </div>
         <Field label="Notes for the lab" htmlFor="lb-notes"><Textarea id="lb-notes" value={f.notes} maxLength={2000} onChange={(e) => set('notes', e.target.value)} /></Field>
       </div>

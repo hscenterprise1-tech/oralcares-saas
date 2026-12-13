@@ -86,6 +86,15 @@ export interface NavDestination extends Omit<NavLink, 'href'> {
   /** `main` / `additional` are the sidebar's; `admin` is the account menu's. */
   section: 'main' | 'manage' | 'group' | 'util' | 'admin';
   section_label: string;
+  /** The sidebar's own grouping (the owner's responsibilities; Main / Manage for everyone else); null = not in the sidebar. */
+  sidebar_group: string | null;
+  sidebar_group_label: string | null;
+  /** Where its group stands among the sidebar's groups. */
+  sidebar_group_order: number;
+  sidebar_label: string;
+  sidebar_order: number;
+  /** The sidebar item to light up while this page, a tab of it, is open. */
+  sidebar_parent: string | null;
   /** The destination this page is a tab of (`patients`, `team`), and the tab's own label. */
   group: string | null;
   tab: string;

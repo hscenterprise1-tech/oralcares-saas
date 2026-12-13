@@ -36,6 +36,7 @@ const FILTER_KEYS = [
   'last_visit_from',
   'last_visit_to',
   'specialty',
+  'follow_up_due',
 ] as const;
 
 /**
@@ -56,12 +57,14 @@ export default function PatientsIndex(props: DirectoryProps) {
   );
 }
 
-function Directory({ patients, filters, options, links, can }: DirectoryProps) {
+function Directory({ patients, filters, options, links, can, audience, today }: DirectoryProps) {
   const clinic = useClinic();
   const intake = useIntake();
   const mode = deskMode(clinic);
   const directory = useDirectoryQuery(filters, links.index);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // A doctor's directory is My patients: their own list first, quick filters, the next visit and what is waiting on them.
+  const isDoctor = audience === 'doctor';
 
   const views = options.views.map((key) => VIEWS.find((v) => v.key === key)).filter(Boolean) as { key: DirectoryView; label: string; tone: DsTone }[];
   const multiBranch = (clinic?.accessible_branch_count ?? 0) > 1;
@@ -81,6 +84,7 @@ function Directory({ patients, filters, options, links, can }: DirectoryProps) {
     filters.last_visit_from || filters.last_visit_to,
     filters.specialty,
     filters.has_due,
+    filters.follow_up_due,
   ].filter(Boolean).length;
   const searching = filters.q !== '';
   const branchName = branches.find((branch) => String(branch.id) === filters.branch_id)?.name;
@@ -102,6 +106,7 @@ function Directory({ patients, filters, options, links, can }: DirectoryProps) {
       last_visit_to: '',
       specialty: '',
       has_due: '',
+      follow_up_due: '',
     });
 
   const actions: RowActions = {
@@ -141,7 +146,7 @@ function Directory({ patients, filters, options, links, can }: DirectoryProps) {
         icon={UsersRound}
         title={
           <span className="inline-flex flex-wrap items-center gap-2.5">
-            Patient Directory
+            {isDoctor ? 'My patients' : 'Patient Directory'}
             {multiBranch && (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-purple-200/90 bg-purple-50/90 px-2.5 py-0.5 text-[11px] font-bold text-purple-700">
                 <MapPin className="h-3 w-3" />
@@ -151,7 +156,7 @@ function Directory({ patients, filters, options, links, can }: DirectoryProps) {
             )}
           </span>
         }
-        description="Permanent patient records and clinical history across all branches"
+        description={isDoctor ? 'Your patients, their next visit and what is waiting on you' : 'Permanent patient records and clinical history across all branches'}
         actions={newPatient}
       />
 
@@ -332,6 +337,9 @@ function Directory({ patients, filters, options, links, can }: DirectoryProps) {
           )}
         </div>
 
+        {/* A doctor's one-tap filters: who is new, who returns, who is in treatment, who is due a follow-up. */}
+        {isDoctor && <QuickFilters filters={filters} onChange={directory.change} />}
+
         {/* Active filter badges / quick remove */}
         {(activeFilters > 0 || searching) && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 text-[12px]">
@@ -340,6 +348,7 @@ function Directory({ patients, filters, options, links, can }: DirectoryProps) {
               <FilterBadge label={`Search: “${directory.query}”`} onRemove={() => directory.search('')} />
             )}
             {filters.has_due && <FilterBadge label="Money due only" onRemove={() => directory.change({ has_due: '' })} />}
+            {filters.follow_up_due && <FilterBadge label="Follow-up due" tone="amber" onRemove={() => directory.change({ follow_up_due: '' })} />}
             {filters.practitioner_id && (
               <FilterBadge
                 label={`${mode.doctor}: ${filters.practitioner_id === 'none' ? 'Not assigned' : (doctors.find((d) => String(d.id) === filters.practitioner_id)?.name ?? filters.practitioner_id)}`}
@@ -674,7 +683,7 @@ function Directory({ patients, filters, options, links, can }: DirectoryProps) {
               newPatient={newPatient}
             />
           ) : (
-            <PatientTable patients={patients.data} mode={mode} actions={actions} busy={directory.loading} />
+            <PatientTable patients={patients.data} mode={mode} actions={actions} busy={directory.loading} today={today} />
           )}
         </div>
 
@@ -697,6 +706,42 @@ function Directory({ patients, filters, options, links, can }: DirectoryProps) {
   );
 }
 
+/** One tap each, one at a time: they set the same filters the Filters dialog does. */
+const QUICK_FILTERS: { key: string; label: string; patch: Partial<DirectoryFilters> }[] = [
+  { key: 'all', label: 'All', patch: { patient_type: '', treatment_status: '', active_care: '', follow_up_due: '' } },
+  { key: 'new', label: 'New patients', patch: { patient_type: 'new', treatment_status: '', active_care: '', follow_up_due: '' } },
+  { key: 'repeat', label: 'Repeat patients', patch: { patient_type: 'repeat', treatment_status: '', active_care: '', follow_up_due: '' } },
+  { key: 'active', label: 'Active treatment', patch: { patient_type: '', treatment_status: 'ongoing', active_care: '1', follow_up_due: '' } },
+  { key: 'completed', label: 'Treatment completed', patch: { patient_type: '', treatment_status: 'completed', active_care: '', follow_up_due: '' } },
+  { key: 'follow_up', label: 'Follow-up due', patch: { patient_type: '', treatment_status: '', active_care: '', follow_up_due: '1' } },
+];
+
+function QuickFilters({ filters, onChange }: { filters: DirectoryFilters; onChange: (patch: Partial<DirectoryFilters>) => void }) {
+  return (
+    <div role="group" aria-label="Quick filters" className="mt-3 flex flex-wrap items-center gap-1.5">
+      {QUICK_FILTERS.map((quick) => {
+        const on = (Object.keys(quick.patch) as (keyof DirectoryFilters)[]).every((key) => filters[key] === quick.patch[key]);
+
+        return (
+          <button
+            key={quick.key}
+            type="button"
+            aria-pressed={on}
+            onClick={() => !on && onChange(quick.patch)}
+            className={cn(
+              'inline-flex min-h-9 items-center whitespace-nowrap rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors',
+              FOCUS_RING,
+              on ? 'border-[#0B7A75]/40 bg-cx-teal-bg text-cx-teal-ink shadow-2xs' : 'border-[#D5DDE7] bg-white text-[#07364F] hover:border-[#0B7A75]/40 hover:bg-[#F5F8FC]',
+            )}
+          >
+            {quick.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function listTitle(filters: DirectoryFilters, searching: boolean): string {
   if (searching) {
     return 'Search results';
@@ -706,7 +751,7 @@ function listTitle(filters: DirectoryFilters, searching: boolean): string {
 }
 
 function listSubtitle(view: DirectoryView): string {
-  return view === 'today' ? 'Everyone who attended today, new and repeat' : view === 'mine' ? 'Patients assigned to you' : 'Newest registrations first';
+  return view === 'today' ? 'Everyone who attended today, new and repeat' : view === 'mine' ? 'Assigned to you, or seen by you' : 'Newest registrations first';
 }
 
 function FilterBadge({ label, tone = 'blue', onRemove }: { label: string; tone?: 'blue' | 'amber' | 'teal' | 'purple' | 'rose'; onRemove: () => void }) {
@@ -823,10 +868,10 @@ function Empty({
           <UserRound className="h-5 w-5" strokeWidth={2} />
         </span>
         <h3 className="mt-3 text-[14.5px] font-bold text-[#07364F]">
-          No patients assigned to you yet
+          No patients of your own yet
         </h3>
         <p className="mt-1 max-w-[40ch] text-[12.5px] leading-relaxed text-[#5F6B7E]">
-          Patients assigned to you for consultation or treatment will appear here.
+          Patients assigned to you, and patients you have consulted, appear here.
         </p>
         {canSeeAll && (
           <div className="mt-3.5">

@@ -73,8 +73,8 @@ test('every role that may view patients opens on the Overview, with only built s
 
     expect($props['open_section'])->toBe('overview')
         ->and(collect($props['sections'])->where('built', true)->pluck('key')->all())->toBe($built)
-        // Only actions with a working screen: check-in, Edit, Print, Assign doctor, Messages and Add follow-up (their sections).
-        ->and(collect($props['actions'])->where('available', true)->pluck('key')->diff(['check_in', 'edit', 'print', 'transfer', 'communication', 'follow_up'])->values()->all())->toBe([])
+        // Only actions with a working screen: check-in, Book and Collect (their pages), Edit, Print, Assign doctor, Messages, Add follow-up and Upload (their sections).
+        ->and(collect($props['actions'])->where('available', true)->pluck('key')->diff(['check_in', 'book', 'collect_payment', 'edit', 'print', 'transfer', 'communication', 'follow_up', 'upload_document'])->values()->all())->toBe([])
         ->and($props['links']['index'])->toBe(route('clinic.patients.index'))
         ->and($props['patient']['practitioner'])->toBe('Dr. Asha Mehta');
 })->with([

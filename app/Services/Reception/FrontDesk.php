@@ -32,6 +32,7 @@ use App\Services\Physio\DeskPhysio;
 use App\Support\ClinicClock;
 use App\Support\Specialty\PracticeAreas;
 use App\VisitPriority;
+use App\VisitRegistrationType;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -92,6 +93,11 @@ class FrontDesk
         $counts = $grouped->groupBy('status')->map(fn (Collection $rows) => (int) $rows->sum('total'));
         $count = fn (array $statuses) => (int) collect($statuses)->sum(fn (QueueItemStatus $s) => $counts[$s->value] ?? 0);
         $arrived = $grouped->reject(fn (object $row) => $row->status === QueueItemStatus::Cancelled->value);
+        // Today's arrivals by how their visit was registered: a new patient or one coming back.
+        $registrations = $queueIds === [] ? collect() : ClinicQueueItem::query()->withoutGlobalScopes()
+            ->join('patient_visits', 'patient_visits.id', '=', 'clinic_queue_items.patient_visit_id')
+            ->whereIn('clinic_queue_items.clinic_queue_id', $queueIds)->where('clinic_queue_items.status', '!=', QueueItemStatus::Cancelled->value)
+            ->groupBy('patient_visits.registration_type')->selectRaw('patient_visits.registration_type as kind, count(*) as total')->toBase()->pluck('total', 'kind');
 
         $waiting = $this->items($queueIds, self::LISTS['waiting'])
             ->orderByRaw("case priority when 'emergency' then 0 when 'urgent' then 1 else 2 end")->orderBy('checked_in_at')->orderBy('position')->limit(self::PREVIEW)->get();
@@ -116,6 +122,8 @@ class FrontDesk
                 // Everyone checked in today, however their visit ends.
                 'today' => (int) $arrived->sum('total'),
                 'walk_ins' => (int) $arrived->where('walk_in', 1)->sum('total'),
+                'new' => (int) ($registrations[VisitRegistrationType::New->value] ?? 0),
+                'repeat' => (int) ($registrations[VisitRegistrationType::Repeat->value] ?? 0),
                 'waiting' => $count(self::LISTS['waiting']),
                 'with_doctor' => $count(self::LISTS['with_doctor']),
                 'done' => $count(self::LISTS['done']),
@@ -166,7 +174,8 @@ class FrontDesk
         $today = ClinicClock::now()->toDateString();
         $open = LabOrder::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('branch_id', $branch->id)
             ->whereIn('status', [LabCaseStatus::Draft->value, LabCaseStatus::Requested->value, LabCaseStatus::Accepted->value, LabCaseStatus::InProduction->value,
-                LabCaseStatus::QualityCheck->value, LabCaseStatus::ReadyForDelivery->value, LabCaseStatus::Delivered->value]);
+                LabCaseStatus::QualityCheck->value, LabCaseStatus::ReadyForDelivery->value, LabCaseStatus::Delivered->value,
+                LabCaseStatus::Trial->value, LabCaseStatus::TrialAccepted->value]);
         $orders = $open->with(['patient' => fn ($query) => $query->withoutGlobalScopes()->select(['id', 'first_name', 'middle_name', 'last_name', 'name', 'uhid'])])
             ->orderBy('delivery_due_date')->orderBy('id')->limit(100)->get();
         if ($orders->isEmpty()) {
@@ -177,7 +186,7 @@ class FrontDesk
             $status = $order->status instanceof LabCaseStatus ? $order->status : LabCaseStatus::from((string) $order->status);
             $state = match ($status) {
                 LabCaseStatus::Draft => 'to_send',
-                LabCaseStatus::Delivered => 'arrived',
+                LabCaseStatus::Delivered, LabCaseStatus::Trial, LabCaseStatus::TrialAccepted => 'arrived',
                 default => 'with_lab',
             };
             $due = $order->delivery_due_date?->toDateString();

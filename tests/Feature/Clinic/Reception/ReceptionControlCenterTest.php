@@ -153,7 +153,7 @@ test('the day\'s figures: walk-ins against bookings, bookings to come, late ones
 
     $desk = ($this->page)()['props']['desk'];
 
-    expect($desk['counts'])->toMatchArray(['today' => 3, 'walk_ins' => 2, 'waiting' => 3, 'appointments' => 3, 'booked_not_arrived' => 2])
+    expect($desk['counts'])->toMatchArray(['today' => 3, 'walk_ins' => 2, 'new' => 3, 'repeat' => 0, 'waiting' => 3, 'appointments' => 3, 'booked_not_arrived' => 2])
         ->and(collect($desk['waiting'])->pluck('source', 'patient.name')->all())->toMatchArray(['Meera Booked' => 'appointment', 'Walk Desk' => 'walk_in'])
         ->and(array_column($desk['upcoming'], 'id'))->toBe([$soon->id])
         ->and(array_column($desk['attention']['late_bookings']['rows'], 'id'))->toBe([$late->id]);

@@ -91,7 +91,15 @@ export default function AppointmentsIndex(props: CalendarProps) {
     if (wanted) {
       setSelected(appointments.find((appointment) => appointment.id === wanted) ?? null);
     } else if (query.get('book') === '1' && can.create) {
-      setBooking({});
+      // Sent from Patient 360: the patient to book is handed over in this tab, never in the address.
+      let patient = null;
+      try {
+        patient = JSON.parse(window.sessionStorage.getItem('oralcares:book-patient') ?? 'null');
+        window.sessionStorage.removeItem('oralcares:book-patient');
+      } catch {
+        patient = null;
+      }
+      setBooking(patient ? { patient } : {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -156,10 +164,10 @@ export default function AppointmentsIndex(props: CalendarProps) {
   const dayStart = toMinutes(settings.day_start);
 
   return (
-    <ClinicPortalShell title="Appointments">
+    <ClinicPortalShell title={can.brief ? 'My schedule' : 'Appointments'}>
       <PageHeader
         icon={CalendarDays}
-        title="Appointments"
+        title={can.brief ? 'My schedule' : 'Appointments'}
         description={rangeLabel(view, range.start, range.end, date)}
         actions={
           <>

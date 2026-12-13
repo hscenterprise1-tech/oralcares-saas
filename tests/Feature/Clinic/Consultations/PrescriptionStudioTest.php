@@ -1,9 +1,11 @@
 <?php
 
 use App\ClinicRole;
+use App\Models\Branch;
 use App\Models\Clinic;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicMedicine;
+use App\Models\ClinicMembership;
 use App\Models\Prescription;
 use App\Models\SecurityAuditLog;
 use App\Services\Clinical\EncounterWorkspace;
@@ -191,10 +193,37 @@ test('a finalised prescription prints and downloads; a draft does not', function
         ->and(SecurityAuditLog::where('event', 'prescription.downloaded')->exists())->toBeTrue();
 });
 
-test('reception cannot open prescriptions and another clinic cannot find them', function () {
+test('the front desk prints a signed prescription, not a draft or a cancelled one, and reads and changes nothing', function () {
+    $rx = draftPrescription($this);
+    ($this->asDoctor)()->post("/clinic/prescriptions/{$rx->id}/items", $this->line);
+    [$receptionUser, $receptionSession] = $this->f->memberWithRole(ClinicRole::Receptionist);
+    $desk = fn () => $this->actingAs($receptionUser)->withSession($receptionSession);
+
+    $desk()->get("/clinic/prescriptions/{$rx->id}/print")->assertForbidden();
+
+    app(ClinicalPrescriptionService::class)->finalize($rx, $this->me);
+    $desk()->get("/clinic/prescriptions/{$rx->id}/print")->assertOk()->assertSee('Amoxicillin');
+    $desk()->get("/clinic/consultations/{$this->encounter->id}")->assertForbidden();
+    $desk()->post("/clinic/prescriptions/{$rx->id}/cancel", ['reason' => 'At the desk'])->assertForbidden();
+
+    ($this->asDoctor)()->post("/clinic/prescriptions/{$rx->id}/cancel", ['reason' => 'Wrong strength'])->assertSessionHasNoErrors();
+    $desk()->get("/clinic/prescriptions/{$rx->id}/print")->assertForbidden();
+});
+
+test('the front desk does not print the prescription of a branch it has no access to', function () {
     $rx = app(ClinicalPrescriptionService::class)->issuePrescription($this->encounter, [], [$this->line], $this->me);
     [$receptionUser, $receptionSession] = $this->f->memberWithRole(ClinicRole::Receptionist);
+    $elsewhere = Branch::factory()->create(['clinic_id' => $this->f->clinic->id]);
+    ClinicalEncounter::withoutGlobalScopes()->whereKey($this->encounter->id)->update(['branch_id' => $elsewhere->id]);
+    ClinicMembership::where('user_id', $receptionUser->id)->update(['has_all_branches_access' => false]);
+
     $this->actingAs($receptionUser)->withSession($receptionSession)->get("/clinic/prescriptions/{$rx->id}/print")->assertForbidden();
+});
+
+test('billing cannot print a prescription and another clinic cannot find it', function () {
+    $rx = app(ClinicalPrescriptionService::class)->issuePrescription($this->encounter, [], [$this->line], $this->me);
+    [$billingUser, $billingSession] = $this->f->memberWithRole(ClinicRole::BillingStaff);
+    $this->actingAs($billingUser)->withSession($billingSession)->get("/clinic/prescriptions/{$rx->id}/print")->assertForbidden();
 
     $other = ReceptionFixture::make('other-clinic');
     [$otherUser, $otherSession] = $other->memberWithRole(ClinicRole::Doctor);

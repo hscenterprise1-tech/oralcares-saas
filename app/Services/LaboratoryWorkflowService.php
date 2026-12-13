@@ -21,8 +21,9 @@ class LaboratoryWorkflowService
 {
     /**
      * The clinic's lab workflow: ordered → sent → in progress → received →
-     * fitted → completed, or cancelled (with a reason) before completion; a
-     * received case can go back for a remake. Each step keeps when it
+     * (tried in → trial accepted, where the work needs a try-in) → fitted →
+     * completed, or cancelled (with a reason) before completion; a received,
+     * tried or fitted case can go back for a remake. Each step keeps when it
      * happened, the timeline and the audit trail.
      *
      * @var array<string, array{from: list<string>, to: LabCaseStatus, stamp: ?string}>
@@ -31,10 +32,12 @@ class LaboratoryWorkflowService
         'send' => ['from' => ['draft'], 'to' => LabCaseStatus::Requested, 'stamp' => 'sent_at'],
         'start' => ['from' => ['requested', 'accepted'], 'to' => LabCaseStatus::InProduction, 'stamp' => null],
         'receive' => ['from' => ['requested', 'accepted', 'in_production', 'quality_check', 'ready_for_delivery'], 'to' => LabCaseStatus::Delivered, 'stamp' => 'received_at'],
-        'remake' => ['from' => ['delivered', 'fitted'], 'to' => LabCaseStatus::InProduction, 'stamp' => null],
-        'fit' => ['from' => ['delivered'], 'to' => LabCaseStatus::Fitted, 'stamp' => 'fitted_at'],
+        'trial' => ['from' => ['delivered'], 'to' => LabCaseStatus::Trial, 'stamp' => null],
+        'accept' => ['from' => ['trial'], 'to' => LabCaseStatus::TrialAccepted, 'stamp' => null],
+        'remake' => ['from' => ['delivered', 'trial', 'trial_accepted', 'fitted'], 'to' => LabCaseStatus::InProduction, 'stamp' => null],
+        'fit' => ['from' => ['delivered', 'trial_accepted'], 'to' => LabCaseStatus::Fitted, 'stamp' => 'fitted_at'],
         'complete' => ['from' => ['fitted'], 'to' => LabCaseStatus::Completed, 'stamp' => 'completed_at'],
-        'cancel' => ['from' => ['draft', 'requested', 'accepted', 'in_production', 'quality_check', 'ready_for_delivery', 'delivered'], 'to' => LabCaseStatus::Cancelled, 'stamp' => 'cancelled_at'],
+        'cancel' => ['from' => ['draft', 'requested', 'accepted', 'in_production', 'quality_check', 'ready_for_delivery', 'delivered', 'trial', 'trial_accepted'], 'to' => LabCaseStatus::Cancelled, 'stamp' => 'cancelled_at'],
     ];
 
     /** Steps the front desk takes (sending out, receiving back); the rest are clinical. */

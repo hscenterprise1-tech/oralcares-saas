@@ -26,8 +26,20 @@ class TreatmentRecord extends Model
         'status',
         'price',
         'sittings_total',
+        'priority',
+        'expected_duration',
+        'remarks',
+        'diagnosis_id',
+        'started_at',
+        'started_by',
         'sort_order',
         'completed_at',
+        'completed_by',
+        'outcome',
+        'final_notes',
+        'post_instructions',
+        'follow_up_on',
+        'signed_off_at',
         'patient_procedure_id',
     ];
 
@@ -37,7 +49,16 @@ class TreatmentRecord extends Model
             'status' => TreatmentStatus::class,
             'surfaces' => 'array',
             'completed_at' => 'datetime',
+            'started_at' => 'datetime',
+            'signed_off_at' => 'datetime',
+            'follow_up_on' => 'date',
         ];
+    }
+
+    /** The doctor who signed the treatment off. */
+    public function completedBy(): BelongsTo
+    {
+        return $this->belongsTo(ClinicEmployee::class, 'completed_by');
     }
 
     /** The procedure recorded in the consultation where this item was done. */
@@ -64,6 +85,12 @@ class TreatmentRecord extends Model
     public function procedure(): BelongsTo
     {
         return $this->belongsTo(ClinicalProcedure::class, 'clinical_procedure_id');
+    }
+
+    /** The finding this treatment answers. */
+    public function diagnosis(): BelongsTo
+    {
+        return $this->belongsTo(ClinicalDiagnosis::class, 'diagnosis_id');
     }
 
     public function sittings(): HasMany

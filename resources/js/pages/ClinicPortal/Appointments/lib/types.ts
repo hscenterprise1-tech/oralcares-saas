@@ -52,6 +52,14 @@ export interface AppointmentItem {
   upcoming: boolean;
 }
 
+/** One booking as its doctor reads it (`DoctorAppointmentBrief`). */
+export interface AppointmentBrief {
+  type: string | null;
+  reason: string | null;
+  previous_visit: { date: string; doctor: string | null; complaint: string | null; diagnoses: string[]; url: string | null } | null;
+  consultation: { state: 'start' | 'continue' | 'done' | 'wait'; label: string; hint: string | null; url: string | null };
+}
+
 export interface Provider {
   id: number;
   name: string;
@@ -191,6 +199,8 @@ export interface CalendarProps {
     settings: boolean;
     view_patient: boolean;
     register_patient: boolean;
+    /** A practitioner who may read clinical records: each booking opens with its brief (type, reason, last visit, start). */
+    brief: boolean;
   };
   links: {
     index: string;
@@ -199,6 +209,8 @@ export interface CalendarProps {
     patientSearch: string;
     patient: string;
     registerPatient: string;
+    /** Contains `__ID__`: one booking's brief, for a practitioner. */
+    brief: string;
     settings: string;
     booking: string;
     waitlist: string;

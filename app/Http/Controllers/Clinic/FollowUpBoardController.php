@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Clinic;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notification;
 use App\Models\PatientFollowUp;
 use App\Models\PatientFollowUpCall;
 use App\Services\ClinicContext;
@@ -13,6 +14,7 @@ use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -64,19 +66,23 @@ class FollowUpBoardController extends Controller
             'can_filter_mine' => $me !== null,
             'call_outcomes' => PatientFollowUpCall::OUTCOMES,
             'counts' => collect(['overdue', 'today'])->mapWithKeys(fn (string $key) => [$key => $scope($base(), $key)->limit(1000)->count()]),
-            'followUps' => Inertia::scroll(fn () => $scope($base(), $tab)
-                ->with([
-                    'patient' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'first_name', 'last_name', 'uhid', 'phone'),
-                    'practitioner' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'name'),
-                    'patientTreatment' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'title', 'specialty_key'),
-                    // The last few calls are enough to say how the latest went and how many went unanswered.
-                    'calls' => fn ($query) => $query->limit(5),
-                    'calls.caller:id,name',
-                ])
-                ->orderBy('due_on', $tab === 'done' ? 'desc' : 'asc')->orderByDesc('priority')->orderBy('id')
-                ->cursorPaginate(self::PAGE)
-                ->through(fn (PatientFollowUp $followUp) => [
+            'followUps' => Inertia::scroll(function () use ($scope, $base, $tab, $today, $clinic) {
+                $page = $scope($base(), $tab)
+                    ->with([
+                        'patient' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'first_name', 'last_name', 'uhid', 'phone'),
+                        'practitioner' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'name'),
+                        'patientTreatment' => fn ($query) => $query->withoutGlobalScopes()->select('id', 'title', 'specialty_key'),
+                        // The last few calls are enough to say how the latest went and how many went unanswered.
+                        'calls' => fn ($query) => $query->limit(5),
+                        'calls.caller:id,name',
+                    ])
+                    ->orderBy('due_on', $tab === 'done' ? 'desc' : 'asc')->orderByDesc('priority')->orderBy('id')
+                    ->cursorPaginate(self::PAGE);
+                $reminders = $this->reminders($clinic->id, $page->getCollection());
+
+                return $page->through(fn (PatientFollowUp $followUp) => [
                     'id' => $followUp->id,
+                    'reminder' => $followUp->isOpen() ? ($reminders[$followUp->id] ?? ['state' => 'none', 'on' => null]) : null,
                     'due_on' => $followUp->due_on?->toDateString(),
                     'days_overdue' => $followUp->status === PatientFollowUp::DUE && $followUp->due_on && $followUp->due_on->toDateString() < $today
                         ? (int) $followUp->due_on->diffInDays(ClinicClock::now()->startOfDay()) : 0,
@@ -98,8 +104,35 @@ class FollowUpBoardController extends Controller
                         'annotate' => route('clinic.follow-ups.annotate', $followUp->id, false),
                         'book' => route('clinic.appointments.index', ['patient' => $followUp->patient_id], false),
                     ],
-                ])),
+                ]);
+            }),
         ]);
+    }
+
+    /**
+     * Where the patient's reminder for each follow-up's present due date
+     * stands, read from the message queued for it.
+     *
+     * @param  Collection<int, PatientFollowUp>  $followUps
+     * @return array<int, array{state: string, on: ?string}>
+     */
+    private function reminders(int $clinicId, Collection $followUps): array
+    {
+        $byKey = $followUps->filter(fn (PatientFollowUp $followUp) => $followUp->isOpen() && $followUp->due_on !== null)
+            ->mapWithKeys(fn (PatientFollowUp $followUp) => ["follow_up:{$followUp->id}:".$followUp->due_on->format('Ymd') => $followUp->id]);
+        if ($byKey->isEmpty()) {
+            return [];
+        }
+        $date = fn ($instant) => $instant?->copy()->timezone(ClinicClock::timezone())->toDateString();
+
+        return Notification::query()->where('clinic_id', $clinicId)->whereIn('event_key', $byKey->keys()->all())
+            ->get(['id', 'event_key', 'status', 'scheduled_at', 'sent_at', 'created_at'])
+            ->mapWithKeys(fn (Notification $message) => [$byKey[$message->event_key] => match ((string) $message->status) {
+                'sent', 'delivered' => ['state' => 'sent', 'on' => $date($message->sent_at)],
+                'failed' => ['state' => 'failed', 'on' => null],
+                'cancelled' => ['state' => 'none', 'on' => null],
+                default => ['state' => 'scheduled', 'on' => $date($message->scheduled_at ?? $message->created_at)],
+            }])->all();
     }
 
     public function annotate(Request $request, int $followUp): RedirectResponse

@@ -30,6 +30,11 @@ class ProposeTreatmentPlanRequest extends FormRequest
             'items.*.surfaces' => ['array'],
             'items.*.surfaces.*' => [Rule::in(array_keys(config('clinic_dental.surfaces')))],
             'items.*.notes' => ['nullable', 'string', 'max:255'],
+            'items.*.priority' => ['nullable', Rule::in(array_keys(config('clinic_dental.priorities')))],
+            'items.*.expected_duration' => ['nullable', 'string', 'max:60'],
+            'items.*.remarks' => ['nullable', 'string', 'max:500'],
+            'items.*.diagnosis_id' => ['nullable', 'integer'],
+            'items.*.sittings' => ['nullable', 'integer', 'between:1,12'],
         ];
     }
 

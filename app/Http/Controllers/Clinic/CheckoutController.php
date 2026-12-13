@@ -28,6 +28,8 @@ use App\Services\Staff\OwnerStaffRecord;
 use App\Support\BillingTabs;
 use App\Support\ClinicAccess\BranchReach;
 use App\Support\ClinicAccess\ClinicAccess;
+use App\Support\ClinicClock;
+use App\Support\ClinicWorkspaces;
 use Carbon\CarbonImmutable;
 use Closure;
 use DomainException;
@@ -35,6 +37,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -104,6 +107,8 @@ class CheckoutController extends Controller
                 'url' => $bill->encounter_id ? route('clinic.billing.checkout', $bill->encounter_id) : route('clinic.patients.show', $bill->patient_id),
             ])->values(),
             'view' => $view,
+            // The billing desk's own day (billing staff and accountants, whose home this is).
+            'today' => $this->deskToday($clinic->id, $register, $reach, $access, $filters['branch']),
             // Bills issued in range, newest first, with the patient and branch.
             'bills' => $view === 'bills' ? (clone $bills)
                 ->leftJoin('patients', 'patients.id', '=', 'patient_billings.patient_id')
@@ -163,6 +168,27 @@ class CheckoutController extends Controller
             // `?close_day=` opens the day closing on that date: the reminder to the owner links here.
             'close_day' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('close_day')) ? $request->query('close_day') : null,
         ]);
+    }
+
+    /**
+     * Today's money for the branches the desk may see: null for anyone whose
+     * home is not Billing.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function deskToday(int $clinicId, BillingRegister $register, BranchReach $reach, ClinicAccess $access, ?int $branch): ?array
+    {
+        if (ClinicWorkspaces::commandCenter($access) || $access->primaryWorkspace() !== 'billing') {
+            return null;
+        }
+        $date = ClinicClock::today()->toDateString();
+        $summary = $register->summary($clinicId, $reach, null, ['branch' => $branch, 'from' => $date, 'to' => $date]);
+
+        return [
+            'date' => $date,
+            ...Arr::only($summary['figures'], ['bills', 'billed', 'collected', 'refunded', 'net_collected']),
+            'by_method' => $summary['by_method'],
+        ];
     }
 
     /** The day closing, for whoever its own route would let in. */

@@ -116,7 +116,7 @@ export function Card({
     <div className="flex min-w-0 flex-[1_1_170px] items-start gap-3">
       <IconTile icon={icon} tone={tone} />
       <div className="min-w-0">
-        <h2 className="truncate pt-0.5 text-[15px] font-semibold leading-5 text-cx-nav-ink">{title}</h2>
+        <h2 className="pt-0.5 text-[15px] font-semibold leading-5 text-cx-nav-ink [overflow-wrap:anywhere]">{title}</h2>
         {caption && <p className="mt-0.5 text-[12px] leading-4 text-cx-text-3">{caption}</p>}
       </div>
     </div>
@@ -220,7 +220,7 @@ export function Figure({ icon, tone, label, value, detail }: { icon: LucideIcon;
       <div className="min-w-0">
         <p className="text-[12px] font-medium text-cx-text-2">{label}</p>
         <p className="text-[19px] font-semibold leading-6 tracking-tight text-cx-nav-ink tabular-nums">{value}</p>
-        {detail && <p className="truncate text-[11.5px] text-cx-text-3">{detail}</p>}
+        {detail && <p className="text-[11.5px] leading-4 text-cx-text-3 [overflow-wrap:anywhere]">{detail}</p>}
       </div>
     </div>
   );
@@ -427,8 +427,10 @@ export function day(iso: string | null | undefined): string | null {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+const ACRONYMS: Record<string, string> = { sms: 'SMS', whatsapp: 'WhatsApp', upi: 'UPI' };
+
 export function humanize(value: string | null | undefined): string {
-  return (value ?? '').replace(/_/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase());
+  return ACRONYMS[value ?? ''] ?? (value ?? '').replace(/_/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase());
 }
 
 export type Paged<T> = { data: T[]; meta: { page: number; last_page: number; total: number } };

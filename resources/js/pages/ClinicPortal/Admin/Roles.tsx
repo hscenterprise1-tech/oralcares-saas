@@ -140,14 +140,14 @@ function RolesPage({ roles, areas, custom_roles, templates, links }: Props) {
         </div>
       </div>
 
-      <div className={cn(SURFACE, 'overflow-x-auto')}>
+      <div className={cn(SURFACE, 'max-h-[calc(100vh-9rem)] overflow-auto')}>
         <table className="w-full min-w-[820px] text-left text-[13px]">
           <caption className="sr-only">What each role may do</caption>
           <thead>
             <tr className="border-b border-cx-line/70 align-bottom">
-              <th scope="col" className="sticky left-0 z-10 bg-white px-5 py-3 text-[11.5px] font-semibold uppercase tracking-[0.05em] text-cx-text-3">Permission</th>
+              <th scope="col" className="sticky left-0 top-0 z-30 bg-white px-5 py-3 text-[11.5px] font-semibold uppercase tracking-[0.05em] text-cx-text-3">Permission</th>
               {roles.map((role) => (
-                <th key={role.name} scope="col" className="px-3 py-3 text-center">
+                <th key={role.name} scope="col" className="sticky top-0 z-20 bg-white px-3 py-3 text-center">
                   <p className="text-[13px] font-semibold normal-case tracking-normal text-cx-nav-ink">{role.name}</p>
                   <p className="text-[11px] font-normal normal-case tracking-normal text-cx-text-3">{role.seat === 'doctor' ? 'Doctor seat' : 'Staff seat'}</p>
                   {role.changes > 0 && (
@@ -158,7 +158,7 @@ function RolesPage({ roles, areas, custom_roles, templates, links }: Props) {
                 </th>
               ))}
               {custom_roles.map((role) => (
-                <th key={`custom-${role.id}`} scope="col" className="px-3 py-3 text-center">
+                <th key={`custom-${role.id}`} scope="col" className="sticky top-0 z-20 bg-white px-3 py-3 text-center">
                   <p className="text-[13px] font-semibold normal-case tracking-normal text-cx-nav-ink">{role.name}</p>
                   <p className="text-[11px] font-normal normal-case tracking-normal text-cx-text-3">Your role · {role.holders} {role.holders === 1 ? 'person' : 'people'}</p>
                   <button type="button" onClick={() => setDeleting(role)} className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-semibold normal-case tracking-normal text-[#B42318] hover:underline">

@@ -22,6 +22,7 @@ const QUERY_KEYS = [
   'last_visit_from',
   'last_visit_to',
   'has_due',
+  'follow_up_due',
 ] as const;
 
 export const NO_FILTERS = {
@@ -41,6 +42,7 @@ export const NO_FILTERS = {
   last_visit_from: '',
   last_visit_to: '',
   has_due: '',
+  follow_up_due: '',
 } as const;
 
 /**

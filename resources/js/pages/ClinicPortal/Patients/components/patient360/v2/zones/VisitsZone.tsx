@@ -9,7 +9,7 @@ import type { HistoryRow, Patient360Props, VisitsPage } from '../../types';
 import { useEndpoint } from '../store';
 import { BTN_SM, Card, Chips, Empty, Facts, Figure, Pager, Pending, Pill, Row, Split, day, humanize, type Paged, type Tone } from '../ui';
 
-export type AppointmentRow = { id: number; date_label: string; time_label: string; duration: number | null; practitioner: string | null; branch: string | null; type: string | null; status: string | null; status_label: string | null; notes: string | null };
+export type AppointmentRow = { id: number; date_label: string; time_label: string; duration: number | null; practitioner: string | null; branch: string | null; type: string | null; status: string | null; status_label: string | null; notes: string | null; actions?: { reschedule_url: string | null; cancel_url: string | null; view_url: string } };
 export type FollowUpRow = {
   id: number;
   due_on: string;
@@ -146,6 +146,29 @@ export function Appointments({ endpoint, compact = false, action }: { endpoint: 
   const [scope, setScope] = useState<'upcoming' | 'history'>('upcoming');
   const state = useEndpoint<Paged<AppointmentRow>>(endpoint, scope === 'history' ? { scope } : undefined);
   const rows = (state.data?.data ?? []).slice(0, compact ? 3 : undefined);
+  const [cancelling, setCancelling] = useState<AppointmentRow | null>(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const cancel = () => {
+    if (!cancelling?.actions?.cancel_url) {
+      return;
+    }
+    router.post(cancelling.actions.cancel_url, { reason: reason.trim() || null }, {
+      preserveScroll: true,
+      preserveState: true,
+      onStart: () => setBusy(true),
+      onSuccess: () => {
+        setCancelling(null);
+        setReason('');
+        setProblem(null);
+        void state.reload();
+      },
+      onError: (errors) => setProblem(Object.values(errors as Record<string, string>)[0] ?? 'Not cancelled.'),
+      onFinish: () => setBusy(false),
+    });
+  };
 
   return (
     <Card title="Appointments" caption={compact ? 'Upcoming' : undefined} icon={CalendarClock} tone="blue" action={action}>
@@ -164,14 +187,42 @@ export function Appointments({ endpoint, compact = false, action }: { endpoint: 
             <li key={row.id}>
               <Row
                 title={`${row.date_label}, ${row.time_label}`}
-                meta={[row.practitioner, row.type, row.branch].filter(Boolean).join(' · ')}
+                meta={[row.practitioner, row.type ? humanize(row.type) : null, row.branch].filter(Boolean).join(' · ')}
                 aside={row.status_label ? <Pill tone={row.status === 'cancelled' ? 'slate' : row.status === 'no_show' ? 'rose' : 'blue'}>{row.status_label}</Pill> : undefined}
               >
                 {!compact && row.notes && <p className="text-[12px] text-cx-text-3 [overflow-wrap:anywhere]">{row.notes}</p>}
+                {!compact && (row.actions?.reschedule_url || row.actions?.cancel_url) && (
+                  <span className="mt-1.5 flex flex-wrap gap-1.5">
+                    {row.actions.reschedule_url && <Link href={`${row.actions.view_url}&appointment=${row.id}`} className={BTN_SM}>Reschedule</Link>}
+                    {row.actions.cancel_url && (
+                      <button type="button" className={BTN_SM} onClick={() => { setProblem(null); setCancelling(row); }}>Cancel booking</button>
+                    )}
+                  </span>
+                )}
               </Row>
             </li>
           ))}
         </ul>
+      )}
+      {cancelling && (
+        <Modal
+          open
+          onOpenChange={(open) => !open && setCancelling(null)}
+          title="Cancel this appointment?"
+          description={`${cancelling.date_label}, ${cancelling.time_label}${cancelling.practitioner ? ` · ${cancelling.practitioner}` : ''}`}
+          size="sm"
+          footer={
+            <>
+              <Button tone="ghost" onClick={() => setCancelling(null)}>Keep it</Button>
+              <Button tone="primary" disabled={busy} onClick={cancel}>Cancel appointment</Button>
+            </>
+          }
+        >
+          <Field label="Why (optional)" htmlFor="appt-cancel-reason">
+            <Input id="appt-cancel-reason" value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} />
+          </Field>
+          {problem && <p role="alert" className="mt-2 text-[12.5px] font-semibold text-cx-rose-ink">{problem}</p>}
+        </Modal>
       )}
     </Card>
   );
@@ -295,7 +346,7 @@ function FollowUpDialog({ title, initial, practitioners, onClose, onSave }: { ti
  * saw the patient and why (each opens its details), then appointments and
  * follow-ups. Patient-wide.
  */
-export function VisitsZone({ props, sections }: { props: Patient360Props; sections: string[] }) {
+export function VisitsZone({ props, sections, booking }: { props: Patient360Props; sections: string[]; booking?: ReactNode }) {
   const { endpoints, state, overview } = props;
   const visits = useEndpoint<VisitsPage>(sections.includes('visits') ? endpoints.visits : null);
   const upcoming = overview?.summary.appointments?.upcoming;
@@ -311,7 +362,7 @@ export function VisitsZone({ props, sections }: { props: Patient360Props; sectio
       <Split
         main={sections.includes('visits') && endpoints.visits ? <Visits endpoint={endpoints.visits} /> : null}
         side={[
-          sections.includes('appointments') && endpoints.appointments && <Appointments key="appointments" endpoint={endpoints.appointments} />,
+          sections.includes('appointments') && endpoints.appointments && <Appointments key="appointments" endpoint={endpoints.appointments} action={booking} />,
           sections.includes('follow-ups') && endpoints['follow-ups'] && <FollowUps key="follow-ups" endpoint={endpoints['follow-ups'] as string} practitioners={props.practitioners} />,
         ]}
       />

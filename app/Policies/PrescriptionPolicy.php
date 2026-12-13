@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\ClinicPermission;
+use App\Models\Branch;
 use App\Models\ClinicalEncounter;
 use App\Models\Prescription;
 use App\Models\User;
@@ -12,7 +13,8 @@ use App\Services\ClinicContext;
  * Prescriptions follow their consultation: whoever may read the consultation
  * may read and print its prescriptions; only its treating doctor, holding
  * `prescription.manage`, writes them while it is open; only the prescriber
- * cancels a finalised one.
+ * cancels a finalised one. The front desk may also print a signed one to hand
+ * to the patient, without reading the consultation.
  */
 class PrescriptionPolicy
 {
@@ -57,7 +59,26 @@ class PrescriptionPolicy
 
     public function print(User $user, Prescription $prescription): bool
     {
-        return ! $prescription->isDraft() && $this->view($user, $prescription);
+        if ($prescription->isDraft()) {
+            return false;
+        }
+
+        return $this->view($user, $prescription) || $this->deskMayPrint($user, $prescription);
+    }
+
+    /**
+     * The front desk (`front_office.operate`) at the branch of the visit: a
+     * signed, uncancelled prescription of this clinic only.
+     */
+    private function deskMayPrint(User $user, Prescription $prescription): bool
+    {
+        if (! $prescription->isFinalized() || ! $this->clinicContext->hasClinic() || $prescription->clinic_id !== $this->clinicContext->clinic()->id) {
+            return false;
+        }
+
+        $branch = Branch::query()->withoutGlobalScopes()->find($this->encounterOf($prescription)?->branch_id);
+
+        return $branch !== null && $user->hasClinicPermissionAt(ClinicPermission::FrontOffice, $branch);
     }
 
     private function encounterOf(Prescription $prescription): ?ClinicalEncounter

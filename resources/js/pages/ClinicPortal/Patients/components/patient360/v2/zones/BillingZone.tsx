@@ -182,7 +182,7 @@ export function BillingZone({ props }: { props: Patient360Props }) {
     <div className="space-y-5">
       {data.summary && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Figure icon={Receipt} tone="blue" label="Billed" value={money(data.summary.billed)} detail={`${data.meta.total} bills`} />
+          <Figure icon={Receipt} tone="blue" label="Billed" value={money(data.summary.billed)} detail={`${data.meta.total} ${data.meta.total === 1 ? 'bill' : 'bills'}`} />
           <Figure icon={CircleDollarSign} tone="mint" label="Paid" value={money(data.summary.paid)} />
           <Figure icon={Undo2} tone="slate" label="Refunded" value={money(data.summary.refunded)} />
           <Figure icon={Wallet} tone={data.summary.outstanding > 0 ? 'amber' : 'mint'} label="Outstanding" value={money(data.summary.outstanding)} detail={data.summary.outstanding > 0 ? 'Owed by the patient' : 'All settled'} />

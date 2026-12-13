@@ -28,6 +28,7 @@ class PrescriptionItem extends Model
         'dosage',
         'frequency',
         'duration',
+        'quantity',
         'route',
         'timing',
         'instructions',

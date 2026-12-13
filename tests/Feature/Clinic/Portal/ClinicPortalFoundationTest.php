@@ -97,7 +97,7 @@ it('gives the owner every destination that exists, and none that does not', func
                 ->where('clinic.roles', ['Owner']);
 
             // Main, then Additional; New Case / Repeat Case are Dashboard quick actions; administration lives in the account menu.
-            expect(portalNavKeys($page))->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'reports', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'approvals', 'staff', 'roles', 'attendance', 'leave', 'tasks', 'payroll', 'documents', 'branches','services', 'settings', 'activity', 'subscription']);
+            expect(portalNavKeys($page))->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'expenses', 'reports', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'investigations', 'messages', 'notifications', 'support', 'approvals', 'staff', 'roles', 'attendance', 'leave', 'tasks', 'payroll', 'documents', 'branches', 'services', 'settings', 'activity', 'subscription']);
         });
 });
 

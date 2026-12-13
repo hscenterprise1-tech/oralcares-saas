@@ -308,6 +308,9 @@ class Patient360Sections
         return $this->page($query->paginate(self::PER_PAGE, ['*'], 'page', $page), function (Appointment $appointment) use ($manage, $checkIn, $today, $working) {
             $upcoming = $appointment->scheduled_at->gte($today) && in_array($appointment->status, [AppointmentStatus::Scheduled, AppointmentStatus::Confirmed], true);
 
+            // The calendar moves and cancels bookings of the branch being worked only.
+            $movable = $manage && $upcoming && $working?->id === $appointment->branch_id;
+
             return [
                 'id' => $appointment->id,
                 'date_label' => $appointment->scheduled_at->format('D, d M Y'),
@@ -322,8 +325,8 @@ class Patient360Sections
                 'status_label' => $appointment->status?->label(),
                 'notes' => $appointment->notes,
                 'actions' => [
-                    'reschedule_url' => $manage && $upcoming ? route('clinic.appointments.reschedule', $appointment) : null,
-                    'cancel_url' => $manage && $upcoming ? route('clinic.appointments.cancel', $appointment) : null,
+                    'reschedule_url' => $movable ? route('clinic.appointments.reschedule', $appointment) : null,
+                    'cancel_url' => $movable ? route('clinic.appointments.cancel', $appointment) : null,
                     'check_in_url' => $checkIn && $upcoming && $appointment->scheduled_at->isSameDay($today) && $working?->id === $appointment->branch_id
                         ? route('clinic.reception.check-in') : null,
                     'view_url' => route('clinic.appointments.index', ['date' => $appointment->scheduled_at->format('Y-m-d')]),
@@ -398,6 +401,14 @@ class Patient360Sections
             'notes' => $rx->notes,
             'cancellation_reason' => $rx->cancellation_reason,
             'consultation' => $rx->encounter?->encounter_number,
+            'repeated_from' => $rx->details['repeated_from']['number'] ?? null,
+            // What was known about allergies when it was signed: reviewed against a documented list, or stated as not recorded.
+            'allergy' => match ($rx->allergy_review['status'] ?? null) {
+                'documented' => 'Allergies checked: '.implode(', ', array_column($rx->allergy_review['allergies'] ?? [], 'label')),
+                'none_known' => 'No known allergies',
+                'not_recorded' => 'Allergies were not recorded',
+                default => null,
+            },
             'items' => $rx->items->map(fn (PrescriptionItem $line) => [
                 'name' => $line->drug_name,
                 'strength' => $line->strength,
@@ -405,6 +416,7 @@ class Patient360Sections
                 'dosage' => $line->dosage,
                 'frequency' => config("clinic_prescriptions.frequencies.{$line->frequency}") ?? $line->frequency,
                 'duration' => $line->duration,
+                'quantity' => $line->quantity,
                 'timing' => $line->timing ? (config("clinic_prescriptions.timings.{$line->timing}") ?? $line->timing) : null,
                 'instructions' => $line->instructions,
             ])->values(),
@@ -759,7 +771,7 @@ class Patient360Sections
 
                 return [
                     'id' => $message->id,
-                    'kind' => $message->template?->name ?? Str::headline((string) ($message->template?->code ?? 'Message')),
+                    'kind' => str_replace(['Followup', 'Checkin'], ['Follow-up', 'Check-in'], (string) ($message->template?->name ?? Str::headline((string) ($message->template?->code ?? 'Message')))),
                     'channel' => $message->channel,
                     'status' => $status,
                     'scheduled_for' => $message->scheduled_at?->format('d M Y, h:i A'),
@@ -1003,7 +1015,7 @@ class Patient360Sections
             'created_at' => $plan->created_at?->toIso8601String(),
             'done' => $live->filter(fn (TreatmentRecord $r) => $r->status?->value === 'completed')->count(),
             'total' => $live->count(),
-            'accept_url' => $open && $plan->status === TreatmentPlan::PROPOSED ? route('clinic.consultations.dental.plans.accept', [$open, $plan]) : null,
+            'accept_url' => $open && in_array($plan->status, [TreatmentPlan::PROPOSED, TreatmentPlan::PRESENTED], true) ? route('clinic.consultations.dental.plans.accept', [$open, $plan]) : null,
             'items' => $plan->records->map(fn (TreatmentRecord $item) => [
                 'id' => $item->id,
                 'description' => $item->description,
@@ -1094,9 +1106,13 @@ class Patient360Sections
             'payment_recorded' => $money($c['amount'] ?? 0).' received on '.($c['billing_number'] ?? 'a bill').(! empty($c['receipt_number']) ? " (receipt {$c['receipt_number']})" : '').'.',
             'refund_recorded' => $money($c['amount'] ?? 0).' refunded on '.($c['billing_number'] ?? 'a bill').'.',
             'document_uploaded' => (string) ($c['file_name'] ?? 'Document').' uploaded.',
+            'image_remarked' => ($c['type_label'] ?? 'Image').(! empty($c['teeth']) ? ' · tooth '.implode(', ', (array) $c['teeth']) : '').': remarks added'.(! empty($c['doctor']) ? ' by '.$c['doctor'] : '').'.',
             'demographics_updated' => 'Details updated'.(! empty($c['updated_fields']) ? ': '.implode(', ', array_map(fn ($f) => str_replace('_', ' ', $f), (array) $c['updated_fields'])) : '').'.',
             'doctor_transferred' => 'Assigned to '.($c['to_practitioner'] ?? 'another doctor').(! empty($c['reason']) ? " — {$c['reason']}" : '').'.',
-            'treatment_plan_paused', 'treatment_plan_declined', 'treatment_plan_cancelled' => ($c['title'] ?? 'Plan').(! empty($c['reason']) ? " — {$c['reason']}" : '').'.',
+            'treatment_plan_paused', 'treatment_plan_declined', 'treatment_plan_cancelled', 'treatment_plan_referred' => ($c['title'] ?? 'Plan').(! empty($c['reason']) ? " — {$c['reason']}" : '').'.',
+            'treatment_plan_presented' => ($c['title'] ?? 'Plan').' shown to the patient.',
+            'treatment_started' => ($c['item'] ?? 'Treatment').(! empty($c['tooth']) ? ' · tooth '.$c['tooth'] : '').' started'.(! empty($c['encounter_number']) ? ' in '.$c['encounter_number'] : '').(! empty($c['doctor']) ? ' by '.$c['doctor'] : '').'.',
+            'treatment_signed_off' => ($c['item'] ?? 'Treatment').(! empty($c['tooth']) ? ' · tooth '.$c['tooth'] : '').' completed after '.(int) ($c['sittings'] ?? 1).' '.((int) ($c['sittings'] ?? 1) === 1 ? 'sitting' : 'sittings').(! empty($c['doctor']) ? ' and signed off by '.$c['doctor'] : '').'.',
             'treatment_plan_resumed' => ($c['title'] ?? 'Plan').' resumed.',
             'dental_chart_updated' => 'Teeth '.implode(', ', (array) ($c['teeth'] ?? [])).' charted in '.($c['encounter_number'] ?? 'a consultation').'.',
             'periodontal_exam_recorded' => 'Recorded in '.($c['encounter_number'] ?? 'a consultation').(isset($c['bop_percent']) ? ' · BOP '.$c['bop_percent'].'%' : '').(isset($c['sites_4mm_plus']) ? ' · '.$c['sites_4mm_plus'].' sites ≥4 mm' : '').'.',
@@ -1104,7 +1120,8 @@ class Patient360Sections
             'physio_session_recorded' => (isset($c['session_number']) ? "Session {$c['session_number']}" : 'Session').' in '.($c['encounter_number'] ?? 'a consultation').'.',
             'follow_up_added', 'follow_up_rescheduled' => 'Due '.($c['due_on'] ?? '').(! empty($c['reason']) ? " — {$c['reason']}" : '').'.',
             'follow_up_completed', 'follow_up_cancelled' => 'Follow-up due '.($c['due_on'] ?? '').(str_ends_with($event->event_type, 'completed') ? ' completed.' : ' cancelled.'),
-            'message_queued' => (string) ($c['kind'] ?? 'Message').(! empty($c['channel']) ? " ({$c['channel']})" : '').'.',
+            'message_queued' => Str::ucfirst(str_replace(['followup', 'checkin'], ['follow-up', 'check-in'], Str::lower((string) ($c['kind'] ?? 'message'))))
+                .(! empty($c['channel']) ? ' · '.(['sms' => 'SMS', 'whatsapp' => 'WhatsApp', 'email' => 'Email'][$c['channel']] ?? $c['channel']) : '').'.',
             'endodontic_started', 'endodontic_status_changed', 'implant_started', 'implant_status_changed', 'orthodontic_started', 'orthodontic_status_changed' => ($c['label'] ?? 'Dental record').(! empty($c['status']) ? ' — '.str_replace('_', ' ', $c['status']) : '').(! empty($c['encounter_number']) ? " ({$c['encounter_number']})" : '').'.',
             'orthodontic_visit_recorded' => 'Adjustment in '.($c['encounter_number'] ?? 'a consultation').(! empty($c['phase']) ? " · {$c['phase']} phase" : '').'.',
             'lab_order_created', 'lab_case_send', 'lab_case_start', 'lab_case_receive', 'lab_case_remake', 'lab_case_fit', 'lab_case_complete', 'lab_case_cancel' => ($c['lab_order_number'] ?? 'Lab case').(! empty($c['restoration']) ? " · {$c['restoration']}" : '').(! empty($c['teeth']) ? ' · teeth '.implode(', ', (array) $c['teeth']) : '').(! empty($c['reason']) ? " — {$c['reason']}" : '').'.',
@@ -1169,6 +1186,10 @@ class Patient360Sections
         'treatment_plan_paused' => ['treatment', 'Treatment plan paused'],
         'treatment_plan_resumed' => ['treatment', 'Treatment plan resumed'],
         'treatment_plan_declined' => ['treatment', 'Treatment plan declined'],
+        'treatment_plan_presented' => ['treatment', 'Treatment plan presented'],
+        'treatment_plan_referred' => ['treatment', 'Treatment plan referred'],
+        'treatment_started' => ['treatment', 'Treatment started'],
+        'treatment_signed_off' => ['treatment', 'Treatment completed and signed off'],
         'treatment_plan_cancelled' => ['treatment', 'Treatment plan cancelled'],
         'procedure_recorded' => ['treatment', 'Procedure recorded'],
         'procedure_status_updated' => ['treatment', 'Procedure updated'],
@@ -1208,6 +1229,7 @@ class Patient360Sections
         'payment_recorded' => ['billing', 'Payment received'],
         'refund_recorded' => ['billing', 'Refund issued'],
         'document_uploaded' => ['document', 'Document uploaded'],
+        'image_remarked' => ['document', 'Image remarks added'],
         'follow_up_added' => ['follow_up', 'Follow-up added'],
         'follow_up_rescheduled' => ['follow_up', 'Follow-up moved'],
         'follow_up_completed' => ['follow_up', 'Follow-up completed'],

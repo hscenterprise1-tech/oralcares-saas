@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { useIntakeConfig } from './useIntakeConfig';
 import { AddressLookupSection } from './AddressLookupSection';
 import { MedicalHistorySection } from './MedicalHistorySection';
+import { MedicinesAndAllergies } from './MedicinesAndAllergies';
 import { VisitComplaintSection } from './VisitComplaintSection';
 import { IconChip } from './IconChip';
 import { BillingPaymentSummary, type PaymentState } from './BillingPaymentSummary';
@@ -69,6 +70,9 @@ interface PatientFormData {
   state: string;
   address: string;
   conditions: Array<{ key?: string; label: string }>;
+  medications: Array<{ label: string }>;
+  allergies: Array<{ label: string }>;
+  allergy_none: boolean;
   notes: string;
   referral_source: string;
 }
@@ -99,6 +103,9 @@ const EMPTY_PATIENT_FORM: PatientFormData = {
   state: '',
   address: '',
   conditions: [],
+  medications: [],
+  allergies: [],
+  allergy_none: false,
   notes: '',
   referral_source: '',
 };
@@ -685,6 +692,9 @@ export function ReceptionIntakeDialog({
           state: formData.state.trim() || null,
           address: formData.address.trim() || null,
           medical_conditions: formData.conditions,
+          medications: formData.medications,
+          allergies: formData.allergies,
+          allergy_status: formData.allergy_none && formData.allergies.length === 0 ? 'none_known' : null,
           referral_source: formData.referral_source || null,
           notes: notesToSend,
           check_in: true,
@@ -1710,6 +1720,14 @@ export function ReceptionIntakeDialog({
                       onChange={(patch) => setFormData((prev) => ({ ...prev, ...patch }))}
                       disabled={submitting}
                     />
+
+                    {activeModuleTab === 'dental' && (
+                      <MedicinesAndAllergies
+                        data={formData}
+                        onChange={(patch) => setFormData((prev) => ({ ...prev, ...patch }))}
+                        disabled={submitting}
+                      />
+                    )}
 
                     {/* Visit Complaint / Reason */}
                     <VisitComplaintSection

@@ -20,6 +20,7 @@ use App\Services\Appointments\AppointmentBookingService;
 use App\Services\Appointments\AppointmentPresenter;
 use App\Services\Appointments\AppointmentSettingsService;
 use App\Services\Appointments\AppointmentWaitlist;
+use App\Services\Appointments\DoctorAppointmentBrief;
 use App\Services\ClinicContext;
 use App\Services\Reception\PatientFlowConfigService;
 use App\Support\ClinicAccess\ClinicAccess;
@@ -147,6 +148,8 @@ class AppointmentController extends Controller
                 'settings' => $this->access->allows(['permissions' => ['settings.manage']]),
                 'view_patient' => $this->access->allows(['permissions' => ['patient.view'], 'module' => 'patients']),
                 'register_patient' => $this->access->allows(['permissions' => ['patient.create'], 'module' => 'patients']),
+                // A practitioner who may read clinical records sees each booking's brief: type, reason, last visit, start.
+                'brief' => $employee?->practitionerProfile !== null && $this->access->allows(['permissions' => ['clinical.view']]),
             ],
             'links' => [
                 'index' => route('clinic.appointments.index'),
@@ -155,6 +158,7 @@ class AppointmentController extends Controller
                 'patientSearch' => route('clinic.patients.search'),
                 'patient' => route('clinic.patients.show', ['patient' => '__ID__']),
                 'registerPatient' => route('clinic.patients.create'),
+                'brief' => route('clinic.appointments.brief', ['appointment' => '__ID__']),
                 'settings' => route('clinic.appointments.settings'),
                 // The public page patients book from, once online booking is on.
                 'booking' => route('public.booking', $clinic->slug),
@@ -182,6 +186,23 @@ class AppointmentController extends Controller
                 ? $this->freeTimes($clinic, $branch, $visibleProviderIds, $date, $settings)
                 : []),
         ]);
+    }
+
+    /**
+     * One booking as its doctor reads it: what kind and for what, how the last visit went and whether the
+     * consultation can start. Clinical, so only a practitioner who may read clinical records gets it.
+     */
+    public function brief(Request $request, Appointment $appointment, DoctorAppointmentBrief $brief): JsonResponse
+    {
+        [$clinic, $branch] = $this->scope();
+        $this->assertOwn($appointment, $clinic, $branch);
+        $doctor = $this->clinicContext->currentEmployee();
+        abort_unless($doctor?->practitionerProfile !== null, 403);
+
+        $appointment->loadMissing('patient');
+        $mayOpenPatient = $appointment->patient !== null && $request->user()->can('view', $appointment->patient);
+
+        return response()->json($brief->for($appointment, $doctor, $mayOpenPatient));
     }
 
     /**

@@ -169,8 +169,8 @@ export function GlobalSearch({ className, compact = false }: { className?: strin
   // Names only what this user can actually find.
   const targets = (clinic?.searchable ?? ['pages']).map((key) => TARGET_WORDS[key] ?? key);
   const fullPlaceholder = `Search ${targets.length > 1 ? `${targets.slice(0, -1).join(', ')} and ${targets[targets.length - 1]}` : targets[0]}…`;
-  // A phone's row is short: the first target and the promise of the rest.
-  const placeholder = compact && targets.length > 1 ? `Search ${targets[0]} and more…` : fullPlaceholder;
+  // The top bar's field is narrow on a phone and a tablet: a short word never gets cut off mid-way.
+  const placeholder = compact ? 'Search…' : fullPlaceholder;
   const settled = term !== '' && !loading && !failure;
   const shortcut = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
 

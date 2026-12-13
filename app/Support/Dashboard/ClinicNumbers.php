@@ -205,7 +205,7 @@ class ClinicNumbers
 
         $lab = function () use ($clinic, $reach, $branch, $doctor): Builder {
             $query = DB::table('lab_orders')->where('clinic_id', $clinic->id)
-                ->whereNotIn('status', [LabCaseStatus::Draft->value, LabCaseStatus::Delivered->value, LabCaseStatus::Fitted->value, LabCaseStatus::Completed->value, LabCaseStatus::Cancelled->value])
+                ->whereNotIn('status', [LabCaseStatus::Draft->value, LabCaseStatus::Delivered->value, LabCaseStatus::Trial->value, LabCaseStatus::TrialAccepted->value, LabCaseStatus::Fitted->value, LabCaseStatus::Completed->value, LabCaseStatus::Cancelled->value])
                 ->when($doctor, fn (Builder $q) => $q->where('requesting_doctor_id', $doctor));
             $reach->apply($query, 'branch_id', $branch);
 

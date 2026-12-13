@@ -1,7 +1,9 @@
 <?php
 
 use App\ClinicRole;
+use App\Models\Notification;
 use App\Models\PatientFollowUp;
+use App\Services\Communication\PatientMessaging;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -72,6 +74,19 @@ test('urgent follow-ups lead within a day; done ones leave the open lists', func
     $owner()->post(route('clinic.patients.follow-ups.complete', [$normal->patient_id, $normal->id]))->assertSessionHasNoErrors();
     expect(collect(($this->board)($owner)['followUps']['data'])->pluck('id')->all())->toBe([$urgent->id])
         ->and(collect(($this->board)($owner, ['tab' => 'done'])['followUps']['data'])->pluck('id')->all())->toBe([$normal->id]);
+});
+
+test('the list says where the patient\'s reminder for each date stands', function () {
+    $reminded = ($this->followUp)('2026-10-12', $this->doctor);
+    ($this->followUp)('2026-10-13', $this->doctor);
+    app(PatientMessaging::class)->followUpDue($reminded);
+    $owner = fn () => $this->actingAs($this->f->owner)->withSession($this->f->session);
+    $reminders = fn () => collect(($this->board)($owner, ['tab' => 'upcoming', 'mine' => '0'])['followUps']['data'])->pluck('reminder')->all();
+
+    expect($reminders())->toBe([['state' => 'scheduled', 'on' => '2026-10-11'], ['state' => 'none', 'on' => null]]);
+
+    Notification::query()->where('event_key', "follow_up:{$reminded->id}:20261012")->update(['status' => 'sent', 'sent_at' => now()]);
+    expect($reminders()[0])->toBe(['state' => 'sent', 'on' => '2026-10-07']);
 });
 
 test('billing staff have no follow-up worklist', function () {

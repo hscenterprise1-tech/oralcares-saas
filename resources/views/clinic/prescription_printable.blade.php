@@ -90,11 +90,22 @@
         <div><span class="label">Diagnosis</span><br>{{ $primary->description }}@if ($primary->code) <span class="muted">({{ $primary->code }})</span>@endif</div>
     @endif
 
+    @php($allergyNote = match ($rx->allergy_review['status'] ?? null) {
+        'documented' => 'Allergies on record: '.collect($rx->allergy_review['allergies'] ?? [])->pluck('label')->implode(', ').' (checked by the doctor)',
+        'none_known' => 'No known allergies',
+        'not_recorded' => 'Allergies not recorded for this patient',
+        default => null,
+    })
+    @if ($allergyNote)
+        <div class="thin"></div>
+        <div><span class="label">Allergies</span><br>{{ $allergyNote }}</div>
+    @endif
+
     <div class="rx">&#8478;</div>
 
     <table class="lines">
         <thead>
-            <tr><th style="width:18px">#</th><th>Medicine</th><th>Dose</th><th>How often</th><th>For</th></tr>
+            <tr><th style="width:18px">#</th><th>Medicine</th><th>Dose</th><th>How often</th><th>For</th><th>Qty</th></tr>
         </thead>
         <tbody>
         @foreach ($rx->items as $index => $line)
@@ -109,6 +120,7 @@
                 <td>{{ $line->dosage }}</td>
                 <td>{{ $frequencies[$line->frequency] ?? $line->frequency }}</td>
                 <td>{{ $line->duration }}</td>
+                <td>{{ $line->quantity }}</td>
             </tr>
         @endforeach
         </tbody>

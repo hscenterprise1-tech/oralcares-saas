@@ -22,13 +22,25 @@ final class BillingTabs
             'requires' => ['permissions' => ['billing.view'], 'workspace' => ['command_center', 'front_desk', 'billing']]],
         ['key' => 'claims', 'label' => 'Insurance', 'route' => 'clinic.billing.claims',
             'requires' => ['permissions' => ['billing.view'], 'workspace' => ['command_center', 'front_desk', 'billing']]],
-        ['key' => 'reversals','label' => 'Refunds & Adjustments', 'route' => 'clinic.billing.reversals',
+        ['key' => 'reversals', 'label' => 'Refunds & Adjustments', 'route' => 'clinic.billing.reversals',
             'requires' => ['permissions' => ['billing.view'], 'workspace' => ['command_center', 'front_desk', 'billing']]],
         ['key' => 'expenses', 'label' => 'Expenses', 'route' => 'clinic.expenses.index',
             'requires' => ['permissions' => ['expense.manage']]],
         ['key' => 'summary', 'label' => 'Financial Summaries', 'route' => 'clinic.billing.summary',
-            'requires' => ['permissions' => ['billing.view', 'reports.view'], 'workspace' => ['command_center']]],
+            'requires' => ['permissions_all' => ['billing.view', 'reports.view'], 'workspace' => ['command_center', 'billing']]],
     ];
+
+    /**
+     * The financial summary is for whoever runs the clinic, and for an
+     * accountant (the billing desk that also manages expenses).
+     */
+    public static function seesSummary(ClinicAccess $access): bool
+    {
+        $reads = ['permissions_all' => ['billing.view', 'reports.view']];
+
+        return $access->allows($reads + ['workspace' => ['command_center']])
+            || $access->allows(['permissions_all' => ['billing.view', 'reports.view', 'expense.manage'], 'workspace' => ['billing']]);
+    }
 
     /**
      * @param  array<string, string>  $routeParameters
@@ -38,6 +50,9 @@ final class BillingTabs
     {
         $tabs = [];
         foreach (self::TABS as $tab) {
+            if ($tab['key'] === 'summary' && ! self::seesSummary($access)) {
+                continue;
+            }
             if (ClinicFrontend::available($tab['route']) && $access->allows(['route' => $tab['route']] + $tab['requires'])) {
                 $tabs[] = ['key' => $tab['key'], 'label' => $tab['label'], 'href' => route($tab['route'], $routeParameters, false)];
             }

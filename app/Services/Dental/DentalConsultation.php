@@ -8,12 +8,16 @@ use App\ClinicPermission;
 use App\Models\Appointment;
 use App\Models\Branch;
 use App\Models\Clinic;
+use App\Models\ClinicalDiagnosis;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicalProcedure;
 use App\Models\ClinicEmployee;
+use App\Models\ClinicQueueItem;
 use App\Models\Patient;
 use App\Models\PatientClinicalEntry;
 use App\Models\PatientDentalChart;
+use App\Models\Prescription;
+use App\Models\PrescriptionItem;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentRecord;
 use App\Models\TreatmentRecordSitting;
@@ -21,16 +25,20 @@ use App\Models\User;
 use App\Services\Appointments\AppointmentAvailabilityService;
 use App\Services\Appointments\AppointmentBookingService;
 use App\Services\Appointments\AppointmentSettingsService;
+use App\Services\Appointments\DoctorAppointmentBrief;
 use App\Services\Billing\EncounterCheckout;
 use App\Services\Clinical\EncounterWorkspace;
 use App\Services\Clinical\PrescriptionAllergyCheck;
 use App\Services\ClinicalPrescriptionService;
+use App\Services\Patient\Patient360\Patient360Summary;
+use App\Services\Patient\PatientClinicalEntries;
 use App\Services\ProcedureCatalogService;
 use App\Services\Treatment\LegacyTreatmentMirror;
 use App\Support\Clinical\DefaultClinicalCatalogue;
 use App\Support\ClinicClock;
 use App\TreatmentStatus;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -49,8 +57,9 @@ class DentalConsultation
 
     /** Why the patient came: tapped, then written into the chief complaint. */
     public const COMPLAINTS = [
-        'pain' => 'Pain', 'sensitivity' => 'Sensitivity', 'swelling' => 'Swelling', 'bleeding' => 'Bleeding gums', 'broken' => 'Broken tooth',
-        'cavity' => 'Cavity', 'cleaning' => 'Cleaning', 'missing' => 'Missing tooth', 'breath' => 'Bad breath', 'braces' => 'Braces', 'checkup' => 'Check-up',
+        'pain' => 'Tooth pain', 'sensitivity' => 'Sensitivity', 'swelling' => 'Swelling', 'bleeding' => 'Bleeding gums', 'broken' => 'Broken tooth',
+        'missing' => 'Missing tooth', 'chewing' => 'Difficulty chewing', 'cosmetic' => 'Cosmetic concern',
+        'cavity' => 'Cavity', 'cleaning' => 'Cleaning', 'breath' => 'Bad breath', 'braces' => 'Braces', 'checkup' => 'Check-up', 'other' => 'Other',
     ];
 
     private const BOOKING_DAYS = 21;
@@ -129,8 +138,8 @@ class DentalConsultation
         $patient = Patient::query()->withoutGlobalScopes()->findOrFail($encounter->patient_id);
 
         $plans = TreatmentPlan::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('patient_id', $patient->id)
-            ->whereIn('status', [TreatmentPlan::PROPOSED, TreatmentPlan::ACCEPTED, TreatmentPlan::ACTIVE])
-            ->with(['records' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'), 'records.sittings'])->latest('id')->limit(10)->get();
+            ->whereIn('status', [TreatmentPlan::PROPOSED, TreatmentPlan::PRESENTED, TreatmentPlan::ACCEPTED, TreatmentPlan::ACTIVE])
+            ->with(['records' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'), 'records.sittings', 'records.diagnosis' => fn ($query) => $query->withoutGlobalScopes()])->latest('id')->limit(10)->get();
 
         $ownStages = self::ownStageNames($clinic->id);
         // Services whose visits the clinic has set itself, by name (a plan item carries the name it was planned under).
@@ -141,18 +150,50 @@ class DentalConsultation
         return [
             'consultation' => [
                 'complaint' => $encounter->chief_complaint,
-                'findings' => $encounter->examination,
+                // What the doctor typed beside the structured examination (its generated lines are shown from `examination.saved`).
+                'findings' => $this->typedExamination($encounter),
                 'advice' => $encounter->follow_up_note,
                 'diagnoses' => $encounter->diagnoses()->withoutGlobalScopes()->orderByDesc('is_primary')->pluck('description')->all(),
             ],
             // Treatments already started on earlier visits: where each stands, so the doctor resumes without searching.
-            'continuing' => $plans->flatMap(fn (TreatmentPlan $plan) => $plan->records)
-                ->filter(fn (TreatmentRecord $item) => $item->sittings->isNotEmpty() && ! in_array($item->status, [TreatmentStatus::Completed, TreatmentStatus::Aborted], true))
-                ->map(fn (TreatmentRecord $item) => ['id' => $item->id, 'label' => $item->description, 'tooth' => $item->tooth_number !== null ? (int) $item->tooth_number : null, ...$this->progress($item, $ownStages)])
+            'continuing' => $plans->flatMap(fn (TreatmentPlan $plan) => $plan->records->map(fn (TreatmentRecord $item) => [$plan, $item]))
+                ->filter(fn (array $pair) => $pair[1]->sittings->isNotEmpty() && ! in_array($pair[1]->status, [TreatmentStatus::Completed, TreatmentStatus::Aborted], true))
+                ->map(function (array $pair) use ($ownStages, $encounter) {
+                    [$plan, $item] = $pair;
+                    $progress = $this->progress($item, $ownStages);
+
+                    return [
+                        'id' => $item->id, 'label' => $item->description, 'tooth' => $item->tooth_number !== null ? (int) $item->tooth_number : null, ...$progress,
+                        // Every sitting planned is done: the doctor signs the treatment off (it is not closed by its last sitting).
+                        'finish_url' => $progress['all_done'] && ! $encounter->isFinalized() && in_array($plan->status, TreatmentPlan::WORKABLE, true)
+                            ? route('clinic.consultations.dental.plans.items.finish', [$encounter, $plan, $item]) : null,
+                        'final_condition' => self::resultingCondition($item),
+                    ];
+                })
                 ->values()->all(),
+            'outcomes' => collect(config('clinic_dental.outcomes'))->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label])->values()->all(),
             'complaints' => collect(self::COMPLAINTS)->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label])->values()->all(),
+            // The patient and the visit at a glance: who sees them, why they are here now, when they were last seen, what is open.
+            'context' => $this->context($encounter, $plans),
+            // The clinical examination: its parts, and what was recorded (a signed visit shows exactly that).
+            'examination' => [
+                'parts' => collect(config('clinic_dental.examination'))->map(fn (array $part, string $key) => ['key' => $key, 'label' => $part['label'], 'link' => $part['link'], 'presets' => $part['presets'], 'grades' => $part['grades'] ?? null])->values()->all(),
+                'regions' => config('clinic_dental.regions'),
+                'saved' => array_values((array) $encounter->examination_findings),
+            ],
+            'diagnosis' => [
+                'saved' => $encounter->diagnoses()->withoutGlobalScopes()->orderByDesc('is_primary')->orderBy('id')->get()->map(fn ($diagnosis) => [
+                    'description' => $diagnosis->description, 'status' => $diagnosis->status,
+                    'teeth' => array_map('intval', (array) ($diagnosis->details['teeth'] ?? [])), 'severity' => $diagnosis->details['severity'] ?? null,
+                    'priority' => $diagnosis->details['priority'] ?? null, 'procedure_id' => $diagnosis->details['procedure']['id'] ?? null,
+                    'procedure' => $diagnosis->details['procedure']['name'] ?? null, 'notes' => $diagnosis->details['notes'] ?? null,
+                ])->values()->all(),
+                'severities' => collect(config('clinic_dental.severities'))->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label])->values()->all(),
+                'priorities' => collect(config('clinic_dental.priorities'))->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label])->values()->all(),
+            ],
             'teeth' => $this->dental->chart($patient)->map(fn (PatientDentalChart $tooth) => [
                 'tooth' => (int) $tooth->tooth_number, 'status' => $tooth->status, 'surfaces' => $tooth->surfaces ?? [], 'notes' => $tooth->notes,
+                'at' => $tooth->updated_at?->toIso8601String(),
             ])->values()->all(),
             'conditions' => config('clinic_dental.conditions'),
             'surfaces' => config('clinic_dental.surfaces'),
@@ -161,10 +202,22 @@ class DentalConsultation
             'plans' => $plans->map(fn (TreatmentPlan $plan) => [
                 'id' => $plan->id, 'title' => $plan->title, 'status' => $plan->status,
                 'estimate_url' => route('clinic.patients.dental.plans.estimate', [$patient->id, $plan->id]),
+                // The patient's yes comes before any treatment starts: shown first, then accepted (and how).
+                'present_url' => ! $encounter->isFinalized() && $plan->status === TreatmentPlan::PROPOSED && $user->hasClinicPermission(ClinicPermission::ClinicalEdit)
+                    ? route('clinic.patients.dental.plans.transition', [$patient->id, $plan->id, 'present']) : null,
+                'accept_url' => ! $encounter->isFinalized() && in_array($plan->status, [TreatmentPlan::PROPOSED, TreatmentPlan::PRESENTED], true)
+                    ? route('clinic.consultations.dental.plans.accept', [$encounter, $plan]) : null,
+                'can_record_consent' => $user->hasClinicPermission(ClinicPermission::ConsentManage),
                 'items' => $plan->records->reject(fn (TreatmentRecord $item) => in_array($item->status, [TreatmentStatus::Completed, TreatmentStatus::Aborted], true))
                     ->map(fn (TreatmentRecord $item) => [
                         'id' => $item->id, 'description' => $item->description, 'tooth' => $item->tooth_number !== null ? (int) $item->tooth_number : null,
                         'surfaces' => $item->surfaces ?? [], 'price' => $item->price !== null ? (float) $item->price : null,
+                        'priority' => $item->priority, 'duration' => $item->expected_duration, 'remarks' => $item->remarks, 'diagnosis' => $item->diagnosis?->description,
+                        'started_at' => $item->started_at?->toIso8601String(),
+                        // The condition the tooth is left in when the treatment is signed off (the doctor may change it).
+                        'final_condition' => self::resultingCondition($item),
+                        'start_url' => ! $encounter->isFinalized() && in_array($plan->status, TreatmentPlan::WORKABLE, true) && in_array($item->status, [TreatmentStatus::Planned, TreatmentStatus::Paused], true)
+                            ? route('clinic.consultations.dental.plans.items.start', [$encounter, $plan, $item]) : null,
                         ...($ownSittings[strtolower(trim((string) $item->description))] ?? self::sittingsOf($item->description)),
                         ...$this->progress($item, $ownStages),
                     ])->values()->all(),
@@ -178,14 +231,23 @@ class DentalConsultation
             'specialty' => app(DentalSpecialtyView::class)->forVisit($encounter, $patient, $user->can('writeExtension', [$encounter, 'odontogram'])),
             // What the doctor must not miss, always on screen: documented allergies and the patient's active conditions.
             'alerts' => $this->alerts($patient),
+            // The whole medical history, read and updated from the visit, and what may be printed or sent for this patient.
+            'medical' => $this->medical($patient, $user),
             'suggestions' => config('clinic_dental.suggestions'),
             'rx' => [
                 'can_prescribe' => $user->hasClinicPermission(ClinicPermission::PrescriptionManage),
                 'templates' => config('clinic_dental.prescription_templates'),
                 'allergy' => app(PrescriptionAllergyCheck::class)->stateFor($patient),
+                'timings' => config('clinic_prescriptions.timings'),
+                // Who signs it and when, shown on the screen the way the print will say it.
+                'prescriber' => $me ? ['name' => $me->name, 'registration' => $me->practitionerProfile?->registration_number] : null,
+                'on' => ClinicClock::now()->toDateString(),
+                'previous' => $this->previousPrescriptions($patient, $encounter, $user),
                 'issued' => ($issued = $encounter->prescriptions()->withoutGlobalScopes()->where('status', 'finalized')->latest('id')->first(['id', 'prescription_number']))
                     ? ['number' => $issued->prescription_number, 'print_url' => route('clinic.prescriptions.print', $issued->id)] : null,
             ],
+            // What signing will do by itself, and after it, what was queued.
+            'automation' => app(VisitAutomation::class)->for($encounter),
             'finished' => $encounter->isFinalized(),
             'to_bill' => $encounter->isFinalized()
                 ? round(collect(app(EncounterCheckout::class)->lines($encounter))->sum(fn (array $line) => $line['quantity'] * $line['unit_price']), 2)
@@ -206,23 +268,39 @@ class DentalConsultation
         $consultation = (array) ($input['consultation'] ?? []);
         $findings = array_values((array) ($input['findings'] ?? []));
         $work = array_values((array) ($input['work'] ?? []));
-        $hasComplaint = trim((string) ($consultation['complaint'] ?? $encounter->chief_complaint)) !== '' || trim((string) ($consultation['diagnosis'] ?? '')) !== '';
+        $examination = self::cleanExamination((array) ($input['examination'] ?? []));
+        $diagnoses = $this->cleanDiagnoses($encounter->clinic_id, (array) ($input['diagnoses'] ?? []));
+        $hasComplaint = trim((string) ($consultation['complaint'] ?? $encounter->chief_complaint)) !== '' || trim((string) ($consultation['diagnosis'] ?? '')) !== '' || $diagnoses !== [];
         if (! $hasComplaint && $work === [] && $findings === []) {
             throw new InvalidArgumentException('Record why the patient came, a finding, or the work done.');
         }
 
         $prescription = (array) ($input['prescription'] ?? []);
-        $counts = DB::transaction(function () use ($encounter, $consultation, $findings, $work, $me, $by, $prescription) {
+        $counts = DB::transaction(function () use ($encounter, $consultation, $findings, $work, $me, $by, $prescription, $examination, $diagnoses) {
             $fresh = ClinicalEncounter::query()->withoutGlobalScopes()->findOrFail($encounter->id);
             $notes = array_filter(['chief_complaint' => $consultation['complaint'] ?? null, 'examination' => $consultation['findings'] ?? null,
                 'follow_up_note' => $consultation['advice'] ?? null], fn ($value) => $value !== null);
+            if ($examination !== []) {
+                // The structure is kept, and its readable text leads the examination notes the doctor typed.
+                $notes['examination_findings'] = $examination;
+                $notes['examination'] = trim(self::examinationText($examination)."\n".trim((string) ($consultation['findings'] ?? '')));
+            }
             if ($notes !== []) {
                 $this->workspace->autosave($fresh, $notes, (int) $fresh->lock_version);
             }
-            // "Dental caries, Dental abscess" is two diagnoses, the first the primary one, so each can be reported and coded on its own.
-            foreach (array_unique(array_filter(array_map('trim', preg_split('/[,;\n]+/', (string) ($consultation['diagnosis'] ?? '')) ?: []))) as $diagnosis) {
-                if (! $fresh->diagnoses()->withoutGlobalScopes()->where('description', $diagnosis)->exists()) {
-                    $this->workspace->addDiagnosis($fresh, ['description' => $diagnosis, 'status' => 'confirmed']);
+            if ($diagnoses !== []) {
+                // Several diagnoses, each with its teeth, severity, priority and proposed procedure; the first is the primary one.
+                foreach ($diagnoses as $diagnosis) {
+                    if (! $fresh->diagnoses()->withoutGlobalScopes()->where('description', $diagnosis['description'])->exists()) {
+                        $this->workspace->addDiagnosis($fresh, ['description' => $diagnosis['description'], 'status' => $diagnosis['status'], 'details' => $diagnosis['details']]);
+                    }
+                }
+            } else {
+                // "Dental caries, Dental abscess" is two diagnoses, the first the primary one, so each can be reported and coded on its own.
+                foreach (array_unique(array_filter(array_map('trim', preg_split('/[,;\n]+/', (string) ($consultation['diagnosis'] ?? '')) ?: []))) as $diagnosis) {
+                    if (! $fresh->diagnoses()->withoutGlobalScopes()->where('description', $diagnosis)->exists()) {
+                        $this->workspace->addDiagnosis($fresh, ['description' => $diagnosis, 'status' => 'confirmed']);
+                    }
                 }
             }
 
@@ -244,14 +322,139 @@ class DentalConsultation
         });
 
         [$booked, $problem] = $this->book($encounter, $me, $by, $input['booking'] ?? null);
+        $this->noteNextVisit($encounter, $me);
 
         return ['done' => $counts[0], 'planned' => $counts[1], 'booked' => $booked, 'booking_problem' => $problem];
     }
 
     /**
+     * The patient and visit at a glance, for the strip under the header: the doctor, the booking this visit answers, the last
+     * visit and the treatments still open.
+     *
+     * @param  Collection<int, TreatmentPlan>  $plans  the patient's open plans, with their items
+     * @return array<string, mixed>
+     */
+    private function context(ClinicalEncounter $encounter, Collection $plans): array
+    {
+        $booking = ClinicQueueItem::query()->withoutGlobalScopes()->where('encounter_id', $encounter->id)->with('appointment')->latest('id')->first()?->appointment;
+        $last = $this->history(Patient::query()->withoutGlobalScopes()->findOrFail($encounter->patient_id), $encounter)[0] ?? null;
+
+        return [
+            'doctor' => $encounter->doctor()->withoutGlobalScopes()->value('name'),
+            'appointment' => $booking ? [
+                'at' => $booking->scheduled_at?->format('Y-m-d\TH:i:s'),
+                'type' => DoctorAppointmentBrief::typeLabel($booking->appointment_type),
+            ] : null,
+            'previous_visit' => $last ? ['date' => $last['date'], 'complaint' => $last['complaint'], 'doctor' => $last['doctor'], 'work' => $last['work']] : null,
+            'open_plans' => $plans->map(fn (TreatmentPlan $plan) => [
+                'title' => $plan->title, 'status' => $plan->status,
+                'open' => $plan->records->reject(fn (TreatmentRecord $item) => in_array($item->status, [TreatmentStatus::Completed, TreatmentStatus::Aborted], true))->count(),
+            ])->filter(fn (array $plan) => $plan['open'] > 0)->values()->all(),
+        ];
+    }
+
+    /**
+     * The examination as the doctor entered it, kept to what the vocabulary allows: a part of the examination, a finding in
+     * words, and what it is tied to (a tooth or a region; mobility also a grade).
+     *
+     * @param  array<int, mixed>  $rows
+     * @return list<array{part: string, finding: string, tooth: ?int, region: ?string, grade: ?string}>
+     */
+    public static function cleanExamination(array $rows): array
+    {
+        $parts = (array) config('clinic_dental.examination');
+        $clean = [];
+        foreach ($rows as $row) {
+            $row = (array) $row;
+            $part = (string) ($row['part'] ?? '');
+            $finding = trim((string) ($row['finding'] ?? ''));
+            if (! isset($parts[$part]) || $finding === '') {
+                continue;
+            }
+            $tooth = isset($row['tooth']) && $row['tooth'] !== '' ? (int) $row['tooth'] : null;
+            $grade = isset($row['grade']) && array_key_exists((string) $row['grade'], (array) ($parts[$part]['grades'] ?? [])) ? (string) $row['grade'] : null;
+            $clean[] = [
+                'part' => $part,
+                'finding' => mb_substr($finding, 0, 300),
+                'tooth' => $tooth !== null && $tooth >= 11 && $tooth <= 85 ? $tooth : null,
+                'region' => filled($row['region'] ?? null) ? mb_substr(trim((string) $row['region']), 0, 60) : null,
+                'grade' => $grade,
+            ];
+        }
+
+        return array_slice($clean, 0, 60);
+    }
+
+    /** The examination notes without the lines generated from the structured examination. */
+    private function typedExamination(ClinicalEncounter $encounter): ?string
+    {
+        $saved = array_values((array) $encounter->examination_findings);
+        $text = (string) $encounter->examination;
+        $generated = $saved === [] ? '' : self::examinationText($saved);
+        if ($generated !== '' && str_starts_with($text, $generated)) {
+            $text = trim(substr($text, strlen($generated)));
+        }
+
+        return $text === '' ? null : $text;
+    }
+
+    /**
+     * The examination as the lines a reader of the record expects, one part at a time.
+     *
+     * @param  list<array{part: string, finding: string, tooth: ?int, region: ?string, grade: ?string}>  $examination
+     */
+    public static function examinationText(array $examination): string
+    {
+        $parts = (array) config('clinic_dental.examination');
+
+        return collect($examination)->groupBy('part')->map(function (Collection $rows, string $part) use ($parts) {
+            $lines = $rows->map(function (array $row) use ($parts, $part) {
+                $where = $row['tooth'] !== null ? 'tooth '.$row['tooth'] : $row['region'];
+                $grade = $row['grade'] !== null ? ($parts[$part]['grades'][$row['grade']] ?? null) : null;
+
+                return $row['finding'].($grade ? ' ('.$grade.')' : '').($where ? ' — '.$where : '');
+            });
+
+            return ($parts[$part]['label'] ?? $part).': '.$lines->implode('; ');
+        })->implode("\n");
+    }
+
+    /**
+     * Diagnoses as entered: a name, the teeth it affects, how severe, how soon, what is proposed and a note. Rows without a name
+     * are dropped; the first is the primary one.
+     *
+     * @param  array<int, mixed>  $rows
+     * @return list<array{description: string, status: string, details: array<string, mixed>}>
+     */
+    private function cleanDiagnoses(int $clinicId, array $rows): array
+    {
+        $clean = [];
+        foreach ($rows as $row) {
+            $row = (array) $row;
+            $description = mb_substr(trim((string) ($row['description'] ?? '')), 0, 255);
+            if ($description === '') {
+                continue;
+            }
+            $procedure = filled($row['procedure_id'] ?? null)
+                ? ClinicalProcedure::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)->whereKey((int) $row['procedure_id'])->first(['id', 'name'])
+                : null;
+            $details = array_filter([
+                'teeth' => array_values(array_unique(array_filter(array_map('intval', (array) ($row['teeth'] ?? [])), fn (int $tooth) => $tooth >= 11 && $tooth <= 85))),
+                'severity' => array_key_exists((string) ($row['severity'] ?? ''), (array) config('clinic_dental.severities')) ? (string) $row['severity'] : null,
+                'priority' => array_key_exists((string) ($row['priority'] ?? ''), (array) config('clinic_dental.priorities')) ? (string) $row['priority'] : null,
+                'procedure' => $procedure ? ['id' => $procedure->id, 'name' => $procedure->name] : null,
+                'notes' => filled($row['notes'] ?? null) ? mb_substr(trim((string) $row['notes']), 0, 500) : null,
+            ], fn ($value) => $value !== null && $value !== []);
+            $clean[] = ['description' => $description, 'status' => ($row['status'] ?? 'confirmed') === 'provisional' ? 'provisional' : 'confirmed', 'details' => $details];
+        }
+
+        return array_slice($clean, 0, 20);
+    }
+
+    /**
      * Where a multi-visit treatment stands: its stages with done / next / later, and what the doctor wrote last time.
      *
-     * @return array{sittings_total: ?int, sittings_done: int, next_stage: ?string, last_note: ?string, last_date: ?string, stages: list<array{name: string, state: string}>}
+     * @return array{sittings_total: ?int, sittings_done: int, next_stage: ?string, last_note: ?string, last_date: ?string, last_materials: ?string, last_plan: ?string, last_instructions: ?string, all_done: bool, stages: list<array{name: string, state: string}>}
      */
     private function progress(TreatmentRecord $item, array $ownStages = []): array
     {
@@ -270,7 +473,39 @@ class DentalConsultation
             'next_stage' => collect($stages)->firstWhere('state', 'next')['name'] ?? null,
             'last_note' => $last?->note,
             'last_date' => $last?->done_at?->toDateString(),
+            // What the doctor left for this sitting: the work still to do and what the patient was told.
+            'last_materials' => $last?->materials,
+            'last_plan' => $last?->next_plan,
+            'last_instructions' => $last?->next_instructions,
+            'all_done' => $total !== null && $total > 1 && $done >= $total,
             'stages' => $stages,
+        ];
+    }
+
+    private function medical(Patient $patient, User $user): array
+    {
+        $context = app(Patient360Summary::class)->context($patient, $user);
+
+        return [
+            'record' => [
+                'conditions' => collect($context['medical_conditions'])->map(fn (array $row) => Arr::only($row, ['key', 'label', 'recorded_on', 'recorded_by']))->values(),
+                'alerts' => $context['alerts'],
+                'medications' => $context['medications']['reported'],
+                // What this clinic prescribed in the last 30 days, beside what the patient says they take.
+                'recent_medicines' => collect($context['medications']['prescribed'])->pluck('name')->values()->all(),
+                'allergies' => $context['allergies'],
+                'no_known_allergy' => $context['no_known_allergy'],
+                'blood_group' => $patient->blood_group,
+                'notes' => $context['medical_notes'],
+                'notes_by' => $context['medical_notes_updated_by'],
+                'notes_on' => $context['medical_notes_updated_on'],
+            ],
+            'editor' => $user->can('writeClinicalData', $patient)
+                ? [
+                    'url' => route('clinic.patients.medical-history.update', $patient, false),
+                    'custom_allowed' => ! app(PatientClinicalEntries::class)->conditionsFromCatalogue($patient->clinic_id),
+                ] : null,
+            'print_send_url' => $user->can('view', $patient) ? route('clinic.patients.print-and-send', $patient, false) : null,
         ];
     }
 
@@ -281,11 +516,57 @@ class DentalConsultation
     {
         $allergies = collect(app(PrescriptionAllergyCheck::class)->stateFor($patient)['allergies'])
             ->map(fn (array $allergy) => ['kind' => 'allergy', 'label' => $allergy['label']]);
+        // Precautions staff recorded ("on blood thinners"): the doctor must see them before treating.
+        $precautions = app(Patient360Summary::class)->safetyAlerts($patient)->take(8)
+            ->map(fn (array $alert) => ['kind' => 'alert', 'label' => $alert['text'], 'severity' => $alert['severity']]);
         $conditions = PatientClinicalEntry::withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
             ->where('kind', DefaultClinicalCatalogue::KIND_CONDITION)->where('status', PatientClinicalEntry::ACTIVE)->orderBy('label')->limit(8)->pluck('label')
             ->map(fn (string $label) => ['kind' => 'condition', 'label' => $label]);
 
-        return $allergies->concat($conditions)->values()->all();
+        return $allergies->concat($precautions)->concat($conditions)->values()->all();
+    }
+
+    /**
+     * The patient's earlier prescriptions the doctor may read, newest first, with each medicine as written so it can be repeated.
+     * A cancelled one is shown (it is part of the history) but cannot be repeated: it was withdrawn.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function previousPrescriptions(Patient $patient, ClinicalEncounter $encounter, User $user): array
+    {
+        return app(Patient360Summary::class)->prescriptions($patient)->where('status', '!=', Prescription::DRAFT)->where('encounter_id', '!=', $encounter->id)
+            ->with(['items', 'prescribingDoctor:id,name'])->latest('id')->limit(6)->get()
+            ->filter(fn (Prescription $rx) => $user->can('view', $rx))
+            ->map(fn (Prescription $rx) => [
+                'id' => $rx->id, 'number' => $rx->prescription_number, 'status' => $rx->status,
+                'date' => ($rx->finalized_at ?? $rx->created_at)?->toDateString(), 'doctor' => $rx->prescribingDoctor?->name,
+                'repeatable' => $rx->isFinalized(), 'cancellation_reason' => $rx->cancellation_reason,
+                'print_url' => $user->can('print', $rx) ? route('clinic.prescriptions.print', $rx) : null,
+                'items' => $rx->items->map(fn (PrescriptionItem $line) => [
+                    'drug_name' => $line->drug_name, 'form' => $line->form, 'strength' => $line->strength, 'dosage' => $line->dosage,
+                    'frequency' => config("clinic_prescriptions.frequencies.{$line->frequency}") ?? $line->frequency, 'duration' => $line->duration,
+                    'quantity' => $line->quantity, 'route' => $line->route, 'timing' => $line->timing, 'instructions' => $line->instructions,
+                ])->values()->all(),
+            ])->values()->all();
+    }
+
+    /**
+     * The earlier prescription this one repeats, when the doctor repeated one: it must be this patient's, signed, not cancelled, and
+     * readable by the doctor. Anything else is refused, so a repeat is always of a real, valid prescription.
+     */
+    private function repeatSource(ClinicalEncounter $encounter, mixed $id, User $by): ?Prescription
+    {
+        if (blank($id)) {
+            return null;
+        }
+
+        $source = Prescription::query()->withoutGlobalScopes()->where('clinic_id', $encounter->clinic_id)->where('patient_id', $encounter->patient_id)
+            ->where('status', Prescription::FINALIZED)->whereKey((int) $id)->first();
+        if (! $source || ! $by->can('view', $source)) {
+            throw new InvalidArgumentException('That earlier prescription cannot be repeated. Only a signed prescription of this patient that has not been cancelled can.');
+        }
+
+        return $source;
     }
 
     /**
@@ -306,7 +587,11 @@ class DentalConsultation
         }
 
         $service = app(ClinicalPrescriptionService::class);
+        $source = $this->repeatSource($encounter, $prescription['repeated_from'] ?? null, $by);
         $draft = $service->draftFor($encounter, $me);
+        if ($source) {
+            $draft->forceFill(['details' => [...($draft->details ?? []), 'repeated_from' => ['id' => $source->id, 'number' => $source->prescription_number]]])->save();
+        }
         foreach ($items as $line) {
             $service->addItem($draft, $line);
         }
@@ -319,8 +604,9 @@ class DentalConsultation
 
     /**
      * What the doctor plans or did: items of an open plan are done in place;
-     * new ones become one plan for this visit, accepted at once (the doctor
-     * deciding it at the chair is the patient's consent to plan).
+     * new ones done today go on a plan accepted in the visit (the patient is
+     * having the treatment), and new ones only planned go on a plan that stays
+     * proposed until the patient answers.
      *
      * @param  list<array<string, mixed>>  $work
      * @return array{0: int, 1: int} done today, left on the plan
@@ -329,22 +615,33 @@ class DentalConsultation
     {
         $done = 0;
         $planned = 0;
-        $new = array_values(array_filter($work, fn (array $row) => empty($row['id'])));
-        $created = collect();
-        if ($new !== []) {
-            $plan = $this->dental->proposePlan($encounter, 'Visit '.ClinicClock::now()->format('d M Y'), array_map(fn (array $row) => [
-                'clinical_procedure_id' => (int) $row['procedure_id'], 'tooth_number' => $row['tooth'] ?? null, 'surfaces' => (array) ($row['surfaces'] ?? []), 'notes' => $row['notes'] ?? null,
-            ], $new), null, $me);
-            $created = $plan->records()->orderBy('sort_order')->get();
+        // New treatments go on two plans: what is done today (the patient is having it, so it is accepted in the visit) and what is only
+        // planned, which waits for the patient's answer. Planning a treatment is never the patient agreeing to it.
+        $created = [];
+        $day = ClinicClock::now()->format('d M Y');
+        foreach (['Visit '.$day => true, 'Planned on '.$day => false] as $title => $doneToday) {
+            $positions = array_keys(array_filter($work, fn (array $row) => empty($row['id']) && ! empty($row['done']) === $doneToday));
+            if ($positions === []) {
+                continue;
+            }
+            $plan = $this->dental->proposePlan($encounter, $title, array_map(fn (int $position) => [
+                'clinical_procedure_id' => (int) $work[$position]['procedure_id'], 'tooth_number' => $work[$position]['tooth'] ?? null, 'surfaces' => (array) ($work[$position]['surfaces'] ?? []),
+                'notes' => $work[$position]['notes'] ?? null, ...$this->itemDetails($encounter, $work[$position]),
+            ], $positions), null, $me);
+            foreach ($plan->records()->orderBy('sort_order')->get() as $index => $record) {
+                $created[$positions[$index]] = $record;
+            }
         }
 
-        $newIndex = 0;
-        foreach ($work as $row) {
-            $item = empty($row['id']) ? $created[$newIndex++] : TreatmentRecord::query()->withoutGlobalScopes()->where('clinic_id', $encounter->clinic_id)
+        foreach ($work as $position => $row) {
+            $item = empty($row['id']) ? $created[$position] : TreatmentRecord::query()->withoutGlobalScopes()->where('clinic_id', $encounter->clinic_id)
                 ->where('patient_id', $encounter->patient_id)->findOrFail((int) $row['id']);
             $plan = TreatmentPlan::query()->withoutGlobalScopes()->findOrFail($item->treatment_plan_id);
-            if ($plan->status === TreatmentPlan::PROPOSED) {
+            if (! empty($row['done']) && in_array($plan->status, [TreatmentPlan::PROPOSED, TreatmentPlan::PRESENTED], true)) {
                 $plan = $this->dental->acceptPlan($plan);
+            }
+            if (! empty($row['id']) && ! in_array($plan->status, TreatmentPlan::CLOSED, true) && ! in_array($item->status, [TreatmentStatus::Completed, TreatmentStatus::Aborted], true)) {
+                $this->dental->updateItem($plan, $item, $this->itemDetails($encounter, $row));
             }
             // A treatment of several visits remembers how many it was planned for, from the first time it is worked on or planned.
             $visits = max(0, min(8, (int) ($row['visits'] ?? 0)));
@@ -367,8 +664,36 @@ class DentalConsultation
     }
 
     /**
-     * Today's visit of a treatment that takes several: recorded once per consultation, billed its share of the price (the last
-     * visit takes the remainder, so the shares always add up to the price), and the treatment closes on its last visit.
+     * What the doctor wrote about a treatment on the visit screen, as the plan keeps it. Only what was sent is returned, so a
+     * row that carries nothing leaves the plan's own words alone. The diagnosis is named by its words and found among the
+     * patient's own, this visit's first.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function itemDetails(ClinicalEncounter $encounter, array $row): array
+    {
+        $details = [];
+        foreach (['priority' => 'priority', 'duration' => 'expected_duration', 'remarks' => 'remarks'] as $from => $to) {
+            if (array_key_exists($from, $row)) {
+                $details[$to] = $row[$from];
+            }
+        }
+        if (array_key_exists('diagnosis', $row)) {
+            $name = trim((string) $row['diagnosis']);
+            $details['diagnosis_id'] = $name === '' ? null : ClinicalDiagnosis::query()->withoutGlobalScopes()
+                ->where('patient_id', $encounter->patient_id)->where('description', $name)
+                ->orderByRaw('case when encounter_id = ? then 0 else 1 end', [$encounter->id])->orderByDesc('id')->value('id');
+        }
+
+        return $details;
+    }
+
+    /**
+     * Today's visit of a treatment that takes several: recorded once per consultation as a record of its own (the doctor, what was
+     * done, the materials, what the next sitting is for) and billed its share of the price (the last visit takes the remainder, so
+     * the shares always add up to the price). The treatment stays open after its last sitting: the doctor closes it, with the
+     * final notes and a sign-off, either here (`complete`) or from a later visit.
      *
      * @param  array<string, mixed>  $row
      */
@@ -379,35 +704,42 @@ class DentalConsultation
         }
         $total = (int) $item->sittings_total;
         $number = $item->sittings()->count() + 1;
+        if ($number > $total) {
+            throw new InvalidArgumentException("All {$total} sittings of {$item->description} are done. Complete the treatment instead of recording another sitting.");
+        }
         $names = self::ownStageNames((int) $item->clinic_id)[strtolower(trim((string) $item->description))] ?? array_column(self::stagesOf($item->description), 'name');
         $stage = $names[$number - 1] ?? 'Sitting '.$number;
         $final = $number >= $total;
         $price = $item->price !== null ? (float) $item->price : null;
         $share = $price === null ? null : round($price / $total, 2);
         $charged = $price === null ? null : ($final ? round($price - $share * ($total - 1), 2) : $share);
-        $note = trim((string) ($row['sitting_note'] ?? '')) ?: null;
+        $text = fn (string $key, int $max): ?string => filled($row[$key] ?? null) ? mb_substr(trim((string) $row[$key]), 0, $max) : null;
+        $note = $text('sitting_note', 500);
         $label = "{$stage}, sitting {$number} of {$total}".($note ? '. '.$note : '');
+        $complete = ! empty($row['complete']) ? (array) $row['complete'] : null;
+        // Signing the treatment off charts the tooth's final condition itself, so the sitting charts only when it is not the sign-off.
+        $condition = $complete === null && filled($row['condition'] ?? null) ? (string) $row['condition'] : null;
 
-        if ($final) {
-            $this->dental->completeItem($plan, $item, $encounter, $me, $row['condition'] ?? $this->resultingCondition($item), $note ? "{$stage}. {$note}" : $stage, $charged);
-            $procedureId = $item->fresh()->patient_procedure_id;
-        } else {
-            $procedureId = $this->dental->recordSitting($plan, $item, $encounter, $me, $label, $charged)->id;
-        }
+        $procedureId = $this->dental->recordSitting($plan, $item, $encounter, $me, $label, $charged, $condition)->id;
 
         TreatmentRecordSitting::query()->create([
-            'clinic_id' => $item->clinic_id, 'treatment_record_id' => $item->id, 'encounter_id' => $encounter->id, 'patient_procedure_id' => $procedureId,
-            'number' => $number, 'stage' => $stage, 'note' => $note, 'charged' => $charged, 'done_at' => now(),
+            'clinic_id' => $item->clinic_id, 'treatment_record_id' => $item->id, 'encounter_id' => $encounter->id, 'doctor_id' => $me->id, 'patient_procedure_id' => $procedureId,
+            'number' => $number, 'stage' => $stage, 'note' => $note, 'materials' => $text('materials', 300), 'next_plan' => $text('next_plan', 500),
+            'next_instructions' => $text('next_instructions', 500), 'charged' => $charged, 'done_at' => now(),
         ]);
         // The treatment lists (today's patients, Patient 360) read the mirrored treatment: bring its visit count up to date.
         app(LegacyTreatmentMirror::class)->mirrorRecord($item->fresh(), $plan->fresh());
+
+        if ($complete !== null) {
+            $this->dental->completeTreatment($plan->fresh(), $item->fresh(), $encounter->fresh(), $me, [...$complete, 'resulting_condition' => filled($complete['resulting_condition'] ?? null) ? $complete['resulting_condition'] : ($row['condition'] ?? self::resultingCondition($item))]);
+        }
     }
 
     /**
      * The condition a tooth is left in by a treatment, read from the service: a filling leaves it filled, a root canal root-canal
      * treated, and so on. Null leaves the tooth as charted.
      */
-    private function resultingCondition(TreatmentRecord $item): ?string
+    public static function resultingCondition(TreatmentRecord $item): ?string
     {
         $name = strtolower(($item->code ?? '').' '.($item->description ?? ''));
 
@@ -483,6 +815,25 @@ class DentalConsultation
                 ->values()->all(),
             'upcoming' => $this->upcoming($clinic, $patient, $me)->map(fn (Appointment $a) => ['date' => $a->scheduled_at->toDateString(), 'time' => $a->scheduled_at->format('H:i')])->values()->all(),
         ];
+    }
+
+    /**
+     * The date the patient is due back is kept on the sitting just recorded, once the next visit is booked: the next appointment
+     * of this doctor, for a treatment that is still open.
+     */
+    private function noteNextVisit(ClinicalEncounter $encounter, ClinicEmployee $me): void
+    {
+        $open = TreatmentRecord::query()->withoutGlobalScopes()->where('clinic_id', $encounter->clinic_id)->where('patient_id', $encounter->patient_id)
+            ->whereNotIn('status', [TreatmentStatus::Completed->value, TreatmentStatus::Aborted->value])->select('id');
+        $sittings = TreatmentRecordSitting::query()->withoutGlobalScopes()->where('clinic_id', $encounter->clinic_id)->where('encounter_id', $encounter->id)
+            ->whereNull('next_visit_on')->whereIn('treatment_record_id', $open);
+        if (! $sittings->exists()) {
+            return;
+        }
+        $next = $this->upcoming(Clinic::query()->findOrFail($encounter->clinic_id), Patient::query()->withoutGlobalScopes()->findOrFail($encounter->patient_id), $me)->first()?->scheduled_at;
+        if ($next !== null) {
+            $sittings->update(['next_visit_on' => $next->toDateString()]);
+        }
     }
 
     /** @return Collection<int, Appointment> */

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Head, usePage } from '@inertiajs/react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { clinicDisplayName, useClinicShared } from '../context';
 import { ToastViewport } from '../ui/Toast';
 import { PortalErrorBoundary } from './PortalErrorBoundary';
@@ -39,9 +40,31 @@ export function ClinicPortalShell({
   const { clinic, auth, portalLinks, flash, subscriptionWindow } = useClinicShared();
   const { url } = usePage();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // A laptop can fold the sidebar to its icon rail; kept in this browser only.
+  const [railOnly, setRailOnly] = useState(false);
+  useEffect(() => {
+    try {
+      setRailOnly(window.localStorage.getItem('clinic.sidebar.rail') === '1');
+    } catch {
+      // Not readable: the full sidebar.
+    }
+  }, []);
+  const toggleRail = () =>
+    setRailOnly((current) => {
+      try {
+        window.localStorage.setItem('clinic.sidebar.rail', current ? '0' : '1');
+      } catch {
+        // Not saved; it still folds for this visit.
+      }
+
+      return !current;
+    });
 
   // A visit closes the drawer.
   useEffect(() => setDrawerOpen(false), [url]);
+
+  // Every role has Main / Manage; only the owner's list has more groups than that, and is long enough to need the drawer on a tablet.
+  const groupedNav = Boolean(clinic?.navigation.some((item) => item.sidebar_group === 'overview'));
 
   if (variant === 'setup') {
     return (
@@ -90,12 +113,12 @@ export function ClinicPortalShell({
       </a>
       <IntakeProvider clinic={clinic}>
       <div className="clinic-portal flex min-h-screen bg-[#F4F8FB] bg-[radial-gradient(60rem_30rem_at_100%_0%,#E0F7F6,transparent),radial-gradient(50rem_30rem_at_0%_40%,#EAF1FF,transparent)] bg-fixed text-cx-text">
-        {/* A rail of icons on a tablet, the full panel from a laptop up; a phone has the dock at its foot. */}
-        <aside className="sticky top-0 hidden h-screen w-[88px] shrink-0 md:block lg:hidden">
-          <Sidebar clinic={clinic} links={portalLinks} currentUrl={url} compact />
+        {/* A rail of icons on a tablet, the full panel from a laptop up; a phone has the dock at its foot. The owner's long grouped list is too many bare icons for a tablet, so there it opens as the labelled drawer. */}
+        <aside className={cn('sticky top-0 hidden h-screen w-[72px] shrink-0', groupedNav ? railOnly && 'lg:block' : ['md:block', !railOnly && 'lg:hidden'])}>
+          <Sidebar clinic={clinic} links={portalLinks} currentUrl={url} compact onToggleRail={toggleRail} />
         </aside>
-        <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 lg:block">
-          <Sidebar clinic={clinic} links={portalLinks} currentUrl={url} />
+        <aside className={cn('sticky top-0 hidden h-screen w-[216px] shrink-0', !railOnly && 'lg:block')}>
+          <Sidebar clinic={clinic} links={portalLinks} currentUrl={url} onToggleRail={toggleRail} />
         </aside>
 
         <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
@@ -126,7 +149,7 @@ export function ClinicPortalShell({
         <div className="flex min-w-0 flex-1 flex-col">
           <OfflineBanner />
           <PlanBanner window={subscriptionWindow} />
-          <TopBar clinic={clinic} user={auth.user} links={portalLinks} currentUrl={url} onOpenMenu={() => setDrawerOpen(true)} />
+          <TopBar clinic={clinic} user={auth.user} links={portalLinks} currentUrl={url} onOpenMenu={() => setDrawerOpen(true)} menuOnTablet={groupedNav} />
           <main id="main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 pb-24 pt-4 focus:outline-none sm:px-4 md:pb-6 lg:px-5">
             <FlashNotices flash={flash} />
             <GroupTabs navigation={clinic.navigation} currentUrl={url} />

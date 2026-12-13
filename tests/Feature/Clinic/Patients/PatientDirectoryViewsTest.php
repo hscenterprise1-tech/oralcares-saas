@@ -1,11 +1,18 @@
 <?php
 
+use App\AppointmentStatus;
 use App\BranchStatus;
 use App\ClinicMembershipStatus;
 use App\ClinicRole;
+use App\LabCaseStatus;
+use App\Models\Appointment;
 use App\Models\Branch;
+use App\Models\ClinicalEncounter;
+use App\Models\ClinicEmployee;
 use App\Models\ClinicMembership;
+use App\Models\LabOrder;
 use App\Models\Patient;
+use App\Models\PatientFollowUp;
 use App\Models\PatientVisit;
 use App\Models\User;
 use App\PatientStatus;
@@ -267,4 +274,128 @@ test('a page with doctors, branches and today\'s visits costs the same queries a
     $count(1);
 
     expect($count(12))->toBe($count(2));
+});
+
+test('a doctor\'s list carries each patient\'s next booking and only their own open work; nobody else gets those columns', function () {
+    [$user, $session] = $this->f->memberWithRole(ClinicRole::Doctor);
+    $me = $this->f->doctor('Dr. Own Work', $user);
+    $patient = $this->f->patient('Meera', 'Nair', ['current_practitioner_id' => $me->id]);
+    $quiet = $this->f->patient('Quiet', 'Patient', ['current_practitioner_id' => $me->id]);
+    $clinic = $this->f->clinic;
+
+    $book = fn (Patient $for, string $at, AppointmentStatus $status) => Appointment::withoutGlobalScopes()->create([
+        'organization_id' => $clinic->organization_id, 'clinic_id' => $clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $for->id,
+        'practitioner_id' => $me->id, 'scheduled_at' => $at, 'duration_minutes' => 30, 'status' => $status,
+    ]);
+    $book($patient, '2026-10-10 09:00:00', AppointmentStatus::Completed);
+    $book($patient, '2026-10-18 09:00:00', AppointmentStatus::Cancelled);
+    $book($patient, '2026-10-22 16:30:00', AppointmentStatus::Scheduled);
+    $book($patient, '2026-10-20 15:00:00', AppointmentStatus::Confirmed);
+
+    $followUp = fn (ClinicEmployee $by, string $due) => PatientFollowUp::create([
+        'clinic_id' => $clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $patient->id, 'practitioner_id' => $by->id,
+        'due_on' => $due, 'reason' => 'Check', 'status' => PatientFollowUp::DUE, 'created_by' => $this->f->owner->id,
+    ]);
+    $followUp($me, '2026-10-17');
+    $followUp($me, '2026-10-05');
+    $followUp($me, '2026-11-30');
+    $followUp($this->f->doctorA, '2026-10-16');
+
+    $encounter = fn (ClinicEmployee $by, ?string $finalizedAt) => ClinicalEncounter::withoutGlobalScopes()->create([
+        'organization_id' => $clinic->organization_id, 'clinic_id' => $clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $patient->id,
+        'doctor_id' => $by->id, 'encounter_number' => 'ENC-'.fake()->unique()->numerify('######'), 'status' => 'in_progress',
+        'started_at' => now(), 'finalized_at' => $finalizedAt,
+    ]);
+    $encounter($me, null);
+    $encounter($me, now()->toDateTimeString());
+    $encounter($this->f->doctorA, null);
+
+    $lab = fn (ClinicEmployee $by, LabCaseStatus $status, string $number) => LabOrder::create([
+        'clinic_id' => $clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $patient->id, 'requesting_doctor_id' => $by->id,
+        'lab_order_number' => $number, 'status' => $status,
+    ]);
+    $lab($me, LabCaseStatus::InProduction, 'LB-1');
+    $lab($me, LabCaseStatus::Fitted, 'LB-2');
+    $lab($this->f->doctorA, LabCaseStatus::Requested, 'LB-3');
+
+    $rows = fn (array $props) => collect($props['patients']['data'])->keyBy('name');
+    $mine = $rows(($this->props)(($this->as)($user, $session)));
+
+    expect($mine['Meera Nair']['next_appointment'])->toBe(['at' => '2026-10-20T15:00:00', 'doctor' => 'Dr. Own Work'])
+        ->and($mine['Meera Nair']['clinical_tasks'])->toBe(['follow_ups_due' => 2, 'draft_notes' => 1, 'lab_open' => 1])
+        ->and($mine['Quiet Patient']['next_appointment'])->toBeNull()
+        ->and($mine['Quiet Patient']['clinical_tasks'])->toBe(['follow_ups_due' => 0, 'draft_notes' => 0, 'lab_open' => 0]);
+
+    // Follow-up due is the viewing doctor's own, today or overdue: another doctor's follow-up does not count.
+    $due = ($this->props)(($this->as)($user, $session), '?follow_up_due=1');
+    expect(($this->names)($due))->toBe(['Meera Nair'])->and($due['filters']['follow_up_due'])->toBe('1');
+    $theirOnly = $this->f->patient('Only', 'Theirs', ['current_practitioner_id' => $me->id]);
+    PatientFollowUp::create([
+        'clinic_id' => $clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $theirOnly->id, 'practitioner_id' => $this->f->doctorA->id,
+        'due_on' => '2026-10-01', 'reason' => 'Other', 'status' => PatientFollowUp::DUE, 'created_by' => $this->f->owner->id,
+    ]);
+    expect(($this->names)(($this->props)(($this->as)($user, $session), '?follow_up_due=1')))->toBe(['Meera Nair']);
+
+    // The same filter works through the JSON directory, and the owner's list carries no clinical columns.
+    ($this->as)($user, $session)->getJson('/clinic/patients/directory?follow_up_due=1')->assertOk()->assertJsonCount(1, 'data');
+    $owner = ($this->props)(($this->asOwner)());
+    expect($owner['patients']['data'][0]['next_appointment'])->toBeNull()->and($owner['patients']['data'][0]['clinical_tasks'])->toBeNull();
+});
+
+test('a doctor\'s own list also holds the patients they consulted or saw without being assigned, and nobody else\'s', function () {
+    [$user, $session] = $this->f->memberWithRole(ClinicRole::Doctor);
+    $me = $this->f->doctor('Dr. Consulted', $user);
+    $clinic = $this->f->clinic;
+    $encounter = fn (Patient $patient, ClinicEmployee $by, array $attributes = []) => ClinicalEncounter::withoutGlobalScopes()->create([
+        'organization_id' => $clinic->organization_id, 'clinic_id' => $clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $patient->id,
+        'doctor_id' => $by->id, 'encounter_number' => 'ENC-'.fake()->unique()->numerify('######'), 'status' => 'completed', 'started_at' => now(), ...$attributes,
+    ]);
+
+    // Assigned to another doctor, but this one consulted them.
+    $consulted = $this->f->patient('Consulted', 'Earlier', ['current_practitioner_id' => $this->f->doctorA->id]);
+    $encounter($consulted, $me);
+    // Seen on a visit, never assigned.
+    ($this->visit)($this->f->patient('Seen', 'Earlier'), '2026-10-01', 'completed', $me->id);
+
+    // None of these makes a patient this doctor's own.
+    $encounter($this->f->patient('Cancelled', 'Consult'), $me, ['status' => 'cancelled']);
+    $encounter($this->f->patient('Voided', 'Consult'), $me, ['voided_at' => now()]);
+    $encounter($this->f->patient('Other', 'Doctors'), $this->f->doctorA);
+    ($this->visit)($this->f->patient('Only', 'Waiting'), '2026-10-17', 'waiting', $me->id);
+
+    // Another clinic's patient never appears, even on a record that names this doctor.
+    $other = TreatmentFixture::make('other-treatment-clinic');
+    $stranger = $other->f->patient('Stranger', 'Elsewhere');
+    ClinicalEncounter::withoutGlobalScopes()->create([
+        'organization_id' => $other->f->clinic->organization_id, 'clinic_id' => $other->f->clinic->id, 'branch_id' => $other->f->branch->id,
+        'patient_id' => $stranger->id, 'doctor_id' => $me->id, 'encounter_number' => 'ENC-X-1', 'status' => 'completed', 'started_at' => now(),
+    ]);
+
+    expect(($this->names)(($this->props)(($this->as)($user, $session), '?view=mine')))->toBe(['Consulted Earlier', 'Seen Earlier']);
+    ($this->as)($user, $session)->getJson('/clinic/patients/directory?view=mine')->assertOk()->assertJsonCount(2, 'data');
+    ($this->as)($user, $session)->get("/clinic/patients/{$consulted->id}")->assertOk();
+    ($this->as)($user, $session)->get("/clinic/patients/{$stranger->id}")->assertForbidden();
+});
+
+test('a consultation at a branch the doctor no longer works at does not put the patient on their list', function () {
+    $north = Branch::factory()->create(['clinic_id' => $this->f->clinic->id, 'name' => 'North', 'is_main' => false, 'status' => BranchStatus::Active]);
+    $recorder = app(PatientBranchActivityRecorder::class);
+    $user = User::factory()->create(['user_type' => UserType::ClinicUser]);
+    $membership = ClinicMembership::factory()->create(['clinic_id' => $this->f->clinic->id, 'user_id' => $user->id, 'has_all_branches_access' => false, 'status' => ClinicMembershipStatus::Active]);
+    DB::table('branch_clinic_membership')->insert(['clinic_id' => $this->f->clinic->id, 'clinic_membership_id' => $membership->id, 'branch_id' => $north->id]);
+    $this->f->memberWithRole(ClinicRole::Doctor);
+    app(ClinicRoleAssignmentService::class)->syncRoles($user, [ClinicRole::Doctor->value], [$north]);
+    $me = $this->f->doctor('Dr. North Only', $user);
+    $session = [ClinicContext::SESSION_CLINIC_MEMBERSHIP_ID => $membership->id, ClinicContext::SESSION_BRANCH_ID => $north->id];
+
+    foreach (['Here' => $north->id, 'There' => $this->f->branch->id] as $first => $branchId) {
+        $patient = $this->f->patient($first, 'Consult');
+        $recorder->record($this->f->clinic->id, $patient->id, $north->id, now(), 'registration');
+        ClinicalEncounter::withoutGlobalScopes()->create([
+            'organization_id' => $this->f->clinic->organization_id, 'clinic_id' => $this->f->clinic->id, 'branch_id' => $branchId, 'patient_id' => $patient->id,
+            'doctor_id' => $me->id, 'encounter_number' => "ENC-{$first}", 'status' => 'completed', 'started_at' => now(),
+        ]);
+    }
+
+    expect(($this->names)(($this->props)(($this->as)($user, $session), '?view=mine')))->toBe(['Here Consult']);
 });

@@ -30,6 +30,7 @@ use App\Support\Specialty\SpecialtyEntitlements;
 use App\Support\Specialty\SpecialtyRegistry;
 use App\VisitStatus;
 use DomainException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -138,6 +139,10 @@ class EncounterWorkspace
             if (array_key_exists('follow_up_on', $data)) {
                 $changes['follow_up_on'] = $data['follow_up_on'] ?: null;
             }
+            // The structured examination (dental), kept beside its readable text in `examination`.
+            if (array_key_exists('examination_findings', $data)) {
+                $changes['examination_findings'] = ($data['examination_findings'] ?? []) === [] ? null : array_values($data['examination_findings']);
+            }
 
             // A draft is not the record yet: saved quietly, without an audit
             // entry per keystroke. Signing is what is audited.
@@ -148,7 +153,7 @@ class EncounterWorkspace
     }
 
     /**
-     * @param  array{description: string, code?: ?string, coding_system?: ?string, status?: string, is_primary?: bool, diagnosis_master_id?: ?int}  $data
+     * @param  array{description: string, code?: ?string, coding_system?: ?string, status?: string, is_primary?: bool, diagnosis_master_id?: ?int, details?: ?array<string, mixed>}  $data
      */
     public function addDiagnosis(ClinicalEncounter $encounter, array $data): ClinicalDiagnosis
     {
@@ -170,6 +175,7 @@ class EncounterWorkspace
                 'description' => trim($data['description']),
                 'status' => $data['status'] ?? 'provisional',
                 'is_primary' => $primary,
+                'details' => ($data['details'] ?? []) === [] ? null : $data['details'],
                 'diagnosed_by' => auth()->id(),
             ]);
         });
@@ -476,12 +482,16 @@ class EncounterWorkspace
             // Vitals are no longer recorded (null on every new encounter); kept here so signatures made before still verify.
             'vitals' => $encounter->vitals,
             'follow_up_on' => $encounter->follow_up_on?->toDateString(),
-            'diagnoses' => $encounter->diagnoses()->orderBy('id')->get(['id', 'code', 'description', 'status', 'is_primary'])->toArray(),
+            // `details` (teeth, severity, priority, proposed procedure) is signed only where a diagnosis has any (null and [] both mean none), so visits signed before it existed still verify.
+            'diagnoses' => $encounter->diagnoses()->orderBy('id')->get(['id', 'code', 'description', 'status', 'is_primary', 'details'])
+                ->map(fn ($diagnosis) => empty($diagnosis->details) ? Arr::except($diagnosis->toArray(), ['details']) : $diagnosis->toArray())->all(),
             'procedures' => $encounter->procedures()->orderBy('id')->get(['id', 'clinical_procedure_id', 'name', 'quantity'])->toArray(),
             'notes' => $encounter->clinicalNotes()->orderBy('id')->get(['id', 'note_type', 'content'])->toArray(),
             'prescriptions' => $encounter->prescriptions()->orderBy('id')->pluck('prescription_number')->all(),
             // As a UTC instant, so a signature still verifies whatever zone the application keeps time in.
             'finalized' => [$encounter->finalized_by, $encounter->finalized_at?->toImmutable()->utc()->toIso8601String()],
+            // The structured examination is signed only where there is one, for the same reason.
+            ...($encounter->examination_findings === null ? [] : ['examination_findings' => $encounter->examination_findings]),
         ];
     }
 

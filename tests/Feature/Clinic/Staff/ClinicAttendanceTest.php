@@ -2,10 +2,12 @@
 
 use App\ClinicRole;
 use App\Models\ClinicAttendance;
+use App\Models\ClinicDutyHour;
 use App\Models\ClinicEmployee;
 use App\Models\ClinicPayrollEntry;
 use App\Models\ClinicPayrollEntryLine;
 use App\Models\ClinicSalaryStructure;
+use App\Models\ClinicShift;
 use App\Models\Leave;
 use App\Models\User;
 use App\Services\Business\ClinicPayroll;
@@ -165,4 +167,58 @@ test('daily pay counts the days they came plus paid leave, and hourly pay the ho
     expect($pay[$daily->id])->toBe([4.5, 2250.0]);
     expect($pay[$hourly->id])->toBe([12.5, 1250.0]);
     expect($pay[$untracked->id])->toBe([29.0, 2900.0]);
+});
+
+test('a named shift gives its hours to whoever is put on it, and changing it moves them too', function () {
+    $who = ($this->employee)('Shift Person');
+    ($this->asOwner)()->post('/clinic/attendance/shifts', ['name' => 'Morning', 'from' => '09:00', 'to' => '14:00'])->assertSessionHasNoErrors();
+    $shift = ClinicShift::query()->withoutGlobalScopes()->where('clinic_id', $this->f->clinic->id)->sole();
+
+    // The hours sent with the request are ignored: the shift decides them.
+    ($this->asOwner)()->put("/clinic/attendance/{$who->id}/roster", ['days' => [1, 2], 'from' => '01:00', 'to' => '02:00', 'shift_id' => $shift->id])->assertSessionHasNoErrors();
+    expect(ClinicDutyHour::query()->withoutGlobalScopes()->where('clinic_employee_id', $who->id)->pluck('starts_at', 'day_of_week')->all())->toBe([1 => '09:00:00', 2 => '09:00:00']);
+
+    ($this->asOwner)()->put("/clinic/attendance/shifts/{$shift->id}", ['name' => 'Early', 'from' => '08:00', 'to' => '13:00'])->assertSessionHasNoErrors();
+    $hours = ClinicDutyHour::query()->withoutGlobalScopes()->where('clinic_employee_id', $who->id)->get();
+    expect($hours->pluck('starts_at')->unique()->all())->toBe(['08:00:00'])->and($hours->pluck('ends_at')->unique()->all())->toBe(['13:00:00']);
+
+    ($this->asOwner)()->get('/clinic/attendance?view=roster')->assertInertia(fn ($page) => $page
+        ->where('shifts.0.name', 'Early')->where('rosters', fn ($rosters) => collect($rosters)->get($who->id)['shift_id'] === $shift->id));
+
+    // Removing the shift keeps the hours, now as the person's own.
+    ($this->asOwner)()->delete("/clinic/attendance/shifts/{$shift->id}")->assertSessionHasNoErrors();
+    expect(ClinicShift::query()->withoutGlobalScopes()->count())->toBe(0)
+        ->and(ClinicDutyHour::query()->withoutGlobalScopes()->where('clinic_employee_id', $who->id)->whereNull('clinic_shift_id')->count())->toBe(2);
+});
+
+test('a shift must end after it starts and its name is not used twice', function () {
+    ($this->asOwner)()->post('/clinic/attendance/shifts', ['name' => 'Night', 'from' => '20:00', 'to' => '06:00'])->assertSessionHasErrors('to');
+    ($this->asOwner)()->post('/clinic/attendance/shifts', ['name' => 'Day', 'from' => '09:00', 'to' => '17:00'])->assertSessionHasNoErrors();
+    ($this->asOwner)()->post('/clinic/attendance/shifts', ['name' => 'Day', 'from' => '10:00', 'to' => '18:00'])->assertSessionHasErrors('name');
+
+    expect(ClinicShift::query()->withoutGlobalScopes()->count())->toBe(1);
+});
+
+test('only whoever manages the team may add, change or remove shifts, and never another clinic\'s', function (ClinicRole $role) {
+    $shift = ClinicShift::factory()->create(['clinic_id' => $this->f->clinic->id]);
+    [$user, $session] = $this->f->memberWithRole($role);
+    $as = fn () => $this->actingAs($user)->withSession($session);
+
+    $as()->post('/clinic/attendance/shifts', ['name' => 'Late', 'from' => '14:00', 'to' => '20:00'])->assertForbidden();
+    $as()->put("/clinic/attendance/shifts/{$shift->id}", ['name' => 'Hacked', 'from' => '14:00', 'to' => '20:00'])->assertForbidden();
+    $as()->delete("/clinic/attendance/shifts/{$shift->id}")->assertForbidden();
+
+    expect($shift->fresh()->name)->toBe($shift->name);
+})->with([ClinicRole::Receptionist, ClinicRole::Doctor, ClinicRole::BillingStaff]);
+
+test('a shift of another clinic cannot be opened, changed or put on someone', function () {
+    $other = ReceptionFixture::make('other-shifts');
+    $theirs = ClinicShift::factory()->create(['clinic_id' => $other->clinic->id]);
+    $who = ($this->employee)('Own Person');
+
+    ($this->asOwner)()->put("/clinic/attendance/shifts/{$theirs->id}", ['name' => 'Mine', 'from' => '09:00', 'to' => '10:00'])->assertNotFound();
+    ($this->asOwner)()->delete("/clinic/attendance/shifts/{$theirs->id}")->assertNotFound();
+    ($this->asOwner)()->put("/clinic/attendance/{$who->id}/roster", ['days' => [1], 'shift_id' => $theirs->id])->assertNotFound();
+
+    expect(ClinicDutyHour::query()->withoutGlobalScopes()->where('clinic_employee_id', $who->id)->count())->toBe(0);
 });
