@@ -109,7 +109,7 @@ final class CompanyRoleCatalogue
                 'description' => 'Runs the day: sales, customers, support and approvals. Reads money and people.',
                 'home' => 'company.dashboard',
                 'permissions' => [
-                    'view executive dashboard', ...$salesManager, 'manage-organizations', ...$customers, 'manage-support',
+                    'view executive dashboard', ...$salesManager, 'manage-organizations', ...$customers, 'manage-support', 'manage-support-targets',
                     'view-marketing', 'view-finance', 'view-revenue', 'view-invoices', 'view-payments', 'view-expenses',
                     ...self::PEOPLE_READ, 'approve-leave', 'view-notifications', 'view-integrations',
                 ],
@@ -147,7 +147,7 @@ final class CompanyRoleCatalogue
             'Customer Success Manager' => [
                 'description' => 'Looks after every customer: renewals, upgrades, setup and support.',
                 'home' => 'company.customer-success.overview',
-                'permissions' => [...$customers, 'manage-organizations', 'manage-support', 'view-reports'],
+                'permissions' => [...$customers, 'manage-organizations', 'manage-support', 'manage-support-targets', 'view-reports'],
             ],
             'Customer Success Executive' => [
                 'description' => 'Follows up with customers and watches renewals and setup.',
@@ -157,7 +157,7 @@ final class CompanyRoleCatalogue
             'Support Manager' => [
                 'description' => 'Runs the support desk and its team.',
                 'home' => 'company.support.index',
-                'permissions' => [...self::CUSTOMERS_READ, 'manage-support', 'view-reports'],
+                'permissions' => [...self::CUSTOMERS_READ, 'manage-support', 'manage-support-targets', 'view-reports'],
             ],
             'Support Executive' => [
                 'description' => 'Answers customer tickets.',

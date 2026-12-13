@@ -54,9 +54,21 @@ class TaskPolicy
         return $subject instanceof Lead && CrmScope::canAccessLead($user, $subject);
     }
 
+    /**
+     * Seeing tasks is not enough to add one: the person must also hold a
+     * permission to do work on leads, customers, support or tasks.
+     */
     public function create(User $user): bool
     {
-        return $this->hasAnyCrmPermission($user, 'view-tasks', 'view-crm');
+        return $this->viewAny($user) && $this->hasAnyCrmPermission(
+            $user,
+            'create leads',
+            'edit own leads',
+            'manage-organizations',
+            'manage-support',
+            'tasks.manage',
+            'manage_tasks',
+        );
     }
 
     public function update(User $user, Task $task): bool

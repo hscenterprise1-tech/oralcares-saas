@@ -88,7 +88,7 @@ export function MyTasksCard({
   onTaskType: (value: string) => void;
   taskPriority: string;
   onTaskPriority: (value: string) => void;
-  onNew: () => void;
+  onNew?: () => void;
   onEdit: (task: RailTask) => void;
 }) {
   const overdue = tasks.filter((task) => task.is_overdue).length;
@@ -105,14 +105,16 @@ export function MyTasksCard({
               : `${tasks.length} open${overdue > 0 ? ` · ${overdue} overdue` : ''}`}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onNew}
-          className="inline-flex items-center gap-1 rounded-full bg-ovs-crm-ink px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90"
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden />
-          New
-        </button>
+        {onNew && (
+          <button
+            type="button"
+            onClick={onNew}
+            className="inline-flex items-center gap-1 rounded-full bg-ovs-crm-ink px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            New
+          </button>
+        )}
       </div>
 
       {tasks.length > 0 && (

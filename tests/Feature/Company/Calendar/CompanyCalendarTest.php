@@ -187,7 +187,7 @@ it('warns when one presenter has two demos at the same time', function () {
 });
 
 it('shows a task and a holiday as soon as they are added', function () {
-    $manager = calendarUser(['view-tasks', 'view-attendance', 'manage-attendance']);
+    $manager = calendarUser(['view-tasks', 'create leads', 'view-attendance', 'manage-attendance']);
 
     $this->actingAs($manager)->post(route('company.crm.tasks.store'), [
         'title' => 'Ring the clinic', 'type' => 'call', 'priority' => 'high', 'status' => 'pending',

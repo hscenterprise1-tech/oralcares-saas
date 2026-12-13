@@ -235,6 +235,7 @@ interface MyWorkspaceProps {
   };
   todays_focus?: TodaysFocus;
   tasks?: TaskItem[];
+  canAddTask?: boolean;
   /** Open tasks belonging to somebody else — only ever populated for an admin. */
   other_tasks?: Array<{
     id: number;
@@ -338,6 +339,7 @@ export default function MyWorkspace({
   filters = {},
   todays_focus,
   tasks = [],
+  canAddTask = false,
   other_tasks = [],
   upcoming = [],
   recent_activity = [],
@@ -892,10 +894,10 @@ export default function MyWorkspace({
               onTaskType={setTaskType}
               taskPriority={taskPriority}
               onTaskPriority={setTaskPriority}
-              onNew={() => {
+              onNew={canAddTask ? () => {
                 setEditingTask(null);
                 setTaskModalOpen(true);
-              }}
+              } : undefined}
               onEdit={(task) => {
                 setEditingTask(task as unknown as EditableTask);
                 setTaskModalOpen(true);

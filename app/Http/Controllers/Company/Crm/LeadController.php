@@ -60,7 +60,10 @@ class LeadController extends Controller
         // Assigned-only scoping is enforced inside the service, for every
         // persona including managers and master admins: this surface is
         // deliberately "my work", not "all work I am allowed to see".
-        return Inertia::render('Company/Crm/MyWorkspace', $myWorkspace->payload($request->user(), $filters));
+        return Inertia::render('Company/Crm/MyWorkspace', [
+            ...$myWorkspace->payload($request->user(), $filters),
+            'canAddTask' => Gate::allows('create', Task::class),
+        ]);
     }
 
     /**

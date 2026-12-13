@@ -63,7 +63,7 @@ interface Props {
   slaTargets: Record<string, { first_response_minutes: number | null; resolution_minutes: number | null }>;
   organizations: Array<{ id: number; name: string }>;
   agents: Array<{ id: number; name: string }>;
-  can: { manage: boolean };
+  can: { manage: boolean; manageTargets: boolean };
 }
 
 const STATUS_TONE: Record<string, CrmStatusTone> = {
@@ -191,7 +191,7 @@ export default function SupportWorkspace({
               </p>
             </div>
           </div>
-          {can.manage && (
+          {can.manageTargets && (
             <CrmButton size="sm" onClick={() => setSlaOpen(true)}>
               Set response targets
             </CrmButton>
@@ -242,7 +242,7 @@ export default function SupportWorkspace({
 
         {can.manage && (
           <>
-            <CrmButton onClick={() => setSlaOpen(true)}>Targets</CrmButton>
+            {can.manageTargets && <CrmButton onClick={() => setSlaOpen(true)}>Targets</CrmButton>}
             <CrmButton tone="primary" icon={Plus} onClick={() => setForm({ ...form, open: true })}>
               New ticket
             </CrmButton>

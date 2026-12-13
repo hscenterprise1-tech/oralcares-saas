@@ -74,7 +74,7 @@ class SupportController extends Controller
             /* A ticket belongs to a customer: our own company is not one, and was offered in the list. */
             'organizations' => Organization::query()->customerAccounts()->orderBy('name')->get(['id', 'name']),
             'agents' => $this->agents(),
-            'can' => ['manage' => Gate::allows('manage-support')],
+            'can' => ['manage' => Gate::allows('manage-support'), 'manageTargets' => Gate::allows('manage-support-targets')],
         ]);
     }
 
@@ -214,7 +214,7 @@ class SupportController extends Controller
      */
     public function updateSla(Request $request)
     {
-        Gate::authorize('manage-support');
+        Gate::authorize('manage-support-targets');
 
         $validated = $request->validate([
             'targets' => ['required', 'array'],

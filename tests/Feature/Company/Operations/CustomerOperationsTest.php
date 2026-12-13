@@ -56,7 +56,7 @@ beforeEach(function () {
     }
 
     $this->admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
-    $this->agent = opsUser(['view-support', 'manage-support']);
+    $this->agent = opsUser(['view-support', 'manage-support', 'manage-support-targets']);
     $this->reader = opsUser(['view-support', 'view-reports', 'view-audit-logs', 'view-notifications']);
 });
 
