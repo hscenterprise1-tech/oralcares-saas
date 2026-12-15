@@ -297,6 +297,7 @@ class FinanceController extends Controller
         $validated = $request->validate([
             'status' => ['required', Rule::enum(ExpenseStatus::class)],
             'payment_reference' => ['nullable', 'string', 'max:255'],
+            'reason' => ['nullable', 'required_if:status,rejected', 'string', 'max:500'],
         ]);
 
         $target = ExpenseStatus::from($validated['status']);
@@ -306,7 +307,7 @@ class FinanceController extends Controller
          * `manage-expenses`, so the person who claims one does not
          * automatically get to sign it off.
          */
-        Gate::authorize($target === ExpenseStatus::Approved ? 'approve-expenses' : 'manage-expenses');
+        Gate::authorize(in_array($target, [ExpenseStatus::Approved, ExpenseStatus::Rejected], true) ? 'approve-expenses' : 'manage-expenses');
 
         try {
             $this->expenses->transition($expense, $target, $request->user(), $validated);
@@ -318,7 +319,7 @@ class FinanceController extends Controller
             app(WorkplaceNotifier::class)->send(
                 $expense->submitter,
                 'Your expense claim is '.strtolower($target->label()),
-                "{$expense->expense_number}: {$expense->description}.",
+                "{$expense->expense_number}: {$expense->description}.".($target === ExpenseStatus::Rejected ? " Reason: {$expense->rejection_reason}" : ''),
                 route('company.me.index'),
             );
         }

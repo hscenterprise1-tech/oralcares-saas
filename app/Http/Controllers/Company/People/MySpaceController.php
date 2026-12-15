@@ -82,7 +82,7 @@ class MySpaceController extends Controller
                     'has_receipt' => $claim->receipt_path !== null,
                 ])->all(),
             'unpaidClaimTotal' => (float) CompanyExpense::where('submitted_by', $user->id)
-                ->where('status', '!=', ExpenseStatus::Paid->value)->sum('amount'),
+                ->whereNotIn('status', [ExpenseStatus::Paid->value, ExpenseStatus::Rejected->value])->sum('amount'),
             'checklist' => $employee ? ChecklistController::rows($employee) : [],
             'announcements' => CompanyAnnouncement::query()->current()->with('publisher:id,name')->limit(6)->get()
                 ->map(fn (CompanyAnnouncement $notice) => AnnouncementController::row($notice))->all(),

@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Company\CustomerSuccess;
 use App\ActivityType;
 use App\BranchStatus;
 use App\ClinicStatus;
+use App\Exceptions\ResourceLimitExceededException;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Clinic;
 use App\Models\Organization;
 use App\Services\CustomerSuccess\AccountStructureService;
+use App\Services\ResourceLimitService;
 use App\UserType;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
@@ -94,7 +97,23 @@ class AccountStructureController extends Controller
             'is_main' => ['nullable', 'boolean'],
         ]);
 
-        $branch = $this->structure->createBranch($clinic, $validated);
+        /*
+         * A branch beyond what the plan sells is refused here too, not only in the
+         * clinic's own portal. A clinic with no active plan has nothing to count against.
+         */
+        try {
+            $branch = DB::transaction(function () use ($clinic, $validated) {
+                $limits = app(ResourceLimitService::class);
+
+                if ($limits->getActiveSubscription($clinic) !== null) {
+                    $limits->assertBranchAvailable($clinic);
+                }
+
+                return $this->structure->createBranch($clinic, $validated);
+            });
+        } catch (ResourceLimitExceededException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         $this->record($request, $organization, ActivityType::RecordCreated, "Branch \"{$branch->name}\" added to clinic \"{$clinic->name}\".");
 

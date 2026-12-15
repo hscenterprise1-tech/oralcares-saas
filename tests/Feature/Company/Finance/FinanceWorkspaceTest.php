@@ -217,6 +217,58 @@ it('refuses to let the claimant approve their own expense', function () {
     expect($expense->fresh()->status)->toBe(ExpenseStatus::Submitted);
 });
 
+it('rejects an expense with a reason, who did it and when, and counts it nowhere', function () {
+    $expense = expenseAt(ExpenseStatus::Submitted->value, 6500, ['submitted_by' => $this->claimant->id]);
+
+    $this->actingAs($this->approver)
+        ->post(route('company.finance.expenses.transition', $expense), ['status' => 'rejected', 'reason' => 'No bill attached'])
+        ->assertSessionHasNoErrors();
+
+    $expense = $expense->fresh();
+
+    expect($expense->status)->toBe(ExpenseStatus::Rejected)
+        ->and($expense->rejection_reason)->toBe('No bill attached')
+        ->and($expense->rejected_by)->toBe($this->approver->id)
+        ->and($expense->rejected_at)->not->toBeNull()
+        ->and(CompanyExpense::committed()->sum('amount'))->toEqual(0)
+        ->and(CompanyExpense::awaitingApproval()->sum('amount'))->toEqual(0);
+
+    $this->actingAs($this->claimant)->get(route('company.me.index'))
+        ->assertInertia(fn ($page) => $page->where('unpaidClaimTotal', fn ($total) => (float) $total === 0.0));
+});
+
+it('does not reject without a reason, and does not let a rejected expense be approved or paid', function () {
+    $expense = expenseAt(ExpenseStatus::Submitted->value, 3000, ['submitted_by' => $this->claimant->id]);
+
+    $this->actingAs($this->approver)
+        ->post(route('company.finance.expenses.transition', $expense), ['status' => 'rejected'])
+        ->assertSessionHasErrors('reason');
+
+    expect($expense->fresh()->status)->toBe(ExpenseStatus::Submitted);
+
+    $this->actingAs($this->approver)
+        ->post(route('company.finance.expenses.transition', $expense), ['status' => 'rejected', 'reason' => 'Duplicate'])
+        ->assertSessionHasNoErrors();
+
+    foreach (['approved', 'paid'] as $status) {
+        $this->actingAs($this->approver)
+            ->post(route('company.finance.expenses.transition', $expense), ['status' => $status])
+            ->assertSessionHasErrors('status');
+    }
+
+    expect($expense->fresh()->status)->toBe(ExpenseStatus::Rejected);
+});
+
+it('lets only an approver reject an expense', function () {
+    $expense = expenseAt(ExpenseStatus::Submitted->value, 3000, ['submitted_by' => $this->claimant->id]);
+
+    $this->actingAs($this->claimant)
+        ->post(route('company.finance.expenses.transition', $expense), ['status' => 'rejected', 'reason' => 'Changed my mind'])
+        ->assertForbidden();
+
+    expect($expense->fresh()->status)->toBe(ExpenseStatus::Submitted);
+});
+
 it('treats the legacy pending status as submitted rather than rewriting it', function () {
     /*
      * One row in the real database carries `pending`, written before the
@@ -225,7 +277,7 @@ it('treats the legacy pending status as submitted rather than rewriting it', fun
     $expense = expenseAt('pending', 28400);
 
     expect($expense->status)->toBe(ExpenseStatus::Pending)
-        ->and($expense->status->allowedNext())->toBe([ExpenseStatus::Approved]);
+        ->and($expense->status->allowedNext())->toBe([ExpenseStatus::Approved, ExpenseStatus::Rejected]);
 
     $this->actingAs($this->approver)
         ->post(route('company.finance.expenses.transition', $expense), ['status' => 'approved'])

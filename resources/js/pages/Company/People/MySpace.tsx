@@ -200,7 +200,7 @@ export default function MySpace({ person, hasRecord, today, leave, leaveRequests
                         · {row.type} · {row.days} {row.days === 1 ? 'day' : 'days'}
                       </span>
                     </span>
-                    <CrmStatusPill tone={row.status === 'approved' ? 'good' : row.status === 'pending' ? 'warn' : 'neutral'}>{row.status_label}</CrmStatusPill>
+                    <CrmStatusPill tone={row.status === 'approved' ? 'good' : row.status === 'rejected' ? 'bad' : row.status === 'pending' ? 'warn' : 'neutral'}>{row.status_label}</CrmStatusPill>
                     {row.can_cancel && (
                       <button type="button" onClick={() => cancelLeave(row)} className="text-[12.5px] font-semibold text-[#2F6BE4]">
                         Cancel

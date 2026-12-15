@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\CompanyEmployee;
 use App\Models\CompanySupportSlaTarget;
 use App\Models\Task;
 use App\Models\User;
@@ -65,4 +66,17 @@ it('gives the new permission to desk leads on a database that already has the ro
 
     expect($manager->fresh()->hasPermissionTo('manage-support-targets'))->toBeTrue()
         ->and(Role::findByName('Support Executive', 'web')->hasPermissionTo('manage-support-targets'))->toBeFalse();
+});
+
+it('does not list colleagues to a login that has no employee record and manages nobody', function () {
+    CompanyEmployee::factory()->count(3)->create();
+
+    $this->actingAs(User::factory()->create(['user_type' => UserType::CompanyUser]))
+        ->get(route('company.work.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('employees', 0));
+
+    $this->actingAs(staffHolding('HR Manager'))
+        ->get(route('company.work.index'))
+        ->assertInertia(fn ($page) => $page->has('employees', 3));
 });

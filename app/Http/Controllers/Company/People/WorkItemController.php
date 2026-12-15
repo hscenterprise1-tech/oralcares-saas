@@ -48,7 +48,8 @@ class WorkItemController extends Controller
                 'by' => $item->creator?->name,
                 'removable' => $manages || (int) $item->created_by === (int) $user->id,
             ])->all(),
-            'employees' => CompanyEmployee::with('user:id,name')->get()
+            /* Names to hand a task to are for people who can hand one out. */
+            'employees' => $mine === null && ! $manages ? [] : CompanyEmployee::with('user:id,name')->get()
                 ->reject(fn (CompanyEmployee $e) => in_array($e->employment_status->value, ['terminated', 'resigned'], true))
                 ->map(fn (CompanyEmployee $e) => ['id' => $e->id, 'name' => $e->user?->name ?? $e->employee_code])
                 ->values()->all(),

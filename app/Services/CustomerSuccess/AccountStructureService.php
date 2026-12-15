@@ -108,7 +108,7 @@ class AccountStructureService
      */
     public function createBranch(Clinic $clinic, array $data): Branch
     {
-        return DB::transaction(function () use ($clinic, $data) {
+        $branch = DB::transaction(function () use ($clinic, $data) {
             $isMain = (bool) ($data['is_main'] ?? false);
 
             /* A clinic's first branch is its main one whether or not anybody said so. */

@@ -67,7 +67,7 @@ class ChecklistAutomation
             'Salary added to payroll' => EmployeeCompensation::where('employee_id', $employee->id)->exists(),
             'Resignation or termination recorded' => $employee->employment_status->value === 'resigned',
             'Company equipment returned' => ! CompanyAsset::where('employee_id', $employee->id)->exists(),
-            'Pending claims and leave settled' => ! CompanyExpense::where('submitted_by', $employee->user_id)->where('status', '!=', ExpenseStatus::Paid->value)->exists()
+            'Pending claims and leave settled' => ! CompanyExpense::where('submitted_by', $employee->user_id)->whereNotIn('status', [ExpenseStatus::Paid->value, ExpenseStatus::Rejected->value])->exists()
                 && ! $employee->leaveRequests()->where('status', 'pending')->exists(),
             default => false,
         };

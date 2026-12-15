@@ -44,14 +44,14 @@ Screens/Backend/Tests: ✓ present, ◐ partly, ✗ none found. Permissions "✓
 | Provisioning lifecycle | ✓ | ✓ | ✓ | ◐ | ✓ | PARTIAL | Needs a worker; partial-failure window (L9) |
 | Subscriptions | ✓ | ✓ | ✓ | ✓ | ✓ | COMPLETE | Old duplicate screens still exist |
 | Renewals | ✓ | ✓ | ◐ | ◐ | ✓ | PARTIAL | Legacy CRM role can raise renewal bills |
-| Branch management | ✗ | ◐ | — | ✗ | — | MISSING | No Company screen; branches are made in the Clinic portal (confirm this is intended) |
+| Branch management | ✓ | ✓ | ✓ | ✓ | ✓ | COMPLETE | Corrected 15 Dec: branches are added and edited inside a customer account; plan limit now enforced there |
 | Product / module entitlements | ✓ | ✓ | ✓ | NOT VERIFIED | ◐ | PARTIAL | Enforcement is Clinic-side, not audited |
 | Dental and Physio plan management | ◐ | ◐ | ✓ | NOT VERIFIED | ◐ | NOT VERIFIED | No separate screens; part of Packages |
 | Add-ons and usage limits | ✓ | ✓ | ✓ | ◐ | ◐ | PARTIAL | Limits enforced in Clinic branch/staff controllers; `CheckLicenseLimit` middleware is unused |
 | Finance dashboard | ✓ | ✓ | ✓ | ✓ | ✓ | COMPLETE | — |
 | Invoices | ✓ | ✓ | ✓ | ✓ | ✓ | COMPLETE | — |
 | Payments and collections | ✓ | ✓ | ✓ | ◐ | ✓ | PARTIAL | Online gateway never run live |
-| Receivables / outstanding | ◐ | ✓ | ✓ | ◐ | ✓ | PARTIAL | No ageing screen; "Pending collection" can differ from ledger (L31) |
+| Receivables / outstanding | ◐ | ✓ | ✓ | ◐ | ✓ | PARTIAL | Ageing buckets exist as a Finance overview card (corrected 15 Dec); "Pending collection" can differ from ledger (L31) |
 | Refunds, voids, reconciliation | ◐ | ✓ | ✓ | ◐ | ✓ | PARTIAL | No reconciliation screen; refund/credit-note races not tested |
 | Finance reports and exports | ✓ | ✓ | ✓ | ✓ | ✓ | COMPLETE | No direct payments-list export |
 | Expenses, vendors, recurring bills | ✓ | ✓ | ✓ | ◐ | ✓ | PARTIAL | **No reject action** for an expense |
@@ -115,7 +115,7 @@ Master Admin was not part of this probe (covered by the 9–10 Dec walks).
 | Flow | Classification | Note |
 |---|---|---|
 | A. Lead → follow-up → demo → trial → quotation → deal → payment → provisioning | Implemented, partly verified | Tested and walked earlier; WhatsApp, mail, gateway and worker mocked |
-| B. Customer → subscription → renewal → invoice → payment → outstanding | Implemented, partly verified | L31; no ageing view |
+| B. Customer → subscription → renewal → invoice → payment → outstanding | Implemented, partly verified | L31; ageing is a Finance overview card |
 | C. Payment → refund/void → ledger → invoice balance → audit | Implemented, partly verified | Refund/credit-note concurrency and gateway refunds not tested |
 | D. Employee → attendance → payroll → approval → lock → payment | Implemented and verified (in-app) | Draft → Calculated → Pending approval → Approved → Locked → Paid; preparer cannot approve |
 | E. Campaign → conversation → lead handoff → CRM owner | Implemented, partly verified; blocked by integration | Handoff tested; no live message |
@@ -138,7 +138,7 @@ No layout fault was recorded on 10 December. The Clinic redesign committed since
 
 High-impact gaps:
 - Overlapping screens: `subscriptions`, `usage`, `lifecycle`, `crm/subscriptions`, `crm/renewals` alongside Customer success.
-- No reject button on expenses.
+- Expense reject added 15 Dec.
 - Unpaginated employee list.
 - Label and wording: "Pending collection" (L31), "No value" for hidden values (L1), recovery-code error text (L32).
 
@@ -162,8 +162,8 @@ High-impact gaps:
 
 1. **Finished:** every row marked COMPLETE above.
 2. **Unfinished:** every row marked PARTIAL, MISSING, BLOCKED, NOT VERIFIED or OWNER DECISION.
-3. **Missing screens and actions:** expense reject; Company branch screen; receivables ageing; reconciliation screen; Users screen; separate Dental/Physio plan screens; exports for employees, payroll register, audit and tickets. Confirm which of these were ever intended.
-4. **Missing backend:** expense rejection state; a 2FA requirement rule.
+3. **Missing screens and actions:** reconciliation screen; Users screen; separate Dental/Physio plan screens; exports for employees, payroll register, audit and tickets. Confirm which of these were ever intended.
+4. **Missing backend:** a 2FA requirement rule.
 5. **Permission and security gaps:** role findings 1–4; optional 2FA.
 6. **Workflow gaps:** nothing external has run; trial setup link has one channel; partial provisioning window.
 7. **UI/UX gaps:** listed above.
@@ -176,7 +176,7 @@ High-impact gaps:
     2. Re-run the fresh-install check on that commit.
     3. Decide D6a; until then assign no legacy role and confirm production has no holder.
     4. Require 2FA for Master Admin and finance roles.
-    5. Add expense rejection.
+    5. (Done 15 Dec: expense rejection.)
     6. Set up the server, mail, worker, scheduler and the Meta app secret.
     7. Take a backup and restore it once.
     8. Real Meta signature test, then one real message and one test payment.

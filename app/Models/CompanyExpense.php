@@ -36,6 +36,9 @@ class CompanyExpense extends Model
         'paid_by',
         'paid_at',
         'payment_reference',
+        'rejected_by',
+        'rejected_at',
+        'rejection_reason',
         'receipt_path',
         'vendor_id',
         'tax_amount',
@@ -51,6 +54,7 @@ class CompanyExpense extends Model
             'submitted_at' => 'datetime',
             'approved_at' => 'datetime',
             'paid_at' => 'datetime',
+            'rejected_at' => 'datetime',
         ];
     }
 

@@ -42,6 +42,7 @@ interface ExpenseItem {
   approved_at?: string | null;
   paid_at?: string | null;
   payment_reference?: string | null;
+  rejection_reason?: string | null;
 }
 
 interface ExpensesWorkspaceProps {
@@ -80,13 +81,15 @@ const STATUS_LABEL: Record<string, string> = {
   submitted: 'Submitted',
   approved: 'Approved',
   paid: 'Paid',
+  rejected: 'Rejected',
 };
 
-const STATUS_TONE: Record<string, 'green' | 'yellow' | 'blue' | 'neutral'> = {
+const STATUS_TONE: Record<string, 'green' | 'yellow' | 'blue' | 'red' | 'neutral'> = {
   pending: 'yellow',
   submitted: 'yellow',
   approved: 'blue',
   paid: 'green',
+  rejected: 'red',
 };
 
 const CATEGORY_FILTERS = [
@@ -125,6 +128,8 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can, ve
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [payFor, setPayFor] = useState<ExpenseItem | null>(null);
+  const [rejectFor, setRejectFor] = useState<ExpenseItem | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
   const [paymentReference, setPaymentReference] = useState('');
   /* Own claims are signed by someone else, unless there is nobody else to sign. */
   const myId = (usePage().props as { auth?: { user?: { id: number } } }).auth?.user?.id;
@@ -342,6 +347,14 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can, ve
                       Approve
                     </CrmButton>
                   )}
+                  {can.approve && (exp.status === 'submitted' || exp.status === 'pending') && (
+                    <CrmButton size="sm" onClick={() => { setRejectFor(exp); setRejectReason(''); }}>
+                      Reject
+                    </CrmButton>
+                  )}
+                  {exp.status === 'rejected' && exp.rejection_reason && (
+                    <span className="text-[11.5px] text-ovs-crm-text-muted">Reason: {exp.rejection_reason}</span>
+                  )}
                   {can.manage && exp.status === 'approved' && (
                     <CrmButton size="sm" tone="primary" onClick={() => { setPayFor(exp); setPaymentReference(''); }}>
                       Mark paid
@@ -533,6 +546,44 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can, ve
           <p className="mt-2 text-[11.5px] text-ovs-crm-text-muted">
             No ledger entry is posted. This records that the money moved, and when.
           </p>
+        </div>
+      </CrmModal>
+      <CrmModal
+        open={rejectFor !== null}
+        onClose={() => setRejectFor(null)}
+        title="Reject expense"
+        description={rejectFor ? `${rejectFor.expense_number} — ${formatCurrency(rejectFor.amount)}` : ''}
+        size="sm"
+        footer={
+          <>
+            <CrmButton tone="ghost" onClick={() => setRejectFor(null)}>
+              Cancel
+            </CrmButton>
+            <CrmButton
+              tone="primary"
+              disabled={rejectReason.trim() === ''}
+              onClick={() => {
+                if (rejectFor) {
+                  move(rejectFor, 'rejected', { reason: rejectReason.trim() });
+                  setRejectFor(null);
+                }
+              }}
+            >
+              Reject
+            </CrmButton>
+          </>
+        }
+      >
+        <div className="pt-1">
+          <label className="block text-[11.5px] font-semibold text-ovs-crm-text-secondary">Reason</label>
+          <CrmInput
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="The person who claimed it will see this"
+            maxLength={500}
+            className="mt-1 w-full"
+          />
+          <p className="mt-2 text-[11.5px] text-ovs-crm-text-muted">A rejected expense is not counted in any total and cannot be approved later.</p>
         </div>
       </CrmModal>
     </FinanceShell>

@@ -20,6 +20,7 @@ enum ExpenseStatus: string
     case Submitted = 'submitted';
     case Approved = 'approved';
     case Paid = 'paid';
+    case Rejected = 'rejected';
 
     public function label(): string
     {
@@ -28,6 +29,7 @@ enum ExpenseStatus: string
             self::Submitted => 'Submitted',
             self::Approved => 'Approved',
             self::Paid => 'Paid',
+            self::Rejected => 'Rejected',
         };
     }
 
@@ -42,9 +44,9 @@ enum ExpenseStatus: string
     public function allowedNext(): array
     {
         return match ($this) {
-            self::Pending, self::Submitted => [self::Approved],
+            self::Pending, self::Submitted => [self::Approved, self::Rejected],
             self::Approved => [self::Paid],
-            self::Paid => [],
+            self::Paid, self::Rejected => [],
         };
     }
 

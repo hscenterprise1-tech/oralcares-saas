@@ -83,6 +83,12 @@ class ExpenseService
             throw new InvalidArgumentException('An expense cannot be approved by the person who submitted it.');
         }
 
+        $reason = trim((string) ($context['reason'] ?? ''));
+
+        if ($target === ExpenseStatus::Rejected && $reason === '') {
+            throw new InvalidArgumentException('Say why the expense is being rejected.');
+        }
+
         $stamp = match ($target) {
             ExpenseStatus::Approved => ['approved_at' => now(), 'approved_by' => $actor?->id],
             ExpenseStatus::Paid => [
@@ -90,6 +96,7 @@ class ExpenseService
                 'paid_by' => $actor?->id,
                 'payment_reference' => $context['payment_reference'] ?? null,
             ],
+            ExpenseStatus::Rejected => ['rejected_at' => now(), 'rejected_by' => $actor?->id, 'rejection_reason' => $reason],
             default => [],
         };
 

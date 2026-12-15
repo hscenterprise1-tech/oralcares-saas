@@ -4,9 +4,12 @@ use App\BranchStatus;
 use App\ClinicStatus;
 use App\Models\Branch;
 use App\Models\Clinic;
+use App\Models\CompanyPlan;
+use App\Models\CompanySubscription;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\CustomerSuccess\AccountStructureService;
+use App\SubscriptionStatus;
 use App\UserType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -325,4 +328,26 @@ it('sends the account page the clinic users who may own a clinic', function () {
                     && ! collect($owners)->pluck('name')->contains('Foreign Tenant Owner'))
             )
         );
+});
+
+it('refuses a branch beyond what the plan sells, and counts the one it just added', function () {
+    $clinic = Clinic::factory()->create(['organization_id' => $this->organization->id]);
+
+    CompanySubscription::create([
+        'organization_id' => $this->organization->id,
+        'clinic_id' => $clinic->id,
+        'company_plan_id' => CompanyPlan::factory()->create()->id,
+        'status' => SubscriptionStatus::Active,
+        'starts_at' => now()->subMonth(),
+        'ends_at' => now()->addMonths(11),
+        'max_users' => 10,
+        'max_branches' => 1,
+    ]);
+
+    $url = route('company.customer-success.accounts.clinics.branches.store', [$this->organization, $clinic]);
+
+    $this->actingAs($this->admin)->post($url, ['name' => 'First'])->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->post($url, ['name' => 'Second'])->assertSessionHas('error');
+
+    expect($clinic->branches()->pluck('name')->all())->toBe(['First']);
 });
