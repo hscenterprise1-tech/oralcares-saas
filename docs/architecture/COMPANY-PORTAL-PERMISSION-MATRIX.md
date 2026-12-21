@@ -1,12 +1,12 @@
 # Company Portal: role and permission matrix
 
-Phase 1 blueprint, revision 2, 22 December 2026.
+Phase 1 blueprint, revision 3, 22 December 2026.
 
 **Preserve rule.** Every permission rule already enforced and tested stays. This document records them, names the defects, and sets the target model. It does not change any role.
 
 ## 0. Evidence
 
-- 31 roles and 174 permissions, read from `spatie_roles`, `spatie_permissions`, `spatie_role_has_permissions` on the development database. Guard `web`. One user exists (the Master Admin), so **no role has a holder on this database**; the role definitions are seeded.
+- 31 roles and 174 permissions, read from `spatie_roles`, `spatie_permissions`, `spatie_role_has_permissions` on the development database. **175 permissions after migration 7**, which creates `manage-support-targets` (section 11). The 31 roles are 18 in the Company role catalogue (`CompanyRoleCatalogue`), 9 retired legacy names, and 4 clinic-side roles (Billing Staff, Clinic Admin, Doctor, Receptionist). Guard `web`. One user exists (the Master Admin), so **no role has a holder on this database**; the role definitions are seeded.
 - 21 `Gate::define` aliases in `AppServiceProvider` resolve route gate names to database permissions through `App\Support\CrmPermissions`.
 - Route-by-role behaviour was probed on 9 December (14,586 role and route pairs, no access changes) and is recorded in `docs/handover/company-portal-role-permission-matrix.md` and `company-portal-role-matrix.csv`. That probe is not repeated; this document links to it.
 - Gate and permission usage in sections 5 and 6 was computed from source on 22 December 2026.
@@ -383,3 +383,24 @@ None of these exists today. Each is created in the phase shown with a route gate
 | Role or permission change | `roles.manage` holder | none | Audit entry mandatory; Master Admin changes are audited too |
 
 **Department and branch restriction (decision recorded).** Company staff are not branch scoped. The scope tools are the CRM level (own, team, all), module permissions, the contract-value rule (D1) and report-section rules. A department scope is not introduced unless the owner asks (D-P1).
+
+## 11. Reconciliation of `manage-support-targets` and migration 7 (Revision 3, finding 6)
+
+Checked on 22 December 2026 against the code, the role catalogue, the development database and the tests.
+
+| Layer | Finding |
+|---|---|
+| Purpose | Lets a person set the first-response and resolution time targets per ticket priority (the support SLA targets) |
+| Gate and route | Route `POST company/support/sla` (`company.support.sla.update`) sits in the Company support group behind `can:manage-support`. The action `SupportController::updateSla` then calls `Gate::authorize('manage-support-targets')` before it validates, so the stricter permission is enforced in the action body, visible to the route audit. The support page tells the screen `can.manageTargets = Gate::allows('manage-support-targets')`, so the button is shown only to those it would not refuse |
+| Role catalogue (`CompanyRoleCatalogue`, 18 roles) | Named for Operations Manager, Customer Success Manager and Support Manager; CEO and Super Admin receive every permission the catalogue names, which includes this one. Not granted to Support Executive |
+| Migration 7 (`2026_12_13_150853`) | Creates the permission if absent and grants it to exactly five roles: CEO, Super Admin, Operations Manager, Customer Success Manager, Support Manager. `down()` deletes the permission, which removes it from every role |
+| Development database | The permission is **not defined** there (not among the 174), because migration 7 has not run. The only difference between the catalogue and the seeded roles is this permission on exactly those five roles: CEO 84 vs 83, Super Admin 84 vs 83, Operations Manager 50 vs 49, Customer Success Manager 13 vs 12, Support Manager 7 vs 6; the other 13 catalogue roles match exactly. After migration 7 the database equals the catalogue |
+| Effect until migration 7 runs | On the development database only the Master Admin can set SLA targets (the Master Admin bypass); the Support Manager and the four other roles are refused. On a fresh install the permission comes from the seeder and the migration together |
+| Tests | `CompanyRoleLimitsTest` proves Support Manager, Customer Success Manager and Operations Manager may set targets and Support Executive may not (response 403, no row written, and the screen flag matches); it also runs migration 7 against a database that already has the roles and shows the grant, and shows Support Executive is not granted. `CustomerOperationsTest` uses an agent that holds the permission |
+| Earlier statement corrected | The usage computation in section 6 compared route and code references with the permissions defined on the development database, so it could not list this permission; it is referenced in code and defined in the catalogue and migration |
+
+**Reconciled counts.** Permissions named by the catalogue: 84. Defined on the development database: 174 now, 175 after migration 7. Roles: 31 on the database, of which 18 are in the catalogue.
+
+**Required actions (documentation only now; code and database untouched).** (1) Apply migration 7 to the development database under decision D-G2 (it is a Company migration with a working `down()`). (2) Add a test, in Phase 12, that the SLA route is reachable by each of the five roles and refused for the others, using the catalogue as the source of truth. (3) Add a permission-reference test in Phase 17 that fails when the catalogue names a permission the database lacks after migrations.
+
+**Proposed permissions added by Revision 3 (all ADD, Phase 14 unless stated).** `view-whatsapp-quarantine` (see quarantined inbound messages of the shared number, Company operations role only, content masked by default) and `resolve-whatsapp-quarantine` (assign a quarantined message to a clinic after verification, always audited). Phase 9 adds `view-payment-integrity` (see the nightly payment-to-receipt check) for Finance Manager and System Administrator.

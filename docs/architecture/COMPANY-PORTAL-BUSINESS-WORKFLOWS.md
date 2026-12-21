@@ -1,6 +1,6 @@
 # Company Portal: business workflows
 
-Phase 1 blueprint, revision 2, 22 December 2026.
+Phase 1 blueprint, revision 3, 22 December 2026.
 
 Each workflow shows the **happy path as built**, the **target path**, and the **exceptions** (reversals, cancellations, failures). Steps marked **ADD** do not exist. State names follow the code where it exists. Decisions are listed as `D-xx` in the master blueprint, section 12; earlier owner decisions keep their number (D1 to D18 in `docs/handover/company-portal-open-decisions.md`).
 
@@ -16,8 +16,8 @@ Each workflow shows the **happy path as built**, the **target path**, and the **
 | Trial | Start, usage snapshots, health, reminders, extension with approval | Same | Rep, Manager |
 | Quotation | Versioned quotation, GST split, discount, internal approval, send, client-open tracking, proforma | Discount limit per role (D-F4) | Rep, Manager |
 | Negotiation | New version of the quotation; chase job nudges unanswered quotes after 10:00 daily | Same | Rep |
-| Payment | Advance or full payment recorded against the quotation | Same, via `PaymentRecorder` only (one intake path, Phase 9) | Finance, Rep |
-| Conversion | Paying in full moves the deal to Won and queues clinic provisioning | Same. A later void never changes the sales outcome: the deal stays Won, the payment status falls back and a collections flag appears (decision E, W11) | System |
+| Payment | A part payment, advance or full payment is recorded against the quotation; each becomes a `payments` row and, in the same transaction, one receipt row in `commercial_payments` (master blueprint 7.1.1) | Same, through `PaymentRecorder` only (one intake path, Phase 9) | Finance, Rep |
+| Conversion (Won) | **Exact rule:** the deal has a quotation in status Approved that is settled in full, meaning successful payments minus refunds are at least the grand total minus ₹0.01. It is applied automatically when a payment becomes successful, and queues clinic provisioning. A part payment or advance never wins the deal | Same rule. A later void never changes the sales outcome: the deal stays Won, the payment status falls back and a collections flag appears (decision E, W11) | System |
 
 **Exceptions**
 - **Lost:** reason mandatory; win-back date schedules `ProcessDueWinBacksJob`. Reopen needs a reason.
@@ -81,6 +81,8 @@ Plan chosen -> quotation -> payment -> subscription active (term 1/3/6/12 months
 | Void | `CommercialReversalService`; creates a reversing row (`reverses_id` unique), original kept | |
 | Refund and credit note | Routes `invoices/{invoice}/refunds`, `credit-notes`; credit-note PDF | Credit note must reduce taxable value and GST in the GST report (verify in Phase 9) |
 
+**Atomicity and recovery.** A payment, its receipt row and any invoice it completes commit together or not at all; a failure shows the user an error and a retry with the same form token returns the same result. Money that is booked but whose entitlement could not be applied is retried by a job. A nightly check proves every successful payment has exactly one receipt row (master blueprint 7.1.1). Payment, invoice and receipt rows are never deleted or edited; corrections are new rows (7.1.2).
+
 **Failed operations:** duplicate reference refused; overpayment refused with the amount still owed; a gateway callback arriving twice is recorded once; a payment on a voided invoice is refused. ADD (Phase 9): customer payment reminders and failed-payment recovery (reminder rules, a fresh pay link once, a collections task after 48 hours, escalation after 7 days), and a chargeback case. Nothing in these flows edits or deletes an issued invoice or a recorded payment.
 
 ## W5. Finance and accounting: money in to financial statements
@@ -104,6 +106,8 @@ Payroll approved ---> paid ---> statutory remittance
 | Manual journals | None | Accountant posts with reason and attachment; second person approves above a limit | 10 |
 | Statements | Net figure on dashboard | Trial balance, Profit and Loss, Balance sheet, Cash flow, ageing | 10 |
 | Period and year close | None | Monthly checklist, soft and hard close, year-end entry, opening balances roll forward | 10 |
+
+Every posting above is shown as a balanced journal in master blueprint 7.7.12 (invoice, payment, settlement, advance and its clearing, credit notes on paid and unpaid invoices, customer credit refund and application, void, revenue recognition).
 
 **Exceptions and failures**
 - Expense rejected before posting: no entry. Rejected after posting: reversing entry and the reason kept.
@@ -165,15 +169,16 @@ A deal carries four statuses that change independently (blueprint section 3).
 | Event | Sales outcome | Payment status | Contract status | Subscription status |
 |---|---|---|---|---|
 | Deal created through to quotation sent | open | unbilled | draft, sent | none |
-| Customer accepts quotation | open until won rule met | unbilled or invoiced | accepted | pending |
-| First required payment recorded in full | **won** | paid or part-paid | active | active (after provisioning) |
+| Customer accepts quotation (quotation status Approved) | open | unbilled or invoiced | accepted | pending |
+| **Approved quotation settled in full** (net successful payments at least the grand total minus ₹0.01; also fires from a gateway webhook) | **won** | paid | active | active (after provisioning) |
+| Part payment or advance recorded | open (stage may become Payment received) | part-paid | accepted | pending |
 | Payment voided | **unchanged (stays won)** | falls back to part-paid or unbilled; collections flag | unchanged | follows non-payment rules (reminder, grace, suspended) |
 | Refund or credit note | unchanged | refunded or credited | unchanged unless terminated | unchanged unless cancelled |
 | Contract terminated | unchanged | per credit note | terminated | cancelled at term end |
 | Deal lost | **lost** (person, reason) | n/a | draft or expired | none |
 | Reopened after lost | open | | | |
 
-Rules: only a person can set `lost`; no financial event sets it; the history table keeps every transition with actor and time.
+Rules: only a person can set `lost`; no financial event sets it; `won` has the single trigger written in W1 and in master blueprint section 3; the history table keeps every transition with actor and time.
 
 ## W12. Price history, tax master and numbering (Phase 7)
 

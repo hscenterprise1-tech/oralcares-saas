@@ -1,6 +1,6 @@
 # Company Portal: screen inventory and specification
 
-Phase 1 blueprint, revision 2, 22 December 2026. Phase numbers follow the approved roadmap.
+Phase 1 blueprint, revision 3, 22 December 2026. Phase numbers follow the approved roadmap.
 
 ## 0. Scope and how this was built
 
@@ -57,7 +57,7 @@ Authorized roles are shown as the gate that opens the screen. The roles that cur
 | `Crm/Leads/Profile` | Edit the deal profile | Discovery fields, branch counts | Save | Saving never erases other branches' counts (fixed 10 Dec) | | KEEP | Regression test exists |
 | `Crm/Demos/Show` | One demo | Time, mode, join link, feedback, rating | Reschedule, cancel, record feedback | Online demo needs a join link | | KEEP | Low rating raises an alert |
 | `Crm/TrialsWorkspace`, `Crm/Trials/Show` | Trials board and one trial | Dates, usage snapshot, health, extension requests | Start, extend (approval), convert, end | Extension needs a reason and approver with `approve-trial-extensions`; extension refused for a Won deal | Provisioning | KEEP | Extension cannot shorten a paid term |
-| `Crm/Commercial/Index`, `Show` | Quotations and the money on one deal | Versions, tax split, payments, invoice, receipts | Create, revise, send, approve, mark paid, void, download PDFs | Discount over the role's limit needs `approve-discounts`; GST per rule; payment amount ≤ outstanding; unique bank reference | Finance | KEEP | Paying in full wins the deal exactly once |
+| `Crm/Commercial/Index`, `Show` | Quotations and the money on one deal | Versions, tax split, payments, invoice, receipts | Create, revise, send, approve, mark paid, void, download PDFs | Discount over the role's limit needs `approve-discounts`; GST per rule; payment amount ≤ outstanding; unique bank reference | Finance | KEEP | The deal becomes Won only when an Approved quotation is settled in full (net successful payments at least the grand total minus ₹0.01); a part payment or advance never wins it |
 | `Crm/Targets/Index` | Sales targets and progress | Target, booked ARR, achieved | Set target | Target ≥ 0, period valid | Incentives | KEEP | Basis is Booked ARR, said on screen |
 | `Crm/Teams/Index`, `Show` | Sales teams | Members, routing, performance | Create team, add and remove member | Unique team name | | KEEP | One team model (cleanup C-11) |
 | `Crm/Settings/Index` | CRM rules | Stages, SLA, scoring, sources | Save | Positive numbers | | KEEP | |
@@ -109,7 +109,7 @@ Authorized roles are shown as the gate that opens the screen. The roles that cur
 
 | Screen | Purpose | Data displayed | Key actions | Forms and validation | Related | Class | Specific acceptance |
 |---|---|---|---|---|---|---|---|
-| `Operations/SupportWorkspace`, `SupportTicketDetail` | Tickets | Status, priority, SLA due, replies | Create, assign, reply, note, resolve, close | Reply not empty; resolve needs a note | Customers | FIX | Add routing, escalation and ratings (ADD, Phase 12) |
+| `Operations/SupportWorkspace`, `SupportTicketDetail` | Tickets | Status, priority, SLA due, replies | Create, assign, reply, note, resolve, close | Reply not empty; resolve needs a note | Customers | FIX | Add routing, escalation and ratings (ADD, Phase 12). SLA targets are edited with `manage-support-targets`, checked inside the action (permission matrix section 11) |
 | `Operations/SupportLibrary` | Knowledge and quick replies | | CRUD | | | KEEP | |
 | `CustomerSuccess/Setup/Index` | Customers still being set up | Steps done | Complete step | | Provisioning | KEEP | |
 | `Lifecycle/ProvisioningWorkspace` | Clinic creation runs | Stage, attempts, last error | Restart (D17), cancel | Reason and confirm | Deals | KEEP | |
@@ -140,7 +140,7 @@ Each new screen follows the common contract (section 1) and the single navy, tea
 | Approvals inbox | Everything waiting for me, by type | List with age, requester, amount, reason; decide with reason; never own requests | 1 | W10 | 3 |
 | System health | Is the platform healthy | Queue backlog, failed jobs, backup age, webhook rejections, provisioning failures, unposted sources, ledger control differences | 1, 14 | W17 | 3 |
 | Sales, CRM, Finance, HR, Support, Operations dashboards | Role homes | Blocks per KPI catalogue | 2 | | 4 |
-| Deal status panel (on the deal page) | Show the four statuses and the collections flag | Sales outcome, payment, contract, subscription; history | 3 | W11 | 5 |
+| Deal status panel (on the deal page) | Show the four statuses and the collections flag | Sales outcome, payment, contract, subscription; history. Won is shown only when an Approved quotation is settled in full; the panel explains what is missing otherwise | 3 | W11 | 5 |
 | Duplicate review queue | Possible duplicate leads and customers | Compare, merge, dismiss, never auto-merge | 3, 4 | W1 | 5 |
 | Customer state and history | One stored state with transitions | State, who, when, why | 4 | W2 | 6 |
 | Plan price history | Prices by effective date | Add future price, view past; no edit of past rows | 5 | W12 | 7 |
@@ -171,6 +171,9 @@ Each new screen follows the common contract (section 1) and the single navy, tea
 | Scheduled and saved reports | Recurring delivery | Report, filters, schedule, recipients, deliveries | 13 | W16 | 15 |
 | Sessions and devices | See and end sessions | List, revoke | 14 | | 15 |
 | Data retention and export | Policy and export | Retention settings, export request | 14 | | 15 |
+| Payment integrity report | Proof that every successful payment has one receipt row and no money record was edited or deleted | Nightly check results, repairs, exceptions | 7 | W4 | 9 |
+| Posting exceptions | Business records that could not post to the ledger | Unposted sources, reason, retry, resolve | 8 | W5 | 10 |
+| Quarantined inbound messages (shared WhatsApp number) | Messages that could not be assigned to one clinic | Masked text, age, hold, assign with evidence, purge date; Company operations role only | 12 | W7 | 14 |
 
 ## 3. Generated route evidence
 

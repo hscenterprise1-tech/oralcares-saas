@@ -1,13 +1,13 @@
 # Company Portal: database architecture
 
-Phase 1 blueprint, revision 2, 22 December 2026.
+Phase 1 blueprint, revision 3, 22 December 2026.
 
 ## 0. Evidence and limits
 
 - **Inspected:** the live development schema (`oralcares_saas`, MySQL on 127.0.0.1:3307) through `information_schema`, read-only: **350 tables**, with every foreign key and index. 453 migration files exist. **11 migrations are pending** on this database (list in section 8).
 - **Row counts are almost empty** on development: one organization (role `provider`, our own company), one lead, one invoice, no customer organization, no clinic, no subscription. This document therefore proves **structure**, not volume or data quality. Nothing about production counts is claimed.
 - No table below is assumed. Tables that do not exist are in section 4 and are marked ADD.
-- The generated catalog in section 9 lists the 149 tables that belong to the Company domain. The other ~550 are Clinic, clinical, patient, geography and inventory tables and are out of scope except where Company reads them.
+- **Table count reconciled (Revision 3).** The live schema has **350 base tables** (`information_schema`, base tables only). The catalogue in section 9 selects **149** of them by the grouping rules shown there; the **remaining 201** are Clinic, clinical, patient, geography, laboratory, inventory, treatment and similar tables (largest groups by name prefix: clinic 47, patient 32, clinical 14, inventory 9, ent 6, geo 6, lab 6, treatment 6, catalog 5, physio 5). 149 + 201 = 350. "Company-domain" here means the catalogue selection: it includes shared platform tables the Company Portal also uses (`users`, `organizations`, `clinics`, `branches`, `sessions`, `jobs`, `notifications`, the spatie role tables) and the clinic-side WhatsApp tables that Company staff manage. It does not mean the tables are owned by Company alone. An earlier draft said 700 and then "about 550"; both were wrong.
 
 ## 1. Tenancy model
 
@@ -80,7 +80,7 @@ company_expenses n-1 company_vendors ; company_recurring_expenses -> company_exp
 
 | Needed for | Proposed table | Notes |
 |---|---|---|
-| Accounting | `acc_accounts`, `acc_journal_entries`, `acc_journal_lines`, `acc_periods` | Only if D-A1 chooses double entry |
+| Accounting | `acc_accounts`, `acc_journal_entries`, `acc_journal_lines`, `acc_periods` | Decided (C): full design in section 10 |
 | Bank reconciliation | `fin_bank_accounts`, `fin_bank_statement_lines`, `fin_reconciliations` | |
 | Gateway settlements | `fin_gateway_settlements` | Match Razorpay payouts to payments |
 | Plan price history | `company_plan_prices` with `effective_from` | Quotations store the price they used |
@@ -91,7 +91,7 @@ company_expenses n-1 company_vendors ; company_recurring_expenses -> company_exp
 | Approvals | `approval_requests` | One queue for every approval type |
 | Scheduled reports | `report_schedules`, `report_deliveries` | |
 | Offboarding | `company_employee_exits` | |
-| Statutory payroll | `company_statutory_settings`, lines on `company_payroll_entry_lines` | D-H1 |
+| Statutory payroll | `company_statutory_settings`, lines on `company_payroll_entry_lines` | Statutory payroll is in scope (settings: D-H1a) |
 | Sessions | uses `sessions` table; add `session_events` only if device history is required | |
 
 ## 5. Indexes
@@ -103,8 +103,9 @@ company_expenses n-1 company_vendors ; company_recurring_expenses -> company_exp
 
 ## 6. Financial transaction integrity
 
-- All money writes run through `PaymentRecorder` and `CommercialReversalService` inside a transaction with a row lock on the bill. Race tests proved one payment from three concurrent sends (6 December). Not raced: subscription-bill payment, quotation payment, void against payment.
-- Payments are never deleted; a void adds a reversing row.
+- All staff and gateway money writes run through `PaymentRecorder`, `CommercialLedgerService` and `CommercialReversalService` inside a transaction with a row lock on the bill. Race tests proved one payment from three concurrent sends (6 December). Not raced: subscription-bill payment, quotation payment, void against payment. The exact roles of `payments` and `commercial_payments`, the 1:1 rule, the atomic transaction, recovery, idempotency and the ledger posting source are in master blueprint 7.1.1.
+- **Append-only is not yet enforced everywhere.** `payments` uses `SoftDeletes` (a pending or failed row can be soft-deleted; a settled row cannot), `payments.status` and the void columns are edited by the void action, and `commercial_payments` and `commercial_invoices` have no model guard, no test and no database restriction. Nothing in the application deletes them today. Development has 2 payments and none soft-deleted; production is unknown and must be counted before the change. The enforcement design (model allow-lists, writers, routes, database privileges, tests) is in master blueprint 7.1.2 and is built in Phase 9.
+- **Vocabulary gap (G8).** `commercial_payments.payment_type` holds `deal`, `charge`, `refund`, `credit_note` and `void`; subscription charges (`charge`) have no `payments` row, so the 1:1 receipt rule does not hold for them yet (Phase 9).
 - Amounts after GST: stored as `taxable_amount`, `cgst_amount`, `sgst_amount`, `igst_amount`, `final_amount` on `commercial_invoices`; quotations hold the same split. Prices include GST; revenue figures are ex-GST (decision 10 December).
 - No ledger yet: the balance of a bill is derived from payment rows. The double-entry design in section 10 replaces this from Phase 10 (decision C).
 
@@ -126,7 +127,7 @@ Finding A1: `PaymentRecorder`, `CommercialReversalService` and a few controllers
 - 453 files. All 11 pending migrations were rehearsed on 22 December on a disposable copy of the development database (apply, roll back, re-apply: all clean); the copy was then dropped, and the real database was not touched. Fresh installs were repaired on 10 December (an old Clinic migration had blocked `migrate` on empty MySQL).
 - **Pending on the development database (11):**
   `2026_12_12_090000`, `2026_12_12_091534`, `2026_12_12_202528`, `2026_12_12_223731`, `2026_12_13_090000`, `2026_12_13_120000` (clinical, Clinic), **`2026_12_13_150853_grant_support_targets_permission_to_support_managers` (Company)**, **`2026_12_15_125614_add_rejection_to_company_expenses` (Company)**, `2026_12_15_231117`, `2026_12_17_140000` (Clinic), `2026_12_22_090000` (Clinic).
-- None were run in this phase.
+- None were run in this phase. Migration 7 (`manage-support-targets`) is reconciled with the permission matrix, role catalogue, route, gate and tests in `COMPANY-PORTAL-PERMISSION-MATRIX.md` section 11: until it runs, that permission does not exist on the development database.
 - Order rule for new work: Company migrations must not depend on Clinic table changes that are unmerged. Every new Company migration gets a dry-run note and a rollback in its pull request.
 - Data migrations that are **not** to be run without approval: `data:convert-times-to-ist` (D2a), `finance:attribute-payments --apply` (D10), legacy role mapping (D6a).
 
@@ -346,25 +347,42 @@ Designed in Phase 1, built in the phases shown. Names are proposals; column list
 
 | Table | Key columns | Constraints and notes |
 |---|---|---|
-| `acc_accounts` | `code`, `name`, `type` (asset, liability, equity, income, expense), `normal_balance`, `parent_id`, `is_control`, `control_for` (receivable, payable, bank, none), `allow_manual`, `is_active` | Unique `code`; an account with postings cannot be deleted or change type |
-| `acc_financial_years` | `label`, `starts_on`, `ends_on`, `status` | Unique `label`; non-overlapping |
-| `acc_periods` | `financial_year_id`, `month_start`, `month_end`, `status` (open, soft closed, hard closed), `closed_by`, `closed_at` | Unique `(financial_year_id, month_start)` |
-| `acc_journal_entries` | `entry_number`, `entry_date`, `period_id`, `source_type`, `source_id`, `event`, `reverses_entry_id`, `memo`, `created_by`, `approved_by`, `request_id`, `prev_hash`, `entry_hash` | Unique `entry_number`; **unique `(source_type, source_id, event)`** makes posting idempotent; unique `reverses_entry_id`; rows are never updated or deleted (model guard, no route, audit chain) |
-| `acc_journal_lines` | `entry_id`, `account_id`, `debit`, `credit`, `customer_organization_id`, `vendor_id`, `employee_id`, `product_line`, `department_id`, `description` | Check: debit and credit not negative and exactly one is non-zero; foreign keys on every id; index `(account_id, entry_date)` through the entry. Balance of an entry is enforced in the posting transaction and re-proved nightly |
-| `acc_posting_rules` | `event`, `line_role`, `account_id`, `condition` | The editable map from business event to accounts |
-| `acc_expense_category_map` | `expense_category`, `account_id` | Every existing `company_expenses.category` must map before Phase 10 go-live |
-| `acc_revenue_schedules` | `invoice_id`, `period_id`, `amount`, `entry_id` | Unique `(invoice_id, period_id)`; produced when an invoice is issued, posted monthly |
-| `acc_period_close_log` | `period_id`, `action` (soft close, hard close, reopen, year close), `actor`, `reason`, `checks` | Append only |
-| `acc_unposted_sources` | `source_type`, `source_id`, `reason`, `resolved_at` | Feeds the system-health alert and blocks close |
+| `acc_accounts` | `code`, `name`, `type` (asset, liability, equity, income, expense), `normal_balance`, `parent_id`, `is_control`, `control_for` (receivable, payable, bank, none), `allow_manual`, `is_active` | Unique `code`; foreign key `parent_id` to itself; an account with postings cannot be deleted or change type |
+| `acc_financial_years` | `label`, `starts_on`, `ends_on`, `status` | Unique `label`; non-overlapping (checked in the service) |
+| `acc_periods` | `financial_year_id`, `month_start`, `month_end`, `status` (open, soft closed, hard closed), `closed_by`, `closed_at` | Foreign key `financial_year_id`; unique `(financial_year_id, month_start)` |
+| `acc_journal_entries` | `entry_number`, `entry_date`, `period_id`, `source_type`, `source_id`, `event`, `reverses_entry_id`, `memo`, `created_by`, `approved_by`, `request_id`, `prev_hash`, `entry_hash` | Unique `entry_number`. **Unique `(source_type, source_id, event)`** makes posting idempotent; the `event` text carries any period or line key, for example `revenue:2027-01` or `receipt`, so one source can post many distinct events. A manual journal has null `source_type` and `source_id`, which the unique key permits. Unique `reverses_entry_id`. Foreign keys `period_id`, `reverses_entry_id`, `created_by`, `approved_by`. Rows are never updated or deleted |
+| `acc_journal_lines` | `entry_id`, **`entry_date`**, **`period_id`**, `account_id`, `debit`, `credit`, `customer_organization_id`, `vendor_id`, `employee_id`, `product_line`, `department_id`, `description` | Foreign keys on `entry_id`, `period_id`, `account_id`, `customer_organization_id`, `vendor_id`, `employee_id`, `department_id`. `entry_date` and `period_id` are copied from the entry when the line is written (safe because posted rows never change), so that the indexes below can sit on one table. Check: debit and credit not negative, exactly one non-zero. Balance of an entry (sum of debit equals sum of credit) is enforced in the posting transaction and re-proved nightly |
+| `acc_posting_rules` | `event`, `line_role`, `account_id`, `condition` | Unique `(event, line_role)`; foreign key `account_id` |
+| `acc_expense_category_map` | `expense_category`, `account_id` | Unique `expense_category`; foreign key `account_id`. Every existing `company_expenses.category` must map before Phase 10 go-live |
+| `acc_revenue_schedules` | `invoice_id`, `period_id`, `amount`, `entry_id` | Unique `(invoice_id, period_id)`; foreign keys to `commercial_invoices`, `acc_periods`, `acc_journal_entries`; produced when an invoice is issued, posted monthly; last period carries the rounding remainder (master 7.7.12) |
+| `acc_period_close_log` | `period_id`, `action` (soft close, hard close, reopen, year close), `actor`, `reason`, `checks` | Foreign keys `period_id`, `actor`; append only |
+| `acc_unposted_sources` | `source_type`, `source_id`, `reason`, `resolved_at` | Unique `(source_type, source_id)` while unresolved; feeds the system-health alert and blocks close |
+
+**Index design for the ledger (Revision 3, finding 5).** A database index cannot span two tables, so every index below is on one table, and the line table carries the columns its queries need.
+
+| Table | Index | Serves |
+|---|---|---|
+| `acc_journal_lines` | `(account_id, entry_date)` | Account ledger, running balances, trial balance by date |
+| `acc_journal_lines` | `(period_id, account_id)` | Period trial balance, period close checks |
+| `acc_journal_lines` | `(customer_organization_id, account_id, entry_date)` | Receivable sub-ledger and ageing by customer |
+| `acc_journal_lines` | `(vendor_id, account_id, entry_date)` | Payable sub-ledger and ageing by vendor |
+| `acc_journal_lines` | `(employee_id, account_id, entry_date)` | Advances and claims by employee |
+| `acc_journal_lines` | `(entry_id)` | Open an entry with its lines (also the foreign-key index) |
+| `acc_journal_entries` | `(period_id, entry_date)` | Journal listing by period |
+| `acc_journal_entries` | `(source_type, source_id)` | From a source record to its entries |
+| `acc_revenue_schedules` | `(period_id)` | Month-end recognition run |
+
+The nulls in the dimension columns are allowed (most lines have only one or two dimensions), and each dimension index is used only by its own report.
 
 ### 10.2 Banking and settlements (Phase 10)
 
-| Table | Key columns | Notes |
+| Table | Key columns | Constraints and notes |
 |---|---|---|
-| `fin_bank_accounts` | `name`, `account_id`, `bank_name`, `masked_number`, `opening_balance`, `opening_date`, `is_active` | Account number stored masked; full number never stored |
-| `fin_bank_statement_lines` | `bank_account_id`, `line_date`, `description`, `reference`, `debit`, `credit`, `balance`, `line_hash`, `matched_to_type`, `matched_to_id`, `reconciliation_id` | Unique `(bank_account_id, line_hash)` stops a statement imported twice |
-| `fin_reconciliations` | `bank_account_id`, `statement_date`, `statement_balance`, `ledger_balance`, `difference`, `status`, `completed_by`, `completed_at` | Completing locks its lines |
-| `fin_gateway_settlements` and lines | `gateway`, `settlement_id`, `settled_on`, `gross`, `fees`, `tax_on_fees`, `net`, `payment_ids` | Unique `(gateway, settlement_id)` |
+| `fin_bank_accounts` | `name`, `account_id`, `bank_name`, `masked_number`, `opening_balance`, `opening_date`, `is_active` | Foreign key `account_id` to `acc_accounts`; account number stored masked; full number never stored |
+| `fin_bank_statement_lines` | `bank_account_id`, `line_date`, `description`, `reference`, `debit`, `credit`, `balance`, `line_hash`, `matched_to_type`, `matched_to_id`, `reconciliation_id` | Foreign keys `bank_account_id`, `reconciliation_id`; unique `(bank_account_id, line_hash)` stops a statement imported twice; index `(bank_account_id, line_date)` |
+| `fin_reconciliations` | `bank_account_id`, `statement_date`, `statement_balance`, `ledger_balance`, `difference`, `status`, `completed_by`, `completed_at` | Foreign keys `bank_account_id`, `completed_by`; completing locks its lines |
+| `fin_gateway_settlements` (parent) | `gateway`, `settlement_id`, `settled_on`, `gross`, `fees`, `tax_on_fees`, `net`, `bank_statement_line_id`, `entry_id`, `status`, `imported_by` | Unique `(gateway, settlement_id)`; foreign keys `bank_statement_line_id` (null until matched), `entry_id` to `acc_journal_entries` (the settlement entry, example 3), `imported_by` |
+| `fin_gateway_settlement_lines` (child) | `settlement_id`, `line_type` (payment, refund, chargeback, fee, adjustment), `gateway_payment_id`, `commercial_payment_id`, `payment_id`, `gross`, `fee`, `tax_on_fee`, `net`, `matched_at` | **Foreign keys:** `settlement_id` to `fin_gateway_settlements` (on delete restrict), `commercial_payment_id` to `commercial_payments`, `payment_id` to `payments`. **Unique** `(settlement_id, line_type, gateway_payment_id)` so a line cannot repeat inside one settlement. **Index** `(commercial_payment_id)` and `(gateway_payment_id)` to find the settlement of a payment. Sum of line `net` must equal the parent `net` (checked on import; a mismatch leaves the settlement `unmatched`). One settlement matches many payments, and a payment appears in at most one settlement line per type |
 
 ### 10.3 Receivables and subscriptions (Phases 7, 8, 9)
 
@@ -378,6 +396,7 @@ Designed in Phase 1, built in the phases shown. Names are proposals; column list
 | `company_subscription_terms` (`subscription_id`, `plan_id`, `term_months`, `starts_on`, `ends_on`, `monthly_price`, `invoice_id`, `status`, `effective_at`, `superseded_by`) | Chain of terms; MRR and entitlements read the term in force | 8 |
 | `customer_credits`, `customer_credit_applications` | Credit from credit notes, overpayments, downgrades; applied to later invoices | 8 |
 | `commercial_invoices.customer_organization_id`, `commercial_payments.customer_organization_id` | Customer link independent of clinic existence; real foreign keys | 6 and 9 |
+| Money-record hardening: `payments` loses `SoftDeletes`; `deleted_at` kept unused until retired; allow-listed updates; `commercial_payments.payment_type` unified to `receipt`, `refund`, `credit_note`, `void`, `chargeback` through a mapping migration (history kept); nightly check that each successful `payments` row has exactly one receipt row; database privileges (no `DELETE`, no `UPDATE` on money and ledger tables for the application user) | Master blueprint 7.1.1 and 7.1.2 | 9 |
 | `commercial_invoices.company_subscription_id` foreign key and `subscription_term_id` | Fix finding G1 | 8 |
 | `billing_reminder_rules`, `billing_reminder_log` | Payment reminders and failed-payment recovery with unique `(invoice_id, step)` | 9 |
 | `bad_debt_write_offs` | Approved write-offs with their journal | 10 |
@@ -412,7 +431,7 @@ Designed in Phase 1, built in the phases shown. Names are proposals; column list
 
 1. Foreign keys on every relation; no `*_id` without a key unless it is an external identifier.
 2. Unique keys that make every automated action idempotent.
-3. Immutable money rows: no update or delete route, a model guard that throws, and tests that prove it; corrections are new rows.
+3. Immutable money rows: no update or delete route, a model guard that throws for every status, a database privilege restriction, and tests that prove each layer (master blueprint 7.1.2); corrections are new rows.
 4. Money in `decimal(15,2)`; no float arithmetic in money services (architecture test).
 5. Every migration is rehearsed on a restored copy, has a working `down()`, and is listed with its backup in the change report.
 6. Existing data is migrated, never dropped: mapping tables for status values; legacy tables kept until Phase 16 approval.

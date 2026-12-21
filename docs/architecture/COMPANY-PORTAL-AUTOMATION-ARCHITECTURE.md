@@ -1,6 +1,6 @@
 # Company Portal: automation architecture
 
-Phase 1 blueprint, revision 2, 22 December 2026. SMS is excluded from the pilot.
+Phase 1 blueprint, revision 3, 22 December 2026. SMS is excluded from the pilot.
 
 ## 0. Evidence
 
@@ -79,7 +79,7 @@ Phase 1 blueprint, revision 2, 22 December 2026. SMS is excluded from the pilot.
 - One scheduler, one `database` queue driver: acceptable for the pilot, not a basis for 100,000 clinics. Target: Redis queues with Horizon-style supervision, one worker pool per queue, and the scheduler on a single host with `onOneServer`. See the master blueprint, section 8. No throughput figure is claimed.
 - `*-every-minute` jobs (`DispatchDueCampaignsJob`, `DispatchDuePatientMessages`, `ProcessDueMarketingAutomationDelaysJob`) must page their work with `chunkById` and a per-run limit; verify in Phase 14.
 
-## 6. Automation added by the Phase 1 review (revision 2)
+## 6. Automation added by the Phase 1 review (revisions 2 and 3)
 
 All follow the contract in section 4. Phase 16 verifies each against it.
 
@@ -98,5 +98,9 @@ All follow the contract in section 4. Phase 16 verifies each against it.
 | Statutory and payroll reminders (cut-off, remittance due dates, advance instalments) | Daily 09:15 | `(type, period, employee)` | Logged; manager digest | 11 |
 | System-health collector | Every minute | One row per check per minute | A check that cannot run reports "unknown", never "ok" | 3 |
 | Period close checklist reminder | 1st working day | Month key | | 10 |
+| **Payment-to-receipt integrity check**: every successful `payments` row has exactly one receipt row in `commercial_payments`; repair is idempotent | Nightly 02:30 | Run date and `payment_id` | Missing receipt rows are repaired once and raise a system-health alert; more than zero after repair blocks the day and pages the owner | 9 |
+| Subscription-order settle retry (money booked, entitlement not applied) | Every 5 minutes | Order id and quotation id | Applies once; failure alerts after three tries | 8 |
+| Quarantine ageing alert (shared WhatsApp number) | Hourly | Quarantine record id | Items older than 24 hours raise a health warning | 14 |
+| Quarantine purge (30 days, hold flag respected; raw event payloads included) | Daily 03:15 | Record id | Purge logged; held items skipped | 14 |
 
 No automation edits or deletes an issued invoice, a payment or a journal entry; each writes new rows only.

@@ -45,7 +45,7 @@ Result: every hunk in every shared file belongs to the Clinic side, so no hunk s
 2. **Commit B, Company documents:** the nine architecture documents, the rebuild inventory, this report, and the four untracked Company handover reports.
 3. **Not committed:** all Clinic work (about 650 entries), `.claude/launch.json`, `screenshots/`, `docs/handover/screenshots/visual-qa/`, and the three untracked Clinic migrations. They remain exactly as they are, for the Clinic sessions to commit.
 
-Result: **Commit A is `e73fdb8`** (36 files, Company only). Commit B (documents) follows it; its hash is in the closing report. The temporary worktree and its copy of `vendor` were removed.
+Result: **Commit A is `e73fdb8`** (36 files, Company only) and **Commit B is `708b95c`** (documents, revision 2). Revision 3 is a further documents-only commit. The temporary worktree and its copy of `vendor` were removed.
 
 ## 5. Pending migrations: inspection
 
@@ -59,7 +59,7 @@ Eleven migrations are pending on the development database (`oralcares_saas`). No
 | 4 | `2026_12_12_223731_add_approval_and_details_to_treatment_plans` | Clinic | yes | adds columns to `treatment_plans`, `treatment_records` | yes | |
 | 5 | `2026_12_13_090000_add_sitting_record_and_treatment_sign_off` | Clinic | yes | adds columns | yes | |
 | 6 | `2026_12_13_120000_add_quantity_to_prescription_items_and_record_to_images` | Clinic | yes | adds columns | yes | |
-| 7 | `2026_12_13_150853_grant_support_targets_permission_to_support_managers` | **Company** | yes | data: creates permission `manage-support-targets`, grants it to five roles | yes (deletes the permission) | Permission is absent today (not among the 174). Down removes it from everyone who holds it |
+| 7 | `2026_12_13_150853_grant_support_targets_permission_to_support_managers` | **Company** | yes | data: creates permission `manage-support-targets`, grants it to five roles | yes (deletes the permission) | Permission is absent today (not among the 174). Down removes it from everyone who holds it. **Reconciled in Revision 3** (permission matrix section 11): the Company role catalogue names it for exactly these five roles and nothing else differs between the catalogue and the seeded roles; the SLA route, gate and tests all expect it; until it runs, only the Master Admin can set SLA targets on the development database |
 | 8 | `2026_12_15_125614_add_rejection_to_company_expenses` | **Company** | yes | adds `rejected_by` (foreign key to users, null on delete), `rejected_at`, `rejection_reason`, all nullable | yes | Code for expense rejection is already committed and needs these columns |
 | 9 | `2026_12_15_231117_add_employment_details_to_clinic_employees` | Clinic | **no (untracked)** | adds columns, unique `(clinic_id, employee_code)` | yes | Unique key could fail if duplicate codes ever exist; column is new so existing rows are null |
 | 10 | `2026_12_17_140000_add_reversal_to_patient_merges_table` | Clinic | **no (untracked)** | drops unique `patient_merges_source_unique`, adds `reverted_at`, `reverted_by` | yes, but `down()` re-adds the unique key and will fail if any merge has been reverted and the source merged again | The most delicate of the eleven |
@@ -83,6 +83,14 @@ Eleven migrations are pending on the development database (`oralcares_saas`). No
 
 **Recommendation (decision D-G2).** Apply 7 and 8 to the development database first (the Company ones), after the checkpoint commit, with a fresh backup taken immediately before. Apply 1 to 6 and 9 to 11 only when the Clinic sessions confirm their code is committed. Migration 10 should have its `down()` reviewed by the Clinic owner before it is applied anywhere that matters. No production database was touched, and none should be touched without the D2a and D10 decisions and a rehearsal on a production-shaped copy.
 
-## 7. Worktree cleanup
+## 7. Revision 3 factual notes (22 December 2026)
+
+- **Counts.** The tree holds 649 entries at this moment. Of these, 9 are the architecture documents revised in Revision 3 (not yet committed); the rest, about 640, are Clinic work and untouched. The Company code set is committed in `e73fdb8`; nothing Company-code remains uncommitted.
+- **Superseded statement.** The 22 December rebuild inventory (`company-portal-rebuild-inventory-2026-12-22.md`) says the two removed files were "staged, not committed" and that 34 Company files had uncommitted changes. Both are superseded by commit `e73fdb8`. That inventory file was not edited.
+- **Table count.** The schema has 350 base tables: 149 in the Company-domain catalogue and 201 others (database document section 0). This report's "350 `CREATE TABLE` statements" matches.
+- **D-G2 stays open** and is a prerequisite for any Phase 2 code (roadmap section 1, condition b). Nothing in this report changes that: no migration has been applied to the development database.
+- No code, database, migration, commit or Clinic file was changed to make Revision 3.
+
+## 8. Worktree cleanup
 
 The temporary worktree `C:\Projects\oc_iso` and its copy of `vendor` were created only for the isolation test and have been removed (`git worktree remove`, then the directory). `public/build` of the main project was checked afterwards and is intact.

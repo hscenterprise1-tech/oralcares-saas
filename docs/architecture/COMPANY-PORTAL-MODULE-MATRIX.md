@@ -1,6 +1,6 @@
 # Company Portal: module matrix
 
-Phase 1 blueprint, revision 2, 22 December 2026. Phase numbers follow the approved roadmap (Phase 3 Command Center to Phase 18 launch). Companion to `COMPANY-PORTAL-MASTER-BLUEPRINT.md`.
+Phase 1 blueprint, revision 3, 22 December 2026. Phase numbers follow the approved roadmap (Phase 3 Command Center to Phase 18 launch). Companion to `COMPANY-PORTAL-MASTER-BLUEPRINT.md`.
 
 **How to read this.** Each row is a feature of one of the 14 modules. Classes: **KEEP** (works, evidenced, change styling only), **FIX** (keep, repair a named defect), **REBUILD** (redo the screen or structure, keep the business rule), **REMOVE**, **ADD** (does not exist).
 
@@ -46,7 +46,7 @@ Phase 1 blueprint, revision 2, 22 December 2026. Phase numbers follow the approv
 | Sales targets and teams | `SalesTargetController`, `TeamController` | KEEP | Duplicate `teams` and `company_teams` (cleanup C-11) |
 | Calendar | `CalendarController`, `BusinessCalendarEvents` | KEEP | |
 | Won-deal handoff to onboarding | `DealProvisioningController`, `ProvisionClinicFromDeal` | KEEP | See module 11 |
-| Four separate statuses (sales outcome, payment, contract, subscription) | One `leads.status` mixes outcome and payment stages | REBUILD (Phase 5) | Blueprint section 3; a void never changes a Won deal (decision E) |
+| Four separate statuses (sales outcome, payment, contract, subscription) | One `leads.status` mixes outcome and payment stages | REBUILD (Phase 5) | Blueprint section 3; Won means an Approved quotation settled in full (net successful payments at least the grand total minus ₹0.01), applied automatically when a payment succeeds; a void never changes a Won deal (decision E) |
 | Win-back, cold-lead tidy | `ProcessDueWinBacksJob`, `TidyColdLeadsJob` | KEEP | |
 
 ## 4. Organization and customer management
@@ -92,6 +92,8 @@ Phase 1 blueprint, revision 2, 22 December 2026. Phase numbers follow the approv
 |---|---|---|---|
 | Record payment (UPI, bank, cash), receipt, idempotency | `PaymentRecorder`, `payments`, `commercial_payments` | KEEP | |
 | Void, refund, credit note | `CommercialReversalService`, routes under finance/invoices | KEEP | A void never changes the sales outcome (decision E); payment status falls back and a collections flag shows (Phases 5 and 9) |
+| Canonical payment record: `commercial_payments` is the financial transaction record, `payments` is the intake record; exact 1:1 receipt rule, atomic projection, recovery, idempotency, posting source | Observer-driven projection inside the transaction; subscription charges bypass `payments`; mixed type vocabulary | REBUILD (Phase 9) | Master blueprint 7.1.1 |
+| Append-only money records: no deletion or edit of payments, invoices, receipts, credit notes, journals; `payments` soft-delete removed; model, service, route, database and test proof | `Payment` soft-deletable for pending or failed rows and its status is edited by void; no guard on `commercial_payments` or `commercial_invoices`; one test for `Payment` only | ADD (Phase 9; ledger tables in Phase 10) | Master blueprint 7.1.2; decision D-F7 |
 | Invoices with GST split, PDFs | `commercial_invoices`, `CommercialInvoiceService`, `CompanyDocumentService` | KEEP | |
 | Online payment gateway | `OnlinePaymentService`, `RazorpayGateway`, webhook controller | FIX | Used from quotation payment; not proven live. Webhook signature and idempotency to be tested |
 | Payment reminders and failed-payment recovery | Not found; D5 says in-app only | ADD (Phase 9) | Reminder rules, recovery link, collections task (workflow W4) |
@@ -140,6 +142,7 @@ Phase 1 blueprint, revision 2, 22 December 2026. Phase numbers follow the approv
 | Feature | Exists today | Class | Gap or action |
 |---|---|---|---|
 | Tickets, replies, internal notes, SLA targets | `SupportController` (6), `SupportTicketService`, `company_support_*` | KEEP | |
+| SLA targets permission `manage-support-targets` | Route gated `manage-support`, action gated `manage-support-targets`; defined in the role catalogue and migration 7, not yet on the development database | FIX (Phase 12 test; migration under D-G2) | Permission matrix section 11 |
 | Assignment | Manual only. Service comment states there is no auto-assignment and no escalation | ADD (Phase 12) | Routing rules by category, product and load |
 | Escalation | Not built | ADD (Phase 12) | Two levels, each fires once |
 | Customer feedback (CSAT) | No column or table | ADD (Phase 12) | Rating after resolve, low score alerts the manager |
@@ -167,6 +170,7 @@ Phase 1 blueprint, revision 2, 22 December 2026. Phase numbers follow the approv
 | Contacts, tags, import, merge, suppression | `Marketing*Contact*` controllers, 25 marketing tables | FIX | Controllers scope by `$user->organization_id` (a login with none saves unowned rows) |
 | Audiences, campaigns, automations, executions | present | KEEP | Never sent live; sandbox only |
 | WhatsApp inbox, templates, accounts, webhooks | `MarketingWhatsApp*` | FIX | Real Meta signature never tested |
+| Shared clinic WhatsApp number: inbound routing, quarantine and code-based disambiguation | Reply context then "only clinic ever" fallback; unresolved replies kept as a raw event with no queue, retention or screen | FIX (Phase 14) | Integration document 4.1; permissions `view-whatsapp-quarantine`, `resolve-whatsapp-quarantine`; 30-day retention (D-I2) |
 | Instagram | `MarketingInstagram*` | KEEP | |
 | Lead sources and handoff to CRM (D18) | present | KEEP | |
 | Email sending | `LeadEmailController`, `CrmEmailService`; mail driver is `log` | FIX | No live mail |

@@ -1,6 +1,6 @@
 # OralCares Company Portal: master blueprint
 
-Phase 1 of the 18-phase roadmap (Phase 0 was the system audit). Revision 2, 22 December 2026, incorporating the owner's review decisions A to I (section 12). Status: **revised, awaiting final review and formal closure**. Phase 2 has not started.
+Phase 1 of the 18-phase roadmap (Phase 0 was the system audit). **Revision 3**, 22 December 2026, correcting the ten findings of the owner's final architecture review on top of decisions A to I (section 12; correction manifest in `docs/audit/company-portal-phase-1-revision-3-submission-2026-12-22.md`). Status: **resubmitted for review; Phase 1 is not closed**. Phase 2 has not started.
 
 Companion documents (same folder):
 `COMPANY-PORTAL-MODULE-MATRIX.md`, `COMPANY-PORTAL-SCREEN-INVENTORY.md`, `COMPANY-PORTAL-BUSINESS-WORKFLOWS.md`, `COMPANY-PORTAL-DATABASE-ARCHITECTURE.md`, `COMPANY-PORTAL-PERMISSION-MATRIX.md`, `COMPANY-PORTAL-AUTOMATION-ARCHITECTURE.md`, `COMPANY-PORTAL-INTEGRATION-ARCHITECTURE.md`, `COMPANY-PORTAL-PHASE-ROADMAP.md`.
@@ -16,6 +16,7 @@ Earlier evidence reused, not repeated: `docs/audit/company-portal-rebuild-invent
 | `schedule:list` (51 entries) | What is scheduled | That any job has run live |
 | Company feature tests: 2,660 passed (22 Dec) | Code paths under test | Live providers, real browsers |
 | 9 and 10 Dec handover and walks | Earlier browser evidence | State after later edits |
+| Phase 0 closure evidence (roadmap section 0.1) | Which audit checks are complete and which are deferred, each named | Anything listed as deferred |
 
 Rules used throughout: an item exists only if a route, table, class or job was found; nothing is called working because it exists; every feature carries KEEP, FIX, REBUILD, REMOVE or ADD; every open business question is a numbered decision (section 12).
 
@@ -45,7 +46,7 @@ Rules used throughout: an item exists only if a route, table, class or job was f
 
 | Status | Owned by | Values | Changed by |
 |---|---|---|---|
-| Sales outcome | `leads.status` | `open` (all pre-decision stages: new to quotation approved), `won`, `lost` | Sales actions only. `won` is set when the quotation is accepted and the first required payment rule is met; `lost` only by a person with a reason |
+| Sales outcome | `leads.status` | `open` (all pre-decision stages: new to quotation approved), `won`, `lost` | Sales actions only. **`won` has one exact trigger: the deal has a quotation in status Approved that is settled in full**, that is, successful payments minus refunds are at least the quotation grand total minus ₹0.01 (`CommercialLedgerService::reconcile` state `paid`). It is applied automatically when a payment becomes successful (`PaymentObserver` calls `DealAutopilot::advance` for a deal in Negotiation, Quotation sent, Quotation approved or Payment received). A part payment or advance never wins a deal; it allows the stage Payment received. `lost` only by a person with a reason |
 | Payment status | derived from `commercial_invoices` and `commercial_payments` | `unbilled`, `invoiced`, `part-paid`, `paid`, `overdue`, `refunded`, `credited` | Payments, voids, refunds, credit notes. Never edits the sales outcome |
 | Contract status | the accepted quotation version (stored on `company_quotations.status`, plus term dates) | `draft`, `sent`, `accepted`, `active`, `expired`, `terminated` | Acceptance, term start and end, termination with reason |
 | Subscription status | `company_subscriptions.status` | `pending`, `active`, `grace`, `suspended`, `expired`, `cancelled` (existing enum also holds `draft`, `renewed`, `converted`, kept for history) | Lifecycle service, payments, cancellation |
@@ -191,6 +192,68 @@ Every figure on any dashboard, report or export is one of the terms frozen in se
 6. **Retire, do not delete.** `commercial_documents` stays as a read-only mirror of CRM documents; `invoices` and `company_payrolls` are archived and dropped only with written approval after the reference search in Phase 16.
 7. **Clinic money is separate.** Patient billing never posts to this ledger.
 
+### 7.1.1 The canonical payment record (Revision 3, finding 4)
+
+**Verified as built (22 December 2026, from `PaymentRecorder`, `Payment`, `PaymentObserver`, `CommercialLedgerService`, `CommercialReversalService`, `CommercialInvoiceService`, `OnlinePaymentService`).**
+
+| Table | Exact role | Written by |
+|---|---|---|
+| `payments` | **Intake record.** One row per attempt to receive money against a quotation: who entered it, the bank reference, the gateway payment id in `metadata`, and the attempt's status (`pending`, `successful`, `failed`, `voided`). It holds the intake guards: unique `idempotency_key` (the form token) and unique `reference_key` (the lower-cased bank reference of a successful payment). It is the **trigger** for the finance record, never the ledger source | `PaymentRecorder::record` (staff), `OnlinePaymentService` (gateway: pending row, then webhook sets it successful or failed) |
+| `commercial_payments` | **Canonical financial transaction record.** One immutable row per money event on an invoice: the receipt, and later a refund, credit note, void or chargeback. It carries the invoice link, receipt or document number, method, reference, reversal link (`reverses_id`, unique) and the date the money moved. **Every report, every dashboard figure and (from Phase 10) every ledger posting reads this table, with `commercial_invoices`** | `CommercialLedgerService::recordPayment` (receipt), `CommercialReversalService` (refund, credit note, void), `CommercialInvoiceService` (subscription charges, see below) |
+| `commercial_invoices` | Canonical receivable document (tax invoice) | `CommercialLedgerService::generateInvoice`, `CommercialInvoiceService` |
+
+**Exact 1:1 mapping rule (target, binding from Phase 9).**
+
+1. Each `payments` row with status `successful` has **exactly one** `commercial_payments` row of type receipt, linked by `payment_id` (unique today, so the database already refuses a second).
+2. A `pending` or `failed` attempt has **no** finance row.
+3. Refunds, credit notes, voids and chargebacks are **additional** `commercial_payments` rows with `payment_id` null; a void and a chargeback also carry `reverses_id` pointing at the receipt they cancel. So the relation is one receipt per successful payment, then zero or more reversal events per receipt.
+4. **Departures found as built:** (a) `CommercialInvoiceService::recordPayment` (subscription invoices) writes a `commercial_payments` row of type `charge` with **no** `payments` row, and its paid-total sums only `charge` rows, while the deal path writes type `deal`; (b) the type vocabulary is mixed (`deal`, `charge`, `refund`, `credit_note`, `void`). Phase 9 sends the subscription path through `PaymentRecorder` (extended to an invoice target), renames receipts to one type `receipt` through a mapping migration that keeps history, and adds a nightly check that rule 1 holds for every row.
+
+**Atomic transaction (as built, for the staff and gateway paths).** `PaymentRecorder::record` runs inside `DB::transaction` with a row lock on the quotation. `Payment::create` fires `PaymentObserver::created` synchronously inside that transaction. The observer calls `CommercialLedgerService::recordPayment`, which creates or finds the `commercial_payments` row (`firstOrCreate` on `payment_id`), raises the invoice when the quotation is settled, assigns the receipt number, and then `DealAutopilot::advance` may win the deal. An exception in any of these rolls the payment back too, so the caller sees an error and nothing is half-recorded. The gateway path creates a pending row inside a transaction, and the webhook handler flips it to successful inside another; `PaymentObserver::updated` projects on the status change. **Two effects sit outside that guarantee:** `DealAlerts` and `SubscriptionOrderService::settle` run inside `rescue()`, so a failure there leaves the money booked and the entitlement or alert not applied.
+
+**Failure recovery.**
+- A failure inside the transaction: nothing was recorded; the user retries with the same form token and the same result is returned (`alreadyRecorded`).
+- A payment saved outside a transaction or with the observer bypassed (`saveQuietly`, a raw query, a future code path) could exist without its finance row. As built, `CommercialLedgerService::recordPayment` is idempotent and `finance:attribute-payments` repairs history (decision D10, not applied on production). **Target (Phase 9):** the projection is an explicit call in `PaymentRecorder` and in the webhook handler (the observer stays as a guard that refuses a successful payment without a finance row), a nightly job compares successful `payments` with receipt rows and repairs idempotently, and any difference raises a system-health alert.
+- `SubscriptionOrderService::settle` failure: a retry job re-applies it, keyed on the order and quotation, so it is applied once.
+
+**Idempotency, by layer.**
+
+| Layer | Key | Effect of a repeat |
+|---|---|---|
+| Staff entry | `payments.idempotency_key` (unique) | Same payment returned; a key reused for another bill is refused |
+| Bank reference | `payments.reference_key` (unique, lower-case, successful only) | Refused: "That payment reference has already been recorded". Cleared when the payment is voided so the money can be entered correctly |
+| Gateway event | gateway payment id in metadata and the webhook event table | One status change |
+| Finance projection | `commercial_payments.payment_id` (unique) and `firstOrCreate` | One receipt row |
+| Receipt number | `commercial_payments.receipt_number` (unique) with retry | One number per receipt |
+| Reversal | `commercial_payments.reverses_id` (unique) | A receipt can be reversed once |
+| Ledger posting (Phase 10) | `acc_journal_entries (source_type, source_id, event)` (unique) | One entry per event |
+
+**Ledger posting source.** Only `commercial_payments` rows (receipt, refund, credit note, void, chargeback) and `commercial_invoices` events (issue, void) post to the ledger. `payments` rows never post. A voided receipt posts a reversing entry from its void row.
+
+### 7.1.2 Financial records are append-only (Revision 3, finding 3)
+
+**What is true today.**
+
+| Layer | Finding |
+|---|---|
+| Model `Payment` | Uses `SoftDeletes`. The `deleting` hook throws for status `successful` or `voided`, so a settled payment cannot be deleted; a `pending` or `failed` attempt can be soft-deleted (a gap: attempts are evidence too). The `updating` hook refuses a change to `amount`, `currency`, `lead_id`, `company_quotation_id` or `transaction_id` once settled. It does **not** stop a change to `status` or the void columns; `CommercialReversalService::void` edits the row (status `voided`, `voided_at`, `voided_by`, `void_reason`, `reference_key` null) as its way of recording a void |
+| Models `CommercialPayment`, `CommercialInvoice` | No `SoftDeletes`, no `updating` or `deleting` guard. Nothing in the application deletes them (searched `app/`), but nothing prevents it either |
+| Model `CommercialDocument` (legacy CRM mirror) | `SoftDeletes`; guard only on status transitions |
+| Services | No `delete`, `forceDelete` or `truncate` on these tables in `Finance`, `CommercialLedgerService`, `CommercialInvoiceService`, `CommercialRenewalService`, `Payments`, `PaymentObserver` |
+| Routes | The only `DELETE` route touching this area is `company/crm/quotations/{quotation}`; its action refuses when any payment or invoice exists for the quotation, even a voided one. No route deletes or edits a payment, invoice, receipt or credit note |
+| Tests | `PaymentIntegrityTest` proves a settled `Payment` cannot be updated (amount) or deleted (throws `LogicException`). `QuotationDeleteGuardTest` proves a quotation with money is not deleted and its records stay. **No test was found that tries to update or delete a `commercial_payments` or `commercial_invoices` row** |
+| Database | No trigger and no privilege restriction stops `UPDATE` or `DELETE` on these tables. Development: 2 payments, none soft-deleted; production unknown |
+
+**What Phase 9 must build and prove (nothing is built in Phase 1).**
+
+1. **`payments` soft-delete resolved.** Remove the `SoftDeletes` trait from `Payment` so `delete()` becomes a hard delete and is then blocked entirely: `deleting` throws for every status. The `deleted_at` column stays, unused, until a later migration retires it. **Before the change** a production count of rows with `deleted_at` not null is taken; any such row is reviewed with the owner, never purged. Failed and pending attempts are kept as evidence.
+2. **Model guards.** `deleting` throws on `Payment`, `CommercialPayment`, `CommercialInvoice` and (for money types) `CommercialDocument`. `updating` uses an allow-list: `payments` may change `status` (pending to successful or failed, successful to voided through the reversal service) and the void columns; `commercial_invoices` may change `status` and `paid_at` through the settlement code; `commercial_payments` may change only `commercial_invoice_id` once (null to a value, the attribution) and `receipt_number` once. Amounts, dates, references, types, numbers and links are never updated.
+3. **Void without editing history (design choice).** The void flag on `payments` is a projection of the reversal row. It is written only by `CommercialReversalService::void` in the same transaction as the reversing `commercial_payments` row; the reversal row is the legal record. The allow-list above makes any other writer fail.
+4. **Service rule.** Only `PaymentRecorder`, `CommercialReversalService`, `CommercialLedgerService` and the posting service write these models; an architecture test fails if any other class creates, updates or deletes them.
+5. **Route rule.** A test walks the route table and fails if any `DELETE`, `PUT` or `PATCH` route targets a payment, receipt, invoice, credit note, journal or settlement.
+6. **Database rule.** The application database user has no `DELETE` privilege on the money and ledger tables, and no `UPDATE` on `commercial_payments`, `acc_journal_entries`, `acc_journal_lines` and the immutable parts of the others. Where a privilege split is not possible, `BEFORE UPDATE` and `BEFORE DELETE` triggers raise an error; note that creating triggers failed earlier under binary logging (`log_bin_trust_function_creators`, error 1419), so the privilege route is preferred (decision D-F7).
+7. **Tests (Pest, Phase 9 and 10):** deleting each money model throws for every status including pending and failed; updating a forbidden column throws; the allowed column changes work once; a route-table test; an architecture test on writers; a MySQL test that the application user cannot delete; ledger tests that a posted entry cannot be updated or deleted and a correction is a reversing entry.
+
 ### 7.2 Documents, numbering and invoice lifecycle
 
 Quotation, proforma, tax invoice, receipt, credit note, refund note, each with its own number series, for example `QT-2026-0001`, `INV-2627-00001`, `RCPT-2026-0001`. The invoice number carries a financial-year code, generated by `CompanyInvoiceNumbers` on `NumberingEngine`; the series, prefix and reset rule become settings in Phase 7 (decision G). Numbers are unique by database key, gap-free per series, generated inside the issuing transaction.
@@ -208,7 +271,7 @@ Applied before tax. Above the role's limit the quotation waits for `approve-disc
 ### 7.5 Payments, refunds, credit notes, reversals: nothing is overwritten or deleted
 
 - **Payment.** Through `PaymentRecorder` only; not above the amount owed; unique bank reference and request key; receipt issued; GST handled per 7.7.6.
-- **Void.** Allowed for a payment entered in error. Writes a reversing row (`reverses_id`, unique) with a reason; the original row stays. The invoice returns to its earlier status. **The deal's sales outcome is untouched** (decision E); the payment status falls back and a collections flag appears on the deal.
+- **Void.** Allowed for a payment entered in error. Writes a reversing `commercial_payments` row (`reverses_id`, unique) with a reason; the original receipt row stays, and the `payments` row carries a void flag written in the same transaction (see 7.1.2). The invoice returns to its earlier status. **The deal's sales outcome is untouched** (decision E); the payment status falls back and a collections flag appears on the deal.
 - **Refund.** Against a paid invoice, up to the net paid, with a reason code. Because a tax invoice cannot be edited, a refund of an invoiced amount is always paired with a credit note; the refund row records the money leaving. Method: the original method, the gateway for gateway payments. A gateway refund is `pending` until the settlement confirms it.
 - **Credit note.** Against one invoice, up to its remaining creditable value; reduces taxable value and GST; may be refunded or kept as customer credit (7.8.6).
 - **Chargeback.** A reversal row carrying the gateway reference; raises a collections task.
@@ -252,12 +315,13 @@ Until Phase 10 the dashboard states which basis it uses on screen (decision D-F1
 |---|---|---|
 | Invoice issued | `commercial_invoices` | Dr 1100 AR (total); Cr 2400 Deferred revenue (taxable); Cr 2110/2111 or 2112 GST output (tax). When an advance already carried the tax, see 7.7.6 |
 | Revenue recognised (monthly, by day) | `acc_revenue_schedules` | Dr 2400 Deferred revenue; Cr 4000 or 4010 Revenue |
-| Payment received | `commercial_payments` (payment) | Dr 1010 Bank or 1020 Gateway clearing; Cr 1100 AR (or Cr 2410 Customer advances when no invoice exists yet) |
+| Payment received against an invoice | `commercial_payments` (receipt) | Dr 1010 Bank or 1020 Gateway clearing; Cr 1100 AR (example 2) |
+| Advance received before any invoice | `commercial_payments` (receipt without an invoice) | Dr 1010 or 1020; Cr 2410 Customer advances (taxable); Cr GST output (example 4a). The later invoice clears 2410 without posting tax again (examples 4b, 5b) |
 | Gateway settlement | settlement import | Dr 1010 Bank; Dr 5020 Gateway fees; Dr 1210 to 1212 GST input on fees; Cr 1020 Gateway clearing |
-| Void of a payment | reversing `commercial_payments` row | Reversing entry of the original, dated the void date |
-| Credit note | `commercial_payments` (credit note) | Dr 4090 Credit notes (or Dr 2400 for the unearned part); Dr GST output (reduce); Cr 1100 AR |
-| Refund | `commercial_payments` (refund) | Dr 1100 AR or 2410 Customer credit; Cr 1010 Bank or 1020 Gateway clearing |
-| Customer credit applied | credit application row | Dr 2410; Cr 1100 |
+| Void of a payment | reversing `commercial_payments` row | Reversing entry of the original, dated the void date (example 9) |
+| Credit note | `commercial_payments` (credit note) | Unpaid invoice: Dr 2400 Deferred revenue (unearned), Dr 4090 (earned), Dr GST output; Cr 1100 AR (example 8). Paid invoice: same debits; Cr 2410 Customer credit, not a negative receivable (examples 6a to 6c) |
+| Refund | `commercial_payments` (refund) | Always paired with a credit note for an invoiced amount: Dr 2410 Customer credit; Cr 1010 Bank or 1020 Gateway clearing (example 7a) |
+| Customer credit applied to a later invoice | credit application row | Dr 2410; Cr 1100 AR (example 7b) |
 | Bad debt written off (approved) | write-off record | Dr 5260; Dr GST output (if reversed under law); Cr 1100 |
 | Expense approved | `company_expenses` | Dr expense account (net); Dr 1210 to 1212 GST input where eligible and the vendor GSTIN is valid; Cr 2000 AP (vendor) or Cr 2010 (employee claim) |
 | Expense paid | paid status | Dr 2000 or 2010; Cr 1010 Bank; if TDS applies, Cr 2200 TDS payable and the bank pays the net |
@@ -283,6 +347,30 @@ Until Phase 10 the dashboard states which basis it uses on screen (decision D-F1
 **7.7.10 Controls and roles.** New permissions (Phase 10): `view-ledger`, `post-journals`, `approve-journals`, `manage-chart-of-accounts`, `manage-bank-reconciliation`, `close-period`, `reopen-period`, `view-financial-statements`. The person who posts a manual journal cannot approve it. A nightly job re-adds every entry's lines and checks balance and sub-ledger equality. Journal rows carry actor, time and request id and are written to the hash-chained audit log.
 
 **7.7.11 Go-live of the ledger (decision D-A5).** The ledger opens on a chosen date, ideally the start of a month or financial year, with opening balances from the authoritative records (open invoices, unrecognised portion, open payables, payroll liabilities, bank balances entered by the accountant). Earlier history is backfilled only if the owner wants it; the posting service can replay history from the source tables because posting is idempotent. This is rehearsed on a copy of the database first, never on production directly.
+
+**7.7.12 Worked journal examples (Revision 3, finding 5). Every example balances; the totals were computed, not estimated.** One running case: a 12-month term invoice for ₹11,800 = taxable ₹10,000 + CGST ₹900 + SGST ₹900 (18%, seller and buyer in the same state). Accounts are those of 7.7.3. Amounts are rupees.
+
+| # | Event | Dr | Cr | Total Dr = Total Cr |
+|---|---|---|---|---|
+| 1 | Invoice issued, no advance | 1100 AR 11,800.00 | 2400 Deferred revenue 10,000.00; 2110 GST output CGST 900.00; 2111 GST output SGST 900.00 | 11,800.00 |
+| 2 | Customer pays through the gateway | 1020 Gateway clearing 11,800.00 | 1100 AR 11,800.00 | 11,800.00 |
+| 3 | Gateway settles: fee 2% = 236.00, GST on fee 18% = 42.48 (21.24 + 21.24), net 11,521.52 | 1010 Bank 11,521.52; 5020 Gateway fees 236.00; 1210 GST input CGST 21.24; 1211 GST input SGST 21.24 | 1020 Gateway clearing 11,800.00 | 11,800.00 |
+| 4a | **Advance received before any invoice** (GST on services falls due on receipt) | 1020 or 1010 11,800.00 | 2410 Customer advances 10,000.00; 2110 CGST 900.00; 2111 SGST 900.00 | 11,800.00 |
+| 4b | **Invoice issued later and cleared by that advance** (tax already posted in 4a, so none is posted again; no receivable arises) | 2410 Customer advances 10,000.00 | 2400 Deferred revenue 10,000.00 | 10,000.00 |
+| 5a | **Part advance** of ₹5,900 (taxable 5,000 + CGST 450 + SGST 450) | 1010 Bank 5,900.00 | 2410 5,000.00; 2110 450.00; 2111 450.00 | 5,900.00 |
+| 5b | Invoice of ₹11,800 issued with that part advance on record (only the tax on the balance is new) | 2410 Customer advances 5,000.00; 1100 AR 5,900.00 | 2400 Deferred revenue 10,000.00; 2110 450.00; 2111 450.00 | 10,900.00 |
+| 6a | **Credit note on a paid invoice, full value, nothing earned yet, kept as customer credit** | 2400 Deferred revenue 10,000.00; 2110 CGST 900.00; 2111 SGST 900.00 | 2410 Customer credit 11,800.00 | 11,800.00 |
+| 6b | Credit note on a paid invoice for the **unused 9 of 12 months** after 3 months were recognised (taxable 7,500 + CGST 675 + SGST 675) | 2400 Deferred revenue 7,500.00; 2110 675.00; 2111 675.00 | 2410 Customer credit 8,850.00 | 8,850.00 |
+| 6c | Credit note on the **earned** part (taxable 2,500 + CGST 225 + SGST 225) | 4090 Credit notes (contra income) 2,500.00; 2110 225.00; 2111 225.00 | 2410 Customer credit 2,950.00 | 2,950.00 |
+| 7a | Refund of the customer credit in cash (6b) | 2410 Customer credit 8,850.00 | 1010 Bank 8,850.00 | 8,850.00 |
+| 7b | Or the credit is applied to the customer's next invoice | 2410 Customer credit 8,850.00 | 1100 AR 8,850.00 | 8,850.00 |
+| 8 | Credit note on an **unpaid** invoice, full value | 2400 Deferred revenue 10,000.00; 2110 900.00; 2111 900.00 | 1100 AR 11,800.00 | 11,800.00 |
+| 9 | Void of the payment in example 2 (reversing entry, original untouched, dated the void date) | 1100 AR 11,800.00 | 1020 Gateway clearing 11,800.00 | 11,800.00 |
+| 10 | Revenue recognised for month 1 of 12 | 2400 Deferred revenue 833.33 | 4000 Subscription revenue 833.33 | 833.33 |
+
+**Rounding rule for recognition.** Months 1 to 11 each recognise 833.33; month 12 recognises the remainder, 833.37 (10,000.00 − 11 × 833.33), so a term never recognises more or less than its taxable value. The same remainder rule applies to a day-based schedule.
+
+**Reading the credit-note rows.** A credit note never edits the invoice. On a paid invoice the receivable was already cleared by the payment, so the credit appears as a customer credit liability (2410), not as a negative receivable; it then goes back as cash (7a) or is applied to a later invoice (7b), each its own balanced entry. The earned and unearned parts are separate lines so recognised revenue is only reduced through contra income (6c), while unrecognised revenue is released from deferred revenue (6a, 6b).
 
 ### 7.8 Subscription changes, proration, credits and refunds (decision D)
 
@@ -318,7 +406,7 @@ These are the documented rules. Numerical defaults (day counts, limits) are set 
 
 | Class | Components | Basis and evidence | Approval |
 |---|---|---|---|
-| Statutory | Provident fund (employee), ESI (employee), professional tax, TDS on salary | Rates, ceilings and slabs are settings with effective dates (decision D-H1); TDS from the employee's declaration | Computed; reviewed by Finance at run approval |
+| Statutory | Provident fund (employee), ESI (employee), professional tax, TDS on salary | Rates, ceilings and slabs are settings with effective dates (decision D-H1a); TDS from the employee's declaration | Computed; reviewed by Finance at run approval |
 | Attendance | Loss of pay for approved unpaid leave | Leave records | Computed |
 | Recovery | Salary advance instalment | Advance record with schedule and employee acknowledgement | HR Manager at advance approval |
 | Recovery | Excess salary paid earlier | Linked earlier payslip and explanation, employee informed | HR Manager and Finance Manager |
@@ -371,7 +459,10 @@ Super Admin Command Center and five department dashboards; **approvals inbox**; 
 | R8 | Time conversion (D2a) and payment repair (D10) pending on production | High at deployment | Owner approval and rehearsal |
 | R9 | 29 form requests; validation inline | Low | Per module |
 | R10 | Accounting built on a wrong GST or chart assumption | High | Accountant confirms 7.7.3 and 7.7.6 before build (D-A4, D-A7) |
-| R11 | 11 pending migrations, two Company, nine Clinic (three uncommitted) | Medium | Rehearsed on a copy; applying them is the owner's call (D-G2) |
+| R11 | 11 pending migrations, two Company, nine Clinic (three uncommitted); the Company permission `manage-support-targets` does not exist on the development database until migration 7 runs | Medium | Rehearsed on a copy; **D-G2 must be resolved before any Phase 2 code starts** |
+| R12 | Money tables are not append-only: `payments` is soft-deletable (pending and failed rows) and editable in `status`; `commercial_payments` and `commercial_invoices` have no model guard, no test and no database restriction | High | Section 7.1.2; built and proven in Phase 9 |
+| R13 | `payments` to `commercial_payments` mapping is not 1:1 for subscription charges; projection depends on an observer | High | Section 7.1.1; Phase 9 |
+| R14 | Shared WhatsApp number: the single-clinic fallback has no time window; unresolved replies have no quarantine queue or retention | High | Integration document section 4.1; Phase 14 |
 
 ## 11. Cross-check and closure checklist
 
@@ -395,7 +486,7 @@ Super Admin Command Center and five department dashboards; **approvals inbox**; 
 | 14 | Settings and security | 14 | Module 14 | W17 (system health) | audit, sessions | sections 2 and 9 | monitoring | all | 15 and 17 |
 
 **11.2 Checklist.**
-1. All nine documents exist, are revision 2 and cite evidence.
+1. All nine documents exist, are revision 3 and cite evidence.
 2. The 14 modules are in the module matrix with existing and missing items and classes.
 3. Every screen found is in the screen inventory section 3; screens to add are listed with phases.
 4. Workflows W1 to W17 show happy path, exceptions and failures.
@@ -407,6 +498,12 @@ Super Admin Command Center and five department dashboards; **approvals inbox**; 
 10. Roadmap uses the approved Phase 0 to 18 numbering; every phase has scope, dependencies, deliverables, tests, acceptance, exit.
 11. Open decisions are numbered (section 12).
 12. No application code, production data or production schema was changed in Phase 1; the development database was dumped and a disposable copy was migrated and dropped.
+13. Table counts reconcile: 350 base tables = 149 in the Company-domain catalogue + 201 others (database document section 0).
+14. Every journal example balances (7.7.12); the payment and append-only rules are stated once (7.1.1, 7.1.2) and referenced elsewhere.
+15. The Won trigger has one wording (section 3, workflows W1 and W11, module matrix, screens).
+16. `manage-support-targets` reconciles across permission matrix, role catalogue, migration 7, route, gate and tests (permission matrix section 11).
+17. D-G2 is a prerequisite for any Phase 2 code (roadmap section 1, condition b; decision register).
+18. All phase numbers are the approved Phase 0 to 18.
 
 ## 12. Decision register
 
@@ -453,12 +550,15 @@ Earlier owner decisions D1, D4, D11, D12, D13, D14, D17, D18 remain as in `docs/
 | D-C1 | Contacts: merge `contacts` into `marketing_contacts` | Merge | Phase 5 |
 | D-C3 | Support hours and escalation owners | Owner states | Phase 12 |
 | D-O1 | Who marks go-live and what evidence is required | Implementation owner; training and data checklist | Phase 13 |
-| D-I1 | Shared clinic WhatsApp number: inbound routing across clinics | Route by last outbound clinic; disambiguate otherwise | Phase 14 |
+| D-I1 | Shared clinic WhatsApp number: confirm the inbound rule in integration section 4.1 (reply context first, single clinic inside a time window, otherwise quarantine and ask for a clinic code) | As written | Phase 14 start |
+| D-I2 | Retention of quarantined inbound messages and who may see them | 30 days, then purge; only a named Company operations role | Phase 14 |
+| D-F7 | How the append-only rule is enforced in the database: revoke `DELETE` and `UPDATE` privileges for the application user, or triggers | Privileges; triggers only if the host cannot split them | Phase 9 start |
+| D-B3 | Archive policy for failed and pending payment attempts, which are never deleted | Keep in place; move to a read-only archive table after 24 months | Phase 9 |
 | D-P1 | Department scoping of Company data | Not needed unless asked | Phase 15 |
-| D-G2 | When to apply the 11 pending migrations to the development database | Company ones (7 and 8) first, with a fresh backup; Clinic ones when the Clinic sessions have committed their code | Before Phase 2 code work |
+| D-G2 | When to apply the 11 pending migrations to the development database | Company ones (7 and 8) first, with a fresh backup; Clinic ones when the Clinic sessions have committed their code | **Prerequisite: must be resolved before any Phase 2 code starts** |
 | D-M1 | Remove `ExecutiveDashboardService` after re-pointing its two tests | Yes, in Phase 16 | Phase 16 |
-| D2a, D3, D5 to D10, D6a, D15, D16 | Carried from the 9 December list | As recorded there | Various |
+| D2a, D3, D5 to D10, D6a, D15, D16 | Carried from the 9 December list (`company-portal-open-decisions.md`), each with the phase that needs it: D2a time cut-over, Phase 18; D3 incentive amount paid, Phase 11; D5 customer reminder rules, Phase 8; D6a legacy role mapping, Phase 15; D7 lead and customer matching rules, Phase 5; D8 unique keys on invoices and subscriptions (count first), Phase 8; D9 TypeScript errors in `ovs/`, Phase 16; D10 production payment repair and migration, Phase 18; D15 role namespace, Phase 15; D16 campaign needs a connected number, Phase 14 | As recorded there | Phase named in each item |
 
 ## 13. Phase 1 acceptance status
 
-**Not closed.** All nine documents are revised for decisions A to I and cross-checked (section 11). Phase 1 closes when the owner reviews revision 2 and records acceptance; unresolved decisions in 12.2 do not block closure unless marked "Phase 2 start" (none is). Phase 2 must not start before formal closure.
+**Not closed.** Revision 3 corrects the ten findings of the final architecture review (correction manifest, consistency checklist, Phase 0 closure evidence and the owner-decision schedule are in `docs/audit/company-portal-phase-1-revision-3-submission-2026-12-22.md`). All nine documents are cross-checked (section 11). Phase 1 closes when the owner reviews Revision 3 and records acceptance. Decision D-G2 is a prerequisite for the first line of Phase 2 code; the other open decisions each name the phase where they are needed (12.2). Phase 2 must not start before formal closure.
