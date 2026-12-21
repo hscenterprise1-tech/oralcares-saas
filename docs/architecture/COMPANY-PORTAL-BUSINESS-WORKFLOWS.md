@@ -100,7 +100,7 @@ Payroll approved ---> paid ---> statutory remittance
 | Receivable | `commercial_invoices` with GST split; payments in `commercial_payments` | One intake path and one transaction; customer organization on the invoice | 9 |
 | Expenses | submit, approve, pay, reject (migration pending on development); vendors; recurring | Add vendor bill fields (invoice number, date, due date, GSTIN, tax) and payables ageing | 10 |
 | Payroll | run, calculate, approve, pay; separation of duties | Posts to the ledger; statutory payables | 11 |
-| Posting | None | `FinancialPostingService`: one idempotent entry per business event, keyed on source | 10 |
+| Posting | None | `FinancialPostingService`: one idempotent entry per business event, keyed on source; an invoice posts once from the issued, immutable invoice and a repeat request verifies and returns the existing entry (decision J) | 10 |
 | Bank and gateway reconciliation | None | Statement import, matching, unmatched queue, reconciliation statement, lock | 10 |
 | GST | Report from invoices | Output and input registers, return data, ledger parity | 10 |
 | Manual journals | None | Accountant posts with reason and attachment; second person approves above a limit | 10 |

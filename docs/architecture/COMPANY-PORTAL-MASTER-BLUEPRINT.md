@@ -217,15 +217,17 @@ This section is the only place the rule is written. The database document, workf
 - `attributePayments` and `recordPayment` update `commercial_invoice_id` and `clinic_id` after insert. Permitted by point 1 as set-once links, but today nothing enforces "once".
 - `payments` is soft-deletable for `pending` and `failed` rows, and `Payment::updating` does not restrict `status` moves or the void columns.
 - `commercial_payments` and `commercial_invoices` have no model guard; `CommercialInvoiceService::recordPayment` writes a `charge` row with no `payments` row.
-- **Ledger posting nuance (for the owner to confirm).** Point 1 makes `commercial_payments` the only source of ledger posting for money events. The one document-level posting is **invoice issue** (receivable and deferred revenue, examples 1 and 4b in 7.7.12), which can only come from the immutable issued invoice, not from `payments`. If the owner prefers a single posting source, Phase 9 adds an `invoice_issued` row to an event table instead; the immutability rules above do not change either way.
+- **Ledger posting of invoice issue (decided by the owner, 22 December 2026, decision J).** When an invoice is issued, an immutable `commercial_invoices` record is created, and the ledger posting for it (receivable, deferred revenue, GST output) is made **from that issued invoice**. A unique source identity on `acc_journal_entries`, `(source_type = 'commercial_invoice', source_id = the invoice id, event = 'issue')`, prevents a duplicate journal. A repeat request (a retry, a repeated job, a repeated call) finds the existing journal entry, **verifies** that it matches the invoice (taxable value, each GST component, total, date) and **returns** it; it never creates a second entry and never overwrites the first. If the check finds a difference it raises an error and a system-health alert and posts nothing. **No separate `invoice_issued` event table is created**: there is no duplicate financial-event store. The same source-identity pattern applies to every other posting (`source_type = 'commercial_payment'` with `event` set to receipt, refund, credit note, void or chargeback; `source_type = 'commercial_invoice'` with `event = 'void'` for an invoice voided before payment). `CommercialLedgerService::generateInvoice` is changed from `updateOrCreate` to **create-once** in Phase 9. This is mandatory, and a repeat call on an existing invoice never overwrites it.
 
-**Phase 9 acceptance criteria for immutability (all must pass).**
+**Acceptance criteria for immutability. Criteria 1 to 7 are Phase 9 acceptance; criterion 8 is Phase 10 acceptance. All must pass.
 1. No financial column of a `commercial_payments` row or an issued `commercial_invoices` row can be changed by any code path, route or database user, and the tests above prove it.
 2. Nothing can delete a `payments`, `commercial_payments` or `commercial_invoices` row, for any status, by model, service, route or database privilege.
 3. A repeated invoice raise, a repeated webhook, a repeated void and a repeated payment leave every financial column unchanged.
 4. A void, refund, credit note and chargeback each create their own new event; the original receipt and invoice rows are byte-identical before and after (a test compares them).
 5. `status` and `paid_at` of every invoice equal the values recomputed from its events (nightly check, zero drift).
 6. Only the named writers write each model (architecture test), and a database user without `DELETE` and with column-level `UPDATE` cannot break the rules.
+7. **Create-once invoice raise (mandatory, decision J).** `generateInvoice` no longer uses `updateOrCreate`. A repeat call on an existing invoice returns it, changes nothing but the lifecycle projections, and never overwrites its content; a test calls it repeatedly after changing the quotation, the seller organization and the lead GSTIN and state, and proves the invoice row is byte-identical.
+8. **Once-only invoice posting (Phase 10, same decision).** Issuing an invoice creates its immutable record; the ledger entry is posted from that record under the unique identity `(commercial_invoice, invoice id, issue)`. A repeated post request, job or call verifies and returns the existing entry and creates no second one; a mismatch between entry and invoice raises an error and an alert and posts nothing. No `invoice_issued` event table exists.
 
 ### 7.1.1 The canonical payment record (Revision 3, finding 4)
 
@@ -261,9 +263,9 @@ This section is the only place the rule is written. The database document, workf
 | Finance projection | `commercial_payments.payment_id` (unique) and `firstOrCreate` | One receipt row |
 | Receipt number | `commercial_payments.receipt_number` (unique) with retry | One number per receipt |
 | Reversal | `commercial_payments.reverses_id` (unique) | A receipt can be reversed once |
-| Ledger posting (Phase 10) | `acc_journal_entries (source_type, source_id, event)` (unique) | One entry per event |
+| Ledger posting (Phase 10) | `acc_journal_entries (source_type, source_id, event)` (unique), for example `(commercial_invoice, invoice id, issue)` or `(commercial_payment, payment id, receipt)` | One entry per event; a repeat verifies and returns the existing entry |
 
-**Ledger posting source.** `commercial_payments` rows (receipt, refund, credit note, void, chargeback) are the only source for money-event posting; the issue of an immutable invoice is the one document-level posting (see the nuance at the end of 7.1.0). `payments` rows never post. A voided receipt posts a reversing entry from its void row.
+**Ledger posting source (decision J).** `commercial_payments` rows (receipt, refund, credit note, void, chargeback) are the only source for money-event posting. The issued, immutable `commercial_invoices` record is the source for the invoice posting; a unique source identity makes it once-only, and a repeat request verifies and returns the existing entry (7.1.0). `payments` rows never post. A voided receipt posts a reversing entry from its void row.
 
 ### 7.1.2 Enforcement: evidence of today and the build that makes 7.1.0 true (Revision 3, finding 3)
 
@@ -285,11 +287,11 @@ This section is the only place the rule is written. The database document, workf
 1. **`payments` soft-delete resolved.** Remove the `SoftDeletes` trait from `Payment` so `delete()` can no longer hide a row, then block deletion entirely: `deleting` throws for every status. The `deleted_at` column stays, unused, until a later migration retires it. **Before the change** a production count of rows with `deleted_at` not null is taken; any such row is reviewed with the owner, never purged. Failed and pending attempts are kept as evidence.
 2. **Model guards that implement the 7.1.0 table.** `deleting` throws on `Payment`, `CommercialPayment`, `CommercialInvoice` and (for money types) `CommercialDocument`. `updating` checks the column list in 7.1.0: on `commercial_payments` only the three set-once links may change, once, from null; on `payments` only the forward status moves and the void projection; on `commercial_invoices` only `status`, `paid_at`, a once-only `issued_at` and the set-once links. Everything else throws, including when called from an authorised service.
 3. **The void is a new event plus a projection.** The reversal service inserts the void row in `commercial_payments` and, in the same transaction, projects the void onto the `payments` row. No other code may write the projection columns. The reversal row, not the flag, is the legal record.
-4. **Invoice raise is create-once.** `generateInvoice` stops using `updateOrCreate`. If an invoice exists for the quotation, its content columns are left untouched, only the projections (`status`, `paid_at`) are written, and any difference between the quotation and the invoice content raises an error and a system-health alert instead of overwriting.
+4. **Invoice raise is create-once (mandatory, decision J).** `generateInvoice` stops using `updateOrCreate`. If an invoice exists for the quotation, its content columns are left untouched, only the projections (`status`, `paid_at`) are written, and any difference between the quotation and the invoice content raises an error and a system-health alert instead of overwriting.
 5. **Writer rule.** Only the classes named in 7.1.0 write each model; an architecture test fails if any other class creates, updates or deletes them.
 6. **Route rule.** A test walks the route table and fails if any `DELETE`, `PUT` or `PATCH` route targets a payment, receipt, invoice, credit note, journal or settlement.
 7. **Database rule.** The application database user has no `DELETE` privilege on the money and ledger tables, and only **column-level** `UPDATE` privileges: on `commercial_payments` the three link columns; on `payments` the status and void columns; on `commercial_invoices` `status`, `paid_at`, `issued_at` and the two links; no `UPDATE` at all on journal tables. Where the host cannot split privileges, `BEFORE UPDATE` and `BEFORE DELETE` triggers raise an error; creating triggers failed earlier under binary logging (`log_bin_trust_function_creators`, error 1419), so privileges are preferred (decision D-F7).
-8. **Tests (Pest, Phases 9 and 10)** are the ones listed in the 7.1.0 table and its six acceptance criteria, plus a MySQL test that the application user cannot delete or update a forbidden column, and ledger tests that a posted entry cannot be updated or deleted and that a correction is a reversing entry.
+8. **Tests (Pest, Phases 9 and 10)** are the ones listed in the 7.1.0 table and its eight acceptance criteria, plus a MySQL test that the application user cannot delete or update a forbidden column, and ledger tests that a posted entry cannot be updated or deleted and that a correction is a reversing entry.
 
 ### 7.2 Documents, numbering and invoice lifecycle
 
@@ -350,7 +352,7 @@ Until Phase 10 the dashboard states which basis it uses on screen (decision D-F1
 
 | Event | Source | Entry |
 |---|---|---|
-| Invoice issued | `commercial_invoices` | Dr 1100 AR (total); Cr 2400 Deferred revenue (taxable); Cr 2110/2111 or 2112 GST output (tax). When an advance already carried the tax, see 7.7.6 |
+| Invoice issued | The issued, immutable `commercial_invoices` record; source identity `(commercial_invoice, invoice id, issue)`, once-only (decision J) | Dr 1100 AR (total); Cr 2400 Deferred revenue (taxable); Cr 2110/2111 or 2112 GST output (tax). When an advance already carried the tax, see 7.7.6 |
 | Revenue recognised (monthly, by day) | `acc_revenue_schedules` | Dr 2400 Deferred revenue; Cr 4000 or 4010 Revenue |
 | Payment received against an invoice | `commercial_payments` (receipt) | Dr 1010 Bank or 1020 Gateway clearing; Cr 1100 AR (example 2) |
 | Advance received before any invoice | `commercial_payments` (receipt without an invoice) | Dr 1010 or 1020; Cr 2410 Customer advances (taxable); Cr GST output (example 4a). The later invoice clears 2410 without posting tax again (examples 4b, 5b) |
@@ -558,6 +560,7 @@ Super Admin Command Center and five department dashboards; **approvals inbox**; 
 | G | All missing features added everywhere | Sections 9; module matrix; screens; workflows; roadmap |
 | H | Isolate Company and Clinic changes; no mixed commit; inspect, back up and rehearse the 11 migrations; production untouched | Git and migration safety report. Done: Company set committed alone as `e73fdb8` after passing the whole Company suite in isolation (2,660 tests); Clinic work untouched; 11 migrations rehearsed on a copy |
 | I | Update and cross-check all nine documents; report unresolved decisions | This section |
+| J | Invoice ledger posting: issuing an invoice creates an immutable `commercial_invoices` record; the ledger entry is posted from that issued invoice; a unique source identity stops duplicates; a repeat request verifies and returns the existing entry; no `invoice_issued` event table; `generateInvoice` becomes create-once in Phase 9 | Section 7.1.0 (decision paragraph, criteria 7 and 8), 7.1.1 idempotency table, 7.1.2 item 4, 7.7.4; roadmap Phases 9 and 10; submission section 5 |
 
 Earlier owner decisions D1, D4, D11, D12, D13, D14, D17, D18 remain as in `docs/handover/company-portal-open-decisions.md`. Closed by the above: D-U1, D-R1, D-A1, D-F1, D-B1, D-H1 (statutory payroll is in scope; settings below).
 

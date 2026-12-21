@@ -13,14 +13,16 @@ Branch `wip/m0-snapshot-2026-10-22`. Parent of this work: `3584198` (existing, u
 | `e73fdb8` | Company code and tests | 36 (+503, −124) | 32 modified, 2 deleted (the unused `Company/dashboard-data.ts` and `Crm/Leads/components/modalStyles.ts`), 2 new tests. Company package GST wording, quotation and commercial pages, Company calendar views, Company and CRM dashboards, deals list, payments workspace, Marketing Instagram and WhatsApp pages, the company-side clinic WhatsApp page, design-kit action bar and module nav, `CrmMetricsService`, `FinanceWorkspaceService` (quotation status filter), `SalesTargetService`, `DealCommercialService`, `CommercialPageService`, `CompanyDashboardService`, `PackageController`, `QuotationController`, and four changed Company tests plus two new ones |
 | `708b95c` | Documents, revision 2 | 15 (+3,153) | The nine architecture documents (first revision), the 22 December rebuild inventory, this report, and four earlier Company handover reports (`complete-visual-qa`, `final-repair`, `items-8-14`, `items-8-14-closure`) |
 | `2d4e263` | Documents, revision 3 | 11 (+447, −67) | The nine architecture documents revised for the ten review findings, this report (factual corrections), and the Revision 3 submission document |
-| `cb8e00d` (final closure) | Documents only | 7 (+184, −107) | Five architecture documents (master blueprint, database architecture, business workflows, module matrix, phase roadmap: the single financial-immutability definition and its alignment), this report (rewritten complete) and the submission document (status statement, final verification, blockers). The other four architecture documents were unchanged in this commit. A later commit that only corrects the wording of these two reports, if one exists, is visible with `git log -- docs/audit/`; history was not rewritten |
+| `cb8e00d` | Final immutability alignment and report updates | 7 (+184, −107) | Parent `2d4e263`. Five architecture documents (master blueprint, database architecture, business workflows, module matrix, phase roadmap: the single financial-immutability definition and its alignment), this report (rewritten complete) and the submission document (status statement, final verification, blockers). The other four architecture documents (screen inventory, permission matrix, automation, integration) were unchanged in this commit |
+| `a77a2f4` | Report wording correction | 2 (+4, −4) | Parent `cb8e00d`. Corrected the description of the final commit in this report and the submission report. Documentation only |
+| Later correction commit | Decision J and review corrections | documents under `docs/` only | Records the owner's decision on invoice ledger posting and the corrections requested after review (commit verification list). Visible with `git log -- docs/audit/`; a report cannot contain the hash of the commit that contains it, and history was not rewritten to add it |
 
 ## 2. Company and Clinic isolation: confirmed
 
 1. **Company set.** 36 paths, listed in `e73fdb8`. Selected by path (Company controllers, pages, services and tests) and by reading the diff of every shared file.
 2. **Shared files contain no Company hunks.** Every hunk of `routes/web.php` (+144 −15, 32 hunks), `routes/console.php`, `HandleInertiaRequests.php`, `resources/css/app.css`, `vite.config.js`, `tests/Pest.php`, `app/Models/User.php`, `.env.example`, `config/clinic_staff.php` and `config/clinic_whatsapp.php` belongs to the Clinic side. None of them is in any commit made here. The two shared Company services (`CrmMetricsService`, `FinanceWorkspaceService`) contain only Company changes and are in `e73fdb8`.
 3. **Test in isolation.** A clean checkout of `3584198` in a separate git worktree received only the Company set. The six changed test files passed (85 tests, 638 assertions), then the whole `tests/Feature/Company` folder passed there: **2,660 tests, 13,504 assertions, 0 failures** (704 seconds), the same as on the mixed tree. The worktree and its copy of `vendor` were removed afterwards, and the main project's `public/build` was checked intact.
-4. **Path verification of the commits (repeated 22 December).** `e73fdb8` contains no path outside Company and Marketing files, the two shared Company services and Company tests (the one path matching "clinic" is `Company/Integrations/ClinicWhatsApp.tsx`, the Company-side page). `708b95c`, `2d4e263` and `cb8e00d` contain only paths under `docs/`. No commit contains `routes/`, `database/`, `app/Models/User.php`, `config/` or any Clinic path.
+4. **Path verification of the commits (repeated 22 December).** `e73fdb8` contains no path outside Company and Marketing files, the two shared Company services and Company tests (the one path matching "clinic" is `Company/Integrations/ClinicWhatsApp.tsx`, the Company-side page). `708b95c`, `2d4e263`, `cb8e00d` and `a77a2f4` contain only paths under `docs/`; `e73fdb8` is the single code checkpoint and committed the existing Company changes unmodified. No commit contains `routes/`, `database/`, `app/Models/User.php`, `config/` or any Clinic path.
 
 ## 3. Uncommitted Clinic change status (22 December 2026)
 
@@ -79,7 +81,7 @@ Risks found: migration 10's `down()` re-adds a unique key and fails if any merge
 
 ## 6. Execution restrictions for migrations 7 and 8, and for the Clinic migrations
 
-These are conditions, not actions. Nothing below has been done.
+These are conditions, not actions, and they were confirmed by the owner on 22 December 2026. Nothing below has been done. In addition: the 14 untracked Clinic migration files and the roughly 640 uncommitted Clinic changes are not touched; no bare `php artisan migrate` is run by anyone; Phase 2 code does not start.
 
 **Migrations 7 and 8 (Company).**
 1. **Not before decision D-G2 is recorded by the owner.** D-G2 must be resolved before any Phase 2 code starts.
@@ -101,6 +103,7 @@ These are conditions, not actions. Nothing below has been done.
 - **Counts.** The schema has 350 base tables: 149 in the Company-domain catalogue and 201 others (database document section 0).
 - **Superseded statement.** The 22 December rebuild inventory says the two removed files were "staged, not committed" and that 34 Company files were uncommitted. Both are superseded by `e73fdb8`; that file was not edited.
 - **D-G2 stays open** and is a prerequisite for any Phase 2 code (roadmap section 1, condition b).
+- **Decision J (22 December 2026).** The owner decided that invoice issue creates an immutable `commercial_invoices` record, that the ledger posting is made from that issued invoice under a unique source identity, that a repeat request verifies and returns the existing entry, that no `invoice_issued` event table is created, and that `generateInvoice()` becomes create-once in Phase 9. Recorded in the documents; no code changed.
 - **Final closure round (`cb8e00d`).** Documentation only: the single definition of financial immutability (master blueprint 7.1.0), its alignment in the database document, workflows, module matrix and roadmap, and the completion of the two review reports.
 
 ## 8. Worktree cleanup
