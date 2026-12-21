@@ -1,6 +1,8 @@
-# Company Portal: Phase 1 Revision 3, resubmission for review
+# Company Portal: Phase 1 Revision 3, final closure submission
 
-22 December 2026. Documentation-only. No application code, database, migration, production system, existing commit or Clinic change was touched. Phase 1 is **not closed**; this is the resubmission. Phase 2 has not started.
+22 December 2026. Documentation-only. No application code, database, migration, production system, existing commit or Clinic change was touched.
+
+**Status: Phase 1 is ready for final owner review. It is NOT closed and is awaiting final owner acceptance. Only the owner can approve closure. Phase 2 has not started and must not start before that approval, and not before decision D-G2 is resolved.**
 
 Documents revised to Revision 3 (all in `docs/architecture/`): master blueprint, module matrix, screen inventory, business workflows, database architecture, permission matrix, automation architecture, integration architecture, phase roadmap. Also corrected for fact: `docs/audit/company-portal-git-and-migration-safety-2026-12-22.md` (section 7).
 
@@ -18,6 +20,8 @@ Documents revised to Revision 3 (all in `docs/architecture/`): master blueprint,
 | A8 | Shared WhatsApp inbound routing: quarantine and disambiguation, no cross-clinic exposure | As built (verified): reply context then "only clinic ever" fallback, unresolved kept as a raw event. Gaps: no time window, no queue, no retention, no prompt, opt-out unproven. Rule: context, then 30-day single-clinic window, else quarantine with no clinic, branch or patient id; one generic code-request reply that names no clinic; release only on a valid code for a known contact; human assignment with evidence; global opt-out; 30-day purge; nine tests | Integration 4 and 4.1; Permission matrix 11 (two new permissions); Automation 6; Module matrix module 12; Screens (ADD); Roadmap Phase 14; decisions D-I1, D-I2; risk R14 |
 | A9 | Phase 0 completion evidence; document deferred checks | Phase 0 stated honestly as complete for static, schema, permission and automated-test evidence, closed with twelve deferred checks, each assigned to a phase (section 4 below; roadmap 0.1) | Roadmap 0 and 0.1; Master 1; this document section 4 |
 | A10 | Retain D-G2 as a Phase 2 code-start prerequisite | Stated as a hard prerequisite in the roadmap (section 1 condition b, Phase 2 depends-on), the decision register, the safety report and risk R11 | Roadmap 1, phase 2 row; Master 10 (R11), 12.2; Safety report 7 |
+| F1 | Final closure: one consistent definition of financial immutability across Master Blueprint, Database Architecture, Business Workflows and Phase Roadmap | Single binding definition: `commercial_payments` immutable event history and the only money-event ledger source; `payments` intake and status-projection record, never the ledger source; `commercial_invoices` immutable issued content with `status` and `paid_at` as lifecycle projections; corrections are new events; no deletion or replacement; each permitted update restricted to a named service and covered by a test. New finding recorded: `generateInvoice` uses `updateOrCreate` and can overwrite an issued invoice's content on a repeat call. Phase 9 acceptance criteria written (six) | Master 7.1.0 (definition), 7.1.1, 7.1.2, 7.5, 7.7 posting source, principle 4, R12; Database 6, 10.3, 10.7; Workflows W4; Roadmap Phase 9; Module matrix module 7 |
+| F2 | Final closure: complete both review reports | Git and migration safety report rewritten with commits and contents, isolation confirmation, current Clinic status, backup evidence with checksum, per-migration rehearsal results, execution restrictions for migrations 7 and 8 and the Clinic migrations; this report given an explicit awaiting-acceptance statement and the final verification section | Safety report 1 to 8; this document header and section 7 |
 | B | Cross-document consistency | Section 3 below | All nine |
 
 ## 2. Final status of the nine documents
@@ -33,6 +37,9 @@ Documents revised to Revision 3 (all in `docs/architecture/`): master blueprint,
 | Automation architecture | 3 | Payment-to-receipt check, settle retry, quarantine ageing and purge |
 | Integration architecture | 3 | Section 4.1 quarantine rule; gateway row; item 2 replaced |
 | Phase roadmap | 3 | Phase 0 status and deferred list; D-G2 prerequisite; Phase 2, 9, 12, 14 scope |
+
+**Final closure round additions to the same documents:** master blueprint (7.1.0 binding immutability definition, 7.1.2 rewritten to implement it, principle 4, R11, R12, 7.1.1 table, 7.5, posting-source sentence, status and acceptance text, checklist item 19); database (section 0 unchanged counts, section 6 immutability bullet, section 8 untracked-migration note, 10.3 and 10.7 wording); workflows (W4 paragraph); roadmap (Phase 9 deliverables, tests and acceptance); module matrix (module 7 row). No other document changed.
+
 
 ## 3. Cross-document consistency checklist (checks actually run on 22 December 2026)
 
@@ -51,7 +58,7 @@ Documents revised to Revision 3 (all in `docs/architecture/`): master blueprint,
 | 11 | D-G2 is a Phase 2 prerequisite everywhere | Master risk R11 and 12.2, roadmap 1 and Phase 2, safety report | Pass |
 | 12 | New features appear in matrix, screens, workflows and roadmap | Traced approvals inbox, system health, ticket routing, escalation, ratings, scheduled reports, payment recovery, renewal reminders, price history, tax master, invoice numbering, offboarding, quarantine, payment integrity report | Pass. Module matrix rows, screen inventory "Screens to ADD", workflows W3 to W17, roadmap section 4 |
 | 13 | Module coverage and traceability | Master 11.1 table covers all 14 modules across all documents | Pass |
-| 14 | No application code, database, migration or Clinic file touched | `git status` before and after: only the nine documents and two audit documents changed in Revision 3 | Pass |
+| 14 | No application code, database, migration or Clinic file touched | `git status` and the file lists of all four documentation commits: only paths under `docs/` | Pass |
 
 ## 4. Phase 0 closure evidence and deferred checks
 
@@ -138,4 +145,24 @@ Decided and closed (not asked again): A design system, B phase numbering, C acco
 
 ## 6. Safety statement
 
-Revision 3 is documentation only. No application code, database content, migration, production system, existing commit or Clinic change was modified; no destructive Git operation was used. This submission and the Revision 3 documents are committed separately as a documents-only commit.
+Everything in Revision 3 and in the final closure round is documentation. No application code, database content, migration, production system, existing commit or Clinic change was modified; no reset, clean, rebase, cherry-pick or amend was used. Documentation is committed in separate documents-only commits (`708b95c`, `2d4e263`, and the final closure commit named in the safety report, section 1).
+
+## 7. Final verification (final closure round, 22 December 2026)
+
+| # | Verification | Method | Result |
+|---|---|---|---|
+| V1 | The nine architecture documents agree with the two reports on commit ids, counts and restrictions | Compared: commits `e73fdb8` (36 files), `708b95c` (15), `2d4e263` (11); 350 = 149 + 201 tables; 11 migrations of which 2 Company (7, 8) and 9 Clinic with 3 untracked (9, 10, 11); 14 untracked Clinic migration files, 11 applied; 2,660 tests; permissions 174 now, 175 after migration 7 with role counts 84, 84, 50, 13, 7; backup file and checksum; D-G2 prerequisite | Pass. The same figures appear in the documents and in both reports |
+| V2 | Phase numbering is exactly Phase 0 to 18 | Extracted every "Phase N" from the nine documents and both reports; compared the roadmap phase names with the approved list one by one | Pass. Only 0 to 18 occur; 19 of 19 names match the approved list |
+| V3 | No contradictory financial-immutability wording remains | Searched all nine documents for append-only, allow-list, edit, overwrite, never-updated and similar wording; compared each hit with master 7.1.0 | Pass after alignment. Master 7.1.0 is the only definition; the other documents point to it. Hits about other domains (plan price rows, payslips, journals) are consistent with it |
+| V4 | Table integrity of every document | Checked that every markdown table row has the same number of columns as its header | Pass, 9 of 9 documents and both reports |
+| V5 | Documentation commits and repository contents | `git log` and `git show --name-only` of each documentation commit; `git status` | Pass. Each documentation commit contains only paths under `docs/`; the Clinic working-tree changes are unstaged and unmodified by these commits |
+| V6 | Decision register complete | Every decision id used in the nine documents is defined, closed or carried with a phase | Pass (section 5) |
+| V7 | D-G2 is a hard prerequisite | Roadmap section 1 and Phase 2 row, master R11 and 12.2, safety report 6 | Pass |
+
+## 8. Blockers and what remains
+
+1. **Owner acceptance of Phase 1** (this submission). Only the owner can approve closure.
+2. **D-G2** (migrations 7 and 8 first, each with a fresh backup; Clinic migrations only when their code is committed): a prerequisite for any Phase 2 code.
+3. **Ledger posting nuance (master 7.1.0, last point):** the owner is asked to confirm that invoice issue may post from the immutable issued invoice, or to choose an `invoice_issued` event row instead. It does not change the immutability rules.
+4. The other owner decisions in section 5, each due at the phase named.
+5. Outside this programme: the Clinic sessions have 14 untracked migration files (11 already applied on the development database) and about 640 uncommitted changes.

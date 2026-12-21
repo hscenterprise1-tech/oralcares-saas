@@ -1,96 +1,108 @@
 # Company Portal: git isolation and pending-migration safety report
 
-22 December 2026, Phase 1 review, decision H. No application code was changed. No migration was run on the real development database. Production was not touched.
+22 December 2026. Phase 1 final closure. Decision H of the owner's review.
 
-## 1. Git: what is in the working tree
+**Scope and restrictions kept.** Documentation only. No application code was changed. No migration was run on the real development database. Production was not accessed. No Clinic file was changed. No reset, clean, rebase, cherry-pick, amend or other history-rewriting operation was used; every commit below is a new commit on top of the previous one.
 
-Branch `wip/m0-snapshot-2026-10-22`, last commit `3584198`. The tree held **687 entries** when inspected (it was 674 in the morning: other sessions are still working in it).
+## 1. Commits and their contents
 
-| Class | Entries | How classified |
-|---|---|---|
-| Clinic (code, tests, views) | about 566 | Path contains clinic, patient, reception, staff, appointment, dental, physio, treatment, clinical, queue, billing and similar; spot-checked |
-| Company code and tests | 36 paths | Listed in section 2 |
-| Shared files | 10 | Section 3; every hunk read |
-| Documentation | about 54 | Clinic audit documents, Company handover documents, this phase's documents |
-| Other (launch config, screenshots) | a few | Left alone |
+Branch `wip/m0-snapshot-2026-10-22`. Parent of this work: `3584198` (existing, untouched).
 
-## 2. The Company-only set (isolated)
+| Commit | Type | Files | Contents |
+|---|---|---|---|
+| `e73fdb8` | Company code and tests | 36 (+503, −124) | 32 modified, 2 deleted (the unused `Company/dashboard-data.ts` and `Crm/Leads/components/modalStyles.ts`), 2 new tests. Company package GST wording, quotation and commercial pages, Company calendar views, Company and CRM dashboards, deals list, payments workspace, Marketing Instagram and WhatsApp pages, the company-side clinic WhatsApp page, design-kit action bar and module nav, `CrmMetricsService`, `FinanceWorkspaceService` (quotation status filter), `SalesTargetService`, `DealCommercialService`, `CommercialPageService`, `CompanyDashboardService`, `PackageController`, `QuotationController`, and four changed Company tests plus two new ones |
+| `708b95c` | Documents, revision 2 | 15 (+3,153) | The nine architecture documents (first revision), the 22 December rebuild inventory, this report, and four earlier Company handover reports (`complete-visual-qa`, `final-repair`, `items-8-14`, `items-8-14-closure`) |
+| `2d4e263` | Documents, revision 3 | 11 (+447, −67) | The nine architecture documents revised for the ten review findings, this report (factual corrections), and the Revision 3 submission document |
+| Final closure commit | Documents only | the nine architecture documents, this report, the submission document | The single financial-immutability definition and its alignment across the documents; completion of the two review reports. Its hash is the commit whose message begins "docs(company): Phase 1 final closure"; it is given in the final response and visible with `git log -1`. A report cannot contain the hash of the commit that contains it, and history was not rewritten to add it |
 
-36 paths: 32 modified, 2 deleted (the unused `dashboard-data.ts` and `modalStyles.ts`, deleted in the earlier Company session and staged), 2 new test files (`PackageGstWordingTest.php`, `MarketingInstagramSettingsParityTest.php`).
+## 2. Company and Clinic isolation: confirmed
 
-Areas: Company package pages and controller (GST wording), quotation and commercial pages, Company calendar views, Company dashboard and CRM dashboard, deals list, payments workspace, Marketing Instagram and WhatsApp pages, clinic WhatsApp (company side) page, design-kit action bar and module nav, `CrmMetricsService`, `FinanceWorkspaceService` (quotation status filter), `SalesTargetService`, `DealCommercialService`, `CommercialPageService`, `CompanyDashboardService`, and four Company tests.
+1. **Company set.** 36 paths, listed in `e73fdb8`. Selected by path (Company controllers, pages, services and tests) and by reading the diff of every shared file.
+2. **Shared files contain no Company hunks.** Every hunk of `routes/web.php` (+144 −15, 32 hunks), `routes/console.php`, `HandleInertiaRequests.php`, `resources/css/app.css`, `vite.config.js`, `tests/Pest.php`, `app/Models/User.php`, `.env.example`, `config/clinic_staff.php` and `config/clinic_whatsapp.php` belongs to the Clinic side. None of them is in any commit made here. The two shared Company services (`CrmMetricsService`, `FinanceWorkspaceService`) contain only Company changes and are in `e73fdb8`.
+3. **Test in isolation.** A clean checkout of `3584198` in a separate git worktree received only the Company set. The six changed test files passed (85 tests, 638 assertions), then the whole `tests/Feature/Company` folder passed there: **2,660 tests, 13,504 assertions, 0 failures** (704 seconds), the same as on the mixed tree. The worktree and its copy of `vendor` were removed afterwards, and the main project's `public/build` was checked intact.
+4. **Path verification of the commits (repeated 22 December).** `e73fdb8` contains no path outside Company and Marketing files, the two shared Company services and Company tests (the one path matching "clinic" is `Company/Integrations/ClinicWhatsApp.tsx`, the Company-side page). `708b95c`, `2d4e263` and the final closure commit contain only paths under `docs/`. No commit contains `routes/`, `database/`, `app/Models/User.php`, `config/` or any Clinic path.
 
-**Proof of isolation.** A clean checkout of `3584198` in a separate git worktree (`C:\Projects\oc_iso`, now removed) received only this set as a patch. The six changed test files passed there (85 tests, 638 assertions). The whole `tests/Feature/Company` folder was then run against the same isolated tree: **2,660 passed, 13,504 assertions, 0 failures (704 seconds)**, the same result as the full mixed tree.
+## 3. Uncommitted Clinic change status (22 December 2026)
 
-## 3. Shared files: no mixed hunks
-
-| File | Change | Owner |
-|---|---|---|
-| `routes/web.php` | +144 −15, 32 hunks: Clinic controllers, expense, day-closing, department work, patient coverage, appointment edit routes | Clinic |
-| `routes/console.php` | `patient-coverage:expire` schedule | Clinic |
-| `app/Http/Middleware/HandleInertiaRequests.php` | dashboard preferences link, branch UPI | Clinic |
-| `resources/css/app.css` | `.clinic-apple` dental frame | Clinic |
-| `vite.config.js` | adds `upi-qr.ts` input | Clinic |
-| `tests/Pest.php` | clinic money helper | Clinic |
-| `app/Models/User.php` | `ClinicPermission::impliedBy` | Clinic |
-| `.env.example` | clinic WhatsApp OTP variables | Clinic |
-| `config/clinic_staff.php`, `config/clinic_whatsapp.php` | Clinic settings | Clinic |
-| `app/Services/CrmMetricsService.php`, `FinanceWorkspaceService.php` | Company (included in section 2) | Company |
-
-Result: every hunk in every shared file belongs to the Clinic side, so no hunk splitting is needed and none of those files is part of the Company commit.
-
-## 4. Commit plan (decision D-G1)
-
-1. **Commit A, Company code and tests:** the 36 paths in section 2 only.
-2. **Commit B, Company documents:** the nine architecture documents, the rebuild inventory, this report, and the four untracked Company handover reports.
-3. **Not committed:** all Clinic work (about 650 entries), `.claude/launch.json`, `screenshots/`, `docs/handover/screenshots/visual-qa/`, and the three untracked Clinic migrations. They remain exactly as they are, for the Clinic sessions to commit.
-
-Result: **Commit A is `e73fdb8`** (36 files, Company only) and **Commit B is `708b95c`** (documents, revision 2). Revision 3 is a further documents-only commit. The temporary worktree and its copy of `vendor` were removed.
-
-## 5. Pending migrations: inspection
-
-Eleven migrations are pending on the development database (`oralcares_saas`). None was run on it.
-
-| # | Migration | Side | In git | Change | Reversible | Notes and dependencies |
-|---|---|---|---|---|---|---|
-| 1 | `2026_12_12_090000_add_workspace_draft_to_clinical_encounters_table` | Clinic | yes | adds column | yes | needs `clinical_encounters` (exists) |
-| 2 | `2026_12_12_091534_create_clinic_shifts_table` | Clinic | yes | new table, alters `clinic_duty_hours` | yes | unique `(clinic_id, name)` |
-| 3 | `2026_12_12_202528_add_examination_findings_to_clinical_encounters_table` | Clinic | yes | adds column | yes | after #1 only by date; independent |
-| 4 | `2026_12_12_223731_add_approval_and_details_to_treatment_plans` | Clinic | yes | adds columns to `treatment_plans`, `treatment_records` | yes | |
-| 5 | `2026_12_13_090000_add_sitting_record_and_treatment_sign_off` | Clinic | yes | adds columns | yes | |
-| 6 | `2026_12_13_120000_add_quantity_to_prescription_items_and_record_to_images` | Clinic | yes | adds columns | yes | |
-| 7 | `2026_12_13_150853_grant_support_targets_permission_to_support_managers` | **Company** | yes | data: creates permission `manage-support-targets`, grants it to five roles | yes (deletes the permission) | Permission is absent today (not among the 174). Down removes it from everyone who holds it. **Reconciled in Revision 3** (permission matrix section 11): the Company role catalogue names it for exactly these five roles and nothing else differs between the catalogue and the seeded roles; the SLA route, gate and tests all expect it; until it runs, only the Master Admin can set SLA targets on the development database |
-| 8 | `2026_12_15_125614_add_rejection_to_company_expenses` | **Company** | yes | adds `rejected_by` (foreign key to users, null on delete), `rejected_at`, `rejection_reason`, all nullable | yes | Code for expense rejection is already committed and needs these columns |
-| 9 | `2026_12_15_231117_add_employment_details_to_clinic_employees` | Clinic | **no (untracked)** | adds columns, unique `(clinic_id, employee_code)` | yes | Unique key could fail if duplicate codes ever exist; column is new so existing rows are null |
-| 10 | `2026_12_17_140000_add_reversal_to_patient_merges_table` | Clinic | **no (untracked)** | drops unique `patient_merges_source_unique`, adds `reverted_at`, `reverted_by` | yes, but `down()` re-adds the unique key and will fail if any merge has been reverted and the source merged again | The most delicate of the eleven |
-| 11 | `2026_12_22_090000_add_department_work_clinic_permissions` | Clinic | **no (untracked)** | data: two clinic permissions granted to Clinic Admin | `down()` intentionally leaves them | Uses `ClinicPermission` enum from the uncommitted tree |
-
-**Dependencies.** The eleven touch distinct tables, so there is no ordering conflict between them. Items 9 to 11 depend on code that is not committed; they should not be applied on any machine that lacks the Clinic working tree. Items 7 and 8 are the only Company ones.
-
-## 6. Backups and rehearsal
-
-| Item | Result |
+| Item | Count or state |
 |---|---|
-| Fresh backup | `C:\Projects\oralcares-backups\oralcares_saas-2026-12-22-0213-before-phase1-migration-rehearsal.sql`, 31,035,645 bytes, taken with MySQL 8 `mysqldump` (single transaction, read-only) |
-| Verification | File ends with "Dump completed on 2026-12-22 2:13:08"; contains 350 `CREATE TABLE` statements, equal to the 350 base tables in the live schema |
-| Earlier backups | Latest before this was 17 December; five older dumps remain in the same folder |
-| Rehearsal | A disposable database `oralcares_rehearsal` was created, the dump restored into it (350 tables, about 40 seconds), the application pointed at it by environment override and confirmed to target it |
-| Apply | All 11 applied cleanly (longest 2 seconds) |
-| Roll back | `migrate:rollback --step=11` rolled all 11 back cleanly |
-| Re-apply | All 11 applied again; no pending migrations remained |
-| Cleanup | `oralcares_rehearsal` dropped. The real database was never written to |
-| Not rehearsed | Behaviour with production data volumes; the fix for rollback of migration 10 with reverted merges present |
+| Working-tree entries when counted | 645 |
+| Of which the Company documents of this phase (uncommitted until the final closure commit) | 5 at that moment; none after that commit |
+| Clinic and other entries outside the Company documents | about 640: 385 modified, 56 deleted, 199 untracked |
+| Clinic changes touched by this programme | **None.** They are not modified, staged or committed by any step here. They keep changing because Clinic sessions are active in the same tree (the count moved from 674 to 687 to 649 to 645 during this work) |
+| Index | Each commit staged only its own paths; nothing else was staged |
+| Untracked Clinic migration files | **14**, listed in section 5.2 |
 
-**Recommendation (decision D-G2).** Apply 7 and 8 to the development database first (the Company ones), after the checkpoint commit, with a fresh backup taken immediately before. Apply 1 to 6 and 9 to 11 only when the Clinic sessions confirm their code is committed. Migration 10 should have its `down()` reviewed by the Clinic owner before it is applied anywhere that matters. No production database was touched, and none should be touched without the D2a and D10 decisions and a rehearsal on a production-shaped copy.
+## 4. Backup verification evidence
 
-## 7. Revision 3 factual notes (22 December 2026)
+| Check | Result |
+|---|---|
+| File | `C:\Projects\oralcares-backups\oralcares_saas-2026-12-22-0213-before-phase1-migration-rehearsal.sql` |
+| Taken | 22 December 2026, 02:13, from the development database `oralcares_saas` (127.0.0.1:3307), read-only, single transaction, MySQL 8 `mysqldump` |
+| Size | 31,035,645 bytes |
+| SHA-256 | `a3b91b99351b05545d39b0f607666dc310e9bda343a4ab3d4dfa9f898507eac4` |
+| Completeness | Ends with `-- Dump completed on 2026-12-22 2:13:08`; contains 350 `CREATE TABLE` statements, equal to the 350 base tables in `information_schema` |
+| Restore proof | Restored into a new disposable database in about 40 seconds: 350 tables present; the application, pointed at that copy by an environment override, reported the copy's database name before anything ran |
+| Earlier backups | Latest before this one: 17 December; five older dumps are in the same folder |
+| First attempt | The XAMPP `mysqldump` could not authenticate against MySQL 8 (`caching_sha2_password`); the empty file was deleted; the MySQL Workbench client was used instead |
+| Not verified | A restore on production-sized data; no production backup was seen |
 
-- **Counts.** The tree holds 649 entries at this moment. Of these, 9 are the architecture documents revised in Revision 3 (not yet committed); the rest, about 640, are Clinic work and untouched. The Company code set is committed in `e73fdb8`; nothing Company-code remains uncommitted.
-- **Superseded statement.** The 22 December rebuild inventory (`company-portal-rebuild-inventory-2026-12-22.md`) says the two removed files were "staged, not committed" and that 34 Company files had uncommitted changes. Both are superseded by commit `e73fdb8`. That inventory file was not edited.
-- **Table count.** The schema has 350 base tables: 149 in the Company-domain catalogue and 201 others (database document section 0). This report's "350 `CREATE TABLE` statements" matches.
-- **D-G2 stays open** and is a prerequisite for any Phase 2 code (roadmap section 1, condition b). Nothing in this report changes that: no migration has been applied to the development database.
-- No code, database, migration, commit or Clinic file was changed to make Revision 3.
+## 5. The 11 pending migrations
+
+All eleven are pending on the development database. None was applied to it. A disposable copy was used to rehearse them.
+
+### 5.1 Inspection and rehearsal
+
+Times are milliseconds on the copy (restored from the backup above). "Re-apply" means applied again after the rollback; every migration completed, and the final `migrate:status` showed 0 pending.
+
+| # | Migration | Side | In git | Change | Apply | Roll back | Re-apply |
+|---|---|---|---|---|---|---|---|
+| 1 | `2026_12_12_090000_add_workspace_draft_to_clinical_encounters_table` | Clinic | yes | adds a column | 199 | 275 | done |
+| 2 | `2026_12_12_091534_create_clinic_shifts_table` | Clinic | yes | new table; alters `clinic_duty_hours` | 130 | 62 | done |
+| 3 | `2026_12_12_202528_add_examination_findings_to_clinical_encounters_table` | Clinic | yes | adds a column | 157 | 276 | done |
+| 4 | `2026_12_12_223731_add_approval_and_details_to_treatment_plans` | Clinic | yes | adds columns to `treatment_plans`, `treatment_records` | 889 | 489 | done |
+| 5 | `2026_12_13_090000_add_sitting_record_and_treatment_sign_off` | Clinic | yes | adds columns | 643 | 414 | done |
+| 6 | `2026_12_13_120000_add_quantity_to_prescription_items_and_record_to_images` | Clinic | yes | adds columns | 169 | 186 | done |
+| 7 | `2026_12_13_150853_grant_support_targets_permission_to_support_managers` | **Company** | yes | data: creates permission `manage-support-targets`, grants it to CEO, Super Admin, Operations Manager, Customer Success Manager, Support Manager | 558 | 19 | done |
+| 8 | `2026_12_15_125614_add_rejection_to_company_expenses` | **Company** | yes | adds `rejected_by` (foreign key to users, null on delete), `rejected_at`, `rejection_reason`, all nullable | 167 | 110 | done |
+| 9 | `2026_12_15_231117_add_employment_details_to_clinic_employees` | Clinic | **no (untracked)** | adds columns; unique `(clinic_id, employee_code)` | about 2,000 | about 1,000 | done |
+| 10 | `2026_12_17_140000_add_reversal_to_patient_merges_table` | Clinic | **no (untracked)** | drops unique `patient_merges_source_unique`; adds `reverted_at`, `reverted_by` | 209 | 252 | done (125) |
+| 11 | `2026_12_22_090000_add_department_work_clinic_permissions` | Clinic | **no (untracked)** | data: two clinic permissions granted to Clinic Admin | 30 | 10 | done (13) |
+
+Dependencies: the eleven touch distinct tables, so there is no ordering conflict. Each depends only on tables that already exist. Migrations 9 to 11 depend on code that is not committed (11 uses the `ClinicPermission` enum from the uncommitted tree). Migration 7's effect on roles is reconciled in the permission matrix, section 11: the Company role catalogue and the seeded roles differ only by this permission on exactly those five roles.
+
+Risks found: migration 10's `down()` re-adds a unique key and fails if any merge has been reverted and the source merged again; migration 9's unique key would fail if duplicate employee codes existed (the columns are new, so existing rows are null); migration 7's `down()` deletes the permission from every role that holds it. Not rehearsed: production-sized data.
+
+### 5.2 Untracked Clinic migration files (finding)
+
+14 migration files are untracked. **11 of them are already applied on the development database** (`2026_12_14_162653`, `2026_12_14_232421`, `2026_12_15_132601`, `2026_12_15_132603`, `2026_12_15_132604`, `2026_12_15_135032`, `2026_12_16_090000`, `2026_12_16_120000`, `2026_12_17_090000`, `2026_12_17_130000`, `2026_12_17_130100`) and **3 are pending** (migrations 9, 10 and 11 above). The development schema therefore contains changes whose migration files are not in git: a fresh install from git would lack them. This belongs to the Clinic sessions to commit; it was not touched here.
+
+## 6. Execution restrictions for migrations 7 and 8, and for the Clinic migrations
+
+These are conditions, not actions. Nothing below has been done.
+
+**Migrations 7 and 8 (Company).**
+1. **Not before decision D-G2 is recorded by the owner.** D-G2 must be resolved before any Phase 2 code starts.
+2. **A fresh verified backup immediately before** (completion footer, table count equal to `information_schema`, checksum recorded, as in section 4).
+3. **Run one file at a time with `--path`**, never a bare `php artisan migrate`, because a bare run would also execute the nine Clinic migrations, three of which depend on uncommitted code. Preview each first with `--pretend`.
+4. **Check the target before running:** print the database name the application is connected to (`oralcares_saas` on 127.0.0.1:3307 is development). Never run against any other database without the owner's written approval.
+5. **After migration 7:** 175 permissions; CEO 84, Super Admin 84, Operations Manager 50, Customer Success Manager 13, Support Manager 7; the SLA screen works for those five roles and is refused for Support Executive. **After migration 8:** three new nullable columns on `company_expenses`; expense rejection works.
+6. **Reversal:** both have working `down()` methods; reversing 8 discards rejection data and reversing 7 removes the permission from all roles.
+7. **Production:** never directly. A rehearsal on a production-shaped copy, a verified production backup and the owner's approval come first; time conversion (D2a) and payment repair (D10) are separate approvals.
+
+**Clinic migrations (1 to 6, 9, 10, 11).**
+1. **Company sessions do not run them.** They belong to the Clinic sessions.
+2. Migrations 9, 10 and 11 must not be applied on any machine that lacks the Clinic working tree, and the Clinic sessions should commit those three files and the code they need first.
+3. Migration 10's `down()` should be reviewed by its owner before it is applied anywhere that matters.
+4. The 11 applied-but-untracked Clinic migrations (section 5.2) should be committed by the Clinic sessions.
+
+## 7. Revision notes (22 December 2026)
+
+- **Counts.** The schema has 350 base tables: 149 in the Company-domain catalogue and 201 others (database document section 0).
+- **Superseded statement.** The 22 December rebuild inventory says the two removed files were "staged, not committed" and that 34 Company files were uncommitted. Both are superseded by `e73fdb8`; that file was not edited.
+- **D-G2 stays open** and is a prerequisite for any Phase 2 code (roadmap section 1, condition b).
+- **Final closure round.** Documentation only: the single definition of financial immutability (master blueprint 7.1.0), its alignment in the database document, workflows, module matrix and roadmap, and the completion of the two review reports.
 
 ## 8. Worktree cleanup
 
-The temporary worktree `C:\Projects\oc_iso` and its copy of `vendor` were created only for the isolation test and have been removed (`git worktree remove`, then the directory). `public/build` of the main project was checked afterwards and is intact.
+The temporary worktree `C:\Projects\oc_iso` and its copy of `vendor` were created only for the isolation test and have been removed (`git worktree remove`, then the directory). `git worktree list` shows only the main checkout.
