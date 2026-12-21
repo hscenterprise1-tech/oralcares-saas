@@ -145,7 +145,7 @@ Decided and closed (not asked again): A design system, B phase numbering, C acco
 
 ## 6. Safety statement
 
-Everything in Revision 3 and in the final closure round is documentation. No application code, database content, migration, production system, existing commit or Clinic change was modified; no reset, clean, rebase, cherry-pick or amend was used. Documentation is committed in separate documents-only commits (`708b95c`, `2d4e263`, and the final closure commit named in the safety report, section 1).
+Everything in Revision 3 and in the final closure round is documentation. No application code, database content, migration, production system, existing commit or Clinic change was modified; no reset, clean, rebase, cherry-pick or amend was used. Documentation is committed in separate documents-only commits (`708b95c`, `2d4e263` and `cb8e00d`, listed in the safety report, section 1).
 
 ## 7. Final verification (final closure round, 22 December 2026)
 
