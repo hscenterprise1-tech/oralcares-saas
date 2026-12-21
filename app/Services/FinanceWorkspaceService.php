@@ -409,7 +409,9 @@ class FinanceWorkspaceService
                 'payments:id,commercial_invoice_id,amount,payment_type,document_number',
             ])
             ->when($filters['search'] ?? null, fn (Builder $q, string $search) => $this->searchInvoices($q, $search))
-            ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
+            ->when($filters['status'] ?? null, fn (Builder $q, string $status) => in_array($status, ['sent', 'issued'], true)
+                ? $q->whereIn('status', ['sent', 'issued'])
+                : $q->where('status', $status))
             ->latest('id')
             ->paginate(15)
             ->withQueryString();

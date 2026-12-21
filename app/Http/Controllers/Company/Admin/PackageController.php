@@ -60,6 +60,9 @@ class PackageController extends Controller
                 ...$features->map(fn (CompanyFeature $feature) => ['value' => "module:{$feature->key}", 'label' => "{$feature->name} module"])->all(),
             ],
             'packages' => $plans,
+            /* Whether a package price already holds the GST, so the form says what billing will do. */
+            'pricesIncludeGst' => (bool) config('commercial.prices_include_gst'),
+            'gstRate' => (float) config('commercial.default_gst_rate', 18.00),
             /*
              * The two lists the form needs, split: the specialty a package sells
              * (one of them, or none) and the ordinary modules it includes. They

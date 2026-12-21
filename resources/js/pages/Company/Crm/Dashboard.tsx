@@ -71,6 +71,8 @@ interface PeriodPayload {
 interface KpisPayload {
   new_leads: number;
   active_pipeline_count: number;
+  /** Every deal in view, won and lost included. */
+  total_deal_count?: number;
   active_pipeline_valued_count: number;
   active_pipeline_value: number;
   weighted_pipeline_value: number;
@@ -965,7 +967,22 @@ export default function CrmOverview({
           * The whole-page empty state. A brand-new CRM should read as an
           * invitation, not as a grid of noughts.
           */}
-        {kpis.active_pipeline_count === 0 && attentionItems.length === 0 && (
+        {kpis.active_pipeline_count === 0 && attentionItems.length === 0 && (kpis.total_deal_count ?? 0) > 0 && (
+          <CrmSection title="No open deals" icon={Briefcase} hue={AREA.pipeline}>
+            <CrmEmpty
+              icon={Briefcase}
+              hue={AREA.pipeline}
+              title="Every deal so far is closed"
+              description="Nothing is in flight right now. New leads appear here as they arrive; closed deals are in the archive."
+              action={
+                <CrmButton tone="primary" icon={ArrowRight} href="/company/crm/deals?queue=archive">
+                  Open the archive
+                </CrmButton>
+              }
+            />
+          </CrmSection>
+        )}
+        {kpis.active_pipeline_count === 0 && attentionItems.length === 0 && (kpis.total_deal_count ?? 0) === 0 && (
           <CrmSection title="Nothing in the pipeline yet" icon={Briefcase} hue={AREA.pipeline}>
             <CrmEmpty
               icon={Briefcase}

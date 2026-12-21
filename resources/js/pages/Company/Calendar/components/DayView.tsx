@@ -12,6 +12,7 @@ import {
   longDay,
   minutesUntil,
   parseDay,
+  planLabel,
   styleOf,
   timeOf,
   type CalendarEvent,
@@ -191,7 +192,7 @@ export function Timeline({
           {weeklyOff.includes(parseDay(day).getDay()) && (
             <span className="rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ backgroundColor: GROUPS.work.soft, color: GROUPS.work.ink }}>Weekly off</span>
           )}
-          <span className="text-[12.5px] font-medium text-ovs-crm-text-secondary">{events.length} planned</span>
+          <span className="text-[12.5px] font-medium text-ovs-crm-text-secondary">{planLabel(events.length, day, today)}</span>
         </div>
       </div>
 

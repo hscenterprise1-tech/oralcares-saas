@@ -546,8 +546,8 @@ class CommercialPageService
                  * is exactly the "never for a failed or pending payment"
                  * rule a receipt has to hold.
                  */
-                'receiptNumber' => $p->ledgerEntry?->receipt_number,
-                'receiptUrl' => $p->ledgerEntry?->receipt_number
+                'receiptNumber' => $p->status === 'successful' ? $p->ledgerEntry?->receipt_number : null,
+                'receiptUrl' => $p->status === 'successful' && $p->ledgerEntry?->receipt_number
                     ? route('company.crm.quotations.payments.receipt', [$quotation, $p])
                     : null,
             ])

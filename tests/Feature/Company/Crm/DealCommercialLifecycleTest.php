@@ -277,3 +277,95 @@ it('does not reopen a closed deal when an activity on it finishes', function () 
     expect($this->lead->fresh()->status->value)->toBe('won')
         ->and($demo->fresh()->status->value ?? $demo->fresh()->status)->toBe('completed');
 });
+
+/* ────────────────────────── a part payment is not a settlement ─────────── */
+
+it('keeps the payment step open on a part payment and counts an invoice that already exists', function () {
+    $quotation = quotationFor($this->lead, QuotationStatus::Approved->value);
+
+    CommercialInvoice::create([
+        'company_quotation_id' => $quotation->id,
+        'invoice_number' => 'INV-PART-1',
+        'status' => 'issued',
+        'amount' => 540000,
+        'final_amount' => 540000,
+        'due_date' => now()->addDays(15)->toDateString(),
+    ]);
+
+    payQuotation($quotation, 200000);
+
+    $lifecycle = app(DealCommercialService::class)->lifecycle($this->lead->fresh());
+    $step = fn (string $key) => collect($lifecycle['steps'])->firstWhere('key', $key);
+
+    expect($step('payment')['done'])->toBeFalse()
+        ->and($step('payment')['detail'])->toBe('₹200,000 of ₹540,000')
+        ->and($step('invoice')['done'])->toBeTrue()
+        ->and($step('invoice')['detail'])->toBe('INV-PART-1')
+        ->and($lifecycle['can_close'])->toBeFalse();
+
+    payQuotation($quotation, 340000);
+
+    $lifecycle = app(DealCommercialService::class)->lifecycle($this->lead->fresh());
+
+    expect(collect($lifecycle['steps'])->firstWhere('key', 'payment')['done'])->toBeTrue()
+        ->and($lifecycle['can_close'])->toBeTrue();
+});
+
+it('does not count a cancelled invoice as the deal having one', function () {
+    $quotation = quotationFor($this->lead, QuotationStatus::Approved->value);
+
+    CommercialInvoice::create([
+        'company_quotation_id' => $quotation->id,
+        'invoice_number' => 'INV-GONE-1',
+        'status' => 'cancelled',
+        'amount' => 540000,
+        'final_amount' => 540000,
+        'due_date' => now()->addDays(15)->toDateString(),
+    ]);
+
+    $lifecycle = app(DealCommercialService::class)->lifecycle($this->lead->fresh());
+
+    expect(collect($lifecycle['steps'])->firstWhere('key', 'invoice')['done'])->toBeFalse();
+});
+
+/* ────────────────────────── a voided payment is not a valid one ─────────── */
+
+it('shows a voided payment as voided, with no receipt, and refuses its receipt page', function () {
+    $quotation = quotationFor($this->lead, QuotationStatus::Approved->value);
+    /* Part payment: a settled deal has already provisioned its clinic, which a void refuses. */
+    payQuotation($quotation, 200000);
+    $payment = Payment::sole();
+
+    $this->actingAs(User::factory()->create(['user_type' => UserType::MasterAdmin]))
+        ->post(route('company.finance.payments.void', $payment), ['reason' => 'Entered against the wrong deal'])
+        ->assertSessionHasNoErrors();
+
+    expect($payment->fresh()->status)->toBe('voided');
+
+    $this->get(route('company.crm.quotations.payments.receipt', [$quotation, $payment]))->assertNotFound();
+    $this->get(route('company.crm.quotations.payments.receipt.pdf', [$quotation, $payment]))->assertNotFound();
+
+    $this->get(route('company.crm.quotations.show', $quotation))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('payments.0.status', 'voided')
+            ->where('payments.0.receiptUrl', null)
+            ->where('payments.0.receiptNumber', null));
+});
+
+it('takes the balance after a part payment and refuses more than is owed', function () {
+    $quotation = quotationFor($this->lead, QuotationStatus::Approved->value);
+
+    payQuotation($quotation, 200000);
+    payQuotation($quotation, 400000);
+
+    expect((float) Payment::where('status', 'successful')->sum('amount'))->toBe(200000.0);
+
+    payQuotation($quotation, 340000);
+
+    expect((float) Payment::where('status', 'successful')->sum('amount'))->toBe(540000.0);
+
+    payQuotation($quotation, 1);
+
+    expect(Payment::where('status', 'successful')->count())->toBe(2);
+});

@@ -166,7 +166,7 @@ export default function PaymentsWorkspace({ view, due, payments, filters = {}, k
               <ul className={GRID}>
                 {due.rows.map((row) => {
                   const hue = csToneHex(row.is_late ? 'bad' : 'warn');
-                  const open = row.customer_id ? `/company/customer-success/accounts/${row.customer_id}?tab=contract` : `/company/crm/deals/${row.lead_id}`;
+                  const open = row.customer_id ? `/company/customer-success/accounts/${row.customer_id}?tab=contract` : `/company/crm/leads/${row.lead_id}`;
 
                   return (
                     <li key={row.id} className="min-w-0">

@@ -3,7 +3,7 @@ import { router, useForm } from '@inertiajs/react';
 import { ArrowUpRight, Check, Video } from 'lucide-react';
 import { CrmButton, CrmFormField, CrmInput, CrmModal, CrmSelect, CrmTextarea } from '@/pages/Company/design';
 import { cn } from '@/lib/utils';
-import { KINDS, longDay, styleOf, timeOf, type CalendarEvent } from '../calendar';
+import { KINDS, longDay, planLabel, styleOf, timeOf, type CalendarEvent } from '../calendar';
 import { EventDetail, KindTile, OwnerBadge, completeTask } from './EventCard';
 
 export function EventDialog({ event, today, onClose }: { event: CalendarEvent | null; today: string; onClose: () => void }) {
@@ -40,11 +40,13 @@ export function EventDialog({ event, today, onClose }: { event: CalendarEvent | 
 export function DayListDialog({
   day,
   events,
+  today,
   onOpen,
   onClose,
 }: {
   day: string | null;
   events: CalendarEvent[];
+  today: string;
   onOpen: (event: CalendarEvent) => void;
   onClose: () => void;
 }) {
@@ -58,7 +60,7 @@ export function DayListDialog({
       size="md"
       onClose={onClose}
       title={longDay(day)}
-      description={`${events.length} planned`}
+      description={planLabel(events.length, day, today)}
     >
       <div className="space-y-4">
         {kinds.map((kind) => {

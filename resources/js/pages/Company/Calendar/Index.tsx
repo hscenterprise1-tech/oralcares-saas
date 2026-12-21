@@ -316,7 +316,7 @@ export default function CalendarIndex({ view, date, from, to, today, events, tru
         </div>
       </div>
 
-      <DayListDialog day={listing} events={listing ? (byDay.get(listing) ?? []) : []} onOpen={setOpened} onClose={() => setListing(null)} />
+      <DayListDialog day={listing} events={listing ? (byDay.get(listing) ?? []) : []} today={today} onOpen={setOpened} onClose={() => setListing(null)} />
       <EventDialog event={dialogEvent} today={today} onClose={() => setOpened(null)} />
       {adding?.what === 'task' && <AddTaskDialog day={adding.day} me={me} assignees={assignees} onClose={() => setAdding(null)} />}
       {adding?.what === 'holiday' && <AddHolidayDialog day={adding.day} onClose={() => setAdding(null)} />}

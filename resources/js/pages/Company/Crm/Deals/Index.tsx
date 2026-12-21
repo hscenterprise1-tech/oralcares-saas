@@ -697,8 +697,9 @@ function RowActions({
             <UserCog className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
             Reassign owner
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          {isArchive ? (
+          {/* A won deal is finished: it is neither lost nor won back. */}
+          {row.status !== 'won' && <DropdownMenuSeparator />}
+          {row.status === 'won' ? null : isArchive ? (
             <DropdownMenuItem onSelect={onWinback}>
               <ArrowRight className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
               Schedule a win-back

@@ -220,7 +220,7 @@ export function DayHighlights({
         action={{ label: 'Show the day', run: onShowDay }}
         value={<Big small={`/${toDo.length}`}>{done}</Big>}
         visual={<Ring share={toDo.length === 0 ? 0 : done / toDo.length} />}
-        caption={toDo.length === 0 ? 'Nothing planned' : done === toDo.length ? 'All done' : 'done so far'}
+        caption={toDo.length === 0 ? (date < today ? 'Nothing was planned' : 'Nothing planned') : done === toDo.length ? 'All done' : 'done so far'}
       />
 
       <Stat

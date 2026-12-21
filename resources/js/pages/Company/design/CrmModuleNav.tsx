@@ -55,6 +55,9 @@ export function CrmModuleNav({ currentPath }: { currentPath: string }) {
 
   const [openId, setOpenId] = React.useState<string | null>(null);
   const closeTimer = React.useRef<number | null>(null);
+  /* A menu the reader clicked open stays until they click it again, press Escape or go elsewhere: moving the mouse off it must not close it. */
+  const pinnedId = React.useRef<string | null>(null);
+  const navRef = React.useRef<HTMLElement | null>(null);
 
   /* The shared guard — the same one the sidebar and the palette ask. */
   const isAuthorized = useNavAuthorization();
@@ -81,17 +84,40 @@ export function CrmModuleNav({ currentPath }: { currentPath: string }) {
 
   const scheduleClose = () => {
     cancelClose();
+
+    if (pinnedId.current !== null) {
+      return;
+    }
+
     closeTimer.current = window.setTimeout(() => setOpenId(null), 140);
   };
 
   React.useEffect(() => cancelClose, []);
 
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpenId(null);
-    window.addEventListener('keydown', onKey);
+  const closeNow = () => {
+    cancelClose();
+    pinnedId.current = null;
+    setOpenId(null);
+  };
 
-    return () => window.removeEventListener('keydown', onKey);
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeNow();
+    const onOutside = (e: PointerEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        closeNow();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onOutside);
+
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onOutside);
+    };
   }, []);
+
+  /* A new page closes whatever was open on the last one. */
+  React.useEffect(closeNow, [currentPath]);
 
   const claim = (item: SidebarNavSection['items'][number]) => navMatchLength(item as ModuleNavItem, currentPath);
 
@@ -108,7 +134,7 @@ export function CrmModuleNav({ currentPath }: { currentPath: string }) {
       .sort((a, b) => claim(b) - claim(a))[0]?.href ?? null;
 
   return (
-    <nav aria-label="Company pillars" className="relative hidden items-center gap-0.5 lg:flex">
+    <nav ref={navRef} aria-label="Company pillars" className="relative hidden items-center gap-0.5 lg:flex">
       {/*
        * Platform Overview no longer sits here as a standalone pill.
        *
@@ -154,7 +180,15 @@ export function CrmModuleNav({ currentPath }: { currentPath: string }) {
           <div
             key={section.id}
             className="relative"
-            onMouseEnter={() => { cancelClose(); setOpenId(section.id); }}
+            onMouseEnter={() => {
+              cancelClose();
+
+              if (pinnedId.current !== null && pinnedId.current !== section.id) {
+                pinnedId.current = null;
+              }
+
+              setOpenId(section.id);
+            }}
             onMouseLeave={scheduleClose}
           >
             <button
@@ -162,7 +196,18 @@ export function CrmModuleNav({ currentPath }: { currentPath: string }) {
               aria-expanded={open}
               aria-haspopup="true"
               onFocus={() => { cancelClose(); setOpenId(section.id); }}
-              onClick={() => setOpenId(open ? null : section.id)}
+              onClick={() => {
+                /* Hover has already opened it, so a click pins it open instead of toggling it shut. */
+                if (pinnedId.current === section.id) {
+                  closeNow();
+
+                  return;
+                }
+
+                cancelClose();
+                pinnedId.current = section.id;
+                setOpenId(section.id);
+              }}
               className={cn(
                 'inline-flex items-center gap-1 rounded-full px-2 py-2 text-[13px] font-semibold transition-colors 2xl:px-3',
                 active || open

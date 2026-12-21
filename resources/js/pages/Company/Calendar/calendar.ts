@@ -177,6 +177,9 @@ export const groupByDay = (events: CalendarEvent[]) => {
   return map;
 };
 
+/** "3 planned" for a day still to come; "3 entries" for one that has gone, because nothing on it is a plan any more. */
+export const planLabel = (count: number, day: string, today: string) => (day < today ? `${count} ${count === 1 ? 'entry' : 'entries'}` : `${count} planned`);
+
 export const holidayOf = (events: CalendarEvent[]) => events.find((event) => event.kind === 'holiday');
 
 export const initials = (name: string) =>

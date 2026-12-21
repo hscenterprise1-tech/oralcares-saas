@@ -38,6 +38,40 @@ class SalesTargetService
      * @param  list<int>  $alsoUserIds  Reps to list even with no target and no deals yet, so a new rep can be given a target.
      * @return Collection<int, array<string, mixed>>
      */
+    /**
+     * Who closed the most between two dates, on the same Booked ARR the targets use.
+     *
+     * The dashboard ranks people over whatever period it is showing; targets stay
+     * monthly, so this is separate from {@see progress()}.
+     *
+     * @param  list<int>|null  $onlyUserIds
+     * @return Collection<int, array{name: string, won: float}>
+     */
+    public function closedBetween(int $organizationId, CarbonImmutable $from, CarbonImmutable $to, ?array $onlyUserIds = null, int $limit = 3): Collection
+    {
+        $annual = Lead::annualValueExpression()->getValue(DB::connection()->getQueryGrammar());
+
+        $won = Lead::query()
+            ->where('organization_id', $organizationId)
+            ->where('status', LeadStatus::Won)
+            ->stageEnteredBetween($from, $to)
+            ->whereNotNull('assigned_user_id')
+            ->when($onlyUserIds !== null, fn ($q) => $q->whereIn('assigned_user_id', $onlyUserIds))
+            ->selectRaw('assigned_user_id, coalesce(sum('.$annual.'), 0) as revenue')
+            ->groupBy('assigned_user_id')
+            ->get()
+            ->filter(fn ($row) => (float) $row->revenue > 0)
+            ->sortByDesc('revenue')
+            ->take($limit);
+
+        $people = User::whereIn('id', $won->pluck('assigned_user_id'))->get(['id', 'name'])->keyBy('id');
+
+        return $won->map(fn ($row) => [
+            'name' => $people[$row->assigned_user_id]->name ?? 'Unknown',
+            'won' => (float) $row->revenue,
+        ])->values();
+    }
+
     public function progress(int $organizationId, CarbonImmutable $month, ?array $onlyUserIds = null, array $alsoUserIds = []): Collection
     {
         $end = $month->endOfMonth();

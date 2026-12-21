@@ -31,7 +31,7 @@ function formatINR(amount: number): string {
   return '₹' + amount.toLocaleString('en-IN');
 }
 
-export default function PackagesIndex({ packages = [], features = [], specialtyModules = [], addons = [], entitlementOptions = [] }: PackagesIndexProps) {
+export default function PackagesIndex({ packages = [], features = [], specialtyModules = [], addons = [], entitlementOptions = [], pricesIncludeGst = true, gstRate = 18 }: PackagesIndexProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPackage, setEditingPackage] = useState<Package | null>(null);
   const [addonModalOpen, setAddonModalOpen] = useState(false);
@@ -339,7 +339,7 @@ export default function PackagesIndex({ packages = [], features = [], specialtyM
         )}
       </div>
 
-      <PackageFormModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} pkg={editingPackage} features={features} specialtyModules={specialtyModules} />
+      <PackageFormModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} pkg={editingPackage} features={features} specialtyModules={specialtyModules} pricesIncludeGst={pricesIncludeGst} gstRate={gstRate} />
       <AddonFormModal isOpen={addonModalOpen} onClose={() => setAddonModalOpen(false)} addon={editingAddon} entitlementOptions={entitlementOptions} />
       {dialog}
     </AdministrationShell>

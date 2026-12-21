@@ -211,3 +211,19 @@ it('takes a paid payroll run out of profit, the same way Finance counts it as mo
         ->where('dashboard.finance.spent', 70000)
         ->where('dashboard.finance.net', 30000));
 });
+
+it('ranks the sales people over the period it is showing, so it agrees with the deals won tile', function () {
+    $this->travelTo('2026-12-16 10:00:00');
+
+    $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    $rep = User::factory()->create(['user_type' => UserType::CompanyUser, 'organization_id' => $this->org->id, 'name' => 'Asha Rep']);
+    Lead::factory()->create(['organization_id' => $this->org->id, 'status' => 'won', 'assigned_user_id' => $rep->id, 'stage_entered_at' => '2026-10-20 10:00:00']);
+
+    dashboardFor($admin, ['period' => 'month'])->assertInertia(fn ($page) => $page
+        ->where('dashboard.sales.won', 0)
+        ->where('dashboard.targets.top', []));
+
+    dashboardFor($admin, ['period' => 'quarter'])->assertInertia(fn ($page) => $page
+        ->where('dashboard.sales.won', 1)
+        ->where('dashboard.targets.top', fn ($top) => collect($top)->pluck('name')->all() === ['Asha Rep']));
+});

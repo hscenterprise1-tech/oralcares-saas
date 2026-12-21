@@ -158,3 +158,13 @@ it('resumes deriving from the stage once the deal moves again', function () {
     expect($lead->fresh()->probability_to_close)
         ->toBe(DealStageService::PROBABILITY['quotation_approved']);
 });
+
+it('counts every deal in view, so an empty pipeline of closed deals is not read as an empty CRM', function () {
+    overviewLead(LeadStatus::Won->value);
+    overviewLead(LeadStatus::Lost->value);
+
+    $kpis = app(CrmMetricsService::class)->kpis(overviewAdmin());
+
+    expect($kpis['active_pipeline_count'])->toBe(0)
+        ->and($kpis['total_deal_count'])->toBe(2);
+});

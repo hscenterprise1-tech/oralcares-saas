@@ -79,8 +79,30 @@ class DealCommercialService
         $settled = $quotations->first(fn (CompanyQuotation $q) => $this->statusOf($q) === QuotationStatus::Approved->value
             && ($ledgerStates[$q->id]['state'] ?? null) === CommercialLedgerService::PAID);
 
-        $payment = $lead->payments()->where('status', 'successful')->latest('id')->first();
-        $invoice = $settled?->invoice;
+        /*
+         * Payment is done when an approved quotation is settled in full — not when
+         * the first rupee arrives. A part payment shows what has come in, and the
+         * step stays open until the balance is cleared.
+         */
+        $paying = $settled ?? $approvedQuotation;
+        $payingState = $paying ? ($ledgerStates[$paying->id] ?? null) : null;
+        $received = (float) ($payingState['settled'] ?? 0);
+        $paymentDetail = match (true) {
+            $settled !== null => '₹'.number_format($received),
+            $received > 0 => '₹'.number_format($received).' of ₹'.number_format((float) ($payingState['expected'] ?? 0)),
+            default => null,
+        };
+
+        /* The invoice step reports an invoice that exists, whether or not it has been paid yet. */
+        if (method_exists($quotations, 'loadMissing')) {
+            $quotations->loadMissing('invoice');
+        }
+
+        $invoice = $quotations
+            ->first(fn (CompanyQuotation $q) => $this->statusOf($q) === QuotationStatus::Approved->value
+                && $q->invoice !== null
+                && ! in_array($q->invoice->status, ['draft', 'cancelled', 'void'], true))
+            ?->invoice;
 
         $isWon = ($lead->status instanceof \BackedEnum ? $lead->status->value : (string) $lead->status) === LeadStatus::Won->value;
 
@@ -103,16 +125,16 @@ class DealCommercialService
                 [
                     'key' => 'payment',
                     'label' => 'Payment',
-                    'done' => $payment !== null,
-                    'detail' => $payment ? '₹'.number_format((float) $payment->amount) : null,
-                    'hint' => 'Record money received against the approved quotation.',
+                    'done' => $settled !== null,
+                    'detail' => $paymentDetail,
+                    'hint' => 'Record money received against the approved quotation until it is settled in full.',
                 ],
                 [
                     'key' => 'invoice',
                     'label' => 'Invoice',
                     'done' => $invoice !== null,
                     'detail' => $invoice?->invoice_number,
-                    'hint' => 'Raised automatically once a quotation is settled in full.',
+                    'hint' => 'Raised from the approved quotation.',
                 ],
                 [
                     'key' => 'won',

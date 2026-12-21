@@ -159,11 +159,11 @@ const TAB_COPY: Record<TabKey, { title: string; description: string; emptyTitle:
 /** Occasions worth a post of their own — a tap fills the topic box so nobody starts from a blank field. */
 const TOPIC_IDEAS = [
   { topic: 'Festival greeting', icon: PartyPopper, hue: '#E0932E' },
-  { topic: 'New patient offer', icon: Tag, hue: '#1F9D66' },
+  { topic: 'Offer for clinics', icon: Tag, hue: '#1F9D66' },
   { topic: 'Meet the team', icon: Users, hue: '#2F6BE4' },
-  { topic: 'Oral hygiene tip', icon: Lightbulb, hue: '#2A9DB0' },
-  { topic: 'Clinic anniversary', icon: Cake, hue: '#C2478C' },
-  { topic: 'Appointment reminder', icon: BellRing, hue: '#7C6FE0' },
+  { topic: 'Tip for running a clinic', icon: Lightbulb, hue: '#2A9DB0' },
+  { topic: 'Customer milestone', icon: Cake, hue: '#C2478C' },
+  { topic: 'Feature spotlight', icon: BellRing, hue: '#7C6FE0' },
 ];
 
 /** What happens to a draft, so nobody wonders whether asking for one publishes it. */
@@ -458,7 +458,7 @@ export default function InstagramQueue({
                 <CrmInput
                   value={generateForm.data.topic}
                   onChange={(e) => generateForm.setData('topic', e.target.value)}
-                  placeholder="Diwali greeting for the clinic"
+                  placeholder="Diwali greeting for our customers"
                   aria-label="Topic for the post"
                 />
               </div>

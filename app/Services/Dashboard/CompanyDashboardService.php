@@ -83,7 +83,7 @@ class CompanyDashboardService
             'finance' => $can('view-finance') ? $this->finance($from, $to) : null,
             'growth' => $can('view-subscriptions') ? $this->growth($from, $to) : null,
             'operations' => $this->operations($from, $to, $can),
-            'targets' => $can('crm.targets.view') ? $this->targetsBlock($user) : null,
+            'targets' => $can('crm.targets.view') ? $this->targetsBlock($user, $from, $to) : null,
             'customers' => $can('view-subscriptions') ? $this->customers($user) : null,
             'collections' => $can('view-payments') ? $this->collections->due($user)['totals'] : null,
             'sales' => $this->sales($from, $to),
@@ -465,11 +465,11 @@ class CompanyDashboardService
     }
 
     /**
-     * This month's targets against what has been closed.
+     * This month's targets against what has been closed, and who closed the most in the period shown.
      *
      * @return array<string, mixed>
      */
-    protected function targetsBlock(User $user): array
+    protected function targetsBlock(User $user, CarbonImmutable $from, CarbonImmutable $to): array
     {
         $organizationId = (int) ($user->organization_id ?? Organization::provider()?->id);
         $rows = $this->targets->progress($organizationId, CarbonImmutable::now()->startOfMonth(), CrmScope::visibleUserIds($user));
@@ -483,10 +483,8 @@ class CompanyDashboardService
             'forecast_revenue' => (float) $targeted->sum('forecast_revenue'),
             'reps_on_track' => $targeted->where('on_track', true)->count(),
             'reps_with_target' => $targeted->count(),
-            'top' => $rows->filter(fn ($row) => (float) $row['won_revenue'] > 0)->sortByDesc('won_revenue')->take(3)->map(fn ($row) => [
-                'name' => $row['name'],
-                'won' => (float) $row['won_revenue'],
-            ])->values()->all(),
+            /* Ranked over the period the page is showing, so it agrees with the Deals won tile beside it. */
+            'top' => $this->targets->closedBetween($organizationId, $from, $to, CrmScope::visibleUserIds($user))->all(),
             'behind' => $targeted->where('on_track', false)->sortBy('revenue_percent')->take(3)->map(fn ($row) => [
                 'name' => $row['name'],
                 'percent' => $row['revenue_percent'],

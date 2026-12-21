@@ -114,6 +114,8 @@ class CrmMetricsService
                 ->whereBetween('created_at', [$periodStart, $periodEnd])
                 ->count(),
             'active_pipeline_count' => (int) ($pipelineTotals->lead_count ?? 0),
+            /* Every deal in view, won and lost included: an empty pipeline is not an empty CRM. */
+            'total_deal_count' => (clone $this->leads($user))->count(),
             /*
              * The headline reads "N of M deals valued". M is every open deal;
              * N is only those contributing to the sum. Deriving N from the

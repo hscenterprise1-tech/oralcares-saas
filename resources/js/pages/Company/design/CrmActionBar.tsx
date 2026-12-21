@@ -31,8 +31,37 @@ export function CrmActionBar({
   inPopup?: boolean;
   className?: string;
 }) {
+  const bar = React.useRef<HTMLDivElement>(null);
+
+  /*
+   * Tabbing to a field near the bottom scrolls it to the very edge of the
+   * screen, which is exactly where the floating pill sits. Telling the page how
+   * tall the pill is keeps a focused field clear of it.
+   */
+  React.useEffect(() => {
+    const element = bar.current;
+
+    if (inPopup || !element) {
+      return;
+    }
+
+    const root = document.documentElement;
+    const keepClear = () => root.style.setProperty('scroll-padding-bottom', `${element.offsetHeight + 36}px`);
+
+    keepClear();
+
+    const observer = new ResizeObserver(keepClear);
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('scroll-padding-bottom');
+    };
+  }, [inPopup]);
+
   return (
     <div
+      ref={bar}
       className={cn(
         'sticky z-20 flex flex-wrap items-center gap-x-3 gap-y-2',
         // The negative offsets undo the popup body's padding, so the strip reaches all three edges.

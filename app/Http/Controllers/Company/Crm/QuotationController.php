@@ -639,6 +639,8 @@ class QuotationController extends Controller
         Gate::authorize('view', $quotation);
         abort_unless($payment->company_quotation_id === $quotation->id, 404);
 
+        abort_unless($payment->status === 'successful', 404, 'This payment was voided, so it has no receipt.');
+
         $data = $this->documents->receipt($quotation, $payment);
 
         abort_if(! $data['ledgerEntry']?->receipt_number, 404, 'No receipt has been generated for this payment.');
@@ -650,6 +652,8 @@ class QuotationController extends Controller
     {
         Gate::authorize('view', $quotation);
         abort_unless($payment->company_quotation_id === $quotation->id, 404);
+
+        abort_unless($payment->status === 'successful', 404, 'This payment was voided, so it has no receipt.');
 
         $data = $this->documents->receipt($quotation, $payment);
 

@@ -40,6 +40,9 @@ export interface PackagesIndexProps {
   features: CompanyFeatureOption[];
   /** The specialty products a package can sell — at most one per package. */
   specialtyModules?: SpecialtyModuleOption[];
+  /** True when a catalogue price already holds the GST (the billing default); false when GST is added on top. */
+  pricesIncludeGst?: boolean;
+  gstRate?: number;
 }
 
 export interface AddonOption {

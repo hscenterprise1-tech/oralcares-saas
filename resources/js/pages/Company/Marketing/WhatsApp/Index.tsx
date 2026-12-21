@@ -271,6 +271,10 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
                 >
                   <CrmInput
                     type="password"
+                    autoComplete="new-password"
+                    name="whatsapp_access_token"
+                    data-1p-ignore
+                    data-lpignore="true"
                     value={form.data.access_token}
                     onChange={(e) => form.setData('access_token', e.target.value)}
                     placeholder={editingExisting ? '••••••••••••••••' : 'EAAG…'}

@@ -45,6 +45,11 @@ export function MonthView({
         const isToday = day === today;
         const off = weeklyOff.includes(parseDay(day).getDay());
         const others = events.filter((event) => event !== holiday);
+        /* A wide screen names NAMES entries, a narrower one names one fewer; the holiday takes a line of its own. */
+        const namedWide = Math.min(others.length, holiday ? NAMES - 1 : NAMES);
+        const namedNarrow = Math.min(others.length, holiday ? NAMES - 2 : NAMES - 1);
+        const hiddenWide = others.length - namedWide;
+        const hiddenNarrow = others.length - namedNarrow;
 
         return (
           <div
@@ -114,6 +119,23 @@ export function MonthView({
                 >
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: styleOf(event).dot }} aria-hidden="true" />
                   <span className={cn('truncate text-[11px] font-semibold leading-[14px] text-ovs-crm-text-primary', event.done && 'line-through')}>{event.title}</span>
+                </button>
+              ))}
+              {[
+                { hidden: hiddenWide, only: 'hidden xl:block' },
+                { hidden: hiddenNarrow, only: 'block xl:hidden' },
+              ].map(({ hidden, only }) => hidden > 0 && (
+                <button
+                  key={only}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect(day);
+                  }}
+                  aria-label={`${hidden} more on ${longDay(day)}`}
+                  className={cn(only, 'w-full rounded-[9px] px-1.5 py-[2px] text-left text-[11px] font-semibold leading-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/40', on ? 'text-white' : 'text-ovs-crm-text-secondary hover:text-ovs-crm-text-primary')}
+                >
+                  +{hidden} more
                 </button>
               ))}
             </div>

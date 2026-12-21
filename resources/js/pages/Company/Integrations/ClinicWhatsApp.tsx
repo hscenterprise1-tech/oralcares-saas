@@ -248,8 +248,8 @@ function ConnectionDialog({ draft: initial, onClose }: { draft: Draft; onClose: 
         <CrmFormField label="Display number" hint="As patients see it, e.g. 919876543210" error={errors.display_phone_number}><CrmInput value={draft.display_phone_number} onChange={(e) => set('display_phone_number', e.target.value)} /></CrmFormField>
         <CrmFormField label="Phone number ID" error={errors.phone_number_id}><CrmInput value={draft.phone_number_id} onChange={(e) => set('phone_number_id', e.target.value)} /></CrmFormField>
         <CrmFormField label="WhatsApp Business account ID" error={errors.business_account_id}><CrmInput value={draft.business_account_id} onChange={(e) => set('business_account_id', e.target.value)} /></CrmFormField>
-        <CrmFormField label="Access token" hint="Write-only" error={errors.access_token}><CrmInput type="password" autoComplete="off" value={draft.access_token} onChange={(e) => set('access_token', e.target.value)} /></CrmFormField>
-        <CrmFormField label="Webhook verify token" hint="Optional; write-only" error={errors.webhook_verify_token}><CrmInput type="password" autoComplete="off" value={draft.webhook_verify_token} onChange={(e) => set('webhook_verify_token', e.target.value)} /></CrmFormField>
+        <CrmFormField label="Access token" hint="Write-only" error={errors.access_token}><CrmInput type="password" autoComplete="new-password" name="clinic_whatsapp_access_token" data-1p-ignore data-lpignore="true" value={draft.access_token} onChange={(e) => set('access_token', e.target.value)} /></CrmFormField>
+        <CrmFormField label="Webhook verify token" hint="Optional; write-only" error={errors.webhook_verify_token}><CrmInput type="password" autoComplete="new-password" name="clinic_whatsapp_verify_token" data-1p-ignore data-lpignore="true" value={draft.webhook_verify_token} onChange={(e) => set('webhook_verify_token', e.target.value)} /></CrmFormField>
       </div>
     </CrmModal>
   );

@@ -68,7 +68,8 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
 
   const automationForm = useForm({
     buffer_target: account?.buffer_target ?? 10,
-    auto_fill_enabled: account?.auto_fill_enabled ?? true,
+    /* No account yet means nothing is being topped up: the Overview says off, so the box starts unticked. */
+    auto_fill_enabled: account?.auto_fill_enabled ?? false,
   });
 
   const logoForm = useForm<{ logo: File | null }>({ logo: null });
@@ -199,6 +200,10 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
             >
               <CrmInput
                 type="password"
+                autoComplete="new-password"
+                name="instagram_access_token"
+                data-1p-ignore
+                data-lpignore="true"
                 value={accountForm.data.access_token}
                 onChange={(e) => accountForm.setData('access_token', e.target.value)}
                 placeholder={account?.masked_token ? '••••••••••••••••' : 'EAAG…'}
@@ -242,6 +247,10 @@ export default function InstagramSettings({ account, aiSettings }: SettingsProps
               >
                 <CrmInput
                   type="password"
+                  autoComplete="new-password"
+                  name="openai_api_key"
+                  data-1p-ignore
+                  data-lpignore="true"
                   value={aiForm.data.api_key}
                   onChange={(e) => aiForm.setData('api_key', e.target.value)}
                   placeholder={aiSettings?.masked_key ? '••••••••••••••••' : 'sk-…'}

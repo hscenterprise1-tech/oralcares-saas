@@ -682,3 +682,22 @@ it('lets the company administrator approve their own claim only while nobody els
     expect($expense->fresh()->status)->toBe(ExpenseStatus::Approved)
         ->and($expense->fresh()->approved_by)->toBe($this->admin->id);
 });
+
+it('lists an invoice as issued whichever of the two issued statuses it carries', function () {
+    $clinic = Clinic::factory()->create(['name' => 'Northgate Dental']);
+
+    invoiceFor($clinic->id, 'INV-SENT', 'sent', 100);
+    invoiceFor($clinic->id, 'INV-ISSUED', 'issued', 200);
+    invoiceFor($clinic->id, 'INV-PAID', 'paid', 300);
+    invoiceFor($clinic->id, 'INV-DRAFT', 'draft', 400);
+
+    $numbers = fn (string $status) => collect(
+        $this->actingAs($this->admin)
+            ->get(route('company.finance.invoices.index', ['status' => $status]))
+            ->viewData('page')['props']['invoices']['data']
+    )->pluck('invoice_number')->sort()->values()->all();
+
+    expect($numbers('sent'))->toBe(['INV-ISSUED', 'INV-SENT'])
+        ->and($numbers('issued'))->toBe(['INV-ISSUED', 'INV-SENT'])
+        ->and($numbers('paid'))->toBe(['INV-PAID']);
+});

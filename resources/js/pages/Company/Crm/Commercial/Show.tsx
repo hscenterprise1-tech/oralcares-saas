@@ -446,7 +446,7 @@ export default function CommercialShow({
                         as="li"
                         compact
                         icon={ReceiptIcon}
-                        hue={p.receiptUrl ? '#1F9D66' : '#E8912D'}
+                        hue={p.status === 'voided' ? '#E5484D' : p.receiptUrl ? '#1F9D66' : '#E8912D'}
                         title={inr(p.amount)}
                         meta={[p.status === 'successful' ? 'Settled' : sentence(p.status), p.gateway ? (p.gateway === 'upi' ? 'UPI' : sentence(p.gateway)) : null, p.reference, writtenMoment(p.at)].filter(Boolean).join(' · ')}
                         badges={

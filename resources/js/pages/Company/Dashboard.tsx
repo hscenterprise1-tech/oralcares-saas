@@ -455,7 +455,7 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                     </div>
                     {targets && (
                         <div className="min-w-0 xl:col-span-4">
-                            <SalesPeoplePanel targets={targets} />
+                            <SalesPeoplePanel targets={targets} periodLabel={period.label.toLowerCase()} />
                         </div>
                     )}
                 </section>
@@ -798,11 +798,13 @@ function PipelinePanel({
     );
 }
 
-/** Who closed the most this month, and who is behind their target. */
+/** Who closed the most in the period shown, and who is behind this month's target. */
 function SalesPeoplePanel({
     targets,
+    periodLabel,
 }: {
     targets: NonNullable<DashboardData["targets"]>;
+    periodLabel: string;
 }) {
     const nobody = targets.top.length === 0 && targets.behind.length === 0;
 
@@ -815,14 +817,14 @@ function SalesPeoplePanel({
         >
             {nobody ? (
                 <p className="mt-4 text-[13px] text-ovs-crm-text-secondary">
-                    No deal has been won this month yet.
+                    No deal has been won {periodLabel} yet.
                 </p>
             ) : (
                 <div className="mt-4 space-y-4">
                     {targets.top.length > 0 && (
                         <div>
                             <p className="text-[12.5px] font-semibold text-ovs-crm-text-secondary">
-                                Closed the most
+                                Closed the most {periodLabel}
                             </p>
                             <ol className="mt-2 space-y-1.5">
                                 {targets.top.map((rep, index) => (
@@ -851,7 +853,7 @@ function SalesPeoplePanel({
                     {targets.behind.length > 0 && (
                         <div>
                             <p className="text-[12.5px] font-semibold text-ovs-crm-text-secondary">
-                                Behind target
+                                Behind this month's target
                             </p>
                             <ul className="mt-2 space-y-1.5">
                                 {targets.behind.map((rep) => (
