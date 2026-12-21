@@ -1,0 +1,111 @@
+# Company Portal: phase roadmap and dependencies
+
+Phase 1 blueprint, revision 2, 22 December 2026. Numbering is the originally approved roadmap (decision B). No phase after Phase 1 has started.
+
+## 0. The approved phases
+
+| # | Name | Modules covered (blueprint numbering) |
+|---|---|---|
+| 0 | Complete System Audit | Done (22 Dec inventory, 5 and 9 Dec audits) |
+| 1 | Master Blueprint and Architecture | This document set |
+| 2 | Core Foundation and Design System | Platform base for all |
+| 3 | Super Admin Command Center | 1 |
+| 4 | Role-Based Dashboards | 2 |
+| 5 | CRM and Sales Management | 3 |
+| 6 | Organization and Customer Management | 4 |
+| 7 | Product, Plans and Entitlements | 5 |
+| 8 | Subscription Management | 6 |
+| 9 | Billing and Payments | 7 |
+| 10 | Finance and Accounting | 8 |
+| 11 | Employee and HR Management | 9 |
+| 12 | Support and Customer Success | 10 |
+| 13 | Deployment and Onboarding | 11 |
+| 14 | Marketing and Communication | 12 |
+| 15 | Reports, Analytics and Settings | 13 and 14 (settings part) |
+| 16 | Cleanup, Optimization and Automation | cross-cutting |
+| 17 | Complete QA and Security Audit | cross-cutting; security part of 14 |
+| 18 | Production Launch and Handover | all |
+
+## 1. Sequence validation
+
+The approved order is sound. Findings and the adjustments that keep it intact:
+
+1. **Conditions before any Phase 2 code (decision H).** (a) Done: the isolated Company set was committed alone as `e73fdb8`; the Clinic work (about 650 entries) stays untouched and uncommitted by this programme. (b) The 11 pending migrations were rehearsed on a copy (apply, roll back, re-apply, all clean); applying them to the development database is decision D-G2. (c) The tree is shared with active Clinic sessions, so Company phases touch only Company paths and single-writer shared files (`routes/web.php`, the navigation registry, the design kit).
+2. **Phase 2 carries three things later phases need:** the single navy, teal and slate token file (decision A) and removal of the per-module accent pairs; the audit-matrix test harness (every mutation route has an audit event), applied module by module from Phase 5 and proven in Phase 17; the routes split (`routes/company.php`).
+3. **Settings that money depends on move forward into Phase 7:** numbering series, tax master, plan price history, product link, approval limits. Billing (9) and Finance (10) cannot be built without them. Phase 15 keeps roles, sessions, retention and company settings.
+4. **Dashboards read existing services.** Phase 3 (Command Center) and Phase 4 (role dashboards) use the frozen KPI definitions. A KPI whose module has not been rebuilt shows its present source; the module's own phase updates it. After Phase 10 the finance KPIs move to the ledger and a parity test compares both.
+5. **The four-status sale model (decision E)** is introduced in Phase 5 and consumed by Phases 6, 8, 9 and 10. Billing must not be built on the single `leads.status`.
+6. **Accounting cannot precede reconciliation of the money stacks.** Phase 9 makes one intake path, one transaction and one receivable record. Only then does Phase 10 post to a ledger (blueprint section 7.1).
+7. **Accounting is gated by three decisions** (D-A4 GST treatment, D-A5 ledger go-live and backfill, D-A7 chart of accounts), all to be answered before Phase 10 starts, and ideally before Phase 7 ends so the tax master and numbering are designed once.
+8. **Automation.** Each module phase builds the automations it owns (listed in section 3). Phase 16 applies the common automation contract across all jobs, moves queues and cache to Redis, adds `onOneServer`, and wires alerts.
+9. **Security audit (Phase 17)** tests what earlier phases built; it is not where hardening begins. Role normalisation and the sessions screen are in Phase 15 so they are testable in 17.
+
+## 2. Standard exit conditions (every phase)
+
+1. Every scope item is classed KEEP, FIX, REBUILD, REMOVE or ADD and closed, or recorded as an owner decision.
+2. Every new or changed write route has a `can:` gate and a test that a role without it gets 403.
+3. Targeted tests pass; the Company suite (2,660 tests on 22 December) still passes; money phases also run the MySQL race tests.
+4. Screens checked at 375, 820 and desktop widths in a browser, with screenshots stored under `docs/handover/screenshots/`.
+5. Every mutation writes an audit event; the matrix is updated.
+6. Module matrix, screen inventory, workflows and this roadmap updated; change manifest lists files.
+7. No production data change and no destructive migration without written approval, a verified backup and a rehearsal on a copy.
+8. The phase report separates browser-verified, test-verified, mocked and unverified.
+9. No financial record is edited or deleted; corrections are new rows.
+
+## 3. Phase table
+
+| # | Scope | Depends on | Deliverables | Required tests | Acceptance | Exit |
+|---|---|---|---|---|---|---|
+| 1 | Nine blueprint documents; decisions list | Phase 0 | Revision 2 of the nine documents; git and migration safety report | Cross-check checklist (blueprint section 11) | Owner records acceptance | Phase 1 formally closed |
+| 2 | Navy, teal, slate tokens; type scale; kit rules; module accents removed; shell and navigation; error pages; routes split; audit-matrix harness; settings shell | 1 closed | One token file; kit documented; every Company page on it | Kit boundary tests; `NavigationPermissionAlignmentTest`; grep shows no hard-coded colours or module accents; contrast AA; look at all 103 screens at three widths | Whole portal reads as one system | Standard exit |
+| 3 | Super Admin Command Center: money, sales, customers, approvals inbox, system health, exceptions | 2 | Command Center; approvals inbox (all approval types); system-health block with alerts | Per-KPI parity with drill-down; a role never receives a block it cannot see; health thresholds with a faked backlog | Every KPI K1 to K13, K18, K21, K22, K25 to K28, K31 has source, formula, rule, drill-down | Standard exit |
+| 4 | Role-based dashboards: Sales, CRM, Finance, HR, Support, Operations | 3 | Six dashboards from the catalogue; `CompanyHome` landing per role | Parity tests; landing per role (22 roles) | Each role lands on its own home with only its blocks | Standard exit |
+| 5 | CRM: four-status sale model; duplicate review queue; qualification gate; stage cadence; contact model (D-C1); `leads` index review; task models (B8) | 2 | Statuses separated; voided payment never changes outcome | Status transition tests; void leaves a Won deal Won with a collections flag; scope and duplicate tests | Lead to Won end to end with no manual database step | Standard exit |
+| 6 | Organizations and customers: stored lifecycle state with history; `customer_organization_id` on money tables (dry run); duplicate customers; account screens restyled | 5 | State machine and history; migration rehearsed on a copy | State transition and tenant-isolation tests | One customer state from one source | Standard exit |
+| 7 | Products, plans, entitlements: product table; plan price history; tax master; invoice and document numbering settings; approval limits; plan retire instead of delete; feature tables reconciled (`features`, `company_features`, `company_plan_features`) | 6, D-F4 | New tables and screens | Price-at-time tests; GST rounding tests; numbering gap-free under concurrency; entitlement tests | An old quotation shows its original price after a price change | Standard exit |
+| 8 | Subscriptions: subscription terms; proration, upgrade, downgrade, add-ons, cancellation, grace (blueprint 7.8); unique active subscription (D8 counted first); renewal reminders to customers; subscription code merge (B5) | 7, D-S1 to D-S7 | Rules implemented; terms table; entitlements change at `effective_at` | Worked examples in 7.8.3 and 7.8.4 as tests; race tests; renewal billed once however often the job runs; history never overwritten | Every change leaves new rows and no edited invoice | Standard exit |
+| 9 | Billing and payments: one intake path; one transaction; one receivable record; credit notes and customer credit; refunds with approvals; dunning; failed-payment recovery; gateway hardening; decimal widths; consolidated entry points | 8 | Single money path; reminders; credits | Existing race tests plus subscription, quotation and gateway routes; webhook signature test; void/refund/credit-note scenarios; GST report equals invoices | Dashboard, Finance, Reports and Payments agree to the paisa after every scenario | Standard exit |
+| 10 | Finance and accounting: chart of accounts; journals; posting service; AR, AP; vendor bills; bank and gateway reconciliation; GST registers; trial balance; P&L; balance sheet; cash flow; periods and financial-year close; ledger go-live; manual journals with approval | 9, D-A3 to D-A7 | `acc_*` and `fin_*` tables, screens, reports, nightly control job | Entries always balance; posting idempotent; sub-ledgers equal control accounts; closed period refuses posting; ledger reports equal dashboard figures; year-end roll-forward | Trial balance balances; Profit and Loss equals the dashboard figure for the same basis | Standard exit |
+| 11 | Employees and HR: authorised deduction catalogue; statutory components; advances and recoveries; payslip versioning; offboarding; document and probation reminders; payroll posting | 2, 10, D-H1a to D-H3 | Catalogue; offboarding flow; payroll to ledger | Payroll arithmetic; no deduction outside the catalogue; separation of duties; payslips immutable after lock | A payslip reproduces by hand; payroll journals balance | Standard exit |
+| 12 | Support and customer success: ticket routing; escalation levels; customer ratings; merge; email-in; escalation owners (D-C3) | 2 | Routing rules, escalation job, rating flow | SLA and escalation with a frozen clock; rating stored once; reopen rules | An overdue ticket escalates once per level | Standard exit |
+| 13 | Deployment and onboarding: go-live evidence (D-O1); onboarding cancellation with credit; data-migration step; provisioning alerts; setup page | 6, 9 | Go-live record; cancel flow | Provisioning idempotency and failure tests; cancel posts correct credit | A won deal reaches live with every step recorded | Standard exit |
+| 14 | Marketing and communication: organization scoping fix; WhatsApp isolation controls (D-I1); email; live-provider smoke tests; suppression | 2 | Isolation tests; provider checks | Clinic numbers provably isolated; webhook signatures; opt-out | No cross-tenant message path | Standard exit |
+| 15 | Reports, analytics and settings: scheduled and saved reports; cohort and churn; roles screen with normalised names (P1, D6a); sessions screen; retention and export; company settings | 3, 10 | Scheduled delivery; settings screens | Report parity and masking; scheduled report equals the screen for the recipient's role | Reports reproducible by role | Standard exit |
+| 16 | Cleanup, optimization and automation: remove proven-unused code and legacy tables with approval; `ovs/` retirement plan; automation contract across all jobs; Redis queues and cache; `onOneServer`; alerts; index work | 15 | Removal report; job inventory against the contract | Reference search before each removal; full suite; job tests for first run, repeat, failure, retry, opt-out | Nothing removed that tests or code reference | Standard exit |
+| 17 | Complete QA and security audit: full regression; MySQL race tests; role-route probe regenerated; audit matrix proof; permission-reference test; accessibility; performance baseline | 16 | Evidence pack | Whole suite; race tests; browser walk of all roles and screens | Zero failing tests; no unreferenced permission; every mutation audited | Standard exit |
+| 18 | Production launch and handover: server, queue supervision, backups and a timed restore, monitoring, DNS and mail, load test with synthetic tenants, D2a and D10 decisions applied with approval | 17 | Runbook; restore report; launch checklist | Restore drill; live smoke tests per provider; load test | Launch checklist signed | Handover accepted |
+
+## 4. Where each identified missing feature is built (decision G)
+
+| Feature | Module | Screen | Workflow | Phase |
+|---|---|---|---|---|
+| Approvals inbox | 1 | Approvals inbox | W10 | 3 |
+| System health | 1, 14 | System health | W17 | 3 (block), 18 (production alerts) |
+| Ticket routing | 10 | Support routing rules | W6 | 12 |
+| Escalation | 10 | Escalation rules | W6 | 12 |
+| Customer ratings | 10 | Rating on ticket, rating report | W6 | 12 |
+| Scheduled reports | 13 | Report schedules | W16 | 15 |
+| Payment recovery | 7 | Recovery rules and collections list | W4 | 9 |
+| Renewal reminders | 6 | Reminder rules | W3 | 8 |
+| Price history | 5 | Plan price history | W12 | 7 |
+| Tax master | 5, 14 | Tax rates and codes | W12 | 7 |
+| Invoice numbering | 5, 14 | Numbering series | W12 | 7 |
+| Employee offboarding | 9 | Exit checklist | W14 | 11 |
+| Double-entry accounting | 8 | Accounts, journals, ledger, reconciliation, close, statements | W5 | 10 |
+| Four-status deal model | 3 | Deal page status panel | W11 | 5 |
+| Authorised payroll deductions | 9 | Deduction catalogue, advances | W15 | 11 |
+| Subscription terms and credit | 6, 7 | Subscription detail, credit balance | W3, W13 | 8, 9 |
+
+## 5. Critical path and parallel work
+
+Critical path: 2, 5, 7, 8, 9, 10, 15, 17, 18. After Phase 2, phases 3 and 4 can run beside 5 and 6; phases 11, 12, 13 and 14 can run beside 8 to 10, provided no two phases touch the same files. Shared files are single-writer.
+
+## 6. Risks to the schedule
+
+| Risk | Effect | Response |
+|---|---|---|
+| Accounting decisions late (D-A3 to D-A7) | Phase 10 cannot start; Phase 7 tax and numbering may be redesigned | Answer before Phase 7 ends |
+| GST treatment unconfirmed | Wrong postings | Accountant sign-off on 7.7.3 and 7.7.6 |
+| Live providers untested | Phases 9, 12 and 14 cannot claim completion | Smoke tests in Phase 14 and 18 |
+| Shared tree with Clinic sessions | Accidental overwrite or mixed commit | Company-only paths; isolated commits; manifest |
+| 100,000-clinic target | Cannot be proven on a development database | Load test in Phase 18 with synthetic tenants in a separate database |
