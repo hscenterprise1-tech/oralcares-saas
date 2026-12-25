@@ -6,6 +6,7 @@ use App\ExpenseStatus;
 use App\Models\CompanyExpense;
 use App\Models\User;
 use App\Services\People\WorkplaceNotifier;
+use App\Services\Security\SecurityAudit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -41,9 +42,9 @@ class ExpenseService
      *
      * @param  array{description: string, category: string, amount: numeric, expense_date: string, notes?: ?string, vendor_id?: ?int, tax_amount?: ?numeric}  $data
      */
-    public function submit(array $data, ?User $actor = null): CompanyExpense
+    public function submit(array $data, ?User $actor = null, bool $mayAutoApprove = true): CompanyExpense
     {
-        return CompanyExpense::create([
+        $expense = CompanyExpense::create([
             'expense_number' => 'EXP-'.Str::upper(Str::random(6)),
             'description' => $data['description'],
             'category' => $data['category'],
@@ -56,6 +57,29 @@ class ExpenseService
             'tax_amount' => $data['tax_amount'] ?? 0,
             'status' => ExpenseStatus::Submitted,
         ]);
+
+        return $mayAutoApprove ? $this->approveIfSmall($expense, $actor) : $expense;
+    }
+
+    /**
+     * A claim from a person, up to the company's limit, is approved as it is made.
+     *
+     * Off until the owner sets COMPANY_AUTO_APPROVE_EXPENSE_UP_TO. Nobody signs it, and the row says so: approved_by is
+     * left empty, and an audit entry records the limit that applied. A recurring charge the system raised is never auto-approved: it still waits for a person.
+     */
+    protected function approveIfSmall(CompanyExpense $expense, ?User $actor): CompanyExpense
+    {
+        $limit = (float) config('company.auto_approve_expense_up_to', 0);
+
+        if ($limit <= 0 || $actor === null || (float) $expense->amount > $limit) {
+            return $expense;
+        }
+
+        $expense->update(['status' => ExpenseStatus::Approved, 'approved_at' => now(), 'approved_by' => null]);
+
+        app(SecurityAudit::class)->record('company.expense_auto_approved', $expense, ['amount' => (float) $expense->amount, 'limit' => $limit]);
+
+        return $expense->fresh();
     }
 
     /**

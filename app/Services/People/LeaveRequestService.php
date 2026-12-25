@@ -55,7 +55,7 @@ class LeaveRequestService
             throw new InvalidArgumentException('That leave type is no longer offered.');
         }
 
-        return DB::transaction(function () use ($employee, $type, $start, $end, $reason, $dayOverrides) {
+        $created = DB::transaction(function () use ($employee, $type, $start, $end, $reason, $dayOverrides) {
             $request = CompanyLeaveRequest::create([
                 'employee_id' => $employee->id,
                 'leave_type_id' => $type->id,
@@ -105,6 +105,43 @@ class LeaveRequestService
 
             return $request->fresh(['days', 'leaveType', 'employee']);
         });
+
+        return $this->approveIfSmall($created);
+    }
+
+    /**
+     * Short leave the employee has the days for is approved as it is asked.
+     *
+     * Off until the owner sets COMPANY_AUTO_APPROVE_LEAVE_UP_TO_DAYS. Leave that needs no approval to begin with, leave
+     * longer than the limit, part days counted in hours, and leave beyond the employee's balance all still go to a person.
+     * The decision is recorded as automatic: nobody decided it, so decided_by is empty and decided_via says why.
+     */
+    protected function approveIfSmall(CompanyLeaveRequest $request): CompanyLeaveRequest
+    {
+        $limit = (float) config('company.auto_approve_leave_up_to_days', 0);
+        $days = (float) $request->total_days;
+
+        if ($limit <= 0 || $days <= 0 || $days > $limit || ! $request->leaveType->requires_approval) {
+            return $request;
+        }
+
+        $balance = $this->balances->balanceFor($request->employee, $request->leaveType, $request->periodYear());
+
+        if ($balance->available() < $days) {
+            return $request;
+        }
+
+        $request->update([
+            'status' => LeaveRequestStatus::Approved,
+            'decided_by' => null,
+            'decided_at' => now(),
+            'decided_via' => 'auto',
+            'decision_note' => 'Approved automatically: within the company limit and the employee has the days.',
+        ]);
+
+        $this->balances->consume($request->fresh(['employee', 'leaveType']));
+
+        return $request->fresh(['days', 'leaveType', 'employee']);
     }
 
     /**

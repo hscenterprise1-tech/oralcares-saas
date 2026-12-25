@@ -1,6 +1,6 @@
 import React from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Search, Plus, Bell, Menu, X, Settings, ChevronDown, UserRound, LogOut, Clock } from 'lucide-react';
+import { Search, Plus, Bell, Menu, X, Settings, ChevronDown, UserRound, LogOut, Clock, CalendarCheck, ShieldCheck, MessageCircle } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { mayPrefetch } from './mayPrefetch';
@@ -79,7 +79,9 @@ const CRM_RAIL: ShellRailTool[] = CRM_DESTINATIONS.map((destination) => ({
  */
 const ACCOUNT_LINKS: { label: string; href: string; icon: LucideIcon }[] = [
   { label: 'My profile', href: '/profile', icon: UserRound },
+  { label: 'My space', href: '/company/me', icon: CalendarCheck },
   { label: 'Notification preferences', href: '/notifications/preferences', icon: Bell },
+  { label: 'Two-factor sign-in', href: '/company/account/two-factor', icon: ShieldCheck },
 ];
 
 /* Every create action in the product, grouped by module; the menu filters them by permission. */
@@ -438,6 +440,20 @@ export function CompanyShell({
                       )}
                     </div>
                   )}
+                  {/* The messages popup is too wide for a phone, so there the inbox is one tap away here instead. */}
+                  {mayOpen('view-marketing') && (
+                    <Link
+                      href="/company/marketing/messages"
+                      role="menuitem"
+                      onClick={() => setAccountOpen(false)}
+                      className="flex items-center gap-3 rounded-[24px] px-3 py-2.5 text-[13px] font-medium text-ovs-crm-text-primary transition-colors hover:bg-ovs-crm-surface-inset sm:hidden"
+                    >
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ovs-crm-surface-inset">
+                        <MessageCircle className="h-3.5 w-3.5 text-ovs-crm-text-secondary" aria-hidden="true" />
+                      </span>
+                      WhatsApp messages
+                    </Link>
+                  )}
                   {ACCOUNT_LINKS.map((item) => (
                     <Link
                       key={item.href}
@@ -491,8 +507,18 @@ export function CompanyShell({
           </div>
         </div>
 
+        {/* An overlay, not part of the page flow: opening the menu must not push the page down. Tapping the dimmed page closes it. */}
         {mobileNavOpen && (
-          <MobileNav modules={modules} currentPath={currentPath} onNavigate={() => setMobileNavOpen(false)} />
+          <>
+            <button
+              type="button"
+              aria-hidden="true"
+              tabIndex={-1}
+              onClick={() => setMobileNavOpen(false)}
+              className="fixed inset-0 -z-10 cursor-default bg-slate-900/25 lg:hidden"
+            />
+            <MobileNav modules={modules} currentPath={currentPath} onNavigate={() => setMobileNavOpen(false)} />
+          </>
         )}
       </header>
 
@@ -538,7 +564,7 @@ function MobileNav({
   return (
     <nav
       aria-label="Company navigation"
-      className="mx-auto mt-3 max-h-[75vh] w-full max-w-[640px] space-y-1 overflow-y-auto rounded-[24px] border border-ovs-crm-border-soft bg-white p-2 shadow-ovs-crmCard lg:hidden"
+      className="absolute inset-x-4 top-full z-10 sm:inset-x-6 mx-auto mt-1 max-h-[75vh] max-w-[640px] space-y-1 overflow-y-auto rounded-[24px] border border-ovs-crm-border-soft bg-white p-2 shadow-ovs-crmCard lg:hidden"
     >
       {modules.map((section) => {
         const Icon = section.icon as LucideIcon | undefined;

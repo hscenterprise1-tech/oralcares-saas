@@ -296,13 +296,9 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
     });
   };
 
+  /* The copy is a draft and nothing is sent until it is launched, so there is nothing to confirm. */
   const handleDuplicate = () => {
-    confirm({
-      title: 'Duplicate this campaign?',
-      description: 'A new draft is created with the same audience and template. Nothing is sent until you launch it.',
-      confirmLabel: 'Create the draft',
-      onConfirm: () => router.post(`/company/marketing/campaigns/${campaign.id}/duplicate`),
-    });
+    router.post(`/company/marketing/campaigns/${campaign.id}/duplicate`);
   };
 
   /*

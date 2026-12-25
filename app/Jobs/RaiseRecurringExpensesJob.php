@@ -43,7 +43,7 @@ class RaiseRecurringExpensesJob implements ShouldQueue
                     'vendor_id' => $bill->vendor_id,
                     'expense_date' => $bill->next_due_on->toDateString(),
                     'notes' => 'Raised from a recurring bill.',
-                ], User::find($bill->created_by));
+                ], User::find($bill->created_by), mayAutoApprove: false);
 
                 $bill->update(['next_due_on' => $bill->dateAfter($bill->next_due_on)]);
                 $raised++;

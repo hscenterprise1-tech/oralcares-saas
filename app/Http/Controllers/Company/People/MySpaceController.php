@@ -114,6 +114,10 @@ class MySpaceController extends Controller
         $claim = $expenses->submit($validated, $request->user());
         $claim->update(['receipt_path' => $receiptPath]);
 
+        if ($claim->status === ExpenseStatus::Approved) {
+            return back()->with('success', "Claim {$claim->expense_number} approved: it is within what the company approves on its own.");
+        }
+
         $notifier = app(WorkplaceNotifier::class);
         $notifier->send(
             $notifier->holders('approve-expenses', $request->user()->id),
@@ -170,6 +174,10 @@ class MySpaceController extends Controller
             );
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['start_date' => $e->getMessage()]);
+        }
+
+        if ($leave->status !== LeaveRequestStatus::Pending) {
+            return back()->with('success', 'Leave approved: it is within what the company approves on its own.');
         }
 
         app(WorkplaceNotifier::class)->leaveToDecide($leave, $request->user());

@@ -50,13 +50,9 @@ export default function AudienceShow({ audience, campaigns, preview }: ShowProps
   const { confirm, dialog: confirmDialog } = useCrmConfirm();
   const mayManage = usePermissions().hasPermission('manage-marketing-contacts');
 
+  /* A copy is created paused with the same rules, so there is nothing to confirm. */
   const handleDuplicate = () => {
-    confirm({
-      title: `Duplicate "${audience.name}"?`,
-      description: 'A copy is created with the same rules, paused, so it can be adjusted before it targets anyone.',
-      confirmLabel: 'Create the copy',
-      onConfirm: () => router.post(`/company/marketing/audiences/${audience.id}/duplicate`),
-    });
+    router.post(`/company/marketing/audiences/${audience.id}/duplicate`);
   };
 
   const handleDelete = () => {

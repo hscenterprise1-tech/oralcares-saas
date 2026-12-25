@@ -149,6 +149,10 @@ class LeaveController extends Controller
             return back()->withErrors(['start_date' => $e->getMessage()]);
         }
 
+        if ($leave->status !== LeaveRequestStatus::Pending) {
+            return back()->with('success', 'Leave approved: it is within what the company approves on its own.');
+        }
+
         app(WorkplaceNotifier::class)->leaveToDecide($leave, $request->user());
 
         return back()->with('success', 'Leave requested.');

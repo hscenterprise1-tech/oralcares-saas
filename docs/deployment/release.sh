@@ -56,6 +56,7 @@ step "6. Migrate"
 if [ "${pending:-0}" != "0" ]; then run "$PHP" artisan migrate --force --no-interaction; else echo "   nothing to migrate"; fi
 
 step "7. Caches"
+run "$PHP" artisan company:apply-defaults
 run "$PHP" artisan optimize:clear
 run "$PHP" artisan config:cache
 run "$PHP" artisan route:cache

@@ -287,7 +287,9 @@ class FinanceController extends Controller
 
         $expense = $this->expenses->submit($validated, $request->user());
 
-        return back()->with('success', "Expense {$expense->expense_number} submitted for approval.");
+        return back()->with('success', $expense->status === ExpenseStatus::Approved
+            ? "Expense {$expense->expense_number} approved: it is within what the company approves on its own."
+            : "Expense {$expense->expense_number} submitted for approval.");
     }
 
     /**

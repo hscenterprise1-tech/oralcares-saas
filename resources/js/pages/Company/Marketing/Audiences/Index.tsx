@@ -90,13 +90,9 @@ export default function AudiencesIndex({
 
   const openSegment = (id: number) => router.visit(`/company/marketing/audiences/${id}`);
 
-  const handleDuplicate = (id: number, name: string) => {
-    confirm({
-      title: `Duplicate "${name}"?`,
-      description: 'A copy is created with the same rules, paused, so it can be adjusted before it targets anyone.',
-      confirmLabel: 'Create the copy',
-      onConfirm: () => router.post(`/company/marketing/audiences/${id}/duplicate`, {}, { preserveScroll: true }),
-    });
+  /* A copy is created paused with the same rules, so there is nothing to confirm: the page says so afterwards. */
+  const handleDuplicate = (id: number, _name: string) => {
+    router.post(`/company/marketing/audiences/${id}/duplicate`, {}, { preserveScroll: true });
   };
 
   /*

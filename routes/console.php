@@ -15,6 +15,7 @@ use App\Jobs\ProcessDueWinBacksJob;
 use App\Jobs\ProcessTrialLifecycleRemindersJob;
 use App\Jobs\RaiseRecurringExpensesJob;
 use App\Jobs\RecalculateStaleLeadScoresJob;
+use App\Jobs\ResendMissedOwnerInvitationJob;
 use App\Jobs\RunPeopleAutomationJob;
 use App\Jobs\SendCustomerDemoRemindersJob;
 use App\Jobs\SendDailyRepAgendaJob;
@@ -64,6 +65,7 @@ Schedule::job(new SendDailyRepAgendaJob)
  */
 Schedule::job(new SendCustomerDemoRemindersJob)->hourly()->withoutOverlapping();
 Schedule::job(new ExpireOwnerInvitationsJob)->hourly()->withoutOverlapping();
+Schedule::job(new ResendMissedOwnerInvitationJob)->dailyAt('10:00')->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::job(new NudgeStalledOwnerSetupJob)->dailyAt('09:30')->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::job(new ProcessTrialLifecycleRemindersJob)->dailyAt('08:15')->withoutOverlapping();
 /*
@@ -88,6 +90,7 @@ Schedule::job(new SendHrRemindersJob)->dailyAt('09:15')->timezone('Asia/Kolkata'
 /* Both are safe to repeat: a reminder goes once a day and a closed day stays closed. */
 Schedule::call(fn () => app(AutoAttendance::class)->remindMissing())->name('attendance:remind-missing')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::call(fn () => app(AutoAttendance::class)->closeOpenDays())->name('attendance:close-open-days')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('company:apply-defaults')->dailyAt('06:20')->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::job(new RunPeopleAutomationJob)->dailyAt('06:30')->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::job(new RaiseRecurringExpensesJob)->dailyAt('06:00')->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::job(new TidyColdLeadsJob)->dailyAt('03:30')->withoutOverlapping();

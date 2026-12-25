@@ -148,11 +148,14 @@ class WhatsAppWebhookService
 
                         // A plain "yes" or "not interested" moves the contact's interest, so the list can be filtered by it.
                         if ($messageRecord && $messageRecord->contact_id) {
-                            app(MarketingInterestService::class)->recordReply(
+                            $interest = app(MarketingInterestService::class)->recordReply(
                                 $messageRecord->conversation?->contact ?: MarketingContact::find($messageRecord->contact_id),
                                 $evt['button_title'] ?? null,
                                 $messageRecord->body
                             );
+
+                            // A plain "yes" opens the deal by itself. Never allowed to fail the message.
+                            rescue(fn () => app(InterestedReplyHandoff::class)->handle($messageRecord->conversation, $interest));
                         }
 
                         // Check if conversation originated from a campaign recipient and mark

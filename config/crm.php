@@ -3,6 +3,11 @@
 return [
 
     /*
+     * A plain "yes" on WhatsApp opens a CRM deal by itself. Set CRM_AUTO_DEAL_ON_INTEREST=false to leave that to a person.
+     */
+    'auto_deal_on_interest' => (bool) env('CRM_AUTO_DEAL_ON_INTEREST', true),
+
+    /*
     |--------------------------------------------------------------------------
     | Stale Lead Threshold
     |--------------------------------------------------------------------------

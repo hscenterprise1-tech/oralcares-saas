@@ -166,13 +166,9 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
     );
   };
 
+  /* The copy is a draft and nothing is sent until it is launched, so there is nothing to confirm. */
   const handleDuplicate = (id: number) => {
-    confirm({
-      title: 'Duplicate this campaign?',
-      description: 'A new draft is created with the same audience and template. Nothing is sent until you launch it.',
-      confirmLabel: 'Create the draft',
-      onConfirm: () => router.post(`/company/marketing/campaigns/${id}/duplicate`),
-    });
+    router.post(`/company/marketing/campaigns/${id}/duplicate`);
   };
 
   const columns: CrmColumn<CampaignItem>[] = [
