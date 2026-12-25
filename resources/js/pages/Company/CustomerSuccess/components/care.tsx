@@ -93,11 +93,14 @@ export function CustomerCard({
   row,
   action,
   className,
+  showValue = true,
 }: {
   row: CustomerRow;
   /** Replaces the default action, which opens the tab that performs it. */
   action?: { label: string; onClick: () => void };
   className?: string;
+  /** False for a reader who may open the account but not read what the customer pays. */
+  showValue?: boolean;
 }) {
   const href = accountHref(row.id, row.standing.tab);
   const place = [row.city, row.owner ?? 'No owner'].filter(Boolean).join(' · ');
@@ -120,7 +123,7 @@ export function CustomerCard({
 
       <dl className="mt-3 flex items-baseline justify-between gap-2 text-[12px] leading-[18px]">
         <dt className="sr-only">Value</dt>
-        <dd className="min-w-0 truncate font-semibold tabular-nums text-ovs-crm-text-primary">{monthly(row.mrr)}</dd>
+        <dd className="min-w-0 truncate font-semibold tabular-nums text-ovs-crm-text-primary">{showValue ? monthly(row.mrr) : '—'}</dd>
         <dt className="sr-only">Contract</dt>
         <dd className="shrink-0 text-ovs-crm-text-secondary">{whenText(row.days, row.ends_on)}</dd>
       </dl>

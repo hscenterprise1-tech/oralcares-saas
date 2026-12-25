@@ -232,7 +232,7 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
       align: 'right',
       width: '72px',
       hideOnMobile: true,
-      cell: (c) => <RateCell value={pct(c.stats.delivered, c.stats.sent)} hue="#3E93A3" />,
+      cell: (c) => <RateCell value={pct(c.stats.delivered, c.stats.sent)} hue="#0E8793" />,
     },
     {
       key: 'read',
@@ -240,7 +240,7 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
       align: 'right',
       width: '72px',
       hideOnMobile: true,
-      cell: (c) => <RateCell value={pct(c.stats.read, c.stats.delivered)} hue="#7C6FE0" />,
+      cell: (c) => <RateCell value={pct(c.stats.read, c.stats.delivered)} hue="#235496" />,
     },
     {
       key: 'replied',
@@ -333,7 +333,7 @@ export default function CampaignsDirectory({ campaigns, metrics, last30, filters
       <CrmSection
         step={1}
         icon={Megaphone}
-        hue="#8B5CF6"
+        hue="#235496"
         title="All campaigns"
         description={`${campaigns.total} campaign${campaigns.total === 1 ? '' : 's'}${filtered ? ' matching' : ''}`}
         actions={

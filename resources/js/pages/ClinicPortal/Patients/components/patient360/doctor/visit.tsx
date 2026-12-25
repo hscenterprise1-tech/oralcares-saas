@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Modal } from '@/clinic/ui/Modal';
+import { Stethoscope } from 'lucide-react';
+import { PatientDialog, PButton } from '@/clinic/patients/kit';
 import type { Patient360Props } from '../types';
-import { BTN, BTN_PRIMARY } from '../v2/ui';
 
 /*
  * The one way into a visit from Patient 360. The server decides what is
@@ -80,37 +80,42 @@ export function FinishedTodayDialog({ visit }: { visit: VisitActions }) {
   }
 
   return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && visit.dismiss()}
+    <PatientDialog
       title="Today’s visit is already finished"
-      size="md"
+      icon={Stethoscope}
+      tone="amber"
+      onClose={visit.dismiss}
       footer={
         <>
-          <button type="button" className={BTN} onClick={visit.dismiss}>Cancel</button>
-          <button type="button" className={BTN_PRIMARY} disabled={visit.busy} onClick={visit.confirm}>Start another consultation</button>
+          <PButton variant="ghost" onClick={visit.dismiss}>
+            Cancel
+          </PButton>
+          <PButton variant="primary" disabled={visit.busy} onClick={visit.confirm}>
+            Start another consultation
+          </PButton>
         </>
       }
     >
-      <p className="text-[13.5px] text-cx-text">This opens a second consultation for today. If the patient has come back, ask the front desk to check them in again so it gets its own visit.</p>
-    </Modal>
+      <p className="text-[13.5px]">This opens a second consultation for today. If the patient has come back, ask the front desk to check them in again so it gets its own visit.</p>
+    </PatientDialog>
   );
 }
 
 /** Asked before a visit is opened from a button that is not itself "Start consultation". */
 export function StartVisitDialog({ title, note, confirm, visit, data, hash, onClose }: { title: string; note: string; confirm: string; visit: VisitActions; data?: Record<string, number>; hash?: string; onClose: () => void }) {
   return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && onClose()}
+    <PatientDialog
       title={title}
-      size="md"
+      icon={Stethoscope}
+      tone="teal"
+      onClose={onClose}
       footer={
         <>
-          <button type="button" className={BTN} onClick={onClose}>Not now</button>
-          <button
-            type="button"
-            className={BTN_PRIMARY}
+          <PButton variant="ghost" onClick={onClose}>
+            Not now
+          </PButton>
+          <PButton
+            variant="primary"
             disabled={visit.busy}
             onClick={() => {
               visit.start(data, hash);
@@ -118,11 +123,11 @@ export function StartVisitDialog({ title, note, confirm, visit, data, hash, onCl
             }}
           >
             {confirm}
-          </button>
+          </PButton>
         </>
       }
     >
-      <p className="text-[13.5px] text-cx-text">{note}</p>
-    </Modal>
+      <p className="text-[13.5px]">{note}</p>
+    </PatientDialog>
   );
 }

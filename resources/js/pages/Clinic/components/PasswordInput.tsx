@@ -69,7 +69,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
         </button>
       </div>
 
-      <p aria-live="polite" className="text-[11.5px] font-medium leading-tight text-clinic-warning">
+      <p aria-live="polite" className="text-[13px] font-medium leading-snug text-clinic-warning">
         {capsLockOn && <span className="mt-1.5 block">Caps Lock is on</span>}
       </p>
     </div>

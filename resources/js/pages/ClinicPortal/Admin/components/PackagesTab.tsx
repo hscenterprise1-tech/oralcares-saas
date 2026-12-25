@@ -28,7 +28,7 @@ interface PackageService {
 }
 
 /** Several services sold together at one price. */
-export function PackagesTab({ packages, services, storeUrl }: { packages: Package[]; services: PackageService[]; storeUrl: string }) {
+export function PackagesTab({ packages, services, storeUrl, canManage }: { packages: Package[]; services: PackageService[]; storeUrl: string; canManage: boolean }) {
   const [editing, setEditing] = useState<Package | 'new' | null>(null);
   const separately = (ids: number[]) => ids.reduce((sum, id) => sum + (services.find((service) => service.id === id)?.price ?? 0), 0);
 
@@ -36,9 +36,11 @@ export function PackagesTab({ packages, services, storeUrl }: { packages: Packag
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13.5px] text-cx-text-2">Make a bundle, for example cleaning and whitening at one price. Bill it from the patient’s page.</p>
+        {canManage && (
         <Button tone="primary" icon={Plus} onClick={() => setEditing('new')}>
           New package
         </Button>
+        )}
       </div>
 
       {packages.length === 0 ? (
@@ -68,9 +70,9 @@ export function PackagesTab({ packages, services, storeUrl }: { packages: Packag
                   {normal > pack.price && <p className="text-[12.5px] font-semibold text-cx-green-ink">Patient saves {formatMoney(normal - pack.price)}</p>}
                   <div className="mt-auto flex items-center justify-between gap-2 pt-2">
                     <span className="text-[12.5px] text-cx-text-2">{pack.active ? 'On sale' : 'Switched off'}</span>
-                    <Button size="sm" icon={Pencil} onClick={() => setEditing(pack)}>
+                    {canManage && (<Button size="sm" icon={Pencil} onClick={() => setEditing(pack)}>
                       Change
-                    </Button>
+                    </Button>)}
                   </div>
                 </div>
               </li>

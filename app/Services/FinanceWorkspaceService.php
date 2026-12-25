@@ -11,12 +11,15 @@ use App\Models\PayrollPeriod;
 use App\PaymentMethod;
 use App\PayrollPeriodStatus;
 use App\Services\Finance\CollectionsService;
+use App\Services\Finance\GstFigures;
 use App\Services\Finance\MrrService;
 use App\Services\Finance\RevenueMetrics;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
@@ -105,6 +108,8 @@ class FinanceWorkspaceService
             'payroll' => $this->payrollRunsPayload(),
             'collections' => $this->recentCollections(),
             'invoices' => $this->invoicePositionPayload(),
+            /* This month's tax as the GST report adds it up; present only for whoever may open that report. */
+            'gst' => Gate::allows('view-invoices') ? app(GstFigures::class)->forMonth() : null,
         ];
     }
 
@@ -305,45 +310,21 @@ class FinanceWorkspaceService
      * What customers owe, by how late it is.
      *
      * Every debt in {@see CollectionsService::outstanding()}, bucketed by its
-     * due date. One with no date is counted separately rather than dropped:
-     * money that is owed with no date attached is still owed.
+     * due date, added up by the database ({@see CollectionsService::summary()})
+     * so the bills are never held in memory. One with no date is counted
+     * separately rather than dropped: money that is owed with no date attached
+     * is still owed.
      *
      * @return array<string, mixed>
      */
     protected function ageingPayload(): array
     {
-        $today = now()->startOfDay();
-
-        $open = app(CollectionsService::class)->outstanding();
-
-        $buckets = ['current' => 0.0, '1_30' => 0.0, '31_60' => 0.0, '61_90' => 0.0, 'over_90' => 0.0, 'undated' => 0.0];
-
-        foreach ($open as $debt) {
-            $amount = $debt['amount'];
-
-            if (! $debt['due_on']) {
-                $buckets['undated'] += $amount;
-
-                continue;
-            }
-
-            $daysLate = (int) $today->diffInDays(Carbon::parse($debt['due_on'])->startOfDay(), false);
-
-            $bucket = match (true) {
-                $daysLate >= 0 => 'current',
-                $daysLate >= -30 => '1_30',
-                $daysLate >= -60 => '31_60',
-                $daysLate >= -90 => '61_90',
-                default => 'over_90',
-            };
-
-            $buckets[$bucket] += $amount;
-        }
+        $owed = app(CollectionsService::class)->summary();
 
         return [
-            'total_outstanding' => round(array_sum($buckets), 2),
-            'invoice_count' => $open->count(),
-            'buckets' => array_map(fn (float $v) => round($v, 2), $buckets),
+            'total_outstanding' => round(array_sum($owed['due']), 2),
+            'invoice_count' => $owed['count'],
+            'buckets' => $owed['due'],
         ];
     }
 
@@ -462,6 +443,13 @@ class FinanceWorkspaceService
         ];
     }
 
+    private function isDay(mixed $value): bool
+    {
+        return is_string($value)
+            && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1
+            && CarbonImmutable::createFromFormat('!Y-m-d', $value)?->format('Y-m-d') === $value;
+    }
+
     /**
      * Get payload for Commercial Payments Workspace.
      */
@@ -478,6 +466,12 @@ class FinanceWorkspaceService
             ->when($filters['search'] ?? null, fn (Builder $q, string $search) => $this->searchPayments($q, $search))
             ->when($filters['payment_method'] ?? null, fn (Builder $q, string $method) => $q->where('payment_method', $method))
             ->when($filters['month'] ?? null, fn (Builder $q, string $month) => $this->scopeToMonth($q, 'paid_at', $month))
+            /*
+             * A range of days, which is how the dashboard's "Collected" figure reaches its payments: that figure is for
+             * a period, and a list of every payment ever received would not add up to it. Only a real `YYYY-MM-DD` is used.
+             */
+            ->when($this->isDay($filters['from'] ?? null), fn (Builder $q) => $q->whereDate('paid_at', '>=', $filters['from']))
+            ->when($this->isDay($filters['to'] ?? null), fn (Builder $q) => $q->whereDate('paid_at', '<=', $filters['to']))
             ->latest('paid_at')
             ->paginate(15)
             ->withQueryString();

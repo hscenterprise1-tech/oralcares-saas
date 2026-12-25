@@ -147,6 +147,8 @@ export interface CommercialMoney {
 
 export interface CommercialListPayload {
   rows: QuotationRow[];
+  /** Set when there are more quotations than the list is sent at once; the oldest settled or closed ones are left out. */
+  truncated?: { shown: number; total: number } | null;
   counts: CommercialCounts;
   money: CommercialMoney;
   filters: {

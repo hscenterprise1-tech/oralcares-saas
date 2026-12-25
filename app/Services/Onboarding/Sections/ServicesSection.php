@@ -4,6 +4,7 @@ namespace App\Services\Onboarding\Sections;
 
 use App\Models\ClinicalProcedure;
 use App\Models\ClinicalProcedurePrice;
+use App\Services\Clinic\BranchAccess;
 use App\Services\Onboarding\OnboardingContext;
 use App\Services\ProcedureCatalogService;
 use Illuminate\Support\Str;
@@ -109,6 +110,9 @@ class ServicesSection extends AbstractSection
 
     public function apply(OnboardingContext $context, array $data): void
     {
+        // These are the clinic-wide prices.
+        app(BranchAccess::class)->authorizeClinicWide();
+
         if (! collect($data['services'])->contains(fn (array $service) => $service['active'])) {
             throw ValidationException::withMessages(['services' => 'Switch on at least one service.']);
         }

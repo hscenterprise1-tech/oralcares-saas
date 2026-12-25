@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { AlertTriangle, Plus, Repeat } from 'lucide-react';
+import { FOCUS } from '@/clinic/patients/kit';
 import { cn } from '@/lib/utils';
 import { at, clock, clock12, dayNumber, minutesOf, toMinutes, weekdayShort } from '../lib/dates';
 import { layoutOverlaps } from '../lib/layout';
-import { initials, providerTone, statusStyle } from '../lib/status';
+import { statusStyle } from '../lib/status';
 import { personName, type AppointmentItem, type BranchDay, type FreeTime, type Window } from '../lib/types';
+import { ProviderAvatar } from './parts';
 
 export interface MoveRequest {
   appointment: AppointmentItem;
@@ -13,6 +15,8 @@ export interface MoveRequest {
 }
 
 const DRAG_THRESHOLD = 5;
+/** Width of the "available" column at the left of the Day view, which appointments keep clear of. */
+const FREE_LANE = 196;
 
 interface DragState {
   appointment: AppointmentItem;
@@ -26,14 +30,11 @@ interface DragState {
 }
 
 /**
- * The Day and Week grid: dates across, time down. Every authorised
- * provider's appointments share it; who the appointment is with is written
- * inside the appointment, never used as a column.
- *
- * Time nobody works is shaded, the clinic's break is marked, a line shows
- * the current time, and appointments that overlap sit side by side. In Day
- * view the open times show as "available". Appointments can be dragged to a
- * new time or resized; every drop is sent to the server, which re-checks it.
+ * The Day and Week grid: dates across, time down, every authorised doctor's
+ * appointments together. Time nobody works is shaded, the clinic's break is
+ * marked, a line shows the current time, and overlapping appointments sit side
+ * by side. In Day view the open times show as "available". Appointments can be
+ * dragged or resized; every drop is sent to the server, which re-checks it.
  */
 export function TimeGrid({
   dates,
@@ -72,7 +73,7 @@ export function TimeGrid({
   onMove: (request: MoveRequest) => void;
 }) {
   const single = dates.length === 1;
-  const hourPx = single ? 104 : 88;
+  const hourPx = single ? 128 : 112;
   const pxPerMin = hourPx / 60;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -153,9 +154,7 @@ export function TimeGrid({
   const snap = (minutes: number) => Math.round(minutes / slotMinutes) * slotMinutes;
 
   const dateAt = (x: number, y: number): string | null => {
-    const element = document
-      .elementsFromPoint(x, y)
-      .find((node) => node instanceof HTMLElement && node.dataset.gridDate) as HTMLElement | undefined;
+    const element = document.elementsFromPoint(x, y).find((node) => node instanceof HTMLElement && node.dataset.gridDate) as HTMLElement | undefined;
 
     return element?.dataset.gridDate ?? null;
   };
@@ -168,6 +167,18 @@ export function TimeGrid({
 
     return windows === null || windows.some(([from, to]) => minutes >= from && minutes < to);
   };
+
+  /** The same doctor's booking the dragged time would run into. A warning only: the server decides. */
+  const clashOf = (state: DragState): AppointmentItem | undefined =>
+    (byDate.get(state.date) ?? []).find(
+      (other) =>
+        other.id !== state.appointment.id &&
+        other.provider_id === state.appointment.provider_id &&
+        other.status !== 'cancelled' &&
+        other.status !== 'no_show' &&
+        minutesOf(other.start) < state.start + state.duration &&
+        state.start < minutesOf(other.start) + other.duration_minutes,
+    );
 
   const beginDrag = (event: ReactPointerEvent, appointment: AppointmentItem, mode: 'move' | 'resize') => {
     if (event.button !== 0) {
@@ -241,10 +252,12 @@ export function TimeGrid({
     }
   };
 
+  const clash = drag?.moved ? clashOf(drag) : undefined;
+
   return (
     <div
       ref={scrollRef}
-      className="relative max-h-[calc(100dvh-230px)] min-h-[460px] overflow-auto overscroll-contain"
+      className="relative max-h-[calc(100dvh-220px)] min-h-[480px] overflow-auto overscroll-contain"
       onPointerMove={continueDrag}
       onPointerUp={endDrag}
       onPointerCancel={() => {
@@ -252,46 +265,27 @@ export function TimeGrid({
         setDrag(null);
       }}
     >
-      <div style={{ minWidth: single ? undefined : 56 + 120 * dates.length }}>
-        {/* Date headers */}
-        <div className="sticky top-0 z-20 flex border-b border-clinic-border bg-white/95 backdrop-blur">
-          <div className="sticky left-0 z-10 w-14 shrink-0 bg-white/95" />
+      <div style={{ minWidth: single ? undefined : 68 + 140 * dates.length }}>
+        <div className="sticky top-0 z-20 flex border-b border-[#E6EFED] bg-white">
+          <div className="sticky left-0 z-10 w-[68px] shrink-0 bg-white" />
           {dates.map((date) => {
             const isToday = date === today;
             const count = (byDate.get(date) ?? []).filter((item) => item.display_status !== 'cancelled').length;
 
             return (
-              <div key={date} className="flex min-w-0 flex-1 items-center justify-center gap-2 border-l border-clinic-border px-2 py-2.5">
-                <span className={cn('text-[11px] font-bold uppercase tracking-wide', isToday ? 'text-clinic-brand-strong' : 'text-clinic-secondary')}>
-                  {weekdayShort(date)}
-                </span>
-                <span
-                  className={cn(
-                    'flex h-8 w-8 items-center justify-center rounded-full text-[14px] font-bold tabular-nums',
-                    isToday ? 'bg-[#0F7C6E] text-white' : 'text-clinic-ink',
-                  )}
-                >
-                  {dayNumber(date)}
-                </span>
-                {count > 0 && (
-                  <span className="rounded-full bg-clinic-inset px-1.5 py-px text-[10.5px] font-bold tabular-nums text-clinic-secondary">
-                    {count}
-                  </span>
-                )}
+              <div key={date} className={cn('flex min-w-0 flex-1 items-center justify-center gap-2 border-l border-[#EEF4F3] px-2 py-2.5', isToday && 'bg-[#F0FDFA]')}>
+                <span className={cn('text-[12px] font-bold uppercase tracking-wide', isToday ? 'text-[#0F766E]' : 'text-[#475569]')}>{weekdayShort(date)}</span>
+                <span className={cn('grid h-8 w-8 place-items-center rounded-full text-[14px] font-bold tabular-nums', isToday && 'bg-[#0F766E] text-white')}>{dayNumber(date)}</span>
+                {count > 0 && <span className="rounded-full bg-[#EEF4F3] px-2 text-[12px] font-bold tabular-nums text-[#475569]">{count}</span>}
               </div>
             );
           })}
         </div>
 
         <div className="relative flex" style={{ height }}>
-          {/* Time axis */}
-          <div className="sticky left-0 z-10 w-14 shrink-0 bg-white/95">
+          <div className="sticky left-0 z-10 w-[68px] shrink-0 bg-white">
             {hours.map((minute) => (
-              <div
-                key={minute}
-                className="absolute right-2 -translate-y-1/2 text-[10.5px] font-medium tabular-nums text-clinic-secondary"
-                style={{ top: top(minute) }}
-              >
+              <div key={minute} className="absolute right-2 -translate-y-1/2 text-[12px] font-bold tabular-nums text-[#6E6E73]" style={{ top: top(minute) }}>
                 {minute === gridStart ? '' : clock12(minute)}
               </div>
             ))}
@@ -307,9 +301,7 @@ export function TimeGrid({
             }));
             const meets = (a: (typeof spans)[number], b: (typeof spans)[number]) => a.start < b.end && b.start < a.end;
             // In a week column, a cancelled or missed booking whose time was taken again shrinks to a strip, so the live name stays readable.
-            const strips = new Map(
-              spans.filter((gone) => !single && gone.gaveUp && spans.some((live) => !live.gaveUp && meets(live, gone))).map((span) => [span.id, span]),
-            );
+            const strips = new Map(spans.filter((gone) => !single && gone.gaveUp && spans.some((live) => !live.gaveUp && meets(live, gone))).map((span) => [span.id, span]));
             const placed = layoutOverlaps(spans.filter((span) => !strips.has(span.id)));
             const blocked = blockedReason(date);
             const unavailable = blocked ? [[gridStart, gridEnd] as Window] : complement(windowsFor(date), gridStart, gridEnd);
@@ -326,41 +318,26 @@ export function TimeGrid({
                     createAt(event, date);
                   }
                 }}
-                className={cn('relative min-w-0 flex-1 border-l border-clinic-border', canCreate && 'cursor-cell', isToday && !single && 'bg-clinic-brand-soft/20')}
+                className={cn('relative min-w-0 flex-1 border-l border-[#EEF4F3]', canCreate && 'cursor-cell', isToday && !single && 'bg-[#F6FDFB]')}
               >
                 {hours.map((minute) => (
                   <div key={minute} className="pointer-events-none absolute inset-x-0" style={{ top: top(minute) }}>
-                    <div className="border-t border-clinic-border" />
-                    <div className="border-t border-dashed border-clinic-border/60" style={{ marginTop: hourPx / 2 - 1 }} />
+                    <div className="border-t border-[#E6EFED]" />
+                    <div className="border-t border-dashed border-[#EEF4F3]" style={{ marginTop: hourPx / 2 - 1 }} />
                   </div>
                 ))}
 
                 {unavailable.map(([from, to]) => (
-                  <div
-                    key={`off-${from}`}
-                    data-slot-layer="1"
-                    className="absolute inset-x-0 bg-[repeating-linear-gradient(135deg,rgba(148,156,172,0.11)_0_6px,rgba(148,156,172,0.04)_6px_12px)]"
-                    style={{ top: top(from), height: (to - from) * pxPerMin }}
-                  />
+                  <div key={`off-${from}`} data-slot-layer="1" className="absolute inset-x-0 bg-[repeating-linear-gradient(135deg,rgba(100,116,139,0.10)_0_6px,rgba(100,116,139,0.03)_6px_12px)]" style={{ top: top(from), height: (to - from) * pxPerMin }} />
                 ))}
 
-                {pastUntil > gridStart && (
-                  <div className="pointer-events-none absolute inset-x-0 top-0 bg-slate-100/40" style={{ height: (pastUntil - gridStart) * pxPerMin }} />
-                )}
+                {pastUntil > gridStart && <div className="pointer-events-none absolute inset-x-0 top-0 bg-[#F1F5F9]/50" style={{ height: (pastUntil - gridStart) * pxPerMin }} />}
 
-                {blocked && (
-                  <div className="pointer-events-none absolute inset-x-2 top-3 z-[1] rounded-xl bg-white/90 px-2 py-1.5 text-center text-[11.5px] font-semibold text-clinic-secondary shadow-sm">
-                    {blocked}
-                  </div>
-                )}
+                {blocked && <div className="pointer-events-none absolute inset-x-2 top-3 z-[1] rounded-2xl bg-white px-2 py-2 text-center text-[12.5px] font-bold text-[#475569] shadow-sm">{blocked}</div>}
 
                 {breakWindow && !blocked && breakWindow[1] > gridStart && breakWindow[0] < gridEnd && (
-                  <div
-                    data-slot-layer="1"
-                    className="absolute inset-x-0 flex items-center justify-center bg-slate-100/80"
-                    style={{ top: top(breakWindow[0]), height: (breakWindow[1] - breakWindow[0]) * pxPerMin }}
-                  >
-                    <span className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-clinic-secondary">Break</span>
+                  <div data-slot-layer="1" className="absolute inset-x-0 flex items-center justify-center bg-[#FFFBEB]" style={{ top: top(breakWindow[0]), height: (breakWindow[1] - breakWindow[0]) * pxPerMin }}>
+                    <span className="pointer-events-none text-[12px] font-bold uppercase tracking-[0.1em] text-[#92500A]">Break</span>
                   </div>
                 )}
 
@@ -378,13 +355,13 @@ export function TimeGrid({
                         key={free.start}
                         type="button"
                         onClick={() => onCreate(free.start)}
-                        aria-label={`${clock12(minutesOf(free.start))} available, ${free.providers} ${free.providers === 1 ? 'provider' : 'providers'} free. Book`}
-                        className="absolute left-2 z-[1] flex h-7 items-center gap-1 rounded-full border border-dashed border-emerald-300 bg-emerald-50/90 px-2.5 text-[11px] font-semibold text-emerald-700 hover:border-emerald-400 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                        style={{ top: top(minutesOf(free.start)) + 4 }}
+                        aria-label={`${clock12(minutesOf(free.start))} available, ${free.providers} ${free.providers === 1 ? 'doctor' : 'doctors'} free. Book`}
+                        className={cn('absolute left-2 z-[1] flex h-9 items-center gap-1 rounded-full border border-dashed border-[#6EE7B7] bg-[#ECFDF5] px-3 text-[12px] font-bold text-[#047857] hover:bg-[#D1FAE5]', FOCUS)}
+                        style={{ top: top(minutesOf(free.start)) + 6 }}
                       >
-                        <Plus className="h-3 w-3" aria-hidden="true" />
-                        {clock12(minutesOf(free.start))} · Available
-                        {free.providers > 1 && <span className="font-medium text-emerald-600">({free.providers} free)</span>}
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        {clock12(minutesOf(free.start))} free
+                        {free.providers > 1 && <span className="font-semibold">({free.providers})</span>}
                       </button>
                     ))}
 
@@ -399,7 +376,7 @@ export function TimeGrid({
                         onClick={() => onSelect(item)}
                         aria-label={gone}
                         title={gone}
-                        className="absolute right-0 z-[3] w-3 rounded-l-md bg-rose-300 hover:bg-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
+                        className={cn('absolute right-0 z-[3] w-3 rounded-l-md bg-[#FDA4AF] hover:bg-[#FB7185]', FOCUS)}
                         style={{ top: top(minutesOf(item.start)) + 1, height: Math.max(item.duration_minutes, slotMinutes) * pxPerMin - 2 }}
                       />
                     );
@@ -428,17 +405,18 @@ export function TimeGrid({
 
                 {drag && drag.date === date && drag.moved && (
                   <div
-                    className="pointer-events-none absolute inset-x-1 z-20 rounded-xl border-2 border-dashed border-clinic-brand-strong bg-clinic-brand-soft/80 px-2 py-1 text-[11.5px] font-semibold text-clinic-brand-strong"
+                    className={cn('pointer-events-none absolute inset-x-1 z-20 rounded-2xl border-2 border-dashed px-2 py-1 text-[12px] font-bold', clash ? 'border-[#E11D48] bg-[#FFF1F2]/90 text-[#9F1239]' : 'border-[#0F766E] bg-[#F0FDFA]/90 text-[#0F766E]')}
                     style={{ top: top(drag.start), height: Math.max(drag.duration, slotMinutes) * pxPerMin }}
                   >
                     {clock(drag.start)}–{clock(drag.start + drag.duration)}
+                    {clash && <span className="block">Overlaps {personName(clash)}</span>}
                   </div>
                 )}
 
                 {isToday && nowMinutes >= gridStart && nowMinutes <= gridEnd && (
                   <div className="pointer-events-none absolute inset-x-0 z-10" style={{ top: top(nowMinutes) }} aria-hidden="true">
-                    <div className="relative border-t-2 border-rose-500">
-                      <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-rose-500" />
+                    <div className="relative border-t-2 border-[#E11D48]">
+                      <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-[#E11D48]" />
                     </div>
                   </div>
                 )}
@@ -451,10 +429,7 @@ export function TimeGrid({
   );
 }
 
-/**
- * One appointment: time, patient, service, provider and status. The
- * provider is part of the appointment, with their initials in their colour.
- */
+/** One appointment: time, patient, service, doctor and status, as much as its height and width hold. */
 function AppointmentBlock({
   item,
   wide,
@@ -483,16 +458,17 @@ function AppointmentBlock({
 }) {
   const style = statusStyle(item.display_status);
   const name = personName(item);
-  const tiny = height < 34;
-  const short = height < 58;
+  const tiny = height < 46;
+  const short = height < 76;
   const time = clock12(minutesOf(item.start));
   const label = `${time}, ${name}${item.new_case ? ', new patient' : ''}${item.service ? `, ${item.service.name}` : ''}${item.provider_name ? `, with ${item.provider_name}` : ''}, ${style.label}`;
 
   return (
-    <div className={cn('absolute z-[2] px-0.5 py-px', wide && 'pl-[188px] sm:pl-[196px]')} style={{ top, height, left, width }}>
+    <div className="absolute z-[2] px-0.5 py-px" style={{ top, height, left, width, paddingLeft: wide ? FREE_LANE : undefined }}>
       <button
         type="button"
         aria-label={label}
+        title={label}
         onPointerDown={(event) => onPointerDown(event, 'move')}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
@@ -500,67 +476,41 @@ function AppointmentBlock({
             onKeyOpen();
           }
         }}
-        className={cn(
-          'group relative flex h-full w-full select-none overflow-hidden rounded-xl text-left shadow-[0_1px_2px_rgba(16,24,40,0.06)] ring-1 ring-black/[0.05] motion-safe:transition-shadow hover:shadow-[0_4px_12px_-4px_rgba(16,24,40,0.18)]',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clinic-brand-strong',
-          style.card,
-          draggable ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-pointer',
-          faded && 'opacity-40',
-        )}
+        className={cn('flex h-full w-full select-none overflow-hidden rounded-2xl text-left ring-1 ring-black/[0.06] hover:shadow-[0_8px_18px_-12px_rgba(16,24,40,0.45)]', FOCUS, style.card, draggable ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-pointer', faded && 'opacity-40')}
       >
-        <span className={cn('w-1 shrink-0', style.bar)} aria-hidden="true" />
-        <span className={cn('flex min-w-0 flex-1 gap-2 px-2', tiny ? 'items-center py-0' : 'py-1.5')}>
-          <span className="min-w-0 flex-1">
-            {narrow && !tiny && <span className="block text-[10.5px] font-bold tabular-nums opacity-75">{time}</span>}
+        <span className={cn('w-1.5 shrink-0', style.bar)} aria-hidden="true" />
+        <span className={cn('flex min-w-0 flex-1 gap-2 px-2', tiny ? 'items-center' : 'py-1.5')}>
+          <span className="min-w-0 flex-1 leading-tight">
+            {narrow && !tiny && <span className="block text-[12px] font-bold tabular-nums">{time}</span>}
             <span className="flex min-w-0 items-center gap-1.5">
-              {!(narrow && !tiny) && <span className="shrink-0 text-[10.5px] font-bold tabular-nums opacity-75">{time}</span>}
-              <span className="truncate text-[12px] font-bold leading-tight">{name}</span>
-              {/* In a week column the tag would cut the name short, so it moves to the line below. */}
-              {item.new_case && wide && (
-                <span className="shrink-0 rounded-full bg-white/80 px-1.5 text-[9px] font-bold uppercase tracking-wide">New</span>
-              )}
-              {item.provider_on_leave && item.upcoming && (
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-label="Provider on leave" />
-              )}
+              {!(narrow && !tiny) && <span className="shrink-0 text-[12px] font-bold tabular-nums">{time}</span>}
+              <span className="truncate text-[13px] font-bold">{name}</span>
+              {item.new_case && wide && <span className="shrink-0 rounded-full bg-white px-1.5 text-[12px] font-bold">New</span>}
+              {item.provider_on_leave && item.upcoming && <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#B45309]" aria-label="Doctor on leave" />}
             </span>
-            {!tiny && !narrow && (
-              <span className="mt-0.5 block truncate text-[11px] font-medium leading-tight opacity-85">
-                {item.new_case && !wide && <strong className="font-bold">New · </strong>}
+            {!tiny && (
+              <span className="mt-0.5 block truncate text-[12px] font-semibold opacity-85">
+                {item.new_case && !wide ? 'New · ' : ''}
                 {item.service?.name ?? 'Appointment'}
-                {short && item.provider_name ? ` · ${item.provider_name}` : ''}
               </span>
             )}
-            {narrow && !short && (
-              <span className="mt-1 flex min-w-0 items-center gap-1">
-                <span className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold', providerTone(item.provider_id))} title={item.provider_name ?? undefined}>
-                  {initials(item.provider_name)}
-                </span>
-                <span className="truncate text-[10.5px] font-medium opacity-85">{item.service?.name ?? 'Appointment'}</span>
-              </span>
-            )}
-            {!short && !narrow && (
+            {!short && (
               <span className="mt-1 flex min-w-0 items-center gap-1.5">
-                <span className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold', providerTone(item.provider_id))}>
-                  {initials(item.provider_name)}
-                </span>
-                <span className="truncate text-[11px] font-semibold opacity-90">{item.provider_name ?? 'No provider'}</span>
+                <ProviderAvatar id={item.provider_id} name={item.provider_name} size="sm" />
+                {!narrow && <span className="truncate text-[12px] font-bold">{item.provider_name ?? 'No doctor'}</span>}
               </span>
             )}
           </span>
           {!tiny && wide && (
             <span className="flex shrink-0 flex-col items-end gap-1">
-              <span className="rounded-full bg-white/75 px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide">{style.label}</span>
-              {item.series_id && <Repeat className="h-3 w-3 opacity-70" aria-label="Recurring" />}
+              <span className="rounded-full bg-white/85 px-2 py-0.5 text-[12px] font-bold">{style.label}</span>
+              {item.series_id && <Repeat className="h-3.5 w-3.5 opacity-70" aria-label="Recurring" />}
             </span>
           )}
         </span>
       </button>
       {draggable && height >= 28 && (
-        <span
-          role="presentation"
-          onPointerDown={(event) => onPointerDown(event, 'resize')}
-          className={cn('absolute bottom-0 h-2 cursor-ns-resize touch-none rounded-b-xl opacity-0 hover:bg-black/10 hover:opacity-100', wide ? 'left-[196px] right-3' : 'inset-x-3')}
-        />
+        <span role="presentation" onPointerDown={(event) => onPointerDown(event, 'resize')} className="absolute bottom-0 right-3 h-2 cursor-ns-resize touch-none rounded-b-xl opacity-0 hover:bg-black/10 hover:opacity-100" style={{ left: wide ? FREE_LANE : 12 }} />
       )}
     </div>
   );

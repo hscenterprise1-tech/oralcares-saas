@@ -221,7 +221,8 @@ test('search finds patient by Name, UHID, Phone, and Case Number', function () {
     expect($byPhone['data'][0]['id'])->toBe($patient->id);
 
     // 4. Search by Case Number
-    $byCase = $directory->page($this->f->clinic->id, ['q' => 'CASE-2026-9900']);
+    // Case titles are treatment information, sent only when the caller says the viewer may have it.
+    $byCase = $directory->page($this->f->clinic->id, ['q' => 'CASE-2026-9900'], withTreatments: true);
     expect($byCase['data'])->toHaveCount(1);
     expect($byCase['data'][0]['id'])->toBe($patient->id);
     expect($byCase['data'][0]['active_case'])->not->toBeNull();

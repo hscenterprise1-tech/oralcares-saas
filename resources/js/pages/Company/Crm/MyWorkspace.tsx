@@ -493,14 +493,14 @@ export default function MyWorkspace({
       <CrmPageStat
         key="calls-due"
         icon={Phone}
-        hue="#2F6BE4"
+        hue="#235496"
         value={totalUrgentFollowups}
         chip={counts.overdue_followups > 0 ? `${counts.overdue_followups} overdue` : undefined}
         chipHue="#EF5B39"
         caption="Calls due today"
       />
     ),
-    demosToday > 0 && <CrmPageStat key="demos-today" icon={Video} hue="#7C6FE0" value={demosToday} caption="Demos today" />,
+    demosToday > 0 && <CrmPageStat key="demos-today" icon={Video} hue="#235496" value={demosToday} caption="Demos today" />,
     expiringTrials48h > 0 && (
       <CrmPageStat key="expiring-trials" icon={AlertTriangle} hue="#E0B21E" value={expiringTrials48h} caption="Trials expiring in 48h" />
     ),
@@ -615,7 +615,7 @@ export default function MyWorkspace({
                         key={item.id}
                         as="li"
                         compact
-                        hue="#2F6BE4"
+                        hue="#235496"
                         leading={<CrmAvatar name={item.company_name} size="md" />}
                         kicker={item.due_date}
                         title={item.company_name}
@@ -725,7 +725,7 @@ export default function MyWorkspace({
               */
             <WorkGroup title="My quotations" count={workload.quotations.length}>
               {workload.quotations.length === 0 ? (
-                <CrmEmpty icon={FileText} hue="#7C6FE0" title="No quotations" description="No quotations currently in progress." />
+                <CrmEmpty icon={FileText} hue="#235496" title="No quotations" description="No quotations currently in progress." />
               ) : (
                 <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                   {workload.quotations.map((quote) => {
@@ -802,7 +802,7 @@ export default function MyWorkspace({
                     <CrmItem
                       key={item.id}
                       as="li"
-                      hue="#C2478C"
+                      hue="#0B6B76"
                       leading={<CrmAvatar name={item.company_name} size="lg" />}
                       kicker={`Win back on ${item.scheduled_winback}`}
                       title={<button type="button" onClick={() => openLead(item)} className="text-left hover:underline">{item.company_name}</button>}
@@ -923,7 +923,7 @@ export default function MyWorkspace({
                     key={task.id}
                     compact
                     icon={CheckCircle2}
-                    hue={task.is_overdue ? '#E5484D' : '#2A9DB0'}
+                    hue={task.is_overdue ? '#E5484D' : '#0E8793'}
                     title={task.title}
                     meta={[humanize(task.type), task.owner ?? 'Nobody assigned'].join(' · ')}
                     badges={
@@ -953,7 +953,7 @@ export default function MyWorkspace({
                       key={item.id}
                       compact
                       icon={Clock}
-                      hue="#7C6FE0"
+                      hue="#235496"
                       kicker={item.time}
                       title={<span className="font-medium">{item.description}</span>}
                       href={`/company/crm/leads/${item.lead_id}`}
@@ -1106,7 +1106,7 @@ function DemoTab({
   return (
     <WorkGroup title={heading} count={demos.length}>
       {demos.length === 0 ? (
-        <CrmEmpty icon={Video} hue="#2A9DB0" title={emptyTitle} description={emptyHint} />
+        <CrmEmpty icon={Video} hue="#0E8793" title={emptyTitle} description={emptyHint} />
       ) : (
         <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {demos.map((demo) => (
@@ -1114,7 +1114,7 @@ function DemoTab({
               key={demo.id}
               as="li"
               icon={Video}
-              hue={demo.is_today ? '#2F6BE4' : '#2A9DB0'}
+              hue={demo.is_today ? '#235496' : '#0E8793'}
               kicker={demo.scheduled_at}
               /*
                 * By `lead_id`, not `id`: the demo's own number opened whichever
@@ -1279,7 +1279,7 @@ function ApprovalsTab({
             <CrmItem
               key={key}
               as="li"
-              hue={isDiscount ? '#E8912D' : '#7C6FE0'}
+              hue={isDiscount ? '#E8912D' : '#235496'}
               leading={<CrmAvatar name={item.company_name} size="lg" />}
               kicker={`${item.requested_by} asked ${item.time_ago}${isDiscount && item.quotation_number ? ` · ${item.quotation_number}` : ''}`}
               title={<Link href={`/company/crm/leads/${item.lead_id}`} className="hover:underline">{item.company_name}</Link>}

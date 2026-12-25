@@ -8,6 +8,7 @@ use App\Models\LoginHistory;
 use App\Models\SecurityAuditLog;
 use App\Models\User;
 use App\Services\ClinicContext;
+use App\Services\OwnerMode\OwnerMode;
 use App\Support\ClinicClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,7 +40,7 @@ class ActivityLogController extends Controller
     public function index(Request $request): Response
     {
         $clinic = $this->clinicContext->clinic() ?? abort(403);
-        abort_unless($this->clinicContext->membership()?->is_primary_owner, 403, 'Only the owner can read the activity log.');
+        app(OwnerMode::class)->assertOwnerPrivileges('Only the owner can read the activity log.');
 
         $area = array_key_exists((string) $request->query('area'), self::AREAS) ? (string) $request->query('area') : null;
         $person = $request->integer('person') ?: null;

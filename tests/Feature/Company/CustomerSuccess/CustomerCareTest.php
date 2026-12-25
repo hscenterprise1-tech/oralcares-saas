@@ -239,6 +239,15 @@ it('lists the setups still waiting, and the ones that have stopped moving', func
             ->where('rows.0.waiting_days', 20));
 });
 
+it('gives each waiting setup the owner\'s number so somebody can ring them from the list', function () {
+    $this->account->update(['mobile' => '9822200000']);
+    OnboardingProgress::create(['organization_id' => $this->account->id, 'status' => 'in_progress', 'current_step' => 'go_live', 'completed_steps' => []]);
+
+    $this->actingAs($this->manager)
+        ->get(route('company.customer-success.setup.index'))
+        ->assertInertia(fn ($page) => $page->where('rows.0.mobile', '9822200000'));
+});
+
 it('counts the paid contracts ending in each period, leaving trials out', function () {
     $contract = fn (array $dates) => CompanySubscription::create([
         'organization_id' => Organization::factory()->customer()->create()->id,

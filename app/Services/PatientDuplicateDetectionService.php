@@ -47,7 +47,8 @@ class PatientDuplicateDetectionService
         $matches = Patient::query()->withoutGlobalScopes()
             ->where('clinic_id', $clinic->id)
             // A merged duplicate is not a person to register against: its survivor is (and matches on its own).
-            ->where('status', '!=', PatientStatus::Merged->value)
+            // A deleted record was removed on purpose; it does not block a new registration.
+            ->whereNotIn('status', [PatientStatus::Merged->value, PatientStatus::Deleted->value])
             ->where(function ($query) use ($phones, $emails, $byNameAndDob, $first, $last, $dob) {
                 if ($phones !== []) {
                     $query->orWhereIn('phone', $phones)->orWhereIn('alternate_phone', $phones);

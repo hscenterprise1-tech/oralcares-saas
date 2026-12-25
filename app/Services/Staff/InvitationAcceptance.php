@@ -106,6 +106,8 @@ class InvitationAcceptance
             $user = User::create([
                 'name' => $invitation->employee->name,
                 'email' => $invitation->email,
+                // So a forgotten-password code can reach them on WhatsApp.
+                'phone' => $invitation->employee->phone,
                 'password' => Hash::make($password),
                 'user_type' => UserType::ClinicUser,
                 'organization_id' => $invitation->clinic->organization_id,

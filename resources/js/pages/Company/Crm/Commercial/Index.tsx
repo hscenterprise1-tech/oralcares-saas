@@ -73,6 +73,7 @@ const GROUPS: Array<{ key: string; label: string; match: (r: QuotationRow) => bo
 
 export default function CommercialIndex({
   rows = [],
+  truncated = null,
   counts,
   money,
   filters,
@@ -134,8 +135,8 @@ export default function CommercialIndex({
           /* Agreed beside received: the gap is what a commercial team chases. */
           stats={
             <>
-              <CrmPageStat icon={FileText} hue="#7C6FE0" value={inr(money.proposed)} caption="Proposed" />
-              <CrmPageStat icon={Check} hue="#2F6BE4" value={inr(money.agreed)} caption="Agreed" />
+              <CrmPageStat icon={FileText} hue="#235496" value={inr(money.proposed)} caption="Proposed" />
+              <CrmPageStat icon={Check} hue="#235496" value={inr(money.agreed)} caption="Agreed" />
               <CrmPageStat icon={Wallet} hue="#1F9D66" value={inr(money.settled)} caption="Received" />
               <CrmPageStat icon={Clock} hue={money.outstanding > 0 ? '#E8912D' : '#8A93AA'} value={inr(money.outstanding)} caption="Outstanding" />
             </>
@@ -185,6 +186,12 @@ export default function CommercialIndex({
             ))}
           </div>
         </div>
+
+        {truncated && (
+          <p className="mb-4 text-[13px] text-ovs-crm-text-secondary" role="status">
+            Showing the {truncated.shown.toLocaleString()} most urgent of {truncated.total.toLocaleString()} quotations. The oldest settled and closed ones are not listed here; the figures above include every quotation.
+          </p>
+        )}
 
         {grouped.length === 0 ? (
           <CrmDataState

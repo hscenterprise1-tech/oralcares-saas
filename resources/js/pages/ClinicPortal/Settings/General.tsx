@@ -1,6 +1,8 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { Settings as SettingsIcon } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { clinicDisplayName, useClinic } from '@/clinic/context';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
 import { Checkbox, Field, Input, Select, Switch, Textarea } from '@/clinic/ui/controls';
@@ -23,8 +25,10 @@ interface CaseFormat {
 
 /** `SettingsController::index`: the server is the contract. */
 interface Props {
+  /** Money settings are changed only by someone with access to every branch. */
+  canManageMoney: boolean;
   settings_links: SettingsLinks;
-  links: { branding: string; check_in: string; quick_care: string; patient_flow: string; case_number: string; billing: string };
+  links: { check_in: string; quick_care: string; patient_flow: string; case_number: string; billing: string };
   billing: {
     tax_mode: 'none' | 'inclusive' | 'exclusive';
     tax_percent: number;
@@ -38,8 +42,6 @@ interface Props {
     purchase_approval: boolean;
     options: { tax_modes: string[]; payment_methods: string[]; print_colours: Record<string, string> };
   };
-  branding: { display_name: string | null; name: string; logo_url: string | null };
-  invoiceBranding: { legal_name: string | null; use_clinic_logo_for_invoice: boolean; invoice_logo_url: string | null; has_own_invoice_logo: boolean };
   patientFlow: { rooms_enabled: boolean };
   intake: {
     check_in: { visit_reason: State; priority: boolean; priorities: string[]; queue: boolean; show_fee: boolean; payment: 'after_consultation' | 'at_check_in' };
@@ -72,7 +74,7 @@ export default function General(props: Props) {
   );
 }
 
-function Section({ title, hint, children, onSave, saving, dirty }: { title: string; hint?: string; children: ReactNode; onSave: () => void; saving: boolean; dirty: boolean }) {
+function Section({ title, hint, children, onSave, saving, dirty, locked = false }: { title: string; hint?: string; children: ReactNode; onSave: () => void; saving: boolean; dirty: boolean; locked?: boolean }) {
   return (
     <section className={CARD} aria-label={title}>
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -80,116 +82,53 @@ function Section({ title, hint, children, onSave, saving, dirty }: { title: stri
           <h2 className="text-[15px] font-semibold text-cx-nav-ink">{title}</h2>
           {hint && <p className="mt-0.5 max-w-xl text-[12.5px] text-cx-text-3">{hint}</p>}
         </div>
-        <Button tone="primary" onClick={onSave} loading={saving} disabled={!dirty}>Save</Button>
+        <Button tone="primary" onClick={onSave} loading={saving} disabled={!dirty || locked}>Save</Button>
       </header>
-      {children}
+      {locked && <Notice tone="info" className="mb-4">These apply to every branch, so only someone with access to every branch can change them.</Notice>}
+      {locked ? <fieldset disabled>{children}</fieldset> : children}
     </section>
   );
 }
 
-/** Settings that apply to the whole clinic: name and logo, the front desk, and how case numbers look. */
+/** Settings that apply to the whole clinic: the front desk, billing and how case numbers look. */
 function GeneralPage(props: Props) {
   return (
     <div className="w-full pb-12">
       <SettingsTabs active="general" links={props.settings_links} />
-      <PageHeader icon={SettingsIcon} title="Settings" description="How the clinic appears to patients, and how the front desk works." />
+      <PageHeader icon={SettingsIcon} title="Settings" description="How the front desk, billing and case numbers work. The clinic's name and logo are under Clinic profile." />
       <div className="space-y-4">
-        <BrandingSection {...props} />
         <CheckInSection {...props} />
         <BillingSection {...props} />
-        <QuickCareSection {...props} />
         <CaseNumberSection {...props} />
       </div>
     </div>
   );
 }
 
-function BrandingSection({ branding, invoiceBranding, links }: Props) {
-  const { errors } = usePage<{ errors: Record<string, string> }>().props;
-  const [displayName, setDisplayName] = useState(branding.display_name ?? '');
-  const [legalName, setLegalName] = useState(invoiceBranding.legal_name ?? '');
-  const [useClinicLogo, setUseClinicLogo] = useState(invoiceBranding.use_clinic_logo_for_invoice);
-  const [logo, setLogo] = useState<File | null>(null);
-  const [invoiceLogo, setInvoiceLogo] = useState<File | null>(null);
-  const [saving, setSaving] = useState(false);
-  const logoInput = useRef<HTMLInputElement>(null);
-  const invoiceInput = useRef<HTMLInputElement>(null);
-  const dirty = displayName !== (branding.display_name ?? '') || legalName !== (invoiceBranding.legal_name ?? '') || useClinicLogo !== invoiceBranding.use_clinic_logo_for_invoice || logo !== null || invoiceLogo !== null;
-
-  const save = () =>
-    router.post(
-      links.branding,
-      { _method: 'put', display_name: displayName || '', legal_name: legalName || '', use_clinic_logo_for_invoice: useClinicLogo ? 1 : 0, ...(logo ? { logo } : {}), ...(invoiceLogo ? { invoice_logo: invoiceLogo } : {}) } as never,
-      { forceFormData: true, preserveScroll: true, onStart: () => setSaving(true), onFinish: () => setSaving(false), onSuccess: () => { setLogo(null); setInvoiceLogo(null); } },
-    );
-
-  return (
-    <Section title="Name and logo" hint="Shown on the sign-in page and in the top bar. The legal name and invoice logo are printed on bills." onSave={save} saving={saving} dirty={dirty}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name shown to patients" htmlFor="gn-display" error={errors.display_name} hint={`Leave empty to use “${branding.name}”.`}>
-          <Input id="gn-display" value={displayName} maxLength={255} onChange={(e) => setDisplayName(e.target.value)} />
-        </Field>
-        <Field label="Legal name on invoices" htmlFor="gn-legal" error={errors.legal_name}>
-          <Input id="gn-legal" value={legalName} maxLength={255} onChange={(e) => setLegalName(e.target.value)} />
-        </Field>
-        <div>
-          <p className="mb-1.5 text-[12px] font-semibold text-[#07364F]">Clinic logo</p>
-          <div className="flex items-center gap-3">
-            {branding.logo_url && <img src={branding.logo_url} alt="" className="h-12 w-12 rounded-lg border border-cx-line/80 object-contain" />}
-            <input ref={logoInput} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} />
-            <Button size="sm" onClick={() => logoInput.current?.click()}>{logo ? logo.name : branding.logo_url ? 'Change logo' : 'Upload logo'}</Button>
-          </div>
-          {errors.logo && <p role="alert" className="mt-1.5 text-[12px] font-medium text-[#B42318]">{errors.logo}</p>}
-        </div>
-        <div>
-          <Checkbox checked={useClinicLogo} onCheckedChange={setUseClinicLogo} label="Use the clinic logo on invoices" />
-          {!useClinicLogo && (
-            <div className="mt-3 flex items-center gap-3">
-              {invoiceBranding.invoice_logo_url && <img src={invoiceBranding.invoice_logo_url} alt="" className="h-12 w-12 rounded-lg border border-cx-line/80 object-contain" />}
-              <input ref={invoiceInput} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={(e) => setInvoiceLogo(e.target.files?.[0] ?? null)} />
-              <Button size="sm" onClick={() => invoiceInput.current?.click()}>{invoiceLogo ? invoiceLogo.name : invoiceBranding.has_own_invoice_logo ? 'Change invoice logo' : 'Upload invoice logo'}</Button>
-            </div>
-          )}
-          {errors.invoice_logo && <p role="alert" className="mt-1.5 text-[12px] font-medium text-[#B42318]">{errors.invoice_logo}</p>}
-        </div>
-      </div>
-    </Section>
-  );
-}
-
-function CheckInSection({ intake, patientFlow, links }: Props) {
+function CheckInSection({ intake, links, canManageMoney }: Props) {
   const c = intake.check_in;
   const [f, setF] = useState({ ...c, priorities: c.priorities });
-  const [rooms, setRooms] = useState(patientFlow.rooms_enabled);
   const [saving, setSaving] = useState(false);
-  const dirty = JSON.stringify(f) !== JSON.stringify(c) || rooms !== patientFlow.rooms_enabled;
+  const dirty = JSON.stringify(f) !== JSON.stringify(c);
   const flip = (value: string, on: boolean) => setF((cur) => ({ ...cur, priorities: on ? [...cur.priorities, value] : cur.priorities.filter((p) => p !== value) }));
 
   const save = () => {
-    const done = { preserveScroll: true, onFinish: () => setSaving(false) };
-    setSaving(true);
-    const after = () => (rooms !== patientFlow.rooms_enabled ? router.put(links.patient_flow, { rooms_enabled: rooms }, done) : setSaving(false));
-    if (JSON.stringify(f) !== JSON.stringify(c)) {
-      router.put(links.check_in, f as never, { preserveScroll: true, onSuccess: after, onError: () => setSaving(false) });
-    } else {
-      after();
-    }
+    router.put(links.check_in, f as never, { preserveScroll: true, onStart: () => setSaving(true), onFinish: () => setSaving(false) });
   };
 
   return (
-    <Section title="Front desk and check-in" hint="What the desk asks when a patient arrives, and how the fee is collected." onSave={save} saving={saving} dirty={dirty}>
+    <Section title="Front desk and check-in" hint="What the desk asks when a patient arrives, and how the fee is collected. A branch can set its own queue choices under Branches." onSave={save} saving={saving} dirty={dirty}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Reason for the visit" htmlFor="ci-reason">
           <Select id="ci-reason" value={f.visit_reason} onChange={(e) => setF({ ...f, visit_reason: e.target.value as State })} options={STATES} />
         </Field>
         <Field label="Consultation fee is collected" htmlFor="ci-pay">
-          <Select id="ci-pay" value={f.payment} onChange={(e) => setF({ ...f, payment: e.target.value as typeof f.payment })} options={[{ value: 'after_consultation', label: 'After the consultation' }, { value: 'at_check_in', label: 'At check-in' }]} />
+          <Select id="ci-pay" value={f.payment} disabled={!canManageMoney} onChange={(e) => setF({ ...f, payment: e.target.value as typeof f.payment })} options={[{ value: 'after_consultation', label: 'After the consultation' }, { value: 'at_check_in', label: 'At check-in' }]} />
         </Field>
       </div>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <Switch checked={f.show_fee} onCheckedChange={(on) => setF({ ...f, show_fee: on })} label="Show the doctor's fee at the desk" />
+        <Switch checked={f.show_fee} disabled={!canManageMoney} onCheckedChange={(on) => setF({ ...f, show_fee: on })} label="Show the doctor's fee at the desk" />
         <Switch checked={f.queue} disabled={!intake.queue_available} onCheckedChange={(on) => setF({ ...f, queue: on })} label="Show queue positions" description={intake.queue_available ? undefined : 'The queue is not part of your plan.'} />
-        <Switch checked={rooms} onCheckedChange={setRooms} label="Show rooms and chairs" description="When off, rooms are hidden in the queue, check-in and booking." />
         <Switch checked={f.priority} onCheckedChange={(on) => setF({ ...f, priority: on })} label="Let the desk mark a patient's priority" />
       </div>
       {f.priority && (
@@ -204,49 +143,9 @@ function CheckInSection({ intake, patientFlow, links }: Props) {
   );
 }
 
-function QuickCareSection({ intake, links }: Props) {
-  const q = intake.quick_care;
-  const [f, setF] = useState(q);
-  const [saving, setSaving] = useState(false);
-  const dirty = JSON.stringify(f) !== JSON.stringify(q);
-  const limited = f.alert_roles !== null;
-  const flip = (value: string, on: boolean) => setF((cur) => ({ ...cur, alert_roles: on ? [...(cur.alert_roles ?? []), value] : (cur.alert_roles ?? []).filter((r) => r !== value) }));
-
-  return (
-    <Section
-      title="Safety notes at the desk"
-      hint="Allergy status and alerts the front desk can record when a patient comes in."
-      saving={saving}
-      dirty={dirty}
-      onSave={() => router.put(links.quick_care, f as never, { preserveScroll: true, onStart: () => setSaving(true), onFinish: () => setSaving(false) })}
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Allergy status" htmlFor="qc-allergy">
-          <Select id="qc-allergy" value={f.allergy_status} onChange={(e) => setF({ ...f, allergy_status: e.target.value as State })} options={STATES} />
-        </Field>
-        <div className="space-y-4 pt-1 sm:pt-6">
-          <Switch checked={f.alerts} onCheckedChange={(on) => setF({ ...f, alerts: on })} label="Allow alerts on a patient" />
-          <Switch checked={f.conditions_from_catalogue} onCheckedChange={(on) => setF({ ...f, conditions_from_catalogue: on })} label="Medical conditions only from the clinic's own list" />
-        </div>
-      </div>
-      {f.alerts && (
-        <fieldset className="mt-5">
-          <legend className="mb-2 text-[12px] font-semibold text-[#07364F]">Who may set an alert</legend>
-          <Checkbox checked={!limited} onCheckedChange={(any) => setF({ ...f, alert_roles: any ? null : [] })} label="Anyone on the team" />
-          {limited && (
-            <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 pl-8">
-              {intake.roles.map((r) => <Checkbox key={r.value} checked={(f.alert_roles ?? []).includes(r.value)} onCheckedChange={(on) => flip(r.value, on)} label={humanize(r.label)} />)}
-            </div>
-          )}
-        </fieldset>
-      )}
-    </Section>
-  );
-}
-
 const TAX_LABEL: Record<string, string> = { none: 'No tax', exclusive: 'Tax added on top of the price', inclusive: 'Tax already in the price' };
 
-function BillingSection({ billing, links }: Props) {
+function BillingSection({ billing, links, canManageMoney }: Props) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
   const initial = { tax_mode: billing.tax_mode, tax_percent: String(billing.tax_percent), payment_methods: billing.payment_methods, registration_fee: billing.registration_fee != null ? String(billing.registration_fee) : '', receipt_footer: billing.receipt_footer ?? '', upi_id: billing.upi_id ?? '', print_colour: billing.print_colour, prescription_footer: billing.prescription_footer ?? '', discount_limit_percent: billing.discount_limit_percent != null ? String(billing.discount_limit_percent) : '', purchase_approval: billing.purchase_approval };
   const [f, setF] = useState(initial);
@@ -257,6 +156,7 @@ function BillingSection({ billing, links }: Props) {
   return (
     <Section
       title="Billing and tax"
+      locked={!canManageMoney}
       hint="How bills are made at the desk. A change applies to bills made from now on; bills already made keep their tax."
       saving={saving}
       dirty={dirty}
@@ -291,6 +191,7 @@ function BillingSection({ billing, links }: Props) {
       <Field label="Your UPI ID" htmlFor="bl-upi" className="mt-5" error={errors.upi_id} hint="For example clinicname@okaxis. Choosing UPI on a bill then shows a QR code with the amount.">
         <Input id="bl-upi" value={f.upi_id} maxLength={120} autoComplete="off" onChange={(e) => setF({ ...f, upi_id: e.target.value })} placeholder="clinicname@bank" />
       </Field>
+      {/^[\w.\-]{2,}@[a-zA-Z][a-zA-Z0-9]+$/.test(f.upi_id.trim()) && <UpiPreview upiId={f.upi_id.trim()} />}
       <Field label="Line at the bottom of every bill" htmlFor="bl-footer" className="mt-5" error={errors.receipt_footer}>
         <Textarea id="bl-footer" value={f.receipt_footer} maxLength={300} onChange={(e) => setF({ ...f, receipt_footer: e.target.value })} placeholder="e.g. Thank you for visiting. Get well soon." />
       </Field>
@@ -327,6 +228,25 @@ function BillingSection({ billing, links }: Props) {
         </label>
       </div>
     </Section>
+  );
+}
+
+/** What a patient's phone will read, shown as the ID is typed so a wrong one is caught before a bill is printed. */
+function UpiPreview({ upiId }: { upiId: string }) {
+  const clinic = useClinic();
+  const payee = clinic ? clinicDisplayName(clinic) : '';
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-4 rounded-2xl border border-[#D6E7EC] bg-[#F4FBFB] p-3">
+      <div className="rounded-xl bg-white p-2 shadow-sm">
+        <QRCodeSVG value={`upi://pay?pa=${encodeURIComponent(upiId).replace('%40', '@')}&pn=${encodeURIComponent(payee)}&cu=INR`} size={112} title="QR code for your UPI ID" />
+      </div>
+      <div className="min-w-0 flex-1 basis-48 text-[12.5px] text-clinic-secondary">
+        <p className="text-[14px] font-bold text-clinic-ink">Check it once with your phone</p>
+        <p className="break-all">{upiId}</p>
+        <p className="mt-1">Scan it and see that your UPI app shows your own name. After saving, a QR with the amount is on every bill that still has money due.</p>
+      </div>
+    </div>
   );
 }
 

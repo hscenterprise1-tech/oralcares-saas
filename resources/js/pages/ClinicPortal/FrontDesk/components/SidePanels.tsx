@@ -3,23 +3,20 @@ import { Link, router } from '@inertiajs/react';
 import { ArrowRight, CalendarClock, FlaskConical, CalendarHeart, CalendarPlus, ReceiptText, Stethoscope, TriangleAlert } from 'lucide-react';
 import { requestKey } from '@/clinic/billing/BillingFrame';
 import { PaymentForm, paymentFor, paymentPayloadOf, paymentProblem } from '@/clinic/billing/PaymentForm';
-import { Avatar, DsButton, DsDialog, FOCUS_RING, Panel, TONE, dsButtonClasses } from '@/clinic/ds';
+import { Avatar, DsButton, DsDialog } from '@/clinic/ds';
+import { BTN_SM, Chip, ErrorBlock, FOCUS, PButton, SectionCard } from '@/clinic/patients/kit';
 import { floorLabel, formatMoney, formatNumber } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
 import { DayClosingDialog } from './DayClosingDialog';
 import type { DeskMode } from './desk';
-import { clockTime, waitLabel } from './QueueRowItem';
+import { clockTime, waitLabel } from './QueueRow';
 import type { BookingRow, Desk, DeskBilling, DeskFollowUps, DeskLab, DoctorRow, QueueRow } from './types';
 
-/*
- * The desk's secondary panels, each in its category's colour: attention
- * coral, arrivals cyan, doctors violet, follow-ups amber, billing mint.
- * A panel is drawn only when it has something to show.
- */
+/* The desk's secondary cards. A card is drawn only when it has something to show. */
 
 function MoreLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className={cn('inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-[#0B7A75] hover:bg-[#E8F5F4]', FOCUS_RING)}>
+    <Link href={href} className={BTN_SM}>
       {children}
       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
     </Link>
@@ -28,17 +25,17 @@ function MoreLink({ href, children }: { href: string; children: ReactNode }) {
 
 function PersonLine({ name, href, detail, aside }: { name: string; href?: string | null; detail: string; aside?: ReactNode }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 px-4 py-2.5">
+    <div className="flex min-w-0 items-center gap-3 px-4 py-2.5 sm:px-5">
       <Avatar name={name} size="sm" />
       <div className="min-w-0 flex-1">
         {href ? (
-          <Link href={href} className={cn('block rounded text-[14px] font-semibold leading-5 text-[#07364F] hover:text-[#0B7A75] hover:underline', FOCUS_RING)}>
+          <Link href={href} className={cn('block rounded text-[14px] font-bold leading-5 hover:text-[#0F766E] hover:underline [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:py-3', FOCUS)}>
             {name}
           </Link>
         ) : (
-          <p className="text-[14px] font-semibold leading-5 text-[#07364F]">{name}</p>
+          <p className="text-[14px] font-bold leading-5">{name}</p>
         )}
-        <p className="break-words text-[12.5px] leading-5 text-[#64748B]">{detail}</p>
+        <p className="break-words text-[12.5px] leading-5 text-[#6E6E73]">{detail}</p>
       </div>
       {aside && <div className="shrink-0 text-right">{aside}</div>}
     </div>
@@ -74,7 +71,7 @@ export function AttentionPanel({ attention, mode, onShowLane }: { attention: Des
   ];
 
   return (
-    <Panel title="Needs attention" icon={TriangleAlert} tone="coral" count={formatNumber(total)} className="border-[#F6CFC5] bg-gradient-to-b from-[#FFF6F3] to-white" flush>
+    <SectionCard title="Needs attention" icon={TriangleAlert} tone="rose" count={formatNumber(total)} flush>
       <div className="pb-2">
         {groups
           .filter((group) => group.count > 0)
@@ -82,7 +79,7 @@ export function AttentionPanel({ attention, mode, onShowLane }: { attention: Des
             <div key={group.key}>
               <GroupHeading
                 action={
-                  <button type="button" onClick={() => onShowLane(group.lane)} className={cn('rounded px-1.5 text-[12.5px] font-semibold text-[#0B7A75] hover:underline', FOCUS_RING)}>
+                  <button type="button" onClick={() => onShowLane(group.lane)} className={BTN_SM}>
                     Show
                   </button>
                 }
@@ -118,7 +115,7 @@ export function AttentionPanel({ attention, mode, onShowLane }: { attention: Des
           </div>
         )}
       </div>
-    </Panel>
+    </SectionCard>
   );
 }
 
@@ -131,7 +128,7 @@ function BookingLine({ row }: { row: BookingRow }) {
       detail={[row.patient ? null : 'Not registered yet', row.type, row.doctor].filter(Boolean).join(' · ') || (row.patient?.uhid ?? '—')}
       aside={
         <>
-          <span className="block rounded-md bg-[#DFF5F8] px-2 py-0.5 text-[13px] font-bold tabular-nums text-[#0B6F80]">{clockTime(row.scheduled_at) ?? '—'}</span>
+          <Chip tone="blue">{clockTime(row.scheduled_at) ?? '—'}</Chip>
           {row.late_minutes !== null && row.late_minutes > 0 && <span className="mt-0.5 block text-[12px] font-semibold text-[#B42318]">{waitLabel(row.late_minutes)} late</span>}
         </>
       }
@@ -142,12 +139,12 @@ function BookingLine({ row }: { row: BookingRow }) {
 /** Today's bookings not yet checked in (only where the calendar is open to this member); an empty day says so. */
 export function ArrivalsPanel({ upcoming, stillToArrive, calendarHref, bookHref }: { upcoming: BookingRow[]; stillToArrive: number; calendarHref: string | null; bookHref?: string | null }) {
   return (
-    <Panel
+    <SectionCard
       title="Appointments"
       icon={CalendarClock}
-      tone="cyan"
-      count={stillToArrive > 0 ? formatNumber(stillToArrive) : undefined}
-      description={stillToArrive > 0 ? 'Today, still to arrive' : 'Today'}
+      tone="blue"
+      count={stillToArrive > 0 ? formatNumber(stillToArrive) : null}
+      caption={stillToArrive > 0 ? 'Today, still to arrive' : 'Today'}
       actions={calendarHref ? <MoreLink href={calendarHref}>Calendar</MoreLink> : undefined}
       flush
     >
@@ -161,16 +158,16 @@ export function ArrivalsPanel({ upcoming, stillToArrive, calendarHref, bookHref 
         </ul>
       ) : (
         <div className="flex items-center justify-between gap-3 px-5 pb-5">
-          <p className="text-[13px] leading-5 text-[#64748B]">No more bookings today.</p>
+          <p className="text-[13px] leading-5 text-[#6E6E73]">No more bookings today.</p>
           {bookHref && (
-            <Link href={bookHref} className={cn(dsButtonClasses('secondary', 'sm'), 'shrink-0')}>
+            <Link href={bookHref} className={BTN_SM}>
               <CalendarPlus className="h-4 w-4" aria-hidden="true" />
               Book
             </Link>
           )}
         </div>
       )}
-    </Panel>
+    </SectionCard>
   );
 }
 
@@ -182,7 +179,7 @@ export function DoctorsPanel({ doctors, mode }: { doctors: DoctorRow[]; mode: De
   const free = doctors.filter((doctor) => !doctor.with_patient).length;
 
   return (
-    <Panel title={`${mode.doctor}s on duty`} icon={Stethoscope} tone="violet" count={formatNumber(doctors.length)} description={`${formatNumber(free)} free right now`} flush>
+    <SectionCard title={`${mode.doctor}s on duty`} icon={Stethoscope} tone="violet" count={formatNumber(doctors.length)} caption={`${formatNumber(free)} free right now`} flush>
       <ul className="pb-2">
         {doctors.map((doctor) => (
           <li key={doctor.id}>
@@ -191,10 +188,8 @@ export function DoctorsPanel({ doctors, mode }: { doctors: DoctorRow[]; mode: De
               detail={[doctor.practice, doctor.room, floorLabel(doctor.floor)].filter(Boolean).join(' · ') || doctor.shift_label}
               aside={
                 <>
-                  <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold', doctor.with_patient ? cn(TONE.violet.soft, TONE.violet.ink) : cn(TONE.green.soft, TONE.green.ink))}>
-                    {doctor.with_patient ? 'With patient' : 'Free'}
-                  </span>
-                  <span className="mt-0.5 block text-[12px] tabular-nums text-[#64748B]">
+                  <Chip tone={doctor.with_patient ? 'violet' : 'green'}>{doctor.with_patient ? 'With patient' : 'Free'}</Chip>
+                  <span className="mt-0.5 block text-[12px] tabular-nums text-[#6E6E73]">
                     {formatNumber(doctor.waiting)} {mode.physioOnly ? 'to start' : 'waiting'}
                   </span>
                 </>
@@ -203,7 +198,7 @@ export function DoctorsPanel({ doctors, mode }: { doctors: DoctorRow[]; mode: De
           </li>
         ))}
       </ul>
-    </Panel>
+    </SectionCard>
   );
 }
 
@@ -214,7 +209,7 @@ export function FollowUpsPanel({ followUps }: { followUps: DeskFollowUps | null 
   }
 
   return (
-    <Panel title="Follow-ups due" icon={CalendarHeart} tone="amber" count={formatNumber(followUps.count.today + followUps.count.overdue)} description={`${formatNumber(followUps.count.today)} today · ${formatNumber(followUps.count.overdue)} overdue`} flush>
+    <SectionCard title="Follow-ups due" icon={CalendarHeart} tone="amber" count={formatNumber(followUps.count.today + followUps.count.overdue)} caption={`${formatNumber(followUps.count.today)} today · ${formatNumber(followUps.count.overdue)} overdue`} flush>
       <ul className="pb-2">
         {followUps.rows.map((row) => (
           <li key={row.id}>
@@ -222,12 +217,12 @@ export function FollowUpsPanel({ followUps }: { followUps: DeskFollowUps | null 
               name={row.patient?.name ?? 'Unknown patient'}
               href={row.links.patient}
               detail={[row.reason, row.practitioner].filter(Boolean).join(' · ') || (row.patient?.uhid ?? '—')}
-              aside={<span className={cn('rounded-full px-2 py-0.5 text-[12px] font-semibold', row.days_overdue > 0 ? cn(TONE.coral.soft, TONE.coral.ink) : cn(TONE.amber.soft, TONE.amber.ink))}>{row.days_overdue > 0 ? `${row.days_overdue} d overdue` : 'Today'}</span>}
+              aside={<Chip tone={row.days_overdue > 0 ? 'rose' : 'amber'}>{row.days_overdue > 0 ? `${row.days_overdue} d overdue` : 'Today'}</Chip>}
             />
           </li>
         ))}
       </ul>
-    </Panel>
+    </SectionCard>
   );
 }
 
@@ -245,7 +240,7 @@ export function LabCasesPanel({ lab }: { lab: DeskLab | null | undefined }) {
   const waiting = lab.count.arrived + lab.count.late + lab.count.to_send;
 
   return (
-    <Panel id="desk-lab" title="Lab cases" icon={FlaskConical} tone="cyan" count={waiting > 0 ? formatNumber(waiting) : undefined} description={`${formatNumber(lab.count.arrived)} arrived · ${formatNumber(lab.count.with_lab)} with the lab${lab.count.late > 0 ? ` · ${formatNumber(lab.count.late)} late` : ''}`} flush>
+    <SectionCard id="desk-lab" title="Lab cases" icon={FlaskConical} tone="teal" count={waiting > 0 ? formatNumber(waiting) : null} caption={`${formatNumber(lab.count.arrived)} arrived · ${formatNumber(lab.count.with_lab)} with the lab${lab.count.late > 0 ? ` · ${formatNumber(lab.count.late)} late` : ''}`} flush>
       <ul className="pb-2">
         {lab.rows.map((row) => (
           <li key={row.id}>
@@ -255,33 +250,28 @@ export function LabCasesPanel({ lab }: { lab: DeskLab | null | undefined }) {
               detail={[row.what, row.lab, row.state === 'arrived' ? 'Call the patient to be fitted' : row.due_on ? `due ${day(row.due_on)}` : null].filter(Boolean).join(' · ')}
               aside={
                 row.steps.send || row.steps.receive ? (
-                  <DsButton size="sm" variant={row.state === 'arrived' ? 'secondary' : 'primary'} loading={busy === row.id} onClick={() => move(row.id, (row.steps.send ?? row.steps.receive) as string)}>
+                  <PButton variant={row.state === 'arrived' ? 'small' : 'primary'} loading={busy === row.id} onClick={() => move(row.id, (row.steps.send ?? row.steps.receive) as string)}>
                     {row.steps.send ? 'Mark sent' : 'Mark received'}
-                  </DsButton>
+                  </PButton>
                 ) : (
-                  <span className={cn('rounded-full px-2 py-0.5 text-[12px] font-semibold', TONE.cyan.soft, TONE.cyan.ink)}>Arrived</span>
+                  <Chip tone="teal">Arrived</Chip>
                 )
               }
             />
-            {row.late && <p className="-mt-1 px-5 pb-2 text-[12px] font-semibold text-[#B13A22]">Late from the lab</p>}
+            {row.late && <p className="-mt-1 px-5 pb-2 text-[12px] font-bold text-[#BE123C]">Late from the lab</p>}
           </li>
         ))}
       </ul>
-    </Panel>
+    </SectionCard>
   );
 }
 
 /** The follow-ups request ended without them (a network or server failure): say so and offer another try. */
 export function FollowUpsFailed({ onRetry }: { onRetry: () => void }) {
   return (
-    <Panel title="Follow-ups due" icon={CalendarHeart} tone="amber">
-      <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#475569]">
-        <span>Follow-ups could not be loaded.</span>
-        <button type="button" onClick={onRetry} className={cn('rounded-lg px-2 py-1 text-[13px] font-semibold text-[#0B7A75] hover:bg-[#E8F5F4]', FOCUS_RING)}>
-          Try again
-        </button>
-      </div>
-    </Panel>
+    <SectionCard title="Follow-ups due" icon={CalendarHeart} tone="amber">
+      <ErrorBlock onRetry={onRetry}>Follow-ups could not be loaded.</ErrorBlock>
+    </SectionCard>
   );
 }
 
@@ -314,18 +304,18 @@ export function PaymentsPanel({ billing, onRows }: { billing: DeskBilling; onRow
   const waiting = items.length;
 
   return (
-    <Panel
+    <SectionCard
       id="desk-payments"
       title="Payments due"
       icon={ReceiptText}
       tone="green"
-      count={waiting > 0 ? formatNumber(waiting) : undefined}
-      description={billing.collected_today ? `${money(billing.collected_today.total)} collected today` : 'From earlier visits'}
+      count={waiting > 0 ? formatNumber(waiting) : null}
+      caption={billing.collected_today ? `${money(billing.collected_today.total)} collected today` : 'From earlier visits'}
       actions={billing.links.all ? <MoreLink href={billing.links.all}>Billing</MoreLink> : undefined}
       flush
     >
       {items.length === 0 ? (
-        <p className="px-5 pb-5 text-[13px] leading-5 text-[#64748B]">No balances from earlier visits. Today’s are collected from each patient’s row.</p>
+        <p className="px-5 pb-5 text-[13px] leading-5 text-[#6E6E73]">No balances from earlier visits. Today’s are collected from each patient’s row.</p>
       ) : (
         <ul className="pb-2">
           {items.map((item) => (
@@ -334,9 +324,9 @@ export function PaymentsPanel({ billing, onRows }: { billing: DeskBilling; onRow
                 name={item.name}
                 detail={item.detail}
                 aside={
-                  <DsButton size="sm" variant="primary" onClick={() => setPaying(item)}>
+                  <PButton variant="primary" onClick={() => setPaying(item)}>
                     Collect {money(item.amount)}
-                  </DsButton>
+                  </PButton>
                 }
               />
             </li>
@@ -345,14 +335,14 @@ export function PaymentsPanel({ billing, onRows }: { billing: DeskBilling; onRow
       )}
       {billing.links.closing && (
         <div className="border-t border-[#EEF2F7] px-5 py-3">
-          <DsButton size="sm" variant="secondary" className="w-full" onClick={() => setClosing(true)}>
+          <PButton variant="small" className="w-full" onClick={() => setClosing(true)}>
             Close the day
-          </DsButton>
+          </PButton>
         </div>
       )}
       {paying && <CollectDialog item={paying} billing={billing} onClose={() => setPaying(null)} />}
       {closing && billing.links.closing && <DayClosingDialog url={billing.links.closing} currency={billing.currency} onClose={() => setClosing(false)} />}
-    </Panel>
+    </SectionCard>
   );
 }
 

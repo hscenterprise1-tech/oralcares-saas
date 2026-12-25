@@ -2,6 +2,7 @@ import React from 'react';
 import * as LabelPrimitive from '@radix-ui/react-label';
 import * as SwitchPrimitives from '@radix-ui/react-switch';
 import { cn } from '@/lib/utils';
+import { brandHue } from './crmBrandHue';
 
 /**
  * The CRM's fork of the shared button, input, textarea, label, switch and
@@ -214,11 +215,11 @@ export interface IconChipProps extends React.HTMLAttributes<HTMLDivElement> {
 
 /** Tone → the CRM hue it means. Legacy names are kept so callers need no edit. */
 const CHIP_HUE: Record<IconChipTone, string> = {
-  teal: '#3E93A3',
-  indigo: '#7C6FE0',
-  brand: '#7C6FE0',
-  purple: '#7C6FE0',
-  blue: '#2F6BE4',
+  teal: '#0E8793',
+  indigo: '#235496',
+  brand: '#235496',
+  purple: '#235496',
+  blue: '#235496',
   emerald: '#2FA96B',
   amber: '#E0B21E',
   rose: '#EF5B39',
@@ -241,7 +242,7 @@ export const IconChip: React.FC<IconChipProps> = ({
     lg: 'h-11 w-11 text-[13px]',
   };
 
-  const hue = CHIP_HUE[tone];
+  const hue = brandHue(CHIP_HUE[tone]);
 
   return (
     <div

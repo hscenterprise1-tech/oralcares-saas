@@ -20,6 +20,7 @@ use App\Models\PatientVisit;
 use App\Models\Prescription;
 use App\Models\PrescriptionItem;
 use App\Models\User;
+use App\Services\Clinical\ClinicalPrivacy;
 use App\Services\Patient\PatientClinicalEntries;
 use App\Services\Patient\PatientDirectoryAudience;
 use App\Services\Treatment\TreatmentReadModel;
@@ -196,11 +197,14 @@ class Patient360Summary
         $alerts = $this->safetyAlerts($patient);
 
         $clinical = $this->access->canViewClinical($user);
+        // Safety flags go to whoever treats or receives the patient, not to billing or accounts.
+        $safety = app(ClinicalPrivacy::class)->canViewSafety($user);
 
         return [
-            'allergies' => $allergies,
-            'alerts' => $alerts,
-            // Allergies and alerts are safety information every role sees.
+            'allergies' => $safety ? $allergies : [],
+            'alerts' => $safety ? $alerts : [],
+            // Sent so a screen can leave the block out rather than say nothing is recorded.
+            'safety' => $safety,
             // Conditions and medicines — diagnosed or self-reported — are
             // clinical history and are sent to clinical roles only.
             'conditions' => [
@@ -220,7 +224,7 @@ class Patient360Summary
             'medical_notes_updated_on' => $clinical && filled($patient->medicalHistory?->notes) ? ($patient->medicalHistory->notes_updated_at ?? $patient->medicalHistory->updated_at)?->toDateString() : null,
             'medical_notes_updated_by' => $clinical && $patient->medicalHistory?->notes_updated_by ? User::query()->whereKey($patient->medicalHistory->notes_updated_by)->value('name') : null,
             // "No known allergy", confirmed by someone: not the same as nothing recorded.
-            'no_known_allergy' => $allergies->isEmpty() && $patient->profile()->value('allergy_status') === 'none_known',
+            'no_known_allergy' => $safety && $allergies->isEmpty() && $patient->profile()->value('allergy_status') === 'none_known',
             'clinical' => $clinical,
         ];
     }
@@ -297,7 +301,8 @@ class Patient360Summary
                 'care_streams' => $clinical ? $this->treatments->careStreams($patient->clinic_id, $patient->id, $this->access->branchIds()) : [],
                 // Active Care: every open treatment, from the treatment engine. Summary-level
                 // for every role that can open the patient; amounts only for billing roles.
-                'active_care' => $this->treatments->forPatient($patient->clinic_id, $patient->id, $this->access->branchIds(), true, $this->access->canViewBilling($user), 10),
+                'active_care' => app(ClinicalPrivacy::class)->canViewTreatments($user)
+                    ? $this->treatments->forPatient($patient->clinic_id, $patient->id, $this->access->branchIds(), true, $this->access->canViewBilling($user), 10) : [],
                 'open_consultation' => $clinical ? $this->encounters($patient)->whereNull('finalized_at')->where('status', 'in_progress')->with('doctor:id,name')->latest('started_at')->first()?->only(['id', 'encounter_number']) : null,
             ],
             'next' => [

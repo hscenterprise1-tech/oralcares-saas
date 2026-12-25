@@ -68,6 +68,8 @@ class StaffProfileView
         return [
             'id' => $employee->id,
             'name' => $employee->name,
+            'employee_code' => $employee->employee_code,
+            'designation' => $employee->designation,
             'photo_url' => $employee->photo_path ? route('admin.employees.photo', $employee) : null,
             'roles' => $employee->relationLoaded('roles') ? $employee->roles->pluck('name')->values() : [],
             'staff_type' => $employee->staff_type,
@@ -126,6 +128,7 @@ class StaffProfileView
         $can = [
             'edit' => $viewer->hasClinicPermission(ClinicPermission::StaffManage),
             'practitioner' => $viewer->hasClinicPermission(ClinicPermission::PractitionerManage),
+            'consultationFee' => $this->directory->clinicWide($context->membership()),
             'verify' => $viewer->hasClinicPermission(ClinicPermission::StaffDocumentsVerify),
             'roles' => $viewer->hasClinicPermission(ClinicPermission::RolesManage),
             'approveLeave' => $viewer->hasClinicPermission(ClinicPermission::LeaveApprove),
@@ -164,6 +167,12 @@ class StaffProfileView
                 'status_changed_at' => $employee->status_changed_at?->toIso8601String(),
                 'staff_type' => $employee->staff_type,
                 'staff_type_label' => StaffDirectory::typeLabel($employee->staff_type) ?? ($profile ? ($profile->profession ?: 'Practitioner') : null),
+                'employee_code' => $employee->employee_code,
+                'designation' => $employee->designation,
+                'employment_type' => $employee->employment_type,
+                'employment_type_label' => $employee->employment_type ? config("clinic_staff.employment_types.{$employee->employment_type}") : null,
+                'emergency_contact_name' => $employee->emergency_contact_name,
+                'emergency_contact_phone' => $employee->emergency_contact_phone,
                 'photo_url' => $employee->photo_path ? route('admin.employees.photo', $employee) : null,
                 'date_of_birth' => $employee->date_of_birth?->toDateString(),
                 'gender' => $employee->gender,
@@ -231,11 +240,14 @@ class StaffProfileView
                 'upload' => ['mimes' => StaffDocumentService::MIMES, 'max_kb' => StaffDocumentService::MAX_KB],
             ],
             'can' => $can,
+            'branchRoles' => app(BranchRoles::class)->forEmployee($employee, $clinic, $context->membership()),
             'links' => [
+                'branchRoles' => route('admin.branch-access.update', $employee),
                 'index' => route('admin.employees.index'),
                 'edit' => route('admin.employees.edit', $employee),
                 'self' => route('admin.employees.show', $employee),
                 'invite' => route('admin.invitations.store'),
+                'logins' => route('admin.logins.index'),
                 'leave' => route('clinic.leave.index'),
                 'appointments' => route('clinic.appointments.index'),
                 'documentSettings' => route('admin.staff-documents.settings'),
@@ -390,18 +402,21 @@ class StaffProfileView
      */
     private function activity(int $clinicId, ClinicEmployee $employee): array
     {
-        return SecurityAuditLog::query()
+        $logs = SecurityAuditLog::query()
             ->where('clinic_id', $clinicId)
             ->where(fn ($q) => $q
                 ->where(fn ($subject) => $subject->where('subject_type', 'ClinicEmployee')->where('subject_id', $employee->id))
                 ->when($employee->user_id, fn ($actor) => $actor->orWhere('actor_user_id', $employee->user_id)))
             ->orderByDesc('id')
             ->limit(20)
-            ->get(['event', 'occurred_at', 'actor_user_id'])
-            ->map(fn (SecurityAuditLog $log) => [
-                'event' => $log->event,
-                'at' => $log->occurred_at?->toIso8601String(),
-                'actor' => null,
-            ])->values()->all();
+            ->get(['event', 'occurred_at', 'actor_user_id']);
+
+        $names = User::query()->whereIn('id', $logs->pluck('actor_user_id')->filter())->pluck('name', 'id');
+
+        return $logs->map(fn (SecurityAuditLog $log) => [
+            'event' => $log->event,
+            'at' => $log->occurred_at?->toIso8601String(),
+            'actor' => $log->actor_user_id ? ($names[$log->actor_user_id] ?? null) : null,
+        ])->values()->all();
     }
 }

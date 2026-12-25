@@ -129,7 +129,7 @@ class CustomAccessController extends Controller
     private function owned(): Clinic
     {
         $clinic = $this->clinicContext->clinic() ?? abort(403);
-        abort_unless($this->clinicContext->membership()?->is_primary_owner, 403, 'Only the owner decides what each role may do.');
+        app(OwnerMode::class)->assertOwnerPrivileges('Only the owner decides what each role may do.');
 
         return $clinic;
     }

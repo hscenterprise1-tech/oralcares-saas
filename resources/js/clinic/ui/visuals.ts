@@ -271,6 +271,8 @@ export function statusTone(status: string | null | undefined): Tone {
     case 'scheduled':
     case 'requested':
     case 'accepted':
+    case 'design':
+    case 'dispatched':
     case 'info':
       return 'blue';
     case 'archived':

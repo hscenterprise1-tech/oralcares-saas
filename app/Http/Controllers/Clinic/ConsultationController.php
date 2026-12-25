@@ -26,6 +26,7 @@ use App\Models\ClinicQueueItem;
 use App\Models\ClinicRoom;
 use App\Models\ClinicSpecialty;
 use App\Models\Patient;
+use App\Models\PatientCoverage;
 use App\Models\PatientDentalChart;
 use App\Models\PatientFollowUp;
 use App\Models\PatientProcedure;
@@ -55,11 +56,13 @@ use App\Services\DoctorOwnFees;
 use App\Services\Patient\CrossBranchClinicalAccess;
 use App\Services\Patient\Patient360\Patient360Access;
 use App\Services\Patient\PatientClinicalEntries;
+use App\Services\Patient\PatientReach;
 use App\Services\Physio\DeskPhysio;
 use App\Services\Physio\PhysioCareSummary;
 use App\Services\Physio\PhysioConsultation;
 use App\Services\Physio\PhysioRecord;
 use App\Services\Physio\SessionPackages;
+use App\Services\Provisioning\EntitlementResolver;
 use App\Services\Reception\FrontDesk;
 use App\Services\Security\SecurityAudit;
 use App\Services\Treatment\ConsultationCare;
@@ -121,12 +124,37 @@ class ConsultationController extends Controller
         // What only a dentist's dashboard shows: My Queue, the open lab cases and the recent patients.
         $dentist = $isDoctor && ClinicNavigation::dentalPractitioner(app(ClinicAccess::class));
 
+        // The day's queue is read once, for the list and for what is shown beside it.
+        $queue = null;
+        $dayQueue = function () use (&$queue, $today, $clinic, $branch, $isDoctor, $me): array {
+            return $queue ??= $today->build($clinic, $branch, $isDoctor ? $me : null);
+        };
+
+        // A dentist who also takes money (a one-person clinic) collects from the same screen; the routes check again.
+        $access = app(ClinicAccess::class);
+        $user = $request->user();
+        // The plan must include billing, as `clinic_entitled:billing` requires on the payment routes.
+        $plan = app(EntitlementResolver::class)->forClinic($clinic);
+        $takesMoney = $dentist && (! $plan['has_subscription'] || in_array('billing', $plan['modules'], true)) && $user->hasClinicPermission(ClinicPermission::PaymentCollect);
+        // Raising the bill goes through the front desk, so it needs that workspace and a staff record too.
+        $mayBill = $takesMoney && $user->hasClinicPermission(ClinicPermission::BillingCreate);
+        $raisesBills = $mayBill && in_array('front_desk', $access->workspaces(), true);
+
+        // Marking a booked patient as arrived is the front desk's check-in, offered only to whoever may do it there.
+        $checksIn = $dentist && $user->hasClinicPermission(ClinicPermission::QueueManage) && in_array('front_desk', $access->workspaces(), true);
+
         return Inertia::render('ClinicPortal/Today/Index', [
             'branch' => ['id' => $branch->id, 'name' => $branch->name],
             'is_doctor' => $isDoctor,
             'doctor' => $isDoctor ? ['name' => $me->name, 'practice' => $me->practitionerProfile?->specialty] : null,
             'me' => ['name' => $me?->name ?? $request->user()->name],
-            'today' => fn () => $today->build($clinic, $branch, $isDoctor ? $me : null),
+            // A dental team member who is not a practitioner reads the day on the same cards as the other dashboards.
+            'dental_support' => ! $isDoctor && app(ClinicAccess::class)->hasExtension('odontogram') && ! app(ClinicAccess::class)->hasExtension('session_packages'),
+            'today' => fn () => $dayQueue(),
+            // A dentist's preview of each patient on the day; its presence is what gives them the compact screen.
+            'briefs' => $dentist ? fn () => (object) $today->briefs($clinic, collect($dayQueue())->flatten(1)->pluck('patient.id')
+                ->merge($calendar ? collect($today->appointments($clinic, $branch, $me, $clinicToday))->pluck('patient.id') : [])
+                ->filter()->unique()->values()->all()) : null,
             // The doctor's booked day for the panel beside the queue; the day changes without reloading the queue.
             'schedule' => $calendar ? [
                 'date' => $day->toDateString(),
@@ -155,6 +183,18 @@ class ConsultationController extends Controller
             'active_treatments' => $isDoctor ? fn () => $today->activeTreatments($clinic, $me) : null,
             'follow_ups' => $isDoctor ? fn () => $today->followUps($clinic, $me) : null,
             'lab_cases' => $isDoctor ? fn () => $today->labCases($clinic, $me) : null,
+            // Another doctor's patients this doctor covers while the cover runs (`PatientReach`); nothing without a cover.
+            'covering' => $isDoctor && PatientReach::coverageReady() ? fn () => PatientCoverage::query()->withoutGlobalScopes()->running()->where('clinic_id', $clinic->id)->where('covering_doctor_id', $me->id)
+                ->with(['patient' => fn ($patient) => $patient->withoutGlobalScopes(), 'originalDoctor' => fn ($doctor) => $doctor->withoutGlobalScopes()])->orderBy('expires_at')->limit(20)->get()
+                ->map(fn (PatientCoverage $cover) => ['id' => $cover->id, 'patient' => $cover->patient ? ['name' => $cover->patient->full_name, 'uhid' => $cover->patient->uhid, 'url' => route('clinic.patients.show', $cover->patient_id)] : null, 'for' => $cover->originalDoctor?->name, 'until' => $cover->expires_at?->toDateString()])->values()->all() : null,
+            'availability' => $dentist ? fn () => $today->availability($clinic, $branch, $me) : null,
+            // A dentist's next day, for the appointment card's "Tomorrow".
+            'tomorrow' => $dentist && $calendar ? fn () => $today->appointments($clinic, $branch, $me, $clinicToday->addDay()) : null,
+            'money' => $takesMoney ? function () use ($dayQueue, $clinic, $branch, $raisesBills, $mayBill) {
+                $rows = collect($dayQueue())->flatten(1);
+
+                return app(FrontDesk::class)->dayPayments($clinic, $branch, $rows->pluck('encounter.id')->filter()->unique()->values()->all(), $rows->pluck('patient.id')->filter()->unique()->values()->all(), $raisesBills, $mayBill);
+            } : null,
             'lab_pending' => $dentist ? fn () => $today->pendingLabCases($clinic, $me) : null,
             'recent_patients' => $dentist ? fn () => $today->recentPatients($clinic, $branch, $me) : null,
             'performance' => $isDoctor ? fn () => $today->performance($clinic, $me) : null,
@@ -169,6 +209,7 @@ class ConsultationController extends Controller
                 'treatment_plans' => ClinicFrontend::available('clinic.treatment-plans.index') ? route('clinic.treatment-plans.index') : null,
                 'lab' => ! $dentist && ClinicFrontend::available('clinic.lab.index') ? route('clinic.lab.index') : null,
                 'queue' => $dentist ? route('clinic.consultations.queue') : null,
+                'check_in' => $checksIn ? route('clinic.reception.check-in') : null,
             ],
         ]);
     }
@@ -291,6 +332,9 @@ class ConsultationController extends Controller
             ? PatientVisit::query()->withoutGlobalScopes()->where('clinic_id', $encounter->clinic_id)->with('caseNumber')->find($encounter->patient_visit_id)?->caseNumber?->case_number
             : null;
 
+        // The page carries the unsigned draft: keep the browser's history copy unreadable after sign-out.
+        Inertia::encryptHistory();
+
         return Inertia::render('ClinicPortal/Consultations/Dental', [
             'encounter' => [
                 'id' => $encounter->id, 'number' => $encounter->encounter_number, 'started_at' => $encounter->started_at?->toIso8601String(),
@@ -307,6 +351,8 @@ class ConsultationController extends Controller
             'can_edit' => $canEdit,
             // What was typed here and not yet signed, kept on the server; only for someone who can still work the visit.
             'draft' => $canEdit && ! $encounter->isFinalized() ? $encounter->workspace_draft : null,
+            // What the browser needs to keep its own copy of the draft readable by this member of this clinic alone.
+            'draft_vault' => $this->draftVault($encounter, $canEdit && ! $encounter->isFinalized()),
             // The desk working for a dentist without a login: shown so, and the work is in the dentist's name.
             'desk' => $desk ? ['dentist' => $me->name] : null,
             'links' => [
@@ -895,6 +941,19 @@ class ConsultationController extends Controller
                 'checkout' => $user->hasClinicPermission(ClinicPermission::BillingCreate) ? route('clinic.billing.checkout', $encounter) : null,
             ],
         ]);
+    }
+
+    /**
+     * Whose browser copy of a visit draft this is, and, while the visit can still be worked, the key that seals it. The key is
+     * derived per clinic and user, so it survives a new session (the draft is recovered) and opens nobody else's.
+     *
+     * @return array{owner: string, key: ?string}
+     */
+    private function draftVault(ClinicalEncounter $encounter, bool $editable): array
+    {
+        $owner = $encounter->clinic_id.'.'.request()->user()->id;
+
+        return ['owner' => $owner, 'key' => $editable ? base64_encode(hash_hmac('sha256', "visit-draft|{$owner}", (string) config('app.key'), true)) : null];
     }
 
     public function show(ClinicalEncounter $encounter, ConsultationCare $care): Response

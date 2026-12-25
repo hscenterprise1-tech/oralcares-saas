@@ -53,7 +53,7 @@ const DESTINATIONS: Destination[] = [
   ...COMPANY_MODULES.flatMap((pillar) =>
     pillar.items.map((item) => ({
       id: item.id,
-      label: item.label,
+      label: item.paletteLabel ?? item.label,
       hint: item.hint ?? '',
       href: item.href,
       icon: item.icon as LucideIcon,

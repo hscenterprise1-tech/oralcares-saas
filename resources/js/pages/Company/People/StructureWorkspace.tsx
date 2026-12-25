@@ -180,7 +180,7 @@ export default function StructureWorkspace({ departments, unplaced, can }: Props
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-[14px] font-semibold text-ovs-crm-text-primary">{department.name}</h3>
+                    <h2 className="text-[14px] font-semibold text-ovs-crm-text-primary">{department.name}</h2>
                     <CrmStatusPill tone={STATUS_TONE[department.status] ?? 'neutral'}>
                       {label(department.status)}
                     </CrmStatusPill>

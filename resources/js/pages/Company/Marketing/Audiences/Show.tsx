@@ -117,7 +117,7 @@ export default function AudienceShow({ audience, campaigns, preview }: ShowProps
           step={0}
           className="lg:col-span-5"
           icon={Target}
-          hue="#2F6BE4"
+          hue="#235496"
           title="Who this includes"
           description={audience.description || 'Every rule has to be true'}
         >
@@ -136,8 +136,8 @@ export default function AudienceShow({ audience, campaigns, preview }: ShowProps
                   key={chip.key}
                   as="li"
                   compact
-                  hue="#2F6BE4"
-                  leading={<CrmTile hue="#2F6BE4" size="sm"><span className="text-[13px] font-semibold">{index + 1}</span></CrmTile>}
+                  hue="#235496"
+                  leading={<CrmTile hue="#235496" size="sm"><span className="text-[13px] font-semibold">{index + 1}</span></CrmTile>}
                   kicker={index > 0 ? 'and' : 'where'}
                   title={chip.label}
                 />
@@ -151,7 +151,7 @@ export default function AudienceShow({ audience, campaigns, preview }: ShowProps
           step={1}
           className="lg:col-span-7"
           icon={Users}
-          hue="#7C6FE0"
+          hue="#235496"
           title="Matching contacts"
           description="Updated based on current contact data — this is never a saved copy."
         >

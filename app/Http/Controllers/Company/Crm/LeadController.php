@@ -670,6 +670,10 @@ class LeadController extends Controller
             return back()->with('error', 'Lead cannot be converted without an approved quotation settled in full.');
         }
 
+        if (DealStageService::lacksOwnerEmail($lead)) {
+            return back()->with('error', "Add the doctor's email on the deal first. The setup link is sent there.");
+        }
+
         try {
             $this->workspaceService->transitionStage(
                 $lead,

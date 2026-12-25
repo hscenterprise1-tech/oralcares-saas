@@ -8,6 +8,7 @@ import { ERROR_COPY, errorKind, requestJson } from '../http';
 import { Spinner } from '../ui/Spinner';
 import { iconFor } from '../ui/visuals';
 import { useIntake } from './IntakeContext';
+import { useDentalGreeting } from '../ui/RoleGreeting';
 
 const SEARCH_DELAY_MS = 220;
 
@@ -47,9 +48,10 @@ const TARGET_WORDS: Record<string, string> = {
  *
  * Arrow keys move, Enter opens, Escape clears then closes.
  */
-export function GlobalSearch({ className, compact = false }: { className?: string; compact?: boolean }) {
+export function GlobalSearch({ className, compact = false, onChosen }: { className?: string; compact?: boolean; onChosen?: () => void }) {
   const { clinic, portalLinks } = useClinicShared();
   const intake = useIntake();
+  const dental = useDentalGreeting();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -131,6 +133,7 @@ export function GlobalSearch({ className, compact = false }: { className?: strin
     setOpen(false);
     setQuery('');
     inputRef.current?.blur();
+    onChosen?.();
     if (item.href) {
       router.visit(item.href);
     } else if (item.action?.type === 'repeat_case') {
@@ -216,7 +219,7 @@ export function GlobalSearch({ className, compact = false }: { className?: strin
               event.preventDefault();
             }
           }}
-          className="z-50 w-[var(--radix-popover-trigger-width)] min-w-[300px] max-w-[calc(100vw-32px)] rounded-2xl border border-cx-nav-line bg-white p-1.5 shadow-cx-raised"
+          className={cn('z-50 w-[var(--radix-popover-trigger-width)] min-w-[300px] max-w-[calc(100vw-32px)] rounded-2xl border border-cx-nav-line bg-white p-1.5 shadow-cx-raised', dental && 'apple-sheet')}
         >
           <div id={listId} role="listbox" aria-label="Search results" aria-busy={loading || undefined} className="max-h-[min(440px,60vh)] overflow-y-auto overscroll-contain">
             {shown.map((group) => (

@@ -1,3 +1,5 @@
+import { AppleStat, type AppleTone } from '@/clinic/ui/AppleStat';
+import { useDentalLook } from '@/clinic/ui/dental';
 import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
 import {
@@ -294,6 +296,7 @@ export function KpiCard({
   style?: CSSProperties;
   className?: string;
 }) {
+  const dental = useDentalLook();
   const long = value.length > 8;
   const Glyph = icon;
   const body = (
@@ -322,6 +325,25 @@ export function KpiCard({
       {note ? <span className="mt-1 block text-[12px] leading-4 text-white/90">{note}</span> : null}
     </>
   );
+  if (dental) {
+    return (
+      <AppleStat
+        tone={({ mint: 'green', blue: 'blue', amber: 'amber', rose: 'rose', violet: 'violet', slate: 'slate' } as Record<string, AppleTone>)[tone] ?? 'teal'}
+        icon={icon}
+        label={label}
+        sub={period}
+        value={value}
+        note={note}
+        href={onSelect ? null : href}
+        onClick={onSelect}
+        active={active}
+        description={description}
+        className={className}
+        style={style}
+      />
+    );
+  }
+
   const classes = cn('group relative flex min-w-0 flex-col overflow-hidden rounded-[22px] bg-gradient-to-br p-4 text-white shadow-[0_18px_28px_-22px_rgba(15,40,70,0.8)]', SOLID[tone], className);
   const lift = 'transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0';
 

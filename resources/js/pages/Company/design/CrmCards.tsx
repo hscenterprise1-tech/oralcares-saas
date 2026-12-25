@@ -4,6 +4,8 @@ import { ArrowUpRight, TrendingDown, TrendingUp } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { CrmCard } from "./CrmSurface";
 import { CRM_ACCENT, inkOf, washStyle } from "./CrmInner";
+import { brandHue } from "./crmBrandHue";
+import { cn } from "@/lib/utils";
 
 /**
  * The figure cards every Company overview is made of.
@@ -53,8 +55,9 @@ export function CrmStatCard({
     href?: string;
     onClick?: () => void;
 }) {
-    const Wrapper = (href ? Link : "button") as React.ElementType;
-    const target = href ? { href } : { type: "button", onClick };
+    /* A figure that goes nowhere is a figure, not a button: it must not be offered to a keyboard or a screen reader as one. */
+    const Wrapper = (href ? Link : onClick ? "button" : "div") as React.ElementType;
+    const target = href ? { href } : onClick ? { type: "button", onClick } : { role: "group" };
 
     return (
         <Wrapper
@@ -65,14 +68,14 @@ export function CrmStatCard({
         >
             <Icon
                 className="pointer-events-none absolute -bottom-3 -right-2 -z-10 h-16 w-16 opacity-[0.1] sm:-bottom-4 sm:-right-3 sm:h-28 sm:w-28"
-                style={{ color: hue }}
+                style={{ color: brandHue(hue) }}
                 aria-hidden="true"
             />
             <span className="flex items-center justify-between gap-2">
                 <span
                     className="grid h-10 w-10 place-items-center rounded-[13px] text-white"
                     style={{
-                        background: `linear-gradient(145deg, ${hue}, color-mix(in srgb, ${hue} 65%, #1B1559))`,
+                        background: `linear-gradient(145deg, ${brandHue(hue)}, color-mix(in srgb, ${brandHue(hue)} 65%, #0B2545))`,
                     }}
                 >
                     <Icon className="h-5 w-5" aria-hidden="true" />
@@ -130,21 +133,24 @@ export function CrmFactTile({
     label: string;
     value: string;
     hint: string;
-    href: string;
+    /** Left out when the reader cannot open the destination: the tile is then drawn without a link. */
+    href?: string;
     hue?: string;
     delta?: number | null;
 }) {
+    const Wrapper = (href ? Link : "div") as React.ElementType;
+
     return (
-        <Link
-            href={href}
+        <Wrapper
+            {...(href ? { href } : { role: "group" })}
             aria-label={`${label}: ${value}. ${hint}`}
-            className="crm-lift flex min-w-0 flex-col gap-2 rounded-[18px] p-3.5"
+            className={cn("flex min-w-0 flex-col gap-2 rounded-[18px] p-3.5", href && "crm-lift")}
             style={washStyle(hue, 13)}
         >
             <span className="flex items-center gap-2">
                 <span
                     className="grid h-7 w-7 shrink-0 place-items-center rounded-[10px] text-white"
-                    style={{ background: hue }}
+                    style={{ background: brandHue(hue) }}
                 >
                     <Icon className="h-[15px] w-[15px]" aria-hidden="true" />
                 </span>
@@ -161,7 +167,7 @@ export function CrmFactTile({
             <span className="block min-h-[16px] truncate text-[12px] text-ovs-crm-text-secondary">
                 {hint}
             </span>
-        </Link>
+        </Wrapper>
     );
 }
 
@@ -176,15 +182,18 @@ export function CrmMiniTile({
     label: string;
     value: string;
     hint: string;
-    href: string;
+    /** Left out when the reader cannot open the destination: the tile is then drawn without a link. */
+    href?: string;
     hue?: string;
 }) {
+    const Wrapper = (href ? Link : "div") as React.ElementType;
+
     return (
         <li className="flex min-w-0">
-            <Link
-                href={href}
+            <Wrapper
+                {...(href ? { href } : { role: "group" })}
                 aria-label={`${label}: ${value}. ${hint}`}
-                className="crm-lift flex w-full min-w-0 flex-col rounded-[16px] p-2.5"
+                className={cn("flex w-full min-w-0 flex-col rounded-[16px] p-2.5", href && "crm-lift")}
                 style={washStyle(hue, 13)}
             >
                 <span className="line-clamp-2 text-[11.5px] font-semibold leading-[14px] text-ovs-crm-text-secondary">
@@ -196,7 +205,7 @@ export function CrmMiniTile({
                 <span className="mt-0.5 block truncate text-[11px] leading-[14px] text-ovs-crm-text-secondary">
                     {hint}
                 </span>
-            </Link>
+            </Wrapper>
         </li>
     );
 }
@@ -226,7 +235,7 @@ export function CrmTitledCard({
                         <span
                             className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-white"
                             style={{
-                                background: `linear-gradient(145deg, ${hue}, color-mix(in srgb, ${hue} 65%, #1B1559))`,
+                                background: `linear-gradient(145deg, ${brandHue(hue)}, color-mix(in srgb, ${brandHue(hue)} 65%, #0B2545))`,
                             }}
                         >
                             <Icon
@@ -245,7 +254,7 @@ export function CrmTitledCard({
                         href={href}
                         aria-label={`Open ${title.toLowerCase()}`}
                         className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white"
-                        style={{ background: hue }}
+                        style={{ background: brandHue(hue) }}
                     >
                         <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                     </Link>

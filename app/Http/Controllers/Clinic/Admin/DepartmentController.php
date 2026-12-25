@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Clinic\Admin;
 use App\Http\Controllers\Concerns\LinksInfrastructurePages;
 use App\Http\Controllers\Controller;
 use App\Models\ClinicDepartment;
+use App\Services\Clinic\BranchAccess;
 use App\Services\ClinicContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,8 @@ class DepartmentController extends Controller
      */
     public function store(Request $request, ClinicContext $context): RedirectResponse
     {
+        app(BranchAccess::class)->authorizeClinicWide();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'key' => [
@@ -62,6 +65,7 @@ class DepartmentController extends Controller
     public function update(Request $request, ClinicDepartment $department, ClinicContext $context): RedirectResponse
     {
         abort_unless($department->clinic_id === $context->clinic()->id, 404);
+        app(BranchAccess::class)->authorizeClinicWide();
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -87,6 +91,7 @@ class DepartmentController extends Controller
     public function destroy(ClinicDepartment $department, ClinicContext $context): RedirectResponse
     {
         abort_unless($department->clinic_id === $context->clinic()->id, 404);
+        app(BranchAccess::class)->authorizeClinicWide();
 
         $department->delete();
 

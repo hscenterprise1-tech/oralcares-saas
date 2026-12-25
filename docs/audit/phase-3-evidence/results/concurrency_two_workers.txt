@@ -1,0 +1,8 @@
+Two queue workers, three sets queued at once (month, quarter, year), 100,000-customer QA database, same laptop.
+Worker A started 23:14:27: counted one set, finished 23:15:05 (38 s).
+Worker B started 23:14:26: counted one set, finished 23:15:04 (38 s), then took the third set and finished 23:15:38 (33 s).
+Total 3 jobs for 3 sets (nobody counted a set twice, no job found the set lock held), all three sets ready 71 s after queueing,
+against about 105 s for the same three sets on one worker.
+Refresh storm: 10 simultaneous presses -> 10 answered (302) and exactly 1 job in the queue; a second storm of 10 while that job still
+waited -> 4 answered, 6 refused by the 12-a-minute limit, and still exactly 1 job.
+(worker B's own log has a stray blank line where its first RUNNING line was: its log file was truncated by the harness while it was open.)

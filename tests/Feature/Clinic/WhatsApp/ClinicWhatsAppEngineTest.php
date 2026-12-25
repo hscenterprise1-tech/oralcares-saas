@@ -17,6 +17,7 @@ use App\Services\PaymentService;
 use App\Services\WhatsApp\ClinicWhatsApp;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\ReceptionFixture;
 
 /**
@@ -29,7 +30,8 @@ beforeEach(function () {
     // What Meta answers; a test may change it.
     $this->meta = ['messages' => [['id' => 'wamid.REAL1']]];
     $this->metaStatus = 200;
-    Http::fake(['graph.facebook.com/*' => fn () => Http::response($this->meta, $this->metaStatus)]);
+    $this->metaHeaders = [];
+    Http::fake(['graph.facebook.com/*' => fn () => Http::response($this->meta, $this->metaStatus, $this->metaHeaders)]);
     $this->f = ReceptionFixture::make('wa-clinic');
     $this->shared = WhatsAppConnection::create(['mode' => WhatsAppConnection::SHARED, 'label' => 'OralCares common', 'display_phone_number' => '919000000001',
         'phone_number_id' => 'PN-SHARED', 'business_account_id' => 'WABA-1', 'access_token' => 'EAA-shared', 'status' => 'active']);
@@ -105,8 +107,12 @@ test('an automation the owner left off does not use WhatsApp at all', function (
     ($this->book)($patient);
     ($this->dispatch)();
 
+    // Nothing is handed to WhatsApp, and nothing goes another way: the message says why it was not sent.
+    $message = Notification::query()->where('clinic_id', $this->f->clinic->id)->first();
     expect(ClinicWhatsAppMessage::query()->withoutGlobalScopes()->count())->toBe(0)
-        ->and(Notification::query()->where('clinic_id', $this->f->clinic->id)->first()->channel)->not->toBe('whatsapp');
+        ->and($message->channel)->toBe('whatsapp')
+        ->and($message->status)->toBe(NotificationService::SKIPPED)
+        ->and($message->failed_reason)->toBe(NotificationService::WHATSAPP_OFF_REASON);
 });
 
 test('own mode uses only the clinic\'s own number once OralCares activates it, never another clinic\'s', function () {
@@ -122,7 +128,10 @@ test('own mode uses only the clinic\'s own number once OralCares activates it, n
     expect(app(ClinicWhatsApp::class)->connectionFor($this->f->clinic))->toBeNull();
     ($this->book)($patient);
     ($this->dispatch)();
-    expect(ClinicWhatsAppMessage::query()->withoutGlobalScopes()->count())->toBe(0);
+    // Nothing leaves; the log says why, and no other number stood in.
+    expect(ClinicWhatsAppMessage::query()->withoutGlobalScopes()->sole())
+        ->status->toBe('skipped')->whatsapp_connection_id->toBeNull()->failure_reason->toContain('not connected');
+    Http::assertNothingSent();
 
     $own = WhatsAppConnection::create(['mode' => WhatsAppConnection::OWNED, 'clinic_id' => $this->f->clinic->id, 'label' => 'Clinic own',
         'phone_number_id' => 'PN-OWN', 'access_token' => 'EAA-own', 'status' => 'active']);
@@ -156,6 +165,61 @@ test('a provider error retries, then fails with its reason after the last attemp
 
     expect($message->fresh())->status->toBe('failed')->attempts->toBe(3)->failure_reason->toBe('Template paused')
         ->and(Notification::query()->find($message->notification_id)->status)->toBe('failed');
+});
+
+test('a send Meta rejects waits 60 then 300 seconds, and is not released after the third attempt', function () {
+    $this->meta = ['error' => ['message' => 'Template paused']];
+    $this->metaStatus = 400;
+    ($this->enable)(['appointment_confirmed']);
+    $patient = $this->f->patient('Asha', 'Rao');
+    ($this->agree)($patient);
+    Queue::fake([SendClinicWhatsAppMessage::class]);
+    ($this->book)($patient);
+    ($this->dispatch)();
+    $id = ClinicWhatsAppMessage::query()->withoutGlobalScopes()->sole()->id;
+
+    $attempts = collect(range(1, 3))->map(function () use ($id) {
+        $job = (new SendClinicWhatsAppMessage($id))->withFakeQueueInteractions();
+        $job->handle(app(WhatsAppManager::class));
+
+        return $job;
+    });
+
+    $attempts[0]->assertReleased(60);
+    $attempts[1]->assertReleased(300);
+    $attempts[2]->assertNotReleased();
+});
+
+test('a Meta rate limit waits as long as Meta asks and does not use up an attempt', function () {
+    $this->meta = ['error' => ['message' => 'Too many requests', 'code' => 130429]];
+    $this->metaStatus = 429;
+    $this->metaHeaders = ['Retry-After' => '120'];
+    ($this->enable)(['appointment_confirmed']);
+    $patient = $this->f->patient('Asha', 'Rao');
+    ($this->agree)($patient);
+    Queue::fake([SendClinicWhatsAppMessage::class]);
+    ($this->book)($patient);
+    ($this->dispatch)();
+    $message = ClinicWhatsAppMessage::query()->withoutGlobalScopes()->sole();
+
+    $job = (new SendClinicWhatsAppMessage($message->id))->withFakeQueueInteractions();
+    $job->handle(app(WhatsAppManager::class));
+
+    $job->assertReleased(120);
+    expect($message->fresh())->status->toBe('queued')->attempts->toBe(0);
+});
+
+test('a send job that runs again after the message left sends nothing more', function () {
+    ($this->enable)(['appointment_confirmed']);
+    $patient = $this->f->patient('Asha', 'Rao');
+    ($this->agree)($patient);
+    ($this->book)($patient);
+    ($this->dispatch)();
+    $id = ClinicWhatsAppMessage::query()->withoutGlobalScopes()->sole()->id;
+
+    (new SendClinicWhatsAppMessage($id))->handle(app(WhatsAppManager::class));
+
+    Http::assertSentCount(1);
 });
 
 test('physiotherapy automations are not offered to a dental clinic', function () {

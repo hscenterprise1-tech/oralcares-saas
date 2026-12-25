@@ -16,6 +16,7 @@ use App\Models\PatientFollowUp;
 use App\Models\PractitionerSchedule;
 use App\Services\ClinicContext;
 use App\Services\ClinicRoleAssignmentService;
+use App\Services\Staff\ClinicRolePermissions;
 use App\Services\Treatment\PatientTreatments;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -35,6 +36,7 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-12 10:00', 'Asia/Kolkata'));
     $this->t = TreatmentFixture::make();
     $this->f = $this->t->f;
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     $this->as = fn (array $member) => $this->actingAs($member[0])->withSession($member[1]);
     $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession($this->f->session);
     $this->member = function (ClinicRole $role, ?string $name = null): array {
@@ -77,7 +79,7 @@ beforeEach(function () {
     };
 });
 
-test('everyone signs in at their one home: the Command Center, the Front Desk, Billing or the Calendar', function (?ClinicRole $role, string $route, string $component) {
+test('everyone signs in at their one home: their own dashboard', function (?ClinicRole $role, string $route, string $component) {
     $member = match ($role) {
         null => [$this->f->owner, $this->f->session],
         ClinicRole::Doctor => ($this->doctorMember)(),
@@ -89,11 +91,12 @@ test('everyone signs in at their one home: the Command Center, the Front Desk, B
     expect($home['component'])->toBe($component)
         ->and($home['props']['portalLinks']['dashboard'])->toBe('/clinic/dashboard-redirect');
 })->with([
-    'owner' => [null, 'clinic.dashboard', 'ClinicPortal/CommandCenter/Index'],
-    'administrator' => [ClinicRole::ClinicAdmin, 'clinic.dashboard', 'ClinicPortal/CommandCenter/Index'],
-    'reception' => [ClinicRole::Receptionist, 'clinic.reception', 'ClinicPortal/FrontDesk/Index'],
+    'owner' => [null, 'clinic.dashboard', 'ClinicPortal/Dashboard/Index'],
+    'administrator' => [ClinicRole::ClinicAdmin, 'clinic.dashboard', 'ClinicPortal/Dashboard/Index'],
+    'reception' => [ClinicRole::Receptionist, 'clinic.dashboard', 'ClinicPortal/Dashboard/Index'],
+    // A doctor's one dashboard is their day.
     'doctor' => [ClinicRole::Doctor, 'clinic.consultations.index', 'ClinicPortal/Today/Index'],
-    'billing' => [ClinicRole::BillingStaff, 'clinic.billing.index', 'ClinicPortal/Billing/Index'],
+    'billing' => [ClinicRole::BillingStaff, 'clinic.dashboard', 'ClinicPortal/Dashboard/Index'],
 ]);
 
 test('reception without billing rights: front office only — no Billing in the sidebar, and Billing closed', function () {
@@ -102,14 +105,14 @@ test('reception without billing rights: front office only — no Billing in the 
     $reception[0]->unsetRelation('roles')->unsetRelation('permissions');
     $page = ($this->page)(($this->as)($reception));
 
-    // Reception's Dashboard entry is the Front Desk; no second queue destination.
-    expect($page['nav'])->toBe(['dashboard', 'appointments', 'patients', 'visits', 'follow_ups', 'lab', 'messages', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents'])
-        ->and(collect($page['props']['clinic']['navigation'])->firstWhere('key', 'dashboard')['href'])->toBe('/clinic/reception');
+    // Reception has its own Dashboard, with the Front Desk queue beside it.
+    expect($page['nav'])->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'visits', 'follow_ups', 'lab', 'messages', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents'])
+        ->and(collect($page['props']['clinic']['navigation'])->firstWhere('key', 'dashboard')['href'])->toBe('/clinic/dashboard');
 
     ($this->as)($reception)->get('/clinic/billing')->assertForbidden();
 });
 
-test('reception granted billing keeps the Front Desk as its dashboard, with Billing in the sidebar', function () {
+test('reception granted billing keeps its own dashboard, with Billing in the sidebar', function () {
     $reception = ($this->member)(ClinicRole::Receptionist);
     // The ledger is a default Reception right since 2026-11-05 (full billing at the desk).
     expect(ClinicRole::Receptionist->permissions())->toContain(ClinicPermission::BillingView->value);
@@ -119,9 +122,9 @@ test('reception granted billing keeps the Front Desk as its dashboard, with Bill
     $reception[0]->unsetRelation('roles')->unsetRelation('permissions');
 
     $page = ($this->page)(($this->as)($reception));
-    expect($page['nav'])->toBe(['dashboard', 'appointments', 'patients', 'billing', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents']);
+    expect($page['nav'])->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents']);
     ($this->as)($reception)->get('/clinic/billing')->assertOk();
-    ($this->as)($reception)->get('/clinic/dashboard')->assertRedirect(route('clinic.reception'));
+    ($this->as)($reception)->get('/clinic/dashboard')->assertOk();
 });
 
 test('a user holding several roles gets their union: every destination once', function () {
@@ -133,8 +136,8 @@ test('a user holding several roles gets their union: every destination once', fu
     $member[0]->unsetRelation('roles')->unsetRelation('permissions');
 
     $page = ($this->page)(($this->as)($member));
-    // Neither role reads the ledger by default (OD-1 / OD-9): no Billing entry.
-    expect($page['nav'])->toContain('dashboard', 'follow_ups')->not->toContain('front_desk', 'billing')
+    // The desk reads the ledger, so holding both roles keeps Billing.
+    expect($page['nav'])->toContain('dashboard', 'front_desk', 'billing', 'follow_ups')
         ->and($page['nav'])->toBe(array_values(array_unique($page['nav'])));
 });
 
@@ -142,21 +145,22 @@ test('a doctor works from the Doctor Dashboard, with Appointments beside it: no 
     $doctor = ($this->doctorMember)();
     $page = ($this->page)(($this->as)($doctor));
 
-    // The Dashboard entry is the doctor's day (Today); a dentist has My Queue and no Lab entry; Reports is their own work.
-    expect($page['nav'])->toBe(['dashboard', 'appointments', 'patients', 'my_queue', 'reports', 'profile', 'visits', 'follow_ups', 'treatment_plans', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents'])
-        ->and(collect($page['props']['clinic']['navigation'])->firstWhere('key', 'dashboard')['href'])->toBe('/clinic/consultations')
+    // The doctor's one dashboard is My Day (no second Dashboard); a dentist has My Queue and no Lab entry; Reports is their own work.
+    expect($page['nav'])->toBe(['today', 'appointments', 'patients', 'my_queue', 'reports', 'profile', 'visits', 'follow_ups', 'treatment_plans', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents'])
+        ->and(collect($page['props']['clinic']['navigation'])->firstWhere('key', 'dashboard'))->toBeNull()
+        ->and(collect($page['props']['clinic']['navigation'])->firstWhere('key', 'today')['href'])->toBe('/clinic/consultations')
         ->and(collect($page['props']['clinic']['navigation'])->firstWhere('key', 'reports')['label'])->toBe('My reports');
-    ($this->as)($doctor)->get('/clinic/dashboard')->assertRedirect(route('clinic.consultations.index'));
+    ($this->as)($doctor)->get('/clinic/dashboard')->assertOk();
     ($this->as)($doctor)->get('/clinic/billing')->assertForbidden();
     ($this->as)($doctor)->getJson('/clinic/reception/intake')->assertForbidden();
 });
 
-test('a dentist\'s sidebar holds exactly their six destinations, and the dashboard lists pending work', function () {
+test('a dentist\'s sidebar holds exactly their seven destinations, and the dashboard lists pending work', function () {
     $doctor = ($this->doctorMember)();
     $navigation = collect(($this->page)(($this->as)($doctor))['props']['clinic']['navigation']);
     $sidebar = $navigation->filter(fn (array $item) => $item['sidebar_group'] !== null)->sortBy('sidebar_order');
 
-    expect($sidebar->pluck('sidebar_label')->values()->all())->toBe(['Dashboard', 'My Patients', 'My Queue', 'Treatment Plans', 'Follow-ups', 'My Reports'])
+    expect($sidebar->pluck('sidebar_label')->values()->all())->toBe(['My Day', 'My Patients', 'My Queue', 'Treatment Plans', 'Follow-ups', 'My Reports'])
         ->and($navigation->firstWhere('key', 'my_queue')['href'])->toBe('/clinic/consultations/queue')
         // Lab work belongs to the patient and the visit: no entry anywhere in the dentist's menu.
         ->and($navigation->pluck('key')->all())->not->toContain('lab');
@@ -166,6 +170,20 @@ test('a dentist\'s sidebar holds exactly their six destinations, and the dashboa
     expect($keys)->toBe(['drafts', 'plans', 'xrays', 'prescriptions']);
 });
 
+test('what the owner gives the doctor role shows in the dentist\'s own menu, and goes when taken back', function () {
+    $doctor = ($this->doctorMember)();
+    $rights = app(ClinicRolePermissions::class);
+    $sidebar = fn () => collect(($this->page)(($this->as)($doctor))['props']['clinic']['navigation'])
+        ->filter(fn (array $item) => $item['sidebar_group'] !== null)->sortBy('sidebar_order')->pluck('sidebar_label')->values()->all();
+
+    $rights->set($this->f->clinic, ClinicRole::Doctor, ClinicPermission::BillingView, true, $this->f->owner);
+    expect($sidebar())->toBe(['My Day', 'My Patients', 'My Queue', 'Treatment Plans', 'Follow-ups', 'Billing', 'My Reports']);
+    ($this->as)($doctor)->get('/clinic/billing')->assertOk();
+
+    $rights->set($this->f->clinic, ClinicRole::Doctor, ClinicPermission::BillingView, false, $this->f->owner);
+    expect($sidebar())->not->toContain('Billing');
+    ($this->as)($doctor)->get('/clinic/billing')->assertForbidden();
+});
 test('a physiotherapist at the same clinic keeps the practitioner menu: no My Queue page of the dentist', function () {
     $member = ($this->doctorMember)();
     $this->doctor->practitionerProfile()->withoutGlobalScopes()->update(['specialty' => 'Physiotherapist']);
@@ -174,7 +192,9 @@ test('a physiotherapist at the same clinic keeps the practitioner menu: no My Qu
     $dashboard = ($this->as)($member)->get('/clinic/consultations')->assertOk()->viewData('page')['props'];
 
     expect($navigation->pluck('key')->all())->not->toContain('my_queue')
-        ->and($navigation->firstWhere('key', 'dashboard')['sidebar_label'])->toBe('My dashboard')
+        // One dashboard for the role: the practitioner's day, with no second Dashboard beside it.
+        ->and($navigation->firstWhere('key', 'dashboard'))->toBeNull()
+        ->and($navigation->firstWhere('key', 'today'))->not->toBeNull()
         ->and($navigation->firstWhere('key', 'appointments')['sidebar_label'])->toBe('My schedule')
         ->and($dashboard['lab_pending'])->toBeNull()
         ->and($dashboard['links']['queue'])->toBeNull();
@@ -191,7 +211,7 @@ test('a dentist\'s phone dock holds their main pages; My profile is in the accou
 
     expect($navigation->firstWhere('key', 'profile'))->toMatchArray(['label' => 'My profile', 'section' => 'admin', 'sidebar_group' => null, 'available' => true])
         ->and($navigation->firstWhere('key', 'inventory'))->toMatchArray(['section' => 'group', 'sidebar_group' => null, 'available' => true])
-        ->and($inDock)->toBe(['dashboard', 'patients', 'my_queue', 'reports']);
+        ->and($inDock)->toBe(['today', 'patients', 'my_queue', 'reports']);
     ($this->as)($doctor)->get('/clinic/inventory')->assertOk();
 
     // The owner's sidebar is unchanged: Stock stays under Inventory, and My profile is the practitioner's own entry.
@@ -273,8 +293,8 @@ test('the owner looks across all branches or drills into one; the server alone d
     expect(session(ClinicContext::SESSION_BRANCH_ID))->toBeNull();
     $all = ($this->page)($this->actingAs($this->f->owner), '/clinic/dashboard');
     expect($all['props']['scope'])->toMatchArray(['branch' => null, 'all_branches' => true, 'needs_branch' => false])
-        // The Command Center offers no intake of its own, across all branches or at one.
-        ->and($all['props'])->not->toHaveKey('actions');
+        // A patient is registered at one branch: no intake while looking across all of them.
+        ->and($all['props']['actions'])->not->toHaveKey('new_case');
 
     $this->post('/clinic/branches/switch', ['branch_id' => $second->id])->assertRedirect();
     $one = ($this->page)($this->actingAs($this->f->owner), '/clinic/dashboard');
@@ -293,12 +313,12 @@ test('the sidebar lists only what the user may open, and says which destinations
     $owner = ($this->page)(($this->asOwner)(), '/clinic/dashboard')['props']['clinic']['navigation'];
     $byKey = collect($owner)->keyBy('key');
 
-    expect($byKey->keys()->all())->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'expenses', 'reports', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'investigations', 'messages', 'notifications', 'support', 'approvals', 'staff', 'roles', 'attendance', 'leave', 'tasks', 'payroll', 'documents', 'branches', 'services', 'settings', 'activity', 'subscription'])
+    expect($byKey->keys()->all())->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'expenses', 'reports', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'investigations', 'department_work', 'messages', 'notifications', 'support', 'approvals', 'staff', 'roles', 'attendance', 'leave', 'tasks', 'payroll', 'documents', 'branches', 'services', 'settings', 'activity', 'subscription'])
         ->and($byKey['support']['available'])->toBeTrue()
         ->and($byKey['notifications']['available'])->toBeTrue()
         ->and($byKey)->not->toHaveKey('daily_closing')
         ->and($byKey['staff']['section'])->toBe('manage')
-        ->and($byKey['front_desk']['label'])->toBe('Queue')
+        ->and($byKey['front_desk']['label'])->toBe('Reception')
         ->and($byKey['dashboard']['available'])->toBeTrue()
         ->and($byKey['appointments']['available'])->toBeTrue()
         ->and($byKey['billing']['available'])->toBeTrue()

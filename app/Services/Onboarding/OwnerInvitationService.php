@@ -121,7 +121,7 @@ class OwnerInvitationService
         $owner = User::findOrFail($invitation->user_id);
 
         Mail::to($invitation->email)->send(new OwnerInvitationMail(
-            ownerName: trim(explode(' ', (string) $owner->name)[0]) ?: 'there',
+            ownerName: self::greetingName((string) $owner->name),
             clinicName: $clinic->display_name ?: $clinic->name,
             acceptUrl: $this->url($token, $clinic),
             validDays: $this->validDays(),
@@ -130,6 +130,22 @@ class OwnerInvitationService
         $this->audit->record($invitation->send_count > 1 ? 'owner_invitation.resent' : 'owner_invitation.sent', $invitation, ['send_count' => $invitation->send_count], ['clinic_id' => $invitation->clinic_id, 'actor_user_id' => $actor?->id]);
 
         return $token;
+    }
+
+    /**
+     * What the e-mail calls the owner. "Dr Mehta" stays "Dr Mehta"; cutting at the first space greeted every doctor "Hi Dr,".
+     */
+    public static function greetingName(string $name): string
+    {
+        $parts = preg_split('/\s+/', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        if ($parts === []) {
+            return 'there';
+        }
+
+        $isTitle = in_array(strtolower(rtrim($parts[0], '.')), ['dr', 'prof', 'mr', 'mrs', 'ms', 'shri', 'smt'], true);
+
+        return $isTitle && isset($parts[1]) ? $parts[0].' '.$parts[1] : $parts[0];
     }
 
     public function revoke(ClinicOwnerInvitation $invitation, ?User $actor = null): void

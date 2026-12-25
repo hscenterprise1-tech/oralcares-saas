@@ -12,25 +12,23 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * The one-time link a clinic user asked for from "Forgot your password?".
- * The URL is built by `ClinicPasswordResetController`, which is the only
- * place that ever holds the plain token.
+ * The 6-digit code a clinic user asked for from "Forgot your password?".
  */
 class ClinicPasswordResetMailable extends Mailable implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public User $user, public string $resetUrl)
+    public function __construct(public User $user, public string $code)
     {
-        // The reset link is a bearer credential: encrypted in the queue
-        // payload (and in `failed_jobs`), sent ahead of routine work.
+        // The code opens the account: encrypted in the queue payload (and in
+        // `failed_jobs`), sent ahead of routine work.
         $this->onQueue(config('queue.queues.critical'));
     }
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Reset your clinic portal password',
+            subject: 'Your clinic portal password code',
         );
     }
 

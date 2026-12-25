@@ -65,9 +65,11 @@ class SessionPackages
      * Sold during a visit (`$encounter`), its bill belongs to that visit, so the
      * desk collects it with the visit.
      *
+     * `$source` names the entry point for the audit entry: `patient_sale`, `treatment_sale`, `treatment_start` or `owner_template`.
+     *
      * @param  array{name: string, sessions_total: int, valid_until?: ?string, clinical_procedure_id?: ?int, price?: ?float, renews_package_id?: ?int}  $data
      */
-    public function sell(PatientTreatment $treatment, Branch $branch, array $data, ClinicEmployee $seller, ?ClinicalEncounter $encounter = null): PatientSessionPackage
+    public function sell(PatientTreatment $treatment, Branch $branch, array $data, ClinicEmployee $seller, ?ClinicalEncounter $encounter = null, string $source = 'unspecified'): PatientSessionPackage
     {
         if ($treatment->clinic_id !== $branch->clinic_id || $treatment->clinic_id !== $seller->clinic_id) {
             throw new InvalidArgumentException('The treatment, branch and seller must belong to one clinic.');
@@ -87,7 +89,7 @@ class SessionPackages
             throw new InvalidArgumentException('Name the package.');
         }
 
-        return DB::transaction(function () use ($treatment, $branch, $data, $sessions, $name, $seller, $encounter) {
+        return DB::transaction(function () use ($treatment, $branch, $data, $sessions, $name, $seller, $encounter, $source) {
             $renews = null;
             if (! empty($data['renews_package_id'])) {
                 $renews = PatientSessionPackage::query()->withoutGlobalScopes()->whereKey($data['renews_package_id'])->lockForUpdate()->first();
@@ -111,6 +113,7 @@ class SessionPackages
             ]);
 
             $price = (float) ($data['price'] ?? 0);
+            $bill = null;
             if ($price > 0) {
                 $patient = Patient::query()->withoutGlobalScopes()->findOrFail($treatment->patient_id);
                 $bill = $this->billing->createBill(Clinic::query()->findOrFail($patient->clinic_id), $patient, $branch, [[
@@ -124,7 +127,19 @@ class SessionPackages
             }
 
             $this->timeline($package, 'session_package_sold', ['package_id' => $package->id, 'name' => $package->name, 'sessions' => $sessions, 'renews_package_id' => $renews?->id]);
-            $this->audit->record('package.sold', $package, ['patient_treatment_id' => $treatment->id, 'sessions' => $sessions, 'renews_package_id' => $renews?->id], ['clinic_id' => $package->clinic_id]);
+            // The price is what the seller entered. A package with no price raises no bill, which the entry shows.
+            $this->audit->record('package.sold', $package, [
+                'patient_treatment_id' => $treatment->id,
+                'sessions' => $sessions,
+                'renews_package_id' => $renews?->id,
+                'price' => round($price, 2),
+                'bill_raised' => $bill !== null,
+                'patient_billing_id' => $bill?->id,
+                'seller_employee_id' => $seller->id,
+                'seller_user_id' => $seller->user_id,
+                'source' => $source,
+                'sold_at' => now()->toIso8601String(),
+            ], ['clinic_id' => $package->clinic_id, 'branch_id' => $branch->id]);
 
             return $package;
         });

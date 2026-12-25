@@ -1,16 +1,16 @@
-import { CalendarCheck2, Check, ClipboardCheck, IndianRupee, MessageCircle, Package, Pill, RefreshCcw, ShieldCheck, Smile, Sparkles, type LucideIcon } from 'lucide-react';
+import { CalendarCheck2, ClipboardCheck, IndianRupee, MessageCircle, Package, Pill, RefreshCcw, ShieldCheck, Smile, Sparkles, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { FOCUS } from '../Patients/components/patient360/v2/ui';
 
 /*
- * The visit as five steps, in the order a dentist works, and in plain words
+ * The visit as six steps, in the order a dentist works, and in plain words
  * what happens by itself when the visit is signed. The server says which
  * rules apply (`VisitAutomation`); nothing here runs anything.
  */
 
 export const VISIT_STEPS = [
   { key: 'complaint', label: 'Complaint', hint: 'Why did the patient come? Tap one, or type it in their words.' },
-  { key: 'checkup', label: 'Check-up', hint: 'Examine, tap a tooth to record what you find, then check the diagnosis.' },
+  { key: 'checkup', label: 'Teeth', hint: 'Tap a tooth to record what you find, then note the examination.' },
+  { key: 'diagnosis', label: 'Diagnosis', hint: 'Check the diagnosis, its teeth, and the advice.' },
   { key: 'treatment', label: 'Treatment', hint: 'Tick the work you did today. What you leave unticked stays on the plan.' },
   { key: 'medicines', label: 'Medicines', hint: 'Add medicines with one tap. No medicine? Just go to the next step.' },
   { key: 'finish', label: 'Finish', hint: 'Choose the next visit, read what happens by itself, and finish.' },
@@ -28,39 +28,6 @@ export function stepFor(part: string | null | undefined): StepKey | null {
   return VISIT_STEPS.find((step) => step.key === name)?.key ?? null;
 }
 
-export function StepRail({ keys, current, filled, onPick }: { keys: StepKey[]; current: StepKey; filled: Partial<Record<StepKey, string | null>>; onPick: (step: StepKey) => void }) {
-  const steps = VISIT_STEPS.filter((step) => keys.includes(step.key));
-  const at = steps.findIndex((step) => step.key === current);
-
-  return (
-    <nav aria-label="Visit steps" className="rounded-[22px] bg-white p-1.5 shadow-[0_14px_30px_-22px_rgba(30,50,110,0.5)] sm:p-2">
-      <ol className="grid gap-0.5 sm:gap-1" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
-        {steps.map((step, index) => {
-          const on = step.key === current;
-          const note = filled[step.key];
-
-          return (
-            <li key={step.key} className="min-w-0">
-              <button type="button" aria-current={on ? 'step' : undefined} onClick={() => onPick(step.key)} className={cn('flex h-full w-full flex-col items-center gap-1 rounded-2xl px-0 py-2 text-center sm:px-1 transition-colors lg:flex-row lg:gap-2.5 lg:px-2.5 lg:text-left', FOCUS, on ? 'bg-gradient-to-r from-[#0F766E] to-[#0E7C93] text-white shadow-[0_12px_20px_-14px_rgba(8,120,140,0.9)]' : 'hover:bg-[#EEF7F8]')}>
-                <span aria-hidden="true" className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-extrabold', on ? 'bg-white text-[#0F766E]' : note ? 'bg-[#0E9F87] text-white' : 'bg-[#EDF2F8] text-[#64748B]')}>
-                  {note && !on ? <Check className="h-4 w-4" strokeWidth={3} /> : index + 1}
-                </span>
-                <span className="min-w-0">
-                  <span className={cn('block text-[10.5px] font-bold leading-4 [overflow-wrap:anywhere] sm:text-[13px]', on ? 'text-white' : 'text-cx-nav-ink')}>{step.label}</span>
-                  <span className={cn('hidden truncate text-[11px] leading-4 lg:block', on ? 'text-white/85' : 'text-cx-text-3')}>{note || (index < at ? 'Skipped' : index === at ? 'You are here' : 'To do')}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="px-2.5 pb-1 pt-2 text-[12.5px] font-semibold text-[#0E7490]">
-        Step {at + 1} of {steps.length}: <span className="font-medium text-cx-text-2">{steps[at]?.hint}</span>
-      </p>
-    </nav>
-  );
-}
-
 export type Automation = {
   /** Why this patient gets no messages, when they get none. */
   blocked: string | null;
@@ -70,10 +37,39 @@ export type Automation = {
   recall_months: number;
   uses_stock: boolean;
   has_token: boolean;
-  sent: { label: string; channel: string; status: string; at: string | null }[];
+  sent: { label: string; channel: string; status: string; reason?: string | null; at: string | null }[];
 };
 
-const CHANNEL: Record<string, string> = { whatsapp: 'WhatsApp', sms: 'SMS', email: 'Email', in_app: 'Not sent to phone' };
+// Patients are messaged on WhatsApp or not at all; `off` is a message WhatsApp cannot carry, which goes nowhere.
+const CHANNEL: Record<string, string> = { whatsapp: 'WhatsApp', off: 'Not sent' };
+const NOT_CARRIED = 'WhatsApp cannot send this now, so nothing goes to the patient.';
+
+/** What became of a queued message, in words. */
+function outcome(message: Automation['sent'][number]): string {
+  const why = message.reason ? `: ${message.reason}` : '';
+
+  switch (message.status) {
+    case 'sent':
+      return 'Sent';
+    case 'delivered':
+    case 'read':
+      return 'Delivered';
+    case 'processing':
+      return 'Sending';
+    case 'pending':
+      if (message.channel === 'off') {
+        return `${message.at ? `Due ${clockLabel(message.at)}. ` : ''}WhatsApp cannot send it now, so it will not go unless that changes.`;
+      }
+
+      return message.at ? `Goes on ${clockLabel(message.at)}` : 'Waiting to go';
+    case 'cancelled':
+      return 'Withdrawn';
+    case 'failed':
+      return `Could not be sent${why}`;
+    default:
+      return `Not sent${why}`;
+  }
+}
 
 type Line = { icon: LucideIcon; title: string; detail?: string; channel?: string };
 
@@ -91,7 +87,7 @@ function Lines({ lines }: { lines: Line[] }) {
               {line.detail && <span className="block text-[12px] leading-4 text-cx-text-2">{line.detail}</span>}
             </span>
             {line.channel && (
-              <span className={cn('shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold', line.channel === 'in_app' ? 'bg-[#FFF3DC] text-[#9A4A06]' : 'bg-[#E3F7EF] text-[#0B7A55]')}>{CHANNEL[line.channel] ?? line.channel}</span>
+              <span className={cn('shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-bold', line.channel === 'whatsapp' ? 'bg-[#E3F7EF] text-[#0B7A55]' : 'bg-[#FFF3DC] text-[#9A4A06]')}>{CHANNEL[line.channel] ?? line.channel}</span>
             )}
           </li>
         );
@@ -139,16 +135,17 @@ export function WillHappen({ automation, done, total, chartChanged, medicines, b
     lines.push({ icon: IndianRupee, title: `${money} is ready to bill`, detail: 'Take the payment on the next screen. No money is taken by itself.' });
   }
   if (medicines > 0) {
-    lines.push({ icon: Pill, title: 'Prescription is issued, numbered and ready to print', detail: messages ? 'The patient is told it is ready.' : undefined, channel: via('prescription_ready') });
+    lines.push({ icon: Pill, title: 'Prescription is issued, numbered and ready to print', detail: messages ? (via('prescription_ready') === 'off' ? NOT_CARRIED : 'The patient is told it is ready.') : undefined, channel: via('prescription_ready') });
   }
   if (booking) {
-    lines.push({ icon: CalendarCheck2, title: `${booking.count === 1 ? 'Next visit is' : `${booking.count} visits are`} booked from ${booking.first}`, detail: messages ? 'Confirmation now, and a reminder before each visit.' : undefined, channel: via('appointment_confirmed') });
+    lines.push({ icon: CalendarCheck2, title: `${booking.count === 1 ? 'Next visit is' : `${booking.count} visits are`} booked from ${booking.first}`, detail: messages ? (via('appointment_confirmed') === 'off' ? NOT_CARRIED : 'Confirmation now, and a reminder before each visit.') : undefined, channel: via('appointment_confirmed') });
   }
   if (careFor.length > 0 && messages) {
-    lines.push({ icon: ClipboardCheck, title: 'Care instructions go to the patient', detail: `For ${careFor.join(', ')}.`, channel: via('procedure_aftercare') });
+    const off = via('procedure_aftercare') === 'off';
+    lines.push({ icon: ClipboardCheck, title: off ? 'Care instructions are not sent' : 'Care instructions go to the patient', detail: off ? NOT_CARRIED : `For ${careFor.join(', ')}.`, channel: via('procedure_aftercare') });
   }
   if (messages) {
-    lines.push({ icon: MessageCircle, title: 'Feedback request in 2 hours, after-visit check tomorrow morning', channel: via('dental_procedure_followup') });
+    lines.push({ icon: MessageCircle, title: 'Feedback request in 2 hours, after-visit check tomorrow morning', detail: via('dental_procedure_followup') === 'off' ? NOT_CARRIED : undefined, channel: via('dental_procedure_followup') });
   }
   if (automation.recall_months > 0 && done.length > 0) {
     lines.push({ icon: RefreshCcw, title: `When the whole treatment plan is complete, a check-up is set for ${automation.recall_months} months later`, detail: 'It appears in Follow-ups with its own reminder.' });
@@ -174,7 +171,7 @@ export function Happened({ automation, upcoming }: { automation: Automation; upc
     lines.push({
       icon: MessageCircle,
       title: message.label,
-      detail: message.status === 'sent' ? 'Sent' : message.status === 'pending' ? (message.at ? `Goes on ${clockLabel(message.at)}` : 'Waiting to go') : message.status === 'failed' ? 'Could not be sent' : 'Not sent',
+      detail: outcome(message),
       channel: message.channel,
     });
   }

@@ -209,7 +209,7 @@ export default function MarketingSettingsIndex({
             title="Default sender"
             description="Which connected number a new campaign starts out set to."
             icon={Send}
-            hue="#7C6FE0"
+            hue="#235496"
           >
             <CrmFormField
               label="Default WhatsApp number"
@@ -232,7 +232,7 @@ export default function MarketingSettingsIndex({
             <CrmFacts
               className="mt-5 !grid-cols-1 sm:!grid-cols-3"
               items={[
-                { label: 'Numbers connected', hue: '#2F6BE4', icon: Send, value: <span className="text-[30px] font-light tracking-[-0.04em]">{connectionsSummary.whatsapp_connected} of {connectionsSummary.whatsapp_total}</span> },
+                { label: 'Numbers connected', hue: '#235496', icon: Send, value: <span className="text-[30px] font-light tracking-[-0.04em]">{connectionsSummary.whatsapp_connected} of {connectionsSummary.whatsapp_total}</span> },
                 { label: 'Approved templates', hue: '#1F9D66', icon: CheckCircle2, value: connectionsSummary.templates_approved },
                 { label: 'On the suppression register', hue: '#EF5B39', icon: Ban, value: connectionsSummary.suppressed_total },
               ]}
@@ -271,7 +271,7 @@ export default function MarketingSettingsIndex({
               description="When someone writes to your number for the first time."
               className="lg:col-span-6"
               icon={MessageCircle}
-              hue="#2F6BE4"
+              hue="#235496"
             >
               <CrmFormField
                 label="Give the chat to"
@@ -293,7 +293,7 @@ export default function MarketingSettingsIndex({
               description="Plain yes and no replies move a contact on their own. Add your own words to what is already understood."
               className="lg:col-span-12"
               icon={UserCheck}
-              hue="#7C6FE0"
+              hue="#235496"
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <CrmFormField
@@ -432,7 +432,7 @@ export default function MarketingSettingsIndex({
               description="Meta throttles bursts. These two caps keep a large send from tripping that."
               className="lg:col-span-7"
               icon={Gauge}
-              hue="#2F6BE4"
+              hue="#235496"
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <CrmFormField
@@ -474,9 +474,9 @@ export default function MarketingSettingsIndex({
               description="Nothing goes out inside this window."
               className="lg:col-span-5"
               icon={Moon}
-              hue="#7C6FE0"
+              hue="#235496"
             >
-              <div className="rounded-[22px] p-4" style={washStyle('#7C6FE0', 10)}>
+              <div className="rounded-[22px] p-4" style={washStyle('#235496', 10)}>
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"

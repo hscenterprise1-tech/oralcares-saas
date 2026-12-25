@@ -343,7 +343,7 @@ export default function AutomationBuilder({ automation, templates = [] }: Builde
         <CrmSection
           step={1}
           icon={ListChecks}
-          hue="#7C6FE0"
+          hue="#235496"
           title="Then, in order"
           description={`${steps.length} step${steps.length === 1 ? '' : 's'}`}
         >

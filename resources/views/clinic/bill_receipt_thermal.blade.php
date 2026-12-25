@@ -79,12 +79,15 @@
     @if ((float) $bill->discount_amount > 0)<div class="row"><span>Discount</span><span>- {{ $money($bill->discount_amount) }}</span></div>@endif
     @if ((float) $bill->tax_amount > 0)<div class="row"><span>Tax</span><span>{{ $money($bill->tax_amount) }}</span></div>@endif
     <div class="row b"><span>Total</span><span>{{ $money($bill->final_amount) }}</span></div>
+    @if ((float) $bill->adjusted_amount > 0)<div class="row"><span>{{ $discountRequest?->status === 'approved' ? 'Approved discount' : 'Adjustment' }}</span><span>- {{ $money($bill->adjusted_amount) }}</span></div>@endif
     @foreach ($payments as $paid)
         <div class="row"><span>Paid · {{ $paid->payment_method?->label() }}@unless ($payment) · {{ $paid->receipt_number }}@endunless</span><span>{{ $money($paid->amount) }}</span></div>
     @endforeach
     @if ((float) $bill->refunded_amount > 0)<div class="row"><span>Refunded</span><span>{{ $money($bill->refunded_amount) }}</span></div>@endif
     <div class="row b"><span>Balance due</span><span>{{ $money($bill->outstanding_balance) }}</span></div>
+    @if ($discountRequest?->status === 'pending')<div class="c">Discount of {{ $money($discountRequest->amount) }} requested, not yet approved.</div>@endif
     <div class="rule"></div>
+    @unless ($cancelled)@include('clinic.partials.upi_qr')@endunless
     <div class="c">{{ $isReceipt ? 'Thank you.' : 'This is not a receipt.' }}</div>
 </div>
 </body>

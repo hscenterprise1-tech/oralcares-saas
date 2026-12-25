@@ -27,12 +27,12 @@ beforeEach(function () {
             $props = $page->toArray()['props'];
         });
 
-        return $props;
+        return $props + ['sections' => managementSections()];
     };
 });
 
 test('no dashboard asks an owner who does not treat patients for Owner Mode; their money and plan come from sign-in', function () {
-    expect(file_get_contents(resource_path('js/pages/ClinicPortal/CommandCenter/Index.tsx')))->not->toContain('OwnerModeDialog')->not->toContain('Enter Owner Mode')
+    expect(file_get_contents(resource_path('js/pages/ClinicPortal/Dashboard/Index.tsx')))->not->toContain('OwnerModeDialog')->not->toContain('Enter Owner Mode')
         // Owner Mode stays in the account menu, for an owner who also treats patients.
         ->and(file_get_contents(resource_path('js/clinic/shell/AccountMenu.tsx')))->toContain('Enter Owner Mode');
 
@@ -45,9 +45,10 @@ test('no dashboard asks an owner who does not treat patients for Owner Mode; the
         ->and($props['clinic']['owner_mode']['available'])->toBeFalse()
         ->and($props)->not->toHaveKey('visibility');
 
-    // Reception never gets them, Owner Mode or not: its dashboard is the Front Desk.
+    // Reception never gets them, Owner Mode or not: it has its own dashboard.
     [$user, $session] = $this->f->memberWithRole(ClinicRole::Receptionist);
-    $this->actingAs($user)->withSession($session)->get('/clinic/dashboard')->assertRedirect(route('clinic.reception'));
+    $this->actingAs($user)->withSession($session)->get('/clinic/dashboard')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', false)->missing('sections'));
     $this->actingAs($user)->withSession($session)->get('/clinic/reception')->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/FrontDesk/Index', false)
             ->where('clinic.owner_subscription', null)
@@ -68,28 +69,33 @@ test('no quick action or widget link leads to a page that is not built, even in 
             $hrefs[] = parse_url($value, PHP_URL_PATH);
         }
     });
+    foreach ($props['actions'] as $action) {
+        if ($action['href'] !== null) {
+            $hrefs[] = parse_url($action['href'], PHP_URL_PATH);
+        }
+    }
     // A built page's path, as a pattern: a page with a parameter (a patient's record) matches any value of it.
     $built = collect(ClinicFrontend::AVAILABLE)->map(fn (string $route) => '#^/'.str_replace('PARAM', '[^/]+', preg_quote(preg_replace('/\{[^}]+\}/', 'PARAM', Route::getRoutes()->getByName($route)->uri()), '#')).'$#')->all();
     $unbuilt = collect(array_unique($hrefs))->reject(fn (string $path) => collect($built)->contains(fn (string $pattern) => preg_match($pattern, $path) === 1))->values()->all();
 
-    // The Command Center is a management view: it offers no quick actions of its own (intake stays in the top bar).
-    expect($props)->not->toHaveKey('actions')
-        // The shared command list still names them; the dashboard offers only what works.
-        ->and(array_column($props['clinic']['actions'], 'key'))->toContain('collect_payment', 'owner_settings')
+    // The shared command list still names them; the dashboard offers only what works.
+    expect(array_column($props['clinic']['actions'], 'key'))->toContain('collect_payment', 'owner_settings')
         ->and($hrefs)->not->toBeEmpty()
         ->and($unbuilt)->toBe([]);
 });
 
-test('the Command Center is only for whoever runs the clinic; everyone else is sent to their own home', function () {
+test('the Command Center is only for whoever runs the clinic; everyone else gets their own dashboard', function () {
     $member = fn (ClinicRole $role) => $this->f->memberWithRole($role);
 
     foreach ([
-        [ClinicRole::Receptionist, 'clinic.reception'],
-        [ClinicRole::BillingStaff, 'clinic.billing.index'],
-        [ClinicRole::Doctor, 'clinic.appointments.index'],
-    ] as [$role, $home]) {
+        [ClinicRole::Receptionist, 'reception'],
+        [ClinicRole::BillingStaff, 'billing'],
+        // A doctor login with no practitioner record yet has no clinical day to show.
+        [ClinicRole::Doctor, 'staff'],
+    ] as [$role, $kind]) {
         [$user, $session] = $member($role);
-        $this->actingAs($user)->withSession($session)->get('/clinic/dashboard')->assertRedirect(route($home));
+        $this->actingAs($user)->withSession($session)->get('/clinic/dashboard')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', false)->missing('sections'));
     }
 
     // An administrator runs the clinic but is not its owner: no owner-only block, locked or otherwise.

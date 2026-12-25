@@ -1,5 +1,6 @@
 import { Check, Search, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useDentalLook } from './dental';
 
 /**
  * The look of the Stock page, for any page that chooses and lists things:
@@ -19,6 +20,31 @@ export const CARD_COLOURS = [
 
 /** One big button that chooses what the page shows. */
 export function ChoiceCard({ active, onClick, icon: Icon, title, note, colour }: { active: boolean; onClick: () => void; icon: LucideIcon; title: string; note: string; colour: string }) {
+  const dental = useDentalLook();
+
+  if (dental) {
+    return (
+      <button
+        type="button"
+        aria-pressed={active}
+        onClick={onClick}
+        className={cn(
+          'apple-card relative flex min-w-0 items-center gap-2 rounded-[18px] p-2.5 text-left md:gap-3 md:rounded-[22px] md:p-4 text-[#1D1D1F] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#99F6E4]',
+          active && 'apple-card-on',
+        )}
+      >
+        <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-gradient-to-br text-white md:h-11 md:w-11 md:rounded-[14px]', colour)}>
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-bold leading-[17px] md:text-[15px] md:leading-5 tracking-[-0.01em]">{title}</span>
+          <span className="mt-0.5 hidden text-[13px] leading-4 text-[#6E6E73] md:block">{note}</span>
+        </span>
+        {active && <Check className="hidden h-5 w-5 shrink-0 text-[#0F766E] md:block" aria-hidden="true" />}
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"
@@ -47,6 +73,22 @@ export function ChoiceCard({ active, onClick, icon: Icon, title, note, colour }:
 
 /** One headline figure in a coloured card. */
 export function FigureCard({ icon: Icon, title, value, colour }: { icon: LucideIcon; title: string; value: string; colour: string }) {
+  const dental = useDentalLook();
+
+  if (dental) {
+    return (
+      <div className="apple-card flex items-center gap-4 rounded-[22px] p-4 text-[#1D1D1F]">
+        <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-gradient-to-br text-white sm:h-11 sm:w-11 sm:rounded-[14px]', colour)}>
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[13px] font-semibold text-[#6E6E73]">{title}</span>
+          <span className="block break-words text-[28px] font-bold leading-8 tracking-[-0.03em] tabular-nums">{value}</span>
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div className={cn('flex items-center gap-4 rounded-[24px] bg-gradient-to-br p-5 text-white shadow-[0_14px_26px_-18px_rgba(15,60,90,0.7)]', colour)}>
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20">

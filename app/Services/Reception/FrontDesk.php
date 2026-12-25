@@ -174,7 +174,7 @@ class FrontDesk
         $today = ClinicClock::now()->toDateString();
         $open = LabOrder::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('branch_id', $branch->id)
             ->whereIn('status', [LabCaseStatus::Draft->value, LabCaseStatus::Requested->value, LabCaseStatus::Accepted->value, LabCaseStatus::InProduction->value,
-                LabCaseStatus::QualityCheck->value, LabCaseStatus::ReadyForDelivery->value, LabCaseStatus::Delivered->value,
+                LabCaseStatus::QualityCheck->value, LabCaseStatus::ReadyForDelivery->value, LabCaseStatus::Design->value, LabCaseStatus::Dispatched->value, LabCaseStatus::Delivered->value,
                 LabCaseStatus::Trial->value, LabCaseStatus::TrialAccepted->value]);
         $orders = $open->with(['patient' => fn ($query) => $query->withoutGlobalScopes()->select(['id', 'first_name', 'middle_name', 'last_name', 'name', 'uhid'])])
             ->orderBy('delivery_due_date')->orderBy('id')->limit(100)->get();
@@ -298,17 +298,88 @@ class FrontDesk
     }
 
     /**
+     * Money for the patients on a dentist's own day, for a dentist who may also
+     * take payments: where each finished visit stands, and the oldest open
+     * balance of each patient at this branch.
+     *
+     * @param  list<int>  $encounterIds
+     * @param  list<int>  $patientIds
+     * @return array{currency: string, methods: list<array{value: string, label: string}>, visits: object, owed: object}
+     */
+    public function dayPayments(Clinic $clinic, Branch $branch, array $encounterIds, array $patientIds, bool $bill, bool $checkout = false): array
+    {
+        $visits = $this->paymentStates($clinic, collect($encounterIds)->map(fn (int $id) => ['id' => $id, 'encounter_id' => $id]), true, $bill);
+        // Who may bill but not from here is sent to the visit's checkout page, as the consultation does.
+        $visits = collect($visits)->map(fn (array $visit, int $id) => $visit + ['checkout' => $checkout && $visit['state'] === 'not_billed' && ! $visit['collect'] ? route('clinic.billing.checkout', $id) : null]);
+        $owed = PatientBilling::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('branch_id', $branch->id)->whereIn('patient_id', $patientIds)
+            ->whereIn('status', [BillingStatus::Pending->value, BillingStatus::PartiallyPaid->value])->where('outstanding_balance', '>', 0)
+            ->orderBy('issued_at')->orderBy('id')->limit(200)->get(['id', 'patient_id', 'outstanding_balance'])->groupBy('patient_id')
+            ->map(fn (Collection $bills) => ['amount' => (float) $bills->first()->outstanding_balance, 'url' => route('clinic.billing.payments.store', $bills->first()->id)]);
+
+        return [
+            'currency' => (string) config('reception.currency', 'INR'),
+            'methods' => app(PaymentService::class)->methodOptions($clinic, atDesk: true),
+            'visits' => (object) $visits->all(),
+            'owed' => (object) $owed->all(),
+        ];
+    }
+
+    /**
      * How many of today's patients are at each stage (one grouped count).
      *
      * @return array<string, int>
      */
-    public function stageCounts(Clinic $clinic, Branch $branch): array
+    public function stageCounts(Clinic $clinic, Branch $branch, array $filters = []): array
     {
         $queueIds = $this->queueIds($clinic, $branch, ClinicClock::now());
-        $counts = $queueIds === [] ? collect() : ClinicQueueItem::query()->withoutGlobalScopes()->whereIn('clinic_queue_id', $queueIds)
+        $counts = $queueIds === [] ? collect() : $this->filtered(ClinicQueueItem::query()->withoutGlobalScopes()->whereIn('clinic_queue_id', $queueIds), $clinic, $branch, $filters)
             ->groupBy('status')->selectRaw('status, count(*) as total')->toBase()->pluck('total', 'status');
 
         return collect(self::LISTS)->map(fn (array $statuses) => (int) collect($statuses)->sum(fn (QueueItemStatus $s) => $counts[$s->value] ?? 0))->all();
+    }
+
+    /**
+     * Narrows a queue read to one doctor (or `none`: nobody yet), floor or room. A room is where its doctors sit today.
+     *
+     * @param  array{doctor?: ?string, floor?: ?string, room?: ?string}  $filters
+     */
+    private function filtered(Builder $query, Clinic $clinic, Branch $branch, array $filters): Builder
+    {
+        $doctor = $filters['doctor'] ?? null;
+        $floor = $filters['floor'] ?? null;
+        $room = $filters['room'] ?? null;
+
+        return $query
+            ->when($doctor === 'none', fn (Builder $q) => $q->whereNull('doctor_id'))
+            ->when($doctor !== null && $doctor !== 'none', fn (Builder $q) => $q->where('doctor_id', (int) $doctor))
+            ->when($floor !== null, fn (Builder $q) => $q->where('current_floor', $floor))
+            ->when($room !== null, fn (Builder $q) => $q->whereIn('doctor_id', $this->roster->forBranch($clinic, $branch)->where('room', $room)->pluck('employee.id')->all() ?: [0]));
+    }
+
+    /**
+     * What the Queue page can be narrowed by today: the floors in use and the doctors' rooms.
+     *
+     * @return array{floors: list<string>, rooms: list<string>}
+     */
+    public function places(Clinic $clinic, Branch $branch): array
+    {
+        $queueIds = $this->queueIds($clinic, $branch, ClinicClock::now());
+
+        return [
+            'floors' => $queueIds === [] ? [] : ClinicQueueItem::query()->withoutGlobalScopes()->whereIn('clinic_queue_id', $queueIds)
+                ->whereNotNull('current_floor')->distinct()->orderBy('current_floor')->pluck('current_floor')->map(fn ($floor) => (string) $floor)->all(),
+            'rooms' => $this->roster->forBranch($clinic, $branch)->pluck('room')->filter()->unique()->sort()->values()->all(),
+        ];
+    }
+
+    /**
+     * Who is on at this branch today, with their load, for the Queue page and its transfer dialog.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function doctorsToday(Clinic $clinic, Branch $branch): array
+    {
+        return $this->doctors($clinic, $branch, $this->queueIds($clinic, $branch, ClinicClock::now()));
     }
 
     /**
@@ -316,13 +387,17 @@ class FrontDesk
      *
      * @return array{data: list<array<string, mixed>>, next_cursor: ?string}
      */
-    public function page(Clinic $clinic, Branch $branch, User $user, string $list, ?string $cursor, int $perPage = 25): array
+    public function page(Clinic $clinic, Branch $branch, User $user, string $list, ?string $cursor, int $perPage = 25, array $filters = []): array
     {
         $now = ClinicClock::now();
-        $query = $this->items($this->queueIds($clinic, $branch, $now), self::LISTS[$list]);
+        $query = $this->filtered($this->items($this->queueIds($clinic, $branch, $now), self::LISTS[$list]), $clinic, $branch, $filters);
         $query = match ($list) {
-            'waiting' => $query->orderBy('checked_in_at')->orderBy('id'),
+            // The same order as the desk: emergencies, then urgent, then who came first.
+            'waiting' => $query->select('clinic_queue_items.*')->selectRaw("(case priority when 'emergency' then 0 when 'urgent' then 1 else 2 end) as priority_rank")
+                ->orderBy('priority_rank')->orderBy('checked_in_at')->orderBy('id'),
             'with_doctor' => $query->orderBy('started_at')->orderBy('id'),
+            // Never completed, so never ordered by when: a cursor cannot page on an empty column.
+            'not_present' => $query->orderByDesc('id'),
             default => $query->orderByDesc('completed_at')->orderByDesc('id'),
         };
         $page = $query->cursorPaginate($perPage, ['*'], 'cursor', $cursor);
@@ -404,7 +479,7 @@ class FrontDesk
             })(),
             'unpaid_count' => (clone $open)->count(),
             'collected_today' => $ledger ? ['total' => (float) ($collected->total ?? 0), 'payments' => (int) ($collected->payments ?? 0)] : null,
-            'links' => ['all' => $ledger ? route('clinic.billing.index') : null, 'closing' => $user->hasClinicPermission(ClinicPermission::PaymentCollect) ? route('clinic.reception.day-closing') : null],
+            'links' => ['all' => $ledger ? route('clinic.billing.index') : null, 'closing' => $user->hasClinicPermission(ClinicPermission::DayClosingView) ? route('clinic.reception.day-closing') : null],
         ];
     }
 

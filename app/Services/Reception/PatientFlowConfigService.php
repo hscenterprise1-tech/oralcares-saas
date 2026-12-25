@@ -2,9 +2,11 @@
 
 namespace App\Services\Reception;
 
+use App\Models\Branch;
 use App\Models\Clinic;
 use App\Models\ClinicSettingAudit;
 use App\Models\User;
+use App\Services\Clinic\BranchLayout;
 use App\Services\PatientFieldConfigService;
 use App\Support\ClinicAccess\ClinicModules;
 use App\VisitPriority;
@@ -62,9 +64,13 @@ class PatientFlowConfigService
      *
      * @return array{visit_reason: string, priority: bool, priorities: list<string>, queue: bool, show_fee: bool, payment: string}
      */
-    public function checkIn(?Clinic $clinic): array
+    public function checkIn(?Clinic $clinic, ?Branch $branch = null): array
     {
         $stored = ($clinic?->patient_flow_config ?? [])['check_in'] ?? [];
+        // A branch of this clinic may answer the queue questions its own way.
+        if ($branch && $clinic && $branch->clinic_id === $clinic->id) {
+            $stored = [...$stored, ...app(BranchLayout::class)->checkInOverride($branch->id)];
+        }
         $all = array_map(fn (VisitPriority $priority) => $priority->value, VisitPriority::cases());
         $priorities = isset($stored['priorities']) && is_array($stored['priorities']) ? array_values(array_intersect($all, $stored['priorities'])) : $all;
 
@@ -84,9 +90,9 @@ class PatientFlowConfigService
      * switched positions off. Either way check-in still lists the patient
      * for the doctor.
      */
-    public function queueShown(Clinic $clinic): bool
+    public function queueShown(Clinic $clinic, ?Branch $branch = null): bool
     {
-        return $this->checkIn($clinic)['queue'] && app(ClinicModules::class)->enabled($clinic, 'queue');
+        return $this->checkIn($clinic, $branch)['queue'] && app(ClinicModules::class)->enabled($clinic, 'queue');
     }
 
     /**
@@ -94,9 +100,9 @@ class PatientFlowConfigService
      *
      * @return list<VisitPriority>
      */
-    public function priorities(?Clinic $clinic): array
+    public function priorities(?Clinic $clinic, ?Branch $branch = null): array
     {
-        $settings = $this->checkIn($clinic);
+        $settings = $this->checkIn($clinic, $branch);
         if (! $settings['priority']) {
             return [VisitPriority::Normal];
         }
@@ -106,13 +112,13 @@ class PatientFlowConfigService
     }
 
     /** The priority a request asked for, if this clinic offers it; normal when none was asked. */
-    public function resolvePriority(?Clinic $clinic, ?string $value): VisitPriority
+    public function resolvePriority(?Clinic $clinic, ?string $value, ?Branch $branch = null): VisitPriority
     {
         if ($value === null || $value === '') {
             return VisitPriority::Normal;
         }
         $priority = VisitPriority::tryFrom($value);
-        if (! $priority || ! in_array($priority, $this->priorities($clinic), true)) {
+        if (! $priority || ! in_array($priority, $this->priorities($clinic, $branch), true)) {
             throw ValidationException::withMessages(['priority' => 'That priority is not used at this clinic.']);
         }
 
@@ -206,6 +212,30 @@ class PatientFlowConfigService
             'section' => self::CHECK_IN_AUDIT_SECTION,
             'old_values' => $before,
             'new_values' => $after,
+        ]);
+    }
+
+    /** Floors are on unless the clinic switches them off: what is already set on rooms and doctors keeps working. */
+    public function floorsEnabled(?Clinic $clinic): bool
+    {
+        return (bool) (($clinic?->patient_flow_config ?? [])['floors_enabled'] ?? true);
+    }
+
+    public function setFloorsEnabled(Clinic $clinic, bool $enabled, ?User $actor): void
+    {
+        $before = $this->floorsEnabled($clinic);
+        if ($before === $enabled) {
+            return;
+        }
+
+        $clinic->update(['patient_flow_config' => [...($clinic->patient_flow_config ?? []), 'floors_enabled' => $enabled]]);
+
+        ClinicSettingAudit::create([
+            'clinic_id' => $clinic->id,
+            'user_id' => $actor?->id,
+            'section' => self::AUDIT_SECTION,
+            'old_values' => ['floors_enabled' => $before],
+            'new_values' => ['floors_enabled' => $enabled],
         ]);
     }
 

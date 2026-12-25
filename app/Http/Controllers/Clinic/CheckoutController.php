@@ -7,6 +7,8 @@ use App\ClinicPermission;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\ClinicalEncounter;
+use App\Models\DiscountRequest;
+use App\Models\Patient;
 use App\Models\PatientBilling;
 use App\Models\PatientBillingPayment;
 use App\Models\User;
@@ -18,8 +20,10 @@ use App\Services\Billing\DiscountRequests;
 use App\Services\Billing\EncounterCheckout;
 use App\Services\Billing\PaymentMessages;
 use App\Services\ClinicContext;
+use App\Services\Governance\OwnerSignOff;
 use App\Services\OwnerMode\OwnerMode;
 use App\Services\Patient\Patient360\Patient360Sections;
+use App\Services\Patient\PatientBranchAccess;
 use App\Services\PaymentService;
 use App\Services\Physio\SessionPackages;
 use App\Services\Reception\IntakeSubmissions;
@@ -73,6 +77,9 @@ class CheckoutController extends Controller
         $reach = $register->reach(ClinicPermission::BillingView);
         $filters = $register->filters($request);
         $view = $request->query('view') === 'collections' ? 'collections' : 'bills';
+        // Money received is its own permission, apart from seeing bills.
+        $seesCollections = $request->user()->hasClinicPermission(ClinicPermission::CollectionsView);
+        abort_if($view === 'collections' && ! $seesCollections, 403, 'Seeing money received needs its own permission.');
         $status = $filters['status'];
         $search = $filters['q'];
         $bills = $register->bills($clinic->id, $reach, $filters);
@@ -107,8 +114,9 @@ class CheckoutController extends Controller
                 'url' => $bill->encounter_id ? route('clinic.billing.checkout', $bill->encounter_id) : route('clinic.patients.show', $bill->patient_id),
             ])->values(),
             'view' => $view,
+            'can_collections' => $seesCollections,
             // The billing desk's own day (billing staff and accountants, whose home this is).
-            'today' => $this->deskToday($clinic->id, $register, $reach, $access, $filters['branch']),
+            'today' => $seesCollections ? $this->deskToday($clinic->id, $register, $reach, $access, $filters['branch']) : null,
             // Bills issued in range, newest first, with the patient and branch.
             'bills' => $view === 'bills' ? (clone $bills)
                 ->leftJoin('patients', 'patients.id', '=', 'patient_billings.patient_id')
@@ -161,7 +169,7 @@ class CheckoutController extends Controller
             'tabs' => BillingTabs::for($access, $this->routeParameters($request)),
             'links' => [
                 'bill' => route('clinic.billing.bills.show', ['bill' => '__ID__'], false),
-                'closing' => $this->dayClosingLink($request, $access),
+                'closing' => $this->dayClosingLink($request),
             ],
             'can' => ['adjust' => $request->user()->hasClinicPermission(ClinicPermission::DiscountApply)],
             'currency' => (string) config('reception.currency', 'INR'),
@@ -192,13 +200,9 @@ class CheckoutController extends Controller
     }
 
     /** The day closing, for whoever its own route would let in. */
-    private function dayClosingLink(Request $request, ClinicAccess $access): ?string
+    private function dayClosingLink(Request $request): ?string
     {
-        $user = $request->user();
-
-        return $user->hasClinicPermission(ClinicPermission::PaymentCollect)
-            && $user->hasClinicPermission(ClinicPermission::QueueManage)
-            && in_array('front_desk', $access->workspaces(), true)
+        return $request->user()->hasClinicPermission(ClinicPermission::DayClosingView)
             ? route('clinic.reception.day-closing', [], false)
             : null;
     }
@@ -220,6 +224,18 @@ class CheckoutController extends Controller
             'patient' => $record->patient ? ['name' => $record->patient->full_name, 'uhid' => $record->patient->uhid] : null,
             ...app(Patient360Sections::class)->bill($record, $request->user()),
         ]);
+    }
+
+    /**
+     * The latest discount asked of the owner for a bill, as the desk should read it.
+     *
+     * @return array{amount: float, status: string}|null
+     */
+    private function discountState(PatientBilling $bill): ?array
+    {
+        $request = DiscountRequest::query()->where('patient_billing_id', $bill->id)->latest('id')->first();
+
+        return $request === null ? null : ['amount' => (float) $request->amount, 'status' => $request->status];
     }
 
     /**
@@ -360,7 +376,10 @@ class CheckoutController extends Controller
             'outstanding' => (float) $bill->outstanding_balance,
             'pay_url' => $collect && (float) $bill->outstanding_balance > 0 && $bill->status !== BillingStatus::Cancelled ? route('clinic.billing.payments.store', $bill) : null,
             'print_url' => route('clinic.billing.bills.print', $bill),
+            'discount_request' => $this->discountState($bill),
         ];
+        $discounts = app(DiscountRequests::class);
+        $hasStaffRecord = $this->clinicContext->currentEmployee() !== null;
 
         return Inertia::render('ClinicPortal/Billing/Checkout', [
             'encounter' => [
@@ -403,8 +422,12 @@ class CheckoutController extends Controller
                 'bill' => route('clinic.billing.checkout.store', $encounter),
                 'book_follow_up' => $user->hasClinicPermission(ClinicPermission::AppointmentCreate) ? route('clinic.appointments.index') : null,
             ],
+            // Above this share of the bill, a discount waits for the owner. Null: no limit for this person.
+            'discount_limit_percent' => app(OwnerSignOff::class)->isOwner($clinic, $user) ? null : $discounts->limit($clinic),
+            // Said on the screen, not hidden: a bill is raised in a staff member's name. Nothing is created here.
+            'bill_blocked' => $hasStaffRecord ? null : 'Your login has no staff record at this clinic, so you cannot raise bills. Ask the clinic owner or administrator to add you under Staff.',
             'can' => [
-                'bill' => $this->clinicContext->currentEmployee() !== null,
+                'bill' => $hasStaffRecord,
                 'discount' => $user->hasClinicPermissionAt(ClinicPermission::DiscountApply, $branch),
                 'collect' => $collect,
             ],
@@ -440,7 +463,7 @@ class CheckoutController extends Controller
         if ($payment !== null) {
             abort_unless($user->hasClinicPermissionAt(ClinicPermission::PaymentCollect, $branch), 403, 'You cannot take payments.');
             $method = PaymentMethod::tryFrom((string) $payment['method']);
-            if ($method === null || ! in_array($method, $payments->acceptedMethods($this->clinicContext->clinic(), atDesk: true), true)) {
+            if ($method === null || ! in_array($method, $payments->acceptedMethods($this->clinicContext->clinic(), atDesk: true, branchId: $branch->id), true)) {
                 return back()->withErrors(['payment' => 'Choose how the patient is paying.']);
             }
         }
@@ -463,7 +486,7 @@ class CheckoutController extends Controller
         $take = function () use ($encounter, $validated, $payment, $method, $payments, $employee, $discount, $discounts, $clinic, $asks, $user, &$billed): RedirectResponse {
             try {
                 [$bill, $receipt] = DB::transaction(function () use ($encounter, $validated, $payment, $method, $payments, $employee, $discount, $discounts, $clinic, $asks, $user) {
-                    $bill = $this->checkout->bill($encounter, $validated['prices'], $employee, $asks ? 0 : $discount);
+                    $bill = $this->checkout->bill($encounter, $validated['prices'], $employee, $asks ? 0 : $discount, $user);
                     $receipt = $payment !== null
                         ? $payments->recordPayment($bill->fresh(), $method, (float) $payment['amount'], $payment['reference'] ?? null, $employee)
                         : null;
@@ -577,6 +600,7 @@ class CheckoutController extends Controller
     {
         $payment = $this->paymentHere($payment, ClinicPermission::PaymentCollect);
         $queued = $messages->retry($payment, $request->user());
+        app(SecurityAudit::class)->record('payment.messages_resent', $payment, ['payment_id' => $payment->id, 'bill_id' => $payment->patient_billing_id, 'queued' => $queued]);
 
         return response()->json([
             'message' => $queued > 0 ? 'Sending again.' : 'Nothing could be sent again. See each message for why.',
@@ -590,6 +614,10 @@ class CheckoutController extends Controller
         $payment = PatientBillingPayment::query()->withoutGlobalScopes()
             ->where('clinic_id', $this->clinicContext->clinic()?->id)->findOrFail($id);
         $this->assertBranchId($payment->branch_id, $permission);
+        // And the patient the bill is for: a branch is not enough for a doctor's own-patients limit.
+        $patient = Patient::query()->withoutGlobalScopes()->where('clinic_id', $payment->clinic_id)
+            ->find(PatientBilling::query()->withoutGlobalScopes()->whereKey($payment->patient_billing_id)->value('patient_id'));
+        abort_unless($patient !== null && app(PatientBranchAccess::class)->allows($patient), 403, 'You cannot open this patient.');
 
         return $payment;
     }
@@ -677,11 +705,13 @@ class CheckoutController extends Controller
                 'patient' => $bill->patient,
                 'payment' => $payment,
                 'width' => $width,
+                'discountRequest' => DiscountRequest::query()->where('patient_billing_id', $bill->id)->latest('id')->first(),
             ]);
         }
 
         return response()->view('clinic.bill_printable', [
             'bill' => $bill,
+            'discountRequest' => DiscountRequest::query()->where('patient_billing_id', $bill->id)->latest('id')->first(),
             'clinic' => $bill->clinic,
             'branch' => Branch::query()->withoutGlobalScopes()->find($bill->branch_id),
             'patient' => $bill->patient,

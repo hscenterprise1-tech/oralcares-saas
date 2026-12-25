@@ -29,7 +29,7 @@ interface Props {
   categories: Option[];
   reasons: Option[];
   filters: { status: string | null; type: string | null };
-  can: { owner: boolean; use: boolean; manage: boolean };
+  can: { owner: boolean; use: boolean; manage: boolean; manageShared: boolean };
   links: { index: string; items: string; item: string; receive: string; use: string; send: string; adjust: string; suppliers: string; supplier: string; orders: string; order_receive: string; order_cancel: string; order_approve: string; supplier_pay: string };
 }
 
@@ -64,7 +64,7 @@ function InventoryPage(props: Props) {
         title="Stock"
         description={`Things kept at ${branch.name}: what you have and what to buy.`}
         actions={
-          can.manage && (
+          can.manage && (can.manageShared || main.label === 'New order') && (
             <Button tone="primary" icon={Plus} onClick={main.open}>
               {main.label}
             </Button>
@@ -100,11 +100,11 @@ function InventoryPage(props: Props) {
           hasOtherBranches={props.other_branches.length > 0}
           onAct={(kind, item) => setDialog({ kind, item })}
           onAdd={() => setDialog({ kind: 'new-item' })}
-          onOrder={can.manage ? () => setDialog(vendors.length ? { kind: 'order' } : { kind: 'supplier', supplier: null }) : null}
+          onOrder={can.manage && (vendors.length > 0 || can.manageShared) ? () => setDialog(vendors.length ? { kind: 'order' } : { kind: 'supplier', supplier: null }) : null}
         />
       )}
-      {tab === 'orders' && <Orders orders={props.orders ?? []} canManage={can.manage} hasSuppliers={vendors.length > 0} receiveUrl={links.order_receive} cancelUrl={links.order_cancel} approveUrl={can.owner ? links.order_approve : null} onNew={() => setDialog({ kind: 'order' })} onAddSupplier={() => setDialog({ kind: 'supplier', supplier: null })} />}
-      {tab === 'suppliers' && <Suppliers suppliers={props.suppliers ?? []} canManage={can.manage} onOpen={(supplier) => setDialog({ kind: 'supplier', supplier })} onPay={can.owner ? (supplier) => setDialog({ kind: 'pay', supplier }) : null} />}
+      {tab === 'orders' && <Orders orders={props.orders ?? []} canManage={can.manage} canAddSupplier={can.manageShared} hasSuppliers={vendors.length > 0} receiveUrl={links.order_receive} cancelUrl={links.order_cancel} approveUrl={can.owner ? links.order_approve : null} onNew={() => setDialog({ kind: 'order' })} onAddSupplier={() => setDialog({ kind: 'supplier', supplier: null })} />}
+      {tab === 'suppliers' && <Suppliers suppliers={props.suppliers ?? []} canManage={can.manageShared} onOpen={(supplier) => setDialog({ kind: 'supplier', supplier })} onPay={can.owner ? (supplier) => setDialog({ kind: 'pay', supplier }) : null} />}
       {dialog?.kind === 'pay' && <PaySupplierModal supplier={dialog.supplier} url={url(links.supplier_pay, dialog.supplier.id)} onClose={close} />}
       {tab === 'history' && <History history={props.history} type={filters.type} indexUrl={links.index} mostUsed={props.used_30_days} />}
 
@@ -112,7 +112,7 @@ function InventoryPage(props: Props) {
       {dialog?.kind === 'supplier' && <SupplierModal supplier={dialog.supplier} url={dialog.supplier ? url(links.supplier, dialog.supplier.id) : links.suppliers} onClose={close} />}
       {dialog?.kind === 'new-item' && <ItemModal item={null} categories={props.categories} url={links.items} onClose={close} />}
       {dialog?.kind === 'edit' && <ItemModal item={dialog.item} categories={props.categories} url={url(links.item, dialog.item.id)} onClose={close} />}
-      {dialog?.kind === 'receive' && <ReceiveModal item={dialog.item} vendors={vendors} url={url(links.receive, dialog.item.id)} onClose={close} />}
+      {dialog?.kind === 'receive' && <ReceiveModal item={dialog.item} vendors={vendors} canAddSupplier={can.manageShared} url={url(links.receive, dialog.item.id)} onClose={close} />}
       {dialog?.kind === 'use' && <UseModal item={dialog.item} url={url(links.use, dialog.item.id)} onClose={close} />}
       {dialog?.kind === 'send' && <SendModal item={dialog.item} branches={props.other_branches} url={url(links.send, dialog.item.id)} onClose={close} />}
       {dialog?.kind === 'adjust' && <AdjustModal item={dialog.item} batches={props.batches.filter((b) => b.item_id === dialog.item.id)} reasons={props.reasons} url={links.adjust} onClose={close} />}

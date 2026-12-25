@@ -16,11 +16,12 @@ use Tests\Support\ReceptionFixture;
  * Deciding an expense is a second person's decision: whoever records an
  * expense never approves or rejects it, even when they may approve others'.
  * Deciding and paying need the permission at the expense's own branch; a
- * clinic-wide expense needs someone who works across the whole clinic.
+ * clinic-wide expense needs All-Branch Access and the permission at every branch.
  */
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-22 10:00', 'Asia/Kolkata'));
     $this->f = ReceptionFixture::make('expense-authority');
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     $this->branchB = Branch::factory()->create(['clinic_id' => $this->f->clinic->id, 'name' => 'Second Branch', 'status' => BranchStatus::Active]);
     $this->category = app(ClinicExpenses::class)->categories($this->f->clinic)->firstWhere('name', 'Rent');
 
@@ -30,10 +31,10 @@ beforeEach(function () {
     $this->adminSession = withAdminConfirmed($this->adminSession);
     $this->asAdmin = fn () => $this->actingAs($this->admin)->withSession($this->adminSession);
     $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession(withOwnerMode($this->f->session));
-    $this->record = fn ($as, array $extra = []) => $as->post('/clinic/expenses', ['title' => 'Gloves', 'amount' => 1200, 'spent_on' => '2026-10-20', 'category_id' => $this->category->id, ...$extra]);
+    $this->record = fn ($as, array $extra = []) => $as->post('/clinic/expenses', ['title' => 'Gloves', 'amount' => 1200, 'spent_on' => '2026-10-20', 'category_id' => $this->category->id, 'branch_id' => $this->f->branch->id, ...$extra]);
     $this->expense = fn (array $attributes = []) => ClinicExpense::query()->withoutGlobalScopes()->create([
         'clinic_id' => $this->f->clinic->id, 'category_id' => $this->category->id, 'title' => 'Plumbing', 'amount' => 800,
-        'spent_on' => '2026-10-20', 'status' => ClinicExpense::PENDING, 'created_by' => $this->f->owner->id, ...$attributes,
+        'spent_on' => '2026-10-20', 'status' => ClinicExpense::PENDING, 'created_by' => $this->f->owner->id, 'branch_id' => $this->f->branch->id, ...$attributes,
     ]);
     $this->events = fn (string $event, ClinicExpense $expense) => SecurityAuditLog::query()->where('event', $event)
         ->where('subject_type', 'ClinicExpense')->where('subject_id', $expense->id)->count();
@@ -120,8 +121,8 @@ test('the permission at branch A does not decide or pay an expense at branch B',
         ->and($approved->fresh()->status)->toBe(ClinicExpense::PAID);
 });
 
-test('a clinic-wide expense is decided only by someone who works across the whole clinic', function () {
-    $expense = ($this->expense)();
+test('a clinic-wide expense is decided only with All-Branch Access and the permission at every branch', function () {
+    $expense = ($this->expense)(['branch_id' => null]);
 
     // A branch administrator: the role and access at the main branch only.
     [$branchAdmin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
@@ -130,7 +131,12 @@ test('a clinic-wide expense is decided only by someone who works across the whol
     $membership->assignBranch($this->f->branch);
 
     $this->actingAs($branchAdmin)->withSession($session)->post("/clinic/expenses/{$expense->id}/approve")->assertForbidden();
+
+    // The flag alone is not enough: the role is only at the main branch.
+    ($this->asAdmin)()->post("/clinic/expenses/{$expense->id}/approve")->assertForbidden();
     expect($expense->fresh()->status)->toBe(ClinicExpense::PENDING);
+
+    app(ClinicRoleAssignmentService::class)->syncRoles($this->admin, [ClinicRole::ClinicAdmin->value], [$this->f->branch, $this->branchB]);
 
     ($this->asAdmin)()->post("/clinic/expenses/{$expense->id}/approve")->assertSessionHasNoErrors();
     expect($expense->fresh()->status)->toBe(ClinicExpense::APPROVED);

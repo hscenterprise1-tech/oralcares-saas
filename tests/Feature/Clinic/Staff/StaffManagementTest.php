@@ -149,11 +149,11 @@ test('editing a staff member saves their details and department', function () {
 });
 
 test('staff are deactivated, reactivated and archived, never deleted, and not by themselves', function () {
-    asAdmin()->patch(staffUrl($this->f->doctorB, '/status'), ['status' => 'inactive'])->assertSessionHasNoErrors();
+    asAdmin()->patch(staffUrl($this->f->doctorB, '/status'), ['status' => 'inactive', 'reason' => 'Long leave'])->assertSessionHasNoErrors();
     expect($this->f->doctorB->fresh()->status->value)->toBe('inactive');
 
     asAdmin()->patch(staffUrl($this->f->doctorB, '/status'), ['status' => 'active'])->assertSessionHasNoErrors();
-    asAdmin()->patch(staffUrl($this->f->doctorB, '/status'), ['status' => 'resigned'])->assertSessionHasNoErrors();
+    asAdmin()->patch(staffUrl($this->f->doctorB, '/status'), ['status' => 'resigned', 'reason' => 'Resigned in writing'])->assertSessionHasNoErrors();
     expect($this->f->doctorB->fresh()->status->value)->toBe('resigned');
 
     $self = ClinicEmployee::create(['clinic_id' => $this->f->clinic->id, 'name' => 'Me', 'status' => 'active', 'user_id' => $this->admin->id]);
@@ -164,6 +164,7 @@ test('a staff member is invited from their profile', function () {
     // Seat limits read the clinic's subscription; without one invites are refused.
     CompanySubscription::factory()->create(['clinic_id' => $this->f->clinic->id]);
     $nurse = ClinicEmployee::create(['clinic_id' => $this->f->clinic->id, 'name' => 'Nina Nurse', 'email' => 'nina@clinic.test', 'status' => 'active', 'staff_type' => 'nurse']);
+    $nurse->roles()->attach(Role::firstOrCreate(['name' => ClinicRole::Receptionist->value, 'guard_name' => 'web', 'branch_id' => null])->id);
 
     asAdmin()->post(route('admin.invitations.store'), ['clinic_employee_id' => $nurse->id, 'email' => 'nina@clinic.test'])->assertSessionHasNoErrors();
 

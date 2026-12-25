@@ -137,11 +137,11 @@ export default function ContactSuppressionDetail({ contact, logs }: ShowProps) {
                     {STATUS_LABEL[contact.marketing_status] ?? humanize(contact.marketing_status)}
                   </CrmStatusPill>
                 ),
-                hue: '#7C6FE0',
+                hue: '#235496',
                 wide: true,
               },
-              { label: 'Last changed', value: fullDate(contact.status_changed_at), hue: '#2F6BE4' },
-              { label: 'First added', value: fullDate(contact.created_at), hue: '#2A9DB0' },
+              { label: 'Last changed', value: fullDate(contact.status_changed_at), hue: '#235496' },
+              { label: 'First added', value: fullDate(contact.created_at), hue: '#0E8793' },
             ]}
           />
         </CrmCard>
@@ -149,7 +149,7 @@ export default function ContactSuppressionDetail({ contact, logs }: ShowProps) {
         <CrmSection
           step={1}
           icon={ShieldCheck}
-          hue="#2F6BE4"
+          hue="#235496"
           title="Consent history"
           description={
             logs.length === 0

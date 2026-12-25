@@ -20,7 +20,8 @@ import { IconChip, Panel, rise } from '@/pages/ClinicPortal/CommandCenter/sectio
  */
 
 type Line = { key: string; description: string; quantity: number; unit_price: number; kind: 'consultation' | 'procedure' | 'agreed' };
-type BillRow = { id: number; number: string | null; status: string; issued_at: string | null; total: number; outstanding: number; pay_url: string | null; print_url: string };
+type DiscountState = { amount: number; status: 'pending' | 'approved' | 'rejected' } | null;
+type BillRow = { id: number; number: string | null; status: string; issued_at: string | null; total: number; outstanding: number; pay_url: string | null; print_url: string; discount_request: DiscountState };
 type EncounterBill = BillRow & {
   paid: number;
   items: { description: string | null; quantity: number; amount: number }[];
@@ -36,6 +37,8 @@ interface CheckoutProps {
   payment_methods: PaymentMethodOption[];
   links: { index: string | null; bill: string; book_follow_up: string | null };
   can: { bill: boolean; discount: boolean; collect: boolean };
+  discount_limit_percent: number | null;
+  bill_blocked: string | null;
 }
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35 focus-visible:ring-offset-1';
@@ -49,6 +52,20 @@ const KIND: Record<Line['kind'], { label: string; tone: string }> = {
 
 function money(value: number): string {
   return formatMoney(value, 'INR');
+}
+
+/** Where a discount asked of the owner stands, and what the patient owes meanwhile. */
+function DiscountNote({ bill }: { bill: BillRow }) {
+  const request = bill.discount_request;
+  if (!request) return null;
+  const tone = { pending: 'bg-cx-amber-bg text-cx-amber-ink', approved: 'bg-cx-teal-bg text-cx-teal-ink', rejected: 'bg-cx-rose-bg text-cx-rose-ink' }[request.status];
+  const text = {
+    pending: `Discount of ${money(request.amount)} requested · waiting for the owner. Payable now: ${money(bill.outstanding)}.`,
+    approved: `Discount of ${money(request.amount)} approved. Payable now: ${money(bill.outstanding)}.`,
+    rejected: `Discount of ${money(request.amount)} refused. Payable stays ${money(bill.outstanding)}.`,
+  }[request.status];
+
+  return <p className={cn('mt-2 rounded-lg px-3 py-2 text-[12.5px] font-semibold', tone)}>{text}</p>;
 }
 
 function OpenBill({ bill, methods }: { bill: BillRow; methods: PaymentMethodOption[] }) {
@@ -94,6 +111,7 @@ function OpenBill({ bill, methods }: { bill: BillRow; methods: PaymentMethodOpti
           )}
         </span>
       </div>
+      <DiscountNote bill={bill} />
       {open && (
         <div className="mt-3 space-y-3 rounded-xl bg-cx-slate-bg/60 p-3">
           <PaymentForm value={payment} onChange={(patch) => setPayment((value) => ({ ...value, ...patch }))} methods={methods} due={bill.outstanding} idPrefix={`pay-${bill.id}`} error={problem} />
@@ -114,17 +132,24 @@ export default function Checkout(props: CheckoutProps) {
   );
 }
 
-function CheckoutPage({ encounter, patient, lines, package_covered: packageCovered, bills, open_bills: openBills, payment_methods: methods, links, can }: CheckoutProps) {
+function CheckoutPage({ encounter, patient, lines, package_covered: packageCovered, bills, open_bills: openBills, payment_methods: methods, links, can, discount_limit_percent: discountLimit, bill_blocked: billBlocked }: CheckoutProps) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
   const [chosen, setChosen] = useState<string[]>(() => lines.map((line) => line.key));
   const [discount, setDiscount] = useState('');
   const [mode, setMode] = useState<'now' | 'later'>(can.collect && methods.length > 0 ? 'now' : 'later');
   const subtotal = useMemo(() => lines.filter((line) => chosen.includes(line.key)).reduce((sum, line) => sum + line.quantity * line.unit_price, 0), [lines, chosen]);
   const discountValue = can.discount ? Math.min(Number(discount) || 0, subtotal) : 0;
-  const total = Math.round((subtotal - discountValue) * 100) / 100;
+  // Over the staff limit nothing comes off yet: the bill is raised in full and the owner is asked (the server decides the same way).
+  const needsOwner = discountLimit !== null && discountValue > 0 && Math.round(discountValue * 100) > Math.round(subtotal * discountLimit);
+  const total = Math.round((subtotal - (needsOwner ? 0 : discountValue)) * 100) / 100;
+  // Money taken now must leave the discount still owed, or the server refuses the whole bill. So: pay later by default.
+  const maxNow = needsOwner ? Math.round((total - discountValue) * 100) / 100 : total;
+  useEffect(() => {
+    if (needsOwner) setMode('later');
+  }, [needsOwner]);
   const [payment, setPayment] = useState<PaymentValue>(() => paymentFor(methods, total));
   // The amount follows the total as lines are chosen; a part payment is typed after.
-  useEffect(() => setPayment((value) => ({ ...value, amount: total > 0 ? String(total) : '' })), [total]);
+  useEffect(() => setPayment((value) => ({ ...value, amount: maxNow > 0 ? String(maxNow) : '' })), [maxNow]);
   const [key, setKey] = useState(() => requestKey('checkout'));
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -138,7 +163,7 @@ function CheckoutPage({ encounter, patient, lines, package_covered: packageCover
     }
     const takeNow = mode === 'now' && total > 0;
     if (takeNow) {
-      const wrong = paymentProblem(payment, total);
+      const wrong = paymentProblem(payment, total) ?? (Number(payment.amount) > maxNow ? `While the discount waits for the owner, take at most ${money(maxNow)} now.` : null);
       if (wrong) {
         setProblem(wrong);
 
@@ -223,9 +248,27 @@ function CheckoutPage({ encounter, patient, lines, package_covered: packageCover
                 </Field>
               )}
               <div className="flex items-center justify-between rounded-xl bg-gradient-to-br from-[#EEF5FF] to-[#E2ECFD] px-4 py-3">
-                <span className="text-[13px] font-semibold text-cx-blue-ink">Total to bill</span>
+                <span className="text-[13px] font-semibold text-cx-blue-ink">{needsOwner ? 'Payable now' : 'Total to bill'}</span>
                 <span className="text-[20px] font-semibold tabular-nums text-cx-nav-ink">{money(total)}</span>
               </div>
+
+              {needsOwner && (
+                <div role="status" className="space-y-1 rounded-xl bg-cx-amber-bg px-4 py-3 text-[12.5px] text-cx-amber-ink">
+                  <p className="font-semibold">
+                    Requested discount: {money(discountValue)} · needs the owner&rsquo;s approval
+                  </p>
+                  <p>
+                    It is over your {discountLimit}% limit, so the bill is raised for {money(total)}. If the owner approves, the patient pays {money(Math.round((total - discountValue) * 100) / 100)}.
+                  </p>
+                  {mode === 'now' && <p className="font-semibold">Take at most {money(maxNow)} now; the rest waits for the owner&rsquo;s answer.</p>}
+                </div>
+              )}
+
+              {billBlocked && (
+                <p role="alert" className="rounded-xl bg-cx-rose-bg px-4 py-3 text-[13px] font-medium text-cx-rose-ink">
+                  {billBlocked}
+                </p>
+              )}
 
               {can.bill && (
                 <div className="space-y-3">
@@ -283,6 +326,8 @@ function CheckoutPage({ encounter, patient, lines, package_covered: packageCover
                       {money(bill.total)} · paid {money(bill.paid)}
                       {bill.outstanding > 0 ? ` · ${money(bill.outstanding)} due` : ''}
                     </p>
+                    {/* An unpaid bill shows this in the payment row below. */}
+                    {!(bill.outstanding > 0 && bill.pay_url) && <DiscountNote bill={bill} />}
                     {bill.payments.length > 0 && (
                       <ul className="mt-2 space-y-1">
                         {bill.payments.map((payment, index) => (

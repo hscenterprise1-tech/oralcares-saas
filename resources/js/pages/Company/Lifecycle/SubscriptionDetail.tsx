@@ -24,7 +24,7 @@ import { LifecycleShell } from './components/LifecycleShell';
  * nothing changes it.
  */
 
-const HUE = { blue: '#2F6BE4', green: '#2FA96B', violet: '#7C6FE0', teal: '#3E93A3', orange: '#F59245' } as const;
+const HUE = { blue: '#235496', green: '#2FA96B', violet: '#235496', teal: '#0E8793', orange: '#F59245' } as const;
 
 interface Entitlements {
   purchased_seats: number;
@@ -76,7 +76,7 @@ interface Props {
     }>;
     commercial: {
       invoices: Array<{ id: number; number: string; status: string; amount: number; due_date: string | null; paid_at: string | null }>;
-      payments: Array<{ id: number; amount: number; method: string | null; paid_at: string | null; invoice_number: string | null }>;
+      payments: Array<{ id: number; amount: number; method: string | null; type?: string | null; paid_at: string | null; invoice_number: string | null }>;
       invoiced: number;
       collected: number;
     };
@@ -103,6 +103,13 @@ const writtenDate = (iso: string | null | undefined): string | null => {
   const date = new Date(`${iso.slice(0, 10)}T00:00:00`);
 
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
+/** What a row in the payments list is, when it is not plain money received. */
+const PAYMENT_TYPE_LABEL: Record<string, string> = {
+  refund: 'Refund',
+  void: 'Voided',
+  credit_note: 'Credit note',
 };
 
 export default function SubscriptionDetail({ subscription: sub, can }: Props) {
@@ -150,6 +157,11 @@ export default function SubscriptionDetail({ subscription: sub, can }: Props) {
             {can.viewAccounts && sub.organization_id && (
               <CrmButton size="sm" href={`/company/customer-success/accounts/${sub.organization_id}`}>
                 Account 360
+              </CrmButton>
+            )}
+            {can.viewAccounts && sub.organization_id && (
+              <CrmButton size="sm" tone="primary" href={`/company/customer-success/accounts/${sub.organization_id}?tab=contract`}>
+                Renew or change plan
               </CrmButton>
             )}
             {sub.organization_id && (
@@ -370,6 +382,11 @@ export default function SubscriptionDetail({ subscription: sub, can }: Props) {
                         <span className="min-w-[120px] flex-1 text-[12px] text-ovs-crm-text-muted">
                           {/* Money raised against a commercial document rather than an invoice. */}
                           {payment.invoice_number ?? 'not against an invoice'}
+                          {PAYMENT_TYPE_LABEL[payment.type ?? ''] ? (
+                            <span className="ml-2 rounded-full bg-ovs-crm-surface-muted px-2 py-0.5 text-[10.5px] font-semibold text-ovs-crm-text-muted">
+                              {PAYMENT_TYPE_LABEL[payment.type ?? '']}
+                            </span>
+                          ) : null}
                         </span>
                         <span className="text-[11.5px] tabular-nums text-ovs-crm-text-muted">{payment.paid_at}</span>
                         <span className="text-[12px] font-medium tabular-nums text-ovs-crm-text-primary">

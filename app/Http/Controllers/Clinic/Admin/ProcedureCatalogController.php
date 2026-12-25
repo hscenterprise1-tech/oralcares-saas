@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\BindsToActiveClinic;
 use App\Http\Controllers\Controller;
 use App\Models\CatalogPriceVersion;
 use App\Models\ClinicalProcedure;
+use App\Services\Clinic\BranchAccess;
 use App\Services\ClinicContext;
 use App\Services\Inventory\TreatmentMaterials;
 use App\Services\Treatment\ServiceLibrary;
@@ -63,6 +64,8 @@ class ProcedureCatalogController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // A service is one for every branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $data = $this->validated($request, null);
 
         return $this->attemptJson(fn () => ['data' => $this->present($this->catalog->saveProcedure($this->clinicContext->clinic(), null, $data, $request->user()))], 201);
@@ -71,6 +74,8 @@ class ProcedureCatalogController extends Controller
     /** Add the picked ready-made services (and their starting prices) to the clinic's catalogue. */
     public function importLibrary(Request $request, ServiceLibrary $library): JsonResponse
     {
+        // Imported services and their starting prices are for every branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $data = $request->validate(['codes' => ['required', 'array', 'min:1', 'max:200'], 'codes.*' => ['string', 'max:40']]);
 
         return $this->attemptJson(fn () => ['data' => ['added' => $library->import($this->clinicContext->clinic(), $data['codes'], $request->user())]], 201);
@@ -78,6 +83,8 @@ class ProcedureCatalogController extends Controller
 
     public function update(Request $request, ClinicalProcedure $procedure): JsonResponse
     {
+        // A service is one for every branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $this->inActiveClinic($procedure);
         $data = $this->validated($request, $procedure);
 
@@ -86,6 +93,8 @@ class ProcedureCatalogController extends Controller
 
     public function setActive(Request $request, ClinicalProcedure $procedure): JsonResponse
     {
+        // A service is one for every branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $this->inActiveClinic($procedure);
         $active = (bool) $request->validate(['active' => ['required', 'boolean']])['active'];
 
@@ -99,6 +108,8 @@ class ProcedureCatalogController extends Controller
     /** What this service uses from stock each time; an empty list means nothing. */
     public function materials(Request $request, ClinicalProcedure $procedure, TreatmentMaterials $materials): JsonResponse
     {
+        // A service is one for every branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $this->inActiveClinic($procedure);
         $data = $request->validate([
             'materials' => ['present', 'array', 'max:30'],

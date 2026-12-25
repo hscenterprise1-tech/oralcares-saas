@@ -31,13 +31,9 @@ beforeEach(function () {
         fn (ClinicQueueItem $item) => $doctor === null ? $item->update(['doctor_id' => null]) : null,
     );
     $this->sections = function (callable $as): array {
-        $sections = [];
-        $as()->get('/clinic/dashboard')->assertOk()->assertInertia(function (Assert $page) use (&$sections) {
-            // The sections come with the page, in the first response.
-            $sections = $page->component('ClinicPortal/CommandCenter/Index', false)->toArray()['props']['sections'];
-        });
+        $as()->get('/clinic/dashboard')->assertOk()->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', false));
 
-        return $sections;
+        return managementSections();
     };
     $this->figures = fn (array $sections) => collect($sections['today']['figures'])->keyBy('key');
     $this->inbox = fn (array $sections) => collect($sections['decisions']['items'])->keyBy('id');
@@ -122,8 +118,9 @@ test('the owner\'s money stays out of other roles\' homes', function () {
     [$receptionUser, $receptionSession] = $this->f->memberWithRole(ClinicRole::Receptionist);
     [$adminUser, $adminSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
 
-    // Reception's home is the Front Desk: never the Command Center, so no owner or clinic-wide money.
-    $this->actingAs($receptionUser)->withSession($receptionSession)->get('/clinic/dashboard')->assertRedirect(route('clinic.reception'));
+    // Reception has its own dashboard: never the Command Center, so no owner or clinic-wide money.
+    $this->actingAs($receptionUser)->withSession($receptionSession)->get('/clinic/dashboard')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', false)->missing('sections'));
     $this->actingAs($receptionUser)->withSession($receptionSession)->get('/clinic/reception')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('ClinicPortal/FrontDesk/Index', false)
         ->missing('sections')

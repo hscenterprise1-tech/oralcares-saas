@@ -5,6 +5,7 @@ import { useOwnerModeStepUp } from '@/clinic/ownerModeStepUp';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
 import { Field, Input, Select, Switch } from '@/clinic/ui/controls';
+import { useDentalLook } from '@/clinic/ui/dental';
 import { Modal } from '@/clinic/ui/Modal';
 import { Notice } from '@/clinic/ui/Notice';
 import { PageHeader } from '@/clinic/ui/PageHeader';
@@ -58,6 +59,8 @@ function RolesPage({ roles, areas, custom_roles, templates, links }: Props) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
   const stepUp = useOwnerModeStepUp();
   const [search, setSearch] = useState('');
+  const dental = useDentalLook();
+  const [picked, setPicked] = useState('Doctor');
   const [resetting, setResetting] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Props['custom_roles'][number] | null>(null);
@@ -108,6 +111,14 @@ function RolesPage({ roles, areas, custom_roles, templates, links }: Props) {
   const columnCount = roles.length + custom_roles.length + 1;
   const chosenTemplate = templates.find((t) => t.template === draft.template);
 
+  // One role at a time: the standard roles, then the clinic's own.
+  const people = [
+    ...roles.map((role) => ({ key: role.name, name: role.name, note: role.changes > 0 ? `${role.changes} changed by you` : role.seat === 'doctor' ? 'Doctor seat' : 'Staff seat', standard: role, custom: null })),
+    ...custom_roles.map((role) => ({ key: `custom-${role.id}`, name: role.name, note: `Your role · ${role.holders} ${role.holders === 1 ? 'person' : 'people'}`, standard: null, custom: role })),
+  ];
+  const current = people.find((p) => p.key === picked) ?? people[0];
+  const granted = (item: Item) => (current.custom ? current.custom.permissions.includes(item.permission) : item.roles[current.name].granted);
+
   return (
     <div className="w-full pb-12">
       <PageHeader
@@ -140,6 +151,75 @@ function RolesPage({ roles, areas, custom_roles, templates, links }: Props) {
         </div>
       </div>
 
+      {dental && current ? (
+        <div className="grid items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+          <nav aria-label="Choose a role" className="flex gap-2 overflow-x-auto pb-1 lg:sticky lg:top-24 lg:flex-col lg:overflow-visible lg:pb-0">
+            {people.map((person) => {
+              const on = person.key === current.key;
+
+              return (
+                <button key={person.key} type="button" aria-pressed={on} onClick={() => setPicked(person.key)} className={cn('apple-card flex min-h-14 shrink-0 items-center gap-3 rounded-[18px] px-3 py-2 text-left lg:w-full', on && 'apple-card-on')}>
+                  <span aria-hidden="true" className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-[13px] text-[14px] font-bold', on ? 'bg-[#0F766E] text-white' : 'bg-[#E6F4F2] text-[#0F766E]')}>
+                    {person.name.slice(0, 1)}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block whitespace-nowrap text-[14px] font-bold tracking-[-0.01em] text-[#1D1D1F]">{person.name}</span>
+                    <span className="block whitespace-nowrap text-[12px] text-[#6E6E73]">{person.note}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="min-w-0 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <h2 className="text-[20px] font-bold tracking-[-0.03em] text-[#063f3b]">What {current.name} can do</h2>
+              {current.standard && current.standard.changes > 0 && (
+                <Button size="sm" icon={RotateCcw} onClick={() => setResetting(current.name)}>Reset to standard</Button>
+              )}
+              {current.custom && (
+                <Button size="sm" tone="danger" icon={Trash2} onClick={() => setDeleting(current.custom)}>Delete role</Button>
+              )}
+            </div>
+            {shown.map((area) => (
+              <section key={area.key} aria-label={area.label} className="apple-card rounded-[22px] px-4 py-1 sm:px-5">
+                <h3 className="flex items-baseline justify-between gap-2 border-b border-[#E5E5EA] py-3 text-[15px] font-bold tracking-[-0.01em] text-[#1D1D1F]">
+                  {area.label}
+                  <span className="text-[12px] font-semibold text-[#6E6E73]">{area.items.filter(granted).length} of {area.items.length} on</span>
+                </h3>
+                <ul className="divide-y divide-[#F0F0F3]">
+                  {area.items.map((item) => {
+                    const cell = current.custom ? null : item.roles[current.name];
+
+                    return (
+                      <li key={item.permission} className="flex items-center justify-between gap-4 py-3">
+                        <div className="min-w-0">
+                          <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-[#1D1D1F]">
+                            {item.label}
+                            {item.sensitive && <span className="rounded-full bg-cx-amber-bg px-2 py-0.5 text-[10.5px] font-semibold text-cx-amber-ink">Sensitive</span>}
+                            {item.locked && <span className="inline-flex items-center gap-1 rounded-full bg-cx-slate-bg px-2 py-0.5 text-[10.5px] font-semibold text-cx-slate-ink"><Lock className="h-3 w-3" aria-hidden="true" /> Owner only</span>}
+                          </p>
+                          <p className="mt-0.5 text-[12.5px] leading-snug text-[#6E6E73]">{item.description}</p>
+                          {cell?.changed && <p className="mt-0.5 text-[12px] font-semibold text-[#B54708]">Changed by you. Standard: {cell.default ? 'on' : 'off'}</p>}
+                        </div>
+                        <span className="shrink-0">
+                          <Switch
+                            aria-label={`${item.label} for ${current.name}`}
+                            checked={granted(item)}
+                            disabled={item.locked || busy}
+                            onCheckedChange={(on) => (current.custom ? toggleCustom(current.custom, item, on) : toggle(current.name, item, on))}
+                          />
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+            {shown.length === 0 && <p className="apple-card rounded-[22px] px-5 py-8 text-center text-[13px] text-cx-text-2">Nothing matches your search.</p>}
+          </div>
+        </div>
+      ) : (
       <div className={cn(SURFACE, 'max-h-[calc(100vh-9rem)] overflow-auto')}>
         <table className="w-full min-w-[820px] text-left text-[13px]">
           <caption className="sr-only">What each role may do</caption>
@@ -217,6 +297,7 @@ function RolesPage({ roles, areas, custom_roles, templates, links }: Props) {
         </table>
         {shown.length === 0 && <p className="px-5 py-8 text-center text-[13px] text-cx-text-2">Nothing matches your search.</p>}
       </div>
+      )}
 
       {resetting && (
         <Modal
@@ -241,7 +322,7 @@ function RolesPage({ roles, areas, custom_roles, templates, links }: Props) {
           onOpenChange={(open) => !open && setCreating(false)}
           size="sm"
           title="New role"
-          description="Start from a template, then switch permissions on or off in the table. Give the role to people from People's access."
+          description="Start from a template, then switch permissions on or off. Give the role to people from People's access."
           footer={
             <>
               <Button onClick={() => setCreating(false)} disabled={stepUp.busy}>Cancel</Button>

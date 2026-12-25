@@ -66,9 +66,11 @@ final class BranchReach
         // A choice for this login, or a custom role, holds at every branch the login works at.
         $granted = $custom->apply($membership, $permission->value, false);
         $revoked = ! $custom->apply($membership, $permission->value, true);
-        if ($revoked || ($permissionId === null && ! $granted)) {
+        if ($revoked) {
             return new self([], false);
         }
+        // A permission with no row yet can still be given by the owner's own choice for a role (below).
+        $permissionId ??= 0;
 
         $viaRoles = DB::table($tables['model_has_roles'])->where('model_type', User::class)->where('model_id', $user->id)
             ->whereIn('branch_id', $clinicBranches)

@@ -407,7 +407,7 @@ class PhysioRecord
             if (! in_array($item->status, [QueueItemStatus::Waiting, QueueItemStatus::Called, QueueItemStatus::InConsultation], true)) {
                 throw new DomainException('This patient is no longer in today\'s queue.');
             }
-            app(PatientCareGuard::class)->assertCanReceiveCare(Patient::query()->withoutGlobalScopes()->findOrFail($treatment->patient_id));
+            app(PatientCareGuard::class)->assertNotDeleted(Patient::query()->withoutGlobalScopes()->findOrFail($treatment->patient_id));
 
             $deskOpened = $item->encounter_id === null;
             $encounter = app(EncounterWorkspace::class)->startFromQueue($item, $practitioner);
@@ -566,7 +566,7 @@ class PhysioRecord
             throw new InvalidArgumentException('Choose the treatment the package is for.');
         }
 
-        return $this->packages->sell($this->findTreatment((int) $data['patient_treatment_id'], $patient->clinic_id, $patient->id), $branch, $data, $seller);
+        return $this->packages->sell($this->findTreatment((int) $data['patient_treatment_id'], $patient->clinic_id, $patient->id), $branch, $data, $seller, source: 'patient_sale');
     }
 
     public function cancelPackage(PatientSessionPackage $package, User $by): PatientSessionPackage

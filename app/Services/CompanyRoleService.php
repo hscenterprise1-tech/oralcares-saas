@@ -3,13 +3,16 @@
 namespace App\Services;
 
 use App\ClinicRole;
+use App\Models\SecurityAuditLog;
 use App\Models\User;
 use App\Services\Security\SecurityAudit;
 use App\Support\Company\CompanyRoleCatalogue;
+use App\UserType;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * The company's own roles: which exist, who holds them, and how one is given.
@@ -58,6 +61,8 @@ class CompanyRoleService
         return Role::query()
             ->whereNotIn('name', [...$this->clinicRoleNames(), ...CompanyRoleCatalogue::RETIRED])
             ->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', self::TEAM))
+            /* Roles the company does not use yet are not offered; one made by hand is not in the catalogue and stays. */
+            ->whereNotIn('name', array_diff(array_keys(CompanyRoleCatalogue::roles()), array_keys(CompanyRoleCatalogue::ACTIVE)))
             ->withCount('permissions')
             ->orderBy('name')
             ->get();
@@ -100,6 +105,12 @@ class CompanyRoleService
     public function holderIds(Role $role): Collection
     {
         return $this->assignments()->where('role_id', $role->id)->pluck('model_id');
+    }
+
+    /** The table the roles are kept in. */
+    public function table(): string
+    {
+        return (string) config('permission.table_names.roles');
     }
 
     /** Roles only a master admin may give or take away. */
@@ -146,11 +157,130 @@ class CompanyRoleService
     {
         $held = $this->holds($user, $role);
 
+        if (! $held) {
+            $this->refuseUnassignable($user, $role);
+        }
+
         $this->inCompanyScope($user, fn () => $user->assignRole($role));
 
         if (! $held) {
             app(SecurityAudit::class)->record('company.role_assigned', $user, ['role' => $role->name]);
         }
+    }
+
+    /**
+     * Stop a role being newly given that company staff are not given.
+     *
+     * Clinic roles and branch-tied roles belong to customers (their permission names collide with Company ones, so a
+     * company login holding one would open Company pages). Retired roles stay on whoever holds them and are not given
+     * again. Only company staff and the master admin hold a company role at all. Taking a role away is never refused
+     * here, so a role given before this rule can always be removed.
+     */
+    private function refuseUnassignable(User $user, Role $role): void
+    {
+        $reason = match (true) {
+            $this->isClinicRole($role) => "{$role->name} belongs to a customer clinic and cannot be given to company staff.",
+            in_array($role->name, CompanyRoleCatalogue::RETIRED, true) => "{$role->name} is retired and is not given any more. Give the role that replaced it.",
+            ! in_array($user->user_type, [UserType::CompanyUser, UserType::MasterAdmin], true) => 'Only company staff can hold a company role.',
+            default => null,
+        };
+
+        if ($reason === null) {
+            return;
+        }
+
+        app(SecurityAudit::class)->record('company.role_assign_refused', $user, ['role' => $role->name]);
+
+        abort(422, $reason);
+    }
+
+    /**
+     * Roles whose permissions the CEO has changed on purpose and not put back. Read from the audit trail, which cannot be
+     * edited, so no extra storage exists to get out of step. The catalogue seeder and the sync command leave these alone.
+     *
+     * @return list<string>
+     */
+    public function customisedRoleNames(): array
+    {
+        $latest = [];
+
+        SecurityAuditLog::query()
+            ->whereIn('event', ['company.role_permissions_changed', 'company.role_permissions_reset'])
+            ->where('subject_type', 'Role')
+            ->orderBy('id')
+            ->get(['subject_id', 'event'])
+            ->each(function (SecurityAuditLog $row) use (&$latest) {
+                $latest[$row->subject_id] = $row->event;
+            });
+
+        $changed = array_keys(array_filter($latest, fn (string $event) => $event === 'company.role_permissions_changed'));
+
+        return Role::query()->whereIn('id', $changed)->pluck('name')->all();
+    }
+
+    /**
+     * Give a role exactly these permissions, and record what was added and what was taken away.
+     *
+     * @param  list<string>  $names
+     * @return array{added: list<string>, removed: list<string>}
+     */
+    public function setPermissions(Role $role, array $names, string $event = 'company.role_permissions_changed'): array
+    {
+        setPermissionsTeamId(null);
+        $before = $role->permissions()->pluck('name')->all();
+        $added = array_values(array_diff($names, $before));
+        $removed = array_values(array_diff($before, $names));
+
+        if ($added === [] && $removed === []) {
+            return ['added' => [], 'removed' => []];
+        }
+
+        DB::transaction(function () use ($role, $names, $added, $removed, $before, $event) {
+            $role->syncPermissions($names);
+
+            app(SecurityAudit::class)->record($event, $role, [
+                'role' => $role->name,
+                'added' => $added,
+                'removed' => $removed,
+                'permissions_before' => count($before),
+                'permissions_after' => count($names),
+            ]);
+        });
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return ['added' => $added, 'removed' => $removed];
+    }
+
+    /**
+     * Where the roles in this database differ from the approved catalogue: what a catalogue role lacks, and what it
+     * holds that the catalogue does not list. Roles made by hand, retired roles and clinic roles are not compared.
+     *
+     * @return list<array{role: string, missing: list<string>, extra: list<string>}>
+     */
+    public function catalogueDrift(): array
+    {
+        $drift = [];
+
+        $customised = $this->customisedRoleNames();
+
+        foreach (CompanyRoleCatalogue::roles() as $name => $definition) {
+            if (in_array($name, $customised, true)) {
+                continue;
+            }
+
+            $role = Role::query()->where('name', $name)->where('guard_name', 'web')
+                ->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', self::TEAM))->first();
+            $held = $role ? $role->permissions()->pluck('name')->all() : [];
+            $missing = array_values(array_diff($definition['permissions'], $held));
+            $extra = array_values(array_diff($held, $definition['permissions']));
+
+            if ($role === null || $missing !== [] || $extra !== []) {
+                $drift[] = ['role' => $name, 'missing' => $missing, 'extra' => $extra];
+            }
+        }
+
+        return $drift;
     }
 
     public function revoke(User $user, Role $role): void

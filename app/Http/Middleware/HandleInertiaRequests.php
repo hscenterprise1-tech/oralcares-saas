@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\ClinicRole;
 use App\Models\CompanyAttendanceRecord;
 use App\Models\User;
+use App\Services\Billing\BranchPayments;
 use App\Services\ClinicContext;
 use App\Services\Onboarding\OnboardingGate;
 use App\Services\OwnerMode\OwnerMode;
@@ -68,7 +69,18 @@ class HandleInertiaRequests extends Middleware
         $canonical = collect(array_keys(CrmPermissions::ALIASES))
             ->filter(fn (string $permission) => CrmPermissions::check($user, $permission));
 
-        return $granted->concat($canonical)->unique()->values();
+        /*
+         * The Command Center's gate asks for four permissions at once and a
+         * navigation entry carries one, so the gate's own name stands in for
+         * the four — present only when `CommandCenterAccess` would let this
+         * user in. The menu, the palette and the Dashboard shortcut all read
+         * it through the shared guard, so none of them keeps a copy of the rule.
+         */
+        $derived = \App\Services\CommandCenter\CommandCenterAccess::allows($user instanceof User ? $user : null)
+            ? [\App\Services\CommandCenter\CommandCenterAccess::GATE]
+            : [];
+
+        return $granted->concat($canonical)->concat($derived)->unique()->values();
     }
 
     /**
@@ -288,7 +300,7 @@ class HandleInertiaRequests extends Middleware
             'slug' => $clinic->slug,
             'organization_id' => $clinic->organization_id,
             // Where patients pay by UPI, for the QR code on payment screens.
-            'upi_id' => data_get($clinic->billing_config, 'upi_id'),
+            'upi_id' => app(BranchPayments::class)->effectiveUpi($clinic, $branch),
             'active_branch' => $branch ? [
                 'id' => $branch->id,
                 'name' => $branch->name,
@@ -384,6 +396,8 @@ class HandleInertiaRequests extends Middleware
             // GET ?q=: the top bar's search (pages, patients, appointments, support), decided on the server.
             'search' => route('clinic.search', $parameters, false),
             'ownerMode' => route('clinic.owner-mode.store', $parameters, false),
+            // The profile menu's "Dashboard preferences".
+            'preferences' => route('clinic.preferences.dashboard', $parameters, false),
             'notifications' => route('api.notifications.index', [], false),
             'notificationsUnreadCount' => route('api.notifications.unreadCount', [], false),
             'notificationsMarkAllRead' => route('api.notifications.markAllAsRead', [], false),

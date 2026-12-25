@@ -1,8 +1,10 @@
 <?php
 
 use App\ClinicRole;
+use App\Models\ClinicWhatsAppSettings;
 use App\Models\Notification;
 use App\Models\PatientFollowUp;
+use App\Models\WhatsAppConnection;
 use App\Services\Communication\PatientMessaging;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +36,7 @@ beforeEach(function () {
     $this->asDoctor = fn () => $this->actingAs($this->doctorUser)->withSession($this->doctorSession);
 });
 
-test('a doctor starts on their own overdue follow-ups; everyone\'s is one switch away', function () {
+test('a doctor starts on their own overdue follow-ups, and never sees another doctor\'s patients', function () {
     $mineOverdue = ($this->followUp)('2026-10-01', $this->doctor);
     ($this->followUp)('2026-10-03', $this->f->doctorA);
     ($this->followUp)('2026-10-07', $this->doctor);
@@ -46,7 +48,7 @@ test('a doctor starts on their own overdue follow-ups; everyone\'s is one switch
         ->and($mine['followUps']['data'][0]['days_overdue'])->toBe(6)
         ->and($mine['counts'])->toBe(['overdue' => 1, 'today' => 1]);
 
-    expect(count(($this->board)($this->asDoctor, ['mine' => '0'])['followUps']['data']))->toBe(2)
+    expect(count(($this->board)($this->asDoctor, ['mine' => '0'])['followUps']['data']))->toBe(1)
         ->and(count(($this->board)($this->asDoctor, ['tab' => 'upcoming'])['followUps']['data']))->toBe(1);
 });
 
@@ -77,6 +79,10 @@ test('urgent follow-ups lead within a day; done ones leave the open lists', func
 });
 
 test('the list says where the patient\'s reminder for each date stands', function () {
+    WhatsAppConnection::create(['mode' => WhatsAppConnection::SHARED, 'label' => 'OralCares common', 'display_phone_number' => '919000000001',
+        'phone_number_id' => 'PN-SHARED', 'business_account_id' => 'WABA-1', 'access_token' => 'EAA-shared', 'status' => 'active']);
+    $whatsApp = ClinicWhatsAppSettings::query()->withoutGlobalScopes()->create(['clinic_id' => $this->f->clinic->id, 'enabled' => true, 'mode' => 'common',
+        'automations' => ['follow_up_reminder' => true]]);
     $reminded = ($this->followUp)('2026-10-12', $this->doctor);
     ($this->followUp)('2026-10-13', $this->doctor);
     app(PatientMessaging::class)->followUpDue($reminded);
@@ -85,8 +91,20 @@ test('the list says where the patient\'s reminder for each date stands', functio
 
     expect($reminders())->toBe([['state' => 'scheduled', 'on' => '2026-10-11'], ['state' => 'none', 'on' => null]]);
 
-    Notification::query()->where('event_key', "follow_up:{$reminded->id}:20261012")->update(['status' => 'sent', 'sent_at' => now()]);
+    // WhatsApp switched off: still waiting, but it cannot be said to go out.
+    $whatsApp->update(['enabled' => false]);
+    expect($reminders()[0])->toBe(['state' => 'blocked', 'on' => '2026-10-11']);
+
+    $message = fn () => Notification::query()->where('event_key', "follow_up:{$reminded->id}:20261012");
+    $message()->update(['status' => 'skipped']);
+    expect($reminders()[0])->toBe(['state' => 'failed', 'on' => null]);
+
+    $message()->update(['status' => 'sent', 'sent_at' => now()]);
     expect($reminders()[0])->toBe(['state' => 'sent', 'on' => '2026-10-07']);
+
+    // Marked delivered by SMS by an older release: nothing was ever sent.
+    $message()->update(['status' => 'delivered', 'channel' => 'sms']);
+    expect($reminders()[0])->toBe(['state' => 'failed', 'on' => null]);
 });
 
 test('billing staff have no follow-up worklist', function () {

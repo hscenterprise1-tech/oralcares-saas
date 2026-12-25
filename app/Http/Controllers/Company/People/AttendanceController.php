@@ -54,7 +54,7 @@ class AttendanceController extends Controller
         $hours = CompanyOfficeHours::current();
 
         return Inertia::render('Company/People/AttendanceOverview', [
-            'summary' => $this->attendance->dailySummary($date),
+            'summary' => $this->attendance->dailySummary($date, $request->user()),
             'records' => $records->get()->map(fn (CompanyAttendanceRecord $record) => $this->row($record) + [
                 'is_late' => $record->check_in_at !== null && $record->check_in_at->greaterThan(
                     $hours->lateAfter($record->check_in_at->copy()->setTimezone($record->timezone ?: config('app.timezone')))

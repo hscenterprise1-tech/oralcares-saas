@@ -13,9 +13,9 @@ export interface ActivityPoint {
 type SeriesKey = 'sent' | 'delivered' | 'read' | 'replied';
 
 const SERIES: { key: SeriesKey; label: string; hue: string }[] = [
-  { key: 'sent', label: 'Sent', hue: '#2F6BE4' },
-  { key: 'delivered', label: 'Delivered', hue: '#3E93A3' },
-  { key: 'read', label: 'Read', hue: '#7C6FE0' },
+  { key: 'sent', label: 'Sent', hue: '#235496' },
+  { key: 'delivered', label: 'Delivered', hue: '#0E8793' },
+  { key: 'read', label: 'Read', hue: '#235496' },
   { key: 'replied', label: 'Replied', hue: '#2FA96B' },
 ];
 
@@ -95,14 +95,14 @@ export function ActivityChart({ data, className }: { data: ActivityPoint[]; clas
               tickLine={false}
               axisLine={false}
               minTickGap={28}
-              tick={{ fontSize: 11, fill: '#7A8499' }}
+              tick={{ fontSize: 12, fill: '#475569' }}
             />
             <YAxis
               allowDecimals={false}
               tickLine={false}
               axisLine={false}
               width={44}
-              tick={{ fontSize: 11, fill: '#7A8499' }}
+              tick={{ fontSize: 12, fill: '#475569' }}
             />
             <Tooltip
               cursor={{ stroke: '#C9CDD6', strokeDasharray: '3 4' }}

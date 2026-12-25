@@ -238,7 +238,7 @@ export default function AudiencesIndex({
       <CrmSection
         step={0}
         icon={Target}
-        hue="#8B5CF6"
+        hue="#235496"
         title="Segments"
         description={`${audiences.total} segment${audiences.total === 1 ? '' : 's'}`}
         actions={

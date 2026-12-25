@@ -11,7 +11,8 @@ import {
   CrmSelect,
 } from '@/pages/Company/design';
 import { cn } from '@/lib/utils';
-import { moduleRail, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { useModuleRail } from '@/pages/Company/design/useModuleRail';
 import { notificationApi } from './notificationApi';
 
 /**
@@ -37,15 +38,15 @@ interface ServerPreferences {
 }
 
 const CHANNELS = [
-  { id: 'email', name: 'Email', description: 'Receive an email for notifications.', icon: Mail, hue: '#2F6BE4' },
+  { id: 'email', name: 'Email', description: 'Receive an email for notifications.', icon: Mail, hue: '#235496' },
   { id: 'whatsapp', name: 'WhatsApp', description: 'Receive messages on WhatsApp.', icon: MessageCircle, hue: '#2FA96B' },
 ];
 
 const CATEGORIES = [
   { id: 'system', name: 'System alerts', hue: '#565F73' },
-  { id: 'patient', name: 'Patient events', hue: '#2F6BE4' },
+  { id: 'patient', name: 'Patient events', hue: '#235496' },
   { id: 'billing', name: 'Billing & invoices', hue: '#2AA79B' },
-  { id: 'workflow', name: 'Workflow approvals', hue: '#7C6FE0' },
+  { id: 'workflow', name: 'Workflow approvals', hue: '#235496' },
   { id: 'appointment', name: 'Appointments', hue: '#F59245' },
 ];
 
@@ -126,10 +127,12 @@ export default function NotificationPreferences() {
     }
   };
 
+  const rail = useModuleRail('home');
+
   return (
     <CompanyShell
       title="Notification preferences"
-      rail={moduleRail('home')}
+      rail={rail}
       settingsHref={moduleSettingsHref('home')}
     >
       <CrmPageHead
@@ -144,7 +147,7 @@ export default function NotificationPreferences() {
           title="Channels"
           description="In-app notifications cannot be turned off."
           icon={BellRing}
-          hue="#2F6BE4"
+          hue="#235496"
         >
           <ul className="space-y-3">
             {CHANNELS.map((channel) => (
@@ -173,7 +176,7 @@ export default function NotificationPreferences() {
           title="Quiet hours"
           description="Notifications are muted in this window. Urgent ones still come through."
           icon={MoonStar}
-          hue="#7C6FE0"
+          hue="#235496"
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <CrmFormField label="Start">

@@ -9,6 +9,7 @@ use App\Models\DeletionRequest;
 use App\Models\Patient;
 use App\Models\User;
 use App\Services\Billing\EncounterCheckout;
+use App\Services\Clinical\ClinicalPrivacy;
 use App\Services\ClinicContext;
 use App\Services\Governance\DeletionGovernance;
 use App\Services\OwnerMode\OwnerMode;
@@ -395,7 +396,7 @@ class Patient360SectionPolicy
             'dental' => $workspaces['dental'],
             // The dental record for the front desk (teeth under treatment, lab status) and for billing (treatment, estimates).
             'dental_operational' => ! $clinical && ($appointments || $queue) && $this->access->specialtyWorkspaces($patient)['dental'],
-            'dental_financial' => ! $clinical && $financial && $this->access->specialtyWorkspaces($patient)['dental'],
+            'dental_financial' => ! $clinical && $financial && app(ClinicalPrivacy::class)->canViewTreatments($user) && $this->access->specialtyWorkspaces($patient)['dental'],
             'physio' => $workspaces['physio'],
             'appointments' => $appointments,
             'financial' => $financial,

@@ -8,6 +8,7 @@ use App\Models\PatientTimelineEvent;
 use App\Models\PatientVisit;
 use App\Services\ClinicContext;
 use App\Services\Patient\PatientCareGuard;
+use App\Services\Patient\PatientReach;
 use App\Support\ClinicClock;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,8 +37,10 @@ class VisitController extends Controller
         $branch = $this->clinicContext->branchScopeOrAbort();
         $date = $request->validate(['date' => ['nullable', 'date']])['date'] ?? null;
 
+        $reach = app(PatientReach::class);
         $query = PatientVisit::withoutGlobalScopes()
             ->where('clinic_id', $clinic->id)
+            ->when($reach->isNarrowed(), fn ($q) => $q->whereIn('patient_id', $reach->patientIds()))
             ->when($branch, fn ($q) => $q->where('branch_id', $branch->id))
             ->when($date, fn ($q) => $q->whereOnDate('visit_date', $date))
             ->with(['patient', 'doctor', 'branch', 'caseNumber', 'queueItem'])

@@ -127,7 +127,7 @@ export default function CustomerJourneyView({ contact, timeline }: JourneyProps)
       <CrmSection
         step={1}
         icon={Route}
-        hue="#7C6FE0"
+        hue="#235496"
         title="Everything that happened"
         description={
           timeline.length === 0
@@ -148,7 +148,7 @@ export default function CustomerJourneyView({ contact, timeline }: JourneyProps)
                   key={index}
                   as="li"
                   icon={inbound ? ArrowDownLeft : outbound ? ArrowUpRight : Dot}
-                  hue={inbound ? '#1F9D66' : outbound ? '#2F6BE4' : '#7C6FE0'}
+                  hue={inbound ? '#1F9D66' : outbound ? '#235496' : '#235496'}
                   kicker={`${inbound ? 'They wrote · ' : outbound ? 'We sent · ' : ''}${fullDate(event.timestamp)}`}
                   title={event.title}
                   meta={event.description ? <span className="whitespace-pre-wrap">{event.description}</span> : undefined}

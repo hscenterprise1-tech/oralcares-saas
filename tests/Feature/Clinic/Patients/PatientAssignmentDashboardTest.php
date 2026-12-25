@@ -64,14 +64,15 @@ test('Today shows a practitioner their own patients: booked with them today and 
         ->where('mine.booked_today', 1)
         ->where('mine.assigned', 1));
 
-    // A doctor-owner in Doctor Mode lands on the Doctor Dashboard (Today).
-    $this->get('/clinic/dashboard')->assertRedirect(route('clinic.consultations.index'));
+    // A doctor-owner in Doctor Mode lands on the Doctor dashboard.
+    $this->get('/clinic/dashboard')->assertOk()
+        ->assertInertia(fn ($page) => $page->component('ClinicPortal/Dashboard/Index', false)->where('layout', fn ($layout) => collect($layout)->pluck('id')->contains('my_waiting')));
 
     $this->withSession(withOwnerMode([ClinicContext::SESSION_CLINIC_MEMBERSHIP_ID => $membership->id, ClinicContext::SESSION_BRANCH_ID => $this->branch->id]))
         ->get('/clinic/dashboard')->assertOk()
-        ->assertInertia(fn ($page) => $page->component('ClinicPortal/CommandCenter/Index', false)
-            ->where('sections.mine.state', 'ready')
-            ->where('sections.mine.figures.0.key', 'my_waiting'));
+        ->assertInertia(fn ($page) => $page->component('ClinicPortal/Dashboard/Index', false)
+            ->where('layout', fn ($layout) => collect($layout)->pluck('id')->contains('my_waiting')));
+    expect(managementSections()['mine']['figures'][0]['key'])->toBe('my_waiting');
 });
 
 test('someone with no clinical profile gets no own-patients figures on Today and no My day band anywhere', function () {

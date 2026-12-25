@@ -28,7 +28,7 @@ import { PeopleShell } from './components/PeopleShell';
  * Past holidays stay. Attendance was recorded against them.
  */
 
-const HUE = { blue: '#2F6BE4', orange: '#F59245', teal: '#3E93A3' } as const;
+const HUE = { blue: '#235496', orange: '#F59245', teal: '#0E8793' } as const;
 
 interface PatternDay {
   day_of_week: number;

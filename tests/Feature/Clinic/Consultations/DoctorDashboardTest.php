@@ -24,7 +24,7 @@ beforeEach(function () {
     [$this->doctorUser, $this->doctorSession] = $this->f->memberWithRole(ClinicRole::Doctor);
     $this->me = $this->f->doctor('Dr. Me', $this->doctorUser);
     $this->asDoctor = fn () => $this->actingAs($this->doctorUser)->withSession($this->doctorSession);
-    $this->patient = $this->f->patient('Ravi', 'Kumar');
+    $this->patient = $this->f->patient('Ravi', 'Kumar', ['current_practitioner_id' => $this->me->id]);
     $this->dashboard = function (array $query = []) {
         $props = null;
         ($this->asDoctor)()->get(route('clinic.consultations.index', $query))->assertOk()
@@ -44,7 +44,8 @@ test('the doctor\'s home is the dashboard: the day\'s queue beside their own app
     $this->f->appointment($this->f->patient('Other', 'Doctor'), $this->f->doctorA, CarbonImmutable::parse('2026-10-15 12:00', 'Asia/Kolkata'));
     $this->f->appointment($this->f->patient('Gone', 'Away'), $this->me, CarbonImmutable::parse('2026-10-15 12:30', 'Asia/Kolkata'), AppointmentStatus::Cancelled);
 
-    ($this->asDoctor)()->get('/clinic/dashboard')->assertRedirect(route('clinic.consultations.index'));
+    ($this->asDoctor)()->get('/clinic/dashboard')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', false)->where('layout', fn ($layout) => collect($layout)->pluck('id')->contains('my_waiting')));
     $props = ($this->dashboard)();
 
     expect($props['today']['waiting'])->toHaveCount(1)

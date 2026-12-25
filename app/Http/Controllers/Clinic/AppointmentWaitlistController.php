@@ -10,6 +10,7 @@ use App\Models\Patient;
 use App\Services\Appointments\AppointmentAvailabilityService;
 use App\Services\Appointments\AppointmentWaitlist;
 use App\Services\ClinicContext;
+use App\Services\Patient\PatientBranchAccess;
 use App\Services\Patient\PatientCareGuard;
 use App\Support\ClinicClock;
 use Illuminate\Http\RedirectResponse;
@@ -53,6 +54,9 @@ class AppointmentWaitlistController extends Controller
         if (! empty($data['patient_id'])) {
             $patient = Patient::withoutGlobalScopes()->where('clinic_id', $clinic->id)->find($data['patient_id'])
                 ?? throw ValidationException::withMessages(['patient_id' => 'Choose a patient of this clinic.']);
+            if (! app(PatientBranchAccess::class)->allows($patient)) {
+                throw ValidationException::withMessages(['patient_id' => 'Choose a patient of this clinic.']);
+            }
             app(PatientCareGuard::class)->assertCanReceiveCare($patient);
             $name = $patient->full_name;
             $phone = (string) ($patient->phone ?: $phone);
@@ -77,7 +81,7 @@ class AppointmentWaitlistController extends Controller
     public function destroy(Request $request, AppointmentWaitlistEntry $entry): RedirectResponse
     {
         [$clinic, $branch] = $this->scope();
-        abort_unless((int) $entry->clinic_id === $clinic->id && (int) $entry->branch_id === $branch->id && $entry->status === AppointmentWaitlistEntry::WAITING, 404);
+        abort_unless((int) $entry->clinic_id === $clinic->id && (int) $entry->branch_id === $branch->id && $entry->status === AppointmentWaitlistEntry::WAITING && $this->waitlist->visible($entry), 404);
 
         $this->waitlist->close($entry, AppointmentWaitlistEntry::REMOVED, $request->user());
 

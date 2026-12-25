@@ -1,15 +1,20 @@
 <?php
 
 use App\AppointmentStatus;
+use App\ClinicPermission;
 use App\ClinicRole;
 use App\Models\ClinicExpense;
+use App\Models\ClinicMembership;
 use App\Models\CompanyFeature;
 use App\Models\CompanyPlan;
 use App\Models\CompanySubscription;
 use App\Models\Leave;
 use App\Services\Business\ClinicExpenses;
+use App\Services\ClinicContext;
 use App\Services\Inventory\ClinicInventory;
+use App\Services\Staff\ClinicRolePermissions;
 use App\Services\Staff\LeaveWorkflow;
+use App\Support\Dashboards\DashboardPreferences;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\ReceptionFixture;
@@ -21,10 +26,13 @@ use Tests\Support\ReceptionFixture;
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-20 10:00', 'Asia/Kolkata'));
     $this->f = ReceptionFixture::make('numbers');
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     $plan = CompanyPlan::factory()->create();
     $plan->features()->sync(collect(['patients', 'appointments', 'billing', 'inventory'])
         ->map(fn (string $key) => (CompanyFeature::where('key', $key)->first() ?? CompanyFeature::factory()->create(['key' => $key]))->id)->all());
     CompanySubscription::factory()->create(['clinic_id' => $this->f->clinic->id, 'company_plan_id' => $plan->id]);
+    // The numbers card waits in Customize; here the clinic has switched it on.
+    app(DashboardPreferences::class)->saveDefault($this->f->clinic, 'default', ['order' => [], 'hidden' => [], 'shown' => ['numbers'], 'wide' => [], 'period' => null], null);
     $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession(withOwnerMode($this->f->session));
     $this->props = function ($request, string $url): array {
         $props = [];
@@ -57,8 +65,11 @@ test('the home numbers follow the dates and the doctor asked for', function () {
     expect(($this->figures)($chosen, 'visits'))->toMatchArray(['appointments' => 1, 'missed' => 1]);
 });
 
-test('money in the home numbers goes to the owner only', function () {
+test('money in the home numbers goes to the owner, and to an administrator only when given it', function () {
     [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    foreach ([ClinicPermission::BillingView, ClinicPermission::CollectionsView] as $permission) {
+        app(ClinicRolePermissions::class)->set($this->f->clinic, ClinicRole::ClinicAdmin, $permission, false, $this->f->owner);
+    }
 
     $mine = ($this->props)(($this->asOwner)(), '/clinic/dashboard')['numbers'];
     $theirs = ($this->props)($this->actingAs($admin)->withSession($session), '/clinic/dashboard')['numbers'];
@@ -69,7 +80,9 @@ test('money in the home numbers goes to the owner only', function () {
 
 test('leave and expenses can be decided from the approvals page', function () {
     $leave = app(LeaveWorkflow::class)->request($this->f->clinic, $this->f->doctorA, ['leave_type' => array_key_first(config('clinic_staff.leave_types')), 'start_date' => '2026-10-25', 'end_date' => '2026-10-26'], $this->f->owner);
-    [$admin] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    [$admin, $adminSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    auth()->login($admin);
+    app(ClinicContext::class)->setMembership(ClinicMembership::query()->withoutGlobalScopes()->findOrFail($adminSession[ClinicContext::SESSION_CLINIC_MEMBERSHIP_ID]));
     $category = app(ClinicExpenses::class)->categories($this->f->clinic)->first();
     app(ClinicExpenses::class)->record($this->f->clinic, ['title' => 'Chair repair', 'amount' => 900, 'spent_on' => '2026-10-20', 'category_id' => $category->id, 'branch_id' => $this->f->branch->id], $admin, null);
 

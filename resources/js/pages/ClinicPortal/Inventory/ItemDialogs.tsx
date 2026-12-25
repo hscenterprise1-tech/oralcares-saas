@@ -45,7 +45,7 @@ export function ItemModal({ item, categories, url, onClose }: { item: Item | nul
   );
 }
 
-export function ReceiveModal({ item, vendors, url, onClose }: { item: Item; vendors: Named[]; url: string; onClose: () => void }) {
+export function ReceiveModal({ item, vendors, canAddSupplier, url, onClose }: { item: Item; vendors: Named[]; canAddSupplier: boolean; url: string; onClose: () => void }) {
   const errors = useErrors();
   const [key] = useState(() => requestKey('stockin'));
   const [form, setForm] = useState({ quantity: '', batch_number: '', expiry_date: '', unit_cost: '', vendor_id: '', vendor_name: '', invoice_reference: '', notes: '' });
@@ -68,9 +68,11 @@ export function ReceiveModal({ item, vendors, url, onClose }: { item: Item; vend
       <Field label="Bought from" htmlFor="in-vendor" error={errors.vendor_id}>
         <Select id="in-vendor" value={form.vendor_id} onChange={(event) => setForm({ ...form, vendor_id: event.target.value, vendor_name: '' })} options={vendors.map((v) => ({ value: String(v.id), label: v.name }))} placeholder="Choose supplier" />
       </Field>
-      <Field label="Or type a new supplier" htmlFor="in-vendor-name" error={errors.vendor_name}>
-        <Input id="in-vendor-name" value={form.vendor_name} onChange={(event) => setForm({ ...form, vendor_name: event.target.value, vendor_id: '' })} maxLength={120} />
-      </Field>
+      {canAddSupplier && (
+        <Field label="Or type a new supplier" htmlFor="in-vendor-name" error={errors.vendor_name}>
+          <Input id="in-vendor-name" value={form.vendor_name} onChange={(event) => setForm({ ...form, vendor_name: event.target.value, vendor_id: '' })} maxLength={120} />
+        </Field>
+      )}
       <Field label="Bill number" htmlFor="in-invoice" error={errors.invoice_reference}>
         <Input id="in-invoice" value={form.invoice_reference} onChange={(event) => set('invoice_reference')(event.target.value)} maxLength={80} />
       </Field>

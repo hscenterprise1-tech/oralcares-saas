@@ -115,6 +115,8 @@ interface Props {
     buckets: Record<string, number>;
   };
   lifetime: { collected: number; invoiced: number; expenses: number };
+  /** This month's tax as the GST report adds it up; null for a role that may not open that report. */
+  gst?: { month: string; invoices: number; taxable: number; tax: number; credit_notes: number; input_tax: number } | null;
   trend: TrendPoint[];
   expense_breakdown: Array<{ category: string; paid: number; approved_unpaid: number; total: number }>;
   payroll: {
@@ -148,7 +150,7 @@ interface Props {
     collected: number;
     unlinked_collected: number;
   };
-  can: { viewExpenses: boolean; viewPayroll: boolean; viewInvoices: boolean };
+  can: { viewExpenses: boolean; viewPayroll: boolean; viewInvoices: boolean; viewRevenue: boolean };
 }
 
 /* ─────────────────────────────────────────────────── formatting */
@@ -266,6 +268,7 @@ export default function FinanceOverview({
   commitments,
   receivables,
   lifetime,
+  gst = null,
   trend = [],
   expense_breakdown = [],
   payroll,
@@ -335,7 +338,7 @@ export default function FinanceOverview({
                 ? `${recurring.active_subscriptions} active · ${recurring.unrecorded_subscriptions} unrecorded`
                 : `${recurring.active_subscriptions} active · ${recurring.active_clinics} ${recurring.active_clinics === 1 ? 'account' : 'accounts'}`
             }
-            href="/company/finance/revenue"
+            href={can.viewRevenue ? '/company/finance/revenue' : undefined}
             spark={recurring.history.map((row) => row.mrr)}
             sparkVariant="bars"
             color={HUE.violet}
@@ -357,7 +360,7 @@ export default function FinanceOverview({
           }
           /* The sign and the figure never part company at a line end. */
           emphasis={idle ? undefined : <span className="whitespace-nowrap">{positive ? '+' : ''}{inr(movement.net_movement)}</span>}
-          href={can.viewExpenses ? '/company/finance/expenses' : '/company/finance/revenue'}
+          href={can.viewExpenses ? '/company/finance/expenses' : can.viewRevenue ? '/company/finance/revenue' : undefined}
           label={can.viewExpenses ? 'Review outgoings' : 'Open revenue'}
         />
       </div>
@@ -443,9 +446,9 @@ export default function FinanceOverview({
                 </defs>
 
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E8ECF3" />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#7A8598' }} tickLine={false} axisLine={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#475569' }} tickLine={false} axisLine={false} />
                 <YAxis
-                  tick={{ fontSize: 11, fill: '#7A8598' }}
+                  tick={{ fontSize: 12, fill: '#475569' }}
                   tickLine={false}
                   axisLine={false}
                   width={62}
@@ -597,13 +600,13 @@ export default function FinanceOverview({
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E8ECF3" />
                     <XAxis
                       dataKey="category"
-                      tick={{ fontSize: 10, fill: '#7A8598' }}
+                      tick={{ fontSize: 12, fill: '#475569' }}
                       tickLine={false}
                       axisLine={false}
                       tickFormatter={(value: string) => (CATEGORY_LABEL[value] ?? value).split(' ')[0]}
                     />
                     <YAxis
-                      tick={{ fontSize: 10, fill: '#7A8598' }}
+                      tick={{ fontSize: 12, fill: '#475569' }}
                       tickLine={false}
                       axisLine={false}
                       width={54}
@@ -673,7 +676,7 @@ export default function FinanceOverview({
               <CrmLine icon={Receipt} hue="#EF5B39" title="Approved, unpaid" sub="Expenses" end={compact(commitments.expenses_approved_unpaid)} />
             </li>
             <li>
-              <CrmLine icon={Users} hue="#2A9DB0" title="Approved, unpaid" sub="Payroll" end={compact(commitments.payroll_approved_unpaid)} />
+              <CrmLine icon={Users} hue="#0E8793" title="Approved, unpaid" sub="Payroll" end={compact(commitments.payroll_approved_unpaid)} />
             </li>
           </ul>
         </CrmCard>
@@ -729,7 +732,7 @@ export default function FinanceOverview({
           />
 
           <div className="mb-3 grid grid-cols-2 gap-2.5">
-            <div className="rounded-[18px] px-3.5 py-3" style={washStyle('#2F6BE4', 15)}>
+            <div className="rounded-[18px] px-3.5 py-3" style={washStyle('#235496', 15)}>
               <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">Invoiced</p>
               <p className="mt-1 text-[16px] font-semibold tabular-nums text-ovs-crm-text-primary">
                 {compact(invoices.invoiced)}
@@ -775,6 +778,33 @@ export default function FinanceOverview({
           )}
         </CrmCard>
       </div>
+
+      {/* ═══ ROW 5 · GST THIS MONTH (only for whoever may open the GST report) ═══ */}
+      {gst && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <CrmCard className="p-6 lg:col-span-12" step={11}>
+            <CardHead
+              icon={Landmark}
+              title={`GST in ${new Date(`${gst.month}-01`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}`}
+              hint="Added up from what was recorded. Nothing is filed from here, and what may be claimed is for whoever files the return."
+              hue={HUE.blue}
+              href="/company/finance/gst"
+              openLabel="Open GST report"
+            />
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <li>
+                <CrmLine icon={Receipt} hue={HUE.blue} title="Charged on invoices" sub={`${gst.invoices} invoice${gst.invoices === 1 ? '' : 's'} issued · taxable ${compact(gst.taxable)}`} end={compact(gst.tax)} />
+              </li>
+              <li>
+                <CrmLine icon={Hourglass} hue="#E8912D" title="Credit notes issued" sub="Reduce what was charged" end={compact(gst.credit_notes)} />
+              </li>
+              <li>
+                <CrmLine icon={Receipt} hue={HUE.teal} title="Recorded on expenses" sub="Tax paid on committed expenses" end={compact(gst.input_tax)} />
+              </li>
+            </ul>
+          </CrmCard>
+        </div>
+      )}
     </FinanceShell>
   );
 }

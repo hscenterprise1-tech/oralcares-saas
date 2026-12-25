@@ -173,6 +173,8 @@ test('inactive, on-leave and other-branch practitioners are refused, never swapp
     $east = Branch::factory()->create(['clinic_id' => $this->f->clinic->id, 'name' => 'East', 'status' => BranchStatus::Active]);
     $eastOnly = ($this->practitioner)('Dr. East', 'orthodontics');
     $eastOnly->branches()->attach($east->id);
+    // With two branches a doctor must be placed to appear at one.
+    $this->amit->branches()->sync([$this->f->branch->id]);
     Leave::create(['clinic_id' => $this->f->clinic->id, 'employee_id' => $this->amit->id, 'leave_type' => 'casual', 'status' => 'approved', 'start_date' => '2026-10-10', 'end_date' => '2026-10-10']);
 
     expect(fn () => ($this->resolve)(['practitioner' => $inactive->id]))->toThrow(ValidationException::class, 'not set up as a practitioner')

@@ -1,0 +1,11 @@
+backup                                                                  rows   head | as stored (no boundary)  | ids<=3 read as UTC | all read as UTC
+2026-12-02-before-wipe                                                  4635   4774 | FAILS 4634 (4634 timezone) | FAILS 4632 (4632 timezone) | intact 4634/4634
+2026-12-06-before-payment-walk                                             4      4 | FAILS 3 (3 timezone)     | intact 4/4         | FAILS 1 (1 hash)
+2026-12-15-before-price-override                                          11     11 | FAILS 3 (3 timezone)     | intact 11/11       | FAILS 8 (8 hash)
+2026-12-16-before-coverage-imaging                                        21     21 | FAILS 3 (3 timezone)     | intact 21/21       | FAILS 18 (18 hash)
+2026-12-17-1012-before-day-closing-run                                    21     21 | FAILS 3 (3 timezone)     | intact 21/21       | FAILS 18 (18 hash)
+2026-12-17-before-day-closing                                             21     21 | FAILS 3 (3 timezone)     | intact 21/21       | FAILS 18 (18 hash)
+2026-12-17-before-money-permissions                                       21     21 | FAILS 3 (3 timezone)     | intact 21/21       | FAILS 18 (18 hash)
+2026-12-22-0213-before-phase1-migration-rehearsal                         25     25 | FAILS 3 (3 timezone)     | intact 25/25       | FAILS 22 (22 hash)
+2026-12-22-033647-before-dg2-migrations-7-8                               25     25 | FAILS 3 (3 timezone)     | intact 25/25       | FAILS 22 (22 hash)
+2026-12-22-224159-before-dental-9-migrations                              25     25 | FAILS 3 (3 timezone)     | intact 25/25       | FAILS 22 (22 hash)

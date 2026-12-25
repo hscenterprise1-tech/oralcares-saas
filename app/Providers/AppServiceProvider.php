@@ -156,6 +156,13 @@ class AppServiceProvider extends ServiceProvider
             logger()->critical('APP_DEBUG was true in production and has been forced off. Fix the environment.');
         }
 
+        /* Forwarded scheme and host are believed only from the proxies named in TRUSTED_PROXIES; see config/app.php. */
+        if (filled(config('app.trusted_proxies'))) {
+            \Illuminate\Http\Middleware\TrustProxies::at(
+                config('app.trusted_proxies') === '*' ? '*' : array_map('trim', explode(',', (string) config('app.trusted_proxies'))),
+            );
+        }
+
         /*
          * Day filters that indexes can serve. `whereDate($column, $day)`
          * compiles to `date(column) = ?`, which wraps the column in a function
@@ -237,6 +244,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('clinic-whatsapp.manage', fn (User $user) => CrmPermissions::check($user, 'manage-settings'));
         /* The company profile — legal name, GSTIN, address and bank on every document the company issues. */
         Gate::define('company.settings.manage', fn (User $user) => CrmPermissions::check($user, 'manage-settings'));
+
+        /* The CRM's own settings are the CRM Manager's job as well as the company administrator's (the approved catalogue gives it manage-crm-settings). It opens nothing else. */
+        /* Importing leads is for whoever may create a lead, and for the CRM Manager, whose job in the approved catalogue is keeping the CRM clean (manage-lead-imports). */
+        Gate::define('crm.leads.import', fn (User $user) => Gate::forUser($user)->allows('create', \App\Models\Lead::class) || CrmPermissions::check($user, 'manage-lead-imports'));
+
+        Gate::define('company.crm.settings.manage', fn (User $user) => CrmPermissions::checkAny($user, 'manage-crm-settings', 'manage-settings'));
         Gate::define('crm.packages.view', fn (User $user) => CrmPermissions::check($user, 'view-plans'));
         Gate::define('crm.operations.view', fn (User $user) => CrmScope::isManager($user));
         /* The price list: who may change what a package or an add-on costs. Reading it (`view-plans`) never grants this. */
@@ -251,7 +264,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('crm.targets.manage', fn (User $user) => CrmPermissions::check($user, 'manage-sales-targets'));
         Gate::define('crm.onboarding.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-onboarding', 'view-pending-onboarding'));
         Gate::define('crm.subscriptions.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-subscriptions', 'view-crm'));
-        Gate::define('crm.renewals.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-renewals', 'view-crm'));
+        /*
+         * The renewals queue is Customer Success's, with contract values and the plan price list in it. Being able
+         * to read the CRM (`view-crm`) never opened it: the catalogue gives it to the roles that run renewals, and
+         * the menu already asked for exactly that. The CRM address redirects here, so it asks the same question.
+         */
+        Gate::define('crm.renewals.view', fn (User $user) => CrmPermissions::check($user, 'view-renewals'));
         Gate::define('crm.dashboard.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-crm', 'view-leads'));
 
         /*
@@ -263,7 +281,27 @@ class AppServiceProvider extends ServiceProvider
         // Customer Success gates
         Gate::define('cs.accounts.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-organizations', 'view-crm'));
         Gate::define('cs.accounts.manage', fn (User $user) => CrmPermissions::check($user, 'manage-organizations'));
-        Gate::define('cs.renewals.view', fn (User $user) => CrmPermissions::checkAny($user, 'view-renewals', 'view-crm'));
+        /*
+         * Acting on a contract — renew, change plan, record a value, add-ons, bills and payments, cancel. Managing a
+         * customer *account* (health, owner, setup, clinics) is `manage-organizations`; the contract is the renewals
+         * work and also asks for `view-renewals`, so a role that administers accounts without running renewals (the
+         * CRM Manager) cannot renew by posting to the address. No new permission: it is the two that already exist.
+         */
+        Gate::define('cs.contracts.manage', fn (User $user) => CrmPermissions::check($user, 'manage-organizations') && CrmPermissions::check($user, 'view-renewals'));
+        Gate::define('cs.renewals.view', fn (User $user) => CrmPermissions::check($user, 'view-renewals'));
+        /*
+         * Today and Setup are the module's own pages, not customer records. They ask for what the menu entry asks
+         * for. A CRM reader still opens the accounts they are scoped to (`cs.accounts.view`, the policy) — that is
+         * the CRM's own door to a customer — but not the module's overview of the whole book.
+         */
+        Gate::define('cs.overview.view', fn (User $user) => CrmPermissions::check($user, 'view-organizations'));
+
+        /*
+         * The Super Admin Command Center: the master admin, or whoever holds all four of the executive dashboard,
+         * role management, company settings and the audit trail. See CommandCenterAccess for why those and no new
+         * permission.
+         */
+        Gate::define(\App\Services\CommandCenter\CommandCenterAccess::GATE, fn (User $user) => \App\Services\CommandCenter\CommandCenterAccess::allows($user));
 
         // Team-wide reporting. The Overview itself is open to any CRM user —
         // a rep sees their own numbers there — but the sections that expose

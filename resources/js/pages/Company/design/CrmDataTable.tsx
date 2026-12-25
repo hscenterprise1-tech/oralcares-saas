@@ -151,7 +151,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, TableRowProps>(
         className={cn(
           'transition-colors duration-150',
           rowHeights[density],
-          '[&>td:first-child]:bg-[linear-gradient(90deg,color-mix(in_srgb,var(--crm-accent,#4F7DF3)_8%,transparent),transparent)]',
+          '[&>td:first-child]:bg-[linear-gradient(90deg,color-mix(in_srgb,var(--crm-accent,#235496)_8%,transparent),transparent)]',
           isClickable && 'group crm-row-hover cursor-pointer select-none',
           isSelected && 'bg-ovs-crm-surface-inset font-medium',
           className

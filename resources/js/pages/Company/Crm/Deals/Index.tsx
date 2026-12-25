@@ -298,7 +298,7 @@ interface DealsProps {
 }
 
 const AREA = {
-  people: '#2563EB',
+  people: '#235496',
 } as const;
 
 const money = (n: number) => inr(n, { compact: true });
@@ -365,7 +365,7 @@ function StageHealthCell({ row }: { row: DealRow }) {
       <span
         className={cn(
           'inline-flex min-w-0 items-center gap-1.5 text-[11px]',
-          critical ? 'font-semibold text-[#D6364B]' : row.needs_attention ? 'font-semibold text-[#B7791F]' : 'text-ovs-crm-text-muted'
+          critical ? 'font-semibold text-[#D6364B]' : row.needs_attention ? 'font-semibold text-[#8A5300]' : 'text-ovs-crm-text-muted'
         )}
       >
         <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dotClass)} aria-hidden="true" />
@@ -391,7 +391,7 @@ function CadenceCell({ row }: { row: DealRow }) {
     return (
       <div className="min-w-0 space-y-1">
         <p className="flex items-center gap-1 truncate text-[12px] font-medium text-ovs-crm-text-primary">
-          <Video className="h-3 w-3 shrink-0 text-[#7C6FE0]" aria-hidden="true" />
+          <Video className="h-3 w-3 shrink-0 text-[#235496]" aria-hidden="true" />
           <span className="truncate">{demo.relative_label ?? 'Demo booked'}</span>
         </p>
 
@@ -471,7 +471,7 @@ function CadenceCell({ row }: { row: DealRow }) {
     return (
       <div className="min-w-0 space-y-0.5">
         <p className="flex items-center gap-1 truncate text-[12px] font-medium text-ovs-crm-text-primary">
-          <Phone className={cn('h-3 w-3 shrink-0', row.is_overdue ? 'text-[#D6364B]' : 'text-[#2F6BE4]')} aria-hidden="true" />
+          <Phone className={cn('h-3 w-3 shrink-0', row.is_overdue ? 'text-[#D6364B]' : 'text-[#235496]')} aria-hidden="true" />
           <span className="truncate">
             {row.next_followup_relative_label ?? row.next_followup_label}
           </span>
@@ -974,7 +974,7 @@ export default function DealsIndex({
                 <CrmAvatar name={row.assigned_user.name} size="xs" />
               </span>
             ) : (
-              <span className="shrink-0 rounded-full bg-ovs-crm-accent-yellow/20 px-1.5 py-px text-[10.5px] font-semibold text-ovs-crm-accent-yellow-text">
+              <span className="shrink-0 rounded-full bg-ovs-crm-accent-yellow/20 px-1.5 py-px text-[10.5px] font-semibold text-[#6B4F00]">
                 Unowned
               </span>
             )}
@@ -1034,7 +1034,7 @@ export default function DealsIndex({
       width: '104px',
       cell: (row) => (
         <div className="min-w-0 whitespace-nowrap text-right">
-          <p className={cn('text-[13px] tabular-nums', row.expected_arr > 0 ? 'font-semibold text-[#1F8A55]' : 'font-medium text-ovs-crm-text-muted')}>
+          <p className={cn('text-[13px] tabular-nums', row.expected_arr > 0 ? 'font-semibold text-[#15703F]' : 'font-medium text-ovs-crm-text-muted')}>
             {row.expected_arr > 0 ? money(row.expected_arr) : 'Not quoted'}
           </p>
 

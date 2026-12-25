@@ -40,6 +40,9 @@ class ServiceLibrary
      */
     public function import(Clinic $clinic, array $codes, User $by): int
     {
+        // An imported service starts with a clinic-wide price.
+        $this->pricing->assertMayPriceAt($by, $clinic, null);
+
         $wanted = array_flip($codes);
         $added = 0;
 

@@ -194,12 +194,12 @@ export default function TargetsIndex({ month, monthLabel, previousMonth, nextMon
         description={`What each rep should close in ${monthLabel}, and the incentive they earn for it.`}
         stats={
           <>
-            <CrmPageStat icon={Target} hue="#2F6BE4" value={totals.target_revenue > 0 ? inr(totals.target_revenue) : '—'} caption="Target" />
+            <CrmPageStat icon={Target} hue="#235496" value={totals.target_revenue > 0 ? inr(totals.target_revenue) : '—'} caption="Target" />
             <CrmPageStat icon={Target} hue="#2FA96B" value={inr(totals.won_revenue)} chip={overall === null ? undefined : `${overall}%`} chipHue="#2FA96B" caption={`Closed · ${totals.won_deals} ${totals.won_deals === 1 ? 'deal' : 'deals'}`} />
             <CrmPageStat icon={Target} hue="#E0A02E" value={inr(targetedForecast)} caption="Forecast" />
             <CrmPageStat
               icon={Wallet}
-              hue="#7C6FE0"
+              hue="#235496"
               value={inr(totals.incentive_earned)}
               caption={totals.incentive_unpaid > 0 ? `Incentive earned · ${inr(totals.incentive_unpaid)} unpaid` : 'Incentive earned'}
             />
@@ -224,7 +224,7 @@ export default function TargetsIndex({ month, monthLabel, previousMonth, nextMon
         }
       />
 
-      <CrmSection step={1} icon={Target} hue="#2F6BE4" title={monthLabel} description="Measured on Booked ARR: the annual value of deals moved to Won this month, not money invoiced or collected.">
+      <CrmSection step={1} icon={Target} hue="#235496" title={monthLabel} description="Measured on Booked ARR: the annual value of deals moved to Won this month, not money invoiced or collected.">
         {rows.length === 0 ? (
           <CrmEmpty
             icon={Target}
@@ -251,9 +251,9 @@ export default function TargetsIndex({ month, monthLabel, previousMonth, nextMon
 
       <CrmModal open={explaining} onClose={() => setExplaining(false)} title="How targets work">
         <div className="space-y-2.5">
-          <Explain hue="#2F6BE4" title="1 · Set a target" body="A revenue figure and a number of deals for each rep, for one month. You can change it whenever you like." />
+          <Explain hue="#235496" title="1 · Set a target" body="A revenue figure and a number of deals for each rep, for one month. You can change it whenever you like." />
           <Explain hue="#2FA96B" title="2 · Closed counts itself" body="A deal counts when it moves to Won during the month, at its yearly value. Nobody types it in." />
-          <Explain hue="#7C6FE0" title="3 · Incentive follows" body="A share of their Booked ARR, a bonus for reaching the target, and an extra share for going past it. It does not wait for the money to be collected. All optional." />
+          <Explain hue="#235496" title="3 · Incentive follows" body="A share of their Booked ARR, a bonus for reaching the target, and an extra share for going past it. It does not wait for the money to be collected. All optional." />
           <p className="text-[12px] text-ovs-crm-text-secondary">Forecast is what is closed plus the weighted pipeline, for people with a target.</p>
         </div>
       </CrmModal>
@@ -344,8 +344,8 @@ export default function TargetsIndex({ month, monthLabel, previousMonth, nextMon
               </div>
             </div>
 
-            <div className="rounded-[18px] px-4 py-3" style={washStyle('#7C6FE0', 12)}>
-              <p className="text-[11px] font-bold uppercase tracking-[0.07em]" style={{ color: inkOf('#7C6FE0') }}>What a rep would earn</p>
+            <div className="rounded-[18px] px-4 py-3" style={washStyle('#235496', 12)}>
+              <p className="text-[11px] font-bold uppercase tracking-[0.07em]" style={{ color: inkOf('#235496') }}>What a rep would earn</p>
               {preview.target > 0 && preview.hasIncentive ? (
                 <dl className="mt-1.5 grid grid-cols-3 gap-2 text-center">
                   <Earn label="Half the target" value={preview.half} />

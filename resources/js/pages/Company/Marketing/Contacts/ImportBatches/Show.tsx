@@ -161,7 +161,7 @@ export default function ImportBatchShow({
           step={0}
           className="lg:col-span-5"
           icon={FileSpreadsheet}
-          hue="#7C6FE0"
+          hue="#235496"
           title="Rows in the file"
           description={batch.original_filename || 'No file name recorded'}
         >
@@ -192,8 +192,8 @@ export default function ImportBatchShow({
           <CrmFacts
             className="mt-3 !grid-cols-2"
             items={[
-              { label: 'Uploaded', value: fullDate(batch.created_at), hue: '#2F6BE4' },
-              { label: 'By', value: batch.creator?.name ?? '—', hue: '#2A9DB0' },
+              { label: 'Uploaded', value: fullDate(batch.created_at), hue: '#235496' },
+              { label: 'By', value: batch.creator?.name ?? '—', hue: '#0E8793' },
               ...(batch.completed_at ? [{ label: 'Finished', value: fullDate(batch.completed_at), hue: '#1F9D66', wide: true }] : []),
             ]}
           />
@@ -204,7 +204,7 @@ export default function ImportBatchShow({
           step={1}
           className="lg:col-span-7"
           icon={Users}
-          hue="#2F6BE4"
+          hue="#235496"
           title="Still to reach"
           description={
             statusSummary.never_contacted === 0
@@ -254,7 +254,7 @@ export default function ImportBatchShow({
       <CrmSection
         step={2}
         icon={Users}
-        hue="#2A9DB0"
+        hue="#0E8793"
         title="Contacts from this file"
         description={`${contacts.total.toLocaleString('en-IN')} contact${contacts.total === 1 ? '' : 's'}`}
       >

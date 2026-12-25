@@ -8,6 +8,7 @@ use App\Models\ClinicEmployee;
 use App\Models\Leave;
 use App\Models\PractitionerSchedule;
 use App\Services\QueueRoutingService;
+use App\Services\Staff\BranchPlacement;
 use App\Services\Staff\PractitionerScheduleService;
 use App\Support\ClinicClock;
 use Carbon\CarbonImmutable;
@@ -36,6 +37,7 @@ class DoctorRoster
     public function forBranch(Clinic $clinic, Branch $branch, ?CarbonImmutable $now = null): Collection
     {
         $now ??= ClinicClock::now();
+        $unplacedEverywhere = app(BranchPlacement::class)->unplacedShowEverywhere($clinic);
         $employees = ClinicEmployee::withoutGlobalScopes()
             ->where('clinic_id', $clinic->id)
             ->where('status', 'active')
@@ -43,7 +45,7 @@ class DoctorRoster
             ->with(['practitionerProfile', 'branches:id'])
             ->orderBy('name')
             ->get()
-            ->filter(fn (ClinicEmployee $employee) => $employee->branches->isEmpty() || $employee->branches->contains('id', $branch->id))
+            ->filter(fn (ClinicEmployee $employee) => ($unplacedEverywhere && $employee->branches->isEmpty()) || $employee->branches->contains('id', $branch->id))
             ->values();
 
         $onLeave = Leave::whereIn('employee_id', $employees->pluck('id'))

@@ -21,6 +21,7 @@ use Tests\Support\ReceptionFixture;
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-22 10:00', 'Asia/Kolkata'));
     $this->f = ReceptionFixture::make('sole-owner-pay');
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     $this->category = app(ClinicExpenses::class)->categories($this->f->clinic)->firstWhere('name', 'Rent');
     $this->ownExpense = fn (array $attributes = []) => ClinicExpense::query()->withoutGlobalScopes()->create([
         'clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'category_id' => $this->category->id,

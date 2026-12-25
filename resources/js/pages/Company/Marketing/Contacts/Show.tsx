@@ -91,7 +91,7 @@ const formatDate = (iso: string) => {
 /** The dot each kind of event wears in the history. */
 const EVENT_HUE: Record<string, string> = {
   creation: '#8C9BB5',
-  campaign: '#2F6BE4',
+  campaign: '#235496',
   reply: '#2FA96B',
   status: '#EF5B39',
 };
@@ -328,7 +328,7 @@ export default function ContactShow({
           <CrmFacts
             className="mt-2.5 !grid-cols-3"
             items={[
-              { label: 'Campaigns received', value: stats.campaigns, hue: '#2F6BE4' },
+              { label: 'Campaigns received', value: stats.campaigns, hue: '#235496' },
               { label: 'Replied', value: stats.replies, hue: '#2FA96B' },
               {
                 label: 'Reply rate',
@@ -404,7 +404,7 @@ export default function ContactShow({
             step={2}
             title="History"
             icon={Route}
-            hue="#2F6BE4"
+            hue="#235496"
             description="Campaigns sent, replies and opt-out changes"
             actions={
               <Link

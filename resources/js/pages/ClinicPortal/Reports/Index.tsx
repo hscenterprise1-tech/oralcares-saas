@@ -19,7 +19,7 @@ import {
 import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
-import { CARD_COLOURS, ChoiceCard, Chips, FigureCard, SearchPill } from '@/clinic/ui/colourful';
+import { CARD_COLOURS, ChoiceCard, FigureCard, SearchPill } from '@/clinic/ui/colourful';
 import { PageHeader } from '@/clinic/ui/PageHeader';
 import { EmptyState } from '@/clinic/ui/states';
 import { BTN_SM, FilterSelect, Pill, day, money } from '../Patients/components/patient360/v2/ui';
@@ -69,7 +69,6 @@ const NUMERIC: (Format | undefined)[] = ['money', 'number'];
 /** Cards are added this many at a time, so a long report stays quick. */
 const PAGE = 24;
 /** Up to this many choices are shown as chips; more than that go in a list. */
-const CHIP_LIMIT = 6;
 
 function formatValue(value: string | number | null | undefined, format?: Format): string {
   if (value === null || value === undefined || value === '') {
@@ -170,14 +169,14 @@ function ReportsPage({ reports, scope, facets, report, filters, result, options,
     return <EmptyState title="No reports for you here" description="Your role has no reports at this clinic." />;
   }
 
-  /** Chips for a short list of choices, a list for a long one. "All" comes first; `allLast` puts it at the end. */
+  /** One choice behind a filter button. "All" comes first; `allLast` puts it at the end. */
   const choice = (key: string, label: string, all: string, value: string, items: { value: string; label: string }[], pick: (value: string) => void, allLast = false) => {
     const withAll = allLast ? [...items, { value: '', label: all }] : [{ value: '', label: all }, ...items];
 
     return (
-      <div key={key} className="flex flex-wrap items-center gap-2">
-        <span className="w-full text-[12.5px] font-bold text-cx-text-2 sm:w-24 sm:shrink-0">{label}</span>
-        {items.length <= CHIP_LIMIT ? <Chips label={label} value={value} options={withAll} onChange={pick} /> : <FilterSelect label={label} value={value} options={withAll} onChange={pick} />}
+      <div key={key} className="flex items-center gap-2">
+        <span className="text-[12.5px] font-bold text-cx-text-2">{label}</span>
+        <FilterSelect label={label} value={value} options={withAll} onChange={pick} />
       </div>
     );
   };
@@ -230,12 +229,16 @@ function ReportsPage({ reports, scope, facets, report, filters, result, options,
 
       {current && (
         <section className="rounded-[24px] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-22px_rgba(15,60,90,0.45)] sm:p-5">
-          {views.length > 1 && <Chips label={`${current.group} reports`} value={current.key} options={views.map((item) => ({ value: item.key, label: item.label }))} onChange={(key) => load({ report: key })} />}
-          <h2 className={cn('text-[18px] font-bold text-cx-nav-ink', views.length > 1 && 'mt-4')}>{current.label}</h2>
-          <p className="text-[13px] text-cx-text-2">{current.description}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-[18px] font-bold text-cx-nav-ink">{current.label}</h2>
+              <p className="text-[13px] text-cx-text-2">{current.description}</p>
+            </div>
+            {views.length > 1 && <FilterSelect label={`${current.group} reports`} value={current.key} options={views.map((item) => ({ value: item.key, label: item.label }))} onChange={(key) => load({ report: key })} />}
+          </div>
 
           {hasChoices && (
-            <div className="mt-4 space-y-3 border-t border-[#E8EEF2] pt-4">
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-[#E8EEF2] pt-4">
               {uses('period') && (
                 <>
                   {choice(
@@ -255,7 +258,7 @@ function ReportsPage({ reports, scope, facets, report, filters, result, options,
                   )}
                   {custom || activePreset === null ? (
                     <form
-                      className="flex flex-wrap items-center gap-2 sm:pl-[104px]"
+                      className="flex w-full flex-wrap items-center gap-2"
                       onSubmit={(event) => {
                         event.preventDefault();
                         load(dates);
@@ -269,7 +272,7 @@ function ReportsPage({ reports, scope, facets, report, filters, result, options,
                       </Button>
                     </form>
                   ) : null}
-                  <p className="text-[12.5px] font-semibold text-[#0F766E] sm:pl-[104px]">Showing {shortRange(filters.from, filters.to)}</p>
+                  <p className="text-[12.5px] font-semibold text-[#0F766E]">Showing {shortRange(filters.from, filters.to)}</p>
                 </>
               )}
               {uses('branch') &&
@@ -375,9 +378,9 @@ function ReportResult({ result }: { result: Result | null }) {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <SearchPill label="Search in this report" placeholder="Search in this report…" value={query} onChange={setQuery} />
+            <SearchPill className="min-w-0" label="Search in this report" placeholder="Search in this report…" value={query} onChange={setQuery} />
             {numbers.length > 0 && rows.length > 1 && (
-              <Chips label="Biggest first" value={sort} options={[{ value: '', label: 'Normal order' }, ...numbers.slice(0, 3).map((column) => ({ value: column.key, label: `Most ${column.label.toLowerCase()}` }))]} onChange={setSort} />
+              <FilterSelect className="h-11 shrink-0" label="Biggest first" value={sort} options={[{ value: '', label: 'Normal order' }, ...numbers.slice(0, 3).map((column) => ({ value: column.key, label: `Most ${column.label.toLowerCase()}` }))]} onChange={setSort} />
             )}
           </div>
           <p className="text-[13px] font-semibold text-cx-text-2">

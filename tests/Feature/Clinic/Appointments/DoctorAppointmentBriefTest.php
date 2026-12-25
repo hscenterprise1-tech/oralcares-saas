@@ -90,6 +90,11 @@ test('another doctor\'s booking cannot be started from here, and the brief stays
     $patient = $this->f->patient('Their', 'Patient');
     $theirs = ($this->book)($patient, '2026-10-06 12:00:00', $this->f->doctorA);
 
+    // Somebody else's patient is not opened at all.
+    ($this->brief)($theirs)->assertForbidden();
+    // The doctor's own patient, booked with a colleague, can be read but not started.
+    $patient->update(['current_practitioner_id' => $this->me->id]);
+
     expect(($this->brief)($theirs)->assertOk()->json('consultation'))->toMatchArray(['state' => 'wait', 'url' => null, 'hint' => 'This booking is with another doctor.']);
 
     $elsewhere = Appointment::withoutGlobalScopes()->create([

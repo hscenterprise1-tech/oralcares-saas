@@ -427,7 +427,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
         {/* ── Step 1: who gets it ─────────────────────────────────────── */}
         {currentStep === 1 && (
           <div className="space-y-4">
-            <CrmSection step={0} title="Name this campaign" description="Only your team sees this — pick something you will recognise later" icon={Megaphone} hue="#8B5CF6">
+            <CrmSection step={0} title="Name this campaign" description="Only your team sees this — pick something you will recognise later" icon={Megaphone} hue="#235496">
               <CrmFormField label="Campaign name" required error={form.errors.name}>
                 <CrmInput
                   value={form.data.name}
@@ -442,7 +442,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
               title="Who should get it?"
               description="Choose a saved list of contacts. A saved list is called a Segment — you make one from your contacts, for example “all dentists in Gujarat”."
               icon={Target}
-              hue="#2F6BE4"
+              hue="#235496"
             >
 
               {segments.length === 0 && (
@@ -469,10 +469,10 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
               </Select>
 
               {selectedSegment && (
-                <div className="mt-4 rounded-[22px] p-4" style={washStyle('#2F6BE4', 12)}>
+                <div className="mt-4 rounded-[22px] p-4" style={washStyle('#235496', 12)}>
                   <div className="flex flex-wrap items-end justify-between gap-4">
                     <div className="flex min-w-0 flex-1 basis-[200px] items-start gap-3">
-                      <CrmTile icon={Target} hue="#2F6BE4" />
+                      <CrmTile icon={Target} hue="#235496" />
                       <div className="min-w-0">
                         <p className="break-words text-[14.5px] font-semibold text-ovs-crm-text-primary">{selectedSegment.name}</p>
                         {selectedSegment.description && (
@@ -608,12 +608,12 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
         {/* ── Step 2: what it says ────────────────────────────────────── */}
         {currentStep === 2 && (
           <div className="space-y-4">
-            <CrmSection step={0} title="Pick the message" description="WhatsApp only lets a business start a chat with a message it has already approved" icon={FileText} hue="#7C6FE0">
+            <CrmSection step={0} title="Pick the message" description="WhatsApp only lets a business start a chat with a message it has already approved" icon={FileText} hue="#235496">
               {availableTemplates.length === 0 ? (
                 <CrmEmpty
                   compact
                   icon={FileText}
-                  hue="#7C6FE0"
+                  hue="#235496"
                   title="No approved message for this number yet"
                   description={
                     <>
@@ -635,7 +635,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                         aria-pressed={on}
                         onClick={() => handleTemplateSelect(tmpl)}
                         className={cn('crm-lift rounded-[20px] p-3.5 text-left hover:shadow-ovs-crmCard', on && 'ring-2 ring-ovs-crm-ink')}
-                        style={washStyle('#7C6FE0', on ? 20 : 11)}
+                        style={washStyle('#235496', on ? 20 : 11)}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate font-mono text-[12px] font-semibold text-ovs-crm-text-primary">{tmpl.name}</span>
@@ -649,7 +649,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
               )}
 
               {selectedTemplate && selectedTemplate.variables && selectedTemplate.variables.length > 0 && (
-                <CrmPanel hue="#7C6FE0" className="mt-4" title="Fill in the blanks" description="The message has gaps that change for each person. Choose what goes in each gap — for example their name.">
+                <CrmPanel hue="#235496" className="mt-4" title="Fill in the blanks" description="The message has gaps that change for each person. Choose what goes in each gap — for example their name.">
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {selectedTemplate.variables.map((v) => (
                       <CrmFormField key={v} label={`Gap ${v} is filled with`}>
@@ -731,7 +731,7 @@ export default function CampaignBuilder({ audiences: segments, accounts, templat
                 return (
                   <CrmNotice
                     className="mt-3"
-                    hue="#2F6BE4"
+                    hue="#235496"
                     icon={IndianRupee}
                     title="Estimated WhatsApp charge"
                     actions={

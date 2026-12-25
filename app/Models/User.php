@@ -199,6 +199,11 @@ class User extends Authenticatable
         /** @var ClinicContext $context */
         $context = app(ClinicContext::class);
         $permissionValue = $permission instanceof ClinicPermission ? $permission->value : $permission;
+        foreach (ClinicPermission::impliedBy($permissionValue) as $stronger) {
+            if ($this->hasClinicPermission($stronger)) {
+                return true;
+            }
+        }
         if ($context->hasClinic()) {
             $membership = $context->membership();
             if ($membership?->is_primary_owner) {
@@ -261,6 +266,11 @@ class User extends Authenticatable
         }
 
         $permissionValue = $permission instanceof ClinicPermission ? $permission->value : $permission;
+        foreach (ClinicPermission::impliedBy($permissionValue) as $stronger) {
+            if ($this->hasClinicPermissionAt(ClinicPermission::from($stronger), $branch)) {
+                return true;
+            }
+        }
 
         if ($membership->is_primary_owner) {
             // As `hasClinicPermission`: a doctor-owner in Doctor Mode holds a doctor's permissions.

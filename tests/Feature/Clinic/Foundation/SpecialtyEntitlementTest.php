@@ -130,8 +130,9 @@ test('the Command Center raises physiotherapy packages only for a clinic that bo
     DB::table('patient_session_packages')->insert(['clinic_id' => $this->f->clinic->id, 'branch_id' => $this->f->branch->id, 'patient_id' => $this->f->patient('Package', 'Ending')->id,
         'name' => 'Knee 10', 'sessions_total' => 10, 'status' => 'active', 'valid_until' => '2026-10-08', 'created_at' => now(), 'updated_at' => now()]);
 
-    ($this->asOwner)()->get('/clinic/dashboard')->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('sections.decisions.items', fn ($items) => collect($items)->pluck('id')->contains('packages_expiring') === $physioFigures));
+    ($this->asOwner)()->get('/clinic/dashboard')->assertOk();
+
+    expect(collect(managementSections()['decisions']['items'])->pluck('id')->contains('packages_expiring'))->toBe($physioFigures);
 })->with([
     'dental plan' => [['dental'], false],
     'physiotherapy plan' => [['physiotherapy'], true],

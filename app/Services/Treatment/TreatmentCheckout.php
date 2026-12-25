@@ -15,6 +15,7 @@ use App\Models\PatientProcedure;
 use App\Models\PatientTreatment;
 use App\Models\PatientTreatmentStage;
 use App\Models\User;
+use App\Services\Billing\DiscountRequests;
 use App\Services\BillingService;
 use App\Services\Patient\PatientBranchAccess;
 use App\Services\Security\SecurityAudit;
@@ -114,14 +115,14 @@ class TreatmentCheckout
     public function bill(Patient $patient, Branch $branch, array $keys, User $by, ?ClinicEmployee $creator = null, float $discount = 0): PatientBilling
     {
         $this->assertCanBill($by, $patient, $branch);
-        if ($discount > 0 && ! $by->hasClinicPermission(ClinicPermission::DiscountApply)) {
+        if ($discount > 0 && ! $by->hasClinicPermissionAt(ClinicPermission::DiscountApply, $branch)) {
             throw new AuthorizationException('You cannot give a discount.');
         }
         if ($keys === []) {
             throw new DomainException('Choose what to bill.');
         }
 
-        return DB::transaction(function () use ($patient, $branch, $keys, $creator, $discount) {
+        return DB::transaction(function () use ($patient, $branch, $keys, $creator, $discount, $by) {
             PatientTreatment::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)->lockForUpdate()->get(['id']);
 
             $chosen = collect($this->dueCharges($patient))->whereIn('key', $keys)->values();
@@ -129,8 +130,13 @@ class TreatmentCheckout
                 throw new DomainException('Some of these charges are already billed or no longer due. Reload and try again.');
             }
 
+            // A discount over the clinic's staff limit: the bill is raised in full and the owner is asked, as at checkout.
+            $clinic = Clinic::query()->findOrFail($patient->clinic_id);
+            $discounts = app(DiscountRequests::class);
+            $asks = $discounts->needsOwner($clinic, $by, $discount, (float) $chosen->sum(fn (array $line) => $line['unit_price'] * $line['quantity']));
+
             $bill = $this->billing->createBill(
-                Clinic::query()->findOrFail($patient->clinic_id),
+                $clinic,
                 $patient,
                 $branch,
                 $chosen->map(fn (array $line) => [
@@ -145,12 +151,16 @@ class TreatmentCheckout
                     'price_version_id' => $line['price_version_id'],
                 ])->all(),
                 null,
-                $discount,
+                $asks ? 0 : $discount,
                 'flat',
                 null,
                 $creator,
             );
             $this->audit->record('treatment.charge.billed', $bill, ['patient_id' => $patient->id, 'charges' => $chosen->pluck('key')->all(), 'branch_id' => $branch->id], ['clinic_id' => $patient->clinic_id]);
+
+            if ($asks) {
+                $discounts->ask($clinic, $bill->fresh(), $discount, 'Asked while making the bill', $by);
+            }
 
             return $bill;
         });

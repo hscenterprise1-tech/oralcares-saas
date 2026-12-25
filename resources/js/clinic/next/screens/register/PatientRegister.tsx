@@ -12,7 +12,7 @@ import { headingFor, lensesFor, toRow, type RegisterRow } from './model';
 import { useRegisterQuery } from './useRegisterQuery';
 
 /** Each lens's dot, in the front desk's colour families. */
-const LENS_TONE: Record<DirectoryView, DsTone> = { today: 'amber', mine: 'violet', all: 'blue' };
+const LENS_TONE: Record<DirectoryView, DsTone> = { today: 'amber', mine: 'violet', all: 'blue', followups: 'teal', covering: 'cyan' };
 
 /**
  * The Patient Directory, rebuilt in the approved front-desk design language

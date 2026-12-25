@@ -10,6 +10,7 @@ use App\Models\ClinicMembership;
 use App\Models\Patient;
 use App\Models\PatientBilling;
 use App\Models\User;
+use App\Services\Billing\BranchPayments;
 use App\Services\Billing\PaymentRequestLink;
 use App\Services\Patient\ClinicWorkAlerts;
 use App\Shared\Notification\DTO\NotificationActionDTO;
@@ -17,6 +18,7 @@ use App\Shared\Notification\DTO\SendNotificationDTO;
 use App\Shared\Notification\Enums\NotificationCategory;
 use App\Shared\Notification\Enums\NotificationPriority;
 use App\Support\ClinicClock;
+use App\Support\UpiLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -37,14 +39,15 @@ class PaymentRequestController extends Controller
     {
         $bill = $this->bill($bill);
         $clinic = Clinic::query()->findOrFail($bill->clinic_id);
-        $upi = data_get($clinic->billing_config, 'upi_id');
+        // The ID this bill was made with, not whatever the clinic's is today.
+        $upi = app(BranchPayments::class)->upiForBill($bill, $clinic);
         abort_if(blank($upi) && $this->owes($bill), 404);
 
         return Inertia::render('Public/Pay', [
             'clinic' => ['name' => $clinic->branding_name, 'logo_url' => $clinic->logo_url],
             'bill' => ['number' => (string) $bill->billing_number, 'owed' => $this->owes($bill) ? (float) $bill->outstanding_balance : 0.0],
             'upi_id' => $upi,
-            'upi_link' => $this->owes($bill) ? $this->upiLink((string) $upi, (string) $clinic->branding_name, (float) $bill->outstanding_balance) : null,
+            'upi_link' => $this->owes($bill) ? UpiLink::to((string) $upi, (string) $clinic->branding_name, (float) $bill->outstanding_balance) : null,
             'confirm_url' => $this->owes($bill) ? PaymentRequestLink::confirmation($bill) : null,
             'told' => (bool) $request->session()->get('payment_claim_'.$bill->id),
         ]);
@@ -72,12 +75,6 @@ class PaymentRequestController extends Controller
         $request->session()->put('payment_claim_'.$bill->id, true);
 
         return back();
-    }
-
-    /** The address every UPI app understands: who is paid and how much. */
-    private function upiLink(string $upiId, string $payee, float $amount): string
-    {
-        return 'upi://pay?pa='.str_replace('%40', '@', rawurlencode($upiId)).'&pn='.rawurlencode($payee).'&am='.number_format($amount, 2, '.', '').'&cu=INR';
     }
 
     private function bill(int $id): PatientBilling

@@ -6,6 +6,7 @@ use App\ClinicPermission;
 use App\Http\Controllers\Controller;
 use App\Models\Patient;
 use App\Models\TreatmentPlan;
+use App\Services\Clinical\ClinicalPrivacy;
 use App\Services\ClinicContext;
 use App\Services\Patient\PatientBranchAccess;
 use App\Support\ClinicAccess\ClinicAccess;
@@ -38,7 +39,9 @@ class TreatmentPlanListController extends Controller
 
     public function index(Request $request): Response
     {
-        abort_unless(app(ClinicAccess::class)->allows(['extensions' => ['odontogram'], 'permissions' => [ClinicPermission::ClinicalView->value, ClinicPermission::BillingView->value]]), 403);
+        // As before (clinical or billing), and not for someone whose work is the accounts alone.
+        abort_unless(app(ClinicAccess::class)->allows(['extensions' => ['odontogram'], 'permissions' => [ClinicPermission::ClinicalView->value, ClinicPermission::BillingView->value]])
+            && app(ClinicalPrivacy::class)->canViewTreatments($request->user()), 403);
         $clinic = $this->clinicContext->clinic() ?? abort(403);
         $money = $request->user()->hasClinicPermission(ClinicPermission::BillingView);
 

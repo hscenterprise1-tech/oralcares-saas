@@ -1,0 +1,2 @@
+{"note":"10 Refresh presses at the same instant through 4 PHP processes, no queue worker running","label":"10 Refresh presses at the same instant","requests":10,"non200":10,"p50":761,"p95":1462,"p99":1462,"max":1462,"mean":831,"answers":{"302":10}}
+{"note":"second storm while the first request still waits","label":"10 Refresh presses at the same instant","requests":10,"non200":10,"p50":510,"p95":763,"p99":763,"max":763,"mean":518,"answers":{"302":4,"429":6}}

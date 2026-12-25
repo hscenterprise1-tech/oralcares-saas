@@ -16,6 +16,7 @@ use App\Services\ClinicContext;
 use App\Services\Physio\PhysioRecord;
 use App\Services\Physio\SessionPackages;
 use App\Services\Reception\IntakeSubmissions;
+use App\Services\Treatment\ConsultationCare;
 use App\Services\Treatment\PatientTreatments;
 use App\Services\Treatment\TreatmentAccess;
 use Illuminate\Database\Eloquent\Model;
@@ -188,6 +189,8 @@ class TreatmentCareController extends Controller
     {
         $this->inActiveClinic($treatment);
         abort_unless(SessionPackages::maySell($request->user()), 403, 'Selling a package needs the package-selling permission.');
+        // As on the patient route and at treatment start: only a treatment that runs sessions (physiotherapy) has packages; Dental has none.
+        abort_unless(app(ConsultationCare::class)->runsSessions($treatment->specialty_key), 403, 'This treatment has no session packages.');
         $this->access->assertCanView($request->user(), $treatment);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
@@ -206,7 +209,7 @@ class TreatmentCareController extends Controller
         }
 
         return $submissions->once($clinic, $request->user(), $key, "pkg-t:{$treatment->id}",
-            fn (): JsonResponse => $this->attemptJson(fn () => ['data' => $this->packageData($this->packages->sell($treatment, $this->clinicContext->requireBranch(), $data, $this->performer()))], 201), atomic: true);
+            fn (): JsonResponse => $this->attemptJson(fn () => ['data' => $this->packageData($this->packages->sell($treatment, $this->clinicContext->requireBranch(), $data, $this->performer(), source: 'treatment_sale'))], 201), atomic: true);
     }
 
     public function adjustPackage(Request $request, PatientTreatment $treatment, PatientSessionPackage $package): JsonResponse

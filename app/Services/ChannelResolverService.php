@@ -17,7 +17,11 @@ class ChannelResolverService
      */
     public function resolvePreferredChannel(Clinic $clinic, string $recipientType, int $recipientId, array $except = []): string
     {
-        $channels = array_diff(['whatsapp', 'sms', 'email', 'in_app'], $except);
+        // A patient is messaged on WhatsApp only. SMS is not part of the pilot for anyone.
+        if (strtolower($recipientType) === 'patient') {
+            return 'whatsapp';
+        }
+        $channels = array_diff(['whatsapp', 'email', 'in_app'], $except);
 
         foreach ($channels as $channel) {
             if ($this->prefService->isChannelEnabled($clinic, $channel)) {

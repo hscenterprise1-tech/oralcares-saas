@@ -37,7 +37,7 @@ export interface RegisterLens {
   label: string;
 }
 
-const LENS_LABEL: Record<DirectoryView, string> = { today: 'Today', mine: 'My patients', all: 'All patients' };
+const LENS_LABEL: Record<DirectoryView, string> = { today: 'Today', mine: 'My patients', all: 'All patients', followups: 'My follow-ups', covering: 'Covering' };
 
 /** Where today's visit stands (`patient_visits.visit_status`), in the clinic's own words and the front desk's colours. */
 function todayStatus(status: string | undefined, mode: DeskMode): { label: string; tone: DsTone } {

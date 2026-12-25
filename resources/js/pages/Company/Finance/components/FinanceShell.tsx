@@ -1,6 +1,7 @@
 import React from 'react';
 import { CompanyShell } from '@/pages/Company/design';
-import { moduleRail, moduleCreate, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { moduleCreate, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { useModuleRail } from '@/pages/Company/design/useModuleRail';
 
 /**
  * Finance's shell.
@@ -19,10 +20,12 @@ import { moduleRail, moduleCreate, moduleSettingsHref } from '@/ovs/layouts/side
  * New button when the list is empty.
  */
 export function FinanceShell({ title, children }: { title: string; children: React.ReactNode }) {
+  const rail = useModuleRail('finance');
+
   return (
     <CompanyShell
       title={title}
-      rail={moduleRail('finance')}
+      rail={rail}
       create={moduleCreate('finance')}
       settingsHref={moduleSettingsHref('finance')}
     >

@@ -310,6 +310,10 @@ class ClinicAccess
             'clinic_modules' => $clinic ? $this->modules->all($clinic, $raw['modules']) : [],
         ];
         $state['workspaces'] = self::resolveWorkspaces($state['permissions'], $ownerPrivileges, $practitioner);
+        // A doctor-owner in Doctor Mode also does the desk's work, but their home stays their own day of patients.
+        if ($isOwner && ! $ownerPrivileges && in_array('today', $state['workspaces'], true)) {
+            $state['workspaces'] = array_values(array_unique(['today', ...$state['workspaces']]));
+        }
         request()->attributes->set(self::MEMO, $state);
 
         return $state;

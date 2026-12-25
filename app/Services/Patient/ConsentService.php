@@ -9,6 +9,7 @@ use App\Models\ConsentRecord;
 use App\Models\Patient;
 use App\Models\PatientTimelineEvent;
 use App\Models\User;
+use App\PatientStatus;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -160,6 +161,9 @@ class ConsentService
     private function assertCanManage(User $user, Patient $patient): void
     {
         $this->assertCanView($user, $patient);
+        if (! in_array($patient->status?->value ?? PatientStatus::Active->value, PatientStatus::working(), true)) {
+            throw new DomainException('This record is closed; record the consent on the current patient.');
+        }
         if (! $user->hasClinicPermission(ClinicPermission::ConsentManage)) {
             throw new AuthorizationException('You cannot record consents.');
         }

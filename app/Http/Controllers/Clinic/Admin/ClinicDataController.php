@@ -10,6 +10,7 @@ use App\Models\SecurityAuditLog;
 use App\Models\User;
 use App\Services\ClinicContext;
 use App\Services\Governance\ClinicDataExport;
+use App\Services\OwnerMode\OwnerMode;
 use App\Services\Security\SecurityAudit;
 use App\Services\Support\SupportTicketService;
 use App\SupportTicketPriority;
@@ -126,7 +127,7 @@ class ClinicDataController extends Controller
 
     private function clinicOfOwner(): Clinic
     {
-        abort_unless($this->clinicContext->membership()?->is_primary_owner, 403, 'Only the owner can take the clinic\'s data.');
+        app(OwnerMode::class)->assertOwnerPrivileges('Only the owner can take the clinic\'s data.');
 
         return $this->clinicContext->clinic() ?? abort(403);
     }

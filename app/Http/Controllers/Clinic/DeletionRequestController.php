@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Clinic;
 
 use App\Http\Controllers\Controller;
 use App\Models\DeletionRequest;
+use App\Models\Patient;
 use App\Services\ClinicContext;
 use App\Services\Governance\DeletionGovernance;
 use App\Services\Governance\WaitingDecisions;
 use App\Services\OwnerMode\OwnerMode;
+use App\Services\Patient\PatientBranchAccess;
 use Closure;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -51,6 +53,8 @@ class DeletionRequestController extends Controller
 
         return Inertia::render('ClinicPortal/Approvals/Index', [
             'requests' => $requests,
+            // Deleted patients have their own page, for the owner.
+            'deleted_url' => $owner ? route('clinic.patients.deleted', [], false) : null,
             'tab' => $tab,
             'counts' => [
                 'open' => $base()->whereIn('status', $open)->count(),
@@ -149,18 +153,22 @@ class DeletionRequestController extends Controller
     private function present(DeletionRequest $item, int $userId, bool $owner): array
     {
         $mine = $item->requester_user_id === $userId;
+        // A request made while the record was theirs (a cover since ended) keeps its history, not the patient.
+        $hidden = ! $owner && $item->patient !== null && ! app(PatientBranchAccess::class)->allows($item->patient);
 
         return [
             'id' => $item->id,
             'action' => $item->action_type,
             'action_label' => $this->governance->labelFor($item->action_type),
-            'target' => $item->target_label,
-            'patient' => $item->patient ? ['id' => $item->patient->id, 'name' => $item->patient->full_name, 'uhid' => $item->patient->uhid, 'url' => route('clinic.patients.show', $item->patient->id)] : null,
+            'target' => $hidden ? 'A record you can no longer open' : $item->target_label,
+            'patient' => $item->patient && ! $hidden ? ['id' => $item->patient->id, 'name' => $item->patient->full_name, 'uhid' => $item->patient->uhid, 'url' => route('clinic.patients.show', $item->patient->id)] : null,
             'requester' => $item->requester?->name,
             'approver' => $item->approver?->name,
             'reason' => $item->reason,
             'note' => $item->note,
-            'payload' => $item->payload,
+            'payload' => $hidden ? null : $item->payload,
+            // A merge is decided knowing which record is kept, not only which is closed.
+            'merge_into' => $hidden ? null : $this->mergeTarget($item),
             'status' => $item->isExpired() ? DeletionRequest::EXPIRED : $item->status,
             'direct' => $item->direct,
             'thread' => $item->thread ?? [],
@@ -173,6 +181,17 @@ class DeletionRequestController extends Controller
                 'cancel' => $mine && $item->isOpen(),
             ],
         ];
+    }
+
+    /** @return array{name: string, uhid: ?string, url: string}|null */
+    private function mergeTarget(DeletionRequest $item): ?array
+    {
+        $id = (int) ($item->payload['survivor_patient_id'] ?? 0);
+        $survivor = $id > 0 ? Patient::query()->withoutGlobalScopes()->where('clinic_id', $item->clinic_id)->find($id) : null;
+
+        return $survivor && app(PatientBranchAccess::class)->allows($survivor)
+            ? ['name' => $survivor->full_name, 'uhid' => $survivor->uhid, 'url' => route('clinic.patients.show', $survivor->id)]
+            : null;
     }
 
     /**

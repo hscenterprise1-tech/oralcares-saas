@@ -21,7 +21,12 @@ class CompanyDashboardController extends Controller
     public function index(Request $request): Response
     {
         return Inertia::render('Company/Dashboard', [
-            'dashboard' => $this->dashboard->build($request->user(), (string) $request->input('period', 'month')),
+            'dashboard' => $this->dashboard->build(
+                $request->user(),
+                (string) $request->input('period', 'month'),
+                is_string($request->input('from')) ? $request->input('from') : null,
+                is_string($request->input('to')) ? $request->input('to') : null,
+            ),
         ]);
     }
 }

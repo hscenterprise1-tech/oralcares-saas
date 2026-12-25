@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Deferred, Link, router } from '@inertiajs/react';
-import { CalendarCheck2, CalendarPlus, CircleCheck, ClipboardCheck, Hourglass, RotateCcw, Stethoscope, UserPlus, Users, Wallet } from 'lucide-react';
+import { CalendarCheck2, CircleCheck, ClipboardCheck, Hourglass, RotateCcw, Stethoscope, UserPlus, Users, Wallet } from 'lucide-react';
 import { clinicDisplayName, useClinic, useClinicShared } from '@/clinic/context';
-import { DsButton, DsButtonLink } from '@/clinic/ds';
 import { useLiveProps } from '@/clinic/live';
+import { BTN_SM, Chip, Hero, PButton } from '@/clinic/patients/kit';
+import { Figures, type Figure } from '@/clinic/patients/records';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { useIntake } from '@/clinic/shell/IntakeContext';
 import { firstNameOf, formatMoney, formatNumber } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
-import { FOCUS, KpiCard, rise, SURFACE, Welcome } from '@/pages/ClinicPortal/CommandCenter/sections';
 import { deskMode } from './components/desk';
 import { QueueBoard, type BoardLane } from './components/QueueBoard';
 import { ArrivalsPanel, AttentionPanel, DoctorsPanel, FollowUpsFailed, FollowUpsPanel, LabCasesPanel, PaymentsPanel, attentionTotal } from './components/SidePanels';
@@ -40,7 +40,7 @@ const LIVE_EVERY_MS = 15_000;
  */
 export default function FrontDeskIndex(props: Props) {
   return (
-    <ClinicPortalShell title="Front desk">
+    <ClinicPortalShell title="Reception" groupTabs={false}>
       <FrontDesk {...props} />
     </ClinicPortalShell>
   );
@@ -113,204 +113,132 @@ function FrontDesk({ desk, billing, follow_ups, lab, intake, can, links }: Props
   const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
   // Who came today: new patients, returning ones, and how many walked in without a booking.
   const arrivals = `${formatNumber(counts.new)} new · ${formatNumber(counts.repeat)} repeat · ${plural(counts.walk_ins, 'walk-in', 'walk-ins')}`;
-  // The day on the Owner Dashboard's own cards; each of the middle three shows its lane below. A physio desk keeps no waiting queue.
-  const tiles = mode.physioOnly
+  const hour = Number(desk.now.slice(11, 13));
+  const first = firstNameOf(auth.user?.name);
+  const today = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(desk.now.slice(0, 10) + 'T00:00:00'));
+  const greeting = `${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}${first ? `, ${first}` : ''}`;
+  // What the desk has to act on now, in one line.
+  const line =
+    counts.waiting > 0
+      ? mode.physioOnly
+        ? `${plural(counts.waiting, 'patient is', 'patients are')} checked in; start the session from their row.`
+        : `${plural(counts.waiting, 'patient is', 'patients are')} waiting.`
+      : mode.physioOnly
+        ? 'Nobody is checked in and waiting to start.'
+        : 'Nobody is waiting right now.';
+
+  const header = (
+    <Hero
+      eyebrow={[clinic ? clinicDisplayName(clinic) : null, today].filter(Boolean).join(' · ')}
+      title={greeting}
+      description={line}
+      actions={
+        intakeAvailable && (
+          <>
+            <PButton icon={RotateCcw} onClick={() => open('repeat')}>
+              {mode.physioOnly ? 'Repeat' : 'Repeat Case'}
+            </PButton>
+            {newCase && (
+              <PButton variant="primary" icon={UserPlus} onClick={() => open('new')}>
+                {mode.physioOnly ? 'Registration' : 'New Case'}
+              </PButton>
+            )}
+          </>
+        )
+      }
+    />
+  );
+
+  // The dental desk is Reception: the one Dashboard holds the greeting and the day's figures, so this page has only the desk's work.
+  const queueHeader = (
+    <Hero
+      eyebrow={[clinic ? clinicDisplayName(clinic) : null, today].filter(Boolean).join(' · ')}
+      title="Reception"
+      description={line}
+      actions={header.props.actions}
+    />
+  );
+
+  // Today's bookings still to come, the late ones first (a physio desk lists them on the board itself).
+  const bookings: BookingRow[] = [...desk.attention.late_bookings.rows, ...desk.upcoming.filter((row) => !desk.attention.late_bookings.rows.some((late) => late.id === row.id))];
+  const toCollect = desk.done.reduce((sum, row) => sum + (row.collect?.amount ?? 0), 0);
+  const collectCount = desk.done.filter((row) => row.collect).length;
+  // Balances left from earlier visits (today's are collected from their rows).
+  const earlier = billing && billing.can.collect
     ? [
-        <KpiCard key="today" {...rise(1)} tone="blue" icon={Users} label="Patients" period="Today" description="Patients today" value={formatNumber(counts.today)} note={arrivals} href={null} />,
-        <KpiCard
-          key="arrived"
-          {...rise(2)}
-          tone="teal"
-          icon={ClipboardCheck}
-          label={mode.arrived}
-          period="Now"
-          description={mode.arrived}
-          value={formatNumber(arrivedCount)}
-          note={counts.with_doctor > 0 ? `${formatNumber(counts.with_doctor)} in session · ${formatNumber(counts.waiting)} to start` : 'Session still to start'}
-          href={null}
-          active={lane === 'waiting'}
-          onSelect={() => showLane('waiting')}
-        />,
-        <KpiCard key="done" {...rise(3)} tone="mint" icon={CircleCheck} label="Completed" period="Today" description="Completed today" value={formatNumber(counts.done)} note="Sessions finished" href={null} active={lane === 'done'} onSelect={() => showLane('done')} />,
+        ...(billing.can.bill ? billing.ready.filter((row) => !onRows.encounters.includes(row.encounter_id)).map((row) => row.total) : []),
+        ...billing.unpaid.filter((bill) => !onRows.bills.includes(bill.id)).map((bill) => bill.outstanding),
+      ]
+    : [];
+  const money = (value: number) => formatMoney(value, billing?.currency ?? 'INR');
+  const followUpsDue = follow_ups ? follow_ups.count.today + follow_ups.count.overdue : 0;
+
+  const figures: Figure[] = mode.physioOnly
+    ? [
+        { label: 'Appointments', value: formatNumber(counts.appointments), note: counts.booked_not_arrived > 0 ? `${formatNumber(counts.booked_not_arrived)} still to come` : 'Everyone booked has come', icon: CalendarCheck2, tone: 'blue', onClick: () => showLane('appointments'), active: lane === 'appointments' },
+        { label: 'Checked in', value: formatNumber(arrivedCount), note: counts.with_doctor > 0 ? `${formatNumber(counts.with_doctor)} in session` : arrivedCount > 0 ? 'Session to start' : 'Nobody waiting', icon: ClipboardCheck, tone: 'teal', onClick: () => showLane('waiting'), active: lane === 'waiting' },
+        { label: 'Completed', value: formatNumber(counts.done), note: collectCount > 0 ? `${formatNumber(collectCount)} to collect` : 'Nothing to collect', icon: CircleCheck, tone: 'green', onClick: () => showLane('done'), active: lane === 'done' },
+        billing?.collected_today
+          ? { label: 'Collected', value: money(billing.collected_today.total), note: toCollect > 0 ? `${money(toCollect)} still due` : 'Nothing due', icon: Wallet, tone: 'violet' }
+          : { label: 'To collect', value: money(toCollect), note: 'From today’s visits', icon: Wallet, tone: 'violet', onClick: collectCount > 0 ? () => showLane('done') : undefined },
       ]
     : [
-        <KpiCard key="today" {...rise(1)} tone="blue" icon={Users} label="Patients" period="Today" description="Patients today" value={formatNumber(counts.today)} note={arrivals} href={null} />,
-        <KpiCard
-          key="arrived"
-          {...rise(2)}
-          tone="amber"
-          icon={Hourglass}
-          label={mode.arrived}
-          period="Now"
-          description={mode.arrived}
-          value={formatNumber(counts.waiting)}
-          note={longWaits > 0 ? `${formatNumber(longWaits)} over ${desk.attention.long_wait.minutes} min` : counts.not_present > 0 ? `${formatNumber(counts.not_present)} not present` : 'In the queue now'}
-          href={null}
-          active={lane === 'waiting'}
-          onSelect={() => showLane('waiting')}
-        />,
-        <KpiCard key="active" {...rise(3)} tone="violet" icon={Stethoscope} label={mode.active} period="Now" description={mode.active} value={formatNumber(counts.with_doctor)} note={mode.activeCaption} href={null} active={lane === 'with_doctor'} onSelect={() => showLane('with_doctor')} />,
-        <KpiCard key="done" {...rise(4)} tone="mint" icon={CircleCheck} label="Completed" period="Today" description="Completed today" value={formatNumber(counts.done)} note="Visits finished" href={null} active={lane === 'done'} onSelect={() => showLane('done')} />,
+        { label: 'Patients today', value: formatNumber(counts.today), note: arrivals, icon: Users, tone: 'blue' },
+        { label: mode.arrived, value: formatNumber(counts.waiting), note: longWaits > 0 ? `${formatNumber(longWaits)} over ${desk.attention.long_wait.minutes} min` : counts.not_present > 0 ? `${formatNumber(counts.not_present)} not present` : 'In the queue now', icon: Hourglass, tone: 'amber', onClick: () => showLane('waiting'), active: lane === 'waiting' },
+        { label: mode.active, value: formatNumber(counts.with_doctor), note: mode.activeCaption, icon: Stethoscope, tone: 'violet', onClick: () => showLane('with_doctor'), active: lane === 'with_doctor' },
+        { label: 'Completed today', value: formatNumber(counts.done), note: 'Visits finished', icon: CircleCheck, tone: 'green', onClick: () => showLane('done'), active: lane === 'done' },
       ];
-  // The greeting's one line: what the desk has to act on now.
-  const line = (
-    <>
-      <span className={cn('h-2 w-2 rounded-full', counts.waiting > 0 ? 'bg-[#0E9F87]' : 'bg-cx-green-ink/70')} aria-hidden="true" />
-      {counts.waiting > 0
-        ? mode.physioOnly
-          ? `${plural(counts.waiting, 'patient is', 'patients are')} checked in; start the session from their row.`
-          : `${plural(counts.waiting, 'patient is', 'patients are')} waiting.`
-        : mode.physioOnly
-          ? 'Nobody is checked in and waiting to start.'
-          : 'Nobody is waiting right now.'}
-    </>
+
+  const board = (
+    <div ref={queueRef} className="min-w-0 scroll-mt-20">
+      <QueueBoard
+        mode={mode}
+        lane={lane}
+        onLaneChange={setLane}
+        rows={{ waiting: arrivedRows, with_doctor: desk.with_doctor, done: desk.done, not_present: desk.attention.not_present.rows }}
+        counts={{ waiting: arrivedCount, with_doctor: counts.with_doctor, done: counts.done, not_present: counts.not_present, appointments: bookings.length }}
+        listHref={(key) => links.lists[key] ?? null}
+        canQueue={can.queue}
+        longWaitMinutes={desk.attention.long_wait.minutes}
+        doctors={desk.doctors}
+        billing={billing}
+        bookings={mode.physioOnly && calendar ? bookings : null}
+        onRegister={mode.physioOnly && newCase ? () => open('new') : undefined}
+        calendarHref={mode.physioOnly ? links.appointments : null}
+      />
+    </div>
   );
 
   if (mode.physioOnly) {
-    // Today's bookings still to come, the late ones first.
-    const bookings: BookingRow[] = [...desk.attention.late_bookings.rows, ...desk.upcoming.filter((row) => !desk.attention.late_bookings.rows.some((late) => late.id === row.id))];
-    const toCollect = desk.done.reduce((sum, row) => sum + (row.collect?.amount ?? 0), 0);
-    const collectCount = desk.done.filter((row) => row.collect).length;
-    // Balances left from earlier visits (today's are collected from their rows).
-    const earlier = billing && billing.can.collect
-      ? [
-          ...(billing.can.bill ? billing.ready.filter((row) => !onRows.encounters.includes(row.encounter_id)).map((row) => row.total) : []),
-          ...billing.unpaid.filter((bill) => !onRows.bills.includes(bill.id)).map((bill) => bill.outstanding),
-        ]
-      : [];
-    const money = (value: number) => formatMoney(value, billing?.currency ?? 'INR');
-    const hour = Number(desk.now.slice(11, 13));
-    const first = firstNameOf(auth.user?.name);
-    const today = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(desk.now.slice(0, 10) + 'T00:00:00'));
-    const followUpsDue = follow_ups ? follow_ups.count.today + follow_ups.count.overdue : 0;
-
     return (
-      <div className="space-y-4">
-        {/* The greeting and the two ways a patient comes in, on one slim row. */}
-        <header className={cn('flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between', SURFACE)}>
-          <div className="min-w-0">
-            <h1 className="text-[20px] font-semibold leading-7 tracking-[-0.01em] text-cx-nav-ink">
-              {hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}
-              {first ? (
-                <>
-                  , <span className="bg-gradient-to-r from-[#0B8478] via-[#2B5FD0] to-[#6B48DE] bg-clip-text text-transparent">{first}</span>
-                </>
-              ) : null}
-            </h1>
-            <p className="text-[12.5px] leading-5 text-cx-text-3">{[clinic ? clinicDisplayName(clinic) : null, today].filter(Boolean).join(' · ')}</p>
-          </div>
-          {intakeAvailable && (
-            <div className="flex shrink-0 gap-2.5">
-              <DsButton variant="secondary" icon={RotateCcw} onClick={() => open('repeat')}>
-                Repeat
-              </DsButton>
-              {newCase && (
-                <DsButton variant="primary" icon={UserPlus} onClick={() => open('new')}>
-                  Registration
-                </DsButton>
-              )}
-            </div>
-          )}
-        </header>
+      <div className="space-y-4 pb-10">
+        {header}
+        <Figures label="Today at this branch" items={figures} />
 
-        {/* Four counts; the first three show their list below. */}
-        <section aria-label="Today at this branch" className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:gap-4">
-          <KpiCard
-            {...rise(1)}
-            tone="blue"
-            icon={CalendarCheck2}
-            label="Appointments"
-            period="Today"
-            description="Appointments today"
-            value={formatNumber(counts.appointments)}
-            note={counts.booked_not_arrived > 0 ? `${formatNumber(counts.booked_not_arrived)} still to come` : 'Everyone booked has come'}
-            href={null}
-            active={lane === 'appointments'}
-            onSelect={() => showLane('appointments')}
-          />
-          <KpiCard
-            {...rise(2)}
-            tone="teal"
-            icon={ClipboardCheck}
-            label="Checked in"
-            period="Now"
-            description="Checked in"
-            value={formatNumber(arrivedCount)}
-            note={counts.with_doctor > 0 ? `${formatNumber(counts.with_doctor)} in session` : arrivedCount > 0 ? 'Session to start' : 'Nobody waiting'}
-            href={null}
-            active={lane === 'waiting'}
-            onSelect={() => showLane('waiting')}
-          />
-          <KpiCard
-            {...rise(3)}
-            tone="mint"
-            icon={CircleCheck}
-            label="Completed"
-            period="Today"
-            description="Completed today"
-            value={formatNumber(counts.done)}
-            note={collectCount > 0 ? `${formatNumber(collectCount)} to collect` : 'Nothing to collect'}
-            href={null}
-            active={lane === 'done'}
-            onSelect={() => showLane('done')}
-          />
-          <KpiCard
-            {...rise(4)}
-            tone="violet"
-            icon={Wallet}
-            label={billing?.collected_today ? 'Collected' : 'To collect'}
-            period="Today"
-            description={billing?.collected_today ? 'Collected today' : 'To collect today'}
-            value={billing?.collected_today ? money(billing.collected_today.total) : money(toCollect)}
-            note={billing?.collected_today ? (toCollect > 0 ? `${money(toCollect)} still due` : 'Nothing due') : 'From today’s visits'}
-            href={null}
-            onSelect={collectCount > 0 ? () => showLane('done') : undefined}
-            active={false}
-          />
-        </section>
-
-        {/* Who is working, and what else needs the desk: one line, chips only when there is something. */}
+        {/* Who is working, and what else needs the desk: chips only when there is something. */}
         <div className="flex flex-wrap items-center gap-2 px-1 text-[13px]">
-          {desk.doctors.length > 0 && <span className="font-medium text-cx-text-3">On duty</span>}
+          {desk.doctors.length > 0 && <span className="font-bold text-[#6E6E73]">On duty</span>}
           {desk.doctors.map((doctor) => (
-            <span key={doctor.id} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 font-medium text-cx-nav-ink ring-1 ring-inset ring-cx-line">
-              <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', doctor.with_patient ? 'bg-[#7356D8]' : 'bg-[#12A877]')} />
-              {doctor.name}
-              <span className="text-cx-text-3">· {doctor.with_patient ? 'With patient' : 'Free'}</span>
-            </span>
+            <Chip key={doctor.id} tone={doctor.with_patient ? 'violet' : 'green'}>
+              {doctor.name} · {doctor.with_patient ? 'With patient' : 'Free'}
+            </Chip>
           ))}
           <span className="ml-auto flex flex-wrap gap-2">
             {earlier.length > 0 && (
-              <a href="#desk-payments-title" className={cn('inline-flex items-center gap-1.5 rounded-full bg-cx-amber-bg px-3 py-1 font-semibold text-cx-amber-ink', FOCUS)}>
+              <a href="#desk-payments" className={BTN_SM}>
                 <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
                 {formatNumber(earlier.length)} earlier {earlier.length === 1 ? 'balance' : 'balances'} · {money(earlier.reduce((sum, amount) => sum + amount, 0))}
               </a>
             )}
             {follow_ups && followUpsDue > 0 && (
-              <Link href={follow_ups.links.all} className={cn('inline-flex items-center gap-1.5 rounded-full bg-cx-blue-bg px-3 py-1 font-semibold text-cx-blue-ink', FOCUS)}>
+              <Link href={follow_ups.links.all} className={BTN_SM}>
                 {formatNumber(followUpsDue)} follow-{followUpsDue === 1 ? 'up' : 'ups'} due
               </Link>
             )}
           </span>
         </div>
 
-        <div ref={queueRef} className="min-w-0 scroll-mt-20">
-          <QueueBoard
-            mode={mode}
-            lane={lane}
-            onLaneChange={setLane}
-            rows={{ waiting: arrivedRows, with_doctor: desk.with_doctor, done: desk.done, not_present: desk.attention.not_present.rows }}
-            counts={{ waiting: arrivedCount, with_doctor: counts.with_doctor, done: counts.done, not_present: counts.not_present, appointments: bookings.length }}
-            listHref={(key) => links.lists[key] ?? null}
-            canQueue={can.queue}
-            longWaitMinutes={desk.attention.long_wait.minutes}
-            doctors={desk.doctors}
-            billing={billing}
-            bookings={calendar ? bookings : null}
-            onRegister={newCase ? () => open('new') : undefined}
-            calendarHref={links.appointments}
-          />
-        </div>
+        {board}
 
         {/* Only when there is something left from earlier visits: never an empty box. */}
         {billing && earlier.length > 0 && <PaymentsPanel billing={billing} onRows={onRows} />}
@@ -319,53 +247,11 @@ function FrontDesk({ desk, billing, follow_ups, lab, intake, can, links }: Props
   }
 
   return (
-    <div className="space-y-5 xl:space-y-6">
-      <Welcome
-        name={auth.user?.name ?? null}
-        clinicName={clinic ? clinicDisplayName(clinic) : null}
-        line={line}
-        actions={
-          intakeAvailable || (links.book && can.book && !mode.physioOnly) ? (
-            <>
-              {intakeAvailable && (
-                <DsButton variant="secondary" size="lg" icon={RotateCcw} onClick={() => open('repeat')}>
-                  {mode.physioOnly ? 'Repeat' : 'Repeat case'}
-                </DsButton>
-              )}
-              {newCase && (
-                <DsButton variant="primary" size="lg" icon={UserPlus} onClick={() => open('new')}>
-                  {mode.physioOnly ? 'Registration' : 'New case'}
-                </DsButton>
-              )}
-              {links.book && can.book && !mode.physioOnly && (
-                <DsButtonLink href={links.book} variant="secondary" size="lg" icon={CalendarPlus}>
-                  Book
-                </DsButtonLink>
-              )}
-            </>
-          ) : undefined
-        }
-      />
+    <div className="space-y-4 pb-10">
+      {queueHeader}
 
-      <section aria-label="Today at this branch" className={cn('grid grid-cols-2 gap-3 xl:gap-4', tiles.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-4')}>
-        {tiles}
-      </section>
-
-      <div className={sidePanels > 0 ? 'grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_340px]' : ''}>
-        <div ref={queueRef} className="min-w-0 scroll-mt-20">
-          <QueueBoard
-            mode={mode}
-            lane={lane}
-            onLaneChange={setLane}
-            rows={{ waiting: arrivedRows, with_doctor: desk.with_doctor, done: desk.done, not_present: desk.attention.not_present.rows }}
-            counts={{ waiting: arrivedCount, with_doctor: counts.with_doctor, done: counts.done, not_present: counts.not_present }}
-            listHref={(key) => links.lists[key] ?? null}
-            canQueue={can.queue}
-            longWaitMinutes={desk.attention.long_wait.minutes}
-            doctors={desk.doctors}
-            billing={billing}
-          />
-        </div>
+      <div className={cn(sidePanels > 0 && 'grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_360px]')}>
+        {board}
 
         {sidePanels > 0 && (
           <aside aria-label="More for the desk" className="grid min-w-0 content-start gap-4 md:grid-cols-2 md:items-start 2xl:grid-cols-1">
@@ -375,7 +261,7 @@ function FrontDesk({ desk, billing, follow_ups, lab, intake, can, links }: Props
             {showArrivals && <ArrivalsPanel upcoming={desk.upcoming} stillToArrive={counts.booked_not_arrived} calendarHref={links.appointments} bookHref={links.book && can.book ? links.book : null} />}
             <DoctorsPanel doctors={desk.doctors} mode={mode} />
             <AttentionPanel attention={desk.attention} mode={mode} onShowLane={showLane} />
-            {/* Follow-ups arrive in a second request. While it runs nothing is drawn (the panel shows only when follow-ups are due); a request that ended without them offers a retry. */}
+            {/* Follow-ups arrive in a second request; one that ended without them offers a retry. */}
             {follow_ups !== null && (
               <Deferred data="follow_ups" fallback={() => (followUpsFailed ? <FollowUpsFailed onRetry={retryFollowUps} /> : null)}>
                 <FollowUpsPanel followUps={follow_ups ?? null} />

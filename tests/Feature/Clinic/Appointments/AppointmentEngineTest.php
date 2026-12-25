@@ -308,6 +308,8 @@ test('appointments hit by later approved leave are flagged for review, never mov
 test('a provider placed only at another branch is neither listed nor bookable here', function () {
     $east = Branch::factory()->create(['clinic_id' => $this->f->clinic->id, 'name' => 'East', 'status' => BranchStatus::Active]);
     $this->f->doctorB->branches()->sync([$east->id]);
+    // With two branches a doctor must be placed to appear at one.
+    $this->f->doctorA->branches()->sync([$this->f->branch->id]);
 
     book(['practitioner_id' => $this->f->doctorB->id])->assertSessionHasErrors('practitioner_id');
     expect(freeStarts(['provider_id' => $this->f->doctorB->id, 'from' => '2026-09-29', 'days' => 1]))->toBe([]);
@@ -360,6 +362,7 @@ test('a doctor who may book is recorded as the source', function () {
     Role::findByName('Doctor')->givePermissionTo('appointment.create');
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     $this->f->doctorA->update(['user_id' => $user->id]);
+    $this->patient->update(['current_practitioner_id' => $this->f->doctorA->id]);
 
     $this->actingAs($user)->withSession($session)->post('/clinic/appointments', [
         'patient_id' => $this->patient->id, 'practitioner_id' => $this->f->doctorA->id, 'scheduled_at' => '2026-09-29 10:00:00',

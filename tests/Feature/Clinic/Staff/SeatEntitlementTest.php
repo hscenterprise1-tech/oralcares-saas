@@ -2,6 +2,7 @@
 
 use App\ClinicMembershipStatus;
 use App\ClinicRole;
+use App\Exceptions\ResourceLimitExceededException;
 use App\Models\ClinicEmployee;
 use App\Models\ClinicEmployeeInvitation;
 use App\Models\ClinicMembership;
@@ -87,7 +88,7 @@ test('another clinic\'s logins never count here', function () {
 test('deactivating a login frees its seat, and reactivating it takes the seat back while one is free', function () {
     $desk = ($this->member)(ClinicRole::Receptionist, 'Desk One');
 
-    ($this->asOwner)()->patch(route('admin.employees.status', $desk), ['status' => 'suspended'])->assertSessionHasNoErrors();
+    ($this->asOwner)()->patch(route('admin.employees.status', $desk), ['status' => 'suspended', 'reason' => 'Left without notice'])->assertSessionHasNoErrors();
     expect(($this->seats)()['staff'])->toBe(1);
 
     ($this->asOwner)()->patch(route('admin.employees.status', $desk), ['status' => 'active'])->assertSessionHasNoErrors();
@@ -148,7 +149,7 @@ test('a payroll-only profile is created and reactivated with every seat taken, b
 
     ($this->asOwner)()->post(route('admin.employees.store'), ['name' => 'Ward Helper', 'status' => 'active', 'staff_type' => 'receptionist'])->assertSessionHasNoErrors();
     $helper = ClinicEmployee::query()->withoutGlobalScopes()->where('name', 'Ward Helper')->sole();
-    ($this->asOwner)()->patch(route('admin.employees.status', $helper), ['status' => 'inactive'])->assertSessionHasNoErrors();
+    ($this->asOwner)()->patch(route('admin.employees.status', $helper), ['status' => 'inactive', 'reason' => 'On long leave'])->assertSessionHasNoErrors();
     ($this->asOwner)()->patch(route('admin.employees.status', $helper), ['status' => 'active'])->assertSessionHasNoErrors();
 
     expect($helper->fresh()->user_id)->toBeNull()
@@ -193,7 +194,45 @@ test('accepting an invitation puts the invited person on the team, but never rev
 
     // A record the clinic has since suspended is not revived by a link that was sent earlier.
     [$suspended, $stale] = $invite('Suspended Person', 'susp@clinic.test', 'invited');
-    $suspended->update(['status' => 'suspended']);
+    $suspended->update(['status' => 'suspended', 'reason' => 'Left without notice']);
     expect(fn () => app(InvitationAcceptance::class)->acceptAsNewUser($stale->load('clinic', 'employee'), 'Password123!'))->not->toThrow(Throwable::class)
         ->and($suspended->fresh()->status->value)->toBe('suspended');
+});
+
+// ---------------------------------------------------------------- Add-on seats
+
+test('an active add-on adds doctor, staff and total seats, and one that is switched off adds none', function () {
+    ($this->member)(ClinicRole::Doctor, 'Dr One');
+    ($this->member)(ClinicRole::Doctor, 'Dr Two');
+    $assertDoctorSeat = fn () => $this->limits->assertSeatAvailable($this->f->clinic, true);
+
+    // Two doctor seats, both taken (the owner holds a staff seat, so 3 of 5 in all).
+    expect($assertDoctorSeat)->toThrow(ResourceLimitExceededException::class);
+
+    $addon = $this->subscription->addons()->create(['addon_type' => 'additional_doctors', 'quantity' => 1, 'price' => 800, 'is_active' => false]);
+    expect($assertDoctorSeat)->toThrow(ResourceLimitExceededException::class);
+
+    $addon->update(['is_active' => true]);
+    $assertDoctorSeat();
+    expect($this->limits->getAllowedDoctors($this->subscription))->toBe(3);
+
+    // The extra doctor takes the fifth and last seat in all, so the total cap still holds.
+    ($this->member)(ClinicRole::Doctor, 'Dr Three');
+    ($this->member)(ClinicRole::Receptionist, 'Desk One');
+    expect(fn () => $this->limits->assertSeatAvailable($this->f->clinic, false))->toThrow(ResourceLimitExceededException::class);
+
+    $this->subscription->addons()->create(['addon_type' => 'additional_users', 'quantity' => 1, 'price' => 300, 'is_active' => true]);
+    $this->subscription->addons()->create(['addon_type' => 'additional_staff', 'quantity' => 1, 'price' => 300, 'is_active' => true]);
+    $this->limits->assertSeatAvailable($this->f->clinic, false);
+    expect($this->limits->getAllowedStaff($this->subscription))->toBe(4)->and($this->limits->getAllowedUsers($this->subscription))->toBe(6);
+});
+
+test('an extra-branch add-on raises the branch allowance, and only while active', function () {
+    expect($this->limits->getAllowedBranches($this->subscription))->toBe(1);
+
+    $addon = $this->subscription->addons()->create(['addon_type' => 'extra_branch', 'quantity' => 2, 'price' => 1000, 'is_active' => true]);
+    expect($this->limits->getAllowedBranches($this->subscription))->toBe(3);
+
+    $addon->update(['is_active' => false]);
+    expect($this->limits->getAllowedBranches($this->subscription))->toBe(1);
 });

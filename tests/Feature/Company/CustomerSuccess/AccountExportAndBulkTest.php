@@ -261,3 +261,16 @@ it('bounds how many accounts one call may change', function () {
         ])
         ->assertSessionHasErrors('ids');
 });
+
+it('writes who the account manager was and who it is now into the account history', function () {
+    $old = User::factory()->create(['name' => 'Old Manager', 'user_type' => UserType::CompanyUser]);
+    $new = User::factory()->create(['name' => 'New Manager', 'user_type' => UserType::CompanyUser]);
+    $account = Organization::factory()->customer()->create(['assigned_user_id' => $old->id]);
+
+    $this->actingAs($this->masterAdmin)
+        ->post(route('company.customer-success.accounts.bulk'), ['ids' => [$account->id], 'assigned_user_id' => $new->id])
+        ->assertSessionHasNoErrors();
+
+    expect($account->activities()->latest('id')->first()->description)
+        ->toBe('Bulk update: account manager changed from Old Manager to New Manager.');
+});

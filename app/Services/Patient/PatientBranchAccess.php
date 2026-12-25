@@ -2,13 +2,18 @@
 
 namespace App\Services\Patient;
 
+use App\BranchStatus;
+use App\Models\Branch;
 use App\Models\Patient;
+use App\Scopes\OrganizationScope;
 use App\Services\ClinicContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Branch scope for patients. The patient record is clinic-wide; a member
+ * Which patients a member reaches. The branch scope: The patient record is clinic-wide; a member
  * limited to some branches sees the patients who have activity at one of
  * them (`patient_branch_activity`), and nobody else's directory entry or
  * Patient 360.
@@ -50,9 +55,67 @@ class PatientBranchAccess
         return $ids;
     }
 
-    /** Limit a patient query to the current member's branches. */
+    /**
+     * The clinic's open branches where this patient has no record of care yet:
+     * the ones a member who may open the patient can share the record with.
+     *
+     * @return Collection<int, array{id: int, name: string}>
+     */
+    public function branchesToShareWith(Patient $patient): Collection
+    {
+        return Branch::query()->withoutGlobalScope(OrganizationScope::class)
+            ->where('branches.clinic_id', $patient->clinic_id)->where('branches.status', BranchStatus::Active)
+            ->whereNotIn('branches.id', $patient->branchActivity()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->select('branch_id'))
+            ->orderBy('branches.name')->limit(100)->get()
+            ->map(fn (Branch $branch) => ['id' => $branch->id, 'name' => $branch->display_name ?: $branch->name])
+            ->values();
+    }
+
+    /**
+     * The branches where this patient's record is open, and whether each was
+     * only shared with it (nothing recorded there), so the share can be withdrawn.
+     *
+     * @return Collection<int, array{id: int, name: string, source: string, since: ?string, last_seen: ?string, withdrawable: bool}>
+     */
+    public function openBranches(Patient $patient): Collection
+    {
+        $rows = $patient->branchActivity()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->orderBy('first_seen_at')->get();
+        $names = Branch::query()->withoutGlobalScope(OrganizationScope::class)->where('branches.clinic_id', $patient->clinic_id)
+            ->whereIn('branches.id', $rows->pluck('branch_id'))->get()->keyBy('id');
+
+        return $rows->map(function ($row) use ($patient, $names) {
+            $branch = $names->get($row->branch_id);
+
+            return [
+                'id' => (int) $row->branch_id,
+                'name' => $branch ? ($branch->display_name ?: $branch->name) : 'Branch',
+                'source' => (string) $row->first_source,
+                'since' => $row->first_seen_at ? substr((string) $row->first_seen_at, 0, 10) : null,
+                'last_seen' => $row->last_seen_at ? substr((string) $row->last_seen_at, 0, 10) : null,
+                'withdrawable' => $row->first_source === 'shared' && ! $this->hasRecordsAt($patient, (int) $row->branch_id),
+            ];
+        })->values();
+    }
+
+    /** Anything recorded for the patient at a branch: then the branch keeps the record. */
+    public function hasRecordsAt(Patient $patient, int $branchId): bool
+    {
+        foreach (['patient_visits', 'appointments', 'clinical_encounters', 'patient_billings'] as $table) {
+            if (DB::table($table)->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)->where('branch_id', $branchId)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Limit a patient query to the current member's branches, and a doctor to their own patients (`PatientReach`). */
     public function restrict(Builder $patients): Builder
     {
+        $reach = app(PatientReach::class);
+        if ($reach->isNarrowed()) {
+            $patients->whereIn($patients->getModel()->getTable().'.id', $reach->patientIds());
+        }
         $ids = $this->branchIds();
         if ($ids === null) {
             return $patients;
@@ -69,6 +132,9 @@ class PatientBranchAccess
 
     public function allows(Patient $patient): bool
     {
+        if (! app(PatientReach::class)->allows($patient)) {
+            return false;
+        }
         $ids = $this->branchIds();
         if ($ids === null) {
             return true;

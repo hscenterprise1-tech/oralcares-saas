@@ -44,15 +44,27 @@ class ClinicCustomAccess
         ],
         'Accountant' => [
             'description' => 'Bills, payments, expenses and reports. No patient notes.',
-            'permissions' => ['patient.view', 'patient.search', 'billing.view', 'billing.create', 'payment.collect', 'reports.view', 'expense.manage', 'payroll.view', 'leave.request'],
+            'permissions' => ['patient.view', 'patient.search', 'billing.view', 'billing.create', 'payment.collect', 'collections.view', 'reports.view', 'reports.financial', 'day_closing.view', 'expense.manage', 'expense.view', 'profit.view', 'payroll.view', 'leave.request'],
         ],
         'Manager' => [
             'description' => 'Runs the day: staff, front desk, stock, leave and reports. No refunds or payroll.',
-            'permissions' => ['patient.view', 'patient.search', 'patient.create', 'patient.edit', 'appointment.view', 'appointment.create', 'appointment.manage', 'queue.manage', 'front_office.operate', 'visit.view', 'visit.create', 'staff.manage', 'leave.approve', 'inventory.view', 'inventory.use', 'inventory.manage', 'reports.view', 'billing.view', 'leave.request'],
+            'permissions' => ['patient.view', 'patient.search', 'patient.create', 'patient.edit', 'appointment.view', 'appointment.create', 'appointment.manage', 'queue.manage', 'front_office.operate', 'visit.view', 'visit.create', 'staff.manage', 'leave.approve', 'inventory.view', 'inventory.use', 'inventory.manage', 'reports.view', 'reports.financial', 'billing.view', 'collections.view', 'leave.request'],
         ],
         'Lab / Technician' => [
             'description' => 'Sees what is asked of the lab and records stock used. No billing.',
             'permissions' => ['patient.view', 'patient.search', 'visit.view', 'clinical.view', 'inventory.view', 'inventory.use', 'leave.request'],
+        ],
+        'X-Ray Operator' => [
+            'description' => 'Takes and files X-rays and photos asked for. No patient records, no billing.',
+            'permissions' => ['patient.search', 'documents.manage', 'imaging.manage', 'leave.request'],
+        ],
+        'Inventory Manager' => [
+            'description' => 'Stock, suppliers and purchase orders. No patient records, no billing.',
+            'permissions' => ['inventory.view', 'inventory.use', 'inventory.manage', 'leave.request'],
+        ],
+        'HR & Payroll' => [
+            'description' => 'Staff leave, documents and salaries. No patient records, no billing.',
+            'permissions' => ['payroll.view', 'payroll.manage', 'leave.approve', 'leave.request', 'staff.documents.verify'],
         ],
     ];
 

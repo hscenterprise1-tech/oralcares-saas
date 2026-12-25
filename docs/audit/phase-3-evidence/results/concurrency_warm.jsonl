@@ -1,0 +1,6 @@
+{"stack":"4 PHP processes behind round-robin proxy","label":"warm 1 at a time, 200 reads","requests":200,"non200":0,"p50":303,"p95":388,"p99":399,"max":407,"mean":310,"rps":3.2,"states":{"ready":164,"refreshing":36}}
+{"stack":"4 PHP processes behind round-robin proxy","label":"warm 8 at a time, 480 reads","requests":480,"non200":0,"p50":1255,"p95":1594,"p99":1901,"max":2224,"mean":1262,"rps":6.3,"states":{"ready":275,"refreshing":205}}
+{"stack":"4 PHP processes behind round-robin proxy","label":"warm 16 at a time, 480 reads","requests":480,"non200":0,"p50":2602,"p95":2874,"p99":2985,"max":3074,"mean":2528,"rps":6.2,"states":{"ready":379,"refreshing":101}}
+{"stack":"4 PHP processes behind round-robin proxy","label":"warm 32 at a time, 480 reads","requests":480,"non200":0,"p50":4971,"p95":5355,"p99":5390,"max":5478,"mean":4851,"rps":6.4,"states":{"refreshing":109,"ready":371}}
+{"stack":"1 PHP process (php -S)","label":"warm 1 at a time, 200 reads","requests":200,"non200":0,"p50":297,"p95":390,"p99":424,"max":450,"mean":308,"rps":3.2,"states":{"ready":95,"refreshing":105}}
+{"stack":"1 PHP process (php -S)","label":"warm 8 at a time, 240 reads","requests":240,"non200":0,"p50":2472,"p95":2616,"p99":2801,"max":2827,"mean":2458,"rps":3.2,"states":{"ready":135,"refreshing":105}}

@@ -43,7 +43,7 @@ beforeEach(function () {
     $this->physio = app(PhysioRecord::class);
     $this->packages = app(SessionPackages::class);
     $this->treatments = app(PatientTreatments::class);
-    $this->patient = $this->f->patient('Rahul', 'Shah');
+    $this->patient = $this->f->patient('Rahul', 'Shah', ['current_practitioner_id' => $this->therapist->id]);
     $this->visit = fn () => app(EncounterWorkspace::class)->startForPatient($this->patient, $this->f->branch, $this->therapist, null, 'physiotherapy');
     $this->start = fn (string $title, array $options = []) => $this->treatments->startAdHoc($this->patient, 'physiotherapy', $title, $this->therapist, $this->f->branch, $this->therapistUser, $options);
     $this->sell = fn (PatientTreatment $treatment, int $sessions, array $extra = []) => $this->packages->sell($treatment, $this->f->branch, ['name' => "{$treatment->title} {$sessions}-pack", 'sessions_total' => $sessions, ...$extra], $this->therapist);

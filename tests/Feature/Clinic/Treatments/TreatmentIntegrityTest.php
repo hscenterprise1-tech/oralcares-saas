@@ -32,7 +32,7 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-03 10:00', 'Asia/Kolkata'));
     $this->t = TreatmentFixture::make();
     $this->f = $this->t->f;
-    $this->patient = $this->f->patient('Rajesh', 'Patel');
+    $this->patient = $this->f->patient('Rajesh', 'Patel', ['current_practitioner_id' => $this->f->doctorA->id]);
     $this->treatments = app(PatientTreatments::class);
     $this->tooth = ['targets' => ['tooth' => [['tooth_number' => 16]]]];
 });

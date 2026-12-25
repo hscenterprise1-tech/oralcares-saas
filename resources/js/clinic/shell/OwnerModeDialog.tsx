@@ -3,6 +3,7 @@ import { ShieldCheck } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { Field, Input } from '../ui/controls';
+import { useDentalGreeting } from '../ui/RoleGreeting';
 
 /**
  * The owner confirms their password. A doctor-owner does this to enter Owner
@@ -24,6 +25,7 @@ export function OwnerModeDialog({ open, onOpenChange, action, idleMinutes, reaso
   reason?: 'inactive' | 'stale';
   onVerified?: () => void;
 }) {
+  const dental = useDentalGreeting();
   const { data, setData, post, processing, errors, reset, clearErrors } = useForm({ password: '' });
   const close = (next: boolean) => {
     if (!next) {
@@ -38,6 +40,7 @@ export function OwnerModeDialog({ open, onOpenChange, action, idleMinutes, reaso
       open={open}
       onOpenChange={close}
       size="sm"
+      className={dental ? 'apple-alert' : undefined}
       title={reason === 'stale' ? 'Confirm your password' : 'Enter Owner Mode'}
       description={
         reason === 'stale'
@@ -70,7 +73,7 @@ export function OwnerModeDialog({ open, onOpenChange, action, idleMinutes, reaso
             invalid={Boolean(errors.password)}
           />
         </Field>
-        <div className="mt-5 flex justify-end gap-2">
+        <div className={dental ? 'mt-5 flex flex-col-reverse gap-2 [&>button]:w-full [&>button]:justify-center' : 'mt-5 flex justify-end gap-2'}>
           <Button type="button" onClick={() => close(false)}>
             Cancel
           </Button>

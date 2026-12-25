@@ -13,6 +13,7 @@ use App\Models\ClinicalOrderItem;
 use App\Models\ClinicInvestigation;
 use App\Services\ClinicalOrderService;
 use App\Services\ClinicContext;
+use App\Services\Patient\PatientReach;
 use Closure;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
@@ -59,8 +60,10 @@ class InvestigationController extends Controller
         $tab = $filters['tab'] ?? 'pending';
         $category = $filters['category'] ?? null;
 
+        $reach = app(PatientReach::class);
         $base = fn () => ClinicalOrderItem::query()
             ->where('clinical_order_items.clinic_id', $clinic->id)
+            ->when($reach->isNarrowed(), fn (Builder $query) => $query->whereHas('order', fn (Builder $order) => $order->whereIn('patient_id', $reach->patientIds())))
             ->whereHas('order', fn (Builder $order) => $order->when($branch, fn (Builder $query) => $query->where('branch_id', $branch->id)))
             ->when($category, fn (Builder $query) => $query->where('category', $category));
 

@@ -26,6 +26,7 @@ use Tests\Support\ReceptionFixture;
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-22 10:00', 'Asia/Kolkata'));
     $this->f = ReceptionFixture::make('target-branch-finance');
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     $this->branchB = Branch::factory()->create(['clinic_id' => $this->f->clinic->id, 'name' => 'Second Branch', 'status' => BranchStatus::Active]);
 
     // A bill at branch B: 2000 billed, 1500 collected, 500 still due.

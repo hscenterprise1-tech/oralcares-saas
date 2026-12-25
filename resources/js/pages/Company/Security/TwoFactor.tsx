@@ -74,7 +74,7 @@ export function TwoFactorSettings({ enabled, required, enforced, pending, recove
       )}
 
       <div className="flex items-start gap-3">
-        <CrmCardIcon icon={enabled ? ShieldCheck : ShieldAlert} hue="#7C6FE0" />
+        <CrmCardIcon icon={enabled ? ShieldCheck : ShieldAlert} hue="#235496" />
         <div className="min-w-0 flex-1">
           <h2 className="text-[14px] font-semibold text-ovs-crm-text-primary">Authenticator app</h2>
           <p className="mt-0.5 text-[12.5px] text-ovs-crm-text-muted">

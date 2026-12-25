@@ -10,6 +10,8 @@ use App\Models\ClinicEmployee;
 use App\Models\ClinicOperatingHour;
 use App\Models\Leave;
 use App\Models\PractitionerSchedule;
+use App\Services\Clinic\BranchLayout;
+use App\Services\Staff\BranchPlacement;
 use App\Support\ClinicClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -55,7 +57,7 @@ class AppointmentAvailabilityService
             ->where('status', 'active')
             ->whereHas('practitionerProfile', fn ($query) => $query->withoutGlobalScopes()->where('is_active', true))
             ->where(fn ($query) => $query
-                ->whereDoesntHave('branches')
+                ->when(app(BranchPlacement::class)->unplacedShowEverywhere($clinic), fn ($unplaced) => $unplaced->whereDoesntHave('branches'), fn ($unplaced) => $unplaced->whereRaw('0 = 1'))
                 ->orWhereHas('branches', fn ($branches) => $branches->whereKey($branch->id)->where('clinic_employee_branches.is_active', true)))
             ->when($serviceId, fn ($query, $id) => $query->where(fn ($eligible) => $eligible
                 ->whereDoesntHave('services')
@@ -77,14 +79,18 @@ class AppointmentAvailabilityService
         $hours = ClinicOperatingHour::where('branch_id', $branch->id)->get()->keyBy('day_of_week');
         $configured = $clinic->appointment_config !== null;
         $holidays = app(ClinicHolidays::class)->between($clinic, $branch, $from, $to);
+        $special = collect(app(BranchLayout::class)->specialHours($branch->id))->keyBy('date');
         $days = [];
 
         foreach ($this->dates($from, $to) as $date) {
             $key = $date->toDateString();
             $row = $hours->get($date->dayOfWeek);
+            $own = $special->get($key);
 
             $days[$key] = match (true) {
                 isset($holidays[$key]) => ['open' => false, 'reason' => $holidays[$key] === 'Holiday' ? 'Holiday' : "Holiday: {$holidays[$key]}", 'start' => $settings['day_start'], 'end' => $settings['day_end'], 'enforced' => true],
+                $own !== null && $own['is_closed'] => ['open' => false, 'reason' => 'Closed', 'start' => $settings['day_start'], 'end' => $settings['day_end'], 'enforced' => true],
+                $own !== null => ['open' => true, 'reason' => null, 'start' => $own['open_time'], 'end' => $own['close_time'], 'enforced' => true],
                 $row !== null && $row->is_closed => ['open' => false, 'reason' => 'Closed', 'start' => $settings['day_start'], 'end' => $settings['day_end'], 'enforced' => true],
                 $row !== null => ['open' => true, 'reason' => null, 'start' => substr($row->open_time, 0, 5), 'end' => substr($row->close_time, 0, 5), 'enforced' => true],
                 ! in_array($date->dayOfWeek, $settings['working_days'], true) => ['open' => false, 'reason' => 'Closed', 'start' => $settings['day_start'], 'end' => $settings['day_end'], 'enforced' => $configured],
@@ -135,11 +141,14 @@ class AppointmentAvailabilityService
             ->get(['employee_id', 'start_date', 'end_date'])
             ->groupBy('employee_id');
 
-        $break = $settings['break_start'] ? [$this->minutes($settings['break_start']), $this->minutes($settings['break_end'])] : null;
+        $layout = app(BranchLayout::class);
+        $branchBreaks = $layout->breaks($branch->id);
         $plans = [];
 
         foreach ($days as $key => $day) {
             $date = CarbonImmutable::parse($key);
+            $own = $layout->breakOn($branchBreaks, $settings, $date->dayOfWeek);
+            $break = $own ? [$this->minutes($own[0]), $this->minutes($own[1])] : null;
 
             foreach ($ids as $id) {
                 if (! $day['open']) {
@@ -399,6 +408,7 @@ class AppointmentAvailabilityService
             ->where('clinic_id', $clinic->id)
             ->where('branch_id', $branch->id)
             ->whereIn('practitioner_id', $providerIds)
+            ->withinDoctorReach()
             ->whereBetween('scheduled_at', [$from, $to->endOfDay()])
             ->whereIn('status', array_map(fn (AppointmentStatus $status) => $status->value, AppointmentStatus::checkable()))
             ->with(['patient:id,first_name,last_name,name,uhid,phone', 'practitioner:id,name', 'service:id,name'])

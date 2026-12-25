@@ -103,7 +103,7 @@ class ClinicWhatsApp
 
         $skip = match (true) {
             ! $settings->exists || ! $settings->enabled || ! $this->inPlan($clinic) => 'WhatsApp is off for this clinic.',
-            $connection === null => 'No active WhatsApp number for this clinic.',
+            $connection === null => $this->unavailableReason($settings),
             $template === null => 'No approved template for this message.',
             $phone === null => 'The owner has no mobile number saved.',
             default => null,
@@ -140,9 +140,7 @@ class ClinicWhatsApp
     {
         $settings ??= $this->settings($clinic);
 
-        return $settings->mode === ClinicWhatsAppSettings::OWN
-            ? WhatsAppConnection::query()->where('mode', WhatsAppConnection::OWNED)->where('clinic_id', $clinic->id)->active()->first()
-            : WhatsAppConnection::query()->where('mode', WhatsAppConnection::SHARED)->whereNull('clinic_id')->active()->orderBy('id')->first();
+        return $this->connectionOf($clinic, $settings->mode ?? ClinicWhatsAppSettings::COMMON);
     }
 
     /**
@@ -168,11 +166,11 @@ class ClinicWhatsApp
         return $settings;
     }
 
-    /** Ask OralCares to connect the clinic's own number (Own mode). */
+    /** Ask OralCares to connect the clinic's own number. The sender in use stays until the owner changes it. */
     public function requestOwnNumber(Clinic $clinic, ?string $note, User $by): ClinicWhatsAppSettings
     {
         $settings = $this->settings($clinic);
-        $settings->fill(['mode' => ClinicWhatsAppSettings::OWN, 'own_requested_at' => now(), 'own_request_note' => $note ? mb_substr($note, 0, 500) : null, 'updated_by' => $by->id])->save();
+        $settings->fill(['own_requested_at' => now(), 'own_request_note' => $note ? mb_substr($note, 0, 500) : null, 'updated_by' => $by->id])->save();
         app(SecurityAudit::class)->record('whatsapp.own_number_requested', $settings, [], ['clinic_id' => $clinic->id]);
 
         return $settings;
@@ -204,7 +202,25 @@ class ClinicWhatsApp
             'label' => $own ? 'Clinic WhatsApp' : 'OralCares Common WhatsApp',
             'number' => $own ? $connection?->maskedNumber() : null,
             'managed_by' => 'OralCares',
+            'own_connected' => $this->connectionOf($clinic, ClinicWhatsAppSettings::OWN) !== null,
+            'own_number' => $this->connectionOf($clinic, ClinicWhatsAppSettings::OWN)?->maskedNumber(),
+            'common_available' => $this->connectionOf($clinic, ClinicWhatsAppSettings::COMMON) !== null,
         ];
+    }
+
+    /** Why the sender the clinic chose cannot be used now. Nothing is ever sent from the other one instead. */
+    public function unavailableReason(ClinicWhatsAppSettings $settings): string
+    {
+        return $settings->mode === ClinicWhatsAppSettings::OWN
+            ? 'Your clinic’s WhatsApp number is not connected. Nothing is sent from the OralCares number instead.'
+            : 'The OralCares WhatsApp number is not available right now.';
+    }
+
+    private function connectionOf(Clinic $clinic, string $mode): ?WhatsAppConnection
+    {
+        return $mode === ClinicWhatsAppSettings::OWN
+            ? WhatsAppConnection::query()->where('mode', WhatsAppConnection::OWNED)->where('clinic_id', $clinic->id)->active()->first()
+            : WhatsAppConnection::query()->where('mode', WhatsAppConnection::SHARED)->whereNull('clinic_id')->active()->orderBy('id')->first();
     }
 
     /** Whether a patient message of this code goes on WhatsApp for this clinic. */
@@ -212,9 +228,19 @@ class ClinicWhatsApp
     {
         $settings = $this->settings($clinic);
 
+        return $this->switchedOn($clinic, $settings, $code) && $this->connectionFor($clinic, $settings) !== null;
+    }
+
+    /** Whether the clinic wants this message on WhatsApp, whether or not its chosen sender works now. */
+    public function wants(Clinic $clinic, string $code): bool
+    {
+        return $this->switchedOn($clinic, $this->settings($clinic), $code);
+    }
+
+    private function switchedOn(Clinic $clinic, ClinicWhatsAppSettings $settings, string $code): bool
+    {
         return $settings->exists && $settings->enabled && $settings->automationEnabled($code)
-            && $this->inPlan($clinic) && array_key_exists($code, $this->availableAutomations($clinic))
-            && $this->connectionFor($clinic, $settings) !== null;
+            && $this->inPlan($clinic) && array_key_exists($code, $this->availableAutomations($clinic));
     }
 
     /**
@@ -239,13 +265,15 @@ class ClinicWhatsApp
         $phone = $patient ? self::normalizePhone($patient->phone) : null;
 
         $skip = match (true) {
-            $definition === null || ! $this->carries($clinic, $code) => 'WhatsApp is off for this message.',
-            $connection === null => 'No active WhatsApp number for this clinic.',
+            $definition === null || ! $this->switchedOn($clinic, $settings, $code) => 'WhatsApp is off for this message.',
+            $connection === null => $this->unavailableReason($settings),
             $template === null => 'No approved template for this message.',
-            $patient === null || $phone === null => 'The patient has no mobile number.',
-            ! $this->agreed($patient, $settings) => 'The patient has not agreed to WhatsApp messages.',
+            $patient === null || $phone === null => 'The patient has no valid mobile number.',
+            ! $this->agreed($patient, $settings, $code) => 'The patient has not agreed to WhatsApp messages.',
             default => null,
         };
+
+        $this->recordSender($notification, $settings);
 
         try {
             $message = ClinicWhatsAppMessage::query()->withoutGlobalScopes()->create([
@@ -313,11 +341,11 @@ class ClinicWhatsApp
             }
 
             $skip = match (true) {
-                ! $message->automation_key || ! $this->carries($clinic, $message->automation_key) => 'WhatsApp is off for this message.',
-                $connection === null => 'No active WhatsApp number for this clinic.',
+                ! $message->automation_key || ! $this->switchedOn($clinic, $settings, $message->automation_key) => 'WhatsApp is off for this message.',
+                $connection === null => $this->unavailableReason($settings),
                 $template === null => 'No approved template for this message.',
-                $patient === null || self::normalizePhone($patient->phone) === null => 'The patient has no mobile number.',
-                ! $this->agreed($patient, $settings) => 'The patient has not agreed to WhatsApp messages.',
+                $patient === null || self::normalizePhone($patient->phone) === null => 'The patient has no valid mobile number.',
+                ! $this->agreed($patient, $settings, $message->automation_key) => 'The patient has not agreed to WhatsApp messages.',
                 default => null,
             };
 
@@ -326,6 +354,9 @@ class ClinicWhatsApp
                 : ['status' => ClinicWhatsAppMessage::SKIPPED, 'failure_reason' => $skip]);
             if ($message->notification_id) {
                 Notification::query()->whereKey($message->notification_id)->update($skip === null ? ['status' => 'processing', 'failed_reason' => null] : ['status' => 'failed', 'failed_reason' => $skip]);
+                if ($notification = Notification::query()->find($message->notification_id)) {
+                    $this->recordSender($notification, $settings);
+                }
             }
 
             return [$message, $skip === null];
@@ -351,11 +382,18 @@ class ClinicWhatsApp
             ->orderByRaw('clinic_id is null')->orderBy('id')->first();
     }
 
+    /** Which sender a patient message was resolved to, kept with the message whether or not it could go. */
+    private function recordSender(Notification $notification, ClinicWhatsAppSettings $settings): void
+    {
+        $notification->update(['metadata' => [...(array) $notification->metadata, 'sender_mode' => $settings->mode ?? ClinicWhatsAppSettings::COMMON]]);
+    }
+
     /**
      * The patient's agreement: an agreement in force when the clinic requires
-     * one, otherwise only that they have not withdrawn it.
+     * one, otherwise only that they have not withdrawn it. Appointment
+     * reminders always need an agreement in force.
      */
-    public function agreed(Patient $patient, ClinicWhatsAppSettings $settings): bool
+    public function agreed(Patient $patient, ClinicWhatsAppSettings $settings, ?string $code = null): bool
     {
         $consents = fn () => ConsentRecord::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
             ->whereIn('consent_type', ['whatsapp', 'communication']);
@@ -364,7 +402,7 @@ class ClinicWhatsApp
             return true;
         }
 
-        return ! $settings->require_opt_in && ! $consents()->where('status', ConsentRecord::REVOKED)->exists();
+        return ! $settings->require_opt_in && ! str_starts_with((string) $code, 'appointment_reminder') && ! $consents()->where('status', ConsentRecord::REVOKED)->exists();
     }
 
     /**
@@ -390,11 +428,11 @@ class ClinicWhatsApp
         $connection = $this->connectionFor($clinic, $settings);
 
         return match (true) {
-            ! array_key_exists($code, self::catalog()) || ! $this->carries($clinic, $code) => 'WhatsApp is off for this message.',
-            $connection === null => 'No active WhatsApp number for this clinic.',
+            ! array_key_exists($code, self::catalog()) || ! $this->switchedOn($clinic, $settings, $code) => 'WhatsApp is off for this message.',
+            $connection === null => $this->unavailableReason($settings),
             $this->templateFor($connection, $clinic, $code) === null => 'No approved template for this message.',
-            self::normalizePhone($patient->phone) === null => 'The patient has no mobile number.',
-            ! $this->agreed($patient, $settings) => 'The patient has not agreed to WhatsApp messages.',
+            self::normalizePhone($patient->phone) === null => 'The patient has no valid mobile number.',
+            ! $this->agreed($patient, $settings, $code) => 'The patient has not agreed to WhatsApp messages.',
             default => null,
         };
     }

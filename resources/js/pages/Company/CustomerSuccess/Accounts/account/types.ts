@@ -206,7 +206,8 @@ export interface AccountPageProps {
   standing: Standing;
   activeTab?: string;
   validTabs?: Record<string, string>;
-  can?: { manage?: boolean; update?: boolean };
+  /** `manage` administers the account; `manageContract` acts on its contract (renew, change plan, bills, value). */
+  can?: { manage?: boolean; manageContract?: boolean; update?: boolean };
   staff?: Array<{ id: number; name: string }>;
   followUps?: FollowUp[];
   activeSubscription?: ActiveSubscription | null;

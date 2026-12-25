@@ -12,10 +12,13 @@ use App\Models\ClinicEmployee;
 use App\Models\ClinicQueueItem;
 use App\Models\Patient;
 use App\Models\PatientTreatment;
+use App\Models\TreatmentPlan;
 use App\PatientStatus;
 use App\PaymentMethod;
 use App\Services\Billing\CheckInCharges;
+use App\Services\Billing\ClinicFees;
 use App\Services\Billing\EncounterCheckout;
+use App\Services\Billing\VisitFees;
 use App\Services\Clinical\ClinicalCatalogue;
 use App\Services\Clinical\ClinicalContextResolver;
 use App\Services\Clinical\ClinicalPrivacy;
@@ -133,6 +136,43 @@ class ReceptionController extends Controller
      * held by this person. Without it patients still check in and wait; the
      * doctor takes them in from Today.
      */
+    /**
+     * What this visit would cost under the clinic's fee rules, for the desk to show before it saves.
+     * The server charges its own answer at check-in; this only lets the desk show the same number.
+     * `applies` false: the doctor's own fee prices the visit, as before.
+     */
+    public function feeQuote(Request $request, VisitFees $visitFees, ClinicFees $fees): JsonResponse
+    {
+        $data = $request->validate([
+            'practitioner_id' => ['required', 'integer'],
+            'patient_id' => ['nullable', 'integer'],
+            'priority' => ['nullable', 'string', 'max:30'],
+            'visit_specialty' => ['nullable', 'string', 'max:64'],
+            'treatment_plan_id' => ['nullable', 'integer'],
+        ]);
+        [$clinic, $branch] = $this->context();
+        $doctor = ClinicEmployee::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->find($data['practitioner_id']);
+        $patient = isset($data['patient_id']) ? Patient::query()->where('clinic_id', $clinic->id)->find($data['patient_id']) : new Patient;
+        abort_if($doctor === null || $patient === null, 404);
+
+        $module = isset($data['visit_specialty']) ? app(PracticeAreas::class)->moduleOfSpecialty($data['visit_specialty']) : null;
+        $quote = $visitFees->quote($clinic, $branch, $patient, $doctor, $module, ($data['priority'] ?? null) === 'emergency', isset($data['treatment_plan_id']) ? (int) $data['treatment_plan_id'] : null);
+        $plans = $patient->exists
+            ? TreatmentPlan::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('patient_id', $patient->id)
+                ->whereNotIn('status', TreatmentPlan::CLOSED)->latest('id')->limit(20)->get(['id', 'title', 'status'])
+                ->map(fn ($plan) => ['id' => $plan->id, 'title' => $plan->title, 'status' => $plan->status])->all()
+            : [];
+
+        return response()->json([
+            'applies' => $quote !== null,
+            'total' => $quote['total'] ?? null,
+            'kind' => $quote['kind'] ?? null,
+            'reason' => $quote['reason'] ?? null,
+            'lines' => $quote['lines'] ?? [],
+            'plans' => $quote !== null ? $plans : [],
+        ]);
+    }
+
     private function queueControl(ClinicAccess $access): bool
     {
         return $access->allows(['clinic_module' => 'queue', 'permissions' => [ClinicPermission::QueueManage->value]]);
@@ -149,6 +189,7 @@ class ReceptionController extends Controller
             'list' => $list,
             'page' => $desk->page($clinic, $branch, $request->user(), $list, $request->query('cursor')),
             'can' => ['queue' => $this->queueControl($access)],
+            'doctors' => $desk->doctorsToday($clinic, $branch),
             'links' => ['back' => route('clinic.reception'), 'self' => route('clinic.reception.list', $list)],
         ]);
     }
@@ -162,17 +203,23 @@ class ReceptionController extends Controller
     {
         [$clinic, $branch] = $this->context();
         $list = in_array($request->query('list'), array_keys(FrontDesk::LISTS), true) ? $request->query('list') : 'waiting';
-        $counts = $desk->stageCounts($clinic, $branch);
+        $data = $request->validate(['doctor' => ['nullable', 'regex:/^(none|\d+)$/'], 'floor' => ['nullable', 'string', 'max:60'], 'room' => ['nullable', 'string', 'max:100']]);
+        $filters = ['doctor' => $data['doctor'] ?? null, 'floor' => $data['floor'] ?? null, 'room' => $data['room'] ?? null];
+        $chosen = array_filter($filters, fn (?string $value) => $value !== null);
+        $counts = $desk->stageCounts($clinic, $branch, $filters);
 
         return Inertia::render('ClinicPortal/FrontDesk/List', [
             'branch' => ['id' => $branch->id, 'name' => $branch->display_name ?: $branch->name],
             'list' => $list,
-            'page' => $desk->page($clinic, $branch, $request->user(), $list, $request->query('cursor')),
+            'page' => $desk->page($clinic, $branch, $request->user(), $list, $request->query('cursor'), filters: $filters),
             'can' => ['queue' => $this->queueControl($access)],
+            'doctors' => $desk->doctorsToday($clinic, $branch),
+            'filters' => $filters,
+            'places' => $desk->places($clinic, $branch),
             'tabs' => collect(array_keys(FrontDesk::LISTS))->map(fn (string $key) => [
-                'key' => $key, 'count' => $counts[$key], 'href' => route('clinic.queue', ['list' => $key]),
+                'key' => $key, 'count' => $counts[$key], 'href' => route('clinic.queue', ['list' => $key, ...$chosen]),
             ])->values()->all(),
-            'links' => ['back' => route('clinic.reception'), 'self' => route('clinic.queue', ['list' => $list]), 'screen' => app(QueueScreen::class)->url($branch)],
+            'links' => ['back' => route('clinic.reception'), 'self' => route('clinic.queue', ['list' => $list, ...$chosen]), 'index' => route('clinic.queue'), 'screen' => app(QueueScreen::class)->url($branch)],
         ]);
     }
 
@@ -226,7 +273,7 @@ class ReceptionController extends Controller
             'idempotency_key' => ['nullable', 'string', 'min:8', 'max:80'],
         ]);
         // The quick collection at the desk takes what the desk takes: never a gateway or insurance settlement typed in by hand.
-        if (! in_array(PaymentMethod::from($validated['method']), $payments->acceptedMethods($clinic, atDesk: true), true)) {
+        if (! in_array(PaymentMethod::from($validated['method']), $payments->acceptedMethods($clinic, atDesk: true, branchId: $branch->id), true)) {
             return back()->withErrors(['billing' => 'Choose how the patient is paying: that method is not recorded at the desk.']);
         }
         $employee = $this->clinicContext->currentEmployee() ?? app(OwnerStaffRecord::class)->ensureFor($clinic, $request->user());
@@ -424,7 +471,7 @@ class ReceptionController extends Controller
         $item = fn (array $entry) => collect($entry)->only(['key', 'name', 'category', 'severity', 'specialty_keys', 'practice_area_keys', 'required'])->all();
         $definitions = $fields->effective($clinic, $user, null, PatientFieldConfigService::SURFACE_NEW_CASE);
         $fieldSpecialties = collect($fields->definitions($clinic))->map(fn (array $definition) => $definition['specialties']);
-        $checkInSettings = $flow->checkIn($clinic);
+        $checkInSettings = $flow->checkIn($clinic, $branch);
         $quickCare = $flow->quickCare($clinic);
         $canRecord = $privacy->canRecordAtRegistration($user);
 
@@ -469,7 +516,7 @@ class ReceptionController extends Controller
             ],
             'check_in' => [
                 ...$checkInSettings,
-                'queue' => $flow->queueShown($clinic),
+                'queue' => $flow->queueShown($clinic, $branch),
                 // Modules that never charge at check-in (Physiotherapy bills its sessions and packages at their own stage).
                 'no_charge_modules' => collect(config('clinic_specialties.modules', []))->filter(fn (array $module) => ($module['charges_at_check_in'] ?? true) === false)->keys()->values()->all(),
             ],
@@ -479,7 +526,7 @@ class ReceptionController extends Controller
                 'can_charge' => $user->hasClinicPermission(ClinicPermission::BillingCreate),
                 'can_collect' => $user->hasClinicPermission(ClinicPermission::PaymentCollect),
             ],
-            'priorities' => array_map(fn (VisitPriority $priority) => ['value' => $priority->value, 'label' => $priority->label(), 'rank' => $priority->rank()], $flow->priorities($clinic)),
+            'priorities' => array_map(fn (VisitPriority $priority) => ['value' => $priority->value, 'label' => $priority->label(), 'rank' => $priority->rank()], $flow->priorities($clinic, $branch)),
             'booking' => $booking ? [
                 'id' => $booking->id,
                 'time' => $booking->scheduled_at?->format('H:i'),
@@ -520,6 +567,7 @@ class ReceptionController extends Controller
             'patient_id' => ['required_without:appointment_id', 'nullable', 'integer'],
             'case_id' => ['nullable', 'integer'],
             'new_case' => ['nullable', 'boolean'],
+            'treatment_plan_id' => ['nullable', 'integer'],
             'practitioner_id' => ['nullable', 'integer'],
             'priority' => ['nullable', 'string', 'max:30'],
             'visit_specialty' => ['nullable', 'string', 'max:64'],
@@ -577,7 +625,7 @@ class ReceptionController extends Controller
                 $patient,
                 $appointment,
                 $context->practitioner,
-                app(PatientFlowConfigService::class)->resolvePriority($clinic, $validated['priority'] ?? null),
+                app(PatientFlowConfigService::class)->resolvePriority($clinic, $validated['priority'] ?? null, $branch),
                 $this->clinicContext->currentEmployee(),
                 $visit,
                 caseId: isset($validated['case_id']) ? (int) $validated['case_id'] : null,
@@ -590,6 +638,7 @@ class ReceptionController extends Controller
                 verify: $request->has('expected_charge'),
                 expected: isset($validated['expected_charge']) ? (float) $validated['expected_charge'] : null,
                 payLater: isset($validated['pay_later']) ? (bool) $validated['pay_later'] : null,
+                planId: isset($validated['treatment_plan_id']) ? (int) $validated['treatment_plan_id'] : null,
             )];
         });
 

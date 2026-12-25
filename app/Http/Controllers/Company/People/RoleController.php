@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Company\People;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\CompanyRoleService;
+use App\Support\Company\CompanyPermissionGuide;
 use App\Support\Company\CompanyRoleCatalogue;
 use App\UserType;
 use Illuminate\Http\Request;
@@ -64,6 +65,7 @@ class RoleController extends Controller
 
         $catalogue = CompanyRoleCatalogue::roles();
         $order = array_flip(array_keys($catalogue));
+        $customised = $this->companyRoles->customisedRoleNames();
 
         $roles = $this->companyRoles->assignable()
             ->load('permissions:id,name')
@@ -71,6 +73,8 @@ class RoleController extends Controller
             ->map(fn (Role $role) => [
                 'id' => $role->id,
                 'name' => $role->name,
+                'label' => CompanyRoleCatalogue::label($role->name),
+                'customised' => in_array($role->name, $customised, true),
                 'guard_name' => $role->guard_name,
                 'permissions_count' => $role->permissions_count,
                 'users_count' => $this->companyRoles->holderIds($role)->count(),
@@ -99,20 +103,13 @@ class RoleController extends Controller
 
         $granted = $role->permissions->pluck('name')->all();
 
-        $matrix = Permission::query()
-            ->orderBy('name')
-            ->get()
-            ->groupBy(fn (Permission $permission) => $this->moduleOf($permission->name))
-            ->map(fn ($permissions, $module) => [
-                'module' => $module,
-                'permissions' => $permissions->map(fn (Permission $permission) => [
-                    'id' => $permission->id,
-                    'name' => $permission->name,
-                    'granted' => in_array($permission->name, $granted, true),
-                ])->values(),
-            ])
-            ->sortKeys()
-            ->values();
+        /* Only the company permissions, in plain words and menu order; the same list the edit accepts. */
+        $matrix = collect(CompanyPermissionGuide::groups())->map(fn (array $group) => [
+            'module' => $group['module'],
+            'permissions' => collect($group['permissions'])->map(fn (array $permission) => $permission + [
+                'granted' => in_array($permission['name'], $granted, true),
+            ])->values(),
+        ])->values();
 
         $holders = User::query()
             ->whereIn('id', $this->companyRoles->holderIds($role))
@@ -130,9 +127,15 @@ class RoleController extends Controller
             'role' => [
                 'id' => $role->id,
                 'name' => $role->name,
+                'label' => CompanyRoleCatalogue::label($role->name),
+                'description' => CompanyRoleCatalogue::roles()[$role->name]['description'] ?? null,
                 'guard_name' => $role->guard_name,
                 'is_template' => $role->branch_id === null,
                 'permissions_count' => $role->permissions->count(),
+                'customised' => in_array($role->name, $this->companyRoles->customisedRoleNames(), true),
+                /* The CEO role is fixed, and a role the company does not use yet is not edited. */
+                'editable' => CompanyRoleCatalogue::isActive($role->name) && ! in_array($role->name, CompanyRoleService::PROTECTED, true),
+                'recommended' => CompanyRoleCatalogue::roles()[$role->name]['permissions'] ?? null,
             ],
             'matrix' => $matrix,
             'holders' => $holders,
@@ -150,6 +153,54 @@ class RoleController extends Controller
         ]);
     }
 
+    /**
+     * Decide what a role may do. Only the CEO and the master admin reach this (`roles.manage`); the CEO role itself is never
+     * edited, a role the company does not use yet is not edited, and a permission that cannot be delegated is refused.
+     */
+    public function updatePermissions(Request $request, Role $role)
+    {
+        $this->authorizeEdit($role);
+
+        $validated = $request->validate([
+            'permissions' => ['present', 'array'],
+            'permissions.*' => ['string', Rule::in(CompanyPermissionGuide::names())],
+        ]);
+
+        $names = array_values(array_unique($validated['permissions']));
+        $forbidden = array_values(array_filter($names, fn (string $name) => ! CompanyPermissionGuide::delegable($name)));
+
+        abort_if($forbidden !== [], 422, 'Only the CEO can hold: '.implode(', ', $forbidden).'.');
+
+        $result = $this->companyRoles->setPermissions($role, $names);
+
+        if ($result['added'] === [] && $result['removed'] === []) {
+            return back()->with('success', 'Nothing changed.');
+        }
+
+        return back()->with('success', CompanyRoleCatalogue::label($role->name).' updated: '.count($result['added']).' added, '.count($result['removed']).' taken away.');
+    }
+
+    /** Put a role back to what the approved catalogue gives it. */
+    public function resetPermissions(Role $role)
+    {
+        $this->authorizeEdit($role);
+
+        $default = CompanyRoleCatalogue::roles()[$role->name]['permissions'] ?? null;
+        abort_if($default === null, 404);
+
+        $this->companyRoles->setPermissions($role, $default, 'company.role_permissions_reset');
+
+        return back()->with('success', CompanyRoleCatalogue::label($role->name).' is back to the recommended permissions.');
+    }
+
+    private function authorizeEdit(Role $role): void
+    {
+        Gate::authorize('roles.manage');
+        abort_if($this->companyRoles->isClinicRole($role), 404);
+        abort_if(in_array($role->name, CompanyRoleService::PROTECTED, true), 403, 'The CEO role always holds everything and is not edited.');
+        abort_unless(CompanyRoleCatalogue::isActive($role->name), 422, 'This role is not in use yet.');
+    }
+
     public function assign(Request $request, Role $role)
     {
         Gate::authorize('roles.manage');
@@ -161,6 +212,12 @@ class RoleController extends Controller
         ], [
             'user_id.exists' => 'Only company staff can hold a company role.',
         ]);
+
+        abort_if(
+            array_key_exists($role->name, CompanyRoleCatalogue::roles()) && ! CompanyRoleCatalogue::isActive($role->name),
+            422,
+            CompanyRoleCatalogue::label($role->name).' is not in use yet. The company uses CEO, Marketing and Support for now.',
+        );
 
         $user = User::findOrFail($validated['user_id']);
         $this->companyRoles->authorizeChange($request->user(), $user, $role);

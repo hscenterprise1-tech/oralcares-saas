@@ -10,6 +10,7 @@ use App\Models\CompanyLeaveRequest;
 use App\Models\CompanyLeaveType;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -170,11 +171,59 @@ class LeaveBalanceService
             ->get()
             ->keyBy('leave_type_id');
 
+        return $this->balanceRows($this->activeTypes(), $balances);
+    }
+
+    /**
+     * {@see self::forEmployee()} for many people at once, in two queries however many there are.
+     *
+     * The balances screen listed every employee and asked the database for each one's balances and for the leave types
+     * again — a query pair per person, six hundred queries for three hundred staff.
+     *
+     * @param  Collection<int, CompanyEmployee>  $employees
+     * @return array<int, list<array<string, mixed>>> Keyed by employee id.
+     */
+    public function forEmployees(Collection $employees, int $year): array
+    {
+        $ids = $employees->pluck('id')->all();
+
+        $balances = $ids === []
+            ? collect()
+            : CompanyLeaveBalance::query()
+                ->whereIn('employee_id', $ids)
+                ->where('period_year', $year)
+                ->get()
+                ->groupBy('employee_id');
+
+        $types = $this->activeTypes();
+
+        return $employees
+            ->mapWithKeys(fn (CompanyEmployee $employee) => [
+                $employee->id => $this->balanceRows($types, ($balances->get($employee->id) ?? collect())->keyBy('leave_type_id')),
+            ])
+            ->all();
+    }
+
+    /**
+     * @return Collection<int, CompanyLeaveType>
+     */
+    private function activeTypes(): Collection
+    {
         return CompanyLeaveType::query()
             ->active()
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get()
+            ->get();
+    }
+
+    /**
+     * @param  Collection<int, CompanyLeaveType>  $types
+     * @param  Collection<int, CompanyLeaveBalance>  $balances  Keyed by leave type id.
+     * @return list<array<string, mixed>>
+     */
+    private function balanceRows(Collection $types, Collection $balances): array
+    {
+        return $types
             ->map(function (CompanyLeaveType $type) use ($balances) {
                 $balance = $balances->get($type->id);
 

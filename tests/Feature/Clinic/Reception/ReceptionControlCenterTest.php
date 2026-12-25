@@ -76,16 +76,15 @@ test('a receptionist\'s Control Center is named Reception, with every section th
     expect(collect($visit->json('deferredProps'))->flatten()->all())->toContain('follow_ups');
 
     $navigation = collect($page['props']['clinic']['navigation']);
-    // Reception's one dashboard: the sidebar's Dashboard opens this page; there is no second queue entry.
-    expect($navigation->firstWhere('key', 'dashboard')['href'])->toEndWith('/clinic/reception')
-        ->and($navigation->pluck('key')->all())->not->toContain('front_desk')
-        ->and($navigation->pluck('label')->all())->not->toContain('Front Desk', 'Queue')
+    // The sidebar's Dashboard is Reception's own; this working page sits beside it, once.
+    expect($navigation->firstWhere('key', 'dashboard')['href'])->toEndWith('/clinic/dashboard')
+        ->and($navigation->where('key', 'front_desk'))->toHaveCount(1)
         ->and($navigation->pluck('key')->all())->not->toContain('check_in', 'patient_search');
 });
 
 test('the owner reaches it as the Queue, beside the Calendar', function () {
     $this->actingAs($this->f->owner)->withSession($this->f->session)->get('/clinic/reception')->assertOk()
-        ->assertInertia(fn (Assert $page) => expect(collect($page->toArray()['props']['clinic']['navigation'])->firstWhere('key', 'front_desk')['label'])->toBe('Queue'));
+        ->assertInertia(fn (Assert $page) => expect(collect($page->toArray()['props']['clinic']['navigation'])->firstWhere('key', 'front_desk')['label'])->toBe('Reception'));
 });
 
 test('a front office without billing or booking rights sees no money, no follow-ups and no booking action', function () {
@@ -206,7 +205,7 @@ function navigationKeys(callable $as): array
 }
 
 test('a receptionist reaches the Dashboard (the Front Desk), Calendar, Patients and Billing from the sidebar', function () {
-    expect(navigationKeys($this->asReception))->toBe(['dashboard', 'appointments', 'patients', 'billing', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents']);
+    expect(navigationKeys($this->asReception))->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents']);
     ($this->asReception)()->get('/clinic/queue')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('ClinicPortal/FrontDesk/List', false)
         ->where('list', 'waiting')

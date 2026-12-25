@@ -18,6 +18,7 @@ use App\SubscriptionStatus;
 use App\UserType;
 use Database\Seeders\CrmRolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
@@ -69,6 +70,8 @@ beforeEach(function () {
     setPermissionsTeamId(0);
     $this->user->assignRole(Role::findByName('CRM Manager', 'web'));
     $this->user->assignRole(Role::findByName('Sales Manager', 'web'));
+    /* Acting on a contract asks for `view-renewals` as well as `manage-organizations` (`cs.contracts.manage`); the legacy CRM Manager fixture holds only the second. See CrmManagerAccessTest. */
+    $this->user->givePermissionTo(Permission::findOrCreate('view-renewals', 'web'));
 });
 
 /*

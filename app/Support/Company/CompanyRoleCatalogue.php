@@ -25,6 +25,68 @@ final class CompanyRoleCatalogue
         'CRM', 'Sales', 'Sales Representative', 'Marketing', 'Finance', 'HR', 'Support', 'Operations', 'Developer',
     ];
 
+    /**
+     * The roles the company uses today (owner's decision, 24 Dec 2026): the CEO, Marketing and Support. Every other catalogue
+     * role keeps its definition so it can be switched on later by adding its name here, but it is not offered and cannot be
+     * given to anyone until then. A person who already holds one keeps it; nothing is taken away.
+     *
+     * "Marketing" and "Support" are the labels people see; the stored names stay "Marketing Manager" and "Support Manager"
+     * because the retired roles "Marketing" and "Support" still exist under those exact names.
+     *
+     * @var array<string, string> stored name => label
+     */
+    public const ACTIVE = [
+        'CEO' => 'CEO',
+        'Marketing Manager' => 'Marketing',
+        'Support Manager' => 'Support',
+    ];
+
+    public static function isActive(string $name): bool
+    {
+        return array_key_exists($name, self::ACTIVE);
+    }
+
+    /** The name a person sees for a role. */
+    public static function label(string $name): string
+    {
+        return self::ACTIVE[$name] ?? $name;
+    }
+
+    /**
+     * Permissions that exist and that no code enforces, each with the enforced permission that already opens the same
+     * thing (decision R4, 24 Dec 2026). Every catalogue role that holds the old name also holds its successor, which a
+     * test proves, so retiring the old name later changes nobody's access. They are not wired: a second way in would
+     * only widen access, and a rename is a migration.
+     *
+     * @var array<string, string>
+     */
+    public const SUPERSEDED = [
+        'view-campaigns' => 'view-marketing',
+        'view-templates' => 'view-marketing',
+        'view-ai-content' => 'view-marketing',
+        'view-analytics' => 'view-marketing',
+        'view-crm-analytics' => 'view-crm',
+        'view-sales-targets' => 'view-crm',
+        'manage-notifications' => 'view-notifications',
+    ];
+
+    /**
+     * Permissions no role holds and no code enforces. Nothing depends on them; a migration may delete them.
+     *
+     * @var list<string>
+     */
+    public const UNUSED = [
+        'crm.delete', 'finance.manage', 'leads.delete', 'manage billing', 'support.assign', 'support.reply',
+        'view-branches', 'view-clinics', 'view-doctors', 'view-operations',
+    ];
+
+    /**
+     * Permissions held only by retired roles. They go with those roles (decision R6), not before.
+     *
+     * @var list<string>
+     */
+    public const LEGACY_ONLY = ['manage_activities', 'manage_contacts'];
+
     private const MARKETING_WORK = [
         'view-marketing', 'view-campaigns', 'view-templates', 'view-contacts', 'view-ai-content', 'view-analytics',
         'manage-marketing-contacts', 'send-marketing-campaigns', 'manage-marketing-templates',
@@ -63,6 +125,10 @@ final class CompanyRoleCatalogue
         'company.marketing.overview' => 'Marketing Overview',
         'company.customer-success.overview' => 'Customers · Today',
         'company.support.index' => 'Support',
+        'company.home.support' => 'Support · Today',
+        'company.home.hr' => 'People · Today',
+        'company.home.operations' => 'Operations · Today',
+        'company.home.admin' => 'Administration · Today',
         'company.finance.overview' => 'Finance Overview',
         'company.finance.payments.index' => 'Payments',
         'company.people.employees.index' => 'Employees',
@@ -107,7 +173,7 @@ final class CompanyRoleCatalogue
             ],
             'Operations Manager' => [
                 'description' => 'Runs the day: sales, customers, support and approvals. Reads money and people.',
-                'home' => 'company.dashboard',
+                'home' => 'company.home.operations',
                 'permissions' => [
                     'view executive dashboard', ...$salesManager, 'manage-organizations', ...$customers, 'manage-support', 'manage-support-targets',
                     'view-marketing', 'view-finance', 'view-revenue', 'view-invoices', 'view-payments', 'view-expenses',
@@ -122,7 +188,14 @@ final class CompanyRoleCatalogue
             'CRM Manager' => [
                 'description' => 'Keeps the CRM set up and clean: lead sources, imports and settings.',
                 'home' => 'company.crm.overview',
-                'permissions' => CrmRolePermissionSeeder::CRM_MANAGER_PERMISSIONS,
+                /*
+                 * The CRM slice, plus the permission to read the customer accounts the role administers. It held
+                 * `manage-organizations` without `view-organizations`, so it could edit accounts its menu never
+                 * listed. `view-organizations` is not a CRM permission, so it lives here and not in the CRM seeder,
+                 * which rewrites only the CRM slice of every role. No renewals permission is added: the role does not
+                 * open the renewals queue and cannot act on a contract (`cs.contracts.manage`).
+                 */
+                'permissions' => [...CrmRolePermissionSeeder::CRM_MANAGER_PERMISSIONS, 'view-organizations'],
             ],
             'Team Leader' => [
                 'description' => 'Sells, and sees their own team’s deals and targets.',
@@ -156,12 +229,12 @@ final class CompanyRoleCatalogue
             ],
             'Support Manager' => [
                 'description' => 'Runs the support desk and its team.',
-                'home' => 'company.support.index',
+                'home' => 'company.home.support',
                 'permissions' => [...self::CUSTOMERS_READ, 'manage-support', 'manage-support-targets', 'view-reports'],
             ],
             'Support Executive' => [
                 'description' => 'Answers customer tickets.',
-                'home' => 'company.support.index',
+                'home' => 'company.home.support',
                 'permissions' => [...self::CUSTOMERS_READ, 'manage-support'],
             ],
             'Finance Manager' => [
@@ -179,7 +252,7 @@ final class CompanyRoleCatalogue
             ],
             'HR Manager' => [
                 'description' => 'Employees, teams, attendance, leave and payroll.',
-                'home' => 'company.people.employees.index',
+                'home' => 'company.home.hr',
                 'permissions' => [
                     ...self::PEOPLE_READ, 'manage-employees', 'employees.manage', 'departments.manage', 'teams.manage', 'manage-attendance', 'manage-leave', 'approve-leave',
                     'view-payroll', 'manage-payroll', 'approve-payroll', 'view-incentives', 'manage-incentives', 'view-reports',
@@ -187,12 +260,12 @@ final class CompanyRoleCatalogue
             ],
             'HR Executive' => [
                 'description' => 'Keeps employee records, attendance and leave up to date.',
-                'home' => 'company.people.employees.index',
+                'home' => 'company.home.hr',
                 'permissions' => [...self::PEOPLE_READ, 'manage-employees', 'manage-attendance', 'manage-leave'],
             ],
             'System Administrator' => [
                 'description' => 'Logins, roles, security, integrations and company settings.',
-                'home' => 'company.administration.settings.index',
+                'home' => 'company.home.admin',
                 'permissions' => [
                     'roles.manage', 'manage-settings', 'view-audit-logs', 'view-integrations', 'view-platform', 'view-employees', 'employees.view', 'manage-employees',
                     'view-notifications', 'manage-notifications', 'view-reports', 'view-plans', 'manage-packages',

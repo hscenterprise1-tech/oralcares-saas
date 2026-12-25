@@ -231,7 +231,14 @@ it('fails the production check when production infrastructure is missing', funct
     'queue redelivers running jobs' => [fn () => config(['queue.connections.redis.retry_after' => 90])],
     'cache and locks off redis' => [fn () => config(['cache.default' => 'database'])],
     'sessions on the database' => [fn () => config(['session.driver' => 'database'])],
-    's3 adapter not installed' => [fn () => Storage::forgetDisk('private')],
+    /*
+     * Was "s3 adapter not installed": the adapter is now a dependency, so that condition can no longer arise. The check still has
+     * to fail when the private S3 disk cannot be built from its settings, and a missing region is the commonest way.
+     */
+    's3 private disk cannot be built (no region)' => [function () {
+        config(['filesystems.disks.private.region' => null]);
+        Storage::forgetDisk('private');
+    }],
 ]);
 
 it('treats production-only checks as warnings for a staging target', function () {

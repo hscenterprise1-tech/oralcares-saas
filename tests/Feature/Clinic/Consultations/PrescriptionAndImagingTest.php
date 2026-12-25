@@ -35,7 +35,7 @@ beforeEach(function () {
     CompanySubscription::factory()->create(['clinic_id' => $this->f->clinic->id, 'company_plan_id' => $plan->id]);
     [$this->doctorUser, $this->doctorSession] = $this->f->memberWithRole(ClinicRole::Doctor);
     $this->me = $this->f->doctor('Dr. Me', $this->doctorUser);
-    $this->patient = $this->f->patient('Rahul', 'Sharma');
+    $this->patient = $this->f->patient('Rahul', 'Sharma', ['current_practitioner_id' => $this->me->id]);
     $this->actingAs($this->doctorUser);
     $this->asDoctor = fn () => $this->actingAs($this->doctorUser)->withSession($this->doctorSession);
     $this->newVisit = fn () => app(EncounterWorkspace::class)->startForPatient($this->patient, $this->f->branch, $this->me);

@@ -36,7 +36,7 @@ class AuditController extends Controller
      * That is clinical data the company has no business reading from here, and it
      * buried the few hundred entries about deals and accounts this page is for.
      */
-    protected const COMPANY_SUBJECTS = [
+    public const COMPANY_SUBJECTS = [
         'lead', 'organization', 'contact', 'clinic',
         'App\Models\Lead', 'App\Models\Organization', 'App\Models\Contact',
         'App\Models\CompanyQuotation', 'App\Models\Demo', 'App\Models\Trial', 'App\Models\CompanySubscription',

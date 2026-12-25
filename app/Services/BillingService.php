@@ -15,6 +15,7 @@ use App\Models\PatientBilling;
 use App\Models\PatientBillingItem;
 use App\Models\PatientTimelineEvent;
 use App\Models\PatientTreatment;
+use App\Services\Billing\BranchPayments;
 use App\Services\Numbering\ClinicDocumentNumbers;
 use App\Services\Patient\PatientCareGuard;
 use DomainException;
@@ -97,6 +98,8 @@ class BillingService
                 'notes' => $notes,
                 'issued_at' => now(),
                 'created_by' => $creator?->id,
+                // The UPI ID this bill's link and QR pay into, kept as it is today (set only once the column exists).
+                ...(app(BranchPayments::class)->snapshotsRecorded() ? ['upi_snapshot' => app(BranchPayments::class)->effectiveUpi($clinic, $branch)] : []),
             ]);
 
             foreach ($lines as $line) {
@@ -111,6 +114,8 @@ class BillingService
                     'patient_treatment_id' => $line['patient_treatment_id'],
                     'patient_treatment_stage_id' => $line['patient_treatment_stage_id'],
                     'price_version_id' => $line['price_version_id'],
+                    // Only written when set, so a database that has not yet had the fee columns added keeps working.
+                    ...array_filter(['fee_version_id' => $line['fee_version_id'], 'fee_key' => $line['fee_key'], 'fee_case_id' => $line['fee_case_id']], fn ($value) => $value !== null),
                     'quantity' => $line['quantity'],
                     'unit_price' => $this->money($line['unit']),
                     'discount_amount' => $this->money($line['discount']),
@@ -234,6 +239,9 @@ class BillingService
                 'patient_treatment_id' => isset($item['patient_treatment_id']) ? (int) $item['patient_treatment_id'] : null,
                 'patient_treatment_stage_id' => isset($item['patient_treatment_stage_id']) ? (int) $item['patient_treatment_stage_id'] : null,
                 'price_version_id' => isset($item['price_version_id']) ? (int) $item['price_version_id'] : null,
+                'fee_version_id' => isset($item['fee_version_id']) ? (int) $item['fee_version_id'] : null,
+                'fee_key' => $item['fee_key'] ?? null,
+                'fee_case_id' => isset($item['fee_case_id']) ? (int) $item['fee_case_id'] : null,
                 'quantity' => $quantity,
                 'unit' => $unit,
                 'gross' => $gross,

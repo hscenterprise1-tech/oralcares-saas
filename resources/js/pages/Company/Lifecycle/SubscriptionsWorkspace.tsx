@@ -36,7 +36,7 @@ import { LifecycleShell } from './components/LifecycleShell';
 
 /* Same palette the sibling Lifecycle pages declare. Worth consolidating into
  * the design kit one day; not worth diverging from them today. */
-const HUE = { blue: '#2F6BE4', green: '#2FA96B', violet: '#7C6FE0', teal: '#3E93A3', orange: '#F59245' } as const;
+const HUE = { blue: '#235496', green: '#2FA96B', violet: '#235496', teal: '#0E8793', orange: '#F59245' } as const;
 
 export interface SubscriptionRow {
   id: number;

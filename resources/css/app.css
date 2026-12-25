@@ -1,4 +1,5 @@
 @import './ovs-tokens.generated.css';
+@import './company-content.css';
 
 @tailwind base;
 @tailwind components;
@@ -596,3 +597,137 @@
       radial-gradient(90% 45% at 0% 100%, rgba(104, 200, 214, 0.22) 0%, rgba(104, 200, 214, 0) 100%);
   }
 }
+
+/*
+ * A dental clinic's navigation bar (`DentalFrame`): dark line icons and names on white, no coloured squares. The
+ * shared controls are made for the teal bar, so they are redrawn here; physiotherapy is untouched.
+ */
+.clinic-apple { background-image: none; background-color: #f2f2f7; }
+.clinic-apple .clinic-bar { color: #1d1d1f; }
+.clinic-apple .clinic-bar :focus-visible { --tw-ring-color: #0f766e; }
+
+.clinic-apple .clinic-bar :is([aria-label='Add new'], [aria-label^='Notifications'], [aria-label^='Account']) {
+  position: relative; display: flex; width: auto; height: 48px; align-items: center; gap: 8px; padding: 0 10px;
+  border: 0; border-radius: 16px; background: transparent; box-shadow: none; color: #1d1d1f; font-size: 14.5px; font-weight: 500;
+}
+.clinic-apple .clinic-bar :is([aria-label='Add new'], [aria-label^='Notifications'], [aria-label^='Account']):is(:hover, [data-state='open']) { background: rgba(0, 0, 0, 0.05); }
+.clinic-apple .clinic-bar :is([aria-label='Add new'], [aria-label^='Notifications']) > svg { width: 20px; height: 20px; }
+.clinic-apple .clinic-bar [aria-label^='Notifications'] > span { top: 6px; right: auto; left: 22px; --tw-ring-color: #fff; }
+
+.clinic-apple .clinic-bar [aria-label^='Account'] > span:first-child {
+  width: 36px; height: 36px; background: #e8e8ed; color: #1d1d1f; font-size: 12.5px; --tw-ring-offset-color: #fff;
+}
+.clinic-apple .clinic-bar [aria-label^='Account'] > span:nth-child(2) span { color: #1d1d1f; }
+.clinic-apple .clinic-bar [aria-label^='Account'] > span:nth-child(2) span + span,
+.clinic-apple .clinic-bar [aria-label^='Account'] > svg { color: #86868b; }
+
+@media (max-width: 639px) {
+  .clinic-apple .clinic-bar :is([aria-label='Add new'], [aria-label^='Notifications'], [aria-label^='Account']) { padding: 0 6px; }
+}
+@media (max-width: 1023px) {
+  .clinic-apple .clinic-bar [aria-label='Add new'] > span { display: none; }
+}
+@media (min-width: 1024px) {
+  .clinic-apple .clinic-bar [aria-label^='Account'] > span:nth-child(2) { display: block; }
+  .clinic-apple .clinic-bar [aria-label^='Account'] > svg { display: block; }
+}
+
+/* The owner's mode chip and the warning for no branch keep their own shape, in dark ink on grey. */
+.clinic-apple .clinic-bar [class*='bg-white/']:not([aria-label]) { background-color: rgba(118, 118, 128, 0.12); color: #1d1d1f; --tw-ring-color: transparent; }
+
+/* The bar's search field: flat grey on white, and it stays in the bar. */
+.clinic-apple .clinic-bar input[type='search'] { background-color: #f2f2f7; border-color: transparent; box-shadow: none; }
+.clinic-apple .clinic-bar input[type='search']:focus { background-color: #fff; border-color: #0f766e; }
+
+/* App feel on touch screens: no grey tap flash or rubber-band reload, and a button gives a little under the finger. */
+@media (max-width: 1023px) {
+  html:has(.clinic-apple) { overscroll-behavior-y: none; }
+  .clinic-apple { -webkit-tap-highlight-color: transparent; }
+  .clinic-apple :is(a, button) { touch-action: manipulation; }
+  .clinic-apple :is(main button, main a, .clinic-bar button) { transition-property: transform, background-color, color; transition-duration: 160ms; }
+  .clinic-apple :is(main button, main a, .clinic-bar button):active { transform: scale(0.96); }
+}
+
+/* iOS-style menus, notifications and search results (dental). Label on the left, plain icon on the right. */
+.apple-sheet {
+  border: 0; border-radius: 20px; background: rgba(252, 252, 253, 0.94); color: #1d1d1f;
+  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 24px 60px -16px rgba(0, 0, 0, 0.32);
+  transform-origin: var(--radix-popper-transform-origin);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .apple-sheet[data-state='open'] { animation: apple-sheet-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+}
+@keyframes apple-sheet-in { from { opacity: 0; transform: scale(0.92); } }
+
+.apple-sheet [role='menuitem'] {
+  min-height: 46px; flex-direction: row-reverse; justify-content: space-between; gap: 12px;
+  padding: 6px 12px; border-radius: 10px; font-size: 15px; text-align: left;
+}
+.apple-sheet [role='menuitem'] + [role='menuitem'] { border-top: 0.5px solid rgba(60, 60, 67, 0.16); }
+.apple-sheet [role='menuitem'][data-highlighted] { background: rgba(118, 118, 128, 0.12); }
+.apple-sheet [role='menuitem'] > svg { color: #3a3a3c; }
+.apple-sheet [role='menuitem'].text-cx-rose-ink, .apple-sheet [role='menuitem'].text-cx-rose-ink > svg { color: #d70015; }
+.apple-sheet [role='menuitem'] > span[aria-hidden] { background: transparent; color: #0f766e; }
+.apple-sheet [role='menuitem'] > span:not([aria-hidden]) { flex: 1; }
+.apple-sheet [role='separator'] { height: 8px; margin: 4px -6px; background: rgba(118, 118, 128, 0.1); }
+.apple-sheet .uppercase, .apple-sheet [role='group'] > p {
+  letter-spacing: 0; text-transform: none; font-size: 12.5px; color: #86868b;
+}
+.apple-sheet [role='option'] { border-radius: 12px; min-height: 46px; }
+.apple-sheet [role='option'][aria-selected='true'] { background: rgba(118, 118, 128, 0.12); }
+
+.apple-panel > div:first-child { border-color: rgba(60, 60, 67, 0.16); padding: 14px 16px 10px; }
+.apple-panel > div:first-child > p { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.apple-panel > div:last-child { border-color: rgba(60, 60, 67, 0.16); }
+.apple-panel > div:last-child > a { color: #0f766e; font-size: 15px; border-radius: 12px; }
+
+/* Branch list: a grey search field and hairline rows with a tick. */
+.apple-branches > div > div:first-child { border-color: rgba(60, 60, 67, 0.16); }
+.apple-branches > div > div:first-child > p { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; text-transform: none; color: #1d1d1f; }
+.apple-branches input[type='search'] { border: 0; border-radius: 12px; background: rgba(118, 118, 128, 0.12); font-size: 15px; }
+.apple-branches [role='option'] { font-size: 15px; border-radius: 10px; }
+.apple-branches [role='option'] + [role='option'] { border-top: 0.5px solid rgba(60, 60, 67, 0.16); }
+
+/* The owner's password box, as an iOS alert: centred words and full-width buttons. */
+.apple-alert { border: 0; border-radius: 26px; background: rgba(252, 252, 253, 0.97); }
+.apple-alert > div:first-child { position: relative; justify-content: center; border: 0; padding-bottom: 4px; text-align: center; }
+.apple-alert > div:first-child > div { padding: 0 24px; }
+.apple-alert > div:first-child > button { position: absolute; right: 16px; top: 12px; }
+.apple-alert input { border: 0; border-radius: 12px; background: rgba(118, 118, 128, 0.12); }
+.apple-alert form button { min-height: 46px; border-radius: 14px; font-size: 15px; }
+
+/* Clinic sign-in fields: white with a soft teal edge, so they read as places to type rather than grey blocks. */
+.lock-card input:not([type='checkbox']) { background-color: #fff; border: 1.5px solid #b9e4dd; box-shadow: 0 1px 2px rgba(6, 63, 59, 0.06); }
+.lock-card input:not([type='checkbox']):hover { border-color: #7fd3c6; }
+.lock-card input:not([type='checkbox']):focus { border-color: #0f766e; --tw-ring-color: rgba(20, 184, 166, 0.22); }
+.lock-card input[type='checkbox'] { border-color: #7fd3c6; }
+.lock-card input[readonly] { background-color: #f1faf8; border-color: #d8efeb; color: #515154; box-shadow: none; }
+
+/* OralCares Apple look for the dental portal: the sign-in screen's pale mint, teal and one warm smile line. */
+.clinic-apple { background-color: #f3f8f7; }
+.apple-hero {
+  position: relative; isolation: isolate; color: #063f3b; border: 1px solid #fff;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 220' preserveAspectRatio='none'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M40 260C220 120 420 90 660 -20' stroke='%232DD4BF' stroke-width='46' opacity='.14'/%3E%3Cpath d='M160 280C320 180 480 160 660 70' stroke='%2314B8A6' stroke-width='38' opacity='.16'/%3E%3Cpath d='M100 270C270 150 450 125 660 25' stroke='%23FBBF24' stroke-width='3' opacity='.8'/%3E%3C/g%3E%3C/svg%3E") right center / min(560px, 60%) 100% no-repeat,
+    linear-gradient(135deg, #fbfffe 0%, #e9fbf7 55%, #d3f4ed 100%);
+  box-shadow: 0 1px 2px rgba(6, 63, 59, 0.06), 0 22px 40px -30px rgba(6, 63, 59, 0.45);
+}
+.apple-hero .apple-tile { background: #0f766e; color: #fff; box-shadow: 0 10px 18px -12px #0f766e; }
+/* The dashboard greeting is written for a dark banner; on the light one its words and chips turn teal. */
+.apple-greeting :is(h1, p, a, button) { color: #063f3b; }
+.apple-greeting [class*='bg-white/'] { background-color: #fff; color: #063f3b; box-shadow: 0 1px 2px rgba(6, 63, 59, 0.1); }
+.apple-card { background: #fff; border: 1.5px solid transparent; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 14px 28px -22px rgba(6, 63, 59, 0.45); transition: border-color .15s, transform .15s; }
+button.apple-card:hover { transform: translateY(-2px); border-color: #99e6da; }
+.apple-card-on, button.apple-card-on:hover { border-color: #0f766e; background: #f2fdfa; }
+.clinic-apple [data-tone='primary'] { background: #0f766e; color: #fff; box-shadow: 0 10px 18px -12px #0f766e; }
+.clinic-apple [data-tone='primary']:hover { background: #0b5f59; }
+
+/* Patient 360's header joins the dental pages' banner; its own inline wash stays elsewhere. */
+.clinic-apple .patient-hero { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 220' preserveAspectRatio='none'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M40 260C220 120 420 90 660 -20' stroke='%232DD4BF' stroke-width='46' opacity='.12'/%3E%3Cpath d='M100 270C270 150 450 125 660 25' stroke='%23FBBF24' stroke-width='3' opacity='.7'/%3E%3C/g%3E%3C/svg%3E") right top / min(560px, 60%) 100% no-repeat, linear-gradient(120deg, #e6f7f3 0%, #f4fbf9 55%, #ffffff 100%) !important; border-color: transparent; }
+
+/* A filled teal action on the dental banner keeps white words. */
+.apple-greeting :is(a, button)[class*='bg-[#0B7A75]'] { color: #fff; }
+
+/* Nothing in the patient list is smaller than 12px. */
+.clinic-apple .patient-directory :is([class*='text-[10'], [class*='text-[11']) { font-size: 12px; }

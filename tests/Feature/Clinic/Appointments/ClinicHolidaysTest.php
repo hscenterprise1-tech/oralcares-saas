@@ -105,11 +105,12 @@ test('adding a holiday over booked appointments counts them and leaves them alon
     expect($booked->fresh()->status)->toBe(AppointmentStatus::Scheduled)
         ->and(SecurityAuditLog::where('event', 'clinic.holiday_added')->count())->toBe(1);
 
-    ($this->asOwner)()->get(route('admin.holidays.index'))->assertOk()
-        ->assertInertia(fn ($page) => $page->component('ClinicPortal/Settings/Holidays')->where('holidays.0.booked', 1)->where('holidays.0.next', '2026-09-30'));
+    // Holidays are listed inside the branch now.
+    ($this->asOwner)()->get(route('admin.holidays.index'))->assertRedirect(route('admin.branches.show', ['branch' => $this->f->branch->id, 'section' => 'holidays']));
+    ($this->asOwner)()->get(route('admin.branches.show', $this->f->branch))->assertInertia(fn ($page) => $page->where('holidayRows.0.date', '2026-09-30')->where('holidayRows.0.all_branches', true));
 });
 
-test('only a settings manager manages holidays, and every id and branch stays inside the clinic', function () {
+test('only a branch manager manages holidays, and every id and branch stays inside the clinic', function () {
     $post = ['name' => 'Diwali', 'holiday_date' => '2026-09-30'];
 
     $this->actingAs($this->desk)->withSession($this->deskSession)->get(route('admin.holidays.index'))->assertForbidden();

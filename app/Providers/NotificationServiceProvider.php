@@ -4,7 +4,6 @@ namespace App\Providers;
 
 use App\Shared\Notification\Channels\InAppChannel;
 use App\Shared\Notification\Channels\OmniMailChannel;
-use App\Shared\Notification\Channels\SmsChannel;
 use App\Shared\Notification\Channels\WhatsAppChannel;
 use App\Shared\Notification\Repositories\PreferenceRepository;
 use App\Shared\Notification\Services\NotificationEngineService;
@@ -23,7 +22,6 @@ class NotificationServiceProvider extends ServiceProvider
             $engine->registerChannel(new InAppChannel);
             $engine->registerChannel(new OmniMailChannel);
             $engine->registerChannel(new WhatsAppChannel);
-            $engine->registerChannel(new SmsChannel);
 
             return $engine;
         });

@@ -189,9 +189,9 @@ export default function AudienceBuilder({
 
       if (res.ok) {
         const json: PreviewResponse = await res.json();
-        setPreview({ count: json.count, contacts: json.preview });
-        setCities(json.cities);
-        setAreas(json.areas);
+        setPreview({ count: json.count ?? 0, contacts: json.preview ?? [] });
+        setCities(json.cities ?? []);
+        setAreas(json.areas ?? []);
       }
     } catch {
       // A failed preview leaves the last known count on screen rather than blanking it.
@@ -234,7 +234,7 @@ export default function AudienceBuilder({
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* ── Left: identity + targeting rules ────────────────────────── */}
           <div className="space-y-4 lg:col-span-8">
-            <CrmSection step={0} icon={Target} hue="#2F6BE4" title="Segment name" description="A segment is a saved list of contacts, e.g. “All dentists in Gujarat”">
+            <CrmSection step={0} icon={Target} hue="#235496" title="Segment name" description="A segment is a saved list of contacts, e.g. “All dentists in Gujarat”">
               <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
               <CrmInput
                 aria-label="Segment name"
@@ -255,9 +255,9 @@ export default function AudienceBuilder({
               {form.errors.name && <p className="mt-2 text-[11.5px] text-ovs-semantic-danger">{form.errors.name}</p>}
             </CrmSection>
 
-            <CrmSection step={1} icon={SlidersHorizontal} hue="#7C6FE0" title="Targeting rules" description="Every rule you set has to be true">
+            <CrmSection step={1} icon={SlidersHorizontal} hue="#235496" title="Targeting rules" description="Every rule you set has to be true">
 
-              <Group icon={MapPin} label="Location" hue="#C2478C">
+              <Group icon={MapPin} label="Location" hue="#0B6B76">
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <Select
                     value={rules.state || 'all'}
@@ -309,7 +309,7 @@ export default function AudienceBuilder({
                 </p>
               </Group>
 
-              <Group icon={Send} label="Messaging status" hue="#2F6BE4">
+              <Group icon={Send} label="Messaging status" hue="#235496">
                 <div className="flex flex-wrap gap-1.5">
                   {LIFECYCLE.map((stage) => (
                     <Pill
@@ -362,7 +362,7 @@ export default function AudienceBuilder({
                 </Group>
               )}
 
-              <Group icon={FileSpreadsheet} label="Source" hue="#7C6FE0">
+              <Group icon={FileSpreadsheet} label="Source" hue="#235496">
                 <div className="space-y-2.5">
                   <Select
                     value={rules.import_batch || 'all'}

@@ -93,6 +93,7 @@ class ClinicExpenses
     public function record(Clinic $clinic, array $data, User $by, ?UploadedFile $receipt = null, ?int $recurringId = null): ClinicExpense
     {
         $this->assertOwn($clinic, $data);
+        $this->assertHeldAt($clinic->id, isset($data['branch_id']) ? (int) $data['branch_id'] : null, $by, ClinicPermission::ExpenseManage);
         if ((float) $data['amount'] <= 0) {
             throw new DomainException('An expense must be more than zero.');
         }
@@ -193,6 +194,7 @@ class ClinicExpenses
     public function saveRecurring(Clinic $clinic, array $data, User $by): ClinicRecurringExpense
     {
         $this->assertOwn($clinic, $data);
+        $this->assertHeldAt($clinic->id, isset($data['branch_id']) ? (int) $data['branch_id'] : null, $by, ClinicPermission::ExpenseManage);
         if (! in_array($data['frequency'], ClinicRecurringExpense::FREQUENCIES, true)) {
             throw new DomainException('Choose how often it recurs.');
         }
@@ -208,6 +210,7 @@ class ClinicExpenses
 
     public function setRecurringActive(ClinicRecurringExpense $recurring, bool $active, User $by): ClinicRecurringExpense
     {
+        $this->assertHeldAt($recurring->clinic_id, $recurring->branch_id, $by, ClinicPermission::ExpenseManage);
         $recurring->update(['is_active' => $active]);
         $this->audit->record($active ? 'expense.recurring_resumed' : 'expense.recurring_paused', $recurring, [], ['clinic_id' => $recurring->clinic_id]);
 
@@ -359,19 +362,25 @@ class ClinicExpenses
     private function independentMemberHolds(ClinicPermission $permission, ClinicExpense $expense, User $recorder): bool
     {
         $tables = config('permission.table_names');
-        $permissionId = DB::table($tables['permissions'])->where('name', $permission->value)->value('id');
-        if ($permissionId === null) {
-            return false;
-        }
+        $permissionId = DB::table($tables['permissions'])->where('name', $permission->value)->value('id') ?? 0;
 
         $branchIds = $expense->branch_id !== null
             ? [$expense->branch_id]
             : Branch::query()->withoutGlobalScopes()->where('clinic_id', $expense->clinic_id)->pluck('id')->all();
+        // A role that holds it as standard, or that this clinic's owner has given it to.
+        $given = DB::table('clinic_role_permission_overrides')->where('clinic_id', $expense->clinic_id)
+            ->where('permission', $permission->value)->where('granted', true)->pluck('role_name');
         $viaRoles = DB::table($tables['model_has_roles'])->where('model_type', User::class)->whereIn('branch_id', $branchIds)
-            ->whereIn('role_id', DB::table($tables['role_has_permissions'])->where('permission_id', $permissionId)->select('role_id'))
+            ->where(fn ($query) => $query->whereIn('role_id', DB::table($tables['role_has_permissions'])->where('permission_id', $permissionId)->select('role_id'))
+                ->orWhereIn('role_id', DB::table($tables['roles'])->whereIn('name', $given)->select('id')))
             ->select('model_id');
         $direct = DB::table($tables['model_has_permissions'])->where('model_type', User::class)->whereIn('branch_id', $branchIds)
             ->where('permission_id', $permissionId)->select('model_id');
+        // A clinic's own role, or the owner's choice for one login.
+        $viaCustom = DB::table('clinic_member_custom_roles')
+            ->join('clinic_custom_role_permissions', 'clinic_custom_role_permissions.clinic_custom_role_id', '=', 'clinic_member_custom_roles.clinic_custom_role_id')
+            ->where('clinic_custom_role_permissions.permission', $permission->value)->select('clinic_member_custom_roles.clinic_membership_id');
+        $viaLogin = DB::table('clinic_member_permission_overrides')->where('permission', $permission->value)->where('granted', true)->select('clinic_membership_id');
 
         return ClinicMembership::query()->withoutGlobalScopes()
             ->where('clinic_memberships.clinic_id', $expense->clinic_id)
@@ -381,7 +390,8 @@ class ClinicExpenses
                 ->whereColumn('clinic_employees.clinic_id', 'clinic_memberships.clinic_id')
                 ->whereColumn('clinic_employees.user_id', 'clinic_memberships.user_id')
                 ->whereIn('clinic_employees.status', EmploymentStatus::accessEnding()))
-            ->where(fn ($query) => $query->whereIn('clinic_memberships.user_id', $viaRoles)->orWhereIn('clinic_memberships.user_id', $direct))
+            ->where(fn ($query) => $query->whereIn('clinic_memberships.user_id', $viaRoles)->orWhereIn('clinic_memberships.user_id', $direct)
+                ->orWhereIn('clinic_memberships.id', $viaCustom)->orWhereIn('clinic_memberships.id', $viaLogin))
             ->when(
                 $expense->branch_id !== null,
                 fn ($query) => $query->where(fn ($access) => $access->where('clinic_memberships.has_all_branches_access', true)
@@ -393,23 +403,38 @@ class ClinicExpenses
             ->exists();
     }
 
+    /** The permission held at each of the clinic's branches, which is what a whole-clinic expense asks for. */
+    public function holdsAtEveryBranch(int $clinicId, User $by, ClinicPermission $permission): bool
+    {
+        $branches = Branch::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)->get();
+
+        return $branches->isNotEmpty() && $branches->every(fn (Branch $branch) => $by->hasClinicPermissionAt($permission, $branch));
+    }
+
+    /** @throws AuthorizationException */
+    private function assertMayActOn(ClinicExpense $expense, User $by, ClinicPermission $permission): void
+    {
+        $this->assertHeldAt($expense->clinic_id, $expense->branch_id, $by, $permission);
+    }
+
     /**
-     * The permission must be held where the expense is: at its branch, from the
-     * persisted record. An expense with no branch belongs to the whole clinic,
-     * so only the owner or a member working across every branch may act on it.
+     * The permission must be held where the expense is: at its branch. An
+     * expense with no branch belongs to the whole clinic, so only the owner or
+     * a member with All-Branch Access who holds the permission at every branch
+     * of the clinic may record or act on it.
      *
      * @throws AuthorizationException
      */
-    private function assertMayActOn(ClinicExpense $expense, User $by, ClinicPermission $permission): void
+    private function assertHeldAt(int $clinicId, ?int $branchId, User $by, ClinicPermission $permission): void
     {
         $membership = $this->clinicContext->membership();
-        $inClinic = $membership !== null && $membership->user_id === $by->id && $membership->clinic_id === $expense->clinic_id;
+        $inClinic = $membership !== null && $membership->user_id === $by->id && $membership->clinic_id === $clinicId;
 
-        if ($expense->branch_id !== null) {
-            $branch = Branch::query()->withoutGlobalScopes()->where('clinic_id', $expense->clinic_id)->find($expense->branch_id);
+        if ($branchId !== null) {
+            $branch = Branch::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)->find($branchId);
             $allowed = $inClinic && $branch !== null && $by->hasClinicPermissionAt($permission, $branch);
         } else {
-            $allowed = $inClinic && ($membership->is_primary_owner || $membership->has_all_branches_access) && $by->hasClinicPermission($permission);
+            $allowed = $inClinic && ($membership->is_primary_owner || $membership->has_all_branches_access) && $this->holdsAtEveryBranch($clinicId, $by, $permission);
         }
 
         if (! $allowed) {

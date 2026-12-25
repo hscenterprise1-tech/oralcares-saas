@@ -12,6 +12,7 @@ use App\Models\PatientDentalChart;
 use App\Models\PeriodontalExam;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentRecord;
+use App\Services\Patient\CrossBranchClinicalAccess;
 use Illuminate\Support\Collection;
 
 /**
@@ -34,7 +35,7 @@ class DentalContextFilter
     private const UNDER_WAY = ['started', 'paused', 'resumed'];
 
     /** Lab cases still with the lab or awaiting fitting. */
-    private const LAB_OPEN = ['draft', 'requested', 'accepted', 'in_production', 'quality_check', 'ready_for_delivery', 'delivered', 'trial', 'trial_accepted'];
+    private const LAB_OPEN = ['draft', 'requested', 'accepted', 'design', 'in_production', 'quality_check', 'ready_for_delivery', 'dispatched', 'delivered', 'trial', 'trial_accepted'];
 
     /** @var array<string, array<string, mixed>> */
     private array $cache = [];
@@ -61,8 +62,8 @@ class DentalContextFilter
                 ->whereNull('voided_at')->with(['visits' => fn ($query) => $query->limit(12), 'visits.recorder:id,name'])->latest('id')->first(),
             'lab' => LabOrder::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
                 ->latest('id')->limit(15)->get(),
-            'perio' => PeriodontalExam::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
-                ->with('teeth')->latest('id')->first(),
+            // Only an exam this member may read, so the "gum" teeth filter gives nothing away from another branch.
+            'perio' => app(PeriodontalRecord::class)->history($patient, 1, auth()->user() ? app(CrossBranchClinicalAccess::class)->encounterBranchIds(auth()->user(), $patient) : null)->first()?->load('teeth'),
         ];
     }
 
@@ -210,7 +211,8 @@ class DentalContextFilter
         return match ($status) {
             'draft' => 'Ordered — not yet sent',
             'requested', 'accepted' => 'Sent to lab',
-            'in_production', 'quality_check', 'ready_for_delivery' => 'In progress at lab',
+            'design', 'in_production', 'quality_check', 'ready_for_delivery' => 'In progress at lab',
+            'dispatched' => 'On its way from the lab',
             'delivered' => 'Received — awaiting fitting',
             'trial' => 'Tried in — awaiting approval',
             'trial_accepted' => 'Trial accepted — awaiting fitting',

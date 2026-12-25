@@ -45,6 +45,8 @@ class PatientSearch
         return $this->branchAccess->restrict(Patient::withoutGlobalScopes()->where('clinic_id', $clinic->id))
             ->matchingSearch($query)
             ->when($workingOnly, fn ($builder) => $builder->whereIn('status', PatientStatus::working()))
+            // Deleted records leave every search; a merged one may still be found, and leads to its survivor.
+            ->where('status', '!=', PatientStatus::Deleted->value)
             ->limit(min(max($limit, 1), self::MAX_RESULTS))
             ->get($columns);
     }

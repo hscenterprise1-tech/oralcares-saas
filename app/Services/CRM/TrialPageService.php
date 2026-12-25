@@ -5,9 +5,14 @@ namespace App\Services\CRM;
 use App\ActivityType;
 use App\LeadStatus;
 use App\LostReason;
+use App\Models\CommercialDocument;
+use App\Models\CompanyQuotation;
+use App\Models\Payment;
 use App\Models\Trial;
 use App\Models\TrialUsageSnapshot;
 use App\Models\User;
+use App\QuotationStatus;
+use App\Services\CommercialLedgerService;
 use App\Services\Provisioning\EntitlementResolver;
 use App\Support\CrmScope;
 use App\TrialStatus;
@@ -33,6 +38,9 @@ use Illuminate\Support\Facades\Gate;
  */
 class TrialPageService
 {
+    /** The most trials the board is sent at once; see `listPayload()`. */
+    public const BOARD_ROW_LIMIT = 300;
+
     public function __construct(
         protected TrialLifecycleService $lifecycle,
         protected EntitlementResolver $entitlements,
@@ -384,9 +392,10 @@ class TrialPageService
      * listing a blocker the endpoint does not check would refuse a conversion
      * the endpoint would allow, which is the shape of bug this replaces.
      *
+     * @param  array{agreed: array<int, true>, paid: array<int, true>, settled: array<int, true>}|null  $dealFacts  From {@see self::dealFacts()} when a whole list is being built; read from the deal when null.
      * @return list<string>
      */
-    public function convertBlockers(Trial $trial): array
+    public function convertBlockers(Trial $trial, ?array $dealFacts = null): array
     {
         $lead = $trial->lead;
 
@@ -396,11 +405,15 @@ class TrialPageService
 
         $blockers = [];
 
-        /* Deals closed under the old flow still qualify on their agreement. */
-        $legacyClosed = $lead->hasAcceptedAgreement() && $lead->hasSuccessfulPayment();
+        $agreed = $dealFacts ? isset($dealFacts['agreed'][$lead->id]) : $lead->hasAcceptedAgreement();
+        $paid = $dealFacts ? isset($dealFacts['paid'][$lead->id]) : $lead->hasSuccessfulPayment();
+        $settled = $dealFacts ? isset($dealFacts['settled'][$lead->id]) : $lead->hasApprovedPaidQuotation();
 
-        if (! $lead->hasApprovedPaidQuotation() && ! $legacyClosed) {
-            $blockers[] = $lead->hasSuccessfulPayment()
+        /* Deals closed under the old flow still qualify on their agreement. */
+        $legacyClosed = $agreed && $paid;
+
+        if (! $settled && ! $legacyClosed) {
+            $blockers[] = $paid
                 ? 'No approved quotation settled in full yet.'
                 : 'No approved quotation settled in full yet — approve a quotation and record payment against it.';
         }
@@ -430,13 +443,16 @@ class TrialPageService
             ->get();
 
         $snapshots = $this->latestSnapshots($trials->pluck('id')->all());
+        $dealFacts = $this->dealFacts($trials);
 
         $rows = $trials
-            ->map(fn (Trial $trial) => $this->row($trial, $user, $snapshots[$trial->id] ?? null))
+            ->map(fn (Trial $trial) => $this->row($trial, $user, $snapshots[$trial->id] ?? null, $dealFacts))
             ->sortBy([
                 fn (array $a, array $b) => $a['urgency'] <=> $b['urgency'],
                 /* Nearest deadline first; trials with no deadline sink. */
                 fn (array $a, array $b) => ($a['daysRemaining'] ?? PHP_INT_MAX) <=> ($b['daysRemaining'] ?? PHP_INT_MAX),
+                /* Among those with no deadline — the ended ones — the most recently ended first. */
+                fn (array $a, array $b) => strcmp((string) $b['endDate'], (string) $a['endDate']),
             ])
             ->values();
 
@@ -453,8 +469,17 @@ class TrialPageService
             $rows = $rows->filter(fn (array $row) => $row['phase'] === $filters['phase'])->values();
         }
 
+        /*
+         * The board is never sent whole. Trials that have ended are never removed, so the book only grows; every row
+         * carries its usage figures, and a few hundred of them is already megabytes. Rows are in urgency order, so what
+         * is dropped is the oldest of the closed trials. The counts and health figures below are read from every row,
+         * and the page says plainly when it is showing a part.
+         */
+        $total = $rows->count();
+
         return [
-            'rows' => $rows->all(),
+            'rows' => $rows->take(self::BOARD_ROW_LIMIT)->all(),
+            'truncated' => $total > self::BOARD_ROW_LIMIT ? ['shown' => self::BOARD_ROW_LIMIT, 'total' => $total] : null,
             'counts' => [
                 'grace' => $rows->where('phase', 'in_grace')->count(),
                 'endingSoon' => $rows->where('phase', 'ending_soon')->count(),
@@ -489,11 +514,59 @@ class TrialPageService
     }
 
     /**
+     * What each deal behind a list of trials has in the way of agreements, payments and settled quotations.
+     *
+     * Read once for every deal in the list. `convertBlockers()` asks the same three questions of a single deal, and asking
+     * them per row ran three queries for every trial on the board.
+     *
+     * @param  Collection<int, Trial>  $trials
+     * @return array{agreed: array<int, true>, paid: array<int, true>, settled: array<int, true>}
+     */
+    protected function dealFacts(Collection $trials): array
+    {
+        $leadIds = $trials->pluck('lead_id')->filter()->unique()->values()->all();
+
+        if ($leadIds === []) {
+            return ['agreed' => [], 'paid' => [], 'settled' => []];
+        }
+
+        $agreed = CommercialDocument::query()
+            ->whereIn('lead_id', $leadIds)
+            ->where('type', 'agreement')
+            ->whereIn('status', ['accepted', 'paid'])
+            ->pluck('lead_id');
+
+        $paid = Payment::query()
+            ->whereIn('lead_id', $leadIds)
+            ->where('status', 'successful')
+            ->pluck('lead_id');
+
+        $approved = CompanyQuotation::query()
+            ->whereIn('lead_id', $leadIds)
+            ->where('status', QuotationStatus::Approved->value)
+            ->get();
+
+        $settledQuotations = app(CommercialLedgerService::class)
+            ->reconcileMany($approved)
+            ->filter(fn (array $state) => $state['state'] === CommercialLedgerService::PAID)
+            ->keys();
+
+        $settled = $approved->whereIn('id', $settledQuotations->all())->pluck('lead_id');
+
+        return [
+            'agreed' => $agreed->flip()->map(fn () => true)->all(),
+            'paid' => $paid->flip()->map(fn () => true)->all(),
+            'settled' => $settled->flip()->map(fn () => true)->all(),
+        ];
+    }
+
+    /**
      * One row of the list.
      *
+     * @param  array{agreed: array<int, true>, paid: array<int, true>, settled: array<int, true>}|null  $dealFacts  Read ahead for a whole list; asked of the deal when null.
      * @return array<string, mixed>
      */
-    protected function row(Trial $trial, ?User $user, ?TrialUsageSnapshot $snapshot): array
+    protected function row(Trial $trial, ?User $user, ?TrialUsageSnapshot $snapshot, ?array $dealFacts = null): array
     {
         $status = $this->lifecycle->resolveStatus($trial);
         $window = $trial->clinic ? $this->entitlements->forClinic($trial->clinic) : null;
@@ -585,7 +658,7 @@ class TrialPageService
                     ? Gate::forUser($user)->allows('provision', $trial)
                     : false,
             ],
-            'convertBlockers' => $this->convertBlockers($trial),
+            'convertBlockers' => $this->convertBlockers($trial, $dealFacts),
         ];
     }
 

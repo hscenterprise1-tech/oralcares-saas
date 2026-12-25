@@ -106,10 +106,10 @@ export function ArchChart({
             aria-pressed={compact ? undefined : picked}
             onClick={() => onSelect(n)}
             onKeyDown={press(n)}
-            className="cursor-pointer outline-none [&:focus-visible_rect]:stroke-[#0B2545] [&:hover_rect]:brightness-95"
+            className="cursor-pointer outline-none [&:focus-visible_rect]:stroke-[#1D1D1F] [&:hover_rect]:brightness-95"
           >
             <g transform={`translate(${x} ${y}) rotate(${angle})`}>
-              {picked && <rect x={-w / 2 - 4.5} y={-h / 2 - 4.5} width={w + 9} height={h + 9} rx={14} fill="none" stroke="#0B2545" strokeWidth={2.5} />}
+              {picked && <rect x={-w / 2 - 4.5} y={-h / 2 - 4.5} width={w + 9} height={h + 9} rx={14} fill="none" stroke="#1D1D1F" strokeWidth={2.5} />}
               {key === 'in_progress' && <rect x={-w / 2 - 3} y={-h / 2 - 3} width={w + 6} height={h + 6} rx={13} fill="#22D3EE" opacity={0.28} className="motion-safe:animate-pulse" />}
               <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={n % 10 <= 2 ? 8 : 11} fill={missing ? 'transparent' : paint.fill} stroke={paint.stroke} strokeWidth={marked ? 2.4 : 1.6} strokeDasharray={missing ? '4 3' : undefined} />
               {!missing && n % 10 >= 4 && <path d={`M ${-w / 4} 0 Q 0 ${h / 9} ${w / 4} 0 M 0 ${-h / 4} V ${h / 4}`} fill="none" stroke={marked ? paint.stroke : '#D5E1EC'} strokeWidth={1.4} strokeLinecap="round" />}
@@ -126,8 +126,8 @@ export function ArchChart({
       {!compact && selected !== null && chosen && (
         <g aria-hidden="true" textAnchor="middle">
           <text x={200} y={188} fontSize={11} fontWeight={700} fill="#8A9AB0" letterSpacing={1.2}>TOOTH</text>
-          <text x={200} y={228} fontSize={42} fontWeight={800} fill="#0B2545">{selected}</text>
-          <text x={200} y={252} fontSize={13} fontWeight={600} fill={state(selected) === 'healthy' ? '#64748B' : chosen.stroke}>{chosen.label.length > 26 ? `${chosen.label.slice(0, 25)}…` : chosen.label}</text>
+          <text x={200} y={228} fontSize={42} fontWeight={800} fill="#1D1D1F">{selected}</text>
+          <text x={200} y={252} fontSize={13} fontWeight={600} fill={state(selected) === 'healthy' ? '#6E6E73' : chosen.stroke}>{chosen.label.length > 26 ? `${chosen.label.slice(0, 25)}…` : chosen.label}</text>
         </g>
       )}
       <g aria-hidden="true" textAnchor="middle" fontSize={compact ? 17 : 11} fontWeight={700} fill="#A8B7C9">

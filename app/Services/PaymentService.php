@@ -19,6 +19,7 @@ use App\Models\PatientBillingRefund;
 use App\Models\PatientTimelineEvent;
 use App\Models\User;
 use App\PaymentMethod;
+use App\Services\Billing\BranchPayments;
 use App\Services\Billing\PatientAdvances;
 use App\Services\Numbering\ClinicDocumentNumbers;
 use App\Services\Security\SecurityAudit;
@@ -45,9 +46,10 @@ class PaymentService
      *
      * @return list<PaymentMethod>
      */
-    public function acceptedMethods(Clinic $clinic, bool $atDesk = false): array
+    public function acceptedMethods(Clinic $clinic, bool $atDesk = false, ?int $branchId = null): array
     {
-        $accepted = (array) (($clinic->billing_config ?? [])['payment_methods'] ?? []);
+        // A branch may carry its own list; otherwise the clinic's.
+        $accepted = app(BranchPayments::class)->methodKeys($clinic, $branchId);
 
         return array_values(array_filter(PaymentMethod::cases(), fn (PaymentMethod $method) => $method !== PaymentMethod::Advance
             && ($accepted === [] || in_array($method->value, $accepted, true))
@@ -68,7 +70,7 @@ class PaymentService
     /** Whether this member may record a payment by that method on a bill of that branch (the server's answer, whatever the form showed). */
     public function mayRecord(Clinic $clinic, User $user, ?int $branchId, PaymentMethod $method): bool
     {
-        return in_array($method, $this->acceptedMethods($clinic, $this->atDesk($user, $branchId)), true);
+        return in_array($method, $this->acceptedMethods($clinic, $this->atDesk($user, $branchId), $branchId), true);
     }
 
     /**
@@ -108,7 +110,7 @@ class PaymentService
                 if ($paise > app(PatientAdvances::class)->balancePaise($bill->clinic_id, $bill->patient_id)) {
                     throw new DomainException('That is more than the advance left.');
                 }
-            } elseif (! ($fromClaim && $method === PaymentMethod::Insurance) && ! in_array($method, $this->acceptedMethods($clinic), true)) {
+            } elseif (! ($fromClaim && $method === PaymentMethod::Insurance) && ! in_array($method, $this->acceptedMethods($clinic, false, $bill->branch_id), true)) {
                 // An insurer's own payment on a claim is taken whatever the desk accepts.
                 throw new DomainException("{$method->label()} is not a payment method this clinic accepts.");
             }

@@ -25,6 +25,8 @@ export interface TreatmentsProps {
   charging_models: string[];
   services: ServiceLite[];
   api: { treatments: string; prices: string };
+  /** Treatment and stage prices are the clinic-wide ones. */
+  canPriceClinic: boolean;
 }
 
 interface TreatmentRow {
@@ -198,7 +200,7 @@ export function TreatmentsTab(props: TreatmentsProps) {
             <Select aria-label="Specialty" value={specialty} onChange={(e) => setSpecialty(e.target.value)} options={[{ value: '', label: 'All specialties' }, ...props.specialties.map((s) => ({ value: s.key, label: s.label }))]} />
           </div>
         )}
-        <Button tone="primary" className="ml-auto" onClick={() => setCreating(true)}><Plus className="h-4 w-4" aria-hidden="true" /> New treatment</Button>
+        {props.canPriceClinic && <Button tone="primary" className="ml-auto" onClick={() => setCreating(true)}><Plus className="h-4 w-4" aria-hidden="true" /> New treatment</Button>}
       </div>
 
       {failed ? (
@@ -206,7 +208,7 @@ export function TreatmentsTab(props: TreatmentsProps) {
       ) : rows === null ? (
         <LoadingState label="Loading treatments" rows={4} />
       ) : shown.length === 0 ? (
-        <EmptyState title="No treatments yet" description="A treatment is a course with stages, such as a root canal, an implant or braces. Create one and set its stages and price." action={<Button tone="primary" onClick={() => setCreating(true)}>New treatment</Button>} />
+        <EmptyState title="No treatments yet" description="A treatment is a course with stages, such as a root canal, an implant or braces. Create one and set its stages and price." action={props.canPriceClinic ? <Button tone="primary" onClick={() => setCreating(true)}>New treatment</Button> : undefined} />
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
           {shown.map((row) => (
@@ -233,7 +235,7 @@ export function TreatmentsTab(props: TreatmentsProps) {
               </p>
               <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#E8EEF2] pt-3">
                 <label className="flex items-center gap-2 text-[12.5px] font-semibold text-cx-text-2">
-                  <Switch aria-label={`${row.name} switched ${row.is_active ? 'on' : 'off'}`} checked={row.is_active} disabled={busyId === row.id} onCheckedChange={(on) => toggle(row, on)} />
+                  <Switch aria-label={`${row.name} switched ${row.is_active ? 'on' : 'off'}`} checked={row.is_active} disabled={busyId === row.id || !props.canPriceClinic} onCheckedChange={(on) => toggle(row, on)} />
                   {row.is_active ? 'On' : 'Off'}
                 </label>
                 <Button size="sm" onClick={() => setOpenId(row.id)}>Open</Button>
@@ -292,7 +294,7 @@ function CreateDialog({ specialties, api, onClose, onCreated }: TreatmentsProps 
   );
 }
 
-function EditorDialog({ id, specialties, treatment_types, charging_models, services, api, onClose }: TreatmentsProps & { id: number; onClose: () => void }) {
+function EditorDialog({ id, specialties, treatment_types, charging_models, services, api, canPriceClinic, onClose }: TreatmentsProps & { id: number; onClose: () => void }) {
   const [detail, setDetail] = useState<TreatmentDetail | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [form, setForm] = useState<Form>(formFrom(null));
@@ -320,7 +322,8 @@ function EditorDialog({ id, specialties, treatment_types, charging_models, servi
 
   const specialty = specialties.find((s) => s.key === detail?.specialty);
   const version = detail?.versions.find((v) => v.id === selected) ?? null;
-  const editable = version === null || version.status === 'draft';
+  // A treatment is shared by every branch: without all of them it can only be read.
+  const editable = canPriceClinic && (version === null || version.status === 'draft');
   const usable = useMemo(() => services.filter((s) => s.active && (s.specialty === null || s.specialty === detail?.specialty)), [services, detail?.specialty]);
   const presets = PRESETS[detail?.specialty ?? ''] ?? [];
 
@@ -346,13 +349,13 @@ function EditorDialog({ id, specialties, treatment_types, charging_models, servi
     }
     const fresh = await requestJson<{ data: TreatmentDetail }>('GET', `${api.treatments}/${id}`);
     const saved = fresh.data.versions.find((v) => v.id === versionId);
-    if (form.charging_model === 'upfront' && form.version_price.trim() !== '') {
+    if (canPriceClinic && form.charging_model === 'upfront' && form.version_price.trim() !== '') {
       await requestJson('POST', api.prices, { body: { target: 'catalog_treatment_version_id', target_id: versionId, amount: Number(form.version_price) } });
     }
     if (form.charging_model === 'per_stage') {
       for (const [index, stage] of form.stages.entries()) {
         const row = saved?.stages[index];
-        if (row && stage.price.trim() !== '') {
+        if (canPriceClinic && row && stage.price.trim() !== '') {
           await requestJson('POST', api.prices, { body: { target: 'catalog_stage_id', target_id: row.id, amount: Number(stage.price) } });
         }
       }
@@ -402,7 +405,7 @@ function EditorDialog({ id, specialties, treatment_types, charging_models, servi
           ) : (
             <>
               <Button onClick={onClose}>Close</Button>
-              <Button tone="primary" onClick={startNew} loading={busy}>Change it: start a new version</Button>
+              {canPriceClinic && <Button tone="primary" onClick={startNew} loading={busy}>Change it: start a new version</Button>}
             </>
           )
         )
@@ -424,7 +427,8 @@ function EditorDialog({ id, specialties, treatment_types, charging_models, servi
               ))}
             </div>
           )}
-          {!editable && <Notice tone="info">A published version never changes. Patients who started on it keep it. Start a new version to change the stages or the price.</Notice>}
+          {!canPriceClinic && <Notice tone="info">Treatments are shared by every branch, so only someone with access to every branch can change them.</Notice>}
+          {canPriceClinic && !editable && <Notice tone="info">A published version never changes. Patients who started on it keep it. Start a new version to change the stages or the price.</Notice>}
           {version === null && presets.length > 0 && (
             <Field label="Start from a typical plan" htmlFor="tr-preset" hint="Fills in the stages. You can change everything.">
               <Select id="tr-preset" value="" onChange={(e) => e.target.value !== '' && applyPreset(Number(e.target.value))} options={[{ value: '', label: 'Choose…' }, ...presets.map((p, i) => ({ value: String(i), label: p.label }))]} />
@@ -436,7 +440,7 @@ function EditorDialog({ id, specialties, treatment_types, charging_models, servi
               <Field label="Kind of treatment" htmlFor="tv-type"><Select id="tv-type" value={form.treatment_type} onChange={(e) => set('treatment_type', e.target.value)} options={treatment_types.map((t) => ({ value: t, label: TYPE_LABEL[t] ?? humanize(t) }))} /></Field>
               <Field label="How it is charged" htmlFor="tv-charge"><Select id="tv-charge" value={form.charging_model} onChange={(e) => set('charging_model', e.target.value)} options={charging_models.map((t) => ({ value: t, label: CHARGE_LABEL[t] ?? humanize(t) }))} /></Field>
               {form.charging_model === 'upfront' && (
-                <Field label="Price for the whole treatment (₹)" htmlFor="tv-price"><Input id="tv-price" type="number" min={0} step={100} value={form.version_price} onChange={(e) => set('version_price', e.target.value)} /></Field>
+                <Field label="Price for the whole treatment (₹)" htmlFor="tv-price"><Input id="tv-price" type="number" min={0} step={100} value={form.version_price} disabled={!canPriceClinic} onChange={(e) => set('version_price', e.target.value)} /></Field>
               )}
               <Field label="Total sessions" htmlFor="tv-sessions" hint={form.treatment_type === 'session_based' ? 'Needed for this kind.' : 'Optional.'}><Input id="tv-sessions" type="number" min={1} value={form.planned_sessions} onChange={(e) => set('planned_sessions', e.target.value)} /></Field>
               <Field label="Valid for (days)" htmlFor="tv-valid" hint="Optional. For example a package that expires."><Input id="tv-valid" type="number" min={1} value={form.validity_days} onChange={(e) => set('validity_days', e.target.value)} /></Field>
@@ -476,7 +480,7 @@ function EditorDialog({ id, specialties, treatment_types, charging_models, servi
                       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                         <Field label="Sessions" htmlFor={`st-s-${index}`}><Input id={`st-s-${index}`} type="number" min={1} value={stage.planned_sessions} onChange={(e) => setStage(index, { planned_sessions: e.target.value })} /></Field>
                         <Field label="Minutes per visit" htmlFor={`st-d-${index}`}><Input id={`st-d-${index}`} type="number" min={1} value={stage.duration_minutes} onChange={(e) => setStage(index, { duration_minutes: e.target.value })} /></Field>
-                        {form.charging_model === 'per_stage' && <Field label="Price (₹)" htmlFor={`st-p-${index}`}><Input id={`st-p-${index}`} type="number" min={0} step={100} value={stage.price} onChange={(e) => setStage(index, { price: e.target.value })} /></Field>}
+                        {form.charging_model === 'per_stage' && <Field label="Price (₹)" htmlFor={`st-p-${index}`}><Input id={`st-p-${index}`} type="number" min={0} step={100} value={stage.price} disabled={!canPriceClinic} onChange={(e) => setStage(index, { price: e.target.value })} /></Field>}
                         <div className="flex items-end pb-2"><Checkbox checked={stage.is_optional} onCheckedChange={(on) => setStage(index, { is_optional: on })} label="Optional stage" /></div>
                       </div>
                       <div className="mt-3">

@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Clinic\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
 use App\Models\CatalogPriceVersion;
 use App\Models\CatalogTreatmentVersion;
 use App\Models\ClinicalProcedure;
 use App\Models\ClinicalProcedureMaterial;
 use App\Models\InventoryItem;
 use App\Services\Billing\ClinicPackages;
+use App\Services\Clinic\BranchAccess;
 use App\Services\ClinicContext;
 use App\Services\Dental\DentalConsultation;
 use App\Services\Treatment\ServiceLibrary;
@@ -42,7 +42,9 @@ class CatalogPageController extends Controller
                 // What a treatment of this specialty may be aimed at (teeth, for dental).
                 'targets' => collect($this->specialties->get($key)['targets'] ?? [])->map(fn (string $t) => ['key' => $t, 'label' => $targets[$t]['label'] ?? ucfirst($t)])->values(),
             ])->values(),
-            'branches' => Branch::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->orderBy('name')->get(['id', 'name']),
+            // Only the branches this member may price; the clinic-wide price needs access to every branch.
+            'branches' => app(BranchAccess::class)->query()->orderBy('name')->get(['id', 'name']),
+            'can_price_clinic' => app(BranchAccess::class)->clinicWide(),
             'treatment_types' => CatalogTreatmentVersion::TYPES,
             'charging_models' => CatalogTreatmentVersion::CHARGING_MODELS,
             'services' => $this->services($clinic->id),

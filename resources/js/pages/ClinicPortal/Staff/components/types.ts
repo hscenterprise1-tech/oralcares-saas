@@ -16,6 +16,12 @@ export interface Employee {
   status_tab: string;
   staff_type: string | null;
   staff_type_label: string | null;
+  employee_code: string | null;
+  designation: string | null;
+  employment_type: string | null;
+  employment_type_label: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
   photo_url: string | null;
   date_of_birth: string | null;
   gender: string | null;
@@ -110,6 +116,7 @@ export interface Profile {
     specialties: { id: number | null; key: string | null; area: string | null; name: string; group: string }[];
     upload: { mimes: string[]; max_kb: number };
   };
-  can: { edit: boolean; practitioner: boolean; verify: boolean; roles: boolean; approveLeave: boolean; appointments: boolean };
-  links: { index: string; edit: string; self: string; invite: string; leave: string; appointments: string; documentSettings: string };
+  branchRoles: { branches: { id: number; name: string; roles: string[]; editable: boolean }[]; roles: string[]; blocked: string | null };
+  can: { edit: boolean; practitioner: boolean; consultationFee: boolean; verify: boolean; roles: boolean; approveLeave: boolean; appointments: boolean };
+  links: { index: string; edit: string; self: string; invite: string; logins: string; leave: string; appointments: string; documentSettings: string; branchRoles: string };
 }

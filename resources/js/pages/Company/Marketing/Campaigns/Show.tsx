@@ -337,9 +337,9 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
    */
   const progress = [
     { label: 'Queued', count: metrics.queued, hue: '#C9CDD6', caption: 'Waiting to go out' },
-    { label: 'Sent', count: metrics.sent, hue: '#2F6BE4', caption: 'Handed to WhatsApp' },
-    { label: 'Delivered', count: metrics.delivered, hue: '#3E93A3', caption: 'Reached a phone' },
-    { label: 'Read', count: metrics.read, hue: '#7C6FE0', caption: 'Opened' },
+    { label: 'Sent', count: metrics.sent, hue: '#235496', caption: 'Handed to WhatsApp' },
+    { label: 'Delivered', count: metrics.delivered, hue: '#0E8793', caption: 'Reached a phone' },
+    { label: 'Read', count: metrics.read, hue: '#235496', caption: 'Opened' },
     { label: 'Replied', count: metrics.replied, hue: '#2FA96B', caption: 'Wrote back' },
   ];
 
@@ -361,10 +361,10 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
   const s = analytics.summary;
   const r = analytics.rates;
   const chain = [
-    { label: 'Delivered', count: s.delivered, hue: '#3E93A3', rate: r.delivery_rate, of: 'of everyone addressed' },
-    { label: 'Read', count: s.read, hue: '#7C6FE0', rate: r.read_rate, of: 'of those delivered' },
+    { label: 'Delivered', count: s.delivered, hue: '#0E8793', rate: r.delivery_rate, of: 'of everyone addressed' },
+    { label: 'Read', count: s.read, hue: '#235496', rate: r.read_rate, of: 'of those delivered' },
     { label: 'Replied', count: s.replies, hue: '#E0B21E', rate: r.reply_rate, of: 'of those who read it' },
-    { label: 'Became a lead', count: s.leads, hue: '#2F6BE4', rate: r.lead_conversion, of: 'of those who replied' },
+    { label: 'Became a lead', count: s.leads, hue: '#235496', rate: r.lead_conversion, of: 'of those who replied' },
     {
       label: 'Won',
       count: s.won,
@@ -462,7 +462,7 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
             step={0}
             className="lg:col-span-7"
             icon={Send}
-            hue="#2F6BE4"
+            hue="#235496"
             title="How far it got"
             description={[campaign.audience?.name, campaign.template?.name].filter(Boolean).join(' · ') || 'No audience or template'}
           >
@@ -499,11 +499,11 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
           </CrmSection>
 
           <div className="grid grid-cols-1 content-start gap-4 lg:col-span-5">
-            <CrmSection step={1} title="Delivery" description="Of the messages WhatsApp accepted" icon={CheckCircle2} hue="#2A9DB0" bodyClassName="flex flex-col items-center gap-3">
+            <CrmSection step={1} title="Delivery" description="Of the messages WhatsApp accepted" icon={CheckCircle2} hue="#0E8793" bodyClassName="flex flex-col items-center gap-3">
               <CrmRing
                 value={metrics.delivered}
                 max={Math.max(metrics.sent, 1)}
-                color="#2A9DB0"
+                color="#0E8793"
                 size={156}
                 thickness={12}
                 caption={
@@ -661,7 +661,7 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
       {/* ═══ Results ═════════════════════════════════════════════════════ */}
       {activeTab === 'results' && (
         <div className="space-y-4">
-          <CrmSection step={0} icon={Target} hue="#7C6FE0" title="From message to money" description="Followed all the way from delivery to revenue">
+          <CrmSection step={0} icon={Target} hue="#235496" title="From message to money" description="Followed all the way from delivery to revenue">
             <p className="mb-4 text-[48px] font-light leading-none tracking-[-0.05em] tabular-nums text-ovs-crm-text-primary sm:text-[56px]">
               {s.total.toLocaleString('en-IN')}
               <span className="ml-2 text-[17px] tracking-[-0.01em] text-ovs-crm-text-muted">
@@ -702,7 +702,7 @@ export default function CampaignDetailWorkspace({ campaign, recipients, metrics,
           </CrmSection>
 
           {analytics.time_series.length > 1 && (
-            <CrmSection step={1} title="Day by day" description="How sending played out over time" icon={Target} hue="#2F6BE4">
+            <CrmSection step={1} title="Day by day" description="How sending played out over time" icon={Target} hue="#235496">
               <CrmTable
                 columns={[
                   { key: 'date', header: 'Date', primary: true, cell: (row) => row.date },

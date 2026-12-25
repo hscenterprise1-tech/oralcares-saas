@@ -264,7 +264,7 @@ class SubscriptionActionController extends Controller
      */
     public function bulkRenew(Request $request)
     {
-        Gate::authorize('cs.accounts.manage');
+        Gate::authorize('cs.contracts.manage');
 
         $validated = $request->validate([
             /*
@@ -356,7 +356,7 @@ class SubscriptionActionController extends Controller
      */
     private function assertReachable(Request $request, CompanySubscription $subscription): void
     {
-        Gate::authorize('cs.accounts.manage');
+        Gate::authorize('cs.contracts.manage');
 
         $organization = $subscription->organization;
 

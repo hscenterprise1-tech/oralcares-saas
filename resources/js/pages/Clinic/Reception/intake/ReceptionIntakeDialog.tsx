@@ -18,6 +18,7 @@ import {
   UserRound,
   ClipboardList,
 } from 'lucide-react';
+import { PButton } from '@/clinic/patients/kit';
 import { Modal } from '@/clinic/ui/Modal';
 import { ClinicHttpError, errorKind, requestJson } from '@/clinic/http';
 import { cn } from '@/lib/utils';
@@ -28,6 +29,7 @@ import { MedicinesAndAllergies } from './MedicinesAndAllergies';
 import { VisitComplaintSection } from './VisitComplaintSection';
 import { IconChip } from './IconChip';
 import { BillingPaymentSummary, type PaymentState } from './BillingPaymentSummary';
+import { FeeQuoteNote, useFeeQuote } from './FeeQuoteNote';
 import { FinalConfirmationView } from './FinalConfirmationView';
 import { defaultTherapist, RepeatCareChoice, RepeatDentalStep, RepeatPatientBar, RepeatPatientSearch, RepeatPhysioStep } from './RepeatCaseSteps';
 import type { PhysioCare } from '@/clinic/patients/PhysioCare';
@@ -48,6 +50,7 @@ import {
 } from './types';
 import { emptyVisit, visitPayload, type VisitErrors } from './VisitFields';
 import { REFERRAL_SOURCES, requestKey, useDuplicateSuggestions } from './PatientFields';
+import { LeaveWarning } from './LeaveWarning';
 
 export type IntakeMode = 'new' | 'repeat';
 export type PatientIdentity = { id: number; uhid: string | null; name: string };
@@ -498,7 +501,20 @@ export function ReceptionIntakeDialog({
   // A physiotherapy visit speaks of the therapist and bills after the session (the treatments given, or a package).
   const physioVisit = visitModule.toLowerCase().includes('physio');
   const isNoCharge = isPhysioSelected || (config?.check_in.no_charge_modules || []).includes(visitModule.toLowerCase());
-  const rawDoctorFee = chosenDoctor?.fee ?? null;
+  // The clinic's fee rules, when on, price the visit (asked of the server); otherwise the doctor's own fee does.
+  const [feePlanId, setFeePlanId] = useState('');
+  const feeQuote = useFeeQuote({
+    enabled: open && config?.check_in.payment === 'at_check_in' && !isNoCharge && !!chosenDoctor,
+    doctorId: visit.doctor_id,
+    patientId: currentMode === 'repeat' ? (selectedPatient?.id ?? null) : null,
+    priority: visit.priority || 'normal',
+    specialty: visitModule,
+    planId: feePlanId,
+  });
+  const quotedDoctor = chosenDoctor && feeQuote ? { ...chosenDoctor, fee: feeQuote.total } : chosenDoctor;
+  useEffect(() => setFeePlanId(''), [open, selectedPatient?.id]);
+  const feeNote = <FeeQuoteNote quote={feeQuote} planId={feePlanId} onPlan={setFeePlanId} disabled={submitting} />;
+  const rawDoctorFee = quotedDoctor?.fee ?? null;
   const fee =
     config?.check_in.payment === 'at_check_in' && !isNoCharge && rawDoctorFee !== null && rawDoctorFee > 0
       ? rawDoctorFee
@@ -599,9 +615,21 @@ export function ReceptionIntakeDialog({
     return valid;
   };
 
+  // On a phone the field that needs attention can be far below the button that was pressed: bring the first one into view.
+  const revealFirstError = () => {
+    window.setTimeout(() => {
+      const target = document.querySelector<HTMLElement>('[role="dialog"] [role="alert"], [role="dialog"] .text-rose-600');
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+  };
+
   // Proceed to Billing Stage
   const handleProceedToBilling = () => {
-    if (!validateDetails()) return;
+    if (!validateDetails()) {
+      revealFirstError();
+
+      return;
+    }
     // With only one practitioner for this visit today, they are the choice: nothing to pick.
     const specialty = visit.specialty || config?.specialties?.[0]?.key || '';
     const offered = (config?.doctors || []).filter((doc) => !specialty || doc.contexts.some((ctx) => !ctx.specialty || ctx.specialty === specialty));
@@ -706,6 +734,7 @@ export function ReceptionIntakeDialog({
           case_id: visit.case_id || null,
           new_case: visit.new_case !== false,
           expected_charge: fee,
+          treatment_plan_id: feePlanId ? Number(feePlanId) : null,
           ...settlement,
           idempotency_key: idempotencyKey.current,
         };
@@ -733,6 +762,7 @@ export function ReceptionIntakeDialog({
           visit_specialty: isPhysioSelected ? 'physiotherapy' : (visit.specialty || null),
           priority: visit.priority || 'normal',
           expected_charge: fee,
+          treatment_plan_id: feePlanId ? Number(feePlanId) : null,
           ...settlement,
           idempotency_key: idempotencyKey.current,
         };
@@ -854,26 +884,16 @@ export function ReceptionIntakeDialog({
     </div>
   ) : isRepeatSearchOnly ? (
     <div className="flex w-full items-center justify-start">
-      <button
-        type="button"
-        disabled={submitting}
-        onClick={handleRequestClose}
-        className="rounded-xl border border-[#E2E4F6] bg-white px-4 py-2 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-      >
+      <PButton disabled={submitting} onClick={handleRequestClose}>
         Cancel
-      </button>
+      </PButton>
     </div>
   ) : currentMode === 'repeat' && selectedPatient ? (
     /* Repeat Case (Physio / Selected Patient) Footer: nothing to check in while today's care is still being chosen */
     <div className="flex w-full items-center justify-between gap-3">
-      <button
-        type="button"
-        disabled={submitting}
-        onClick={handleChangePatient}
-        className="rounded-xl border border-[#E2E4F6] bg-white px-4 py-2 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-      >
+      <PButton disabled={submitting} onClick={handleChangePatient}>
         Change Patient
-      </button>
+      </PButton>
 
       <div className={cn('flex items-center gap-3', multiSpecialtyChoiceNeeded && 'hidden')}>
         {!visit.doctor_id && (
@@ -881,24 +901,9 @@ export function ReceptionIntakeDialog({
             {activeModuleTab === 'physio' ? 'Choose today’s therapist first.' : 'No doctor available today.'}
           </span>
         )}
-        <button
-          type="button"
-          disabled={submitting || !visit.doctor_id || multiSpecialtyChoiceNeeded}
-          onClick={() => handleSubmit()}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#0B7A75] px-5 py-2.5 text-[13.5px] font-semibold text-white shadow-xs hover:bg-[#085F5B] transition-colors disabled:opacity-50"
-        >
-          {submitting ? (
-            <>
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-              <span>Checking In...</span>
-            </>
-          ) : (
-            <>
-              <UserCheck className="h-4 w-4" />
-              <span>Confirm & Check In Patient</span>
-            </>
-          )}
-        </button>
+        <PButton variant="primary" icon={UserCheck} loading={submitting} disabled={!visit.doctor_id || multiSpecialtyChoiceNeeded} onClick={() => handleSubmit()}>
+          {submitting ? 'Checking In...' : 'Confirm & Check In Patient'}
+        </PButton>
       </div>
     </div>
   ) : (
@@ -1068,9 +1073,10 @@ export function ReceptionIntakeDialog({
             /* Repeat Case, Dental: who, the assigned doctor continuing, and the payment; check in from the footer */
             <div className="space-y-5">
               <RepeatPatientBar patient={selectedPatient} onChange={handleChangePatient} disabled={submitting} />
+              {feeNote}
               <RepeatDentalStep
                 config={config}
-                doctor={chosenDoctor}
+                doctor={quotedDoctor}
                 caseTitle={selectedPatient.cases?.find((c) => c.id === visit.case_id)?.title ?? null}
                 module={visitModule}
                 paymentState={paymentState}
@@ -1158,7 +1164,7 @@ export function ReceptionIntakeDialog({
                     </div>
                     {chosenDoctor && (
                       <span className="text-[11.5px] font-semibold text-teal-700">
-                        {chosenDoctor.shift === 'on_shift' ? '● On Shift Now' : 'Scheduled Today'}
+                        {chosenDoctor.shift === 'on_shift' ? '● On Shift Now' : chosenDoctor.shift === 'on_leave' && !physioVisit ? 'On leave today' : 'Scheduled Today'}
                       </span>
                     )}
                   </div>
@@ -1198,6 +1204,7 @@ export function ReceptionIntakeDialog({
                           return (
                             <option key={doc.id} value={String(doc.id)}>
                               {doc.name} {specName ? `(${specName})` : ''} {feeText}
+                              {doc.shift === 'on_leave' && !physioVisit ? ' · On leave today' : ''}
                             </option>
                           );
                         })}
@@ -1207,6 +1214,7 @@ export function ReceptionIntakeDialog({
                         {visitErrors.doctor_id}
                       </p>
                     )}
+                    <LeaveWarning doctor={chosenDoctor} />
                   </div>
                 </div>
               ) : (
@@ -1235,9 +1243,10 @@ export function ReceptionIntakeDialog({
               )}
 
               {/* Billing and Payment Collection Component */}
+              {feeNote}
               <BillingPaymentSummary
                 config={config}
-                doctor={chosenDoctor}
+                doctor={quotedDoctor}
                 module={visitModule}
                 paymentState={paymentState}
                 onChange={(patch) => setPaymentState((prev) => ({ ...prev, ...patch }))}
@@ -1783,7 +1792,7 @@ export function ReceptionIntakeDialog({
                     ) : (
                       <RepeatDentalStep
                         config={config}
-                        doctor={chosenDoctor}
+                        doctor={quotedDoctor}
                         caseTitle={selectedPatient.cases?.find((c) => c.id === visit.case_id)?.title ?? null}
                         module={visitModule}
                         paymentState={paymentState}

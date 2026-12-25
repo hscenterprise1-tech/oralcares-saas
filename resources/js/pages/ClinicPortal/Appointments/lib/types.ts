@@ -160,7 +160,8 @@ export interface WaitlistEntry {
   id: number;
   patient_id: number | null;
   name: string;
-  phone: string;
+  /** Null for a member who may not see contact details. */
+  phone: string | null;
   provider_id: number | null;
   provider_name: string | null;
   wanted_date: string | null;
@@ -205,6 +206,8 @@ export interface CalendarProps {
   links: {
     index: string;
     store: string;
+    history: string;
+    reminders: string;
     availability: string;
     patientSearch: string;
     patient: string;

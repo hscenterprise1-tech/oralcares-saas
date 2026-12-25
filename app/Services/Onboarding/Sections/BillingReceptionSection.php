@@ -3,6 +3,7 @@
 namespace App\Services\Onboarding\Sections;
 
 use App\Models\NumberingSequence;
+use App\Services\Clinic\BranchAccess;
 use App\Services\Onboarding\OnboardingContext;
 use Illuminate\Validation\Rule;
 
@@ -66,6 +67,8 @@ class BillingReceptionSection extends AbstractSection
 
     public function apply(OnboardingContext $context, array $data): void
     {
+        app(BranchAccess::class)->authorizeClinicWide();
+
         $context->clinic->update(['billing_config' => [
             ...(array) ($context->clinic->billing_config ?? []),
             'tax_mode' => $data['tax_mode'],

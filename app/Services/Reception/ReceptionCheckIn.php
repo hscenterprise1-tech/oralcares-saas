@@ -74,7 +74,7 @@ class ReceptionCheckIn
             }
 
             if ($appointment) {
-                $this->assertCheckable($appointment, $patient, $now->toDateString());
+                $this->assertCheckable($appointment, $branch, $patient, $now->toDateString());
                 $appointment->update(['status' => AppointmentStatus::CheckedIn, 'updated_by' => auth()->id()]);
                 $doctor ??= ClinicEmployee::withoutGlobalScopes()->find($appointment->practitioner_id);
             }
@@ -208,10 +208,11 @@ class ReceptionCheckIn
         return $queue;
     }
 
-    private function assertCheckable(Appointment $appointment, Patient $patient, string $today): void
+    private function assertCheckable(Appointment $appointment, Branch $branch, Patient $patient, string $today): void
     {
         $problem = match (true) {
             $appointment->patient_id !== $patient->id => 'This appointment belongs to a different patient.',
+            $appointment->branch_id !== null && (int) $appointment->branch_id !== (int) $branch->id => 'This appointment is booked at another branch.',
             $appointment->scheduled_at?->toDateString() !== $today => 'Only today\'s appointments can be checked in.',
             ! in_array($appointment->status, AppointmentStatus::checkable(), true) => 'This appointment has already been checked in, completed or cancelled.',
             default => null,

@@ -163,7 +163,7 @@ test('a plan prints as an estimate for the dentist and the desk, at its own pric
     [$desk, $deskSession] = $this->f->memberWithRole(ClinicRole::Receptionist);
     $this->actingAs($desk)->withSession($deskSession)->get($url)->assertOk();
 
-    $other = $this->f->patient('Meera', 'Iyer');
+    $other = $this->f->patient('Meera', 'Iyer', ['current_practitioner_id' => $this->me->id]);
     ($this->asDoctor)()->get(route('clinic.patients.dental.plans.estimate', [$other->id, $plan->id]))->assertNotFound();
 });
 

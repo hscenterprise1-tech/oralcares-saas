@@ -45,7 +45,7 @@ test('the owner makes a role from a template, and sees it with its permissions',
     expect($role->name)->toBe('Accounts')->and($role->permissions()->pluck('permission')->all())->toContain('billing.view', 'expense.manage')->not->toContain('refund.process');
 
     ($this->asOwner)()->get('/clinic/admin/roles')->assertInertia(fn (Assert $page) => $page
-        ->has('templates', 5)->where('custom_roles.0.name', 'Accounts')->where('custom_roles.0.holders', 0));
+        ->has('templates', 8)->where('custom_roles.0.name', 'Accounts')->where('custom_roles.0.holders', 0));
 });
 
 test('every template names only permissions that exist and can be given', function () {

@@ -129,7 +129,7 @@ export default function MessageLog({ messages, summary, filters }: Props) {
       <CrmSection
         step={2}
         icon={ScrollText}
-        hue="#4F8FE0"
+        hue="#235496"
         title="Every message"
         description={`${messages.total.toLocaleString('en-IN')} message${messages.total === 1 ? '' : 's'} ${filtered ? 'matching' : 'in all'}`}
       >
@@ -250,7 +250,7 @@ function MessageItem({ m }: { m: MessageRow }) {
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ovs-crm-text-muted">
           {outbound ? (
-            <ArrowUpRight className="h-3.5 w-3.5 text-[#2F6BE4]" aria-label="Sent" />
+            <ArrowUpRight className="h-3.5 w-3.5 text-[#235496]" aria-label="Sent" />
           ) : (
             <ArrowDownLeft className="h-3.5 w-3.5 text-[#1F9D66]" aria-label="Received" />
           )}
@@ -277,7 +277,7 @@ function MessageItem({ m }: { m: MessageRow }) {
           <CrmStatusPill tone={INTEREST_LABEL[m.contact.interest_status].tone}>{INTEREST_LABEL[m.contact.interest_status].label}</CrmStatusPill>
         )}
         <span className="flex gap-3 text-[12px] md:flex-col md:items-end md:gap-0.5">
-          <Link href={`/company/marketing/conversations?conversation_id=${m.conversation_id}`} className="inline-flex items-center gap-1 font-medium text-[#2F6BE4] hover:underline">
+          <Link href={`/company/marketing/conversations?conversation_id=${m.conversation_id}`} className="inline-flex items-center gap-1 font-medium text-[#235496] hover:underline">
             <Reply className="h-3 w-3" aria-hidden="true" /> Open chat
           </Link>
           {m.campaign_id && (

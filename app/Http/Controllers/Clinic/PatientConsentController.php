@@ -13,6 +13,7 @@ use App\Models\Patient;
 use App\Services\ClinicContext;
 use App\Services\Patient\ConsentService;
 use App\Services\Patient\ConsentTypes;
+use App\Services\Patient\Patient360\Patient360SectionPolicy;
 use App\Services\Security\SecurityAudit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,9 @@ class PatientConsentController extends Controller
     public function index(Request $request, Patient $patient): JsonResponse
     {
         $this->inActiveClinic($patient);
+        // Consents are a Patient 360 section: money-only roles do not have it.
+        $this->authorize('view', $patient);
+        abort_unless(app(Patient360SectionPolicy::class)->allows($request->user(), $patient, 'consents'), 403);
 
         $clinic = Clinic::query()->findOrFail($patient->clinic_id);
 

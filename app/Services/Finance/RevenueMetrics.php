@@ -61,6 +61,6 @@ class RevenueMetrics
 
     public function outstanding(): float
     {
-        return round((float) $this->collections->outstanding()->sum('amount'), 2);
+        return $this->collections->summary()['amount'];
     }
 }

@@ -94,8 +94,8 @@ const TEMPLATE_LABEL: Record<string, string> = {
 
 const CATEGORY_HUE: Record<string, string> = {
   MARKETING: '#E0894A',
-  UTILITY: '#2F6BE4',
-  AUTHENTICATION: '#7C6FE0',
+  UTILITY: '#235496',
+  AUTHENTICATION: '#235496',
 };
 
 type StatusTab = 'all' | 'approved' | 'pending' | 'rejected' | 'draft';
@@ -108,7 +108,7 @@ function BodyWithVariables({ text }: { text: string }) {
     <>
       {text.split(/(\{\{\d+\}\})/g).map((part, index) =>
         /^\{\{\d+\}\}$/.test(part) ? (
-          <span key={index} className="rounded bg-[#E7F0FF] px-1 font-medium text-[#2F6BE4]">
+          <span key={index} className="rounded bg-[#F1F5FA] px-1 font-medium text-[#235496]">
             {part}
           </span>
         ) : (
@@ -147,7 +147,7 @@ function TemplatePreview({ template }: { template: TemplateItem }) {
           {template.button_labels.map((label) => (
             <span
               key={label}
-              className="rounded-[10px] bg-white py-2 text-center text-[12.5px] font-medium text-[#027EB5] shadow-[0_1px_1px_rgba(15,23,42,0.12)]"
+              className="rounded-[10px] bg-white py-2 text-center text-[12.5px] font-medium text-[#0B6B76] shadow-[0_1px_1px_rgba(15,23,42,0.12)]"
             >
               {label}
             </span>
@@ -428,7 +428,7 @@ export default function TemplatesDirectory({
             title="Needed by the CRM"
             description="Demo reminders, the daily agenda, feedback requests and quotations send these by name."
             icon={Send}
-            hue="#2F6BE4"
+            hue="#235496"
           >
             <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
               {crmRequirements.map((requirement) => {

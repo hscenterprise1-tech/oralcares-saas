@@ -2,6 +2,7 @@ import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { hueFor } from './crmHues';
+import { brandHue } from './crmBrandHue';
 
 /**
  * The coloured square that leads a row.
@@ -13,7 +14,7 @@ export function CrmIconTile({ icon: Icon, hue, className }: { icon: LucideIcon; 
   return (
     <span
       className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px] text-white', ! hue && 'crm-tile', className)}
-      style={hue ? { background: `linear-gradient(140deg, ${hue}, ${hue}B3)` } : undefined}
+      style={hue ? { background: `linear-gradient(140deg, ${brandHue(hue)}, ${brandHue(hue)}B3)` } : undefined}
     >
       <Icon className="h-4 w-4" aria-hidden="true" />
     </span>
@@ -37,7 +38,7 @@ export function CrmChip({
   dot?: boolean;
   className?: string;
 }) {
-  const colour = hue ?? hueFor(typeof children === 'string' ? children : 'chip');
+  const colour = brandHue(hue ?? hueFor(typeof children === 'string' ? children : 'chip'));
 
   return (
     <span

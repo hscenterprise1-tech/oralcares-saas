@@ -51,11 +51,14 @@ test('the owner turns WhatsApp on, picks Common, and keeps only automations the 
     expect(($this->asOwner)()->get('/clinic/whatsapp')->getContent())->not->toContain('EAA-secret');
 });
 
-test('choosing Own asks OralCares to activate the clinic\'s number; until then nothing is connected', function () {
+test('asking for an own number keeps the sender in use; the owner switches to it when wanted', function () {
     ($this->asOwner)()->post('/clinic/whatsapp/own-number', ['note' => 'Use our front desk number'])->assertSessionHasNoErrors();
 
     ($this->asOwner)()->get('/clinic/whatsapp')->assertInertia(fn (Assert $page) => $page
-        ->where('status.state', 'pending_activation')->where('settings.mode', 'own'));
+        ->where('settings.mode', 'common')->where('status.own_connected', false));
+
+    ($this->asOwner)()->put('/clinic/whatsapp', ['enabled' => true, 'mode' => 'own', 'require_opt_in' => true, 'automations' => []])->assertSessionHasNoErrors();
+    ($this->asOwner)()->get('/clinic/whatsapp')->assertInertia(fn (Assert $page) => $page->where('status.state', 'pending_activation'));
 
     WhatsAppConnection::create(['mode' => WhatsAppConnection::OWNED, 'clinic_id' => $this->f->clinic->id, 'label' => 'Own', 'display_phone_number' => '919812345678', 'phone_number_id' => 'PN-OWN', 'status' => 'active']);
     ($this->asOwner)()->get('/clinic/whatsapp')->assertInertia(fn (Assert $page) => $page

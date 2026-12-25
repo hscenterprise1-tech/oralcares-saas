@@ -59,25 +59,21 @@ test('communication preferences and quiet hours mapping checks', function () {
         ->and($prefService->isChannelEnabled($clinic, 'whatsapp', '10:00:00'))->toBeTrue();
 });
 
-test('channel resolution fallback order check', function () {
+test('a patient resolves to WhatsApp only, and nobody resolves to SMS', function () {
     $clinic = Clinic::factory()->create();
     $prefService = app(CommunicationPreferenceService::class);
     $resolver = app(ChannelResolverService::class);
 
-    // Default preference maps to first rich channel: whatsapp
-    expect($resolver->resolvePreferredChannel($clinic, 'Patient', 1))->toBe('whatsapp');
+    expect($resolver->resolvePreferredChannel($clinic, 'Patient', 1))->toBe('whatsapp')
+        ->and($resolver->resolvePreferredChannel($clinic, 'user', 1))->toBe('whatsapp');
 
-    // Disable WhatsApp -> should fall back to SMS
+    // Turning WhatsApp off gives a patient no other channel; others move to e-mail, never SMS.
     $prefService->setPreference($clinic, 'whatsapp', false);
-    expect($resolver->resolvePreferredChannel($clinic, 'Patient', 1))->toBe('sms');
+    expect($resolver->resolvePreferredChannel($clinic, 'Patient', 1))->toBe('whatsapp')
+        ->and($resolver->resolvePreferredChannel($clinic, 'user', 1))->toBe('email');
 
-    // Disable SMS -> should fall back to Email
-    $prefService->setPreference($clinic, 'sms', false);
-    expect($resolver->resolvePreferredChannel($clinic, 'Patient', 1))->toBe('email');
-
-    // Disable Email -> should fall back to In-App
     $prefService->setPreference($clinic, 'email', false);
-    expect($resolver->resolvePreferredChannel($clinic, 'Patient', 1))->toBe('in_app');
+    expect($resolver->resolvePreferredChannel($clinic, 'user', 1))->toBe('in_app');
 });
 
 test('notification queuing, mock send execution, and event dispatching', function () {
@@ -101,11 +97,16 @@ test('notification queuing, mock send execution, and event dispatching', functio
         'Welcome to OralCares.'
     );
 
+    // A patient message is queued for WhatsApp only, and SMS is refused for anyone.
+    foreach ([['Patient', 'email'], ['Patient', 'sms'], ['user', 'sms']] as [$who, $channel]) {
+        expect(fn () => $notificationService->queueNotification($clinic, null, $who, $patient->id, $channel, 'high', $template, []))->toThrow(InvalidArgumentException::class);
+    }
+
     // 1. Queue
     $notification = $notificationService->queueNotification(
         $clinic,
         null,
-        'Patient',
+        'user',
         $patient->id,
         'email',
         'high',

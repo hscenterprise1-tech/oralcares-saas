@@ -129,6 +129,7 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can, ve
   const [submitting, setSubmitting] = useState(false);
   const [payFor, setPayFor] = useState<ExpenseItem | null>(null);
   const [rejectFor, setRejectFor] = useState<ExpenseItem | null>(null);
+  const [approveFor, setApproveFor] = useState<ExpenseItem | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [paymentReference, setPaymentReference] = useState('');
   /* Own claims are signed by someone else, unless there is nobody else to sign. */
@@ -343,7 +344,7 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can, ve
                     <span className="text-[11.5px] text-ovs-crm-text-muted">Yours: another approver signs</span>
                   )}
                   {can.approve && (exp.status === 'submitted' || exp.status === 'pending') && (exp.submitter?.id !== myId || can.self_approve) && (
-                    <CrmButton size="sm" onClick={() => move(exp, 'approved')}>
+                    <CrmButton size="sm" onClick={() => setApproveFor(exp)}>
                       Approve
                     </CrmButton>
                   )}
@@ -547,6 +548,43 @@ export default function ExpensesWorkspace({ expenses, filters = {}, kpi, can, ve
             No ledger entry is posted. This records that the money moved, and when.
           </p>
         </div>
+      </CrmModal>
+      <CrmModal
+        open={approveFor !== null}
+        onClose={() => setApproveFor(null)}
+        title="Approve expense"
+        description={approveFor ? `${approveFor.expense_number} — ${formatCurrency(approveFor.amount)}` : ''}
+        size="sm"
+        footer={
+          <>
+            <CrmButton tone="ghost" onClick={() => setApproveFor(null)}>
+              Cancel
+            </CrmButton>
+            <CrmButton
+              tone="primary"
+              onClick={() => {
+                if (approveFor) {
+                  move(approveFor, 'approved');
+                  setApproveFor(null);
+                }
+              }}
+            >
+              {approveFor ? `Approve ${formatCurrency(approveFor.amount)}` : 'Approve'}
+            </CrmButton>
+          </>
+        }
+      >
+        {approveFor && (
+          <div className="pt-1 text-[13px] text-ovs-crm-text-primary">
+            <p>
+              You are signing off {formatCurrency(approveFor.amount)} for <span className="font-semibold">{approveFor.description}</span>
+              {approveFor.submitter ? `, claimed by ${approveFor.submitter.name}` : ''}.
+            </p>
+            <p className="mt-2 text-[11.5px] text-ovs-crm-text-muted">
+              It then counts in the expense totals and can be paid. Your name and the time are recorded as the approval.
+            </p>
+          </div>
+        )}
       </CrmModal>
       <CrmModal
         open={rejectFor !== null}

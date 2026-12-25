@@ -23,6 +23,7 @@ const QUERY_KEYS = [
   'last_visit_to',
   'has_due',
   'follow_up_due',
+  'sort',
 ] as const;
 
 export const NO_FILTERS = {

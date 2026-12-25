@@ -29,7 +29,7 @@ import { AdministrationShell } from '@/pages/Company/design';
  * Read-only. A delivery outcome is a record of what happened.
  */
 
-const HUE = { yellow: '#E0B21E', green: '#2FA96B', coral: '#EF5B39', blue: '#2F6BE4' } as const;
+const HUE = { yellow: '#E0B21E', green: '#2FA96B', coral: '#EF5B39', blue: '#235496' } as const;
 
 interface Props {
   notifications: Array<{

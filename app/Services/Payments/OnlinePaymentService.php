@@ -12,6 +12,7 @@ use App\Services\Payments\Gateways\GatewayEvent;
 use App\Services\Payments\Gateways\GatewayException;
 use App\Services\Payments\Gateways\PaymentGateway;
 use App\Services\Payments\Gateways\RazorpayGateway;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -59,6 +60,39 @@ class OnlinePaymentService
             'enabled' => $this->isAvailable(),
             'pendingLink' => $this->livePendingLink($quotation)?->metadata['link_url'] ?? null,
         ];
+    }
+
+    /**
+     * {@see self::stateFor()} for a whole list, in one query rather than one per row.
+     *
+     * A list of two hundred quotations asked the payments table two hundred times. The answer for each is the same one
+     * `livePendingLink()` gives — the newest pending link that has not expired — only chosen from a single read.
+     *
+     * @param  Collection<int, CompanyQuotation>  $quotations
+     * @return array<int, array{enabled: bool, pendingLink: string|null}> Keyed by quotation id.
+     */
+    public function statesFor(Collection $quotations): array
+    {
+        $enabled = $this->isAvailable();
+
+        $links = $quotations->isEmpty()
+            ? collect()
+            : Payment::query()
+                ->whereIn('company_quotation_id', $quotations->pluck('id'))
+                ->where('status', 'pending')
+                ->whereNotNull('metadata->link_url')
+                ->orderByDesc('id')
+                ->get()
+                ->filter(fn (Payment $payment) => now()->lt($payment->metadata['link_expires_at'] ?? now()->subSecond()))
+                ->unique('company_quotation_id')
+                ->keyBy('company_quotation_id');
+
+        return $quotations->mapWithKeys(fn (CompanyQuotation $quotation) => [
+            $quotation->id => [
+                'enabled' => $enabled,
+                'pendingLink' => $links->get($quotation->id)?->metadata['link_url'] ?? null,
+            ],
+        ])->all();
     }
 
     /**

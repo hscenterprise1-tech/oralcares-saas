@@ -21,9 +21,9 @@ beforeEach(function () {
     };
     ($this->subscribe)($this->f);
     [$this->doctorUser, $this->doctorSession] = $this->f->memberWithRole(ClinicRole::Doctor);
-    $this->f->doctor('Dr. Me', $this->doctorUser);
+    $me = $this->f->doctor('Dr. Me', $this->doctorUser);
     $this->xray = AttachedDocument::create([
-        'clinic_id' => $this->f->clinic->id, 'patient_id' => $this->f->patient('Xra', 'Yed')->id, 'uploaded_by' => $this->f->owner->id,
+        'clinic_id' => $this->f->clinic->id, 'patient_id' => $this->f->patient('Xra', 'Yed', ['current_practitioner_id' => $me->id])->id, 'uploaded_by' => $this->f->owner->id,
         'file_name' => 'opg.png', 'file_path' => 'x/opg.png', 'file_size_bytes' => 10, 'document_type' => 'xray', 'scan_status' => AttachedDocument::SCAN_CLEAN,
     ]);
     $this->asDoctor = fn () => $this->actingAs($this->doctorUser)->withSession($this->doctorSession);

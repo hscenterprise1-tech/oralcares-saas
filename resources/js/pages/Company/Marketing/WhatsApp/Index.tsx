@@ -391,10 +391,10 @@ export default function WhatsAppAccounts({ accounts = [], defaultAccountId }: In
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:col-span-5">
-          <CrmSection step={1} title="Your webhook" description="Paste this into Meta so replies reach the inbox." icon={Webhook} hue="#7C6FE0">
+          <CrmSection step={1} title="Your webhook" description="Paste this into Meta so replies reach the inbox." icon={Webhook} hue="#235496">
             <CrmItem
               icon={Link2}
-              hue="#7C6FE0"
+              hue="#235496"
               kicker="Callback URL"
               title={<span className="break-all font-mono text-[12.5px]">{webhookUrl}</span>}
             />

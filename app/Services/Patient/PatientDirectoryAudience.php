@@ -41,6 +41,14 @@ class PatientDirectoryAudience
 
     public const VIEW_ALL = 'all';
 
+    /** A doctor's patients with a follow-up still open for them. */
+    public const VIEW_FOLLOW_UPS = 'followups';
+
+    /** Patients a doctor is covering for another, while the cover runs. */
+    public const VIEW_COVERING = 'covering';
+
+    public const VIEWS = [self::VIEW_MINE, self::VIEW_TODAY, self::VIEW_ALL, self::VIEW_FOLLOW_UPS, self::VIEW_COVERING];
+
     /**
      * Permissions that make contacting patients part of the member's work.
      * Everyone else gets the last digits of the mobile number only.
@@ -81,6 +89,14 @@ class PatientDirectoryAudience
      */
     public function views(): array
     {
+        // A doctor whose job is their own patients has no "All": theirs, today's, follow-ups and any they cover.
+        $reach = app(PatientReach::class);
+        if ($reach->isNarrowed()) {
+            $covering = PatientReach::coverageReady() && $reach->covering()->exists();
+
+            return [self::VIEW_MINE, self::VIEW_TODAY, self::VIEW_FOLLOW_UPS, ...($covering ? [self::VIEW_COVERING] : [])];
+        }
+
         return match ($this->audience()) {
             self::DOCTOR => [self::VIEW_MINE, self::VIEW_TODAY, self::VIEW_ALL],
             self::RECEPTION => [self::VIEW_ALL, self::VIEW_TODAY],
@@ -110,6 +126,8 @@ class PatientDirectoryAudience
         $tasks = $employeeId !== null ? ['task_doctor_id' => $employeeId] : [];
 
         return match (true) {
+            $view === self::VIEW_FOLLOW_UPS && $employeeId !== null => ['view' => $view, 'follow_up_doctor_id' => $employeeId, ...$tasks],
+            $view === self::VIEW_COVERING && $employeeId !== null => ['view' => $view, 'covering_doctor_id' => $employeeId, ...$tasks],
             $view === self::VIEW_MINE && $employeeId !== null => ['view' => $view, 'own_doctor_id' => $employeeId, ...$tasks],
             $view === self::VIEW_TODAY && $employeeId !== null => ['view' => $view, 'today_doctor_id' => $employeeId, ...$tasks],
             default => ['view' => $view, ...$tasks],

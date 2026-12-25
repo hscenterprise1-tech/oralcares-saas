@@ -1,13 +1,10 @@
-import { AlertTriangle } from 'lucide-react';
-import { Button } from '@/clinic/ui/Button';
+import { CalendarX2 } from 'lucide-react';
+import { EmptyBlock, PatientDialog, PButton } from '@/clinic/patients/kit';
 import { shortDate, timeOf } from '../lib/dates';
 import { personName, type AppointmentItem } from '../lib/types';
-import { Modal } from '@/clinic/ui/Modal';
+import { ProviderAvatar } from './parts';
 
-/**
- * Upcoming appointments whose provider has since gone on approved leave.
- * They are never moved or cancelled automatically; Reception decides each.
- */
+/** Upcoming appointments whose doctor has since gone on approved leave. They are never moved automatically. */
 export function LeaveReviewDialog({
   open,
   onOpenChange,
@@ -21,37 +18,42 @@ export function LeaveReviewDialog({
   canManage: boolean;
   onOpen: (appointment: AppointmentItem) => void;
 }) {
+  if (!open) {
+    return null;
+  }
+
   return (
-    <Modal
-      open={open}
-      onOpenChange={onOpenChange}
+    <PatientDialog
       title="Appointments affected by leave"
-      description="The provider has approved leave on these days. Nothing was moved; reschedule or cancel each one."
-      footer={
-        <Button tone="ghost" onClick={() => onOpenChange(false)}>
-          Close
-        </Button>
-      }
+      description="The doctor has approved leave on these days. Nothing was moved: reschedule or cancel each one."
+      icon={CalendarX2}
+      tone="amber"
+      size="lg"
+      onClose={() => onOpenChange(false)}
+      footer={<PButton onClick={() => onOpenChange(false)}>Close</PButton>}
     >
-      <ul className="divide-y divide-clinic-border rounded-2xl border border-clinic-border">
-        {appointments.map((appointment) => (
-          <li key={appointment.id} className="flex items-center gap-3 px-3 py-2.5">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-bold text-clinic-ink">{personName(appointment)}</span>
-              <span className="block truncate text-[11.5px] text-clinic-secondary">
-                {shortDate(appointment.start.slice(0, 10))}, {timeOf(appointment.start)} · {appointment.provider_name} ·{' '}
-                {appointment.service?.name ?? 'General appointment'}
+      {appointments.length === 0 ? (
+        <EmptyBlock icon={CalendarX2} tone="green" title="Nothing is affected now" />
+      ) : (
+        <ul className="space-y-2">
+          {appointments.map((appointment) => (
+            <li key={appointment.id} className="flex flex-wrap items-center gap-3 rounded-[18px] border border-[#E6EFED] p-3">
+              <ProviderAvatar id={appointment.provider_id} name={appointment.provider_name} />
+              <span className="min-w-0 flex-1 basis-[180px]">
+                <span className="block text-[14px] font-bold">{personName(appointment)}</span>
+                <span className="block text-[12.5px] text-[#6E6E73]">
+                  {shortDate(appointment.start.slice(0, 10))}, {timeOf(appointment.start)} · {appointment.provider_name} · {appointment.service?.name ?? 'General appointment'}
+                </span>
               </span>
-            </span>
-            {canManage && (
-              <Button size="sm" onClick={() => onOpen(appointment)}>
-                Review
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </Modal>
+              {canManage && (
+                <PButton variant="small" onClick={() => onOpen(appointment)}>
+                  Review
+                </PButton>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </PatientDialog>
   );
 }

@@ -119,6 +119,7 @@ it('calls the WhatsApp line by one name everywhere', function () {
      */
     preg_match_all("#'(/company/marketing[^']*)'#", $shell, $hardcoded);
 
-    expect($shell)->toContain('moduleRail')
+    /* The rail is drawn by `useModuleRail`, which is `moduleRail()` from the registry filtered by permission. */
+    expect($shell)->toContain('useModuleRail')
         ->and($hardcoded[1])->toBe([]);
 });

@@ -17,18 +17,18 @@ export interface LeadSource {
 
 /** One colour and mark per channel, so a source is recognised before its name is read. */
 export const CHANNEL_LOOK: Record<string, { hue: string; icon: LucideIcon }> = {
-  instagram: { hue: '#C2478C', icon: Camera },
-  facebook: { hue: '#2F6BE4', icon: ThumbsUp },
+  instagram: { hue: '#0B6B76', icon: Camera },
+  facebook: { hue: '#235496', icon: ThumbsUp },
   google_ads: { hue: '#E0932E', icon: Search },
-  poster: { hue: '#7C6FE0', icon: QrCode },
-  website: { hue: '#2A9DB0', icon: Globe },
+  poster: { hue: '#235496', icon: QrCode },
+  website: { hue: '#0E8793', icon: Globe },
   referral: { hue: '#2FA96B', icon: Users },
   other: { hue: '#EF6F4E', icon: Megaphone },
 };
 
 const FIGURES = [
-  { key: 'conversations', label: 'Chats', hue: '#2F6BE4' },
-  { key: 'leads', label: 'Leads', hue: '#7C6FE0' },
+  { key: 'conversations', label: 'Chats', hue: '#235496' },
+  { key: 'leads', label: 'Leads', hue: '#235496' },
   { key: 'won', label: 'Won', hue: '#2FA96B' },
 ] as const;
 

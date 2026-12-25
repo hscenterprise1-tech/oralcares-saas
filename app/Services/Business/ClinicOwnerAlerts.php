@@ -125,7 +125,7 @@ class ClinicOwnerAlerts
         $sent = 0;
         foreach ($branches as $branch) {
             $day = $this->closing->summary($clinic, $branch, $yesterday->toDateString());
-            if ($day['totals']['payments'] === 0 || $day['closing'] !== null) {
+            if ($day['totals']['payments'] === 0 || ($day['closing'] !== null && $day['closing']['status'] !== 'reopened')) {
                 continue;
             }
             $cash = $day['expected_cash'] > 0 ? ', '.$this->rupees($day['expected_cash']).' of it in cash' : '';

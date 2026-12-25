@@ -235,7 +235,12 @@ class ClinicInventory
     {
         $name = trim($name);
 
-        return InventoryVendor::query()->firstOrCreate(['clinic_id' => $clinic->id, 'name' => $name], ['is_active' => true]);
+        $vendor = InventoryVendor::query()->firstOrCreate(['clinic_id' => $clinic->id, 'name' => $name], ['is_active' => true]);
+        if ($vendor->wasRecentlyCreated) {
+            $this->audit->record('inventory.supplier_saved', $vendor, ['clinic_id' => $clinic->id, 'supplier' => $vendor->name], ['clinic_id' => $clinic->id]);
+        }
+
+        return $vendor;
     }
 
     /**

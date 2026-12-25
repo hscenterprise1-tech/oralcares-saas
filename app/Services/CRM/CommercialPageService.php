@@ -42,6 +42,9 @@ use Illuminate\Support\Facades\Gate;
  */
 class CommercialPageService
 {
+    /** The most quotations the list is sent at once; see `listPayload()`. */
+    public const LIST_ROW_LIMIT = 300;
+
     /** How many deals the quotation picker shows at a time. */
     private const PICKER_SIZE = 20;
 
@@ -63,12 +66,28 @@ class CommercialPageService
              * has no name of its own, so the name comes through the employee's
              * user record.
              */
-            ->with(['lead:id,company_name,contact_name,status,organization_id', 'items', 'assignedTo.user:id,name'])
+            ->with(['lead:id,company_name,contact_name,status,organization_id', 'items', 'assignedTo.user:id,name', 'invoice'])
             ->latest()
             ->get();
 
+        /*
+         * What each row needs from the payments table is read once for the whole list, not once per row: how much of
+         * every approved quotation is settled, and which ones have a payment link waiting. The answers are the same
+         * ones the single-record calls give — a list of two hundred quotations had been running four hundred extra
+         * queries to produce them.
+         */
+        $reconciled = $this->ledger->reconcileMany(
+            $quotations->filter(fn (CompanyQuotation $q) => $this->statusValue($q) === QuotationStatus::Approved->value),
+        );
+        $online = app(OnlinePaymentService::class)->statesFor($quotations);
+
         $rows = $quotations
-            ->map(fn (CompanyQuotation $q) => $this->quotationRow($q, $user, $this->settlement($q)))
+            ->map(fn (CompanyQuotation $q) => $this->quotationRow(
+                $q,
+                $user,
+                $this->settlement($q, $reconciled->get($q->id)),
+                $online[$q->id] ?? null,
+            ))
             ->sortBy([
                 fn (array $a, array $b) => $a['urgency'] <=> $b['urgency'],
                 /* Oldest first inside a bucket: the one waiting longest leads. */
@@ -78,8 +97,16 @@ class CommercialPageService
 
         $rows = $this->applyFilters($rows, $filters);
 
+        /*
+         * The list is never sent whole: quotations are kept forever, so it only grows. Rows are in urgency order with the
+         * longest-waiting first inside a bucket, so what is dropped is the oldest of the settled and closed ones. The
+         * counts and money are read from every row, and the page says plainly when it is showing a part.
+         */
+        $total = $rows->count();
+
         return [
-            'rows' => $rows->all(),
+            'rows' => $rows->take(self::LIST_ROW_LIMIT)->all(),
+            'truncated' => $total > self::LIST_ROW_LIMIT ? ['shown' => self::LIST_ROW_LIMIT, 'total' => $total] : null,
             'counts' => $this->counts($rows),
             'money' => $this->money($rows),
             'filters' => [
@@ -244,9 +271,10 @@ class CommercialPageService
      * One quotation, with whatever it turned into.
      *
      * @param  array<string, mixed>|null  $agreement
+     * @param  array{enabled: bool, pendingLink: string|null}|null  $online  Read ahead for a whole list; asked for one record when null.
      * @return array<string, mixed>
      */
-    protected function quotationRow(CompanyQuotation $quotation, ?User $user, ?array $agreement): array
+    protected function quotationRow(CompanyQuotation $quotation, ?User $user, ?array $agreement, ?array $online = null): array
     {
         $status = $this->statusValue($quotation);
 
@@ -286,7 +314,7 @@ class CommercialPageService
             'settlement' => $agreement,
 
             /* Whether to offer "Collect online", and a link already waiting to be paid. */
-            'online' => app(OnlinePaymentService::class)->stateFor($quotation),
+            'online' => $online ?? app(OnlinePaymentService::class)->stateFor($quotation),
 
             'can' => [
                 'update' => $user ? Gate::forUser($user)->allows('update', $quotation) : false,
@@ -305,13 +333,14 @@ class CommercialPageService
      *
      * @return array<string, mixed>|null
      */
-    public function settlement(CompanyQuotation $quotation): ?array
+    public function settlement(CompanyQuotation $quotation, ?array $reconciled = null): ?array
     {
         if ($this->statusValue($quotation) !== QuotationStatus::Approved->value) {
             return null;
         }
 
-        $reconciliation = $this->ledger->reconcile($quotation);
+        /* A list passes in what it already read for every quotation at once. */
+        $reconciliation = $reconciled ?? $this->ledger->reconcile($quotation);
         $invoice = $quotation->invoice;
 
         return [

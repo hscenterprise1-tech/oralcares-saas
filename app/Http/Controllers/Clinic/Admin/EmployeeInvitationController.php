@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Clinic\Admin;
 
 use App\ClinicRole;
-use App\Exceptions\ResourceLimitExceededException;
 use App\Http\Controllers\Controller;
 use App\Models\Clinic;
 use App\Models\ClinicEmployee;
@@ -15,6 +14,7 @@ use App\Services\Onboarding\OnboardingEngine;
 use App\Services\ResourceLimitService;
 use App\Services\Security\SecurityAudit;
 use App\Services\Staff\InvitationAcceptance;
+use App\Services\Staff\StaffDirectory;
 use App\Services\Staff\StaffInvitationService;
 use App\UserType;
 use DomainException;
@@ -41,12 +41,17 @@ class EmployeeInvitationController extends Controller
 
         $employee = ClinicEmployee::findOrFail($validated['clinic_employee_id']);
 
-        if ($employee->clinic_id !== $context->clinic()->id) {
+        // A manager limited to some branches invites only people they can see.
+        if (! app(StaffDirectory::class)->canSee($employee, $context->clinic(), $context->membership())) {
             abort(403);
         }
 
         if ($employee->user_id) {
             return back()->with('error', 'Employee already has an associated user account.');
+        }
+
+        if ($error = app(StaffInvitationService::class)->roleError($employee)) {
+            return back()->with('error', $error);
         }
 
         // Early feedback for the admin sending the invite. The real gate is
@@ -75,7 +80,8 @@ class EmployeeInvitationController extends Controller
      */
     public function revoke(ClinicEmployeeInvitation $invitation, ClinicContext $context): RedirectResponse
     {
-        if ($invitation->clinic_id !== $context->clinic()->id) {
+        $employee = ClinicEmployee::withoutGlobalScopes()->find($invitation->clinic_employee_id);
+        if ($invitation->clinic_id !== $context->clinic()->id || ! $employee || ! app(StaffDirectory::class)->canSee($employee, $context->clinic(), $context->membership())) {
             abort(403);
         }
 
@@ -241,25 +247,6 @@ class EmployeeInvitationController extends Controller
      */
     private function checkSeatLimits(Clinic $clinic, bool $isDoctor, ResourceLimitService $limits, string $audience = 'admin'): ?string
     {
-        $limitType = $isDoctor ? 'doctor' : 'staff';
-
-        try {
-            if ($isDoctor) {
-                $limits->enforceDoctorLimit($clinic);
-            } else {
-                $limits->enforceStaffLimit($clinic);
-            }
-
-            $limitType = 'seat';
-            $limits->enforceUserLimit($clinic);
-        } catch (ResourceLimitExceededException $e) {
-            if ($audience === 'invitee') {
-                return "This clinic has reached its plan's {$limitType} limit. You haven't been added yet — contact the clinic admin who invited you.";
-            }
-
-            return $e->getMessage();
-        }
-
-        return null;
+        return app(StaffInvitationService::class)->seatError($clinic, $isDoctor, $audience);
     }
 }

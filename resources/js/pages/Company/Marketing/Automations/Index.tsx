@@ -232,7 +232,7 @@ export default function AutomationsIndex({ recipes = [], automations, metrics, f
                   ? `${metrics.runningExecutionsCount} running`
                   : undefined
               }
-              chipHue="#2F6BE4"
+              chipHue="#235496"
               caption="Rules running without you"
             />
             <CrmPageStat
@@ -314,7 +314,7 @@ export default function AutomationsIndex({ recipes = [], automations, metrics, f
       <CrmSection
         step={2}
         icon={Zap}
-        hue="#8B5CF6"
+        hue="#235496"
         title="All automations"
         description={`${automations.total} rule${automations.total === 1 ? '' : 's'} matching`}
         actions={

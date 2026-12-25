@@ -130,3 +130,56 @@ test('an open bill offers "ask to pay" only when the clinic has a UPI ID, and no
     app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Cash, 800);
     expect($detail())->toBeNull();
 });
+
+/*
+ * Phase 1 verification V1 (2026-12-15), as decided by the owner: a bill keeps the
+ * UPI ID it was made with. Changing the clinic's UPI ID does not redirect an old
+ * unpaid link or a reprinted bill; a new bill uses the new ID.
+ */
+test('V1: a link sent earlier keeps paying the UPI ID its bill was made with, and a new bill uses the new one', function () {
+    ($this->setUpi)('old@okaxis');
+    $bill = ($this->bill)(1000);
+    $link = PaymentRequestLink::for($bill->fresh());
+
+    $this->get($link)->assertOk()->assertInertia(fn ($page) => $page->where('upi_id', 'old@okaxis'));
+
+    ($this->setUpi)('new@okaxis');
+
+    $this->get($link)->assertOk()->assertInertia(fn ($page) => $page
+        ->where('upi_id', 'old@okaxis')
+        ->where('upi_link', fn ($pay) => str_starts_with($pay, 'upi://pay?pa=old@okaxis')));
+
+    $newer = ($this->bill)(500);
+    $this->get(PaymentRequestLink::for($newer->fresh()))->assertInertia(fn ($page) => $page->where('upi_id', 'new@okaxis'));
+});
+
+test('V1: a reprinted bill keeps its original QR destination, and a paid bill carries none', function () {
+    ($this->setUpi)('old@okaxis');
+    $bill = ($this->bill)(1000);
+    $print = fn () => $this->actingAs($this->f->owner)->withSession($this->f->session)->get(route('clinic.billing.bills.print', $bill->id));
+
+    ($this->setUpi)('new@okaxis');
+    $html = $print()->assertOk()->getContent();
+    expect($html)->toContain('old@okaxis')->not->toContain('new@okaxis');
+
+    app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Cash, 1000);
+    expect($print()->assertOk()->getContent())->not->toContain('old@okaxis');
+});
+
+/*
+ * Phase 1 verification V2 (2026-12-15): the system sends a message only through
+ * a template row whose status is "approved". Provider approval itself happens
+ * outside this code, so a template that is not approved (a new version with an
+ * added variable, until approved) sends nothing.
+ */
+test('V2: a payment request is not sent while its template is not approved', function () {
+    ($this->setUpi)('asharao@okaxis');
+    $bill = ($this->bill)(1000);
+    WhatsAppTemplate::query()->where('automation_key', 'payment_request')->update(['status' => 'pending']);
+    Notification::query()->delete();
+
+    ($this->send)($bill->id);
+
+    Queue::assertNotPushed(SendClinicWhatsAppMessage::class);
+    expect(Notification::query()->where('channel', 'whatsapp')->count())->toBe(0);
+});

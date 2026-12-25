@@ -7,6 +7,7 @@ use App\Exceptions\OwnerModeRequired;
 use App\Services\ClinicContext;
 use App\Services\OwnerMode\OwnerMode;
 use App\Services\Security\SecurityAudit;
+use App\Services\Staff\ClinicRolePermissions;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -34,6 +35,13 @@ class EnsureClinicPermission
      */
     public function handle(Request $request, Closure $next, string $permission): Response
     {
+        // A permission that belongs to a care the clinic does not practise (physiotherapy, in a
+        // dental-only clinic) is not available there to anyone, however a role came to hold it.
+        if (in_array($permission, ClinicRolePermissions::PHYSIO_ONLY, true)
+            && in_array($permission, ClinicRolePermissions::hiddenFor($this->clinicContext->clinic()), true)) {
+            abort(403, 'This is not part of the care your clinic provides.');
+        }
+
         if ($request->user()?->hasClinicPermission(ClinicPermission::from($permission)) ?? false) {
             return $next($request);
         }

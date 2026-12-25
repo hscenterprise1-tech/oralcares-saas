@@ -256,11 +256,11 @@ const TICKS: Record<string, React.ElementType> = {
 
 /* Our own bubbles take the module's two colours, deepened so white text reads on them. */
 const OUTBOUND_BUBBLE =
-  'linear-gradient(135deg, color-mix(in srgb, var(--crm-accent, #8B5CF6) 80%, #17123F), color-mix(in srgb, var(--crm-accent-2, #E8649E) 70%, #17123F))';
+  'linear-gradient(135deg, color-mix(in srgb, var(--crm-accent, #235496) 80%, #08162B), color-mix(in srgb, var(--crm-accent-2, #0B6B76) 70%, #08162B))';
 
 const CHAT_GROUND: React.CSSProperties = {
-  backgroundColor: 'color-mix(in srgb, var(--crm-accent, #8B5CF6) 5%, #F8F9FD)',
-  backgroundImage: 'radial-gradient(color-mix(in srgb, var(--crm-accent, #8B5CF6) 18%, transparent) 1px, transparent 1.3px)',
+  backgroundColor: 'color-mix(in srgb, var(--crm-accent, #235496) 5%, #F8F9FD)',
+  backgroundImage: 'radial-gradient(color-mix(in srgb, var(--crm-accent, #235496) 18%, transparent) 1px, transparent 1.3px)',
   backgroundSize: '18px 18px',
 };
 
@@ -674,7 +674,7 @@ export default function ConversationsWorkspace({
                         'flex w-full items-center gap-2.5 rounded-[14px] px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ovs-crm-ink/30',
                         ! active && 'hover:bg-ovs-crm-surface-inset'
                       )}
-                      style={active ? washStyle('#8B5CF6', 18) : undefined}
+                      style={active ? washStyle('#235496', 18) : undefined}
                     >
                       <CrmAvatar name={name} />
 
@@ -1076,7 +1076,7 @@ export default function ConversationsWorkspace({
                 <CrmItem
                   compact
                   icon={Megaphone}
-                  hue="#8B5CF6"
+                  hue="#235496"
                   kicker="Came from"
                   title={activeConversation.campaign_context.name}
                   href={`/company/marketing/campaigns/${activeConversation.campaign_context.id}`}
@@ -1084,10 +1084,10 @@ export default function ConversationsWorkspace({
               )}
 
               {[
-                { label: 'Owner', value: activeConversation.assigned_user?.name ?? 'Unclaimed', icon: UserCheck, hue: '#2F6BE4' },
-                { label: 'Line', value: line?.display_name, icon: Smartphone, hue: '#2A9DB0' },
-                { label: 'Organisation', value: contact?.organization, icon: Building2, hue: '#7C6FE0' },
-                { label: 'City', value: contact?.city, icon: MapPin, hue: '#C2478C' },
+                { label: 'Owner', value: activeConversation.assigned_user?.name ?? 'Unclaimed', icon: UserCheck, hue: '#235496' },
+                { label: 'Line', value: line?.display_name, icon: Smartphone, hue: '#0E8793' },
+                { label: 'Organisation', value: contact?.organization, icon: Building2, hue: '#235496' },
+                { label: 'City', value: contact?.city, icon: MapPin, hue: '#0B6B76' },
               ]
                 .filter((row) => row.value)
                 .map((row) => (

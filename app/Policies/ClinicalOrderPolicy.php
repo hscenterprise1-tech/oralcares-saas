@@ -9,6 +9,7 @@ use App\Models\ClinicalOrder;
 use App\Models\Patient;
 use App\Models\User;
 use App\Services\ClinicContext;
+use App\Services\Patient\PatientReach;
 use App\UserType;
 
 /**
@@ -34,6 +35,7 @@ class ClinicalOrderPolicy
         return $this->viewAny($user)
             && $this->clinicContext->hasClinic()
             && $order->clinic_id === $this->clinicContext->clinic()->id
+            && app(PatientReach::class)->allows((int) $order->patient_id)
             && $this->canOpenBranch($order->branch_id);
     }
 

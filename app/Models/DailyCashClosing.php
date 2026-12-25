@@ -26,6 +26,10 @@ class DailyCashClosing extends Model
         'notes',
         'closed_by',
         'closed_at',
+        'reviewed_by',
+        'reviewed_at',
+        'reopened_by',
+        'reopened_at',
     ];
 
     protected function casts(): array
@@ -38,11 +42,18 @@ class DailyCashClosing extends Model
             'counted_cash' => 'decimal:2',
             'difference' => 'decimal:2',
             'closed_at' => 'datetime',
+            'reviewed_at' => 'datetime',
+            'reopened_at' => 'datetime',
         ];
     }
 
     public function closer(): BelongsTo
     {
         return $this->belongsTo(ClinicEmployee::class, 'closed_by');
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(ClinicEmployee::class, 'reviewed_by');
     }
 }

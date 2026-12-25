@@ -14,6 +14,7 @@ import {
   CrmInput,
   CrmSelect,
   CrmTextarea,
+  CrmConfirm,
   type CrmStatusTone,
 } from '../components';
 import { CrmEmpty, CrmLine, CrmNotice, CrmTile, washStyle, inkOf } from '@/pages/Company/design';
@@ -132,6 +133,7 @@ export default function DemoShow({ demo }: { demo: Demo }) {
   const [rescheduling, setRescheduling] = React.useState(false);
   const [completing, setCompleting] = React.useState(false);
   const [cancelling, setCancelling] = React.useState(false);
+  const [markingNoShow, setMarkingNoShow] = React.useState(false);
 
   const [rescheduleAt, setRescheduleAt] = React.useState('');
   const [meetingLink, setMeetingLink] = React.useState(demo.meeting_link ?? '');
@@ -176,7 +178,7 @@ export default function DemoShow({ demo }: { demo: Demo }) {
                 <CrmButton icon={Check} onClick={() => act('confirm')}>Confirm</CrmButton>
               )}
               <CrmButton icon={RefreshCw} onClick={() => setRescheduling(true)}>Reschedule</CrmButton>
-              <CrmButton icon={X} onClick={() => act('no-show')}>No-show</CrmButton>
+              <CrmButton icon={X} onClick={() => setMarkingNoShow(true)}>No-show</CrmButton>
               <CrmButton tone="primary" icon={Check} onClick={() => setCompleting(true)}>
                 Mark complete
               </CrmButton>
@@ -219,9 +221,9 @@ export default function DemoShow({ demo }: { demo: Demo }) {
               target="_blank"
               rel="noreferrer"
               className="crm-lift mb-3 flex items-center gap-3 rounded-[20px] p-3 hover:shadow-ovs-crmCard"
-              style={washStyle('#2F6BE4', 14)}
+              style={washStyle('#235496', 14)}
             >
-              <CrmTile icon={CalendarDays} hue="#2F6BE4" />
+              <CrmTile icon={CalendarDays} hue="#235496" />
               <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ovs-crm-text-primary">
                 Join the meeting
                 <span className="ml-1.5 text-[11.5px] text-ovs-crm-text-muted">
@@ -232,7 +234,7 @@ export default function DemoShow({ demo }: { demo: Demo }) {
             </a>
           )}
 
-          {demo.agenda && <Note hue="#7C6FE0" label="Agenda">{demo.agenda}</Note>}
+          {demo.agenda && <Note hue="#235496" label="Agenda">{demo.agenda}</Note>}
 
           {demo.outcome && <Note hue="#1F9D66" label="Outcome">{demo.outcome}</Note>}
 
@@ -245,7 +247,7 @@ export default function DemoShow({ demo }: { demo: Demo }) {
             </Note>
           )}
 
-          {demo.notes && <Note hue="#2A9DB0" label="Notes">{demo.notes}</Note>}
+          {demo.notes && <Note hue="#0E8793" label="Notes">{demo.notes}</Note>}
 
           {status === 'cancelled' && (
             <div className="rounded-[18px] p-3.5" style={washStyle('#E5484D', 12)}>
@@ -267,13 +269,13 @@ export default function DemoShow({ demo }: { demo: Demo }) {
           )}
         </CrmCard>
 
-        <CrmSection step={1} icon={User} hue="#2A9DB0" title="Lead" description="Who this demo is for" className="lg:col-span-4">
+        <CrmSection step={1} icon={User} hue="#0E8793" title="Lead" description="Who this demo is for" className="lg:col-span-4">
           {demo.lead ? (
             <>
               <Link
                 href={`/company/crm/leads/${demo.lead.id}`}
                 className="crm-lift flex flex-col items-center rounded-[22px] p-4 text-center hover:shadow-ovs-crmCard"
-                style={washStyle('#2A9DB0', 14)}
+                style={washStyle('#0E8793', 14)}
               >
                 <CrmAvatar name={demo.lead.company_name} size="xl" ring />
                 <p className="mt-2.5 break-words text-[15px] font-semibold text-ovs-crm-text-primary">{demo.lead.company_name}</p>
@@ -282,7 +284,7 @@ export default function DemoShow({ demo }: { demo: Demo }) {
 
               <ul className="mt-2.5 space-y-2">
                 {demo.lead.contact_name && (
-                  <li><CrmLine icon={User} hue="#7C6FE0" title={demo.lead.contact_name} sub="Contact" /></li>
+                  <li><CrmLine icon={User} hue="#235496" title={demo.lead.contact_name} sub="Contact" /></li>
                 )}
                 {demo.lead.phone && (
                   <li>
@@ -294,7 +296,7 @@ export default function DemoShow({ demo }: { demo: Demo }) {
                 {demo.lead.email && (
                   <li>
                     <a href={`mailto:${demo.lead.email}`} className="block">
-                      <CrmLine icon={Mail} hue="#2F6BE4" title={demo.lead.email} sub="Email" />
+                      <CrmLine icon={Mail} hue="#235496" title={demo.lead.email} sub="Email" />
                     </a>
                   </li>
                 )}
@@ -401,6 +403,18 @@ export default function DemoShow({ demo }: { demo: Demo }) {
           </CrmFormField>
         </form>
       </CrmModal>
+
+      <CrmConfirm
+        open={markingNoShow}
+        onClose={() => setMarkingNoShow(false)}
+        onConfirm={() => {
+          setMarkingNoShow(false);
+          act('no-show');
+        }}
+        title="Mark this demo as a no-show?"
+        description="The customer did not turn up. The deal is told, and a follow-up is the next step."
+        confirmLabel="Mark no-show"
+      />
     </CrmShell>
   );
 }

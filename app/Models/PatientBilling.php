@@ -44,6 +44,7 @@ class PatientBilling extends Model
         'cancelled_by',
         'cancellation_reason',
         'created_by',
+        'upi_snapshot',
         'updated_by',
     ];
 

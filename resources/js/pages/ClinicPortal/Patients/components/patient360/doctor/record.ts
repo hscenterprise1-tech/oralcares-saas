@@ -1,12 +1,11 @@
 import type { MedicalRecord } from '../shared/MedicalProfile';
 import { useMemo } from 'react';
 import type { ToothLook } from '@/clinic/ui/Odontogram';
-import { isChildTooth, markOf } from '@/clinic/ui/Odontogram';
-import { normalize, type DentalPayload, type PlanItem } from '../DentalSection';
+import { markOf } from '@/clinic/ui/Odontogram';
+import { normalize, type DentalPayload } from '../tabs/dentalTypes';
 import type { Patient360Props } from '../types';
 import { useEndpoint } from '../v2/store';
 import { humanize, type Paged } from '../v2/ui';
-import type { Counts } from './Header';
 
 /*
  * The dentist's reading of the patient: the dental record and the few figures
@@ -14,11 +13,11 @@ import type { Counts } from './Header';
  * here. The store fetches each address once, so asking again costs nothing.
  */
 
-export type DentalPlan = NonNullable<DentalPayload['plans']>[number];
+/** Figures shown beside a tab's name. */
+export type Counts = Partial<Record<'records' | 'chart' | 'plans' | 'prescriptions' | 'files', number>>;
 
 /** Plans that are over one way or another (`TreatmentPlan::CLOSED`). */
-export const CLOSED_PLANS = ['completed', 'declined', 'cancelled', 'referred'];
-const UNDER_WAY = ['started', 'resumed', 'paused'];
+const CLOSED_PLANS = ['completed', 'declined', 'cancelled', 'referred'];
 
 export function sectionOpen(props: Patient360Props, key: string): boolean {
   return (props.doctor_tabs ?? []).some((tab) => tab.sections.includes(key));
@@ -30,21 +29,6 @@ export function useDental(props: Patient360Props) {
 
   return { ...state, data };
 }
-
-export type OpenItem = PlanItem & { plan: DentalPlan };
-
-/** The treatment items still to be done, those under way first, then accepted, then only proposed. */
-export function openItems(data: DentalPayload | null): OpenItem[] {
-  const rank = (item: OpenItem) => (UNDER_WAY.includes(item.status) ? 0 : item.status === 'planned' && item.plan.accepted_at ? 1 : 2);
-
-  return (data?.plans ?? [])
-    .filter((plan) => !CLOSED_PLANS.includes(plan.status))
-    .flatMap((plan) => plan.items.filter((item) => !['completed', 'aborted'].includes(item.status)).map((item) => ({ ...item, plan })))
-    .sort((a, b) => rank(a) - rank(b));
-}
-
-/** Whether the patient has said yes to this item's plan. */
-export const accepted = (item: OpenItem): boolean => Boolean(item.plan.accepted_at) || item.plan.status === 'active' || UNDER_WAY.includes(item.status);
 
 export const toothState = (data: DentalPayload | null, tooth: number): string => data?.states[String(tooth)] ?? 'healthy';
 
@@ -59,8 +43,6 @@ export function recordedTeeth(data: DentalPayload | null): number[] {
 
   return Array.from(numbers).sort((a, b) => a - b);
 }
-
-export const hasChildTeeth = (data: DentalPayload | null): boolean => recordedTeeth(data).some(isChildTooth);
 
 /** How a tooth is drawn: its findings on the surfaces or over the whole tooth, in the colour of its state. */
 export function lookOf(data: DentalPayload | null, tooth: number): ToothLook {

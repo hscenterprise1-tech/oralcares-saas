@@ -46,6 +46,29 @@ class MarketingCampaignController extends Controller
      * can never both queue a job: only one UPDATE can match, the other
      * affects zero rows and the job is never dispatched for it.
      */
+    /**
+     * Why this campaign cannot go out right now, in the words the person should read, or null when it can.
+     *
+     * Checked before the campaign is moved to preparing: the preparation job refuses an unapproved template or a
+     * disconnected number, and a campaign it refuses used to sit on "preparing" for ever.
+     */
+    protected function launchBlocker(MarketingCampaign $campaign): ?string
+    {
+        $account = $campaign->whatsappAccount;
+
+        if (! $account || $account->status !== 'connected') {
+            return 'The WhatsApp number is not connected. Connect it, then launch.';
+        }
+
+        $template = $campaign->template;
+
+        if (! $template || ! $template->isApproved()) {
+            return 'WhatsApp has not approved this template yet. A campaign can only go out with an approved template. It stays a draft until then.';
+        }
+
+        return null;
+    }
+
     protected function initiateLaunch(MarketingCampaign $campaign): bool
     {
         $updated = MarketingCampaign::where('id', $campaign->id)
@@ -317,6 +340,12 @@ class MarketingCampaignController extends Controller
         ]);
 
         if ($validated['action'] === 'launch') {
+            $blocker = $this->launchBlocker($campaign);
+
+            if ($blocker !== null) {
+                return redirect()->route('company.marketing.campaigns.show', $campaign->id)->with('error', 'Saved as a draft. '.$blocker);
+            }
+
             $this->initiateLaunch($campaign);
 
             return redirect()->route('company.marketing.campaigns.show', $campaign->id)
@@ -471,6 +500,10 @@ class MarketingCampaignController extends Controller
         $campaign = MarketingCampaign::query()
             ->when($orgId, fn ($q) => $q->where('organization_id', $orgId))
             ->findOrFail($id);
+
+        if (in_array($campaign->status, ['draft', 'scheduled', 'paused'], true) && ($blocker = $this->launchBlocker($campaign)) !== null) {
+            return redirect()->back()->with('error', $blocker);
+        }
 
         if (! $this->initiateLaunch($campaign)) {
             return redirect()->back()->with('error', 'Campaign cannot be launched from its current status.');

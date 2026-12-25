@@ -10,12 +10,15 @@ import { EmptyState } from '@/clinic/ui/states';
 import { PillTabs } from '@/clinic/ui/Tabs';
 import { humanize } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
+import { TeamTabs, type TeamLinks } from './components/TeamTabs';
 
 type TabKey = 'active' | 'invited' | 'inactive' | 'suspended' | 'archived';
 
 interface StaffRow {
   id: number;
   name: string;
+  employee_code: string | null;
+  designation: string | null;
   photo_url: string | null;
   roles: string[];
   staff_type: string | null;
@@ -38,7 +41,7 @@ interface Props {
   counts: Record<TabKey, number>;
   filters: { q: string; type: string | null };
   staffTypes: { value: string; label: string; clinical: boolean }[];
-  links: { index: string; create: string; show: string; documentSettings: string };
+  links: { index: string; create: string; show: string; documentSettings: string } & TeamLinks;
 }
 
 const TABS: { key: TabKey; label: string }[] = [
@@ -72,7 +75,7 @@ function StaffPage({ employees, counts, staffTypes, links }: Props) {
         (row) =>
           row.tab === tab &&
           (type === '' || row.staff_type === type) &&
-          (search.trim() === '' || `${row.name} ${row.staff_type_label ?? ''} ${row.specialty ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())),
+          (search.trim() === '' || `${row.name} ${row.employee_code ?? ''} ${row.designation ?? ''} ${row.staff_type_label ?? ''} ${row.specialty ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())),
       ),
     [employees, tab, type, search],
   );
@@ -95,11 +98,13 @@ function StaffPage({ employees, counts, staffTypes, links }: Props) {
         }
       />
 
+      <TeamTabs active="staff" links={links} />
+
       <div className={cn(SURFACE, 'mb-4 flex flex-wrap items-center gap-3 p-4')}>
         <PillTabs label="Staff status" value={tab} onChange={setTab} options={TABS.map((t) => ({ key: t.key, label: t.label, count: counts[t.key] ?? 0 }))} />
         <div className="relative ml-auto min-w-[220px] flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-cx-text-3" aria-hidden="true" />
-          <Input aria-label="Search staff" placeholder="Search by name or role" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" />
+          <Input aria-label="Search staff" placeholder="Search name, ID or role" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" />
         </div>
         <div className="w-full sm:w-48">
           <Select
@@ -130,7 +135,7 @@ function StaffPage({ employees, counts, staffTypes, links }: Props) {
                 <div className="min-w-0 flex-1 basis-52">
                   <p className="truncate text-[14px] font-semibold text-cx-nav-ink">{row.name}</p>
                   <p className="truncate text-[12px] text-cx-text-3">
-                    {[row.staff_type_label, row.headline ?? row.specialty].filter(Boolean).join(' · ') || 'No role set'}
+                    {[row.employee_code, row.designation ?? row.staff_type_label, row.headline ?? row.specialty].filter(Boolean).join(' · ') || 'No role set'}
                   </p>
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:w-56">

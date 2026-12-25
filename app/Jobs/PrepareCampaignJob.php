@@ -59,6 +59,10 @@ class PrepareCampaignJob implements ShouldQueue
                 'campaign_id' => $campaign->id,
                 'reason' => $e->getMessage(),
             ]);
+
+            /* Not launchable, so it must not look as though it is on its way. Back to a draft the person can fix. */
+            MarketingCampaign::where('id', $campaign->id)->where('status', 'preparing')->update(['status' => 'draft']);
+
             $this->fail($e);
         }
     }

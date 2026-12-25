@@ -86,8 +86,8 @@ class ResourceLimitService
             throw new ResourceLimitExceededException('No active subscription found. Contact your account manager.');
         }
 
-        $total = $this->seatHolders($clinic, $holder?->id)->sharedLock()->count();
-        $doctors = $this->doctorsAmong($this->seatHolders($clinic, $holder?->id), $clinic)->sharedLock()->count();
+        $total = $this->seatHolders($clinic, $holder?->id, locking: true)->sharedLock()->count();
+        $doctors = $this->doctorsAmong($this->seatHolders($clinic, $holder?->id, locking: true), $clinic, locking: true)->sharedLock()->count();
 
         if ($asDoctor) {
             $limit = $this->getAllowedDoctors($sub);
@@ -111,9 +111,15 @@ class ResourceLimitService
     }
 
     /**
+     * `$locking` makes the staff-record check a locking read as well. A lock
+     * clause on the outer query does not reach a nested subquery, which on
+     * MySQL's REPEATABLE READ would still read the transaction's older
+     * snapshot and miss a status another grant committed while this one
+     * waited for the clinic's lock.
+     *
      * @return Builder<ClinicMembership>
      */
-    private function seatHolders(Clinic $clinic, ?int $exceptUserId = null): Builder
+    private function seatHolders(Clinic $clinic, ?int $exceptUserId = null, bool $locking = false): Builder
     {
         return ClinicMembership::query()->withoutGlobalScopes()
             ->where('clinic_memberships.clinic_id', $clinic->id)
@@ -121,7 +127,8 @@ class ResourceLimitService
             ->whereNotExists(fn ($query) => $query->from('clinic_employees')
                 ->whereColumn('clinic_employees.clinic_id', 'clinic_memberships.clinic_id')
                 ->whereColumn('clinic_employees.user_id', 'clinic_memberships.user_id')
-                ->whereIn('clinic_employees.status', EmploymentStatus::accessEnding()))
+                ->whereIn('clinic_employees.status', EmploymentStatus::accessEnding())
+                ->when($locking, fn ($query) => $query->sharedLock()))
             ->when($exceptUserId !== null, fn ($query) => $query->where('clinic_memberships.user_id', '!=', $exceptUserId));
     }
 
@@ -129,25 +136,27 @@ class ResourceLimitService
      * @param  Builder<ClinicMembership>  $memberships
      * @return Builder<ClinicMembership>
      */
-    private function doctorsAmong(Builder $memberships, Clinic $clinic): Builder
+    private function doctorsAmong(Builder $memberships, Clinic $clinic, bool $locking = false): Builder
     {
         // A doctor seat is taken by a Doctor role, and by the owner who works here as a doctor (an active
         // practitioner profile), who holds no Doctor role of their own.
         return $memberships->where(fn (Builder $query) => $query
-            ->whereIn('clinic_memberships.user_id', $this->doctorRoleHolders($clinic)->select('model_id'))
+            ->whereIn('clinic_memberships.user_id', $this->doctorRoleHolders($clinic, $locking)->select('model_id'))
             ->orWhere(fn (Builder $owner) => $owner->where('clinic_memberships.is_primary_owner', true)
                 ->whereExists(fn ($practitioner) => $practitioner->from('clinic_employees')
                     ->join('doctor_profiles', 'doctor_profiles.clinic_employee_id', '=', 'clinic_employees.id')
                     ->whereColumn('clinic_employees.clinic_id', 'clinic_memberships.clinic_id')
                     ->whereColumn('clinic_employees.user_id', 'clinic_memberships.user_id')
                     ->where('doctor_profiles.is_active', true)
-                    ->where('clinic_employees.status', EmploymentStatus::Active->value))));
+                    ->where('clinic_employees.status', EmploymentStatus::Active->value)
+                    ->when($locking, fn ($query) => $query->sharedLock()))));
     }
 
     /** Role assignments, at this clinic's branches, to a role that takes a doctor seat. */
-    private function doctorRoleHolders(Clinic $clinic): QueryBuilder
+    private function doctorRoleHolders(Clinic $clinic, bool $locking = false): QueryBuilder
     {
         return DB::table('spatie_model_has_roles')
+            ->when($locking, fn ($query) => $query->sharedLock())
             ->where('model_type', User::class)
             ->whereIn('branch_id', Branch::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->select('id'))
             ->whereIn('role_id', DB::table('spatie_roles')->whereIn('name', ClinicRole::doctorSeatRoles())->select('id'));

@@ -2,51 +2,36 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\ClinicMembershipStatus;
 use App\ClinicPasswordTokenPurpose;
-use App\ClinicStatus;
 use App\Http\Controllers\Controller;
-use App\Mail\ClinicPasswordResetMailable;
 use App\Models\Clinic;
-use App\Models\User;
-use App\Scopes\TenantScope;
+use App\Services\Auth\ClinicPasswordOtp;
 use App\Services\Auth\ClinicPasswordTokenService;
 use App\Services\ClinicContext;
 use App\Services\Security\SecurityAudit;
-use App\UserType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
  * "Forgot your password?" for clinic users.
  *
- * The reply to a reset request never depends on whether the email belongs
- * to anyone, so the form cannot be used to find out who has an account.
- * Only an active clinic user with an active membership in an active clinic
- * (in *this* clinic, when the page names one) is sent a link. The link is a
- * one-time `reset` token from `ClinicPasswordTokenService` that expires
- * after an hour.
- *
- * Throttling happens at two levels. The route caps each address
- * (`throttle:clinic-password`), and each email may be sent at most three
- * links in fifteen minutes, so the form cannot be used to flood someone's
- * inbox.
+ * A 6-digit code goes by email and WhatsApp (`ClinicPasswordOtp`); typing it
+ * back opens the same one-time `reset` page a link used to. The reply never
+ * depends on whether an account exists, so the form cannot be used to find
+ * out who has one.
  */
 class ClinicPasswordResetController extends Controller
 {
-    /** Reset emails one address may be sent in `EMAIL_DECAY_SECONDS`. */
-    private const MAX_EMAILS = 3;
-
-    private const EMAIL_DECAY_SECONDS = 15 * 60;
+    private const SESSION_KEY = 'clinic_password_code';
 
     public function __construct(
         protected ClinicPasswordTokenService $tokens,
+        protected ClinicPasswordOtp $otp,
         protected ClinicContext $clinicContext,
         protected SecurityAudit $audit,
     ) {}
@@ -58,45 +43,69 @@ class ClinicPasswordResetController extends Controller
         return Inertia::render('Clinic/Auth/ForgotPassword', [
             'clinicName' => $clinic?->branding_name,
             'clinicLogo' => $clinic?->logo_url,
+            'whatsApp' => $this->otp->whatsAppAvailable(),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'string', 'email', 'max:255'],
+            'identifier' => ['required', 'string', 'max:255'],
         ]);
 
-        $email = Str::lower($validated['email']);
-        $clinicSlug = $this->clinicContext->requestedClinicSlug($request);
-        $limiterKey = 'clinic-password-reset|'.$email;
+        return $this->sendCode($request, Str::lower(trim($validated['identifier'])));
+    }
 
-        $limited = RateLimiter::tooManyAttempts($limiterKey, self::MAX_EMAILS);
-        $user = null;
+    /** Another code to the same email or mobile. */
+    public function resend(Request $request): RedirectResponse
+    {
+        $asked = $request->session()->get(self::SESSION_KEY);
 
-        if (! $limited) {
-            RateLimiter::hit($limiterKey, self::EMAIL_DECAY_SECONDS);
-
-            $user = $this->eligibleUser($email, $clinicSlug);
-
-            if ($user) {
-                $token = $this->tokens->issue($user, ClinicPasswordTokenPurpose::Reset);
-                $resetUrl = route('clinic.password.reset', array_filter(['token' => $token, 'clinic' => $clinicSlug]));
-
-                Mail::to($user->email)->send(new ClinicPasswordResetMailable($user, $resetUrl));
-            }
+        if (! $asked) {
+            return $this->toPage($request, 'clinic.password.request');
         }
 
-        // Every request is recorded, whether or not a link went out. The
-        // person on the page sees one reply either way; the trail says which.
-        $this->audit->record('auth.password_reset_requested', $user, [
-            'email' => $email,
-            'requested_clinic' => $clinicSlug,
-            'link_sent' => $user !== null,
-            'rate_limited' => $limited,
-        ], ['actor_user_id' => null]);
+        return $this->sendCode($request, $asked['identifier']);
+    }
 
-        return back()->with('success', 'If that email belongs to an account at this clinic, a link to reset the password is on its way. It works for one hour.');
+    public function code(Request $request): Response|RedirectResponse
+    {
+        $asked = $request->session()->get(self::SESSION_KEY);
+
+        if (! $asked) {
+            return $this->toPage($request, 'clinic.password.request');
+        }
+
+        $clinic = $this->requestedClinic($request);
+
+        return Inertia::render('Clinic/Auth/EnterCode', [
+            'sentTo' => $asked['identifier'],
+            'whatsApp' => $this->otp->whatsAppAvailable(),
+            'clinicName' => $clinic?->branding_name,
+            'clinicLogo' => $clinic?->logo_url,
+        ]);
+    }
+
+    public function verify(Request $request): RedirectResponse
+    {
+        $validated = $request->validate(['code' => ['required', 'digits:6']]);
+        $asked = $request->session()->get(self::SESSION_KEY);
+
+        if (! $asked) {
+            return $this->toPage($request, 'clinic.password.request');
+        }
+
+        $clinicSlug = $this->clinicContext->requestedClinicSlug($request);
+        $user = $this->otp->verify($asked['id'], $validated['code'], $clinicSlug);
+
+        if (! $user) {
+            throw ValidationException::withMessages(['code' => 'That code is not right or has expired. Check it, or ask for a new one.']);
+        }
+
+        $request->session()->forget(self::SESSION_KEY);
+        $token = $this->tokens->issue($user, ClinicPasswordTokenPurpose::Reset);
+
+        return redirect()->route('clinic.password.reset', array_filter(['token' => $token, 'clinic' => $clinicSlug]));
     }
 
     public function edit(Request $request, string $token): Response
@@ -152,24 +161,32 @@ class ClinicPasswordResetController extends Controller
             ->with('success', 'Your password has been reset. Sign in with your new password.');
     }
 
-    /**
-     * An active clinic user with an active membership in an active clinic,
-     * scoped to the requested clinic when there is one.
-     */
-    private function eligibleUser(string $email, ?string $clinicSlug): ?User
+    private function sendCode(Request $request, string $identifier): RedirectResponse
     {
-        return User::query()
-            ->whereRaw('LOWER(email) = ?', [$email])
-            ->where('user_type', UserType::ClinicUser)
-            ->whereHas('clinicMemberships', function ($query) use ($clinicSlug): void {
-                $query->withoutGlobalScope(TenantScope::class)
-                    ->where('status', ClinicMembershipStatus::Active)
-                    ->whereHas('clinic', function ($clinicQuery) use ($clinicSlug): void {
-                        $clinicQuery->where('status', ClinicStatus::Active)
-                            ->when($clinicSlug !== null, fn ($q) => $q->where('slug', $clinicSlug));
-                    });
-            })
-            ->first();
+        $clinicSlug = $this->clinicContext->requestedClinicSlug($request);
+        $sent = $this->otp->send($identifier, $clinicSlug);
+        $asked = $request->session()->get(self::SESSION_KEY);
+
+        // Over the limit: the code already sent to this address stays the one in play.
+        $id = $sent['id'] ?? (($asked['identifier'] ?? null) === $identifier ? $asked['id'] : (string) Str::uuid());
+        $request->session()->put(self::SESSION_KEY, ['id' => $id, 'identifier' => $identifier]);
+
+        // Every request is recorded, whether or not a code went out. The
+        // person on the page sees one reply either way; the trail says which.
+        $this->audit->record('auth.password_reset_requested', $sent['user'], [
+            'identifier' => $identifier,
+            'requested_clinic' => $clinicSlug,
+            'code_sent' => $sent['user'] !== null && ! $sent['limited'],
+            'rate_limited' => $sent['limited'],
+        ], ['actor_user_id' => null]);
+
+        return $this->toPage($request, 'clinic.password.code')
+            ->with('success', 'If that matches an account at this clinic, a 6-digit code is on its way. It works for 10 minutes.');
+    }
+
+    private function toPage(Request $request, string $route): RedirectResponse
+    {
+        return redirect()->route($route, array_filter(['clinic' => $this->clinicContext->requestedClinicSlug($request)]));
     }
 
     private function requestedClinic(Request $request): ?Clinic

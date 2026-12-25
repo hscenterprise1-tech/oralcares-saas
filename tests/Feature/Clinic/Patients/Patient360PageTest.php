@@ -33,6 +33,7 @@ use Tests\Support\ReceptionFixture;
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-26 10:00', 'Asia/Kolkata'));
     $this->f = ReceptionFixture::make();
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     $this->patient = $this->f->patient('Meera', 'Iyer', ['uhid' => 'UHID-2026-0300', 'age' => 41, 'phone' => '9811122334', 'email' => 'meera@example.com', 'current_practitioner_id' => $this->f->doctorA->id]);
     app(PatientBranchActivityRecorder::class)->record($this->f->clinic->id, $this->patient->id, $this->f->branch->id, now(), 'registration');
     $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession($this->f->session);

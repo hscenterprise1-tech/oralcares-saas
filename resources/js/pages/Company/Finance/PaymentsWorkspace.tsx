@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { AlertTriangle, ArrowRight, CheckCircle2, Clock, IndianRupee, ReceiptText, Wallet } from 'lucide-react';
 import { FinanceShell } from './components/FinanceShell';
+import { useCanReach } from '@/pages/Company/design/useCanReach';
 import {
   CrmAvatar,
   CrmButton,
@@ -70,7 +71,7 @@ interface Props {
   view: 'due' | 'received';
   due: { rows: Due[]; paginator: Paged; totals: { count: number; amount: number; late: number; late_amount: number } };
   payments: Paged & { data: PaymentItem[] };
-  filters: { search?: string; payment_method?: string; month?: string };
+  filters: { search?: string; payment_method?: string; month?: string; from?: string; to?: string };
   kpi: { total_collected: number; this_month: number; transactions_count: number };
   methods?: Array<{ value: string; label: string }>;
   can?: { void: boolean };
@@ -86,6 +87,7 @@ const shortDate = (iso: string | null | undefined) => {
 const GRID = 'grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4';
 
 export default function PaymentsWorkspace({ view, due, payments, filters = {}, kpi, methods = [], can }: Props) {
+  const canReach = useCanReach();
   const [search, setSearch] = useState(filters.search ?? '');
   const [shown, setShown] = useState(view);
   const [paying, setPaying] = useState<PayTarget | null>(null);
@@ -97,7 +99,7 @@ export default function PaymentsWorkspace({ view, due, payments, filters = {}, k
 
   const apply = (changes: Record<string, string | undefined>) => {
     const next: Record<string, string> = {};
-    Object.entries({ view: shown, search: search || undefined, payment_method: filters.payment_method, month: filters.month, ...changes }).forEach(([key, value]) => {
+    Object.entries({ view: shown, search: search || undefined, payment_method: filters.payment_method, month: filters.month, from: filters.from, to: filters.to, ...changes }).forEach(([key, value]) => {
       if (value && value !== 'all') next[key] = value;
     });
 
@@ -151,6 +153,15 @@ export default function PaymentsWorkspace({ view, due, payments, filters = {}, k
           }
         />
 
+        {shown === 'received' && (filters.from || filters.to) && (
+          <p className="mb-3 flex flex-wrap items-center gap-2 text-[12.5px] text-ovs-crm-text-secondary" role="status">
+            Showing payments received {filters.from ? `from ${filters.from}` : ''} {filters.to ? `to ${filters.to}` : ''}.
+            <button type="button" className="font-semibold underline" onClick={() => apply({ from: undefined, to: undefined })}>
+              Show all dates
+            </button>
+          </p>
+        )}
+
         {shown === 'due' ? (
           due.rows.length === 0 ? (
             <CrmCard plain className="!p-3">
@@ -167,6 +178,8 @@ export default function PaymentsWorkspace({ view, due, payments, filters = {}, k
                 {due.rows.map((row) => {
                   const hue = csToneHex(row.is_late ? 'bad' : 'warn');
                   const open = row.customer_id ? `/company/customer-success/accounts/${row.customer_id}?tab=contract` : `/company/crm/leads/${row.lead_id}`;
+                  /* A bill raised on a deal links to the deal only for a reader who may open deals. */
+                  const canOpen = canReach(open);
 
                   return (
                     <li key={row.id} className="min-w-0">
@@ -174,9 +187,15 @@ export default function PaymentsWorkspace({ view, due, payments, filters = {}, k
                         <div className="flex min-w-0 items-center gap-2.5">
                           <CrmAvatar name={row.customer} size="sm" />
                           <div className="min-w-0 flex-1">
-                            <Link href={open} title={row.customer} className="block truncate text-[14px] font-semibold leading-[19px] text-ovs-crm-text-primary hover:underline">
-                              {row.customer}
-                            </Link>
+                            {canOpen ? (
+                              <Link href={open} title={row.customer} className="block truncate text-[14px] font-semibold leading-[19px] text-ovs-crm-text-primary hover:underline">
+                                {row.customer}
+                              </Link>
+                            ) : (
+                              <span title={row.customer} className="block truncate text-[14px] font-semibold leading-[19px] text-ovs-crm-text-primary">
+                                {row.customer}
+                              </span>
+                            )}
                             <span className="block truncate text-[12px] leading-[16px] text-ovs-crm-text-secondary" title={row.what}>
                               {row.what}
                             </span>
@@ -207,9 +226,11 @@ export default function PaymentsWorkspace({ view, due, payments, filters = {}, k
                               Record payment
                             </CrmButton>
                           ) : (
-                            <CrmButton size="sm" icon={ArrowRight} href={open} className="flex-1 justify-center">
-                              Open
-                            </CrmButton>
+                            canOpen && (
+                              <CrmButton size="sm" icon={ArrowRight} href={open} className="flex-1 justify-center">
+                                Open
+                              </CrmButton>
+                            )
                           )}
                         </div>
                       </article>
@@ -225,8 +246,8 @@ export default function PaymentsWorkspace({ view, due, payments, filters = {}, k
             <CrmEmpty
               icon={ReceiptText}
               hue={csToneHex('info')}
-              title={filters.search || filters.payment_method || filters.month ? 'Nothing matches' : 'No payments yet'}
-              description={filters.search || filters.payment_method || filters.month ? 'Try other filters.' : 'Money recorded against a bill appears here.'}
+              title={filters.search || filters.payment_method || filters.month || filters.from || filters.to ? 'Nothing matches' : 'No payments yet'}
+              description={filters.search || filters.payment_method || filters.month || filters.from || filters.to ? 'Try other filters.' : 'Money recorded against a bill appears here.'}
             />
           </CrmCard>
         ) : (

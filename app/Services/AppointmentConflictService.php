@@ -10,6 +10,7 @@ use App\Models\Leave;
 use App\Models\PractitionerSchedule;
 use App\Services\Appointments\AppointmentSettingsService;
 use App\Services\Appointments\ClinicHolidays;
+use App\Services\Clinic\BranchLayout;
 use App\Services\Staff\PractitionerScheduleService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -66,8 +67,10 @@ class AppointmentConflictService
             return $reason;
         }
 
-        if ($settings['break_start'] && $start->format('H:i') < $settings['break_end'] && $end->format('H:i') > $settings['break_start']) {
-            return "This time overlaps the clinic's break ({$settings['break_start']}–{$settings['break_end']}).";
+        $layout = app(BranchLayout::class);
+        $break = $layout->breakOn($layout->breaks($branch->id), $settings, $start->dayOfWeek);
+        if ($break && $start->format('H:i') < $break[1] && $end->format('H:i') > $break[0]) {
+            return "This time overlaps the clinic's break ({$break[0]}–{$break[1]}).";
         }
 
         if ($this->isOnApprovedLeave($practitionerId, $start)) {
@@ -96,6 +99,19 @@ class AppointmentConflictService
      */
     private function checkOperatingHours(Branch $branch, Carbon $start, Carbon $end, array $settings): ?string
     {
+        // A date with its own hours replaces the weekly ones.
+        if ($special = app(BranchLayout::class)->specialHoursOn($branch->id, $start)) {
+            if ($special['is_closed']) {
+                return 'The clinic is closed on this day.';
+            }
+
+            if ($start->format('H:i') < $special['open_time'] || substr($this->endClock($end), 0, 5) > $special['close_time']) {
+                return 'This time is outside the clinic\'s operating hours.';
+            }
+
+            return null;
+        }
+
         // 0 = Sunday, as `ClinicOperatingHour` stores it.
         $operatingHour = ClinicOperatingHour::where('branch_id', $branch->id)
             ->where('day_of_week', $start->dayOfWeek)

@@ -8,8 +8,10 @@ use App\ClinicPermission;
 use App\Models\Appointment;
 use App\Models\AttachedDocument;
 use App\Models\Branch;
+use App\Models\Clinic;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicalOrderItem;
+use App\Models\ClinicWhatsAppMessage;
 use App\Models\DeletionRequest;
 use App\Models\Notification;
 use App\Models\Patient;
@@ -34,6 +36,7 @@ use App\Models\User;
 use App\Services\Billing\BillInstalments;
 use App\Services\ClinicContext;
 use App\Services\Communication\ManualShare;
+use App\Services\Communication\PatientMessaging;
 use App\Services\Governance\DeletionGovernance;
 use App\Services\OwnerMode\OwnerMode;
 use App\Services\Patient\CrossBranchClinicalAccess;
@@ -83,11 +86,14 @@ class Patient360Sections
         $categories = $category !== null && in_array($category, $allowed, true) ? [$category] : $allowed;
         $types = array_keys(array_filter(self::TIMELINE, fn (array $entry) => in_array($entry[0], $categories, true)));
 
-        $events = PatientTimelineEvent::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
+        // Each entry keeps to the branch rule of the section that holds its record.
+        $timelineBranches = app(TimelineBranches::class);
+        $events = $timelineBranches->limit(PatientTimelineEvent::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id), $patient, $user)
             ->whereIn('event_type', $types)
             ->with('actor:id,name')
             ->latest('id')
             ->paginate(20, ['*'], 'page', $page);
+        $timelineBranches->audit($events->getCollection(), $patient, $user);
 
         return $this->page($events, fn (PatientTimelineEvent $event) => [
             'id' => $event->id,
@@ -669,16 +675,37 @@ class Patient360Sections
                 'remove_mode' => $removeMode,
             ];
         }, [
-            // Uploading needs documents.manage (the route checks it again). Intraoral photos only where Dental is part of the plan.
-            'upload' => $user->hasClinicPermission(ClinicPermission::DocumentsManage) ? [
-                'url' => route('clinic.patients.documents.store', $patient->id),
-                'types' => collect(self::DOCUMENT_TYPES)->except($this->policy->field($user, $patient, 'dental') ? [] : ['intraoral_photo'])
-                    ->except(app(ClinicAccess::class)->allows(['capabilities' => ['xray']]) ? [] : ['xray'])
-                    ->except($clinicalDocs ? [] : $clinicalTypes)->map(fn (string $label, string $key) => ['value' => $key, 'label' => $label])->values()->all(),
-                'max_mb' => 10,
-                'accept' => '.pdf,.jpg,.jpeg,.png,.webp',
-            ] : null,
+            'upload' => $this->documentUpload($patient, $user),
         ]);
+    }
+
+    /**
+     * The upload form of the patient's files: its address, the kinds this member may file, and the size and types allowed.
+     * Uploading needs documents.manage (the route checks it again); intraoral photos only where Dental is part of the plan.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function documentUpload(Patient $patient, User $user): ?array
+    {
+        if (! $user->hasClinicPermission(ClinicPermission::DocumentsManage)) {
+            return null;
+        }
+
+        return [
+            'url' => route('clinic.patients.documents.store', $patient->id),
+            'types' => collect(self::DOCUMENT_TYPES)->except($this->policy->field($user, $patient, 'dental') ? [] : ['intraoral_photo'])
+                ->except(app(ClinicAccess::class)->allows(['capabilities' => ['xray']]) ? [] : ['xray'])
+                ->except($this->policy->field($user, $patient, 'clinical_documents') ? [] : Patient360SectionPolicy::CLINICAL_DOCUMENT_TYPES)
+                ->map(fn (string $label, string $key) => ['value' => $key, 'label' => $label])->values()->all(),
+            'max_mb' => 10,
+            'accept' => '.pdf,.jpg,.jpeg,.png,.webp',
+        ];
+    }
+
+    /** The words a kind of document is listed under. */
+    public static function documentTypeLabel(?string $type): string
+    {
+        return self::DOCUMENT_TYPES[$type] ?? Str::headline((string) $type);
     }
 
     /**
@@ -741,8 +768,8 @@ class Patient360Sections
     }
 
     /**
-     * Messages to the patient. A message is "Sent" only through a real
-     * provider; with none connected, a processed message is "Simulated".
+     * Messages to the patient. A message is "Sent" only when it went on
+     * WhatsApp; one an older release only marked as processed is "Simulated".
      *
      * @return array<string, mixed>
      */
@@ -751,34 +778,44 @@ class Patient360Sections
         $provider = config('clinic_messages.provider');
         $now = ClinicClock::now();
         $templates = app(TemplateService::class);
+        $seesMoney = $this->access->canViewBilling($user);
+        $messaging = app(PatientMessaging::class);
+        $clinic = Clinic::query()->findOrFail($patient->clinic_id);
+        $carried = [];
 
         $messages = Notification::query()->where('clinic_id', $patient->clinic_id)
             ->where('recipient_type', 'patient')->where('recipient_id', $patient->id)
             ->with('template')->latest('id')->paginate(self::PER_PAGE, ['*'], 'page', $page);
+        $deliveries = ClinicWhatsAppMessage::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)
+            ->whereIn('notification_id', $messages->getCollection()->pluck('id'))->get()->keyBy('notification_id');
 
         return [
-            ...$this->page($messages, function (Notification $message) use ($provider, $now, $templates) {
-                $status = match ($message->status) {
+            ...$this->page($messages, function (Notification $message) use ($deliveries, $now, $templates, $seesMoney, $messaging, $clinic, &$carried) {
+                $status = $message->wasNeverSent() ? 'simulated' : match ($message->shownStatus($deliveries->get($message->id))) {
                     'pending' => $message->scheduled_at && $message->scheduled_at->gt($now) ? 'scheduled' : 'queued',
                     'processing' => 'sending',
                     // WhatsApp goes out for real on the clinic's resolved number.
-                    'delivered' => $provider || $message->channel === 'whatsapp' ? 'sent' : 'simulated',
+                    'delivered' => 'sent',
                     'failed' => 'failed',
                     'cancelled' => 'withdrawn',
-                    default => (string) $message->status,
+                    default => $message->shownStatus($deliveries->get($message->id)),
                 };
                 $rendered = $message->template ? $templates->renderTemplate($message->template, $message->metadata['placeholders'] ?? []) : null;
+                $waiting = in_array($message->status, ['pending', 'processing'], true);
+                $code = (string) $message->template?->code;
+                $cannotGo = $waiting && ! ($carried[$code] ??= $messaging->carriedByWhatsApp($clinic, $code));
 
                 return [
                     'id' => $message->id,
                     'kind' => str_replace(['Followup', 'Checkin'], ['Follow-up', 'Check-in'], (string) ($message->template?->name ?? Str::headline((string) ($message->template?->code ?? 'Message')))),
-                    'channel' => $message->channel,
+                    // A message still waiting can only go on WhatsApp; what an older one was queued for stays in its history.
+                    'channel' => $waiting ? PatientMessaging::CHANNEL : $message->channel,
                     'status' => $status,
                     'scheduled_for' => $message->scheduled_at?->format('d M Y, h:i A'),
                     'sent_at' => $message->sent_at?->toIso8601String(),
                     'created_at' => $message->created_at?->toIso8601String(),
-                    'failed_reason' => $message->failed_reason,
-                    'text' => $rendered['content'] ?? null,
+                    'failed_reason' => $cannotGo ? PatientMessaging::CANNOT_SEND_NOW : $message->failed_reason,
+                    'text' => PatientMessaging::statesMoney($message) && ! $seesMoney ? PatientMessaging::AMOUNT_HIDDEN : ($rendered['content'] ?? null),
                 ];
             }),
             'provider_connected' => (bool) $provider,
@@ -1121,7 +1158,7 @@ class Patient360Sections
             'follow_up_added', 'follow_up_rescheduled' => 'Due '.($c['due_on'] ?? '').(! empty($c['reason']) ? " — {$c['reason']}" : '').'.',
             'follow_up_completed', 'follow_up_cancelled' => 'Follow-up due '.($c['due_on'] ?? '').(str_ends_with($event->event_type, 'completed') ? ' completed.' : ' cancelled.'),
             'message_queued' => Str::ucfirst(str_replace(['followup', 'checkin'], ['follow-up', 'check-in'], Str::lower((string) ($c['kind'] ?? 'message'))))
-                .(! empty($c['channel']) ? ' · '.(['sms' => 'SMS', 'whatsapp' => 'WhatsApp', 'email' => 'Email'][$c['channel']] ?? $c['channel']) : '').'.',
+                .(! empty($c['channel']) ? ' · '.(['sms' => 'SMS (not used, not sent)', 'whatsapp' => 'WhatsApp', 'email' => 'Email'][$c['channel']] ?? $c['channel']) : '').'.',
             'endodontic_started', 'endodontic_status_changed', 'implant_started', 'implant_status_changed', 'orthodontic_started', 'orthodontic_status_changed' => ($c['label'] ?? 'Dental record').(! empty($c['status']) ? ' — '.str_replace('_', ' ', $c['status']) : '').(! empty($c['encounter_number']) ? " ({$c['encounter_number']})" : '').'.',
             'orthodontic_visit_recorded' => 'Adjustment in '.($c['encounter_number'] ?? 'a consultation').(! empty($c['phase']) ? " · {$c['phase']} phase" : '').'.',
             'lab_order_created', 'lab_case_send', 'lab_case_start', 'lab_case_receive', 'lab_case_remake', 'lab_case_fit', 'lab_case_complete', 'lab_case_cancel' => ($c['lab_order_number'] ?? 'Lab case').(! empty($c['restoration']) ? " · {$c['restoration']}" : '').(! empty($c['teeth']) ? ' · teeth '.implode(', ', (array) $c['teeth']) : '').(! empty($c['reason']) ? " — {$c['reason']}" : '').'.',
@@ -1129,7 +1166,10 @@ class Patient360Sections
             'patient_death_cleared' => 'The deceased status was removed from OralCares; this record is a current patient again'.(! empty($c['date_of_death']) ? " (date of death recorded: {$c['date_of_death']})" : '').'.',
             'patient_death_recorded' => 'Date of death '.($c['date_of_death'] ?? '').(! empty($c['reason']) ? " — {$c['reason']}" : '').'.',
             'patient_death_corrected' => 'The recorded death'.(! empty($c['previous_date_of_death']) ? " ({$c['previous_date_of_death']})" : '').' was corrected'.(! empty($c['reason']) ? " — {$c['reason']}" : '').'.',
-            'patient_archived', 'patient_deleted', 'document_removed', 'encounter_voided', 'tooth_entry_voided', 'dental_record_voided' => ($c['label'] ?? 'Record').(! empty($c['reason']) ? " — {$c['reason']}" : '').'.',
+            'shared_with_branch' => 'Now also open at '.($c['branch'] ?? 'another branch').'.',
+            'branch_share_withdrawn' => 'No longer open at '.($c['branch'] ?? 'that branch').'.',
+            'patient_unmerged' => 'Records '.($c['from_uhid'] ?? '').' and '.($c['kept_uhid'] ?? '').' are separate again.',
+            'patient_archived', 'patient_deleted', 'patient_restored', 'document_removed', 'encounter_voided', 'tooth_entry_voided', 'dental_record_voided' => ($c['label'] ?? 'Record').(! empty($c['reason']) ? " — {$c['reason']}" : '').'.',
             default => Str::headline($event->event_type).'.',
         };
     }
@@ -1243,6 +1283,10 @@ class Patient360Sections
         // History from before the deceased status was removed (2026-11-02); kept so old timelines still read.
         'patient_death_cleared' => ['governance', 'Returned to current patients'],
         'patient_deleted' => ['governance', 'Patient deleted'],
+        'patient_restored' => ['governance', 'Patient restored'],
+        'patient_unmerged' => ['governance', 'Merge undone'],
+        'shared_with_branch' => ['record', 'Shared with a branch'],
+        'branch_share_withdrawn' => ['record', 'Branch access withdrawn'],
         'document_removed' => ['governance', 'Document removed'],
         'encounter_voided' => ['consultation', 'Consultation voided'],
         'tooth_entry_voided' => ['dental', 'Chart entry voided'],

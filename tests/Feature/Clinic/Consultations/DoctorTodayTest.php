@@ -143,7 +143,7 @@ test('Today reads a fixed number of queries however many patients are on it', fu
     $this->t->actAs($this->doctorUser, $this->doctorSession);
     $add = function (int $n) {
         foreach (range(1, $n) as $i) {
-            $patient = $this->f->patient("P{$i}", 'Load'.random_int(1000, 9999));
+            $patient = $this->f->patient("P{$i}", 'Load'.random_int(1000, 9999), ['current_practitioner_id' => $this->me->id]);
             app(PatientTreatments::class)->startAdHoc($patient, 'physiotherapy', 'Knee rehab', $this->me, $this->f->branch, $this->doctorUser);
             PatientClinicalEntry::withoutGlobalScopes()->create(['clinic_id' => $this->f->clinic->id, 'patient_id' => $patient->id, 'kind' => 'allergy', 'label' => "Allergy {$i}", 'severity' => 'high', 'status' => PatientClinicalEntry::ACTIVE, 'source' => 'clinical', 'recorded_at' => now(), 'dedupe_key' => "allergy:{$i}:".$patient->id]);
             ($this->checkIn)($patient);

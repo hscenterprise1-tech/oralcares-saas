@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Clinic\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClinicPackage;
+use App\Services\Clinic\BranchAccess;
 use App\Services\ClinicContext;
 use App\Services\Security\SecurityAudit;
 use Illuminate\Http\RedirectResponse;
@@ -13,10 +14,12 @@ use Illuminate\Validation\Rule;
 /** Making and changing the clinic's packages (`catalog.manage`). A package is switched off, never deleted. */
 class PackageController extends Controller
 {
-    public function __construct(protected ClinicContext $clinicContext, protected SecurityAudit $audit) {}
+    public function __construct(protected ClinicContext $clinicContext, protected SecurityAudit $audit, protected BranchAccess $access) {}
 
     public function store(Request $request): RedirectResponse
     {
+        // A package has one price for every branch.
+        $this->access->authorizeClinicWide();
         $package = ClinicPackage::create(['clinic_id' => $this->clinicContext->clinic()->id] + $this->validated($request));
         $this->audit->record('catalog.package_created', $package, ['price' => (float) $package->price]);
 
@@ -25,6 +28,7 @@ class PackageController extends Controller
 
     public function update(Request $request, int $package): RedirectResponse
     {
+        $this->access->authorizeClinicWide();
         $found = ClinicPackage::query()->where('clinic_id', $this->clinicContext->clinic()->id)->findOrFail($package);
         $found->update($this->validated($request));
         $this->audit->record('catalog.package_changed', $found, ['price' => (float) $found->price, 'active' => $found->is_active]);

@@ -4,10 +4,12 @@ import { Pencil } from 'lucide-react';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button, ButtonLink } from '@/clinic/ui/Button';
 import { Modal } from '@/clinic/ui/Modal';
+import { Notice } from '@/clinic/ui/Notice';
 import { PersonAvatar } from '@/clinic/ui/PersonAvatar';
 import { PillTabs } from '@/clinic/ui/Tabs';
 import { humanize } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
+import { REASON_MIN, ReasonField, reasonOk } from './components/ReasonField';
 import { ActivityTab, AppointmentsTab, DocumentsTab, LeaveTab, OverviewTab, ProfessionalTab, ScheduleTab, ServicesTab } from './components/ProfileTabs';
 import type { Profile } from './components/types';
 
@@ -45,8 +47,22 @@ function StaffProfile(p: Profile) {
   const [busy, setBusy] = useState(false);
   const away = ['inactive', 'suspended', 'resigned'].includes(e.status ?? '');
 
-  const setStatus = (status: string, done?: () => void) =>
-    router.patch(`${p.links.self}/status`, { status }, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => { setBusy(false); done?.(); } });
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState<string | null>(null);
+  const ask = (next: 'inactive' | 'resigned' | 'suspended') => {
+    setReason('');
+    setReasonError(null);
+    setConfirm(next);
+  };
+  // Switching access off needs a reason; reactivating does not. A refused reason keeps the box open.
+  const setStatus = (status: string, why?: string) =>
+    router.patch(`${p.links.self}/status`, why ? { status, reason: why } : { status }, {
+      preserveScroll: true,
+      onStart: () => setBusy(true),
+      onFinish: () => setBusy(false),
+      onSuccess: () => setConfirm(null),
+      onError: (errors) => setReasonError(errors.reason ?? Object.values(errors)[0] ?? 'Something went wrong.'),
+    });
 
   return (
     <div className="w-full pb-12">
@@ -67,14 +83,14 @@ function StaffProfile(p: Profile) {
         </div>
         <div className="flex w-fit max-w-full shrink-0 flex-wrap items-center gap-2 rounded-[26px] bg-white p-1.5 text-cx-nav-ink shadow-[0_14px_24px_-16px_rgba(2,44,62,0.7)] empty:hidden">
           {p.can.edit && !e.is_self && (away ? (
-            <Button onClick={() => setStatus('active')} loading={busy}>Reactivate</Button>
+            <Button onClick={() => { setReasonError(null); setStatus('active'); }} loading={busy}>Reactivate</Button>
           ) : (
             <>
-              <Button onClick={() => setConfirm('suspended')}>Suspend</Button>
-              <Button onClick={() => setConfirm('inactive')}>Deactivate</Button>
+              <Button onClick={() => ask('suspended')}>Suspend</Button>
+              <Button onClick={() => ask('inactive')}>Deactivate</Button>
             </>
           ))}
-          {p.can.edit && !e.is_self && e.status !== 'resigned' && <Button onClick={() => setConfirm('resigned')}>Archive</Button>}
+          {p.can.edit && !e.is_self && e.status !== 'resigned' && <Button onClick={() => ask('resigned')}>Archive</Button>}
           {p.can.edit && <ButtonLink href={p.links.edit} tone="primary" icon={Pencil}>Edit</ButtonLink>}
         </div>
       </header>
@@ -86,6 +102,12 @@ function StaffProfile(p: Profile) {
         options={tabs.map((t) => ({ key: t.key, label: t.label, count: t.badge }))}
         className="mb-4"
       />
+
+      {!confirm && reasonError && (
+        <Notice tone="danger" className="mb-4">
+          {reasonError}
+        </Notice>
+      )}
 
       {tab === 'overview' && <OverviewTab p={p} />}
       {tab === 'professional' && <ProfessionalTab p={p} />}
@@ -99,20 +121,32 @@ function StaffProfile(p: Profile) {
       {confirm && (
         <Modal
           open
-          onOpenChange={(open) => !open && setConfirm(null)}
+          onOpenChange={(open) => !open && !busy && setConfirm(null)}
           size="sm"
           title={confirm === 'resigned' ? `Archive ${e.name}?` : confirm === 'suspended' ? `Suspend ${e.name}?` : `Deactivate ${e.name}?`}
           description={confirm === 'resigned' ? 'They leave the active staff and can no longer sign in. Their record and history stay.' : 'They cannot sign in until you reactivate them. Their record and history stay.'}
           footer={
             <>
               <Button onClick={() => setConfirm(null)} disabled={busy}>Cancel</Button>
-              <Button tone="danger" loading={busy} onClick={() => setStatus(confirm, () => setConfirm(null))}>
+              <Button
+                tone="danger"
+                loading={busy}
+                onClick={() => {
+                  if (!reasonOk(reason, true)) {
+                    setReasonError(`Give a reason of at least ${REASON_MIN} characters.`);
+
+                    return;
+                  }
+                  setStatus(confirm, reason.trim());
+                }}
+              >
                 {confirm === 'resigned' ? 'Archive' : confirm === 'suspended' ? 'Suspend' : 'Deactivate'}
               </Button>
             </>
           }
         >
           <p className="text-[13px] text-cx-text-2">Appointments already booked with them are not moved automatically.</p>
+          <ReasonField id="status-reason" value={reason} onChange={(value) => { setReason(value); setReasonError(null); }} required error={reasonError} />
         </Modal>
       )}
     </div>

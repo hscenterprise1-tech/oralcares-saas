@@ -128,8 +128,8 @@ export default function RevenueWorkspace({ kpi, monthly_trend }: RevenueWorkspac
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                  <XAxis dataKey="month" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                  <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={70} />
+                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#475569' }} tickLine={false} axisLine={false} />
+                  <YAxis tick={{ fontSize: 12, fill: '#475569' }} tickLine={false} axisLine={false} width={70} />
                   <Tooltip
                     formatter={(value, name) => [
                       value === null || value === undefined ? 'Not recorded' : money(Number(value)),

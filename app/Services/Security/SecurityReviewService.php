@@ -267,25 +267,35 @@ class SecurityReviewService
      */
     public function users(?string $search = null): array
     {
-        return User::query()
+        $users = User::query()
             ->whereIn('user_type', [UserType::MasterAdmin->value, UserType::CompanyUser->value])
             ->when($search, fn ($query, $term) => $query->where(function ($inner) use ($term) {
                 $inner->where('name', 'like', "%{$term}%")->orWhere('email', 'like', "%{$term}%");
             }))
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'user_type', 'organization_id'])
-            ->map(function (User $user) {
-                /*
-                 * Read straight off the pivot, aliased because the Spatie
-                 * tables are prefixed in this application. Deliberately not
-                 * through the relation: the relation applies the team scope,
-                 * and the whole point here is to show assignments that exist
-                 * but do not resolve on a Company request.
-                 */
-                $assignments = DB::table(config('permission.table_names.model_has_roles').' as mhr')
-                    ->join(config('permission.table_names.roles').' as r', 'r.id', '=', 'mhr.role_id')
-                    ->where('mhr.model_id', $user->id)
-                    ->get(['r.name as name', 'mhr.branch_id as branch_id']);
+            ->get(['id', 'name', 'email', 'user_type', 'organization_id']);
+
+        /*
+         * Everyone's assignments and last sign-in are read once for the whole list. Two queries per person — three
+         * hundred staff meant six hundred — is not a cost a review page should have.
+         *
+         * Read straight off the pivot, aliased because the Spatie tables are prefixed in this application. Deliberately
+         * not through the relation: the relation applies the team scope, and the whole point here is to show
+         * assignments that exist but do not resolve on a Company request.
+         */
+        $assignmentsByUser = $users->isEmpty() ? collect() : DB::table(config('permission.table_names.model_has_roles').' as mhr')
+            ->join(config('permission.table_names.roles').' as r', 'r.id', '=', 'mhr.role_id')
+            ->whereIn('mhr.model_id', $users->pluck('id'))
+            ->get(['mhr.model_id as user_id', 'r.name as name', 'mhr.branch_id as branch_id'])
+            ->groupBy('user_id');
+
+        $lastSignIn = $users->isEmpty() ? collect() : LoginHistory::query()
+            ->whereIn('id', LoginHistory::query()->whereIn('user_id', $users->pluck('id'))->selectRaw('max(id)')->groupBy('user_id'))
+            ->pluck('login_time', 'user_id');
+
+        return $users
+            ->map(function (User $user) use ($assignmentsByUser, $lastSignIn) {
+                $assignments = $assignmentsByUser->get($user->id, collect());
 
                 return [
                     'id' => $user->id,
@@ -308,10 +318,7 @@ class SecurityReviewService
                      */
                     'role_branches' => $assignments->pluck('branch_id')->unique()->values(),
                     'inactive_assignments' => $assignments->filter(fn ($row) => ! in_array($row->branch_id, [null, 0], true))->count(),
-                    'last_login' => LoginHistory::query()
-                        ->where('user_id', $user->id)
-                        ->latest('id')
-                        ->value('login_time'),
+                    'last_login' => $lastSignIn->get($user->id),
                 ];
             })
             ->values()

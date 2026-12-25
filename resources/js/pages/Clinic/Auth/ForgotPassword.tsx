@@ -1,82 +1,70 @@
-import { Link, useForm, usePage } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import { Send } from 'lucide-react';
 import { AuthButton, AuthField, AuthInput } from '../components/AuthControls';
-import { AuthNotice } from '../components/AuthNotice';
 import { ClinicPreAuthShell } from '../components/ClinicPreAuthShell';
 
 /*
- * "Forgot your password?" — asks for an email and always answers the same
- * way, whether or not it belongs to anyone (`ClinicPasswordResetController`).
- * The confirmation is the server's own flash, not something this page
- * decides, so it cannot drift into saying more than the server does.
+ * "Forgot your password?" — asks for an email or a mobile number and sends a
+ * 6-digit code to both. The answer is the same whether or not an account
+ * exists (`ClinicPasswordResetController`).
  */
 
-interface FlashPageProps {
-  flash?: { success?: string | null };
-  [key: string]: unknown;
-}
-
 export default function ForgotPassword({
-  clinicName,
-  clinicLogo,
+    clinicName,
+    clinicLogo,
+    whatsApp = false,
 }: {
-  clinicName?: string | null;
-  clinicLogo?: string | null;
+    clinicName?: string | null;
+    clinicLogo?: string | null;
+    whatsApp?: boolean;
 }) {
-  const { props } = usePage<FlashPageProps>();
-  const sent = props.flash?.success ?? null;
-  const { data, setData, post, processing, errors } = useForm({ email: '' });
+    const { data, setData, post, processing, errors } = useForm({ identifier: '' });
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    post(window.location.pathname + window.location.search, { preserveScroll: true });
-  };
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        post(window.location.pathname + window.location.search, { preserveScroll: true });
+    };
 
-  const signInHref = route('clinic.login') + window.location.search;
+    return (
+        <ClinicPreAuthShell
+            title="Forgot your password"
+            clinicName={clinicName}
+            clinicLogo={clinicLogo}
+            heading="Forgot your password?"
+            subheading={`We'll send a 6-digit code to your ${whatsApp ? 'email and WhatsApp' : 'email'}.`}
+        >
+            <form onSubmit={submit} noValidate className="space-y-5">
+                <AuthField label="Email or mobile number" error={errors.identifier}>
+                    <AuthInput
+                        type="text"
+                        name="identifier"
+                        value={data.identifier}
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        onChange={(e) => setData('identifier', e.target.value)}
+                        readOnly={processing}
+                        placeholder="name@clinic.com or 98765 43210"
+                        invalid={!!errors.identifier}
+                        autoFocus
+                    />
+                </AuthField>
 
-  return (
-    <ClinicPreAuthShell
-      title="Forgot your password"
-      clinicName={clinicName}
-      clinicLogo={clinicLogo}
-      heading="Forgot your password?"
-      subheading="Enter the email you sign in with, and we'll send a link to choose a new password."
-    >
-      <form onSubmit={submit} noValidate className="space-y-5">
-        {sent && <AuthNotice tone="success">{sent}</AuthNotice>}
+                <AuthButton type="submit" tone="primary" size="lg" icon={Send} loading={processing} className="w-full">
+                    Send code
+                </AuthButton>
 
-        <AuthField label="Email" error={errors.email}>
-          <AuthInput
-            type="email"
-            name="email"
-            inputMode="email"
-            value={data.email}
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            onChange={(e) => setData('email', e.target.value)}
-            readOnly={processing}
-            placeholder="name@clinic.com"
-            invalid={!!errors.email}
-            autoFocus
-          />
-        </AuthField>
-
-        <AuthButton type="submit" tone="primary" size="lg" icon={Send} loading={processing} className="w-full">
-          Send reset link
-        </AuthButton>
-
-        <p className="text-center text-[12.5px] text-clinic-secondary">
-          Remembered it?{' '}
-          <Link
-            href={signInHref}
-            className="rounded font-semibold text-clinic-brand-strong hover:text-clinic-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clinic-ink/25"
-          >
-            Back to sign in
-          </Link>
-        </p>
-      </form>
-    </ClinicPreAuthShell>
-  );
+                <p className="text-center text-[14px] text-[#515154]">
+                    Remembered it?{' '}
+                    <Link
+                        href={route('clinic.login') + window.location.search}
+                        className="rounded font-semibold text-[#0F766E] hover:text-[#063F3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/40"
+                    >
+                        Back to sign in
+                    </Link>
+                </p>
+            </form>
+        </ClinicPreAuthShell>
+    );
 }

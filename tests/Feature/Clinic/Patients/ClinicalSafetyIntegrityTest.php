@@ -33,7 +33,7 @@ beforeEach(function () {
     $this->f = ReceptionFixture::make();
     [$this->doctorUser, $this->doctorSession] = $this->f->memberWithRole(ClinicRole::Doctor);
     $this->me = $this->f->doctor('Dr. Me', $this->doctorUser);
-    $this->patient = $this->f->patient('Meera', 'Iyer');
+    $this->patient = $this->f->patient('Meera', 'Iyer', ['current_practitioner_id' => $this->me->id]);
     app(PatientBranchActivityRecorder::class)->record($this->f->clinic->id, $this->patient->id, $this->f->branch->id, now(), 'registration');
     $this->entries = app(PatientClinicalEntries::class);
     $this->asDoctor = fn () => $this->actingAs($this->doctorUser)->withSession($this->doctorSession);

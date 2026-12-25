@@ -11,11 +11,13 @@ use App\Models\ClinicalOrderItem;
 use App\Models\ConsentRecord;
 use App\Models\DiagnosticResult;
 use App\Models\Invoice;
+use App\Models\LabOrder;
 use App\Models\Patient;
 use App\Models\PatientBilling;
 use App\Models\PatientBillingItem;
 use App\Models\PatientBillingPayment;
 use App\Models\PatientBillingRefund;
+use App\Models\PatientFollowUp;
 use App\Models\PatientProcedure;
 use App\Models\PatientSessionPackage;
 use App\Models\PatientToothStatusHistory;
@@ -65,6 +67,8 @@ class ClinicalAuditObserver
         PatientToothStatusHistory::class => ['prefix' => 'dental.tooth', 'status' => ['tooth_number', 'kind', 'status']],
         TreatmentPlan::class => ['prefix' => 'dental.plan', 'status' => ['status']],
         TreatmentRecord::class => ['prefix' => 'dental.plan_item', 'status' => ['status', 'tooth_number']],
+        PatientFollowUp::class => ['prefix' => 'follow_up', 'status' => ['status']],
+        LabOrder::class => ['prefix' => 'dental.lab_order', 'status' => ['status']],
         PhysioAssessment::class => ['prefix' => 'physio.assessment', 'status' => ['pain_at_rest', 'pain_on_activity']],
         PhysioSession::class => ['prefix' => 'physio.session', 'status' => ['pain_before', 'pain_after', 'package_id']],
         PhysioCarePlan::class => ['prefix' => 'physio.plan', 'status' => ['status']],

@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { ShieldCheck, Check, UserPlus, X } from 'lucide-react';
+import { ShieldCheck, Check, UserPlus, X, RotateCcw, AlertTriangle } from 'lucide-react';
 import {
   CrmPageHead,
   CrmSection,
@@ -12,6 +12,7 @@ import {
   CrmStatusPill,
   CrmDataState,
   CrmAvatar,
+  CrmConfirm,
 } from '@/pages/Company/design';
 import { AdministrationShell } from '@/pages/Company/design';
 
@@ -30,7 +31,7 @@ import { AdministrationShell } from '@/pages/Company/design';
 
 interface MatrixGroup {
   module: string;
-  permissions: Array<{ id: number; name: string; granted: boolean }>;
+  permissions: Array<{ name: string; label: string; sensitive: boolean; ownerOnly: boolean; granted: boolean }>;
 }
 
 interface Holder {
@@ -41,41 +42,49 @@ interface Holder {
 }
 
 interface Props {
-  role: { id: number; name: string; guard_name: string; is_template: boolean; permissions_count: number };
+  role: {
+    id: number;
+    name: string;
+    label: string;
+    description: string | null;
+    guard_name: string;
+    is_template: boolean;
+    permissions_count: number;
+    customised: boolean;
+    editable: boolean;
+    recommended: string[] | null;
+  };
   matrix: MatrixGroup[];
   holders: Holder[];
   assignableUsers: Array<{ id: number; name: string; email: string }>;
   locked: boolean;
 }
 
-const VERBS = ['view', 'create', 'manage', 'update', 'delete', 'edit', 'approve', 'export', 'assign'];
-
-/* view-all-leads, appointment.create and manage_activities all read as a sentence. */
-const readable = (name: string) => {
-  const words = name.split(/[-_. ]+/);
-
-  if (words.length > 1 && VERBS.includes(words[words.length - 1])) {
-    words.unshift(words.pop() as string);
-  }
-
-  const text = acronyms(words.join(' '));
-
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
-
-/** "View crm" reads wrong: these are initials, not words. */
-const ACRONYMS = ['crm', 'gst', 'gstin', 'api', 'sla', 'mrr', 'arr', 'pdf', 'csv', 'ovs', 'hr', 'ui', 'kyc'];
-
-const acronyms = (text: string) =>
-  text.replace(new RegExp(`\\b(${ACRONYMS.join('|')})\\b`, 'gi'), (match) => match.toUpperCase());
-
 export default function RoleDetail({ role, matrix, holders, assignableUsers, locked }: Props) {
   const [assigning, setAssigning] = useState(false);
   const [userId, setUserId] = useState('');
-  const [showAll, setShowAll] = useState(false);
-  const groups = matrix
-    .map((group) => ({ ...group, permissions: group.permissions.filter((p) => showAll || p.granted) }))
-    .filter((group) => group.permissions.length > 0);
+  const everything = matrix.flatMap((group) => group.permissions);
+  const granted = everything.filter((p) => p.granted).map((p) => p.name);
+  const [chosen, setChosen] = useState<Set<string>>(new Set(granted));
+  /* What the server now says the role holds wins over a half-made choice, e.g. after a reset. */
+  useEffect(() => setChosen(new Set(granted)), [granted.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [confirming, setConfirming] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const added = everything.filter((p) => chosen.has(p.name) && !granted.includes(p.name));
+  const removed = everything.filter((p) => !chosen.has(p.name) && granted.includes(p.name));
+
+  const toggle = (name: string) => {
+    const next = new Set(chosen);
+    next.has(name) ? next.delete(name) : next.add(name);
+    setChosen(next);
+  };
+
+  const save = () =>
+    router.put(
+      `/company/people/roles/${role.id}/permissions`,
+      { permissions: [...chosen] },
+      { preserveScroll: true, onSuccess: () => setConfirming(false) },
+    );
 
   const submitAssign = (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,11 +105,11 @@ export default function RoleDetail({ role, matrix, holders, assignableUsers, loc
     );
 
   return (
-    <AdministrationShell title={role.name}>
+    <AdministrationShell title={role.label}>
       <CrmPageHead
         back={{ href: '/company/people/roles', label: 'Roles' }}
         eyebrow="Admin · Role"
-        title={role.name}
+        title={role.label}
         meta={
           <>
             <span className="text-[13px] text-ovs-crm-text-secondary">
@@ -153,47 +162,130 @@ export default function RoleDetail({ role, matrix, holders, assignableUsers, loc
 
       <CrmSection
         title="What it lets them do"
-        description="These cannot be edited here."
+        description={
+          role.editable
+            ? 'Tick what this role may do. Nothing changes until you save, and every change is recorded.'
+            : 'This role always holds everything and cannot be changed.'
+        }
         actions={
-          <CrmButton size="sm" onClick={() => setShowAll(!showAll)}>
-            {showAll ? 'Only what is allowed' : 'Show what is not allowed'}
-          </CrmButton>
+          <div className="flex flex-wrap items-center gap-2">
+            {role.customised && <CrmStatusPill tone="warn">Changed from the recommended set</CrmStatusPill>}
+            {role.editable && role.customised && (
+              <CrmButton size="sm" icon={RotateCcw} onClick={() => setResetting(true)}>
+                Back to recommended
+              </CrmButton>
+            )}
+          </div>
         }
       >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {groups.map((group) => (
+          {matrix.map((group) => (
             <CrmCard key={group.module} className="px-4 py-3.5">
-              <h4 className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">
-                {acronyms(group.module)}
-              </h4>
-              <ul className="space-y-1">
-                {group.permissions.map((permission) => (
-                  <li key={permission.id} className="flex items-start gap-2 text-[12.5px]">
-                    <span
-                      className={
-                        permission.granted
-                          ? 'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-ovs-crm-success-soft text-ovs-crm-success-text'
-                          : 'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-ovs-crm-surface-inset text-ovs-crm-text-muted'
-                      }
-                      aria-hidden="true"
-                    >
-                      {permission.granted ? <Check className="h-2.5 w-2.5" /> : null}
-                    </span>
-                    <span className={permission.granted ? 'text-ovs-crm-text-primary' : 'text-ovs-crm-text-muted'}>
-                      {readable(permission.name)}
-                    </span>
-                  </li>
-                ))}
+              <h3 className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ovs-crm-text-muted">{group.module}</h3>
+              <ul className="space-y-1.5">
+                {group.permissions.map((permission) => {
+                  const on = chosen.has(permission.name);
+                  const id = `perm-${permission.name.replace(/[^a-z0-9]+/gi, '-')}`;
+
+                  return (
+                    <li key={permission.name} className="flex items-start gap-2 text-[12.5px]">
+                      {role.editable && !permission.ownerOnly ? (
+                        <input
+                          id={id}
+                          type="checkbox"
+                          checked={on}
+                          onChange={() => toggle(permission.name)}
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-ovs-crm-border accent-ovs-crm-ink"
+                        />
+                      ) : (
+                        <span
+                          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${on ? 'bg-ovs-crm-success-soft text-ovs-crm-success-text' : 'bg-ovs-crm-surface-inset text-ovs-crm-text-muted'}`}
+                          aria-hidden="true"
+                        >
+                          {on ? <Check className="h-2.5 w-2.5" /> : null}
+                        </span>
+                      )}
+                      <label htmlFor={id} className={on ? 'text-ovs-crm-text-primary' : 'text-ovs-crm-text-muted'}>
+                        {permission.label}
+                        {permission.sensitive && <span className="ml-1.5 rounded-full bg-ovs-crm-surface-inset px-1.5 py-0.5 text-[10px] font-semibold text-ovs-crm-text-secondary">Sensitive</span>}
+                        {permission.ownerOnly && <span className="ml-1.5 text-[10px] text-ovs-crm-text-muted">(CEO only)</span>}
+                      </label>
+                    </li>
+                  );
+                })}
               </ul>
             </CrmCard>
           ))}
         </div>
+
+        {role.editable && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[18px] bg-white p-3 shadow-ovs-crmCard">
+            <p className="text-[12.5px] text-ovs-crm-text-secondary" role="status">
+              {added.length + removed.length === 0 ? 'No changes yet.' : `${added.length} to add, ${removed.length} to take away.`}
+            </p>
+            <div className="flex gap-2">
+              <CrmButton size="sm" disabled={added.length + removed.length === 0} onClick={() => setChosen(new Set(granted))}>
+                Undo my changes
+              </CrmButton>
+              <CrmButton size="sm" tone="primary" disabled={added.length + removed.length === 0} onClick={() => setConfirming(true)}>
+                Review and save
+              </CrmButton>
+            </div>
+          </div>
+        )}
       </CrmSection>
+
+      <CrmModal
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        title={`Save changes to ${role.label}?`}
+        description="Everyone who holds this role gets the change the next time they open a page."
+        footer={
+          <>
+            <CrmButton onClick={() => setConfirming(false)}>Cancel</CrmButton>
+            <CrmButton tone="primary" onClick={save}>Save</CrmButton>
+          </>
+        }
+      >
+        <div className="space-y-3 text-[13px]">
+          {added.length > 0 && (
+            <div>
+              <p className="font-semibold text-ovs-crm-text-primary">They will be able to</p>
+              <ul className="mt-1 list-disc pl-5 text-ovs-crm-text-secondary">{added.map((p) => <li key={p.name}>{p.label}</li>)}</ul>
+            </div>
+          )}
+          {removed.length > 0 && (
+            <div>
+              <p className="font-semibold text-ovs-crm-text-primary">They will no longer be able to</p>
+              <ul className="mt-1 list-disc pl-5 text-ovs-crm-text-secondary">{removed.map((p) => <li key={p.name}>{p.label}</li>)}</ul>
+            </div>
+          )}
+          {added.some((p) => p.sensitive) && (
+            <p className="flex items-start gap-2 rounded-[14px] bg-ovs-crm-surface-inset p-3 text-ovs-crm-text-secondary">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              This gives access to money, pay or security. Check it is meant.
+            </p>
+          )}
+        </div>
+      </CrmModal>
+
+      <CrmConfirm
+        open={resetting}
+        onClose={() => setResetting(false)}
+        onConfirm={() => {
+          setResetting(false);
+          router.post(`/company/people/roles/${role.id}/permissions/reset`, {}, { preserveScroll: true });
+        }}
+        title="Go back to the recommended permissions?"
+        description="Your changes to this role are replaced by the set OralCares recommends. Everyone who holds it gets that set."
+        confirmLabel="Go back to recommended"
+        tone="primary"
+      />
 
       <CrmModal
         open={assigning}
         onClose={() => setAssigning(false)}
-        title={`Assign ${role.name}`}
+        title={`Assign ${role.label}`}
         description="The person gains everything this role grants."
         footer={
           <>

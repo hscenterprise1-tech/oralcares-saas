@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useClinic } from '@/clinic/context';
-import { Avatar, DsButton, DsDialog, FOCUS_RING, InlineNotice } from '@/clinic/ds';
+import { Flag, Stethoscope } from 'lucide-react';
+import { Avatar } from '@/clinic/ds';
+import { ErrorBlock, FOCUS, Notice, PatientDialog, PButton, SkeletonRows } from '@/clinic/patients/kit';
 import { floorLabel, formatNumber } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
 import { useIntakeConfig } from '@/pages/Clinic/Reception/intake/useIntakeConfig';
@@ -18,30 +20,31 @@ export function PriorityDialog({ row, action, onClose }: { row: QueueRow; action
   const options = config && config.check_in.priority ? config.priorities : [];
 
   return (
-    <DsDialog
-      open
-      onOpenChange={(open) => !open && !busy && onClose()}
+    <PatientDialog
       title="Change priority"
-      description={`For ${row.patient?.name ?? 'this patient'}. A higher priority moves them up today's queue.`}
+      description={`For ${row.patient?.name ?? 'this patient'}. A higher priority moves them up today’s queue.`}
+      icon={Flag}
+      tone="amber"
+      size="sm"
+      busy={busy}
+      onClose={onClose}
       footer={
         <>
-          <DsButton disabled={busy} onClick={onClose}>
+          <PButton variant="ghost" disabled={busy} onClick={onClose}>
             Close
-          </DsButton>
-          <DsButton variant="primary" loading={busy} disabled={!config || options.length === 0 || choice === row.priority} onClick={() => action.run(row.id, 'priority', row.links.priority, { priority: choice }, (ok) => ok && onClose())}>
+          </PButton>
+          <PButton variant="primary" loading={busy} disabled={!config || options.length === 0 || choice === row.priority} onClick={() => action.run(row.id, 'priority', row.links.priority, { priority: choice }, (ok) => ok && onClose())}>
             Save priority
-          </DsButton>
+          </PButton>
         </>
       }
     >
       {failed ? (
-        <InlineNotice action={<DsButton size="sm" onClick={retry}>Try again</DsButton>}>The priority list did not load.</InlineNotice>
+        <ErrorBlock onRetry={retry}>The priority list did not load.</ErrorBlock>
       ) : !config ? (
-        <p className="py-4 text-[13px] text-[#64748B]" role="status">
-          Loading this clinic&apos;s priorities…
-        </p>
+        <SkeletonRows rows={2} />
       ) : options.length === 0 ? (
-        <InlineNotice tone="slate">This clinic does not use visit priorities. An administrator can switch them on in the check-in settings.</InlineNotice>
+        <Notice tone="slate">This clinic does not use visit priorities. An administrator can switch them on in the check-in settings.</Notice>
       ) : (
         <div role="radiogroup" aria-label="Priority" className="grid gap-2 sm:grid-cols-2">
           {options.map((option) => (
@@ -52,23 +55,19 @@ export function PriorityDialog({ row, action, onClose }: { row: QueueRow; action
               aria-checked={choice === option.value}
               onClick={() => setChoice(option.value)}
               className={cn(
-                'flex min-h-11 items-center justify-between rounded-xl border px-3.5 text-left text-[14px] font-semibold',
-                FOCUS_RING,
-                choice === option.value ? 'border-[#0B7A75] bg-[#E8F5F4] text-cx-text' : 'border-cx-line text-[#64748B] hover:border-cx-line-strong',
+                'flex min-h-11 items-center justify-between rounded-2xl border px-3.5 text-left text-[14px] font-semibold',
+                FOCUS,
+                choice === option.value ? 'border-[#0F766E] bg-[#F0FDFA] text-[#1D1D1F]' : 'border-[#D6E7E4] text-[#6E6E73] hover:border-[#99E6DA]',
               )}
             >
               {option.label}
-              {option.value === row.priority && <span className="text-[12px] font-medium text-[#64748B]">Current</span>}
+              {option.value === row.priority && <span className="text-[12px] font-medium text-[#6E6E73]">Current</span>}
             </button>
           ))}
         </div>
       )}
-      {action.error?.rowId === row.id && (
-        <div className="mt-3">
-          <InlineNotice>{action.error.message}</InlineNotice>
-        </div>
-      )}
-    </DsDialog>
+      {action.error?.rowId === row.id && <ErrorBlock>{action.error.message}</ErrorBlock>}
+    </PatientDialog>
   );
 }
 
@@ -81,24 +80,26 @@ export function DoctorDialog({ row, doctors, action, onClose }: { row: QueueRow;
   useEffect(() => setChoice(null), [row.id]);
 
   return (
-    <DsDialog
-      open
-      onOpenChange={(open) => !open && !busy && onClose()}
-      title="Change doctor"
+    <PatientDialog
+      title="Move to another queue"
       description={`${row.patient?.name ?? 'This patient'} is with ${row.doctor?.name ?? 'no doctor yet'}. Choose who will see them instead.`}
+      icon={Stethoscope}
+      tone="violet"
+      busy={busy}
+      onClose={onClose}
       footer={
         <>
-          <DsButton disabled={busy} onClick={onClose}>
+          <PButton variant="ghost" disabled={busy} onClick={onClose}>
             Close
-          </DsButton>
-          <DsButton variant="primary" loading={busy} disabled={choice === null} onClick={() => choice !== null && action.run(row.id, 'doctor', row.links.doctor, { practitioner_id: choice }, (ok) => ok && onClose())}>
-            Change doctor
-          </DsButton>
+          </PButton>
+          <PButton variant="primary" loading={busy} disabled={choice === null} onClick={() => choice !== null && action.run(row.id, 'doctor', row.links.doctor, { practitioner_id: choice }, (ok) => ok && onClose())}>
+            Move patient
+          </PButton>
         </>
       }
     >
       {options.length === 0 ? (
-        <InlineNotice tone="slate">No other doctor is on shift at this branch today.</InlineNotice>
+        <Notice tone="slate">No other doctor is on shift at this branch today.</Notice>
       ) : (
         <div role="radiogroup" aria-label="Doctor" className="space-y-2">
           {options.map((doctor) => (
@@ -108,23 +109,19 @@ export function DoctorDialog({ row, doctors, action, onClose }: { row: QueueRow;
               role="radio"
               aria-checked={choice === doctor.id}
               onClick={() => setChoice(doctor.id)}
-              className={cn('flex w-full min-w-0 items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left', FOCUS_RING, choice === doctor.id ? 'border-[#0B7A75] bg-[#E8F5F4]' : 'border-cx-line hover:border-cx-line-strong')}
+              className={cn('flex w-full min-w-0 items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left', FOCUS, choice === doctor.id ? 'border-[#0F766E] bg-[#F0FDFA]' : 'border-[#D6E7E4] hover:border-[#99E6DA]')}
             >
               <Avatar name={doctor.name} size="sm" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-semibold text-cx-text">{doctor.name}</span>
-                <span className="block truncate text-[12px] text-[#64748B]">{[doctor.practice, doctor.room, floorLabel(doctor.floor)].filter(Boolean).join(' · ') || doctor.shift_label}</span>
+                <span className="block truncate text-[14px] font-semibold text-[#1D1D1F]">{doctor.name}</span>
+                <span className="block truncate text-[12px] text-[#6E6E73]">{[doctor.practice, doctor.room, floorLabel(doctor.floor)].filter(Boolean).join(' · ') || doctor.shift_label}</span>
               </span>
-              <span className="shrink-0 text-[12px] tabular-nums text-[#64748B]">{formatNumber(doctor.waiting)} waiting</span>
+              <span className="shrink-0 text-[12px] tabular-nums text-[#6E6E73]">{formatNumber(doctor.waiting)} waiting</span>
             </button>
           ))}
         </div>
       )}
-      {action.error?.rowId === row.id && (
-        <div className="mt-3">
-          <InlineNotice>{action.error.message}</InlineNotice>
-        </div>
-      )}
-    </DsDialog>
+      {action.error?.rowId === row.id && <ErrorBlock>{action.error.message}</ErrorBlock>}
+    </PatientDialog>
   );
 }

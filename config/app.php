@@ -98,6 +98,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Trusted proxies
+    |--------------------------------------------------------------------------
+    |
+    | Behind a load balancer that ends TLS, the application only learns the
+    | request was https from the `X-Forwarded-*` headers, and those are believed
+    | only from the addresses listed here: a comma-separated list of proxy
+    | addresses or CIDR ranges, or `*` when the app is reachable only through
+    | the balancer. Left empty (the default) no forwarded header is trusted,
+    | which is correct when nginx on the same server ends TLS itself.
+    |
+    */
+
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |

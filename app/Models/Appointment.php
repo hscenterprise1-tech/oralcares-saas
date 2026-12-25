@@ -4,8 +4,10 @@ namespace App\Models;
 
 use App\AppointmentSource;
 use App\AppointmentStatus;
+use App\Services\Patient\PatientReach;
 use App\Traits\Auditable;
 use App\Traits\ClinicScoped;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -161,5 +163,18 @@ class Appointment extends Model
     public function queueEntry(): HasOne
     {
         return $this->hasOne(QueueEntry::class);
+    }
+
+    /**
+     * A doctor lists their own bookings and those of patients within their reach; everyone else is not narrowed.
+     *
+     * @param  Builder<Appointment>  $query
+     */
+    public function scopeWithinDoctorReach(Builder $query): void
+    {
+        $reach = app(PatientReach::class);
+        if ($reach->isNarrowed()) {
+            $query->where(fn (Builder $own) => $own->where('practitioner_id', $reach->doctorId())->orWhereIn('patient_id', $reach->patientIds()));
+        }
     }
 }

@@ -30,10 +30,10 @@ import { PeopleShell } from './components/PeopleShell';
  */
 
 const HUE = {
-  violet: '#7C6FE0',
+  violet: '#235496',
   green: '#2FA96B',
   orange: '#F59245',
-  blue: '#2F6BE4',
+  blue: '#235496',
 } as const;
 
 interface LeaveRow {

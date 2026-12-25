@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Inbox, Info, OctagonAlert } from 'lucide-r
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CrmOpenButton, tileStyle } from './CrmSurface';
+import { brandHue } from './crmBrandHue';
 
 /**
  * What goes inside a card.
@@ -16,15 +17,19 @@ import { CrmOpenButton, tileStyle } from './CrmSurface';
  */
 
 /** The module's own first colour, for anything that does not name one. */
-export const CRM_ACCENT = 'var(--crm-accent, #4F7DF3)';
+export const CRM_ACCENT = 'var(--crm-accent, #235496)';
 
-export const washStyle = (hue: string = CRM_ACCENT, strength = 11): React.CSSProperties => ({
-  backgroundColor: '#FFFFFF',
-  backgroundImage: `linear-gradient(100deg, color-mix(in srgb, ${hue} ${strength}%, #FFFFFF), color-mix(in srgb, ${hue} ${Math.round(strength / 5)}%, #FFFFFF) 90%)`,
-});
+export const washStyle = (hue: string = CRM_ACCENT, strength = 11): React.CSSProperties => {
+  const tone = brandHue(hue);
+
+  return {
+    backgroundColor: '#FFFFFF',
+    backgroundImage: `linear-gradient(100deg, color-mix(in srgb, ${tone} ${strength}%, #FFFFFF), color-mix(in srgb, ${tone} ${Math.round(strength / 5)}%, #FFFFFF) 90%)`,
+  };
+};
 
 /** A subject's colour deepened until small text in it reads on its own wash. */
-export const inkOf = (hue: string = CRM_ACCENT) => `color-mix(in srgb, ${hue} 55%, #10132B)`;
+export const inkOf = (hue: string = CRM_ACCENT) => `color-mix(in srgb, ${brandHue(hue)} 46%, #08162B)`;
 
 /* ───────────────────────────────────────────────────────────────────── tile */
 
@@ -204,9 +209,10 @@ export function CrmEmpty({
         <CrmTile icon={icon} hue={hue} size={compact ? 'sm' : 'lg'} className="absolute left-1/2 top-0 -translate-x-1/2" />
       </div>
 
-      <h3 className={cn('tracking-[-0.02em] text-ovs-crm-text-primary', compact ? 'text-[13.5px] font-semibold leading-[18px]' : 'text-[17px] font-medium leading-[22px]')}>
+      {/* An h2: an empty state follows the page's h1 or a section's h2, never skips a level to h3. */}
+      <h2 className={cn('tracking-[-0.02em] text-ovs-crm-text-primary', compact ? 'text-[13.5px] font-semibold leading-[18px]' : 'text-[17px] font-medium leading-[22px]')}>
         {title}
-      </h3>
+      </h2>
       {description && <p className="mt-1 max-w-[52ch] text-[12.5px] leading-[17px] text-ovs-crm-text-secondary">{description}</p>}
       {action && <div className="mt-3 flex flex-wrap items-center justify-center gap-2">{action}</div>}
     </div>
@@ -275,7 +281,7 @@ export interface CrmFact {
   wide?: boolean;
 }
 
-const FACT_HUES = ['#2F6BE4', '#7C6FE0', '#2A9DB0', '#2FA96B', '#E0932E', '#C2478C'];
+const FACT_HUES = ['#235496', '#235496', '#0E8793', '#2FA96B', '#E0932E', '#0B6B76'];
 
 /** Labelled values as a set of small washed tiles. A number is set large. */
 export function CrmFacts({ items, className }: { items: CrmFact[]; className?: string }) {
@@ -421,7 +427,7 @@ export function CrmBars({
                   point.value === 0
                     ? '#ECEEF4'
                     : point.value === top
-                      ? `linear-gradient(180deg, ${hue}, color-mix(in srgb, ${hue} 68%, #17123F))`
+                      ? `linear-gradient(180deg, ${hue}, color-mix(in srgb, ${hue} 68%, #08162B))`
                       : `linear-gradient(180deg, color-mix(in srgb, ${hue} 32%, #FFFFFF), color-mix(in srgb, ${hue} 60%, #FFFFFF))`,
               }}
             />

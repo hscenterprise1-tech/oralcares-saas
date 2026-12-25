@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Button } from '@/clinic/ui/Button';
+import { UserRoundCog } from 'lucide-react';
+import { ErrorBlock, PatientDialog, PButton } from '@/clinic/patients/kit';
 import { Field, Input, Select } from '@/clinic/ui/controls';
-import { Modal } from '@/clinic/ui/Modal';
 
 /**
  * Assign the patient's doctor (`PatientController::transfer`): one of the
- * clinic's practitioners, with an optional reason. The server checks the
- * permission and the practitioner again, keeps the assignment history and
- * writes the timeline.
+ * clinic's practising doctors, with an optional reason. The server checks the
+ * permission and the doctor again, keeps the assignment history and writes the
+ * timeline.
  */
 export function AssignDoctorDialog({
   url,
@@ -32,7 +32,10 @@ export function AssignDoctorDialog({
       { to_practitioner_id: Number(doctor), reason: reason.trim() || null },
       {
         preserveScroll: true,
-        onStart: () => setBusy(true),
+        onStart: () => {
+          setBusy(true);
+          setProblem(null);
+        },
         onFinish: () => setBusy(false),
         onError: (errors) => setProblem(Object.values(errors as Record<string, string>)[0] ?? 'Not saved.'),
         onSuccess: onClose,
@@ -40,37 +43,38 @@ export function AssignDoctorDialog({
     );
 
   return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && !busy && onClose()}
+    <PatientDialog
       title="Assign doctor"
-      description={current ? `Now assigned to ${current}. The change is kept in the patient's history.` : 'No doctor is assigned yet.'}
+      description={current ? `Now with ${current}. The change is kept in the patient’s history.` : 'No doctor is assigned yet.'}
+      icon={UserRoundCog}
+      tone="blue"
       size="sm"
+      busy={busy}
+      onClose={onClose}
       footer={
         <>
-          <Button tone="ghost" onClick={onClose} disabled={busy}>
+          <PButton variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
-          </Button>
-          <Button tone="primary" loading={busy} disabled={!doctor} onClick={save}>
+          </PButton>
+          <PButton variant="primary" loading={busy} disabled={!doctor} onClick={save}>
             Assign
-          </Button>
+          </PButton>
         </>
       }
     >
-      <div className="space-y-3">
-        <Field label="Doctor" htmlFor="assign-doctor" required error={problem ?? undefined}>
-          <Select
-            id="assign-doctor"
-            value={doctor}
-            placeholder="Choose a doctor"
-            onChange={(event) => setDoctor(event.target.value)}
-            options={practitioners.map((item) => ({ value: String(item.id), label: item.specialty ? `${item.name} · ${item.specialty}` : item.name }))}
-          />
-        </Field>
-        <Field label="Reason (optional)" htmlFor="assign-reason">
-          <Input id="assign-reason" value={reason} maxLength={255} onChange={(event) => setReason(event.target.value)} />
-        </Field>
-      </div>
-    </Modal>
+      {problem && <ErrorBlock>{problem}</ErrorBlock>}
+      <Field label="Doctor" htmlFor="assign-doctor" required>
+        <Select
+          id="assign-doctor"
+          value={doctor}
+          placeholder="Choose a doctor"
+          onChange={(event) => setDoctor(event.target.value)}
+          options={practitioners.map((item) => ({ value: String(item.id), label: item.specialty ? `${item.name} · ${item.specialty}` : item.name }))}
+        />
+      </Field>
+      <Field label="Reason (optional)" htmlFor="assign-reason">
+        <Input id="assign-reason" value={reason} maxLength={255} onChange={(event) => setReason(event.target.value)} />
+      </Field>
+    </PatientDialog>
   );
 }

@@ -52,7 +52,7 @@ type ToothRecord = {
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const humanise = (text: string) => text.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-const LABEL = 'mb-2 text-[11px] font-semibold uppercase tracking-wide text-cx-text-3';
+const LABEL = 'mb-2 text-[12px] font-semibold uppercase tracking-wide text-cx-text-3';
 
 /**
  * Everything about one tooth on one screen: what is charted now (and a way to change it, surface by surface), what is planned
@@ -119,7 +119,7 @@ export function ToothPanel(props: {
         <div className="min-w-0">
           <h3 className="text-[14.5px] font-semibold leading-5 text-cx-nav-ink">{toothName(tooth)}</h3>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold" style={{ background: t.bg, color: t.ink }}><span className="h-2 w-2 rounded-full" style={{ background: t.solid }} />{current?.label ?? state}{current?.surface && surfaces.length > 0 ? ` · ${surfaces.join('')}` : ''}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-bold" style={{ background: t.bg, color: t.ink }}><span className="h-2 w-2 rounded-full" style={{ background: t.solid }} />{current?.label ?? state}{current?.surface && surfaces.length > 0 ? ` · ${surfaces.join('')}` : ''}</span>
             <span className="text-[12px] text-cx-text-3">{saved ? `Last charted ${day(saved.at)}` : 'Not charted yet'}</span>
           </div>
         </div>
@@ -128,7 +128,7 @@ export function ToothPanel(props: {
       <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
         <div className="flex flex-col items-center gap-1.5">
           <SurfaceMap tooth={tooth} surfaces={surfaces} names={surfaceNames} colour={t.solid} enabled={Boolean(current?.surface)} readOnly={readOnly} onToggle={props.onSurface} />
-          <p className="max-w-[9.5rem] text-center text-[11.5px] leading-4 text-cx-text-3">{current?.surface ? 'Tap the surfaces it is on' : 'This is on the whole tooth'}</p>
+          <p className="max-w-[9.5rem] text-center text-[12px] leading-4 text-cx-text-3">{current?.surface ? 'Tap the surfaces it is on' : 'This is on the whole tooth'}</p>
         </div>
         <div>
           <p className={LABEL}>Finding</p>
@@ -184,10 +184,10 @@ export function ToothPanel(props: {
           <p className={LABEL}>Treatment on this tooth</p>
           <ul className="flex flex-col gap-1.5 text-[13px]">
             {mine.work.map((w, index) => (
-              <li key={`w${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F6F8FC] px-3 py-2"><span className="inline-flex items-center gap-2 font-semibold text-[#1D2E4A]"><Wrench className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />{w.label}</span><span className={cn('rounded-full px-2.5 py-0.5 text-[11.5px] font-bold', w.done ? 'bg-[#E3F6F4] text-[#0F6B64]' : 'bg-[#FFF3DC] text-[#9A4A06]')}>{w.done ? 'Done in this visit' : w.id ? 'On the plan · not done today' : 'Planned in this visit'}</span></li>
+              <li key={`w${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F6F8FC] px-3 py-2"><span className="inline-flex items-center gap-2 font-semibold text-[#1D2E4A]"><Wrench className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />{w.label}</span><span className={cn('rounded-full px-2.5 py-0.5 text-[12px] font-bold', w.done ? 'bg-[#E3F6F4] text-[#0F6B64]' : 'bg-[#FFF3DC] text-[#9A4A06]')}>{w.done ? 'Done in this visit' : w.id ? 'On the plan · not done today' : 'Planned in this visit'}</span></li>
             ))}
             {plannedHere.map((item) => (
-              <li key={`p${item.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FFFBF2] px-3 py-2"><span className="font-semibold text-[#1D2E4A]">{item.description}{item.surfaces.length > 0 && <span className="ml-1.5 text-[12px] font-medium text-cx-text-3">{item.surfaces.join('')}</span>}{item.plan && <span className="ml-1.5 text-[12px] font-medium text-cx-text-3">· {item.plan}</span>}</span><span className="rounded-full bg-[#FFF3DC] px-2.5 py-0.5 text-[11.5px] font-bold text-[#9A4A06]">{humanise(item.status ?? 'planned')}</span></li>
+              <li key={`p${item.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FFFBF2] px-3 py-2"><span className="font-semibold text-[#1D2E4A]">{item.description}{item.surfaces.length > 0 && <span className="ml-1.5 text-[12px] font-medium text-cx-text-3">{item.surfaces.join('')}</span>}{item.plan && <span className="ml-1.5 text-[12px] font-medium text-cx-text-3">· {item.plan}</span>}</span><span className="rounded-full bg-[#FFF3DC] px-2.5 py-0.5 text-[12px] font-bold text-[#9A4A06]">{humanise(item.status ?? 'planned')}</span></li>
             ))}
             {(record?.done ?? []).map((item, index) => (
               <li key={`d${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F4FBF9] px-3 py-2"><span className="font-semibold text-[#1D2E4A]">{item.name}{item.surfaces.length > 0 && <span className="ml-1.5 text-[12px] font-medium text-cx-text-3">{item.surfaces.join('')}</span>}</span><span className="text-[12px] font-semibold text-[#0F6B64]">Done {day(item.date)}</span></li>
@@ -228,7 +228,7 @@ export function ToothPanel(props: {
                         {entry.previous_status && <span className="ml-1.5 text-[12px] font-medium text-cx-text-3">was {conditions[entry.previous_status]?.label ?? humanise(entry.previous_status)}</span>}
                       </p>
                       {entry.notes && <p className="text-[12.5px] text-cx-text-2">{entry.notes}</p>}
-                      <p className="text-[11.5px] text-cx-text-3">{[day(entry.at), entry.doctor, entry.voided ? 'Removed from the record' : null].filter(Boolean).join(' · ')}</p>
+                      <p className="text-[12px] text-cx-text-3">{[day(entry.at), entry.doctor, entry.voided ? 'Removed from the record' : null].filter(Boolean).join(' · ')}</p>
                     </div>
                   </li>
                 );

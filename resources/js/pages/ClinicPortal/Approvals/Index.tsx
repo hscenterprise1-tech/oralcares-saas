@@ -41,6 +41,8 @@ interface ApprovalRequest {
   expires_at: string | null;
   decided_at: string | null;
   can: { decide: boolean; respond: boolean; cancel: boolean };
+  /** A merge's kept record. */
+  merge_into?: { name: string; uhid: string | null; url: string } | null;
 }
 
 type Links = Record<'approve' | 'reject' | 'clarify' | 'respond' | 'cancel', string>;
@@ -48,6 +50,8 @@ type Links = Record<'approve' | 'reject' | 'clarify' | 'respond' | 'cancel', str
 interface Props {
   requests: Paginated<ApprovalRequest>;
   tab: 'open' | 'decided';
+  /** The deleted patients page, for the owner. */
+  deleted_url: string | null;
   counts: { open: number; decided: number };
   /** The clinic's owner: sees every request and decides; anyone else sees their own. */
   owner: boolean;
@@ -103,7 +107,7 @@ type Dialog = { kind: 'approve' | 'reject' | 'clarify' | 'respond' | 'cancel'; r
  * withdraw their own. The server decides who sees and may do what; this page
  * only offers what each request's `can` says.
  */
-export default function ApprovalsIndex({ requests, tab, counts, owner, ownerMode, links, waiting, currency }: Props) {
+export default function ApprovalsIndex({ requests, tab, deleted_url, counts, owner, ownerMode, links, waiting, currency }: Props) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
   const [dialog, setDialog] = useState<Dialog>(null);
   const stepUp = useOwnerModeStepUp();
@@ -143,11 +147,19 @@ export default function ApprovalsIndex({ requests, tab, counts, owner, ownerMode
         tabs={(['open', 'decided'] as const).map((key) => ({
           key,
           label: key === 'open' ? 'Open' : 'Decided',
-          href: `${window.location.pathname}${key === 'decided' ? '?tab=decided' : ''}`,
+          href: `${window.location.pathname}${key === 'open' ? '' : `?tab=${key}`}`,
           active: tab === key,
           count: counts[key],
         }))}
       />
+
+      {deleted_url && (
+        <p className="mb-3 text-[13px]">
+          <Link href={deleted_url} className="font-semibold text-cx-nav-ink underline-offset-2 hover:underline">
+            Deleted patients and restore
+          </Link>
+        </p>
+      )}
 
       <Card>
         {empty ? (
@@ -229,6 +241,16 @@ function RequestRow({ request, owner, busy, onAct }: { request: ApprovalRequest;
         </div>
         <StatusBadge status={status.tone} label={status.label} />
       </div>
+
+      {request.merge_into && (
+        <p className="mt-2 text-[13.5px] text-cx-text">
+          <span className="font-semibold">Keeping: </span>
+          <Link href={request.merge_into.url} className="font-medium text-cx-nav-ink underline-offset-2 hover:underline">
+            {request.merge_into.name}
+            {request.merge_into.uhid ? ` (${request.merge_into.uhid})` : ''}
+          </Link>
+        </p>
+      )}
 
       <p className="mt-2 text-[13.5px] text-cx-text">
         <span className="font-semibold">Why: </span>

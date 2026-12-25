@@ -7,6 +7,7 @@ use App\Models\CommercialInvoice;
 use App\Models\CommercialPayment;
 use App\Services\ClinicContext;
 use App\Services\CRM\GstCalculationService;
+use App\Services\OwnerMode\OwnerMode;
 use App\Services\Provisioning\EntitlementResolver;
 use App\Services\ResourceLimitService;
 use App\Support\ClinicClock;
@@ -30,7 +31,7 @@ class SubscriptionPageController extends Controller
     public function index(): Response
     {
         $clinic = $this->clinicContext->clinic() ?? abort(403);
-        abort_unless($this->clinicContext->membership()?->is_primary_owner, 403, 'Only the owner can see the plan.');
+        app(OwnerMode::class)->assertOwnerPrivileges('Only the owner can see the plan.');
 
         $subscription = $this->limits->getActiveSubscription($clinic);
         $entitlement = $this->entitlements->forClinic($clinic);

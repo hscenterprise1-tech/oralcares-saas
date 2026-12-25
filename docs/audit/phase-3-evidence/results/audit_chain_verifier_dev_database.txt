@@ -1,0 +1,11 @@
+### dev, no boundary declared
+Chain broken at security_audit_logs.id = 1 (auth.login). Entries from here on cannot be trusted.
+  id 1 (auth.login): timezone — Does not verify as stored, but does when its time is read as UTC: written before the application clock zone changed.
+  id 2 (auth.login): timezone — Does not verify as stored, but does when its time is read as UTC: written before the application clock zone changed.
+  id 3 (auth.login): timezone — Does not verify as stored, but does when its time is read as UTC: written before the application clock zone changed.
+3 of 25 entries fail (3 timezone); the rest verify.
+Every failure is of the clock-zone kind and they are the first entries of the chain. If the shipped security log confirms they were written while the application kept UTC, declare it with SECURITY_AUDIT_UTC_UNTIL_ID=3. Nothing is rewritten.
+exit=0
+
+### dev, boundary declared on the command line (--utc-until-id=3)
+Audit chain intact: 25 entries verified, 3 of them read as UTC up to id 3, as declared.

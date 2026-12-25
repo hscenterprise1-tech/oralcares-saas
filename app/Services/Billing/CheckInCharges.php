@@ -18,6 +18,7 @@ use App\Services\BillingService;
 use App\Services\PaymentService;
 use App\Services\Reception\PatientFlowConfigService;
 use App\Support\Specialty\PracticeAreas;
+use App\VisitPriority;
 use DomainException;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -43,6 +44,7 @@ class CheckInCharges
         protected BillingService $billing,
         protected PaymentService $payments,
         protected PatientFlowConfigService $flow,
+        protected VisitFees $visitFees,
     ) {}
 
     /** The practitioner's consultation fee, or null when none is set. */
@@ -69,9 +71,10 @@ class CheckInCharges
      * completed session (`SessionPackages::paidFor`, at checkout).
      * Registering a patient on its own never charges anything.
      */
-    public function dueAtCheckIn(Clinic $clinic, Patient $patient, PatientVisit $visit, ?ClinicEmployee $doctor, User $user): ?float
+    public function dueAtCheckIn(Clinic $clinic, Patient $patient, PatientVisit $visit, ?ClinicEmployee $doctor, User $user, ?int $planId = null): ?float
     {
-        $fee = $this->feeFor($doctor);
+        $quote = $this->quoteFor($clinic, $patient, $visit, $doctor, $planId);
+        $fee = $quote !== null ? ($quote['total'] > 0 ? $quote['total'] : null) : $this->feeFor($doctor);
         if (! $this->collectsAtCheckIn($clinic) || $fee === null || ! $user->hasClinicPermission(ClinicPermission::BillingCreate)) {
             return null;
         }
@@ -81,6 +84,25 @@ class CheckInCharges
         }
 
         return $fee;
+    }
+
+    /**
+     * The clinic's fee rules applied to this visit (kind, reason and itemised lines), or null when the
+     * rules do not apply and the doctor's own fee prices the visit as before.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function quoteFor(Clinic $clinic, Patient $patient, PatientVisit $visit, ?ClinicEmployee $doctor, ?int $planId = null): ?array
+    {
+        $branch = Branch::query()->withoutGlobalScopes()->find($visit->branch_id);
+        if ($branch === null) {
+            return null;
+        }
+        $specialty = $this->specialtyOf($visit);
+        $module = $specialty !== null ? app(PracticeAreas::class)->moduleOfSpecialty($specialty) : null;
+        $emergency = $visit->queueItem?->priority === VisitPriority::Emergency;
+
+        return $this->visitFees->quote($clinic, $branch, $patient, $doctor, $module, $emergency, $planId, $visit->id);
     }
 
     /** Whether the visit's module takes a consultation charge at check-in (`clinic_specialties.modules.*.charges_at_check_in`, default yes). */
@@ -119,9 +141,10 @@ class CheckInCharges
      * @param  array{method: string, amount: float|int|string, reference?: ?string}|null  $payment
      * @return array{bill: PatientBilling, payment: ?PatientBillingPayment}|null
      */
-    public function chargeVisit(Clinic $clinic, Branch $branch, Patient $patient, PatientVisit $visit, ?ClinicEmployee $doctor, User $user, ?ClinicEmployee $performer, ?array $payment, bool $verify = false, ?float $expected = null, ?bool $payLater = null): ?array
+    public function chargeVisit(Clinic $clinic, Branch $branch, Patient $patient, PatientVisit $visit, ?ClinicEmployee $doctor, User $user, ?ClinicEmployee $performer, ?array $payment, bool $verify = false, ?float $expected = null, ?bool $payLater = null, ?int $planId = null): ?array
     {
-        $fee = $this->dueAtCheckIn($clinic, $patient, $visit, $doctor, $user);
+        $fee = $this->dueAtCheckIn($clinic, $patient, $visit, $doctor, $user, $planId);
+        $quote = $fee !== null ? $this->quoteFor($clinic, $patient, $visit, $doctor, $planId) : null;
         if ($verify && round((float) $expected, 2) !== round((float) $fee, 2)) {
             throw ValidationException::withMessages(['expected_charge' => $fee === null
                 ? 'Nothing is charged at check-in for this visit. Check the visit and submit again.'
@@ -145,7 +168,7 @@ class CheckInCharges
                 throw ValidationException::withMessages(['payment' => 'You cannot take payments.']);
             }
             $method = PaymentMethod::tryFrom((string) ($payment['method'] ?? ''));
-            if ($method === null || ! in_array($method, $this->payments->acceptedMethods($clinic, atDesk: true), true)) {
+            if ($method === null || ! in_array($method, $this->payments->acceptedMethods($clinic, atDesk: true, branchId: $branch->id), true)) {
                 throw ValidationException::withMessages(['payment.method' => 'Choose how the patient is paying.']);
             }
         }
@@ -157,13 +180,24 @@ class CheckInCharges
             clinic: $clinic,
             patient: $patient,
             branch: $branch,
-            items: [[
-                'item_type' => PatientBillingItem::TYPE_CONSULTATION,
-                'description' => 'Consultation',
-                'quantity' => 1,
-                'unit_price' => $fee,
-                'source' => $visit,
-            ]],
+            items: $quote !== null
+                ? collect($quote['lines'])->where('amount', '>', 0)->map(fn (array $line) => [
+                    'item_type' => PatientBillingItem::TYPE_CONSULTATION,
+                    'description' => $line['description'],
+                    'quantity' => 1,
+                    'unit_price' => $line['amount'],
+                    'source' => $visit,
+                    'fee_version_id' => $line['fee_version_id'],
+                    'fee_key' => $line['fee_key'],
+                    'fee_case_id' => $quote['case_id'],
+                ])->values()->all()
+                : [[
+                    'item_type' => PatientBillingItem::TYPE_CONSULTATION,
+                    'description' => 'Consultation',
+                    'quantity' => 1,
+                    'unit_price' => $fee,
+                    'source' => $visit,
+                ]],
             doctor: $doctor,
             creator: $performer,
         );

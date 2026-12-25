@@ -78,7 +78,7 @@ function Page({ messages, counts, filters, days, links }: Props) {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <KpiCard tone="rose" icon={TriangleAlert} label="Not reached" period={`Last ${days} days`} description="Messages that did not reach the patient" value={String(counts.failed)} note={null} href={null} onSelect={() => show('failed')} active={filters.view === 'failed'} />
-        <KpiCard tone="blue" icon={Clock} label="Waiting" period="Will go on their own" description="Messages waiting to go" value={String(counts.waiting)} note={null} href={null} onSelect={() => show('waiting')} active={filters.view === 'waiting'} />
+        <KpiCard tone="blue" icon={Clock} label="Waiting" period="Not sent yet" description="Messages waiting to go" value={String(counts.waiting)} note={null} href={null} onSelect={() => show('waiting')} active={filters.view === 'waiting'} />
         <KpiCard tone="mint" icon={Send} label="Sent" period={`Last ${days} days`} description="Messages sent" value={String(counts.sent)} note={null} href={null} onSelect={() => show('sent')} active={filters.view === 'sent'} />
       </div>
 

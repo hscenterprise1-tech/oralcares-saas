@@ -73,10 +73,10 @@ export interface ContactFilterState {
 /** How far a prospect has come, in the order a sale moves. */
 export const INTEREST_STAGES = [
   { key: 'new', label: 'Not contacted', hue: '#8C9BB5' },
-  { key: 'contacted', label: 'Messaged', hue: '#2F6BE4' },
+  { key: 'contacted', label: 'Messaged', hue: '#235496' },
   { key: 'interested', label: 'Interested', hue: '#1F9D66' },
   { key: 'not_interested', label: 'Not interested', hue: '#E5484D' },
-  { key: 'converted', label: 'Became a deal', hue: '#7C6FE0' },
+  { key: 'converted', label: 'Became a deal', hue: '#235496' },
 ] as const;
 
 export interface ContactFilterOptions {

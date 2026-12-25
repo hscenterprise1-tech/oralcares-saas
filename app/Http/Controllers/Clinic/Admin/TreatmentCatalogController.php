@@ -10,6 +10,7 @@ use App\Models\CatalogStage;
 use App\Models\CatalogStageProcedure;
 use App\Models\CatalogTreatment;
 use App\Models\CatalogTreatmentVersion;
+use App\Services\Clinic\BranchAccess;
 use App\Services\ClinicContext;
 use App\Services\Treatment\TreatmentCatalog;
 use Illuminate\Database\Eloquent\Collection;
@@ -53,6 +54,7 @@ class TreatmentCatalogController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        app(BranchAccess::class)->authorizeClinicWide();
         $data = $request->validate([
             'specialty_key' => ['required', 'string', 'max:50'],
             'code' => ['required', 'string', 'max:40', Rule::unique('catalog_treatments', 'code')->where('clinic_id', $this->clinicContext->clinic()->id)],
@@ -94,6 +96,7 @@ class TreatmentCatalogController extends Controller
 
     public function storeVersion(Request $request, CatalogTreatment $treatment): JsonResponse
     {
+        app(BranchAccess::class)->authorizeClinicWide();
         $this->inActiveClinic($treatment);
         if ($request->filled('from_version_id')) {
             $source = $treatment->versions()->whereKey((int) $request->input('from_version_id'))->firstOrFail();
@@ -106,6 +109,7 @@ class TreatmentCatalogController extends Controller
 
     public function updateVersion(Request $request, CatalogTreatment $treatment, CatalogTreatmentVersion $version): JsonResponse
     {
+        app(BranchAccess::class)->authorizeClinicWide();
         $this->inActiveClinic($treatment, $version);
         abort_unless($version->catalog_treatment_id === $treatment->id, 404);
 
@@ -114,6 +118,7 @@ class TreatmentCatalogController extends Controller
 
     public function publish(Request $request, CatalogTreatment $treatment, CatalogTreatmentVersion $version): JsonResponse
     {
+        app(BranchAccess::class)->authorizeClinicWide();
         $this->inActiveClinic($treatment, $version);
         abort_unless($version->catalog_treatment_id === $treatment->id, 404);
 
@@ -123,6 +128,7 @@ class TreatmentCatalogController extends Controller
     /** Limit the treatment to practitioners with one practice-area capability, or lift the limit (null). */
     public function setCapability(Request $request, CatalogTreatment $treatment): JsonResponse
     {
+        app(BranchAccess::class)->authorizeClinicWide();
         $this->inActiveClinic($treatment);
         $capability = $request->validate(['required_capability' => ['present', 'nullable', 'string', 'max:60']])['required_capability'];
 
@@ -131,6 +137,7 @@ class TreatmentCatalogController extends Controller
 
     public function setActive(Request $request, CatalogTreatment $treatment): JsonResponse
     {
+        app(BranchAccess::class)->authorizeClinicWide();
         $this->inActiveClinic($treatment);
         $active = (bool) $request->validate(['active' => ['required', 'boolean']])['active'];
 

@@ -18,6 +18,7 @@ export function Modal({
   size = 'md',
   variant = 'default',
   bodyClassName,
+  className,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -28,6 +29,8 @@ export function Modal({
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'wide' | 'form' | 'case';
   /** Extra classes for the scrolling body (e.g. a plain white body when the dialog itself is the only surface). */
   bodyClassName?: string;
+  /** Extra classes for the dialog itself. */
+  className?: string;
   /**
    * `desk`: the front desk's look (New Case / Repeat Case) — a pale
    * blue-lavender body that white cards sit on, and a short fade-and-rise
@@ -83,6 +86,7 @@ export function Modal({
             // New Case: wide enough to pair its fields and keep its health chips on one line; a full-height sheet on a phone.
             size === 'case' && 'w-[calc(100vw-32px)] max-w-[880px] max-sm:inset-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0',
             size === 'wide' && 'w-[calc(100vw-32px)] max-w-[1120px] max-sm:inset-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0',
+            className,
           )}
         >
           <div className={cn('flex items-start justify-between gap-3 border-b border-clinic-border px-5 pb-4 pt-5 sm:px-6', desk && 'pb-3.5 pt-4')}>

@@ -41,6 +41,7 @@ use Tests\Support\ReceptionFixture;
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-22 10:00', 'Asia/Kolkata'));
     $this->f = ReceptionFixture::make('owner-command-center');
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     $this->subscription = CompanySubscription::factory()->create([
         'clinic_id' => $this->f->clinic->id, 'max_users' => 5, 'max_doctors' => 2, 'max_staff' => 3, 'max_branches' => 1,
     ]);
@@ -58,27 +59,26 @@ beforeEach(function () {
         return $props;
     };
     $this->sections = function (callable $as): array {
-        $props = ($this->props)($as);
-        expect($props)->toHaveKey('sections');
+        ($this->props)($as);
 
-        return $props['sections'];
+        return managementSections();
     };
     $this->asOwnerInOwnerMode = fn () => $this->actingAs($this->f->owner)->withSession(withOwnerMode($this->f->session));
     $this->attention = fn (array $sections) => collect($sections['decisions']['items'] ?? [])->keyBy('id');
 });
 
 test('the owner and an administrator land on the Command Center; other roles do not', function () {
-    ($this->asOwnerInOwnerMode)()->get('/clinic/dashboard')->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/CommandCenter/Index', false)->where('is_owner', true));
+    ($this->asOwnerInOwnerMode)()->get('/clinic/dashboard')->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', false)->where('is_owner', true));
 
     [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
     $this->actingAs($admin)->withSession($session)->get('/clinic/dashboard')
-        ->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/CommandCenter/Index', false)->where('is_owner', false));
+        ->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', false)->where('is_owner', false));
 
-    // Everyone else goes to their own home: the Front Desk, Billing or the Calendar.
+    // Everyone else has a dashboard of their own, never the Command Center.
     foreach ([ClinicRole::Receptionist, ClinicRole::BillingStaff, ClinicRole::Doctor] as $role) {
         [$user, $memberSession] = $this->f->memberWithRole($role);
-        $this->actingAs($user)->withSession($memberSession)->get('/clinic/dashboard')->assertRedirect();
-        expect($this->actingAs($user)->withSession($memberSession)->get('/clinic/dashboard')->headers->get('Location'))->not->toEndWith('/clinic/dashboard');
+        $this->actingAs($user)->withSession($memberSession)->get('/clinic/dashboard')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', false)->missing('sections'));
     }
 });
 
@@ -212,11 +212,16 @@ test('the owner sees the plan as the platform enforces it, the workforce and wha
         ->and(collect($people['seats'])->pluck('allowed')->unique()->all())->toBe([null]);
 });
 
-test('the Command Center is a management view: it carries no patient-intake quick actions', function () {
-    expect(($this->props)($this->asOwnerInOwnerMode))->not->toHaveKey('actions');
+test('whoever runs the clinic has the patient-intake quick actions on the one Dashboard', function () {
+    // Navigation lives in the sidebar: those running the clinic start with no row of buttons above the figures, but the
+    // buttons are on their Dashboard, one switch away in Customize.
+    $buttons = fn (array $props) => collect($props['layout'])->whereIn('id', ['new_case', 'repeat_case'])->pluck('hidden', 'id')->all();
+    expect(($this->props)($this->asOwnerInOwnerMode)['actions'])->toBe([])
+        ->and($buttons(($this->props)($this->asOwnerInOwnerMode)))->toBe(['new_case' => true, 'repeat_case' => true]);
 
     [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
-    expect(($this->props)(fn () => $this->actingAs($admin)->withSession($session)))->not->toHaveKey('actions');
+    $asAdmin = fn () => $this->actingAs($admin)->withSession($session);
+    expect($buttons(($this->props)($asAdmin)))->toBe(['new_case' => true, 'repeat_case' => true]);
 });
 
 test('spending counts every expense waiting on someone, and each count opens exactly those, however old', function () {
@@ -295,10 +300,11 @@ test('owner-only blocks go to the owner from sign-in, never to staff, and staff 
         ->and(($this->attention)($adminSections)->keys()->all())->toContain('expenses_to_decide', 'expenses_to_pay')
         ->and($adminSections['spending']['to_decide']['count'])->toBe(1);
 
-    // Front desk and billing staff never reach the Command Center: they are sent to their own home.
-    foreach ([[ClinicRole::Receptionist, 'clinic.reception'], [ClinicRole::BillingStaff, 'clinic.billing.index']] as [$role, $home]) {
+    // Front desk and billing staff never reach the Command Center: each has their own dashboard.
+    foreach ([[ClinicRole::Receptionist, 'reception'], [ClinicRole::BillingStaff, 'billing']] as [$role, $kind]) {
         [$user, $session] = $this->f->memberWithRole($role);
-        $this->actingAs($user)->withSession($session)->get('/clinic/dashboard')->assertRedirect(route($home));
+        $this->actingAs($user)->withSession($session)->get('/clinic/dashboard')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', false)->missing('sections'));
     }
 });
 

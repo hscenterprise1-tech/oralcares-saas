@@ -1,3 +1,4 @@
+import { FilterSelect } from '@/pages/ClinicPortal/Patients/components/patient360/v2/ui';
 import { useState } from 'react';
 import { ArrowRightLeft, Boxes, Check, Hourglass, Minus, Pencil, Plus, Search, ShoppingCart, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { day } from '@/clinic/billing/BillingFrame';
@@ -24,7 +25,7 @@ interface Props {
   items: Item[];
   categories: Option[];
   initialView: View;
-  can: { use: boolean; manage: boolean };
+  can: { use: boolean; manage: boolean; manageShared: boolean };
   hasOtherBranches: boolean;
   onAct: (action: ItemAction, item: Item) => void;
   onAdd: () => void;
@@ -40,8 +41,8 @@ export function Stock({ items, categories, initialView, can, hasOtherBranches, o
     return (
       <EmptyState
         title="No items yet"
-        description={can.manage ? 'Add the things you keep, like gloves, filling material or medicines. Then add how many you have.' : 'The clinic has not added any stock items yet.'}
-        action={can.manage ? <Button tone="primary" onClick={onAdd}>Add item</Button> : undefined}
+        description={can.manageShared ? 'Add the things you keep, like gloves, filling material or medicines. Then add how many you have.' : 'The clinic has not added any stock items yet.'}
+        action={can.manageShared ? <Button tone="primary" onClick={onAdd}>Add item</Button> : undefined}
       />
     );
   }
@@ -76,19 +77,7 @@ export function Stock({ items, categories, initialView, can, hasOtherBranches, o
           />
         </label>
         {used.length > 1 && (
-          <div role="group" aria-label="Kind of item" className="flex flex-wrap gap-2">
-            {[{ value: '', label: 'Every kind' }, ...used].map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={category === option.value}
-                onClick={() => setCategory(option.value)}
-                className={cn('h-9 rounded-full border px-4 text-[13px] font-semibold transition', category === option.value ? 'border-transparent bg-[#0F766E] text-white' : 'border-[#D6E7EC] bg-white text-cx-nav-ink hover:bg-[#F0FDFA]')}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <FilterSelect className="h-11 shrink-0" label="Kind of item" value={category} onChange={setCategory} options={[{ value: '', label: 'Every kind' }, ...used]} />
         )}
         {view === 'buy' && buy.length > 0 && onOrder && (
           <Button tone="primary" icon={ShoppingCart} onClick={onOrder} className="ml-auto">
@@ -198,7 +187,7 @@ function ItemCard({ item, kind, can, canSend, onAct }: { item: Item; kind: strin
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#E8EEF2] pt-3">
             <SmallAction icon={SlidersHorizontal} label="Fix count" onClick={() => onAct('adjust', item)} />
             {canSend && item.is_active && item.on_hand > 0 && <SmallAction icon={ArrowRightLeft} label="Send to branch" onClick={() => onAct('send', item)} />}
-            <SmallAction icon={Pencil} label="Edit" onClick={() => onAct('edit', item)} />
+            {can.manageShared && <SmallAction icon={Pencil} label="Edit" onClick={() => onAct('edit', item)} />}
           </div>
         )}
       </div>

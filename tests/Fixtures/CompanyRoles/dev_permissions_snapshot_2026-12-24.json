@@ -1,0 +1,713 @@
+{
+ "note": "SELECT of spatie_permissions (guard web) with the number of roles holding each, development database, 24 Dec 2026",
+ "permissions": [
+  {
+   "name": "analytics.view",
+   "holders": 0
+  },
+  {
+   "name": "appointment.create",
+   "holders": 2
+  },
+  {
+   "name": "appointment.manage",
+   "holders": 2
+  },
+  {
+   "name": "appointment.view",
+   "holders": 3
+  },
+  {
+   "name": "approve-discounts",
+   "holders": 4
+  },
+  {
+   "name": "approve-expenses",
+   "holders": 3
+  },
+  {
+   "name": "approve-leave",
+   "holders": 4
+  },
+  {
+   "name": "approve-payroll",
+   "holders": 4
+  },
+  {
+   "name": "approve-trial-extensions",
+   "holders": 4
+  },
+  {
+   "name": "assign-leads",
+   "holders": 4
+  },
+  {
+   "name": "billing.create",
+   "holders": 3
+  },
+  {
+   "name": "billing.view",
+   "holders": 2
+  },
+  {
+   "name": "billing.view_own_fees",
+   "holders": 1
+  },
+  {
+   "name": "branch.manage",
+   "holders": 1
+  },
+  {
+   "name": "catalog.manage",
+   "holders": 1
+  },
+  {
+   "name": "clinical.cross_branch",
+   "holders": 2
+  },
+  {
+   "name": "clinical.edit",
+   "holders": 2
+  },
+  {
+   "name": "clinical.view",
+   "holders": 2
+  },
+  {
+   "name": "clinics.manage",
+   "holders": 0
+  },
+  {
+   "name": "clinics.view",
+   "holders": 0
+  },
+  {
+   "name": "collections.view",
+   "holders": 2
+  },
+  {
+   "name": "consent.manage",
+   "holders": 3
+  },
+  {
+   "name": "convert leads",
+   "holders": 7
+  },
+  {
+   "name": "create leads",
+   "holders": 7
+  },
+  {
+   "name": "crm.create",
+   "holders": 0
+  },
+  {
+   "name": "crm.delete",
+   "holders": 0
+  },
+  {
+   "name": "crm.update",
+   "holders": 0
+  },
+  {
+   "name": "crm.view",
+   "holders": 0
+  },
+  {
+   "name": "dashboard.view",
+   "holders": 0
+  },
+  {
+   "name": "day_closing.approve",
+   "holders": 0
+  },
+  {
+   "name": "day_closing.perform",
+   "holders": 1
+  },
+  {
+   "name": "day_closing.view",
+   "holders": 1
+  },
+  {
+   "name": "dental_lab.manage",
+   "holders": 1
+  },
+  {
+   "name": "dental.desk.run",
+   "holders": 2
+  },
+  {
+   "name": "departments.manage",
+   "holders": 3
+  },
+  {
+   "name": "diagnostics.manage",
+   "holders": 1
+  },
+  {
+   "name": "discount.apply",
+   "holders": 1
+  },
+  {
+   "name": "documents.manage",
+   "holders": 3
+  },
+  {
+   "name": "edit own leads",
+   "holders": 7
+  },
+  {
+   "name": "emergency-marketing-killswitch",
+   "holders": 3
+  },
+  {
+   "name": "employees.manage",
+   "holders": 3
+  },
+  {
+   "name": "employees.view",
+   "holders": 6
+  },
+  {
+   "name": "expense.approve",
+   "holders": 0
+  },
+  {
+   "name": "expense.manage",
+   "holders": 0
+  },
+  {
+   "name": "expense.view",
+   "holders": 0
+  },
+  {
+   "name": "finance.manage",
+   "holders": 0
+  },
+  {
+   "name": "finance.view",
+   "holders": 0
+  },
+  {
+   "name": "front_office.operate",
+   "holders": 2
+  },
+  {
+   "name": "imaging.manage",
+   "holders": 1
+  },
+  {
+   "name": "inventory.manage",
+   "holders": 1
+  },
+  {
+   "name": "inventory.use",
+   "holders": 2
+  },
+  {
+   "name": "inventory.view",
+   "holders": 3
+  },
+  {
+   "name": "leads.create",
+   "holders": 0
+  },
+  {
+   "name": "leads.delete",
+   "holders": 0
+  },
+  {
+   "name": "leads.update",
+   "holders": 0
+  },
+  {
+   "name": "leads.view",
+   "holders": 0
+  },
+  {
+   "name": "leave.approve",
+   "holders": 1
+  },
+  {
+   "name": "leave.request",
+   "holders": 4
+  },
+  {
+   "name": "manage billing",
+   "holders": 0
+  },
+  {
+   "name": "manage_activities",
+   "holders": 4
+  },
+  {
+   "name": "manage_contacts",
+   "holders": 4
+  },
+  {
+   "name": "manage_leads",
+   "holders": 4
+  },
+  {
+   "name": "manage_organizations",
+   "holders": 4
+  },
+  {
+   "name": "manage_tasks",
+   "holders": 4
+  },
+  {
+   "name": "manage-attendance",
+   "holders": 4
+  },
+  {
+   "name": "manage-crm-settings",
+   "holders": 3
+  },
+  {
+   "name": "manage-employees",
+   "holders": 5
+  },
+  {
+   "name": "manage-expenses",
+   "holders": 4
+  },
+  {
+   "name": "manage-incentives",
+   "holders": 4
+  },
+  {
+   "name": "manage-lead-imports",
+   "holders": 3
+  },
+  {
+   "name": "manage-leave",
+   "holders": 4
+  },
+  {
+   "name": "manage-marketing-compliance",
+   "holders": 3
+  },
+  {
+   "name": "manage-marketing-contacts",
+   "holders": 4
+  },
+  {
+   "name": "manage-marketing-settings",
+   "holders": 3
+  },
+  {
+   "name": "manage-marketing-templates",
+   "holders": 4
+  },
+  {
+   "name": "manage-notifications",
+   "holders": 3
+  },
+  {
+   "name": "manage-organizations",
+   "holders": 5
+  },
+  {
+   "name": "manage-packages",
+   "holders": 3
+  },
+  {
+   "name": "manage-payroll",
+   "holders": 4
+  },
+  {
+   "name": "manage-quotations",
+   "holders": 6
+  },
+  {
+   "name": "manage-refunds",
+   "holders": 3
+  },
+  {
+   "name": "manage-sales-targets",
+   "holders": 4
+  },
+  {
+   "name": "manage-sales-teams",
+   "holders": 4
+  },
+  {
+   "name": "manage-settings",
+   "holders": 3
+  },
+  {
+   "name": "manage-support",
+   "holders": 6
+  },
+  {
+   "name": "manage-support-targets",
+   "holders": 5
+  },
+  {
+   "name": "manage-trials",
+   "holders": 6
+  },
+  {
+   "name": "onboarding.manage",
+   "holders": 0
+  },
+  {
+   "name": "package.sell",
+   "holders": 3
+  },
+  {
+   "name": "patient.create",
+   "holders": 2
+  },
+  {
+   "name": "patient.edit",
+   "holders": 2
+  },
+  {
+   "name": "patient.merge",
+   "holders": 2
+  },
+  {
+   "name": "patient.search",
+   "holders": 4
+  },
+  {
+   "name": "patient.view",
+   "holders": 4
+  },
+  {
+   "name": "payment.collect",
+   "holders": 3
+  },
+  {
+   "name": "payroll.manage",
+   "holders": 0
+  },
+  {
+   "name": "payroll.view",
+   "holders": 0
+  },
+  {
+   "name": "physio.session.confirm",
+   "holders": 2
+  },
+  {
+   "name": "practitioner.manage",
+   "holders": 1
+  },
+  {
+   "name": "prescription.manage",
+   "holders": 2
+  },
+  {
+   "name": "price.override",
+   "holders": 1
+  },
+  {
+   "name": "profit.view",
+   "holders": 0
+  },
+  {
+   "name": "queue.manage",
+   "holders": 3
+  },
+  {
+   "name": "record-payment",
+   "holders": 4
+  },
+  {
+   "name": "refund.process",
+   "holders": 0
+  },
+  {
+   "name": "renewals.manage",
+   "holders": 0
+  },
+  {
+   "name": "reports.financial",
+   "holders": 1
+  },
+  {
+   "name": "reports.view",
+   "holders": 2
+  },
+  {
+   "name": "roles.manage",
+   "holders": 4
+  },
+  {
+   "name": "send-marketing-campaigns",
+   "holders": 4
+  },
+  {
+   "name": "settings.manage",
+   "holders": 1
+  },
+  {
+   "name": "staff.documents.verify",
+   "holders": 1
+  },
+  {
+   "name": "staff.manage",
+   "holders": 1
+  },
+  {
+   "name": "subscriptions.manage",
+   "holders": 0
+  },
+  {
+   "name": "subscriptions.view",
+   "holders": 0
+  },
+  {
+   "name": "support.assign",
+   "holders": 0
+  },
+  {
+   "name": "support.reply",
+   "holders": 0
+  },
+  {
+   "name": "support.view",
+   "holders": 0
+  },
+  {
+   "name": "tasks.manage",
+   "holders": 0
+  },
+  {
+   "name": "tasks.view",
+   "holders": 0
+  },
+  {
+   "name": "teams.manage",
+   "holders": 3
+  },
+  {
+   "name": "treatment.execute",
+   "holders": 2
+  },
+  {
+   "name": "treatment.start",
+   "holders": 2
+  },
+  {
+   "name": "trials.manage",
+   "holders": 0
+  },
+  {
+   "name": "trials.provision",
+   "holders": 4
+  },
+  {
+   "name": "view executive dashboard",
+   "holders": 3
+  },
+  {
+   "name": "view own leads",
+   "holders": 1
+  },
+  {
+   "name": "view_crm",
+   "holders": 4
+  },
+  {
+   "name": "view-ai-content",
+   "holders": 4
+  },
+  {
+   "name": "view-all-customers",
+   "holders": 9
+  },
+  {
+   "name": "view-all-leads",
+   "holders": 5
+  },
+  {
+   "name": "view-analytics",
+   "holders": 4
+  },
+  {
+   "name": "view-attendance",
+   "holders": 5
+  },
+  {
+   "name": "view-audit-logs",
+   "holders": 4
+  },
+  {
+   "name": "view-branches",
+   "holders": 0
+  },
+  {
+   "name": "view-campaigns",
+   "holders": 4
+  },
+  {
+   "name": "view-clinics",
+   "holders": 0
+  },
+  {
+   "name": "view-contacts",
+   "holders": 10
+  },
+  {
+   "name": "view-crm",
+   "holders": 8
+  },
+  {
+   "name": "view-crm-analytics",
+   "holders": 4
+  },
+  {
+   "name": "view-demos",
+   "holders": 8
+  },
+  {
+   "name": "view-doctors",
+   "holders": 0
+  },
+  {
+   "name": "view-employees",
+   "holders": 6
+  },
+  {
+   "name": "view-expenses",
+   "holders": 5
+  },
+  {
+   "name": "view-finance",
+   "holders": 5
+  },
+  {
+   "name": "view-incentives",
+   "holders": 4
+  },
+  {
+   "name": "view-integrations",
+   "holders": 5
+  },
+  {
+   "name": "view-invoices",
+   "holders": 5
+  },
+  {
+   "name": "view-leads",
+   "holders": 8
+  },
+  {
+   "name": "view-leave",
+   "holders": 5
+  },
+  {
+   "name": "view-marketing",
+   "holders": 5
+  },
+  {
+   "name": "view-notifications",
+   "holders": 4
+  },
+  {
+   "name": "view-onboarding",
+   "holders": 5
+  },
+  {
+   "name": "view-operations",
+   "holders": 0
+  },
+  {
+   "name": "view-organizations",
+   "holders": 9
+  },
+  {
+   "name": "view-payments",
+   "holders": 5
+  },
+  {
+   "name": "view-payroll",
+   "holders": 4
+  },
+  {
+   "name": "view-pending-onboarding",
+   "holders": 0
+  },
+  {
+   "name": "view-pipeline",
+   "holders": 8
+  },
+  {
+   "name": "view-plans",
+   "holders": 10
+  },
+  {
+   "name": "view-platform",
+   "holders": 3
+  },
+  {
+   "name": "view-provisioning",
+   "holders": 5
+  },
+  {
+   "name": "view-quotations",
+   "holders": 8
+  },
+  {
+   "name": "view-renewals",
+   "holders": 6
+  },
+  {
+   "name": "view-reports",
+   "holders": 12
+  },
+  {
+   "name": "view-revenue",
+   "holders": 4
+  },
+  {
+   "name": "view-sales-targets",
+   "holders": 5
+  },
+  {
+   "name": "view-subscriptions",
+   "holders": 6
+  },
+  {
+   "name": "view-support",
+   "holders": 7
+  },
+  {
+   "name": "view-tasks",
+   "holders": 12
+  },
+  {
+   "name": "view-team-leads",
+   "holders": 3
+  },
+  {
+   "name": "view-templates",
+   "holders": 4
+  },
+  {
+   "name": "view-trials",
+   "holders": 8
+  },
+  {
+   "name": "view-unassigned-pool",
+   "holders": 7
+  },
+  {
+   "name": "view-usage",
+   "holders": 5
+  },
+  {
+   "name": "visit.create",
+   "holders": 2
+  },
+  {
+   "name": "visit.view",
+   "holders": 3
+  }
+ ]
+}

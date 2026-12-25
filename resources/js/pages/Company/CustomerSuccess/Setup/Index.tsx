@@ -1,8 +1,9 @@
 import React from 'react';
 import { Link, router } from '@inertiajs/react';
-import { AlertTriangle, CheckCircle2, Rocket } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Phone, Rocket, Send } from 'lucide-react';
 import {
   CrmAvatar,
+  CrmButton,
   CrmCard,
   CrmEmpty,
   CrmLine,
@@ -14,6 +15,7 @@ import {
   CrmTabs,
   csToneHex,
   inkOf,
+  useCrmConfirm,
   washStyle,
   type PaginatorLink,
 } from '@/pages/Company/design';
@@ -30,6 +32,7 @@ interface Row {
   name: string;
   city: string | null;
   owner: string | null;
+  mobile?: string | null;
   plan: string | null;
   status: string;
   is_trial: boolean;
@@ -53,6 +56,16 @@ interface Props {
 const days = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
 
 export default function SetupQueue({ view, summary, rows = [], paginator, failed = [] }: Props) {
+  const { confirm, dialog: confirmDialog } = useCrmConfirm();
+
+  const resend = (row: Row) =>
+    confirm({
+      title: `Send ${row.name} a new setup link?`,
+      description: 'The owner gets a fresh link by e-mail. The earlier link stops working.',
+      confirmLabel: 'Send the link',
+      onConfirm: () => router.post(`/company/customer-success/accounts/${row.id}/onboarding/resend-invite`, {}, { preserveScroll: true }),
+    });
+
   return (
     <CustomerSuccessShell title="Setup">
       <CrmPageHead eyebrow="Customers" title="Setup" description="Sold or on trial, and not working yet. Progress updates by itself as each clinic sets up." />
@@ -95,8 +108,8 @@ export default function SetupQueue({ view, summary, rows = [], paginator, failed
               const hue = csToneHex(view === 'live' ? 'good' : row.is_stuck ? 'bad' : 'info');
 
               return (
-                <li key={row.id} className="min-w-0">
-                  <Link href={accountHref(row.id, 'setup')} className="crm-lift flex h-full min-w-0 flex-col rounded-[26px] bg-white p-4 shadow-ovs-crmPanel">
+                <li key={row.id} className="crm-lift flex min-w-0 flex-col rounded-[26px] bg-white shadow-ovs-crmPanel">
+                  <Link href={accountHref(row.id, 'setup')} className="flex min-w-0 flex-1 flex-col p-4 pb-3">
                     <span className="flex min-w-0 items-start gap-3">
                       <CrmAvatar name={row.name} />
                       <span className="min-w-0 flex-1">
@@ -120,6 +133,18 @@ export default function SetupQueue({ view, summary, rows = [], paginator, failed
                       {view !== 'live' && <span className={row.is_stuck ? 'font-semibold text-ovs-crm-danger-text' : ''}>Last step {row.quiet_days === 0 ? 'today' : `${days(row.quiet_days)} ago`}</span>}
                     </span>
                   </Link>
+                  {view !== 'live' && (
+                    <div className="flex flex-wrap gap-2 px-4 pb-4">
+                      <CrmButton size="sm" icon={Send} onClick={() => resend(row)}>
+                        Resend link
+                      </CrmButton>
+                      {row.mobile && (
+                        <CrmButton size="sm" icon={Phone} href={`tel:${row.mobile.replace(/\s/g, '')}`} external>
+                          Call
+                        </CrmButton>
+                      )}
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -128,6 +153,7 @@ export default function SetupQueue({ view, summary, rows = [], paginator, failed
 
         {paginator.total > rows.length && <CrmPagination links={paginator.links} from={paginator.from} to={paginator.to} total={paginator.total} />}
       </div>
+      {confirmDialog}
     </CustomerSuccessShell>
   );
 }

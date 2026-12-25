@@ -36,6 +36,7 @@ import {
   UserPlus,
   UserRound,
   Laptop,
+  Gauge,
   LucideIcon,
 } from 'lucide-react';
 import { InstagramIcon } from '@/components/icons/InstagramIcon';
@@ -83,6 +84,8 @@ export interface ModuleNavItem extends SidebarNavItem {
   hint?: string;
   /** Extra palette search terms. */
   keywords?: string;
+  /** What the palette calls this destination when the menu's own label would not read as an action. */
+  paletteLabel?: string;
   /**
    * Sub-heading this item sits under inside its pillar's dropdown.
    *
@@ -386,7 +389,19 @@ export const COMPANY_MODULES: CompanyPillar[] = [
     title: 'ADMINISTRATION',
     icon: ShieldCheck,
     items: [
-      { id: 'admin-roles',       label: 'Roles & Permissions',    href: '/company/people/roles',               icon: Lock,        permission: 'roles.manage',       hue: '#2FA96B', hint: 'What each role may do',               keywords: 'role permission grant rbac' },
+      /*
+       * The Super Admin Command Center. Its `permission` is not a catalogue
+       * permission: the Gate asks for four at once (see `CommandCenterAccess`),
+       * and a menu entry carries one string. `company.command-center` is the
+       * Gate's own name, and the server adds it to the signed-in user's
+       * permission list only when that Gate would let them in — so this entry,
+       * the Dashboard's "Open Command Center" shortcut (through `useCanReach`)
+       * and the palette all ask the one shared guard and get the Gate's answer.
+       * The route still enforces the Gate itself; hiding an entry protects
+       * nothing. Not on any rail: the floating rails are unchanged.
+       */
+      { id: 'admin-command-center', label: 'Command Center',    href: '/company/command-center',             icon: Gauge,       permission: 'company.command-center', hue: '#235496', hint: 'Approvals, alerts, operations and system health',  keywords: 'super admin command center approvals inbox alerts operations system health overview', paletteLabel: 'Go to Command Center' },
+      { id: 'admin-roles',       label: 'Roles & Permissions',   href: '/company/people/roles',               icon: Lock,        permission: 'roles.manage',       hue: '#2FA96B', hint: 'What each role may do',               keywords: 'role permission grant rbac' },
       { id: 'admin-security',    label: 'Security',               href: '/company/security',                   icon: ShieldCheck, permission: 'view-audit-logs',    hue: '#EF5B39', hint: 'Route guards, sign-ins and sessions', keywords: 'access guard login session policy' },
       /*
        * Audit is not folded into Security: Security answers "who can get in and

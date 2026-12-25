@@ -53,8 +53,9 @@ class ClinicRolePermissions
 
     /** Shown with a warning: they touch money, other people's records or the clinic's setup. */
     public const SENSITIVE = [
-        'refund.process', 'discount.apply', 'payroll.view', 'payroll.manage', 'expense.approve', 'expense.manage', 'patient.merge', 'staff.manage',
+        'refund.process', 'discount.apply', 'price.override', 'payroll.view', 'payroll.manage', 'expense.approve', 'expense.manage', 'patient.merge', 'staff.manage',
         'branch.manage', 'settings.manage', 'catalog.manage', 'inventory.manage', 'leave.approve', 'staff.documents.verify', 'clinical.cross_branch', 'billing.view',
+        'collections.view', 'expense.view', 'profit.view', 'reports.financial',
     ];
 
     /**
@@ -71,6 +72,9 @@ class ClinicRolePermissions
             'patient.merge' => ['Merge duplicate patients', 'Join two records of the same person.'],
             'documents.manage' => ['Patient documents', 'Upload and open a patient\'s documents and scans.'],
             'consent.manage' => ['Patient consents', 'Take and withdraw a patient\'s consents.'],
+            'imaging.manage' => ['X-ray and imaging work', 'See imaging requests and file X-rays and photos, without clinical notes.'],
+            'diagnostics.manage' => ['Diagnostic lab work', 'See lab tests ordered and send back results, without clinical notes.'],
+            'dental_lab.manage' => ['Dental lab work', 'See crown, bridge and denture orders and move them along, without clinical notes.'],
         ]],
         'front_desk' => ['label' => 'Front desk and appointments', 'items' => [
             'appointment.view' => ['See appointments', 'Open the calendar.'],
@@ -98,10 +102,18 @@ class ClinicRolePermissions
             'payment.collect' => ['Take payments', 'Receive a payment against a bill.'],
             'package.sell' => ['Sell packages', 'Sell a session package.'],
             'discount.apply' => ['Give discounts', 'Reduce a bill.'],
+            'price.override' => ['Change prices on a bill', 'Bill a line at a different amount, including nothing.'],
             'refund.process' => ['Refund money', 'Return money to a patient.'],
-            'reports.view' => ['See reports', 'The clinic\'s reports and summaries.'],
+            'reports.view' => ['See reports', 'The clinic\'s reports and summaries. Money reports also need the next one.'],
+            'reports.financial' => ['See money reports', 'Revenue, collection, outstanding, expense and salary reports, and financial summaries.'],
+            'collections.view' => ['See money received', 'Collections, payment methods and this month\'s money.'],
+            'expense.view' => ['See expenses', 'What the clinic has spent, without recording it.'],
+            'profit.view' => ['See profit', 'What is left after expenses and salaries.'],
             'expense.manage' => ['Record expenses', 'Write down what the clinic spends.'],
             'expense.approve' => ['Approve expenses', 'Decide and pay expenses.'],
+            'day_closing.view' => ['See day closings', 'The day\'s collections by method and the closings already made.'],
+            'day_closing.perform' => ['Close the day', 'Count the cash and close the business day.'],
+            'day_closing.approve' => ['Review day closings', 'Approve, correct or reopen a day that was closed.'],
         ]],
         'stock' => ['label' => 'Stock', 'items' => [
             'inventory.view' => ['See stock', 'Open the stock list, what is low or expiring, and the history.'],

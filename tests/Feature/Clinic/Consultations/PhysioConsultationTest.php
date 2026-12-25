@@ -12,6 +12,7 @@ use App\Models\PhysioCarePlan;
 use App\Models\PhysioExercise;
 use App\Models\PhysioSession;
 use App\Models\PhysioSessionExercise;
+use App\Models\SecurityAuditLog;
 use App\Services\Clinical\EncounterWorkspace;
 use App\Services\Physio\PhysioCatalogue;
 use App\Services\Physio\SessionPackages;
@@ -131,6 +132,11 @@ test('a package covers the session types it lists; nothing is charged for a cove
     ($this->asMe)()->post("{$this->base}/courses/{$knee->id}/start", ['type' => 'full', 'package' => 'kfull10'])->assertSessionHasNoErrors();
     $package = app(SessionPackages::class)->eligible($knee->fresh())->first()['package'];
     expect($package->includes)->toBe(['full']);
+    // The owner's own package is on record with its price and bill.
+    $sale = SecurityAuditLog::query()->where('event', 'package.sold')->sole();
+    expect($sale->context['source'])->toBe('owner_template')
+        ->and($sale->context['bill_raised'])->toBe($package->patient_billing_id !== null)
+        ->and((float) $sale->context['price'])->toBeGreaterThan(0);
 
     ($this->asMe)()->post("{$this->base}/finish", ['courses' => [['id' => $knee->id, 'done' => true]]])->assertSessionHasNoErrors();
     expect(app(SessionPackages::class)->balance($package->fresh()))->toBe(9)->and(($this->charges)())->toBe([]);

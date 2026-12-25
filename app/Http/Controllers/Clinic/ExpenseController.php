@@ -10,6 +10,7 @@ use App\Models\ClinicExpense;
 use App\Models\ClinicRecurringExpense;
 use App\Models\ClinicVendor;
 use App\Services\Business\ClinicExpenses;
+use App\Services\Clinic\BranchAccess;
 use App\Services\ClinicContext;
 use App\Services\Security\Malware\UploadRejectedException;
 use App\Support\BillingTabs;
@@ -52,7 +53,7 @@ class ExpenseController extends Controller
     {
         $clinic = $this->clinicContext->clinic() ?? abort(403);
         $user = $request->user();
-        $reach = BranchReach::for($this->clinicContext->membership() ?? abort(403), $user, ClinicPermission::ExpenseManage);
+        $reach = BranchReach::for($this->clinicContext->membership() ?? abort(403), $user, ClinicPermission::ExpenseView);
         $today = ClinicClock::now();
         $allDates = $request->query('period') === 'all';
         $from = $allDates ? null : ($this->date($request->query('from')) ?? $today->startOfMonth()->toDateString());
@@ -82,9 +83,9 @@ class ExpenseController extends Controller
         // Per row, what the server would allow: the permission at the expense's branch, never
         // deciding or paying one's own (except the owner's explicit, re-verified direct path).
         $branchesById = Branch::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->get()->keyBy('id');
-        $mayAt = function (ClinicPermission $permission, ?int $branchId) use ($user, $branchesById, $reach, $membership): bool {
+        $mayAt = function (ClinicPermission $permission, ?int $branchId) use ($clinic, $user, $branchesById, $membership): bool {
             if ($branchId === null) {
-                return $reach->includesClinicWide && ($membership?->is_primary_owner || $membership?->has_all_branches_access) && $user->hasClinicPermission($permission);
+                return ($membership?->is_primary_owner || $membership?->has_all_branches_access) && $this->expenses->holdsAtEveryBranch($clinic->id, $user, $permission);
             }
             $branch = $branchesById->get($branchId);
 
@@ -150,9 +151,9 @@ class ExpenseController extends Controller
                 'methods' => ClinicExpenses::METHODS,
                 'frequencies' => ClinicRecurringExpense::FREQUENCIES,
             ],
-            'recurring' => ClinicRecurringExpense::query()->where('clinic_id', $clinic->id)->with(['category:id,name', 'vendor:id,name'])->orderBy('next_due_on')->limit(100)->get()
+            'recurring' => ClinicRecurringExpense::query()->where('clinic_id', $clinic->id)->tap(fn (Builder $q) => $reach->apply($q, 'clinic_recurring_expenses.branch_id', null))->with(['category:id,name', 'vendor:id,name'])->orderBy('next_due_on')->limit(100)->get()
                 ->map(fn (ClinicRecurringExpense $r) => ['id' => $r->id, 'title' => $r->title, 'amount' => (float) $r->amount, 'frequency' => $r->frequency, 'next_due_on' => $r->next_due_on->toDateString(), 'category' => $r->category?->name, 'vendor' => $r->vendor?->name, 'active' => $r->is_active]),
-            'can' => ['approve' => $user->hasClinicPermission(ClinicPermission::ExpenseApprove), 'record_clinic_wide' => $reach->includesClinicWide],
+            'can' => ['manage' => $user->hasClinicPermission(ClinicPermission::ExpenseManage), 'approve' => $user->hasClinicPermission(ClinicPermission::ExpenseApprove), 'record_clinic_wide' => $mayAt(ClinicPermission::ExpenseManage, null)],
             'tabs' => BillingTabs::for($access, array_filter(['clinic' => $request->route('clinic')], fn ($value) => is_string($value))),
             'links' => [
                 'store' => route('clinic.expenses.store', [], false),
@@ -202,6 +203,8 @@ class ExpenseController extends Controller
 
     public function storeCategory(Request $request): RedirectResponse
     {
+        // The category list is one for every branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $name = $request->validate(['name' => ['required', 'string', 'max:80']])['name'];
 
         return $this->attempt(fn () => $this->expenses->addCategory($this->clinicContext->clinic(), $name, $request->user()), 'Category added.');
@@ -209,6 +212,8 @@ class ExpenseController extends Controller
 
     public function storeVendor(Request $request): RedirectResponse
     {
+        // The vendor list is one for every branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'], 'phone' => ['nullable', 'string', 'max:30'], 'email' => ['nullable', 'email', 'max:120'],
             'tax_number' => ['nullable', 'string', 'max:30'], 'notes' => ['nullable', 'string', 'max:500'],

@@ -86,7 +86,7 @@ export function DealTasksPanel({
                   onClick={() =>
                     router.post(route('company.crm.leads.tasks.complete', [dealId, task.id]), {}, { preserveScroll: true })
                   }
-                  className="group grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-[#2F6BE4] bg-white transition hover:bg-[#2F6BE4]"
+                  className="group grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-[#235496] bg-white transition hover:bg-[#235496]"
                 >
                   <Check className="h-3.5 w-3.5 text-white opacity-0 transition group-hover:opacity-100" aria-hidden="true" />
                 </button>

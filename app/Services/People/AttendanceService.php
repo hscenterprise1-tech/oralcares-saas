@@ -10,6 +10,7 @@ use App\Models\CompanyAttendanceRecord;
 use App\Models\CompanyEmployee;
 use App\Models\CompanyLeaveRequestDay;
 use App\Models\User;
+use App\Support\PeopleScope;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -269,16 +270,27 @@ class AttendanceService
      *
      * @return array<string, mixed>
      */
-    public function dailySummary(?Carbon $date = null): array
+    public function dailySummary(?Carbon $date = null, ?User $viewer = null): array
     {
         $date = ($date ?? now())->copy()->startOfDay();
 
-        $records = CompanyAttendanceRecord::query()
+        $recordsQuery = CompanyAttendanceRecord::query()
             ->with(['employee.user:id,name', 'employee.department:id,name'])
-            ->whereDate('work_date', $date->toDateString())
-            ->get();
+            ->whereDate('work_date', $date->toDateString());
+        $employees = CompanyEmployee::query();
 
-        $headcount = CompanyEmployee::query()->count();
+        /*
+         * Counted over the people the reader may see. The list under this summary was already narrowed to their own
+         * record (and their reports'); the figures above it counted the whole company, so anyone with a login could read
+         * the company's headcount and how many were in today.
+         */
+        if ($viewer) {
+            PeopleScope::restrict($recordsQuery, $viewer, 'view-attendance');
+            PeopleScope::restrict($employees, $viewer, 'view-attendance', 'id');
+        }
+
+        $records = $recordsQuery->get();
+        $headcount = $employees->count();
         $counts = [];
 
         foreach (AttendanceStatus::cases() as $status) {

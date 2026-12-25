@@ -42,8 +42,8 @@ import {
 
 const HUE = {
   green: '#2FA96B',
-  blue: '#2F6BE4',
-  violet: '#7C6FE0',
+  blue: '#235496',
+  violet: '#235496',
   orange: '#F59245',
   coral: '#EF5B39',
   slate: '#64748B',

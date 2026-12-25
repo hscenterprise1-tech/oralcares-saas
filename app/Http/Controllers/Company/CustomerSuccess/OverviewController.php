@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Company\CustomerSuccess;
 
 use App\Http\Controllers\Controller;
-use App\Models\Organization;
 use App\Services\CustomerSuccess\OverviewService;
 use App\Support\CrmScope;
+use App\Support\Finance\ContractValueAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -32,11 +32,22 @@ class OverviewController extends Controller
 {
     public function __construct(protected OverviewService $overview) {}
 
+    /** Keys that carry what a customer pays. A reader without contract-value access gets them as null. */
+    private const VALUE_KEYS = ['mrr', 'arr', 'mrr_at_risk', 'renewing_90_mrr'];
+
     public function index(Request $request): Response
     {
-        Gate::authorize('viewAny', Organization::class);
+        Gate::authorize('cs.overview.view');
 
         $user = $request->user();
+
+        /*
+         * Opening the module is not a right to the price list. The account pages already withhold contract value
+         * from support (`ContractValueAccess`); this page summed it across the whole book and sent it to anyone who
+         * could open it. The same rule applies here, to every figure and to every row.
+         */
+        $withValue = ContractValueAccess::canSee($user);
+        $guard = fn (array $payload): array => $withValue ? $payload : $this->withoutValue($payload);
 
         return Inertia::render('Company/CustomerSuccess/Overview/Index', [
             'scope' => [
@@ -48,28 +59,49 @@ class OverviewController extends Controller
              * How big the book is, what it is worth, and what needs somebody
              * today. Both are the reason the page was opened.
              */
-            'kpis' => $this->overview->kpis($user),
+            'kpis' => $guard($this->overview->kpis($user)),
             'attention' => $this->overview->attention($user),
 
             /*
              * The named queue. It is the reason somebody opens this page — an
              * aggregate says how many, only this says which.
              */
-            'workQueue' => fn () => $this->overview->workQueue($user),
+            'workQueue' => fn () => $guard($this->overview->workQueue($user)),
 
             /* The same work by lane, and what the book earns: what the page is built from. */
-            'lanes' => fn () => $this->overview->lanes($user),
-            'money' => fn () => $this->overview->money($user),
+            'lanes' => fn () => $guard($this->overview->lanes($user)),
+            'money' => fn () => $guard($this->overview->money($user)),
 
             /*
              * Context behind the queue.
              */
             'distribution' => fn () => $this->overview->distribution($user),
-            'renewalHorizon' => fn () => $this->overview->renewalHorizon($user),
+            'renewalHorizon' => fn () => $guard($this->overview->renewalHorizon($user)),
 
             'can' => [
                 'manageAccount' => Gate::allows('cs.accounts.manage'),
+                'seeValue' => $withValue,
+                'openRenewals' => Gate::allows('cs.renewals.view'),
             ],
         ]);
+    }
+
+    /**
+     * The payload with every contract-value field set to null, at any depth.
+     *
+     * @param  array<int|string, mixed>  $payload
+     * @return array<int|string, mixed>
+     */
+    private function withoutValue(array $payload): array
+    {
+        foreach ($payload as $key => $value) {
+            if (is_string($key) && in_array($key, self::VALUE_KEYS, true)) {
+                $payload[$key] = null;
+            } elseif (is_array($value)) {
+                $payload[$key] = $this->withoutValue($value);
+            }
+        }
+
+        return $payload;
     }
 }

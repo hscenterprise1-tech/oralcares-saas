@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react';
 import { ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { avatarHexForName } from './CrmAvatar';
+import { brandHue } from './crmBrandHue';
 
 /**
  * The pictures the CRM overview is drawn with.
@@ -46,13 +47,18 @@ export function SectionTitle({
 
 /* ─────────────────────────────────────────────────────────────────── poster */
 
+/*
+ * One family per meaning, all within the navy, teal and slate palette plus the three
+ * status colours: red for wrong, amber for watch, green for good. Every stop holds
+ * white text at 5:1 or better (the earlier rainbow ran to 2.5:1 at its warm end).
+ */
 const POSTER = {
-  coral: { from: '#DC3A40', via: '#C02C78', to: '#842A98', glow: '#C02C78' },
-  violet: { from: '#6750DC', via: '#4838C0', to: '#2A58C8', glow: '#4838C0' },
-  amber: { from: '#C96A10', via: '#C84A28', to: '#A82E62', glow: '#C84A28' },
-  teal: { from: '#0F7A76', via: '#1868A8', to: '#3C4EBC', glow: '#1868A8' },
-  blue: { from: '#2E62D8', via: '#434FC8', to: '#6236B4', glow: '#434FC8' },
-  green: { from: '#157A4E', via: '#0F7A76', to: '#1868A8', glow: '#0F7A76' },
+  coral: { from: '#B0263A', via: '#9B2C2C', to: '#7A1F2E', glow: '#9B2C2C' },
+  violet: { from: '#235496', via: '#1A437A', to: '#12335F', glow: '#1A437A' },
+  amber: { from: '#A15C00', via: '#8A5300', to: '#6B4100', glow: '#8A5300' },
+  teal: { from: '#0B6B76', via: '#0A5560', to: '#0B4D58', glow: '#0A5560' },
+  blue: { from: '#235496', via: '#1A437A', to: '#0B2545', glow: '#1A437A' },
+  green: { from: '#157A4E', via: '#126C46', to: '#0F5C3C', glow: '#126C46' },
 } as const;
 
 export type PosterTone = keyof typeof POSTER;
@@ -259,13 +265,14 @@ export function Gauge({ share, value, caption }: { share: number; value: string;
 
 /* ─────────────────────────────────────────────────────────────────── blocks */
 
+/* Navy, teal and slate steps; white text holds 5:1 or better on every stop (the amber tile was 4.0:1). */
 const BLOCK: Array<[string, string]> = [
-  ['#6750DC', '#33268F'],
-  ['#2C6FD8', '#1B4A9E'],
-  ['#B83C80', '#7E2A66'],
-  ['#C26A1C', '#954410'],
-  ['#188070', '#10605A'],
-  ['#4C60AE', '#2F3C74'],
+  ['#235496', '#12335F'],
+  ['#0B6B76', '#0A5560'],
+  ['#3A6BB0', '#1A437A'],
+  ['#0C7A85', '#0A5560'],
+  ['#475569', '#334155'],
+  ['#2F6F9E', '#1A437A'],
 ];
 
 export interface BlockItem {
@@ -347,9 +354,10 @@ const initialsOf = (name: string) =>
     .join('');
 
 const PLINTH = [
-  { height: 'h-[176px] sm:h-[196px]', gradient: 'linear-gradient(180deg, #D64F82, #7C34A6)' },
-  { height: 'h-[142px] sm:h-[156px]', gradient: 'linear-gradient(180deg, #7462E6, #4A3AB8)' },
-  { height: 'h-[122px] sm:h-[132px]', gradient: 'linear-gradient(180deg, #2E86C8, #214E9E)' },
+  /* White text on the top of each bar holds 5:1 or better (the pink and violet tops were 4.0 and 4.2). */
+  { height: 'h-[176px] sm:h-[196px]', gradient: 'linear-gradient(180deg, #235496, #12335F)' },
+  { height: 'h-[142px] sm:h-[156px]', gradient: 'linear-gradient(180deg, #0B6B76, #0A5560)' },
+  { height: 'h-[122px] sm:h-[132px]', gradient: 'linear-gradient(180deg, #3A6BB0, #1A437A)' },
 ];
 
 /** The three largest as a podium: second, first, third. */
@@ -368,7 +376,7 @@ export function Podium({ items }: { items: PodiumItem[] }) {
               <span
                 aria-hidden="true"
                 className="mx-auto grid h-12 w-12 place-items-center rounded-full border-4 border-white text-[14px] font-bold text-white shadow-[0_10px_20px_-10px_rgba(30,30,90,.6)] sm:h-14 sm:w-14"
-                style={{ background: `linear-gradient(145deg, ${avatarHexForName(item.name)}, color-mix(in srgb, ${avatarHexForName(item.name)} 60%, #17123F))` }}
+                style={{ background: `linear-gradient(145deg, color-mix(in srgb, ${brandHue(avatarHexForName(item.name))} 56%, #08162B), color-mix(in srgb, ${brandHue(avatarHexForName(item.name))} 36%, #08162B))` }}
               >
                 {initialsOf(item.name)}
               </span>

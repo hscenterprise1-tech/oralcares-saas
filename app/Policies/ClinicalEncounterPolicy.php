@@ -10,6 +10,7 @@ use App\Models\User;
 use App\PatientStatus;
 use App\Services\ClinicContext;
 use App\Services\Patient\CrossBranchClinicalAccess;
+use App\Services\Patient\PatientReach;
 use App\Support\Specialty\SpecialtyRegistry;
 use App\UserType;
 
@@ -43,6 +44,8 @@ class ClinicalEncounterPolicy
     {
         return $this->viewAny($user)
             && $this->inActiveClinic($encounter->clinic_id)
+            // A doctor reads the consultations of the patients within their reach only.
+            && app(PatientReach::class)->allows((int) $encounter->patient_id)
             // Another branch's notes: only while the patient attends here today, with the permission (audited where opened).
             && ($this->canOpenBranch($encounter->branch_id) || app(CrossBranchClinicalAccess::class)->mayView($user, $encounter));
     }
@@ -51,8 +54,8 @@ class ClinicalEncounterPolicy
     {
         return $this->inActiveClinic($patient->clinic_id)
             && $this->clinicContext->currentEmployee()?->practitionerProfile !== null
-            // No new consultation for a deleted record (`PatientCareGuard`).
-            && $patient->status !== PatientStatus::Deleted
+            // No new consultation for a deleted or merged record (`PatientCareGuard`).
+            && ! in_array($patient->status, [PatientStatus::Deleted, PatientStatus::Merged], true)
             && $this->patients->writeClinicalData($user, $patient);
     }
 

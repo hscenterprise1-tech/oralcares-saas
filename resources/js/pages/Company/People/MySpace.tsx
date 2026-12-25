@@ -202,7 +202,7 @@ export default function MySpace({ person, hasRecord, today, leave, leaveRequests
                     </span>
                     <CrmStatusPill tone={row.status === 'approved' ? 'good' : row.status === 'rejected' ? 'bad' : row.status === 'pending' ? 'warn' : 'neutral'}>{row.status_label}</CrmStatusPill>
                     {row.can_cancel && (
-                      <button type="button" onClick={() => cancelLeave(row)} className="text-[12.5px] font-semibold text-[#2F6BE4]">
+                      <button type="button" onClick={() => cancelLeave(row)} className="text-[12.5px] font-semibold text-[#235496]">
                         Cancel
                       </button>
                     )}
@@ -220,7 +220,7 @@ export default function MySpace({ person, hasRecord, today, leave, leaveRequests
               {announcements.map((notice) => (
                 <li key={notice.id}>
                   <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-ovs-crm-text-primary">
-                    {notice.pinned && <Pin className="h-3.5 w-3.5 text-[#C25A8A]" aria-label="Pinned" />}
+                    {notice.pinned && <Pin className="h-3.5 w-3.5 text-[#0B6B76]" aria-label="Pinned" />}
                     {notice.title}
                   </p>
                   <p className="whitespace-pre-line break-words text-[13px] text-ovs-crm-text-secondary">{notice.body}</p>
@@ -228,7 +228,7 @@ export default function MySpace({ person, hasRecord, today, leave, leaveRequests
                 </li>
               ))}
             </ul>
-            <Link href="/company/people/announcements" className="mt-2 inline-block text-[13px] font-semibold text-[#2F6BE4]">
+            <Link href="/company/people/announcements" className="mt-2 inline-block text-[13px] font-semibold text-[#235496]">
               See all
             </Link>
           </Section>
@@ -260,7 +260,7 @@ export default function MySpace({ person, hasRecord, today, leave, leaveRequests
                         {claim.description} <span className="text-ovs-crm-text-secondary">· {employeeDate(claim.date)}</span>
                       </span>
                       {claim.has_receipt && (
-                        <a href={`/company/expense-receipts/${claim.id}`} aria-label={`Receipt for ${claim.number}`} className="text-[#2F6BE4]">
+                        <a href={`/company/expense-receipts/${claim.id}`} aria-label={`Receipt for ${claim.number}`} className="text-[#235496]">
                           <Paperclip className="h-4 w-4" aria-hidden="true" />
                         </a>
                       )}

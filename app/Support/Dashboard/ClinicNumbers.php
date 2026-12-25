@@ -64,8 +64,8 @@ class ClinicNumbers
         $clinic = $this->context->clinic();
         $seesVisits = $this->access->allows(['permissions' => ['appointment.view'], 'module' => 'appointments']);
         $seesPatients = $this->access->allows(['permissions' => ['patient.view'], 'module' => 'patients']);
-        $seesMoney = $this->access->isOwner() && $this->access->ownerModeActive()
-            && $this->access->allows(['permissions' => ['billing.view'], 'module' => 'billing']);
+        // Bills and money received are separate permissions; either brings its own figures.
+        $seesMoney = $this->access->allows(['permissions' => ['billing.view'], 'module' => 'billing']);
 
         if ($clinic === null || $this->context->membership() === null || (! $seesVisits && ! $seesPatients && ! $seesMoney)) {
             return null;
@@ -168,11 +168,11 @@ class ClinicNumbers
             ->when($doctor, fn (Builder $q) => $q->where('patient_billings.doctor_id', $doctor));
         $range = array_filter(['from' => $filters['from'], 'to' => $filters['to'], 'branch' => $filters['branch']]);
 
-        return ['key' => 'money', 'title' => 'Money', 'figures' => [
+        return ['key' => 'money', 'title' => 'Money', 'figures' => array_values(array_filter([
             $this->figure('billed', 'Bills made', round((float) (clone $billed)->sum('patient_billings.final_amount'), 2), $doctor ? null : $this->link('clinic.billing.index', $range), money: true),
-            $this->figure('collected', 'Money received', round((float) $collected->sum('patient_billing_payments.amount'), 2), $doctor ? null : $this->link('clinic.billing.index', ['view' => 'collections'] + $range), money: true),
+            $this->access->allows(['permissions' => ['collections.view']]) ? $this->figure('collected', 'Money received', round((float) $collected->sum('patient_billing_payments.amount'), 2), $doctor ? null : $this->link('clinic.billing.index', ['view' => 'collections'] + $range), money: true) : null,
             $this->figure('unpaid', 'Still unpaid on these bills', round((float) $billed->sum('patient_billings.outstanding_balance'), 2), null, money: true),
-        ]];
+        ]))];
     }
 
     /**

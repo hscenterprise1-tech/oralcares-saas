@@ -10,6 +10,7 @@ use App\Models\PatientProcedure;
 use App\Models\PatientTreatment;
 use App\Models\PatientTreatmentStage;
 use App\Services\Clinical\ClinicalContextResolver;
+use App\Services\Patient\PatientReach;
 use App\Services\Treatment\Targets\TreatmentTargets;
 use App\Support\Specialty\PracticeAreas;
 use App\Support\Specialty\SpecialtyRegistry;
@@ -240,7 +241,9 @@ class TreatmentReadModel
     {
         $perPage = max(1, min($perPage, 100));
         $status = $filters['status'] ?? null;
+        $reach = app(PatientReach::class);
         $page = $this->query($clinicId, $branchIds)
+            ->when($reach->isNarrowed(), fn (Builder $q) => $q->whereIn('patient_id', $reach->patientIds()))
             ->when($status === null || $status === 'open', fn (Builder $q) => $q->whereIn('status', self::OPEN), fn (Builder $q) => $q->where('status', $status))
             ->when($specialties !== null, fn (Builder $q) => $q->whereIn('specialty_key', $specialties ?: ['']))
             ->when(filled($filters['specialty'] ?? null), fn (Builder $q) => $q->where('specialty_key', $filters['specialty']))

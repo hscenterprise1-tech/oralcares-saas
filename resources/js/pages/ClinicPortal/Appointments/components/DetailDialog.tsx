@@ -1,25 +1,25 @@
 import { useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import type { RequestPayload } from '@inertiajs/core';
-import { AlertTriangle, CalendarClock, CheckCircle2, FileText, History, Link2, LogIn, Phone, Repeat, Stethoscope, UserPlus, UserRound, UserX, XCircle } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Button, buttonClasses } from '@/clinic/ui/Button';
+import { CalendarCheck, CalendarClock, CheckCircle2, FileText, History, Link2, LogIn, Pencil, Phone,Repeat, Stethoscope, UserPlus, UserRound, UserX, XCircle } from 'lucide-react';
+import { PatientPicker } from '@/clinic';
+import { BTN, BTN_PRIMARY, BTN_SM, Chip, ErrorBlock, Facts, GroupLabel, Notice, PatientDialog, PButton, SkeletonRows } from '@/clinic/patients/kit';
+import { floorLabel } from '@/clinic/ui/visuals';
 import { longDate, timeOf } from '../lib/dates';
 import { patientUrl } from '../lib/navigation';
-import { humanize, initials, providerTone, statusStyle } from '../lib/status';
+import { humanize } from '../lib/status';
 import { personName, type AppointmentBrief, type AppointmentItem, type CalendarProps, type PatientRef, type StatusValue } from '../lib/types';
-import { Modal } from '@/clinic/ui/Modal';
-import { PatientPicker } from '@/clinic';
-import { floorLabel } from '@/clinic/ui/visuals';
+import { ProviderAvatar, StatusChip } from './parts';
 
 /**
- * One appointment: its facts, and only the actions this user may take on it
+ * One appointment: its facts, and only the actions this member may take on it
  * in its current status. Every action is checked again on the server.
  */
 export function DetailDialog({
   appointment,
   onOpenChange,
   props,
+  onEdit,
   onReschedule,
   onCancel,
   onCheckIn,
@@ -27,6 +27,7 @@ export function DetailDialog({
   appointment: AppointmentItem | null;
   onOpenChange: (open: boolean) => void;
   props: CalendarProps;
+  onEdit: (appointment: AppointmentItem) => void;
   onReschedule: (appointment: AppointmentItem) => void;
   onCancel: (appointment: AppointmentItem) => void;
   /** Check-in is the Front Desk's intake (reason, quick care, payment), opened for this booking. */
@@ -64,7 +65,6 @@ export function DetailDialog({
     return null;
   }
 
-  const style = statusStyle(appointment.display_status);
   const isToday = appointment.start.slice(0, 10) === today;
   const allowed = (status: StatusValue) => appointment.allowed_statuses.includes(status);
   const request = (key: string, method: 'patch' | 'post', url: string, data: RequestPayload, fallback: string) => {
@@ -78,201 +78,170 @@ export function DetailDialog({
       onFinish: () => setBusy(null),
     });
   };
-  const setStatus = (status: StatusValue) =>
-    request(status, 'patch', `${links.index}/${appointment.id}/status`, { status }, 'This could not be changed.');
+  const setStatus = (status: StatusValue) => request(status, 'patch', `${links.index}/${appointment.id}/status`, { status }, 'This could not be changed.');
 
-  const facts: [string, string | null][] = [
-    ['Date', longDate(appointment.start.slice(0, 10))],
-    ['Time', `${timeOf(appointment.start)} – ${timeOf(appointment.end)}`],
-    ['Duration', `${appointment.duration_minutes} min`],
-    ['Type', brief?.type ?? null],
-    ['Reason', brief?.reason ?? null],
-    ['Service', appointment.service?.name ?? 'General appointment'],
-    ['Branch', props.branch.name],
-    ['Resource', appointment.resource ? `${appointment.resource.name}${appointment.resource.type ? ` · ${humanize(appointment.resource.type)}` : ''}${appointment.resource.floor ? ` · ${floorLabel(appointment.resource.floor)}` : ''}` : null],
-    ['Booked by', appointment.source],
-    ['Reference', appointment.reference],
-    ['Notes', appointment.notes],
-    ['Cancellation', appointment.cancellation_reason],
-  ];
   const phone = appointment.patient?.phone ?? appointment.new_case?.phone;
   const canCheckIn = can.check_in && isToday && ['scheduled', 'confirmed', 'arrived'].includes(appointment.status) && (appointment.patient !== null || (appointment.new_case !== null && can.register_patient));
+  const resource = appointment.resource ? [appointment.resource.name, appointment.resource.type ? humanize(appointment.resource.type) : null, appointment.resource.floor ? floorLabel(appointment.resource.floor) : null].filter(Boolean).join(' · ') : null;
 
   return (
-    <Modal
-      open
-      onOpenChange={onOpenChange}
+    <PatientDialog
       title={personName(appointment)}
-      description={
-        appointment.patient
-          ? [appointment.patient.uhid, appointment.patient.phone].filter(Boolean).join(' · ') || undefined
-          : `New case · ${appointment.new_case?.phone ?? 'no mobile'} · not registered yet`
-      }
+      description={appointment.patient ? [appointment.patient.uhid, appointment.patient.phone].filter(Boolean).join(' · ') || undefined : `New case${appointment.new_case?.phone ? ` · ${appointment.new_case.phone}` : ''} · not registered yet`}
+      icon={CalendarCheck}
+      size="lg"
+      busy={busy !== null}
+      onClose={() => onOpenChange(false)}
       footer={
-        <Button tone="ghost" onClick={() => onOpenChange(false)}>
-          Close
-        </Button>
+        <>
+          {can.manage && appointment.upcoming && (
+            <PButton variant="ghost" icon={XCircle} className="mr-auto text-[#BE123C]" onClick={() => onCancel(appointment)}>
+              Cancel appointment
+            </PButton>
+          )}
+          <PButton onClick={() => onOpenChange(false)}>Close</PButton>
+        </>
       }
     >
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className={cn('rounded-full px-2.5 py-1 text-[11.5px] font-bold ring-1', style.chip)}>{style.label}</span>
-        {appointment.new_case && <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[11.5px] font-bold text-sky-800 ring-1 ring-sky-200">New case</span>}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <StatusChip status={appointment.display_status} />
+        {appointment.new_case && <Chip tone="blue">New case</Chip>}
         {appointment.series_id && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-clinic-inset px-2.5 py-1 text-[11.5px] font-semibold text-clinic-ink">
+          <Chip tone="violet">
             <Repeat className="h-3 w-3" aria-hidden="true" /> Recurring
-          </span>
+          </Chip>
         )}
-        {appointment.rescheduled && <span className="rounded-full bg-clinic-inset px-2.5 py-1 text-[11.5px] font-semibold text-clinic-ink">Rescheduled</span>}
+        {appointment.rescheduled && <Chip tone="amber">Rescheduled</Chip>}
       </div>
 
-      {appointment.provider_on_leave && appointment.upcoming && (
-        <p className="mb-4 flex items-start gap-2 rounded-xl bg-clinic-warning-soft px-3 py-2.5 text-[12.5px] font-medium text-clinic-warning">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          {appointment.provider_name} is on approved leave that day. Reschedule or cancel this appointment.
-        </p>
-      )}
+      {appointment.provider_on_leave && appointment.upcoming && <Notice tone="amber">{appointment.provider_name} is on approved leave that day. Reschedule or cancel this appointment.</Notice>}
+      {error && <ErrorBlock>{error}</ErrorBlock>}
 
-      <div className="mb-3 flex items-center gap-3 rounded-2xl bg-clinic-canvas px-3.5 py-3">
-        <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-bold', providerTone(appointment.provider_id))}>
-          {initials(appointment.provider_name)}
-        </span>
-        <span className="min-w-0">
-          <span className="block text-[11.5px] font-semibold text-clinic-secondary">Doctor / therapist</span>
-          <span className="block truncate text-[13.5px] font-bold text-clinic-ink">{appointment.provider_name ?? 'Not assigned'}</span>
-        </span>
+      <div className="apple-hero flex flex-wrap items-center gap-3 rounded-[18px] p-3.5">
+        <ProviderAvatar id={appointment.provider_id} name={appointment.provider_name} size="lg" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[16px] font-bold text-[#063F3B]">
+            {longDate(appointment.start.slice(0, 10))}, {timeOf(appointment.start)} – {timeOf(appointment.end)}
+          </p>
+          <p className="text-[13px] font-semibold text-[#3F5E5A]">
+            {appointment.provider_name ?? 'No doctor assigned'} · {appointment.duration_minutes} min
+          </p>
+        </div>
       </div>
 
-      <dl className="divide-y divide-clinic-border rounded-2xl border border-clinic-border">
-        {facts
-          .filter(([, value]) => value)
-          .map(([label, value]) => (
-            <div key={label} className="flex gap-3 px-3.5 py-2.5">
-              <dt className="w-24 shrink-0 text-[12px] font-semibold text-clinic-secondary">{label}</dt>
-              <dd className="min-w-0 flex-1 break-words text-[13px] text-clinic-ink">{value}</dd>
-            </div>
-          ))}
-      </dl>
+      <div className="flex flex-wrap gap-2">
+        {brief && <ConsultationAction brief={brief} busy={busy === 'consult'} onStart={(url) => request('consult', 'post', url, {}, 'The consultation could not be started.')} />}
+        {canCheckIn && (
+          <PButton variant="primary" icon={LogIn} onClick={() => onCheckIn(appointment)}>
+            {appointment.patient ? 'Check in' : 'Register and check in'}
+          </PButton>
+        )}
+        {can.manage && allowed('arrived') && isToday && (
+          <PButton icon={UserRound} loading={busy === 'arrived'} onClick={() => setStatus('arrived')}>
+            Mark arrived
+          </PButton>
+        )}
+        {can.manage && allowed('confirmed') && (
+          <PButton icon={CheckCircle2} loading={busy === 'confirmed'} onClick={() => setStatus('confirmed')}>
+            Confirm
+          </PButton>
+        )}
+        {can.manage && appointment.upcoming && (
+          <PButton icon={Pencil} onClick={() => onEdit(appointment)}>
+            Edit
+          </PButton>
+        )}
+        <Link href={links.history} data={{ appointment: appointment.id }} className={BTN}>
+          <History className="h-4 w-4" aria-hidden="true" /> History
+        </Link>
+        {can.manage && appointment.upcoming && (
+          <PButton icon={CalendarClock} onClick={() => onReschedule(appointment)}>
+            Reschedule
+          </PButton>
+        )}
+        {can.manage && allowed('no_show') && appointment.start <= props.now && (
+          <PButton icon={UserX} loading={busy === 'no_show'} onClick={() => setStatus('no_show')}>
+            Mark no-show
+          </PButton>
+        )}
+        {can.manage && appointment.status === 'no_show' && allowed('scheduled') && isToday && (
+          <PButton loading={busy === 'scheduled'} onClick={() => setStatus('scheduled')}>
+            Undo no-show
+          </PButton>
+        )}
+        {can.view_patient && appointment.patient && (
+          <Link href={patientUrl(links.patient, appointment.patient.id)} className={BTN}>
+            <UserRound className="h-4 w-4" aria-hidden="true" /> Open patient
+          </Link>
+        )}
+        {phone && (
+          <a href={`tel:${phone}`} className={BTN}>
+            <Phone className="h-4 w-4" aria-hidden="true" /> Call
+          </a>
+        )}
+      </div>
+
+      <Facts
+        items={[
+          ['Service', appointment.service?.name ?? 'General appointment'],
+          ['Type', brief?.type ?? null],
+          ['Reason', brief?.reason ?? null],
+          ['Branch', props.branch.name],
+          ['Chair or room', resource],
+          ['Booked by', appointment.source],
+          ['Reference', appointment.reference],
+          ['Notes', appointment.notes],
+          ['Cancellation reason', appointment.cancellation_reason],
+        ]}
+      />
 
       {appointment.new_case && can.manage && appointment.upcoming && (
-        <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50/60 p-3">
-          <p className="text-[12.5px] font-bold text-clinic-ink">When they arrive</p>
-          <p className="mb-2.5 text-[12px] text-clinic-secondary">
-            Register them, then link the registration here to check them in. Registering never charges a fee.
-          </p>
+        <section aria-label="When they arrive" className="space-y-2.5 rounded-[18px] border border-[#BFDBFE] bg-[#F8FBFF] p-3.5">
+          <GroupLabel>When they arrive</GroupLabel>
+          <p className="text-[13px] text-[#475569]">Register them, then link the record here to check them in. Registering never charges a fee.</p>
           {can.register_patient && (
-            <Link href={links.registerPatient} className={cn(buttonClasses('secondary', 'sm'), 'mb-2.5')}>
-              <UserPlus className="h-4 w-4" aria-hidden="true" /> Register patient
+            <Link href={links.registerPatient} className={BTN_SM}>
+              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" /> Register patient
             </Link>
           )}
           <PatientPicker searchUrl={links.patientSearch} value={linkTo} onChange={setLinkTo} />
           {linkTo && (
-            <Button
-              tone="primary"
-              size="sm"
-              icon={Link2}
-              className="mt-2"
-              loading={busy === 'link'}
-              onClick={() => request('link', 'patch', `${links.index}/${appointment.id}/patient`, { patient_id: linkTo.id }, 'This could not be linked.')}
-            >
+            <PButton variant="primary" icon={Link2} loading={busy === 'link'} onClick={() => request('link', 'patch', `${links.index}/${appointment.id}/patient`, { patient_id: linkTo.id }, 'This could not be linked.')}>
               Link to {linkTo.name}
-            </Button>
+            </PButton>
           )}
-        </div>
+        </section>
       )}
 
       {can.brief && (
-        <div className="mt-4 rounded-2xl border border-clinic-border bg-clinic-canvas p-3.5" aria-live="polite">
-          <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-clinic-ink">
-            <History className="h-3.5 w-3.5" aria-hidden="true" /> Last visit
+        <section aria-label="Last visit" aria-live="polite" className="space-y-1.5 rounded-[18px] bg-[#F6F9F9] p-3.5">
+          <p className="flex items-center gap-1.5 text-[13px] font-bold">
+            <History className="h-4 w-4 text-[#0F766E]" aria-hidden="true" /> Last visit
           </p>
           {brief === null && !briefFailed ? (
-            <p className="mt-1.5 text-[12.5px] text-clinic-secondary">Loading…</p>
+            <SkeletonRows rows={1} />
           ) : briefFailed ? (
-            <p className="mt-1.5 text-[12.5px] text-clinic-secondary">The last visit could not be loaded. Close this and open it again.</p>
+            <p className="text-[13px] text-[#6E6E73]">The last visit could not be loaded. Close this and open it again.</p>
           ) : brief?.previous_visit ? (
-            <div className="mt-1.5 space-y-1 text-[12.5px] text-clinic-ink">
-              <p className="font-semibold">
+            <div className="space-y-1 text-[13px]">
+              <p className="font-bold">
                 {longDate(brief.previous_visit.date)}
-                {brief.previous_visit.doctor ? <span className="font-medium text-clinic-secondary"> · {brief.previous_visit.doctor}</span> : null}
+                {brief.previous_visit.doctor && <span className="font-semibold text-[#6E6E73]"> · {brief.previous_visit.doctor}</span>}
               </p>
               {brief.previous_visit.complaint && <p>{brief.previous_visit.complaint}</p>}
-              {brief.previous_visit.diagnoses.length > 0 && <p className="text-clinic-secondary">Diagnosis: {brief.previous_visit.diagnoses.join(', ')}</p>}
+              {brief.previous_visit.diagnoses.length > 0 && <p className="text-[#475569]">Diagnosis: {brief.previous_visit.diagnoses.join(', ')}</p>}
               {brief.previous_visit.url && (
-                <Link href={brief.previous_visit.url} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-clinic-primary hover:underline">
+                <Link href={brief.previous_visit.url} className="inline-flex items-center gap-1 font-bold text-[#0F766E] hover:underline">
                   <FileText className="h-3.5 w-3.5" aria-hidden="true" /> Open that consultation
                 </Link>
               )}
             </div>
           ) : (
-            <p className="mt-1.5 text-[12.5px] text-clinic-secondary">{appointment.patient ? 'No earlier visit on record.' : 'A new case: no earlier visit.'}</p>
+            <p className="text-[13px] text-[#6E6E73]">{appointment.patient ? 'No earlier visit on record.' : 'A new case: no earlier visit.'}</p>
           )}
-        </div>
+        </section>
       )}
-
-      {error && (
-        <p role="alert" className="mt-3 rounded-xl bg-clinic-danger-soft px-3 py-2.5 text-[12.5px] font-semibold text-clinic-danger">
-          {error}
-        </p>
-      )}
-
-      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {brief && <ConsultationAction brief={brief} busy={busy === 'consult'} onStart={(url) => request('consult', 'post', url, {}, 'The consultation could not be started.')} />}
-        {canCheckIn && (
-          <Button
-            tone="primary"
-            icon={LogIn}
-            onClick={() => onCheckIn(appointment)}
-          >
-            {appointment.patient ? 'Check in' : 'Register & check in'}
-          </Button>
-        )}
-        {can.manage && allowed('arrived') && isToday && (
-          <Button icon={UserRound} loading={busy === 'arrived'} onClick={() => setStatus('arrived')}>
-            Mark arrived
-          </Button>
-        )}
-        {can.manage && allowed('confirmed') && (
-          <Button icon={CheckCircle2} loading={busy === 'confirmed'} onClick={() => setStatus('confirmed')}>
-            Confirm
-          </Button>
-        )}
-        {can.manage && appointment.upcoming && (
-          <Button icon={CalendarClock} onClick={() => onReschedule(appointment)}>
-            Reschedule
-          </Button>
-        )}
-        {can.manage && allowed('no_show') && appointment.start <= props.now && (
-          <Button icon={UserX} loading={busy === 'no_show'} onClick={() => setStatus('no_show')}>
-            Mark no-show
-          </Button>
-        )}
-        {can.manage && appointment.status === 'no_show' && allowed('scheduled') && isToday && (
-          <Button loading={busy === 'scheduled'} onClick={() => setStatus('scheduled')}>
-            Undo no-show
-          </Button>
-        )}
-        {can.view_patient && appointment.patient && (
-          <Link href={patientUrl(links.patient, appointment.patient.id)} className={buttonClasses('secondary', 'md')}>
-            <UserRound className="h-4 w-4" aria-hidden="true" /> Open patient
-          </Link>
-        )}
-        {phone && (
-          <a href={`tel:${phone}`} className={buttonClasses('secondary', 'md')}>
-            <Phone className="h-4 w-4" aria-hidden="true" /> Call
-          </a>
-        )}
-        {can.manage && appointment.upcoming && (
-          <Button
-            tone="ghost"
-            icon={XCircle}
-            className="text-clinic-danger hover:bg-clinic-danger-soft hover:text-clinic-danger"
-            onClick={() => onCancel(appointment)}
-          >
-            Cancel appointment
-          </Button>
-        )}
-      </div>
-    </Modal>
+    </PatientDialog>
   );
 }
 
@@ -285,24 +254,24 @@ function ConsultationAction({ brief, busy, onStart }: { brief: AppointmentBrief;
 
   if (state === 'wait') {
     return (
-      <div className="sm:col-span-2">
-        <Button icon={Stethoscope} disabled className="w-full">
+      <div className="w-full">
+        <PButton icon={Stethoscope} disabled className="w-full">
           {label}
-        </Button>
-        {hint && <p className="mt-1.5 text-[12px] text-clinic-secondary">{hint}</p>}
+        </PButton>
+        {hint && <p className="mt-1.5 text-[12.5px] text-[#6E6E73]">{hint}</p>}
       </div>
     );
   }
   if (state === 'start' && url) {
     return (
-      <Button tone="primary" icon={Stethoscope} loading={busy} onClick={() => onStart(url)}>
+      <PButton variant="primary" icon={Stethoscope} loading={busy} onClick={() => onStart(url)}>
         {label}
-      </Button>
+      </PButton>
     );
   }
 
   return url ? (
-    <Link href={url} className={buttonClasses(state === 'continue' ? 'primary' : 'secondary', 'md')}>
+    <Link href={url} className={state === 'continue' ? BTN_PRIMARY : BTN}>
       <Stethoscope className="h-4 w-4" aria-hidden="true" /> {label}
     </Link>
   ) : null;

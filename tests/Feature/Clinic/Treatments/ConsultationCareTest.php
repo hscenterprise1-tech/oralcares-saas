@@ -8,6 +8,7 @@ use App\Models\PatientSessionPackage;
 use App\Models\PatientTreatment;
 use App\Models\PhysioCarePlan;
 use App\Models\PhysioSession;
+use App\Models\SecurityAuditLog;
 use App\Models\SessionPackageUsage;
 use App\Services\Clinical\EncounterWorkspace;
 use App\Services\Physio\PhysioRecord;
@@ -27,7 +28,7 @@ beforeEach(function () {
     $this->me = $this->f->doctor('Ms. Rehab', $this->doctorUser);
     $this->me->practitionerProfile()->withoutGlobalScopes()->update(['specialty' => 'Physiotherapist']);
     $this->asDoctor = fn () => $this->actingAs($this->doctorUser)->withSession($this->doctorSession);
-    $this->patient = $this->f->patient('Priya', 'Shah');
+    $this->patient = $this->f->patient('Priya', 'Shah', ['current_practitioner_id' => $this->me->id]);
 
     // Today's visit: checked in, started from Today.
     $this->visit = function () {
@@ -168,6 +169,9 @@ test('Start treatment from the visit sets up the plan, package and today\'s sess
         'title' => 'Back Rehabilitation', 'primary_diagnosis_id' => null, 'open_session' => false, 'package' => ['name' => 'Back 10', 'sessions_total' => 10],
     ]))->assertCreated()->json('data.id');
     expect(PatientSessionPackage::withoutGlobalScopes()->sole())->patient_treatment_id->toBe($id)->sessions_total->toBe(10);
+    // The treatment-start path is on record too: no price entered, so no bill.
+    $sale = SecurityAuditLog::query()->where('event', 'package.sold')->sole();
+    expect($sale->context)->toMatchArray(['source' => 'treatment_start', 'price' => 0, 'bill_raised' => false, 'patient_treatment_id' => $id, 'sessions' => 10]);
 });
 
 test('Reception cannot start treatment from a consultation, and another clinic\'s consultation is not found', function () {
@@ -189,6 +193,8 @@ test('Dental runs on the same workflow: a catalogue treatment names its tooth, w
     $dentist = $this->f->doctor('Dr. Owner', $this->f->owner);
     $asOwner = fn () => $this->actingAs($this->f->owner)->withSession($this->f->session);
     $this->t->actAsOwner();
+    // This patient is the dentist's here, not the therapist's.
+    $this->patient->update(['current_practitioner_id' => null]);
     $encounter = app(EncounterWorkspace::class)->startForPatient($this->patient, $this->f->branch, $dentist, null, 'dental');
 
     $asOwner()->postJson("/clinic/consultations/{$encounter->id}/treatments", ['mode' => 'catalog', 'version_id' => $version->id])

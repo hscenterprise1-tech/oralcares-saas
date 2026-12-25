@@ -19,8 +19,8 @@ import type { TrialTelemetry } from '../trial';
  */
 
 const METRICS: { key: keyof TrialTelemetry; label: string; icon: typeof Users; hue: string }[] = [
-  { key: 'patients', label: 'Patients created', icon: Users, hue: '#2F6BE4' },
-  { key: 'prescriptions', label: 'Prescriptions', icon: FileText, hue: '#7C6FE0' },
+  { key: 'patients', label: 'Patients created', icon: Users, hue: '#235496' },
+  { key: 'prescriptions', label: 'Prescriptions', icon: FileText, hue: '#235496' },
   { key: 'invoices', label: 'Invoices issued', icon: Receipt, hue: '#1F9D66' },
   { key: 'appointments', label: 'Appointments', icon: Activity, hue: '#E8912D' },
 ];

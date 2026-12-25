@@ -15,13 +15,13 @@ use Illuminate\Support\Facades\Route;
  *
  * Which ones a user has is `ClinicAccess::workspaces()` (the one rule
  * engine); this registry only names them and says where each one lives.
- * `clinic.dashboard` opens the first (primary) one; a user with more than one
+ * `clinic.dashboard` shows each member their role dashboard; a user with more than one
  * switches between them from the shell.
  */
 class ClinicWorkspaces
 {
     public const WORKSPACES = [
-        'command_center' => ['label' => 'Command Center', 'icon' => 'command-center', 'route' => 'clinic.dashboard'],
+        'command_center' => ['label' => 'Dashboard', 'icon' => 'command-center', 'route' => 'clinic.dashboard'],
         'front_desk' => ['label' => 'Reception', 'icon' => 'front-desk', 'route' => 'clinic.reception'],
         'today' => ['label' => 'Today', 'icon' => 'doctor', 'route' => 'clinic.consultations.index'],
         'billing' => ['label' => 'Billing', 'icon' => 'billing', 'route' => 'clinic.billing.index'],
@@ -55,12 +55,9 @@ class ClinicWorkspaces
 
     /**
      * Where a signed-in user lands (after login, onboarding, an invitation, or
-     * the logo). There is no separate staff dashboard any more:
+     * the logo).
      *
-     * - whoever runs the clinic: the Command Center (`clinic.dashboard`);
-     * - the front office: the Front Desk, reception's one dashboard;
-     * - billing staff: the Billing page;
-     * - a practitioner, and anyone else: the Appointment Calendar, else Patients, else Notifications.
+     * Every role has its own dashboard at `clinic.dashboard` (`DashboardAccess`).
      *
      * @param  array<string, string>  $routeParameters
      */
@@ -69,22 +66,28 @@ class ClinicWorkspaces
         return route(self::home($access), $routeParameters);
     }
 
-    /** The route name of this user's home (see `landing`); never `clinic.dashboard` unless the Command Center applies. */
+    /**
+     * The route name of this user's home (see `landing`): every role has its
+     * own dashboard. A member with no permissions, or no branch to work at, sees
+     * their messages instead: there is nothing a dashboard could show them.
+     */
     public static function home(ClinicAccess $access): string
     {
-        $built = fn (string $route): bool => Route::has($route) && ClinicFrontend::available($route);
+        // A practitioner's main dashboard is their day (My Day): one dashboard for the role, not that and a second one. A
+        // doctor-owner who also runs the desk keeps the Dashboard, which carries the desk's work.
+        if (self::doctorHome($access) && ! $access->isOwner() && ! in_array('front_desk', $access->workspaces(), true) && $access->permissions() !== []) {
+            return 'clinic.consultations.index';
+        }
 
-        return match (true) {
-            self::commandCenter($access) => 'clinic.dashboard',
-            self::receptionHome($access) => 'clinic.reception',
-            self::doctorHome($access) => 'clinic.consultations.index',
-            $access->primaryWorkspace() === 'billing' && $built('clinic.billing.index') => 'clinic.billing.index',
-            self::supportHome($access) => 'clinic.consultations.index',
-            self::labHome($access) => 'clinic.lab.index',
-            $built('clinic.appointments.index') && $access->allows(ClinicNavigation::CALENDAR) => 'clinic.appointments.index',
-            $built('clinic.patients.index') && $access->allows(['permissions' => ['patient.view'], 'module' => 'patients']) => 'clinic.patients.index',
-            default => 'clinic.notifications.index',
-        };
+        return self::hasDashboard($access) ? 'clinic.dashboard' : 'clinic.notifications.index';
+    }
+
+    /** Whether there is a Dashboard to show this member: they have permissions and a branch to work at. */
+    public static function hasDashboard(ClinicAccess $access): bool
+    {
+        $works = $access->allows(['branch' => 'active']) || $access->allows(['multi_branch' => true]) || $access->clinicWide();
+
+        return $works && $access->permissions() !== [];
     }
 
     /**

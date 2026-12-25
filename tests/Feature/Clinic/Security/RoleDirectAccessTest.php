@@ -62,14 +62,16 @@ test('a role opens its own pages by address and no other sensitive page', functi
 
     expect($opened->filter()->keys()->all())->toEqualCanonicalizing($allowed);
 })->with([
-    'administrator' => ['administrator', ['admin/employees', 'admin/settings', 'billing', 'billing/summary', 'expenses', 'payroll', 'reports', 'consultations', 'reception/day-closing', 'patients/create', 'messages', 'queue']],
+    // No money page until the owner gives the permission for it.
+    'administrator' => ['administrator', ['admin/employees', 'admin/settings', 'reports', 'consultations', 'patients/create', 'messages', 'queue']],
     'dentist' => ['dentist', ['reports', 'consultations']],
     'receptionist' => ['receptionist', ['billing', 'reception/day-closing', 'patients/create', 'messages', 'queue']],
     'billing staff' => ['billing staff', ['billing', 'reports']],
     'nurse' => ['Nurse', ['consultations']],
     'dental assistant' => ['Dental Assistant', ['consultations']],
     'lab technician' => ['Lab / Technician', ['consultations']],
-    'accountant' => ['Accountant', ['billing', 'billing/summary', 'expenses', 'payroll', 'reports']],
+    // The accountant reads the closings (never closes or reviews them: `DayClosingPermissionsTest`).
+    'accountant' => ['Accountant', ['billing', 'billing/summary', 'expenses', 'payroll', 'reports', 'reception/day-closing']],
     'manager' => ['Manager', ['admin/employees', 'billing', 'billing/summary', 'reports', 'patients/create', 'messages', 'queue']],
 ]);
 

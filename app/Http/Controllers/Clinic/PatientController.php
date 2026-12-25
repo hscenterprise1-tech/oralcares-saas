@@ -12,6 +12,7 @@ use App\Models\Branch;
 use App\Models\Clinic;
 use App\Models\ClinicEmployee;
 use App\Models\ConsentRecord;
+use App\Models\DeletionRequest;
 use App\Models\Patient;
 use App\Models\PatientDoctorAssignment;
 use App\Models\PatientMerge;
@@ -24,12 +25,17 @@ use App\Services\Clinical\ClinicalCatalogue;
 use App\Services\Clinical\ClinicalContextResolver;
 use App\Services\Clinical\ClinicalPrivacy;
 use App\Services\ClinicContext;
+use App\Services\Governance\DeletionGovernance;
 use App\Services\MedicalHistoryService;
+use App\Services\OwnerMode\OwnerMode;
 use App\Services\Patient\ClinicSpecialties;
 use App\Services\Patient\PatientBranchAccess;
+use App\Services\Patient\PatientBranchActivityRecorder;
 use App\Services\Patient\PatientClinicalEntries;
 use App\Services\Patient\PatientDirectory;
 use App\Services\Patient\PatientDirectoryAudience;
+use App\Services\Patient\PatientDirectoryFigures;
+use App\Services\Patient\PatientMergeReversal;
 use App\Services\Patient\PatientRegistrar;
 use App\Services\Patient\PatientSearch;
 use App\Services\PatientDuplicateDetectionService;
@@ -42,6 +48,7 @@ use App\Services\Reception\VisitContext;
 use App\Services\Security\Malware\ScannedUploadIntake;
 use App\Services\Security\Malware\UploadRejectedException;
 use App\Services\Security\SecurityAudit;
+use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\Clinical\DefaultClinicalCatalogue;
 use App\Support\ClinicClock;
 use App\Support\ClinicFrontend;
@@ -114,9 +121,10 @@ class PatientController extends Controller
             'last_visit_to' => array_values(array_filter(['nullable', 'date', $request->filled('last_visit_from') ? 'after_or_equal:last_visit_from' : null])),
             'has_due' => ['nullable', 'boolean'],
             'follow_up_due' => ['nullable', 'boolean'],
-            'view' => ['nullable', Rule::in([PatientDirectoryAudience::VIEW_MINE, PatientDirectoryAudience::VIEW_TODAY, PatientDirectoryAudience::VIEW_ALL])],
+            'view' => ['nullable', Rule::in(PatientDirectoryAudience::VIEWS)],
             // The earlier "My patients / All patients" switch, kept for old links.
             'tab' => ['nullable', Rule::in(['mine', 'all'])],
+            'sort' => ['nullable', Rule::in(PatientDirectory::SORTS)],
             'cursor' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -145,13 +153,14 @@ class PatientController extends Controller
             // Who owes money is billing information: ignored for anyone who may not see bills.
             'has_due' => ($validated['has_due'] ?? false) && $request->user()->hasClinicPermission(ClinicPermission::BillingView) ? true : null,
             'follow_up_due' => ($validated['follow_up_due'] ?? false) ? true : null,
+            'sort' => ($validated['sort'] ?? 'newest') === 'newest' ? null : $validated['sort'],
         ], fn ($value) => $value !== null && $value !== '');
 
         $canSeeContact = $audience->canSeeContact($request->user());
         $canSeeBilling = $request->user()->hasClinicPermission(ClinicPermission::BillingView);
 
         return Inertia::render('ClinicPortal/Patients/Index', [
-            'patients' => $this->directory->page($clinic->id, [...$filters, ...$scope], $validated['cursor'] ?? null, PatientDirectory::PER_PAGE, $canSeeContact, $canSeeBilling),
+            'patients' => $this->directory->page($clinic->id, [...$filters, ...$scope], $validated['cursor'] ?? null, PatientDirectory::PER_PAGE, $canSeeContact, $canSeeBilling, $this->privacy->canViewSafety($request->user()), $this->privacy->canViewTreatments($request->user())),
             'filters' => [
                 'q' => $filters['q'] ?? '',
                 'status' => $filters['status'] ?? '',
@@ -171,6 +180,7 @@ class PatientController extends Controller
                 'has_due' => isset($filters['has_due']) ? '1' : '',
                 'follow_up_due' => isset($filters['follow_up_due']) ? '1' : '',
                 'view' => $view,
+                'sort' => $filters['sort'] ?? '',
             ],
             'options' => [
                 'specialties' => $this->specialtyOptions($clinic),
@@ -183,6 +193,7 @@ class PatientController extends Controller
             ],
             'audience' => $who,
             'today' => ClinicClock::now()->toDateString(),
+            'figures' => Inertia::defer(fn () => app(PatientDirectoryFigures::class)->for($clinic->id, $canSeeBilling)),
             'isPractitioner' => $who === PatientDirectoryAudience::DOCTOR,
             'can' => [
                 'create' => $request->user()->can('create', Patient::class),
@@ -193,6 +204,9 @@ class PatientController extends Controller
                 'index' => route('clinic.patients.index'),
                 'profile' => ClinicFrontend::available('clinic.patients.show') ? route('clinic.patients.show', ['patient' => '__ID__']) : null,
                 'create' => ClinicFrontend::available('clinic.patients.create') && $request->user()->can('create', Patient::class) ? route('clinic.patients.create') : null,
+                'deleted' => app(OwnerMode::class)->isOwner() ? route('clinic.patients.deleted', [], false) : null,
+                // Doctor cover, for whoever may give it.
+                'coverage' => in_array('command_center', app(ClinicAccess::class)->workspaces(), true) ? route('clinic.coverage.index') : null,
             ],
         ]);
     }
@@ -211,6 +225,7 @@ class PatientController extends Controller
             ...$this->formOptions($clinic),
             'branch' => ($branch = $this->clinicContext->branch()) ? ['id' => $branch->id, 'name' => $branch->display_name ?: $branch->name] : null,
             'form' => $clinic ? $this->registrationForm($clinic, request()->user()) : null,
+            'can' => ['documents' => request()->user()->hasClinicPermission(ClinicPermission::DocumentsManage)],
             'links' => ['index' => route('clinic.patients.index')],
         ]);
     }
@@ -260,7 +275,7 @@ class PatientController extends Controller
             abort(404);
         }
         if ($patient->status === PatientStatus::Merged) {
-            $survivorId = PatientMerge::query()->where('clinic_id', $clinic->id)->where('source_patient_id', $patient->id)->value('survivor_patient_id');
+            $survivorId = PatientMerge::query()->where('clinic_id', $clinic->id)->where('source_patient_id', $patient->id)->latest('id')->value('survivor_patient_id');
 
             return redirect()->route('clinic.patients.show', $survivorId ?? $patient->id)->with('warning', 'That record was merged into this patient; edit this one instead.');
         }
@@ -319,7 +334,7 @@ class PatientController extends Controller
                 'allergies' => $canViewClinical ? $this->clinicalEntries->allergyLabels($patient) : [],
                 'conditions' => $canViewClinical ? $this->clinicalEntries->labelsFor($patient, DefaultClinicalCatalogue::KIND_CONDITION) : [],
                 'medications' => $canViewClinical ? $this->clinicalEntries->labelsFor($patient, DefaultClinicalCatalogue::KIND_MEDICATION) : [],
-                'notes' => $patient->medicalHistory?->notes ?? '',
+                'notes' => $canViewClinical ? ($patient->medicalHistory?->notes ?? '') : '',
                 'medical_alerts' => $canViewClinical ? $patient->alerts->where('type', 'manual')->pluck('description')->values()->all() : [],
                 'safety_flags' => $this->clinicalEntries->safetyFlags($clinic->id, [$patient->id])[$patient->id] ?? [],
                 'specialties' => $enrolled,
@@ -478,6 +493,9 @@ class PatientController extends Controller
 
             return back()->withInput()->withErrors(['duplicate_reason' => $message])->with('possible_duplicates', $this->duplicateDetector->present($gate['matches']));
         }
+
+        // The same right as uploading from Patient 360: registering a patient does not add it.
+        abort_if($request->hasFile('documents') && ! $request->user()->hasClinicPermission(ClinicPermission::DocumentsManage), 403, 'You cannot upload documents.');
 
         $specialtyKeys = array_values($request->validated('specialties') ?? []);
         $branch = $this->clinicContext->branch();
@@ -671,7 +689,7 @@ class PatientController extends Controller
 
     private function priority(Clinic $clinic, ?string $value): VisitPriority
     {
-        return app(PatientFlowConfigService::class)->resolvePriority($clinic, $value);
+        return app(PatientFlowConfigService::class)->resolvePriority($clinic, $value, app(ClinicContext::class)->branch());
     }
 
     /**
@@ -744,7 +762,7 @@ class PatientController extends Controller
         $validated = $request->validated();
         // Only clinical lists that survived validation count: a hidden or role-restricted list is dropped, never cleared.
         $sendsClinical = array_key_exists('allergies', $validated) || array_key_exists('medical_alerts', $validated);
-        abort_if($sendsClinical && ! $this->privacy->canEdit($request->user()), 403, 'Changing allergies or alerts needs clinical permission.');
+        abort_if(($sendsClinical || array_key_exists('medical_notes', $validated)) && ! $this->privacy->canEdit($request->user()), 403, 'Changing allergies, alerts or medical notes needs clinical permission.');
 
         $clinic = $this->clinicContext->clinic();
 
@@ -835,22 +853,11 @@ class PatientController extends Controller
             abort(403, 'Patient does not belong to the active clinic context.');
         }
 
+        // A patient's doctor is someone practising here now: not other staff, and not a doctor who has left.
         $validated = $request->validate([
-            'to_practitioner_id' => [
-                'required',
-                'integer',
-                Rule::exists('clinic_employees', 'id')->where('clinic_id', $clinic->id),
-                // A patient's doctor is someone who practises here, not any member of staff.
-                function (string $attribute, mixed $value, \Closure $fail) use ($clinic) {
-                    $practises = ClinicEmployee::withoutGlobalScopes()->where('clinic_id', $clinic->id)->whereKey((int) $value)
-                        ->whereHas('practitionerProfile', fn ($profile) => $profile->withoutGlobalScopes())->exists();
-                    if (! $practises) {
-                        $fail('Choose one of the clinic’s doctors.');
-                    }
-                },
-            ],
+            'to_practitioner_id' => ['required', 'integer', Rule::in(array_column(ClinicEmployee::activePractitioners($clinic->id), 'id'))],
             'reason' => ['nullable', 'string', 'max:255'],
-        ]);
+        ], ['to_practitioner_id.in' => 'Choose one of the clinic’s doctors.']);
 
         if ((int) $validated['to_practitioner_id'] === $patient->current_practitioner_id) {
             return back()->with('success', 'Patient is already assigned to that doctor.');
@@ -889,6 +896,198 @@ class PatientController extends Controller
     }
 
     /**
+     * Records that look like this one (same mobile, email, or name and date
+     * of birth): the candidates for a merge. Another branch's match is masked.
+     */
+    public function duplicates(Request $request, Patient $patient, DeletionGovernance $governance): JsonResponse
+    {
+        $clinic = $this->clinicContext->clinic();
+        abort_unless($clinic && $patient->clinic_id === $clinic->id, 404);
+        $this->authorize('view', $patient);
+        abort_if($governance->modeFor($request->user(), 'patient.merge') === null, 403);
+
+        $matches = $this->duplicateDetector->detectDuplicates($clinic, [
+            'phone' => $patient->phone,
+            'alternate_phone' => $patient->alternate_phone,
+            'email' => $patient->email,
+            'first_name' => $patient->first_name,
+            'last_name' => $patient->last_name,
+            'date_of_birth' => $patient->date_of_birth?->format('Y-m-d'),
+        ])->reject(fn (Patient $match) => $match->id === $patient->id)->values();
+
+        return response()->json(['matches' => $this->duplicateDetector->present($matches)]);
+    }
+
+    /**
+     * Open this patient's record to another branch (a referral, or a patient
+     * who will now attend there). The record itself does not move: it is the
+     * clinic's. Recorded on the timeline and in the security audit; a doctor's
+     * own-patient limit still applies at the other branch.
+     */
+    public function shareWithBranch(Request $request, Patient $patient): RedirectResponse
+    {
+        $clinic = $this->clinicContext->clinic();
+        abort_unless($clinic && $patient->clinic_id === $clinic->id, 404);
+        $this->authorize('update', $patient);
+
+        $branches = $this->branchAccess->branchesToShareWith($patient)->keyBy('id');
+        $validated = $request->validate(
+            ['branch_id' => ['required', 'integer', Rule::in($branches->keys()->all())]],
+            ['branch_id.in' => 'Choose a branch where this patient is not already open.'],
+        );
+        $branchId = (int) $validated['branch_id'];
+        $name = $branches[$branchId]['name'];
+
+        DB::transaction(function () use ($clinic, $patient, $branchId, $name, $request) {
+            app(PatientBranchActivityRecorder::class)->record($clinic->id, $patient->id, $branchId, now(), 'shared');
+            PatientTimelineEvent::create([
+                'organization_id' => $clinic->organization_id,
+                'clinic_id' => $clinic->id,
+                'patient_id' => $patient->id,
+                'actor_id' => $request->user()->id,
+                'event_type' => 'shared_with_branch',
+                'context' => ['branch_id' => $branchId, 'branch' => $name, 'by' => $request->user()->name],
+            ]);
+            app(SecurityAudit::class)->record('patient.branch_shared', $patient, ['branch_id' => $branchId]);
+        });
+
+        return back()->with('success', "{$patient->short_name} can now be opened at {$name}.");
+    }
+
+    /**
+     * Two records side by side, before a merge: who each is, and how much is
+     * recorded on it. Each field follows the member's own contact, billing and
+     * safety rules; both records must be ones they may open.
+     */
+    public function compare(Request $request, Patient $patient, Patient $other, DeletionGovernance $governance): JsonResponse
+    {
+        $clinic = $this->clinicContext->clinic();
+        abort_unless($clinic && $patient->clinic_id === $clinic->id && $other->clinic_id === $clinic->id, 404);
+        $this->authorize('view', $patient);
+        $this->authorize('view', $other);
+        abort_if($governance->modeFor($request->user(), 'patient.merge') === null, 403);
+
+        $user = $request->user();
+        $contact = app(PatientDirectoryAudience::class)->canSeeContact($user);
+        $billing = $user->hasClinicPermission(ClinicPermission::BillingView);
+        $safety = $this->privacy->canViewSafety($user);
+        $count = fn (string $table, Patient $of) => DB::table($table)->where('clinic_id', $clinic->id)->where('patient_id', $of->id)->count();
+        $present = fn (Patient $of) => [
+            'id' => $of->id,
+            'name' => $of->full_name,
+            'uhid' => $of->uhid,
+            'gender' => $of->gender,
+            'date_of_birth' => $of->date_of_birth?->toDateString(),
+            'age' => $of->age,
+            'phone' => $contact ? $of->phone : (strlen((string) $of->phone) >= 4 ? '•••• '.substr((string) $of->phone, -4) : null),
+            'email' => $contact ? $of->email : null,
+            'registered_on' => $of->created_at?->toDateString(),
+            'allergies' => $safety ? $this->clinicalEntries->allergyLabels($of) : null,
+            'counts' => array_filter([
+                'Visits' => $count('patient_visits', $of),
+                'Appointments' => $count('appointments', $of),
+                'Treatments' => $count('patient_treatments', $of),
+                'Documents' => $count('attached_documents', $of),
+                'Bills' => $billing ? $count('patient_billings', $of) : null,
+            ], fn ($value) => $value !== null),
+        ];
+
+        return response()->json(['records' => [$present($patient), $present($other)]]);
+    }
+
+    /**
+     * The records merged into this one that are still in force, each with why
+     * it cannot be undone, if it cannot.
+     */
+    public function merges(Request $request, Patient $patient, DeletionGovernance $governance, PatientMergeReversal $reversal): JsonResponse
+    {
+        $clinic = $this->clinicContext->clinic();
+        abort_unless($clinic && $patient->clinic_id === $clinic->id, 404);
+        $this->authorize('view', $patient);
+        abort_if($governance->modeFor($request->user(), 'patient.unmerge') === null, 403);
+
+        $merges = PatientMerge::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('survivor_patient_id', $patient->id)
+            ->when(PatientMergeReversal::ready(), fn ($query) => $query->whereNull('reverted_at'))
+            ->with(['source' => fn ($query) => $query->withoutGlobalScopes()])->latest('id')->limit(20)->get();
+
+        return response()->json(['merges' => $merges->map(fn (PatientMerge $merge) => [
+            'id' => $merge->id,
+            'source_id' => $merge->source_patient_id,
+            'name' => $merge->source?->full_name,
+            'uhid' => $merge->source?->uhid,
+            'merged_on' => $merge->merged_at?->toDateString(),
+            'blockers' => $reversal->blockers($merge),
+        ])->values()]);
+    }
+
+    /** Where the record is open, and where it could be opened. */
+    public function branches(Patient $patient): JsonResponse
+    {
+        $clinic = $this->clinicContext->clinic();
+        abort_unless($clinic && $patient->clinic_id === $clinic->id, 404);
+        $this->authorize('update', $patient);
+
+        return response()->json([
+            'open' => $this->branchAccess->openBranches($patient),
+            'available' => $this->branchAccess->branchesToShareWith($patient),
+        ]);
+    }
+
+    /** Take back a share. A branch that has recorded anything for the patient keeps the record. */
+    public function withdrawBranch(Request $request, Patient $patient, int $branch): RedirectResponse
+    {
+        $clinic = $this->clinicContext->clinic();
+        abort_unless($clinic && $patient->clinic_id === $clinic->id, 404);
+        $this->authorize('update', $patient);
+
+        $open = $this->branchAccess->openBranches($patient)->firstWhere('id', $branch);
+        if (! $open || ! $open['withdrawable']) {
+            throw ValidationException::withMessages(['branch_id' => 'This branch cannot be removed: the patient was not only shared with it, or something is recorded there.']);
+        }
+
+        DB::transaction(function () use ($clinic, $patient, $branch, $open, $request) {
+            $patient->branchActivity()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('branch_id', $branch)->where('first_source', 'shared')->delete();
+            PatientTimelineEvent::create([
+                'organization_id' => $clinic->organization_id,
+                'clinic_id' => $clinic->id,
+                'patient_id' => $patient->id,
+                'actor_id' => $request->user()->id,
+                'event_type' => 'branch_share_withdrawn',
+                'context' => ['branch_id' => $branch, 'branch' => $open['name'], 'by' => $request->user()->name],
+            ]);
+            app(SecurityAudit::class)->record('patient.branch_share_withdrawn', $patient, ['branch_id' => $branch]);
+        });
+
+        return back()->with('success', "{$open['name']} no longer has this record.");
+    }
+
+    /** The owner's deleted patients, each with who deleted it, when and why. */
+    public function deleted(): Response
+    {
+        abort_unless(app(OwnerMode::class)->isOwner(), 403);
+        $clinic = $this->clinicContext->clinic();
+
+        $patients = $this->branchAccess->restrict(Patient::query()->withoutGlobalScopes()->where('patients.clinic_id', $clinic->id))
+            ->where('status', PatientStatus::Deleted)->orderByDesc('updated_at')->orderByDesc('id')->paginate(20);
+        $deletions = DeletionRequest::query()->where('clinic_id', $clinic->id)->where('action_type', 'patient.delete')
+            ->where('status', DeletionRequest::EXECUTED)->whereIn('target_id', collect($patients->items())->pluck('id'))
+            ->with(['approver:id,name', 'requester:id,name'])->orderBy('id')->get()->keyBy('target_id');
+
+        return Inertia::render('ClinicPortal/Patients/Deleted', [
+            'patients' => $patients->through(fn (Patient $patient) => [
+                'id' => $patient->id,
+                'name' => $patient->full_name,
+                'uhid' => $patient->uhid,
+                'deleted_at' => $deletions->get($patient->id)?->executed_at?->toIso8601String(),
+                'deleted_by' => $deletions->get($patient->id)?->approver?->name,
+                'asked_by' => $deletions->get($patient->id)?->requester?->name,
+                'reason' => $deletions->get($patient->id)?->reason,
+            ]),
+            'links' => ['index' => route('clinic.patients.index'), 'restore' => route('clinic.approvals.direct', [], false), 'self' => route('clinic.patients.deleted', [], false)],
+        ]);
+    }
+
+    /**
      * Instant search API for fast autocomplete in modals.
      */
     public function search(Request $request): JsonResponse
@@ -898,14 +1097,17 @@ class PatientController extends Controller
             return response()->json([]);
         }
 
-        // Any status: the command palette and the calendar may open a merged record too (it leads to its survivor).
+        // A merged record may be opened too (it leads to its survivor). Full mobile numbers follow the contact rule.
+        $contact = app(PatientDirectoryAudience::class)->canSeeContact($request->user());
         $patients = app(PatientSearch::class)
             ->find($clinic, (string) $request->input('q', ''), 10, workingOnly: false, columns: ['id', 'uhid', 'name', 'first_name', 'middle_name', 'last_name', 'phone', 'gender', 'age', 'date_of_birth'])
             ->map(fn ($p) => [
                 'id' => $p->id,
                 'uhid' => $p->uhid,
                 'name' => $p->full_name,
-                'phone' => $p->phone,
+                'phone' => $contact ? $p->phone : null,
+                // Sent only in place of the number, to recognise the right patient by.
+                ...($contact ? [] : ['phone_last_digits' => substr(preg_replace('/\D/', '', (string) $p->phone) ?? '', -4) ?: null]),
                 'gender' => $p->gender,
                 'age' => $p->age,
                 'url' => route('clinic.patients.show', $p->id, false),

@@ -71,27 +71,28 @@ beforeEach(function () {
 test('every role lands from the one home route, its primary workspace noted; whoever runs the clinic lands on the Command Center', function () {
     [$billingUser, $billingSession] = $this->f->memberWithRole(ClinicRole::BillingStaff);
     [$adminUser, $adminSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
-    // No separate staff dashboard: reception lands on the Front Desk, a doctor on the Doctor Dashboard (Today), billing staff on Billing.
+    // Every role lands on its own dashboard.
     $home = fn ($as, string $workspace, string $component) => $as->followingRedirects()->get('/clinic/dashboard')->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component($component, true)->where('clinic.workspaces.0.key', $workspace));
 
-    $home(($this->asReception)(), 'front_desk', 'ClinicPortal/FrontDesk/Index');
-    $home(($this->asDoctor)(), 'today', 'ClinicPortal/Today/Index');
-    $home($this->actingAs($billingUser)->withSession($billingSession), 'billing', 'ClinicPortal/Billing/Index');
-    $home($this->actingAs($adminUser)->withSession($adminSession), 'command_center', 'ClinicPortal/CommandCenter/Index');
-    $home($this->actingAs($this->f->owner)->withSession($this->f->session), 'command_center', 'ClinicPortal/CommandCenter/Index');
+    $home(($this->asReception)(), 'front_desk', 'ClinicPortal/Dashboard/Index');
+    $home(($this->asDoctor)(), 'today', 'ClinicPortal/Dashboard/Index');
+    $home($this->actingAs($billingUser)->withSession($billingSession), 'billing', 'ClinicPortal/Dashboard/Index');
+    $home($this->actingAs($adminUser)->withSession($adminSession), 'command_center', 'ClinicPortal/Dashboard/Index');
+    $home($this->actingAs($this->f->owner)->withSession($this->f->session), 'command_center', 'ClinicPortal/Dashboard/Index');
 });
 
-test('an owner who practises works in Doctor Mode, and reaches the Queue and Billing from the sidebar in Owner Mode', function () {
+test('an owner who practises works in Doctor Mode, doing desk work too, and reaches Billing only in Owner Mode', function () {
     $ownerDoctor = $this->f->doctor('Dr. Owner', $this->f->owner);
     $ownerDoctor->practitionerProfile()->withoutGlobalScopes()->update(['specialty' => 'Physiotherapist']);
 
-    // Doctor Mode, the default: the doctor's day, without the Front Desk or Billing.
+    // Doctor Mode, the default: the doctor's day first, with the desk's patient work and without Billing.
     $this->actingAs($this->f->owner)->withSession($this->f->session)->followingRedirects()->get('/clinic/dashboard')->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('clinic.workspaces', fn ($workspaces) => collect($workspaces)->pluck('key')->all() === ['today'])
+            ->where('clinic.workspaces', fn ($workspaces) => collect($workspaces)->pluck('key')->all() === ['today', 'front_desk'])
             ->where('clinic.navigation', fn ($nav) => ! collect($nav)->pluck('key')->contains('billing')));
-    $this->actingAs($this->f->owner)->withSession($this->f->session)->get('/clinic/reception')->assertForbidden();
+    $this->actingAs($this->f->owner)->withSession($this->f->session)->get('/clinic/reception')->assertOk();
+    $this->actingAs($this->f->owner)->withSession($this->f->session)->get('/clinic/billing')->assertForbidden();
 
     // Owner Mode: every workspace, the Command Center first.
     $this->actingAs($this->f->owner)->withSession(withOwnerMode($this->f->session))->get('/clinic/dashboard')->assertOk()

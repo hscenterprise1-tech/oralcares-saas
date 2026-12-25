@@ -112,6 +112,9 @@ class ClinicLoginController extends Controller
 
         $this->endPreviousSession($request);
 
+        // Also after an expired session, where nobody signed out: what was on screen before stays unreadable.
+        Inertia::clearHistory();
+
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
@@ -141,6 +144,7 @@ class ClinicLoginController extends Controller
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        Inertia::clearHistory();
 
         if (config('app.routing_mode') === 'domain') {
             $clinicParam = $request->route('clinic');

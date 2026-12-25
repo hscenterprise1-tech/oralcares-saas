@@ -25,6 +25,7 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-23 10:00', 'Asia/Kolkata'));
     config(['security.owner_mode' => ['idle_timeout_minutes' => 15, 'lifetime_minutes' => 60, 'fresh_verification_minutes' => 5]]);
     $this->f = ReceptionFixture::make('owner-doctor-mode');
+    giveAdminMoney($this->f->clinic, $this->f->owner);
 
     // Two patients, each assigned to a doctor: the owner's own, and Dr. Asha Mehta's.
     $this->ownerAsDoctor = $this->f->doctor('Dr. Owner', $this->f->owner);
@@ -52,7 +53,8 @@ test('in Doctor Mode the owner works with their own patients, and nothing clinic
     $this->getJson('/clinic/billing')->assertForbidden()->assertHeader(OwnerModeRequired::HEADER, 'inactive');
     $this->get('/clinic/admin/employees')->assertForbidden();
     // In Doctor Mode their home is the Doctor Dashboard, offering Owner Mode.
-    $this->followingRedirects()->get('/clinic/dashboard')->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Today/Index', false)
+    $this->get('/clinic/dashboard')->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', false)
+        ->where('layout', fn ($layout) => collect($layout)->pluck('id')->contains('my_waiting'))
         ->where('clinic.owner_mode', fn ($mode) => $mode['available'] === true && $mode['active'] === false && $mode['owner'] === true));
 });
 
@@ -62,7 +64,7 @@ test('Owner Mode opens other doctors\' patients and the clinic\'s management; le
     ($this->writeAllergy)($this->theirs)->assertOk();
     $this->get('/clinic/billing/summary')->assertOk();
     $this->getJson("/clinic/billing/bills/{$this->bill->id}")->assertOk();
-    $this->get('/clinic/dashboard')->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/CommandCenter/Index', false));
+    $this->get('/clinic/dashboard')->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', false));
 
     $this->delete('/clinic/owner-mode')->assertRedirect('/clinic/dashboard');
 
@@ -111,8 +113,9 @@ test('an owner who does not treat patients works across the clinic with no mode 
     foreach (range(1, 4) as $step) {
         $as()->putJson("/clinic/patients/{$patient->id}/clinical-entries/allergy", ['entries' => [['label' => 'Latex', 'severity' => 'critical']]])->assertOk();
         $as()->get('/clinic/billing/summary')->assertOk();
-        $as()->get('/clinic/dashboard')->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/CommandCenter/Index', false)
-            ->where('sections.money.state', 'ready')->where('clinic.owner_mode.available', false));
+        $as()->get('/clinic/dashboard')->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', false)
+            ->where('clinic.owner_mode.available', false));
+        expect(managementSections()['money']['state'])->toBe('ready');
         $this->travel(20)->minutes();
     }
 
@@ -124,7 +127,7 @@ test('a doctor-owner sees the fees of bills in their own name on Today, never an
     DB::table('patient_billings')->where('id', $mineBill->id)->update(['doctor_id' => $this->ownerAsDoctor->id]);
     DB::table('patient_billings')->where('id', $this->bill->id)->update(['doctor_id' => $this->f->doctorA->id]);
 
-    ($this->asOwner)()->followingRedirects()->get('/clinic/dashboard')->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Today/Index', false)
+    ($this->asOwner)()->get(route('clinic.consultations.index'))->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Today/Index', false)
         ->where('earnings.today.billed', 1200)->where('earnings.today.bills', 1)->where('earnings.month.billed', 1200)->where('earnings.due', 1200));
 });
 

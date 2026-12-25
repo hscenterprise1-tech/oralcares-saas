@@ -14,13 +14,15 @@ import {
  * Every job a member of staff can be given: what it is for, the page it opens
  * on, the areas it opens and who holds it. One card each, senior first.
  *
- * Roles are read-only here: `spatie_roles` carries no column marking a system
- * role, so there is no safe rule for who may edit one.
+ * Only the roles the company uses are listed (CEO, Marketing, Support). Open one to
+ * see and change what it may do; the CEO role is fixed.
  */
 
 interface RoleRow {
   id: number;
   name: string;
+  label: string;
+  customised: boolean;
   permissions_count: number;
   users_count: number;
   description: string | null;
@@ -41,7 +43,7 @@ export default function RolesWorkspace({ roles }: Props) {
       <CrmPageHead
         eyebrow="Admin"
         title="Roles"
-        description="Give somebody a role from their employee page. It decides where they start and what they can open."
+        description="Open a role to decide what it may do. Give somebody a role from their employee page; it decides where they start and what they can open."
         stats={
           <>
             <CrmPageStat icon={ShieldCheck} value={roles.length} caption="Roles" />
@@ -59,9 +61,10 @@ export default function RolesWorkspace({ roles }: Props) {
             <li key={role.id} className="min-w-0">
               <Link href={`/company/people/roles/${role.id}`} className="crm-lift flex h-full min-w-0 flex-col rounded-[26px] bg-white p-4 shadow-ovs-crmPanel">
                 <span className="flex min-w-0 items-start justify-between gap-2">
-                  <span className="min-w-0 truncate text-[15px] font-semibold text-ovs-crm-text-primary" title={role.name}>
-                    {role.name}
+                  <span className="min-w-0 truncate text-[15px] font-semibold text-ovs-crm-text-primary" title={role.label}>
+                    {role.label}
                   </span>
+                  {role.customised && <CrmChip>Changed</CrmChip>}
                   <CrmStatusPill tone={role.users_count > 0 ? 'good' : 'neutral'}>
                     {role.users_count} {role.users_count === 1 ? 'person' : 'people'}
                   </CrmStatusPill>

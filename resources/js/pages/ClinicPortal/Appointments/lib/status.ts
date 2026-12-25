@@ -72,6 +72,23 @@ export const STATUS_STYLE: Record<StatusValue, { label: string; card: string; ba
   },
 };
 
+/** The same meanings as the shared chips, so a status reads alike on every screen. */
+export const STATUS_TONE: Record<StatusValue, 'teal' | 'blue' | 'violet' | 'amber' | 'rose' | 'green' | 'slate'> = {
+  scheduled: 'blue',
+  confirmed: 'teal',
+  arrived: 'amber',
+  checked_in: 'amber',
+  waiting: 'amber',
+  in_consultation: 'violet',
+  completed: 'green',
+  cancelled: 'slate',
+  no_show: 'rose',
+};
+
+export function statusTone(status: string) {
+  return STATUS_TONE[status as StatusValue] ?? 'slate';
+}
+
 export function statusStyle(status: string) {
   return STATUS_STYLE[status as StatusValue] ?? STATUS_STYLE.scheduled;
 }

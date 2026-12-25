@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { CalendarClock, Search, UserPlus, Users } from 'lucide-react';
+import { CalendarClock, Search, SearchX, UserPlus, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { humanize, Spinner } from '@/clinic';
 import { errorKind, requestJson } from '@/clinic/http';
+import { BTN_PRIMARY, Chip, EmptyBlock, ErrorBlock } from '@/clinic/patients/kit';
+import { PatientAvatar } from '@/pages/ClinicPortal/Patients/components/patientVisuals';
 import { SafetyFlags } from './SafetyFlags';
 import { formatDay, maskPhone, type IntakeConfig, type LookupPatient } from './types';
 
@@ -129,7 +131,7 @@ export function PatientSearchStep({
   return (
     <div className="space-y-2.5">
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#14917F]" aria-hidden="true" />
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#0F766E]" aria-hidden="true" />
         <input
           ref={inputRef}
           type="search"
@@ -144,7 +146,7 @@ export function PatientSearchStep({
           onChange={(event) => onQueryChange(event.target.value)}
           onKeyDown={onKeyDown}
           enterKeyHint="search"
-          className="h-12 w-full rounded-xl border border-[#CFE3E0] bg-[#FBFDFD] pl-10 pr-11 text-[15px] text-[#0F2A44] placeholder:text-[#94A3B8] motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-150 hover:border-[#9FCFC7] focus:border-[#14917F] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14917F]/15"
+          className="h-14 w-full rounded-full border border-[#D6E7E4] bg-white pl-12 pr-12 text-[16px] font-semibold text-[#1D1D1F] shadow-[0_14px_28px_-22px_rgba(6,63,59,0.45)] placeholder:font-normal placeholder:text-[#6E6E73] focus:border-[#0F766E] focus:outline-none focus:ring-4 focus:ring-[#0F766E]/15"
         />
         {state === 'loading' && <Spinner className="absolute right-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#14917F]" />}
       </div>
@@ -166,16 +168,11 @@ export function PatientSearchStep({
         </p>
       )}
 
-      {state === 'error' && (
-        <p role="alert" className="rounded-xl bg-[#FFF1F2] px-3.5 py-2.5 text-[12.5px] font-medium text-[#B42318] ring-1 ring-[#FBD3D8]">
-          The search did not finish. Check the connection and type again.
-        </p>
-      )}
+      {state === 'error' && <ErrorBlock>The search did not finish. Check the connection and type again.</ErrorBlock>}
 
-      <ul id={listId} role="listbox" aria-label="Patients" className="space-y-1.5">
+      <ul id={listId} role="listbox" aria-label="Patients" className="space-y-2">
         {shown.map((patient, index) => {
           const isActive = index === active;
-          const initials = patient.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
           const facts = [patient.uhid, maskPhone(patient.phone), [patient.age !== null ? `${patient.age}` : null, patient.gender ? humanize(patient.gender) : null].filter(Boolean).join(' · ')].filter(Boolean);
 
           return (
@@ -187,30 +184,28 @@ export function PatientSearchStep({
               onMouseEnter={() => setActive(index)}
               onClick={() => pick(patient)}
               className={cn(
-                'group flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:fill-mode-both motion-safe:duration-200 motion-safe:transition-[background-color,border-color,box-shadow]',
-                isActive ? 'border-[#14917F]/60 bg-[#F0FAF8] shadow-[0_6px_16px_-12px_rgba(15,107,95,0.7)]' : 'border-[#E6EBF2] bg-white hover:border-[#C9D6E4]',
+                'apple-card group flex cursor-pointer items-center gap-3 rounded-[18px] px-3.5 py-3 text-[#1D1D1F]',
+                isActive && 'apple-card-on',
               )}
             >
-              <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[12.5px] font-bold', isActive ? 'bg-[#14917F] text-white' : 'bg-[#EEF3FA] text-[#0B7A75]')} aria-hidden="true">
-                {initials}
-              </span>
+              <PatientAvatar name={patient.name} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[14px] font-semibold text-[#0F2A44]">{patient.name}</p>
-                <p className="truncate text-[12px] tabular-nums text-[#475569]">{facts.join(' · ')}</p>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px]">
-                  {patient.specialties.length > 0 && <span className="font-semibold text-[#0F6B5F]">{patient.specialties.map(specialtyLabel).join(', ')}</span>}
-                  {patient.last_seen && <span className="text-[#64748B]">Last visit {formatDay(patient.last_seen.at)}</span>}
+                <p className="break-words text-[15px] font-bold leading-5">{patient.name}</p>
+                <p className="text-[12.5px] tabular-nums text-[#6E6E73]">{facts.join(' · ')}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  {patient.specialties.length > 0 && <Chip tone="teal">{patient.specialties.map(specialtyLabel).join(', ')}</Chip>}
+                  {patient.last_seen && <Chip tone="slate">Last visit {formatDay(patient.last_seen.at)}</Chip>}
                   {patient.appointment && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F1FB] px-2 py-px font-semibold text-[#0B4A7D]">
+                    <Chip tone="blue">
                       <CalendarClock className="h-3 w-3" aria-hidden="true" />
                       Booked {patient.appointment.time.slice(11, 16)}
-                    </span>
+                    </Chip>
                   )}
-                  {patient.in_queue && <span className="rounded-full bg-[#FFF3DC] px-2 py-px font-semibold text-[#92400E]">In today&apos;s queue</span>}
+                  {patient.in_queue && <Chip tone="amber">In today&apos;s queue</Chip>}
                 </div>
-                <SafetyFlags flags={patient.safety_flags} compact className="mt-1" />
+                <SafetyFlags flags={patient.safety_flags} compact className="mt-1.5" />
               </div>
-              <span aria-hidden="true" className={cn('hidden rounded-lg px-2.5 py-1 text-[11.5px] font-semibold motion-safe:transition-colors sm:inline', isActive ? 'bg-[#14917F] text-white' : 'text-[#94A3B8] group-hover:text-[#475569]')}>
+              <span aria-hidden="true" className={cn('hidden rounded-full px-3 py-1.5 text-[12px] font-bold sm:inline', isActive ? 'bg-[#0F766E] text-white' : 'bg-[#F1F6F5] text-[#475569]')}>
                 Select ↵
               </span>
             </li>
@@ -219,20 +214,22 @@ export function PatientSearchStep({
       </ul>
 
       {noMatch && (
-        <div role="status" className="rounded-xl border border-dashed border-[#CFD8E3] bg-[#FAFBFD] px-4 py-4 text-center motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
-          <p className="text-[13px] text-[#475569]">
-            No patient matches “<span className="font-semibold text-[#0F2A44]">{query.trim()}</span>”. Check the spelling or number.
-          </p>
-          {onRegisterNew && (
-            <button
-              type="button"
-              onClick={onRegisterNew}
-              className="mt-2.5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E8F6F3] px-3 text-[13px] font-semibold text-[#0F6B5F] motion-safe:transition-colors hover:bg-[#D9F0EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14917F]/40 [@media(pointer:coarse)]:h-11"
-            >
-              <UserPlus className="h-4 w-4" aria-hidden="true" />
-              Register as a new patient
-            </button>
-          )}
+        <div role="status" className="apple-card rounded-[22px]">
+          <EmptyBlock
+            icon={SearchX}
+            tone="amber"
+            title={`No patient matches “${query.trim()}”`}
+            action={
+              onRegisterNew ? (
+                <button type="button" onClick={onRegisterNew} className={BTN_PRIMARY}>
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  Register as a new patient
+                </button>
+              ) : undefined
+            }
+          >
+            Check the spelling, or try the mobile number.
+          </EmptyBlock>
         </div>
       )}
     </div>

@@ -112,7 +112,13 @@ class ClinicPasswordTokenService
                 ->whereNull('used_at')
                 ->update(['used_at' => now()]);
 
-            $this->audit->record('auth.password_set', $user, ['via' => $purpose->value], ['actor_user_id' => $user->id]);
+            // A password someone else may have known must not leave a session
+            // open: every device is signed out and signs in again with the new one.
+            $ended = $purpose === ClinicPasswordTokenPurpose::Reset
+                ? DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete()
+                : 0;
+
+            $this->audit->record('auth.password_set', $user, ['via' => $purpose->value, 'sessions_ended' => $ended], ['actor_user_id' => $user->id]);
 
             return $user;
         });

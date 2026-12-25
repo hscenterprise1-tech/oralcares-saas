@@ -30,7 +30,7 @@ import { CustomerSuccessShell } from '@/pages/Company/CustomerSuccess/components
  * than implying it is comfortably on time.
  */
 
-const HUE = { coral: '#EF5B39', orange: '#F59245', green: '#2FA96B', blue: '#2F6BE4' } as const;
+const HUE = { coral: '#EF5B39', orange: '#F59245', green: '#2FA96B', blue: '#235496' } as const;
 
 interface Ticket {
   id: number;

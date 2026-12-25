@@ -2,60 +2,31 @@
 
 namespace App\Http\Controllers\Clinic\Admin;
 
-use App\Http\Controllers\Concerns\LinksInfrastructurePages;
 use App\Http\Controllers\Controller;
+use App\Models\Appointment;
 use App\Models\Branch;
 use App\Models\ClinicEmployee;
 use App\Models\ClinicRoom;
+use App\Services\Clinic\BranchAccess;
+use App\Services\Clinic\BranchLayout;
 use App\Services\ClinicContext;
 use App\Services\QueueRoutingService;
-use App\Services\Reception\PatientFlowConfigService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Inertia\Inertia;
-use Inertia\Response;
+use Illuminate\Validation\ValidationException;
 
 class RoomController extends Controller
 {
-    use LinksInfrastructurePages;
-
-    /**
-     * Display a listing of the resource.
-     */
-    public function index(ClinicContext $context, QueueRoutingService $routing, PatientFlowConfigService $flow): Response
+    /** Rooms, chairs and where doctors sit are managed on the branch itself. */
+    public function index(BranchAccess $access): RedirectResponse
     {
-        $clinicId = $context->clinic()->id;
+        $branch = $access->query()->orderByDesc('branches.is_main')->orderBy('branches.name')->first();
 
-        $branches = Branch::where('clinic_id', $clinicId)->orderBy('name')->get(['id', 'name']);
-
-        $rooms = ClinicRoom::whereIn('branch_id', $branches->pluck('id'))
-            ->with('branch:id,name')
-            ->orderBy('name')
-            ->get()
-            ->map(fn (ClinicRoom $room) => [
-                'id' => $room->id,
-                'branch_id' => $room->branch_id,
-                'branch_name' => $room->branch?->name,
-                'name' => $room->name,
-                'key' => $room->key,
-                'type' => $room->type,
-                'floor' => $room->floor,
-                'is_active' => $room->is_active,
-            ]);
-
-        $floorsOffered = $routing->floorsOffered($context->clinic());
-
-        return Inertia::render('ClinicPortal/Admin/Rooms', [
-            'links' => $this->links(),
-            'rooms' => $rooms,
-            'branches' => $branches,
-            'floorsOffered' => $floorsOffered,
-            'roomsEnabled' => $flow->roomsEnabled($context->clinic()),
-            // Where each doctor sits: optional, and empty for a clinic that sets neither.
-            'doctors' => $floorsOffered ? $this->doctorPlacements($clinicId, $branches->pluck('id')->all()) : [],
-        ]);
+        return $branch
+            ? redirect()->route('admin.branches.show', ['branch' => $branch->id, 'section' => 'rooms'])
+            : redirect()->route('admin.branches.index');
     }
 
     /**
@@ -63,8 +34,7 @@ class RoomController extends Controller
      */
     public function store(Request $request, ClinicContext $context): RedirectResponse
     {
-        $clinicId = $context->clinic()->id;
-        $branchIds = Branch::where('clinic_id', $clinicId)->pluck('id')->toArray();
+        $branchIds = app(BranchAccess::class)->ids();
 
         $validated = $request->validate([
             'branch_id' => ['required', Rule::in($branchIds)],
@@ -82,9 +52,12 @@ class RoomController extends Controller
             'is_active' => ['boolean'],
         ]);
 
+        $validated = [...$validated, ...$this->placedInside($request, $validated)];
+        $this->assertFloorInUse($validated);
+
         ClinicRoom::create($validated);
 
-        return redirect()->route('admin.rooms.index')->with('success', 'Room created successfully.');
+        return back(fallback: route('admin.rooms.index'))->with('success', 'Room created successfully.');
     }
 
     /**
@@ -92,8 +65,7 @@ class RoomController extends Controller
      */
     public function update(Request $request, ClinicRoom $room, ClinicContext $context): RedirectResponse
     {
-        $clinicId = $context->clinic()->id;
-        $branchIds = Branch::where('clinic_id', $clinicId)->pluck('id')->toArray();
+        $branchIds = app(BranchAccess::class)->ids();
 
         // Ensure the room belongs to a valid branch
         if (! in_array($room->branch_id, $branchIds)) {
@@ -116,9 +88,24 @@ class RoomController extends Controller
             'is_active' => ['boolean'],
         ]);
 
-        $room->update($validated);
+        $validated = [...$validated, ...$this->placedInside($request, $validated, $room)];
+        $this->assertFloorInUse($validated, $room);
 
-        return redirect()->route('admin.rooms.index')->with('success', 'Room updated successfully.');
+        // An appointment's room is part of its branch's record.
+        if ((int) $validated['branch_id'] !== (int) $room->branch_id && $this->hasAppointments($room)) {
+            throw ValidationException::withMessages(['branch_id' => 'This room has appointments, so it stays at its branch. Switch it off and add a new one there.']);
+        }
+
+        DB::transaction(function () use ($room, $validated) {
+            $room->update($validated);
+            // Chairs inside a room move floors with it, and leave it if it stops being a room.
+            if (ClinicRoom::supportsNesting()) {
+                ClinicRoom::query()->where('parent_id', $room->id)
+                    ->update($room->type === 'chair' || $room->wasChanged('branch_id') ? ['parent_id' => null] : ['floor' => $room->floor]);
+            }
+        });
+
+        return back(fallback: route('admin.rooms.index'))->with('success', 'Room updated successfully.');
     }
 
     /**
@@ -126,16 +113,19 @@ class RoomController extends Controller
      */
     public function destroy(ClinicRoom $room, ClinicContext $context): RedirectResponse
     {
-        $clinicId = $context->clinic()->id;
-        $branchIds = Branch::where('clinic_id', $clinicId)->pluck('id')->toArray();
+        $branchIds = app(BranchAccess::class)->ids();
 
         if (! in_array($room->branch_id, $branchIds)) {
             abort(403);
         }
 
+        if ($this->hasAppointments($room)) {
+            return back()->with('error', "{$room->name} has appointments on record and cannot be deleted. Switch it off instead.");
+        }
+
         $room->delete();
 
-        return redirect()->route('admin.rooms.index')->with('success', 'Room deleted successfully.');
+        return back(fallback: route('admin.rooms.index'))->with('success', 'Room deleted successfully.');
     }
 
     /**
@@ -149,7 +139,7 @@ class RoomController extends Controller
         abort_unless($routing->floorsOffered($clinic), 403, 'Floors are a Dental feature.');
 
         $branchId = (int) $request->validate([
-            'branch_id' => ['required', 'integer', Rule::in(Branch::where('clinic_id', $clinic->id)->pluck('id')->all())],
+            'branch_id' => ['required', 'integer', Rule::in(app(BranchAccess::class)->ids())],
         ])['branch_id'];
         $placedAt = DB::table('clinic_employee_branches')->where('clinic_employee_id', $employee->id)->pluck('branch_id');
         abort_unless($placedAt->isEmpty() || $placedAt->contains($branchId), 422, 'This doctor does not work at that branch.');
@@ -158,6 +148,10 @@ class RoomController extends Controller
             'floor' => ['nullable', 'string', 'max:50'],
             'room_id' => ['nullable', 'integer', Rule::exists('clinic_rooms', 'id')->where('branch_id', $branchId)->where('is_active', true)],
         ]);
+
+        if (filled($validated['floor'] ?? null) && app(BranchLayout::class)->isArchivedFloor($branchId, $validated['floor'])) {
+            throw ValidationException::withMessages(['floor' => 'That floor is archived.']);
+        }
 
         DB::transaction(function () use ($request, $employee, $branchId, $validated) {
             if ($request->exists('floor')) {
@@ -177,34 +171,48 @@ class RoomController extends Controller
             }
         });
 
-        return redirect()->route('admin.rooms.index')->with('success', "Saved where {$employee->name} sits.");
+        return back(fallback: route('admin.rooms.index'))->with('success', "Saved where {$employee->name} sits.");
     }
 
     /**
-     * Every active doctor at each branch they work at, with what is set now.
+     * The room a chair sits in, which also decides its floor. Only a chair can
+     * be inside something, and only inside a room of the same branch.
      *
-     * @param  list<int>  $branchIds
-     * @return list<array{id: int, name: string, branch_id: int, floor: string|null, room_id: int|null}>
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
      */
-    private function doctorPlacements(int $clinicId, array $branchIds): array
+    private function placedInside(Request $request, array $data, ?ClinicRoom $room = null): array
     {
-        $doctors = ClinicEmployee::withoutGlobalScopes()->where('clinic_id', $clinicId)->where('status', 'active')
-            ->whereHas('practitionerProfile', fn ($q) => $q->withoutGlobalScopes())->with('branches:id')->orderBy('name')->get();
-        $floors = DB::table('clinic_employee_floors')->whereIn('branch_id', $branchIds)->get()->keyBy(fn ($row) => $row->clinic_employee_id.':'.$row->branch_id);
-        $rooms = DB::table('clinic_employee_rooms as er')->join('clinic_rooms as r', 'r.id', '=', 'er.clinic_room_id')
-            ->whereIn('r.branch_id', $branchIds)->where('r.is_active', true)->orderBy('r.name')->orderBy('r.id')
-            ->get(['er.clinic_employee_id', 'r.branch_id', 'r.id'])->unique(fn ($row) => $row->clinic_employee_id.':'.$row->branch_id)
-            ->keyBy(fn ($row) => $row->clinic_employee_id.':'.$row->branch_id);
+        if (! $request->exists('parent_id') || ! ClinicRoom::supportsNesting()) {
+            return [];
+        }
+        if (blank($request->input('parent_id'))) {
+            return ['parent_id' => null];
+        }
 
-        return collect($branchIds)->flatMap(fn (int $branchId) => $doctors
-            ->filter(fn (ClinicEmployee $doctor) => $doctor->branches->isEmpty() || $doctor->branches->contains('id', $branchId))
-            ->map(fn (ClinicEmployee $doctor) => [
-                'id' => $doctor->id,
-                'name' => $doctor->name,
-                'branch_id' => $branchId,
-                'floor' => $floors->get($doctor->id.':'.$branchId)?->floor,
-                'room_id' => ($room = $rooms->get($doctor->id.':'.$branchId)) ? (int) $room->id : null,
-                'url' => route('admin.rooms.placement', $doctor->id),
-            ]))->values()->all();
+        $parent = ClinicRoom::query()->where('branch_id', $data['branch_id'])->where('type', '!=', 'chair')
+            ->when($room, fn ($query) => $query->whereKeyNot($room->id))->find((int) $request->input('parent_id'));
+
+        if ($data['type'] !== 'chair' || ! $parent) {
+            throw ValidationException::withMessages(['parent_id' => 'A chair can sit inside a room of the same branch.']);
+        }
+
+        return ['parent_id' => $parent->id, 'floor' => $parent->floor];
+    }
+
+    private function hasAppointments(ClinicRoom $room): bool
+    {
+        return Appointment::withoutGlobalScopes()->where('room_id', $room->id)->exists();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function assertFloorInUse(array $data, ?ClinicRoom $room = null): void
+    {
+        $floor = $data['floor'] ?? null;
+        if (filled($floor) && $floor !== $room?->floor && app(BranchLayout::class)->isArchivedFloor((int) $data['branch_id'], $floor)) {
+            throw ValidationException::withMessages(['floor' => 'That floor is archived.']);
+        }
     }
 }

@@ -1,0 +1,57 @@
+== restore the dump into a fresh oralcares_p3_mig_rehearsal
+before (table-list hash, column hash, migrations rows): b4bab2323d43 984d5cee4e5f 456 
+== pending migrations Laravel sees for the new file only
+  [90mMigration name[39m [90m......................................................................................[39m [90mBatch / Status[39m  
+  2026_12_24_100000_create_company_operational_alert_tables [90m..................................................[39m [33;1mPending[39;22m  
+
+== apply (only this file)
+
+  [37;44m INFO [39;49m Running migrations.  
+
+  2026_12_24_100000_create_company_operational_alert_tables [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m 215.00ms[39m [32;1mDONE[39;22m
+
+  `live_ref` varchar(120) COLLATE utf8mb4_unicode_ci GENERATED ALWAYS AS ((case when (`status` = _utf8mb4'resolved') then NULL else `ref` end)) STORED,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `company_alerts_one_live_per_ref` (`live_ref`),
+  KEY `company_alerts_queue` (`status`,`severity`,`last_seen_at`),
+  KEY `company_alerts_owner` (`owner_user_id`,`status`),
+  KEY `company_alerts_ref` (`ref`,`resolved_at`),
+  KEY `company_alerts_subject` (`subject_type`,`subject_id`),
+  CONSTRAINT `company_operational_alerts_owner_user_id_foreign` FOREIGN KEY (`owner_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  PRIMARY KEY (`id`),
+  KEY `company_alert_events_alert` (`alert_id`,`id`),
+  KEY `company_alert_events_time` (`occurred_at`),
+  CONSTRAINT `company_operational_alert_events_alert_id_foreign` FOREIGN KEY (`alert_id`) REFERENCES `company_operational_alerts` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+after up, existing tables (hash, hash, rows): b4bab2323d43 984d5cee4e5f 457 
+== constraints on MySQL
+ACCEPTED: first live alert for a reference
+REFUSED:  second live alert, same reference (must be refused)  (ERROR 1062 (23000) at line 1: Duplicate entry 'payments.late_bills' for key 'company_operational_alerts.compan)
+REFUSED:  acknowledged twin, same reference (must be refused)  (ERROR 1062 (23000) at line 1: Duplicate entry 'payments.late_bills' for key 'company_operational_alerts.compan)
+ACCEPTED: resolved row, same reference (allowed)
+ACCEPTED: second resolved row, same reference (allowed)
+REFUSED:  reopen a resolved row while one is live (must be refused)  (ERROR 1062 (23000) at line 1: Duplicate entry 'payments.late_bills' for key 'company_operational_alerts.compan)
+REFUSED:  severity outside the vocabulary (must be refused)  (ERROR 1265 (01000) at line 1: Data truncated for column 'severity' at row 1)
+REFUSED:  history for an alert that does not exist (must be refused)  (ERROR 1452 (23000) at line 1: Cannot add or update a child row: a foreign key constraint fails (`oralcares_p3_)
+ACCEPTED: history for a real alert (allowed)
+REFUSED:  delete an alert that has history (must be refused)  (ERROR 1451 (23000) at line 1: Cannot delete or update a parent row: a foreign key constraint fails (`oralcares)
+open	0	1
+resolved	1	2
+== roll back (only this file) and compare with the state before
+
+  [37;44m INFO [39;49m Rolling back migrations.  
+
+  2026_12_24_100000_create_company_operational_alert_tables [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m 36.03ms[39m [32;1mDONE[39;22m
+
+after down (hash, hash, rows): b4bab2323d43 984d5cee4e5f 456 
+new tables left: 0
+RESULT: schema and row counts identical before and after rollback
+== apply again
+
+  [37;44m INFO [39;49m Running migrations.  
+
+  2026_12_24_100000_create_company_operational_alert_tables [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m 268.38ms[39m [32;1mDONE[39;22m
+
+new tables after re-apply: 2
+== drop the throwaway database

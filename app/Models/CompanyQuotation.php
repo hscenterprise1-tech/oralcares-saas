@@ -241,6 +241,11 @@ class CompanyQuotation extends Model
      */
     public function isFinanciallyLocked(): bool
     {
+        /* A list loads the invoice for every row at once; reading it here saves a query per row. */
+        if ($this->relationLoaded('invoice')) {
+            return $this->invoice !== null;
+        }
+
         return $this->invoice()->exists();
     }
 

@@ -87,6 +87,7 @@ export function ContractActionModal({
 
   if (! open || ! contract) return null;
 
+
   const submit = () => {
     const routes: Record<ContractAction, string> = {
       renew: 'company.customer-success.subscriptions.renew',

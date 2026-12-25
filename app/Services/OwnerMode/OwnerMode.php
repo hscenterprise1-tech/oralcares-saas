@@ -124,13 +124,16 @@ class OwnerMode
 
     /**
      * What an owner holds in Doctor Mode: a doctor's permissions, the same
-     * template a Doctor role is given, and nothing of the clinic's management.
+     * template a Doctor role is given, with the front desk's patient work
+     * (`ClinicPermission::desk`), and nothing of the clinic's management.
+     * Holding the desk's work does not widen whose records they reach
+     * (`PatientReach`).
      *
      * @return list<string>
      */
     public static function doctorModePermissions(): array
     {
-        return ClinicPermission::defaultRolePermissions()['Practitioner'];
+        return array_values(array_unique([...ClinicPermission::defaultRolePermissions()['Practitioner'], ...ClinicPermission::desk()]));
     }
 
     /**
@@ -177,6 +180,28 @@ class OwnerMode
             'idle_timeout_minutes' => $this->idleTimeoutMinutes(),
             'lifetime_minutes' => $this->lifetimeMinutes(),
         ]);
+    }
+
+    /**
+     * The owner's own pages and changes (who may do what, the activity log,
+     * the plan, leave policy): the owner with the owner's privileges in
+     * effect. A doctor-owner in Doctor Mode is offered Owner Mode; anybody
+     * else is refused.
+     *
+     * @throws OwnerModeRequired when a doctor-owner has not entered Owner Mode
+     */
+    public function assertOwnerPrivileges(string $refusal): void
+    {
+        if ($this->authorized()) {
+            return;
+        }
+        if ($this->isOwner()) {
+            $this->audit->record('owner_mode.action_refused', $this->clinicContext->membership(), ['action' => request()->route()?->getName(), 'tier' => self::STANDARD, 'reason' => 'owner_mode_inactive']);
+
+            throw OwnerModeRequired::inactive(self::ACTION_REFUSAL);
+        }
+
+        abort(403, $refusal);
     }
 
     /**

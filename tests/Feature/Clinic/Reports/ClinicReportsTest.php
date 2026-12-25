@@ -45,6 +45,7 @@ beforeEach(function () {
     Storage::fake('private');
     $this->t = TreatmentFixture::make();
     $this->f = $this->t->f;
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession($this->f->session);
     $this->accountant = function (): array {
         $user = User::factory()->create(['user_type' => UserType::ClinicUser]);

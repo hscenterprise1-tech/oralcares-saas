@@ -9,6 +9,7 @@ use App\Models\ClinicOperatingHour;
 use App\Models\ClinicQueue;
 use App\Models\ClinicQueueItem;
 use App\QueueItemStatus;
+use App\Services\Clinic\BranchLayout;
 use App\Services\QueueStateMachine;
 use App\Support\ClinicClock;
 use Carbon\CarbonImmutable;
@@ -69,7 +70,11 @@ class CloseQueueDay extends Command
                 $branch = $branches->get((int) $row->branch_id);
                 $date = substr((string) $row->day, 0, 10);
 
-                if (! $branch || ! $this->hasClosed($hours->get($branch->id, new Collection), $date, $now)) {
+                // A date with its own, later closing time keeps the day open until then.
+                $special = $branch && $date === $today ? app(BranchLayout::class)->specialHoursOn($branch->id, $date) : null;
+                $stillOpen = $special && ! $special['is_closed'] && $now->format('H:i') < $special['close_time'];
+
+                if (! $branch || $stillOpen || ! $this->hasClosed($hours->get($branch->id, new Collection), $date, $now)) {
                     continue;
                 }
 

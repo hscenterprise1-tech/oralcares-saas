@@ -7,6 +7,7 @@ import type { ClinicalChoice } from './ClinicalPicker';
 import { GENDERS, labelOf, required, shown, type PatientErrors, type PatientForm, type SetPatientField } from './PatientFields';
 import { chargedAtCheckIn, contextOf, forContext, reasonsFor, visitSpecialty, type IntakeConfig, type PractitionerOption, type VisitForm } from './types';
 import { doctorsFor, type VisitErrors } from './VisitFields';
+import { LeaveWarning } from './LeaveWarning';
 
 /*
  * New Case, drawn from scratch for the front desk: one continuous form on one
@@ -586,6 +587,7 @@ export function VisitStep({ config, visit, onVisit, errors, noun, idPrefix = 'nc
           </select>
         )}
         <FieldError id={`${idPrefix}-doctor-error`} message={errors.doctor_id} />
+        <LeaveWarning doctor={doctor} />
       </div>
 
       {reasonState !== 'hidden' && (

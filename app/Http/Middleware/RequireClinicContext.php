@@ -30,6 +30,7 @@ class RequireClinicContext
             }
         }
 
-        return $next($request);
+        // With the clinic known and the route's records bound, a doctor is held to their own patients.
+        return app(EnsurePatientReach::class)->handle($request, $next);
     }
 }

@@ -12,8 +12,10 @@ use App\Models\ClinicInvestigation;
 use App\Models\DiagnosticResult;
 use App\Models\PatientTimelineEvent;
 use App\Models\User;
+use App\Services\Clinical\Departments;
 use App\Services\Communication\PatientMessaging;
 use App\Services\Numbering\ClinicDocumentNumbers;
+use App\Services\Patient\ClinicWorkAlerts;
 use App\Services\Patient\PatientCareGuard;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +69,10 @@ class ClinicalOrderService
 
             $orderer ??= ClinicEmployee::query()->withoutGlobalScopes()
                 ->where('clinic_id', $encounter->clinic_id)->where('user_id', auth()->id())->first();
+            $clinic = Clinic::query()->findOrFail($encounter->clinic_id);
             $lines = array_map(fn (array $item) => $this->line($encounter->clinic_id, $item), $items);
+            $lines = array_map(fn (array $line) => $this->routed($clinic, $line), $lines);
+            $this->assertNotAlreadyOrdered($encounter, $lines);
             $categories = array_values(array_unique(array_column($lines, 'category')));
 
             $order = ClinicalOrder::query()->create([
@@ -78,7 +83,7 @@ class ClinicalOrderService
                 'patient_id' => $encounter->patient_id,
                 'ordered_by' => auth()->id(),
                 'orderer_id' => $orderer?->id ?? $encounter->doctor_id,
-                'order_number' => $this->numbers->next(ClinicDocument::ClinicalOrder, Clinic::query()->findOrFail($encounter->clinic_id)),
+                'order_number' => $this->numbers->next(ClinicDocument::ClinicalOrder, $clinic),
                 'order_type' => $orderData['order_type'] ?? (count($categories) === 1 ? $categories[0] : 'mixed'),
                 'status' => ClinicalOrder::ACTIVE,
                 'priority' => in_array($orderData['priority'] ?? 'routine', ['routine', 'urgent', 'stat'], true) ? ($orderData['priority'] ?? 'routine') : 'routine',
@@ -167,6 +172,8 @@ class ClinicalOrderService
             ])->save();
 
             $item->update(['status' => ClinicalOrderItem::RESULTED, 'resulted_at' => now()]);
+            // A notice that cannot be sent must not undo the result having arrived.
+            DB::afterCommit(fn () => rescue(fn () => app(ClinicWorkAlerts::class)->resultArrived($item)));
 
             $this->timeline($item->order()->withoutGlobalScopes()->firstOrFail(), 'investigation_resulted', [
                 'item_id' => $item->id, 'item_name' => $item->item_name, 'is_abnormal' => $abnormal,
@@ -261,6 +268,48 @@ class ClinicalOrderService
             'notes' => $clean('notes'),
             'details' => $item['details'] ?? [],
         ];
+    }
+
+    /**
+     * The line as the clinic's department settings take it: refused where the clinic does not offer it, and named for the
+     * outside provider where it is sent out.
+     *
+     * @param  array<string, mixed>  $line
+     * @return array<string, mixed>
+     */
+    private function routed(Clinic $clinic, array $line): array
+    {
+        $department = Departments::ofCategory($line['category']);
+        if ($department === null) {
+            return $line;
+        }
+        $departments = app(Departments::class);
+        if ($departments->mode($clinic, $department) === Departments::NONE) {
+            throw new InvalidArgumentException(Departments::ALL[$department]['label'].' is not available at this clinic.');
+        }
+        $line['external_provider'] ??= $departments->provider($clinic, $department);
+
+        return $line;
+    }
+
+    /**
+     * A double tap or a retried request must not order the same thing twice in one consultation.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private function assertNotAlreadyOrdered(ClinicalEncounter $encounter, array $lines): void
+    {
+        $key = fn ($name, $category, $site) => strtolower(trim((string) $name)).'|'.$category.'|'.strtolower(trim((string) $site));
+        $open = ClinicalOrderItem::query()->withoutGlobalScopes()
+            ->whereIn('clinical_order_id', ClinicalOrder::query()->withoutGlobalScopes()->where('encounter_id', $encounter->id)->select('id'))
+            ->whereIn('status', [ClinicalOrderItem::ORDERED, ClinicalOrderItem::COLLECTED])->get()
+            ->map(fn (ClinicalOrderItem $item) => $key($item->item_name, $item->category, $item->body_site));
+
+        foreach ($lines as $line) {
+            if ($open->contains($key($line['item_name'], $line['category'], $line['body_site']))) {
+                throw new DomainException("{$line['item_name']} is already ordered in this consultation.");
+            }
+        }
     }
 
     private function remember(int $clinicId, string $name, string $category, ?string $code): ClinicInvestigation

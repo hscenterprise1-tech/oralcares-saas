@@ -119,7 +119,7 @@ test('a received case can be tried in and the trial accepted before fitting; onl
 
 test('a lab step on another patient\'s case is not found', function () {
     ($this->asDoctor)()->post(($this->c)('lab'), ['teeth' => [26], 'restoration' => 'Crown'])->assertSessionHasNoErrors();
-    $other = $this->f->patient('Other', 'Person');
+    $other = $this->f->patient('Other', 'Person', ['current_practitioner_id' => $this->me->id]);
     ($this->asDoctor)()->post("/clinic/patients/{$other->id}/dental/lab/".LabOrder::sole()->id.'/send')->assertNotFound();
 });
 

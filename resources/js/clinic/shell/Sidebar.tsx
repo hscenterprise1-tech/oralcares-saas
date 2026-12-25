@@ -9,6 +9,7 @@ import { specialtyTone, TONE } from '../ds/tones';
 import type { ClinicContextProps, NavDestination, OwnerSubscription, PortalLinks } from '../types';
 import { iconFor } from '../ui/visuals';
 import { BranchList } from './BranchSwitcher';
+import { useDentalGreeting } from '../ui/RoleGreeting';
 
 interface SidebarGroup {
   key: string;
@@ -21,7 +22,7 @@ interface SidebarGroup {
  * The server's sidebar entries (`ClinicNavigation`) grouped as it says (`sidebar_group`: the owner's responsibilities,
  * or Main / Manage for everyone else), each group in the server's order; an entry with no group is not in the sidebar.
  */
-function groupsOf(entries: NavDestination[]): SidebarGroup[] {
+export function groupsOf(entries: NavDestination[]): SidebarGroup[] {
   const groups: SidebarGroup[] = [];
 
   for (const entry of entries) {
@@ -41,7 +42,7 @@ function groupsOf(entries: NavDestination[]): SidebarGroup[] {
 }
 
 /** The one sidebar item the open page belongs to: the entry with the longest matching address, or the destination it is a tab of. */
-function currentKeyOf(entries: NavDestination[], currentUrl: string): string | null {
+export function currentKeyOf(entries: NavDestination[], currentUrl: string): string | null {
   const length = (href: string): number => {
     try {
       return new URL(href, 'http://x').pathname.replace(/\/+$/, '').length;
@@ -312,7 +313,8 @@ function specialtyName(key: string): string {
  * support when the plan needs them (`planNeedsOwner`), else the plan's days
  * left in one quiet line. On a short window the card keeps only the essentials.
  */
-function ClinicIdentity({
+export function ClinicIdentity({
+  popoverSide = 'top',
   clinic,
   links,
   name,
@@ -324,8 +326,10 @@ function ClinicIdentity({
   name: string;
   branchName: string | null;
   supportHref: string | null;
+  popoverSide?: 'top' | 'bottom';
 }) {
   const [choosing, setChoosing] = useState(false);
+  const dental = useDentalGreeting();
   const subscription = clinic.owner_subscription ?? null;
   const warning = planNeedsOwner(subscription) ? subscription : null;
   const severe = warning !== null && (warning.state === 'lapsed' || warning.state === 'grace');
@@ -399,11 +403,11 @@ function ClinicIdentity({
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Content
-              side="top"
+              side={popoverSide}
               align="start"
               sideOffset={8}
               collisionPadding={16}
-              className="z-[60] w-[min(320px,calc(100vw-32px))] rounded-2xl border border-cx-nav-line bg-white shadow-cx-raised focus:outline-none motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1"
+              className={cn('z-[60] w-[min(320px,calc(100vw-32px))] rounded-2xl border border-cx-nav-line bg-white shadow-cx-raised focus:outline-none motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1', dental && 'apple-sheet apple-branches')}
             >
               <BranchList clinic={clinic} links={links} onDone={() => setChoosing(false)} />
             </Popover.Content>

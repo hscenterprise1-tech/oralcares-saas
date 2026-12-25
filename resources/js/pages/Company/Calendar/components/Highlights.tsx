@@ -28,7 +28,9 @@ function Hero({ label, gradient, children }: { label: string; gradient: string; 
       className="relative col-span-2 flex min-h-[170px] min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-[26px] p-4 text-white shadow-[0_18px_40px_-20px_rgba(80,70,200,.7)] sm:min-h-[184px] sm:p-5 min-[900px]:col-span-1"
       style={{ background: gradient }}
     >
-      <span aria-hidden="true" className="absolute -right-16 -top-20 h-64 w-64 rounded-full" style={{ background: 'radial-gradient(circle, rgba(255,255,255,.4), transparent 65%)' }} />
+      {/* A soft dark layer under the glow keeps white text at 5:1 or better on every stop of the gradient. */}
+      <span aria-hidden="true" className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(20,10,60,.10), rgba(20,10,60,.22))' }} />
+      <span aria-hidden="true" className="absolute -right-16 -top-20 h-64 w-64 rounded-full" style={{ background: 'radial-gradient(circle, rgba(255,255,255,.26), transparent 65%)' }} />
       <span
         aria-hidden="true"
         className="absolute bottom-0 right-0 h-full w-1/2 opacity-50 [mask-image:linear-gradient(135deg,transparent_35%,#000)]"
@@ -170,7 +172,7 @@ export function DayHighlights({
 
   return (
     <div className={FRAME_WITH_SIDE}>
-      <Hero label="Next up" gradient="linear-gradient(118deg, #6E5CE6 0%, #A963DA 42%, #DE6E92 72%, #EE9456 100%)">
+      <Hero label="Next up" gradient="linear-gradient(118deg, #4F3FC4 0%, #8E3AAE 42%, #B53A6A 72%, #B4551C 100%)">
         <div className="relative flex items-center justify-between gap-3">
           <span className={GLASS}>{next ? `Next up · ${whenLabel(next, today)}` : 'Next up'}</span>
           {next && <ArrowCircle label={`Details of ${next.title}`} onClick={() => onOpen(next)} tone="glass" />}
@@ -269,8 +271,8 @@ export function PeriodHighlights({
         label={`This ${period}`}
         gradient={
           period === 'week'
-            ? 'linear-gradient(118deg, #2F66D8 0%, #6E5CE6 44%, #A963DA 74%, #DE6E92 100%)'
-            : 'linear-gradient(118deg, #14807F 0%, #2F74CF 42%, #6E5CE6 76%, #A963DA 100%)'
+            ? 'linear-gradient(118deg, #2F4FB8 0%, #4F3FC4 44%, #8E3AAE 74%, #B53A6A 100%)'
+            : 'linear-gradient(118deg, #0F6F6E 0%, #2A5FB4 42%, #4F3FC4 76%, #8E3AAE 100%)'
         }
       >
         <div className="relative flex items-center justify-between gap-3">

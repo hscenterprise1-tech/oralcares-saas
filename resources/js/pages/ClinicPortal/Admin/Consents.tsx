@@ -28,6 +28,8 @@ interface Props {
   specialties: { key: string; label: string }[];
   settings_links: SettingsLinks;
   links: { base: string };
+  /** False for a login limited to some branches: the wording is read, not changed. */
+  can_edit: boolean;
 }
 
 const SURFACE = 'rounded-2xl border border-cx-line/80 bg-white shadow-cx-card';
@@ -41,7 +43,7 @@ export default function Consents(props: Props) {
 }
 
 /** The consents patients are asked to give, and their wording. A changed wording is a new version; consents already given keep the wording they were given under. */
-function ConsentsPage({ types, specialties, settings_links, links }: Props) {
+function ConsentsPage({ types, specialties, settings_links, links, can_edit: canEdit }: Props) {
   const [editing, setEditing] = useState<ConsentType | 'new' | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const toggle = (type: ConsentType, active: boolean) =>
@@ -54,11 +56,16 @@ function ConsentsPage({ types, specialties, settings_links, links }: Props) {
         icon={FileSignature}
         title="Consents"
         description="What patients agree to, in your own words."
-        actions={<Button tone="primary" onClick={() => setEditing('new')}><Plus className="h-4 w-4" aria-hidden="true" /> New consent</Button>}
+        actions={canEdit ? <Button tone="primary" onClick={() => setEditing('new')}><Plus className="h-4 w-4" aria-hidden="true" /> New consent</Button> : undefined}
       />
+      {!canEdit && (
+        <div className="mb-4">
+          <Notice tone="info">These consents are shared by every branch, so only someone with access to every branch can change them.</Notice>
+        </div>
+      )}
 
       {types.length === 0 ? (
-        <EmptyState title="No consents yet" description="Add the consents your clinic asks for, such as treatment, photographs or sharing records." action={<Button tone="primary" onClick={() => setEditing('new')}>New consent</Button>} />
+        <EmptyState title="No consents yet" description="Add the consents your clinic asks for, such as treatment, photographs or sharing records." action={canEdit ? <Button tone="primary" onClick={() => setEditing('new')}>New consent</Button> : undefined} />
       ) : (
         <ul className={cn(SURFACE, 'divide-y divide-cx-line/60')}>
           {types.map((type) => (
@@ -70,13 +77,13 @@ function ConsentsPage({ types, specialties, settings_links, links }: Props) {
                   {type.specialty ? ` · ${type.specialty} only` : ''}
                   {` · ${type.given} given`}
                 </p>
-                {type.text && <p className="mt-1.5 line-clamp-2 text-[12.5px] text-cx-text-2">{type.text}</p>}
+                {type.text && <p className={cn('mt-1.5 text-[12.5px] text-cx-text-2', canEdit ? 'line-clamp-2' : 'whitespace-pre-line')}>{type.text}</p>}
               </div>
               <div className="flex items-center gap-2">
-                <Switch aria-label={`${type.label} switched ${type.active ? 'on' : 'off'}`} checked={type.active} disabled={busyId === type.id} onCheckedChange={(on) => toggle(type, on)} />
-                <button type="button" aria-label={`Edit ${type.label}`} onClick={() => setEditing(type)} className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35">
+                <Switch disabled={!canEdit || busyId === type.id} aria-label={`${type.label} switched ${type.active ? 'on' : 'off'}`} checked={type.active} onCheckedChange={(on) => toggle(type, on)} />
+                {canEdit && <button type="button" aria-label={`Edit ${type.label}`} onClick={() => setEditing(type)} className="grid h-9 w-9 place-items-center rounded-lg text-cx-text-2 hover:bg-cx-slate-bg hover:text-cx-nav-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35">
                   <Pencil className="h-4 w-4" aria-hidden="true" />
-                </button>
+                </button>}
               </div>
             </li>
           ))}

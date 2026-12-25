@@ -10,12 +10,15 @@ use App\Models\Branch;
 use App\Models\Clinic;
 use App\Models\ClinicalDiagnosis;
 use App\Models\ClinicalEncounter;
+use App\Models\ClinicalOrder;
+use App\Models\ClinicalOrderItem;
 use App\Models\ClinicalProcedure;
 use App\Models\ClinicEmployee;
 use App\Models\ClinicQueueItem;
 use App\Models\Patient;
 use App\Models\PatientClinicalEntry;
 use App\Models\PatientDentalChart;
+use App\Models\PeriodontalExam;
 use App\Models\Prescription;
 use App\Models\PrescriptionItem;
 use App\Models\TreatmentPlan;
@@ -27,10 +30,13 @@ use App\Services\Appointments\AppointmentBookingService;
 use App\Services\Appointments\AppointmentSettingsService;
 use App\Services\Appointments\DoctorAppointmentBrief;
 use App\Services\Billing\EncounterCheckout;
+use App\Services\Clinical\Departments;
 use App\Services\Clinical\EncounterWorkspace;
 use App\Services\Clinical\PrescriptionAllergyCheck;
 use App\Services\ClinicalPrescriptionService;
+use App\Services\Patient\CrossBranchClinicalAccess;
 use App\Services\Patient\Patient360\Patient360Summary;
+use App\Services\Patient\PatientBranchAccess;
 use App\Services\Patient\PatientClinicalEntries;
 use App\Services\ProcedureCatalogService;
 use App\Services\Treatment\LegacyTreatmentMirror;
@@ -137,6 +143,12 @@ class DentalConsultation
         $branch = Branch::query()->withoutGlobalScopes()->findOrFail($encounter->branch_id);
         $patient = Patient::query()->withoutGlobalScopes()->findOrFail($encounter->patient_id);
 
+        // Another branch's visits and gum exams follow the rule for opening that consultation (`CrossBranchClinicalAccess`); each one shown is audited.
+        $crossBranch = app(CrossBranchClinicalAccess::class);
+        $branchIds = $crossBranch->encounterBranchIds($user, $patient);
+        $history = $this->history($patient, $encounter, $user, $branchIds);
+        $exams = app(PeriodontalRecord::class)->visibleTo($patient, $user, 6);
+
         $plans = TreatmentPlan::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('patient_id', $patient->id)
             ->whereIn('status', [TreatmentPlan::PROPOSED, TreatmentPlan::PRESENTED, TreatmentPlan::ACCEPTED, TreatmentPlan::ACTIVE])
             ->with(['records' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'), 'records.sittings', 'records.diagnosis' => fn ($query) => $query->withoutGlobalScopes()])->latest('id')->limit(10)->get();
@@ -174,7 +186,7 @@ class DentalConsultation
             'outcomes' => collect(config('clinic_dental.outcomes'))->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label])->values()->all(),
             'complaints' => collect(self::COMPLAINTS)->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label])->values()->all(),
             // The patient and the visit at a glance: who sees them, why they are here now, when they were last seen, what is open.
-            'context' => $this->context($encounter, $plans),
+            'context' => $this->context($encounter, $plans, $history),
             // The clinical examination: its parts, and what was recorded (a signed visit shows exactly that).
             'examination' => [
                 'parts' => collect(config('clinic_dental.examination'))->map(fn (array $part, string $key) => ['key' => $key, 'label' => $part['label'], 'link' => $part['link'], 'presets' => $part['presets'], 'grades' => $part['grades'] ?? null])->values()->all(),
@@ -225,10 +237,20 @@ class DentalConsultation
             // What this visit has recorded so far (done today), so a reload shows the work.
             'today' => $encounter->procedures()->withoutGlobalScopes()->orderBy('id')->get(['id', 'name', 'quantity', 'details'])
                 ->map(fn ($procedure) => ['id' => $procedure->id, 'name' => $procedure->name, 'tooth' => $procedure->details['tooth_number'] ?? null])->values()->all(),
-            'history' => $this->history($patient, $encounter),
+            'history' => $history,
             'booking' => $this->slots($clinic, $branch, $me, $patient),
             // Root canal, implant, braces and lab work: the patient's records, written in this visit.
             'specialty' => app(DentalSpecialtyView::class)->forVisit($encounter, $patient, $user->can('writeExtension', [$encounter, 'odontogram'])),
+            'periodontal' => [
+                'url' => $user->can('writeExtension', [$encounter, 'odontogram']) ? route('clinic.consultations.dental.periodontal', $encounter) : null,
+                'vocabulary' => config('clinic_dental.periodontal'),
+                'exams' => $exams->map(fn (PeriodontalExam $exam) => [
+                    'id' => $exam->id, 'on' => $exam->created_at?->toIso8601String(), 'by' => $exam->examiner?->name,
+                    'bop_percent' => $exam->bop_percent !== null ? (float) $exam->bop_percent : null, 'sites_4mm_plus' => $exam->sites_4mm_plus,
+                    'stage' => $exam->stage, 'grade' => $exam->grade,
+                ])->values()->all(),
+            ],
+            'orders' => $this->orders($encounter, $patient, $user),
             // What the doctor must not miss, always on screen: documented allergies and the patient's active conditions.
             'alerts' => $this->alerts($patient),
             // The whole medical history, read and updated from the visit, and what may be printed or sent for this patient.
@@ -334,10 +356,10 @@ class DentalConsultation
      * @param  Collection<int, TreatmentPlan>  $plans  the patient's open plans, with their items
      * @return array<string, mixed>
      */
-    private function context(ClinicalEncounter $encounter, Collection $plans): array
+    private function context(ClinicalEncounter $encounter, Collection $plans, array $history): array
     {
         $booking = ClinicQueueItem::query()->withoutGlobalScopes()->where('encounter_id', $encounter->id)->with('appointment')->latest('id')->first()?->appointment;
-        $last = $this->history(Patient::query()->withoutGlobalScopes()->findOrFail($encounter->patient_id), $encounter)[0] ?? null;
+        $last = $history[0] ?? null;
 
         return [
             'doctor' => $encounter->doctor()->withoutGlobalScopes()->value('name'),
@@ -786,15 +808,48 @@ class DentalConsultation
     }
 
     /** @return list<array{id: int, date: ?string, doctor: ?string, complaint: ?string, work: list<string>}> */
-    private function history(Patient $patient, ClinicalEncounter $current): array
+    private function history(Patient $patient, ClinicalEncounter $current, User $user, ?array $branchIds): array
     {
-        return ClinicalEncounter::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
+        $visits = ClinicalEncounter::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
             ->whereKeyNot($current->id)->whereNotNull('finalized_at')->with(['doctor:id,name', 'procedures' => fn ($query) => $query->withoutGlobalScopes()])
-            ->latest('started_at')->limit(8)->get()
+            ->when($branchIds !== null, fn ($query) => $query->whereIn('branch_id', $branchIds ?: [0]))
+            ->latest('started_at')->limit(8)->get();
+        $visits->each(fn (ClinicalEncounter $visit) => app(CrossBranchClinicalAccess::class)->record($user, $visit, 'encounter_summary'));
+
+        return $visits
             ->map(fn (ClinicalEncounter $visit) => [
                 'id' => $visit->id, 'date' => $visit->started_at?->toDateString(), 'doctor' => $visit->doctor?->name, 'complaint' => $visit->chief_complaint,
                 'work' => $visit->procedures->map(fn ($procedure) => trim($procedure->name.(isset($procedure->details['tooth_number']) ? ' · '.$procedure->details['tooth_number'] : '')))->values()->all(),
             ])->values()->all();
+    }
+
+    /**
+     * The patient's X-ray and lab orders at the member's branches, what is waiting first: which are pending, which reports have
+     * arrived. Ordering is offered only for the departments the clinic has.
+     *
+     * @return array<string, mixed>
+     */
+    private function orders(ClinicalEncounter $encounter, Patient $patient, User $user): array
+    {
+        $departments = app(Departments::class)->for(Clinic::query()->findOrFail($encounter->clinic_id));
+        $branchIds = app(PatientBranchAccess::class)->branchIds();
+        $items = ClinicalOrderItem::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)
+            ->whereIn('clinical_order_id', ClinicalOrder::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
+                ->when($branchIds !== null, fn ($query) => $query->whereIn('branch_id', $branchIds ?: [0]))->select('id'))
+            ->where('status', '!=', ClinicalOrderItem::CANCELLED)
+            ->orderByRaw("case status when 'resulted' then 0 when 'ordered' then 1 when 'collected' then 1 else 2 end")->latest('id')->limit(20)->get();
+
+        return [
+            'url' => $user->can('place', [ClinicalOrder::class, $encounter]) ? route('clinic.consultations.orders.store', $encounter) : null,
+            'categories' => collect(ClinicalOrderItem::CATEGORIES)
+                ->reject(fn (array $category, string $key) => ($department = Departments::ofCategory($key)) !== null && $departments[$department]['mode'] === Departments::NONE)
+                ->map(fn (array $category, string $key) => ['key' => $key, 'label' => $category['label']])->values()->all(),
+            'items' => $items->map(fn (ClinicalOrderItem $item) => [
+                'id' => $item->id, 'name' => $item->item_name, 'category' => $item->category, 'status' => $item->status, 'site' => $item->body_site,
+                'provider' => $item->external_provider, 'on' => $item->created_at?->toDateString(), 'this_visit' => $item->order()->withoutGlobalScopes()->value('encounter_id') === $encounter->id,
+                'url' => route('clinic.orders.show', $item->clinical_order_id),
+            ])->values()->all(),
+        ];
     }
 
     /** Free days and times for the coming visits, and what is already booked. */

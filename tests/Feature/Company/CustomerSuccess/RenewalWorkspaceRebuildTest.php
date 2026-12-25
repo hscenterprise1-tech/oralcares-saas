@@ -37,6 +37,8 @@ beforeEach(function () {
         'user_type' => UserType::CompanyUser,
     ]);
     $this->manager->assignRole(Role::findByName('CRM Manager', 'web'));
+    /* The queue asks for `view-renewals`; reading the CRM (`view-crm`) no longer opens it. See ModuleAccessTest. */
+    $this->manager->givePermissionTo(Permission::findOrCreate('view-renewals', 'web'));
 
     $this->rep = User::factory()->create([
         'organization_id' => $this->vendorOrg->id,
@@ -372,7 +374,9 @@ it('enforces tenant isolation and rep boundaries on renewals and contract change
         'max_users' => 5,
     ]);
 
-    // Rep sees only their account in renewals queue
+    // A rep who holds view-renewals sees only their own account in the renewals queue
+    $this->rep->givePermissionTo(Permission::findOrCreate('view-renewals', 'web'));
+
     $this->actingAs($this->rep)
         ->get(route('company.customer-success.renewals.index'))
         ->assertOk()
@@ -530,6 +534,8 @@ it('passes server-provided can permissions to the frontend', function () {
      * something Customer Success does itself, and a sales rep holding
      * `create leads` has no business rewriting a customer's subscription.
      */
+    $this->rep->givePermissionTo(Permission::findOrCreate('view-renewals', 'web'));
+
     $this->actingAs($this->rep)
         ->get(route('company.customer-success.renewals.index'))
         ->assertOk()

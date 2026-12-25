@@ -59,6 +59,7 @@ class FinanceController extends Controller
                     'viewExpenses' => Gate::allows('view-expenses'),
                     'viewPayroll' => Gate::allows('view-payroll'),
                     'viewInvoices' => Gate::allows('view-invoices'),
+                    'viewRevenue' => Gate::allows('view-revenue'),
                 ],
             ],
         );
@@ -181,7 +182,7 @@ class FinanceController extends Controller
      */
     public function payments(Request $request)
     {
-        $filters = $request->only(['search', 'payment_method', 'month']);
+        $filters = $request->only(['search', 'payment_method', 'month', 'from', 'to']);
         $payload = $this->workspaceService->getPaymentsPayload($filters);
         $due = $this->collections->due($request->user(), $filters['search'] ?? null);
 
@@ -191,7 +192,7 @@ class FinanceController extends Controller
             /* Opens on what needs doing; once nothing is owed, on what came in. */
             'view' => in_array($request->input('view'), ['due', 'received'], true)
                 ? $request->input('view')
-                : ($due['totals']['count'] > 0 && ! $request->hasAny(['payment_method', 'month']) ? 'due' : 'received'),
+                : ($due['totals']['count'] > 0 && ! $request->hasAny(['payment_method', 'month', 'from', 'to']) ? 'due' : 'received'),
             'methodChoices' => collect(PaymentMethod::cases())
                 ->reject(fn (PaymentMethod $method) => in_array($method, [PaymentMethod::Insurance, PaymentMethod::Advance], true))
                 ->map(fn (PaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()])

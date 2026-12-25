@@ -15,6 +15,7 @@ import {
   CrmDataState,
 } from '@/pages/Company/design';
 import { PeopleShell } from './components/PeopleShell';
+import { useCanReach } from '@/pages/Company/design/useCanReach';
 
 /**
  * What one person earns, and what they used to earn.
@@ -73,6 +74,8 @@ const lineValue = (line: CompensationLine) =>
   line.calculation_type === 'percentage_of_base' ? `${line.value}% of base` : money(line.value);
 
 export default function CompensationHistory({ employee, history, components, can }: Props) {
+  const canReach = useCanReach();
+  const employeeHref = `/company/people/employees/${employee.id}`;
   const [form, setForm] = useState<{
     open: boolean;
     base: string;
@@ -107,7 +110,7 @@ export default function CompensationHistory({ employee, history, components, can
       <CrmPageHead
         eyebrow={`Compensation · ${employee.employee_code}`}
         title={employee.name}
-        back={{ href: `/company/people/employees/${employee.id}`, label: 'Employee' }}
+        back={canReach(employeeHref) ? { href: employeeHref, label: 'Employee' } : undefined}
         stats={
           history.length === 0 ? undefined : <>
             <CrmPageStat icon={Wallet} value={current ? money(current.base_salary) : '—'} caption="Base salary" />

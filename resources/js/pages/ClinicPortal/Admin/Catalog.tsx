@@ -1,3 +1,4 @@
+import { FilterSelect } from '@/pages/ClinicPortal/Patients/components/patient360/v2/ui';
 import { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { IndianRupee, Library, Pencil, Plus, PowerOff, Tags } from 'lucide-react';
@@ -5,7 +6,7 @@ import { requestJson } from '@/clinic/http';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
 import { Checkbox, Field, Input, Select, Switch } from '@/clinic/ui/controls';
-import { CARD_COLOURS, ChoiceCard, Chips, SearchPill } from '@/clinic/ui/colourful';
+import { CARD_COLOURS, ChoiceCard, SearchPill } from '@/clinic/ui/colourful';
 import { Modal } from '@/clinic/ui/Modal';
 import { Notice } from '@/clinic/ui/Notice';
 import { PageHeader } from '@/clinic/ui/PageHeader';
@@ -61,6 +62,8 @@ interface Props {
   branches: { id: number; name: string }[];
   packages: Package[];
   package_store_url: string;
+  /** Whether this member may set the price every branch uses. */
+  can_price_clinic: boolean;
   stock_items: { id: number; name: string; unit: string }[];
   api: { library: string; procedures: string; treatments: string; prices: string; materials: string };
 }
@@ -89,7 +92,7 @@ export default function Catalog(props: Props) {
  * switched off is never offered for booking or billing, and nothing already
  * recorded for a patient changes.
  */
-function CatalogPage({ specialties, treatment_types, charging_models, services, library, branches, packages, package_store_url, stock_items, api }: Props) {
+function CatalogPage({ specialties, treatment_types, charging_models, services, library, branches, packages, package_store_url, can_price_clinic: canPriceClinic, stock_items, api }: Props) {
   const [tab, setTab] = useState<'services' | 'packages' | 'treatments'>('services');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -140,14 +143,16 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
         actions={
           tab !== 'services' ? undefined : (
           <>
-            {library.length > 0 && (
+            {canPriceClinic && library.length > 0 && (
               <Button onClick={() => setPicking(true)}>
                 <Library className="h-4 w-4" aria-hidden="true" /> Add from ready-made list ({library.length})
               </Button>
             )}
-            <Button tone="primary" onClick={() => setEditing('new')}>
-              <Plus className="h-4 w-4" aria-hidden="true" /> New service
-            </Button>
+            {canPriceClinic && (
+              <Button tone="primary" onClick={() => setEditing('new')}>
+                <Plus className="h-4 w-4" aria-hidden="true" /> New service
+              </Button>
+            )}
           </>
           )
         }
@@ -156,9 +161,9 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
       <PillTabs label="Catalogue" className="mb-4" value={tab} onChange={setTab} options={[{ key: 'services', label: 'Services & prices', count: services.length }, { key: 'packages', label: 'Packages', count: packages.length }, { key: 'treatments', label: 'Treatments & stages' }]} />
 
       {tab === 'packages' ? (
-        <PackagesTab packages={packages} services={services} storeUrl={package_store_url} />
+        <PackagesTab packages={packages} services={services} storeUrl={package_store_url} canManage={canPriceClinic} />
       ) : tab === 'treatments' ? (
-        <TreatmentsTab specialties={specialties} treatment_types={treatment_types} charging_models={charging_models} services={services} api={api} />
+        <TreatmentsTab canPriceClinic={canPriceClinic} specialties={specialties} treatment_types={treatment_types} charging_models={charging_models} services={services} api={api} />
       ) : (
       <>
 
@@ -169,12 +174,12 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <SearchPill label="Search services" placeholder="Search a service…" value={search} onChange={setSearch} />
+        <SearchPill className="min-w-0 sm:max-w-none lg:max-w-sm" label="Search services" placeholder="Search a service…" value={search} onChange={setSearch} />
         {categories.length > 1 && (
-          <Chips label="Kind of service" value={category} onChange={setCategory} options={[{ value: '', label: 'Every kind' }, ...categories.map((c) => ({ value: c, label: c }))]} />
+          <FilterSelect className="h-11 shrink-0" label="Kind of service" value={category} onChange={setCategory} options={[{ value: '', label: 'Every kind' }, ...categories.map((c) => ({ value: c, label: c }))]} />
         )}
-        {unpriced > 0 && (
-          <Button tone="primary" className="ml-auto" onClick={() => setFilling(true)}>
+        {canPriceClinic && unpriced > 0 && (
+          <Button tone="primary" className="w-full justify-center lg:ml-auto lg:w-auto" onClick={() => setFilling(true)}>
             {unpriced === 1 ? 'Add the missing price' : `Add ${unpriced} missing prices`}
           </Button>
         )}
@@ -183,8 +188,8 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
       {services.length === 0 ? (
         <EmptyState
           title="No services yet"
-          description="Add the ready-made list for your specialty and switch off what you do not offer, or create your own services."
-          action={library.length > 0 ? <Button tone="primary" onClick={() => setPicking(true)}>Add from ready-made list</Button> : undefined}
+          description={canPriceClinic ? 'Add the ready-made list for your specialty and switch off what you do not offer, or create your own services.' : 'Services are shared by every branch, so someone with access to every branch adds them.'}
+          action={canPriceClinic && library.length > 0 ? <Button tone="primary" onClick={() => setPicking(true)}>Add from ready-made list</Button> : undefined}
         />
       ) : grouped.length === 0 ? (
         <EmptyState title="Nothing matches" description="Change the search or the filters." />
@@ -221,7 +226,7 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
                           <Switch
                             aria-label={`${service.name} switched ${service.active ? 'on' : 'off'}`}
                             checked={service.active}
-                            disabled={busyId === service.id}
+                            disabled={busyId === service.id || !canPriceClinic}
                             onCheckedChange={(next) => toggle(service, next)}
                           />
                           {service.active ? 'On' : 'Off'}
@@ -241,7 +246,7 @@ function CatalogPage({ specialties, treatment_types, charging_models, services, 
       </>
       )}
 
-      {editing && <ServiceDialog service={editing === 'new' ? null : editing} categories={categories} branches={branches} stockItems={stock_items} api={api} onClose={() => setEditing(null)} onSaved={refresh} />}
+      {editing && <ServiceDialog service={editing === 'new' ? null : editing} categories={categories} branches={branches} stockItems={stock_items} canPriceClinic={canPriceClinic} api={api} onClose={() => setEditing(null)} onSaved={refresh} />}
       {picking && <LibraryDialog items={library} url={api.library} onClose={() => setPicking(false)} onSaved={refresh} />}
       {filling && <PricesDialog services={missing} url={api.prices} onClose={() => setFilling(false)} onSaved={refresh} />}
     </div>
@@ -332,6 +337,7 @@ function ServiceDialog({
   categories,
   branches,
   stockItems,
+  canPriceClinic,
   api,
   onClose,
   onSaved,
@@ -340,6 +346,7 @@ function ServiceDialog({
   categories: string[];
   branches: Props['branches'];
   stockItems: Props['stock_items'];
+  canPriceClinic: boolean;
   api: Props['api'];
   onClose: () => void;
   onSaved: () => void;
@@ -369,6 +376,8 @@ function ServiceDialog({
   const changeMaterial = (index: number, change: Partial<{ item_id: string; quantity: string }>) => setMaterials((rows) => rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // An existing service is one for every branch: without all of them, only this member's branch price changes.
+  const locked = service !== null && !canPriceClinic;
 
   const save = async () => {
     setSaving(true);
@@ -383,10 +392,12 @@ function ServiceDialog({
           ...(stages.length > 1 ? { stages: stages.map((stage) => stage.trim()).filter(Boolean) } : {}),
         },
       };
-      const saved = service
+      const saved = locked
+        ? { data: { id: service.id } }
+        : service
         ? await requestJson<{ data: { id: number } }>('PUT', service.update_url, { body })
         : await requestJson<{ data: { id: number } }>('POST', api.procedures, { body });
-      if (price.trim() !== '' && Number(price) !== service?.price) {
+      if (canPriceClinic && price.trim() !== '' && Number(price) !== service?.price) {
         await requestJson('POST', api.prices, { body: { target: 'clinical_procedure_id', target_id: saved.data.id, amount: Number(price) } });
       }
       for (const branch of branches) {
@@ -397,7 +408,7 @@ function ServiceDialog({
       }
       // Rows left half filled are ignored; the list is sent only when there is something to say.
       const used = materials.filter((row) => row.item_id !== '' && Number(row.quantity) > 0).map((row) => ({ item_id: Number(row.item_id), quantity: Number(row.quantity) }));
-      if (used.length > 0 || (service?.materials.length ?? 0) > 0) {
+      if (!locked && (used.length > 0 || (service?.materials.length ?? 0) > 0)) {
         await requestJson('PUT', api.materials.replace('/0/', `/${saved.data.id}/`), { body: { materials: used } });
       }
       toast.success(service ? 'Service updated' : 'Service added');
@@ -415,7 +426,7 @@ function ServiceDialog({
       open
       onOpenChange={(open) => !open && onClose()}
       title={service ? 'Edit service' : 'New service'}
-      description={branches.length > 1 ? 'The price is for the whole clinic. A branch can charge its own below.' : undefined}
+      description={locked ? 'You can set the price at your own branch. The rest of this service is shared by every branch.' : !canPriceClinic ? 'You can set the price at your own branch. The clinic price is set by someone with access to every branch.' : branches.length > 1 ? 'The price is for the whole clinic. A branch can charge its own below.' : undefined}
       footer={
         <>
           <Button onClick={onClose} disabled={saving}>Cancel</Button>
@@ -428,27 +439,27 @@ function ServiceDialog({
       <div className="space-y-4">
         {error && <Notice tone="danger">{error}</Notice>}
         <Field label="Service name" htmlFor="svc-name" required>
-          <Input id="svc-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={160} placeholder="e.g. Root canal treatment" />
+          <Input id="svc-name" disabled={locked} value={name} onChange={(event) => setName(event.target.value)} maxLength={160} placeholder="e.g. Root canal treatment" />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Category" htmlFor="svc-category">
-            <Input id="svc-category" list="svc-categories" value={category} onChange={(event) => setCategory(event.target.value)} maxLength={80} placeholder="e.g. Endodontics" />
+            <Input id="svc-category" disabled={locked} list="svc-categories" value={category} onChange={(event) => setCategory(event.target.value)} maxLength={80} placeholder="e.g. Endodontics" />
             <datalist id="svc-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
           </Field>
           <Field label="Code" htmlFor="svc-code" hint={service ? undefined : 'Leave empty to generate one.'}>
-            <Input id="svc-code" value={code} onChange={(event) => setCode(event.target.value)} maxLength={40} />
+            <Input id="svc-code" disabled={locked} value={code} onChange={(event) => setCode(event.target.value)} maxLength={40} />
           </Field>
           <Field label="Price (₹)" htmlFor="svc-price">
-            <Input id="svc-price" type="number" min={0} step={50} value={price} onChange={(event) => setPrice(event.target.value)} />
+            <Input id="svc-price" type="number" min={0} step={50} value={price} disabled={!canPriceClinic} onChange={(event) => setPrice(event.target.value)} />
           </Field>
           <Field label="Usual time (minutes)" htmlFor="svc-duration">
-            <Input id="svc-duration" type="number" min={5} max={480} value={duration} onChange={(event) => setDuration(event.target.value)} />
+            <Input id="svc-duration" disabled={locked} type="number" min={5} max={480} value={duration} onChange={(event) => setDuration(event.target.value)} />
           </Field>
         </div>
-        {branches.length > 1 && (
-          <fieldset className="rounded-2xl bg-[#F0FDFA] p-3 ring-1 ring-[#D6E7EC]">
-            <legend className="px-1 text-[13px] font-semibold text-cx-nav-ink">Price at each branch</legend>
-            <p className="mb-2 text-[12px] text-cx-text-3">Leave a box empty where the branch charges the clinic price.</p>
+        {(branches.length > 1 || !canPriceClinic) && (
+          <div role="group" aria-labelledby="svc-branch-prices" className="rounded-2xl bg-[#F0FDFA] p-4 ring-1 ring-[#D6E7EC]">
+            <h3 id="svc-branch-prices" className="text-[13px] font-semibold text-cx-nav-ink">Price at each branch</h3>
+            <p className="mb-3 mt-1 text-[12px] text-cx-text-3">Leave a box empty where the branch charges the clinic price.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               {branches.map((branch) => (
                 <Field key={branch.id} label={branch.name} htmlFor={`branch-price-${branch.id}`}>
@@ -456,14 +467,14 @@ function ServiceDialog({
                 </Field>
               ))}
             </div>
-          </fieldset>
+          </div>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Visits it usually takes" htmlFor="svc-visits" hint="The next visits are planned from this.">
-            <Input id="svc-visits" type="number" min={1} max={12} value={visits} onChange={(event) => changeVisits(event.target.value)} />
+            <Input id="svc-visits" disabled={locked} type="number" min={1} max={12} value={visits} onChange={(event) => changeVisits(event.target.value)} />
           </Field>
           <Field label="Days between visits" htmlFor="svc-step">
-            <Input id="svc-step" type="number" min={1} max={365} value={step} onChange={(event) => setStep(event.target.value)} />
+            <Input id="svc-step" disabled={locked} type="number" min={1} max={365} value={step} onChange={(event) => setStep(event.target.value)} />
           </Field>
         </div>
         {stages.length > 1 && (
@@ -473,14 +484,14 @@ function ServiceDialog({
             {stages.map((stage, index) => (
               <div key={index} className="flex items-center gap-2">
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-cx-blue-bg text-[12px] font-semibold text-cx-blue-ink" aria-hidden="true">{index + 1}</span>
-                <Input aria-label={`Visit ${index + 1}`} value={stage} maxLength={60} onChange={(event) => setStages((current) => current.map((s, i) => (i === index ? event.target.value : s)))} />
+                <Input disabled={locked} aria-label={`Visit ${index + 1}`} value={stage} maxLength={60} onChange={(event) => setStages((current) => current.map((s, i) => (i === index ? event.target.value : s)))} />
               </div>
             ))}
           </fieldset>
         )}
-        {stockItems.length > 0 && (
-          <fieldset className="space-y-2 rounded-2xl bg-[#EEF2FF] p-3">
-            <legend className="px-1 text-[13px] font-semibold text-cx-nav-ink">Used from stock each time</legend>
+        {stockItems.length > 0 && !locked && (
+          <div role="group" aria-labelledby="svc-materials" className="space-y-3 rounded-2xl bg-[#EEF2FF] p-4">
+            <h3 id="svc-materials" className="text-[13px] font-semibold text-cx-nav-ink">Used from stock each time</h3>
             <p className="text-[12px] text-cx-text-3">When the doctor signs a visit with this service, these come out of your stock by themselves.</p>
             {materials.map((row, index) => (
               <div key={index} className="flex items-center gap-2">
@@ -503,9 +514,9 @@ function ServiceDialog({
             <Button size="sm" onClick={() => setMaterials((rows) => [...rows, { item_id: '', quantity: '1' }])}>
               <Plus className="h-4 w-4" aria-hidden="true" /> Add a thing
             </Button>
-          </fieldset>
+          </div>
         )}
-        <Switch checked={bookable} onCheckedChange={setBookable} label="Can be booked as an appointment" />
+        <Switch checked={bookable} disabled={locked} onCheckedChange={setBookable} label="Can be booked as an appointment" />
       </div>
     </Modal>
   );

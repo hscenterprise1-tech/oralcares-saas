@@ -254,7 +254,7 @@ function ProfileEditor({
             title="Organisation"
             description="Who they are, and what they practise."
             icon={Building2}
-            hue="#8B7FE8"
+            hue="#235496"
             step={1}
           >
             <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
@@ -343,7 +343,7 @@ function ProfileEditor({
             title="Location"
             description="Where the practice operates."
             icon={MapPin}
-            hue="#4A9DAB"
+            hue="#0E8793"
             step={2}
           >
             <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -416,7 +416,7 @@ function ProfileEditor({
             title="Branches"
             description="Sites this organisation already operates."
             icon={Building2}
-            hue="#8B7FE8"
+            hue="#235496"
             step={3}
             actions={
               ! readOnly ? (
@@ -555,7 +555,7 @@ function ProfileEditor({
             title="Contacts"
             description="Who you are dealing with."
             icon={Users}
-            hue="#8B7FE8"
+            hue="#235496"
             step={4}
           >
             <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">

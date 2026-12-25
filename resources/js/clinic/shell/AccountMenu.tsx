@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { ChevronDown, LifeBuoy, LogOut, ShieldCheck, ShieldOff } from 'lucide-react';
+import { ChevronDown, LifeBuoy, LogOut, ShieldCheck, ShieldOff, SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { clinicDisplayName, roleLabel } from '../context';
 import type { AuthUser, ClinicContextProps, PortalLinks } from '../types';
 import { personInitials } from '../ui/PersonAvatar';
 import { iconFor } from '../ui/visuals';
 import { OwnerModeDialog } from './OwnerModeDialog';
+import { useDentalGreeting } from '../ui/RoleGreeting';
 
 const ITEM =
   'flex min-h-10 cursor-pointer select-none items-center gap-2.5 rounded-md px-3 text-[13px] text-cx-nav-ink outline-none data-[highlighted]:bg-cx-nav-bg [&_svg]:h-[18px] [&_svg]:w-[18px] [&_svg]:shrink-0 [&_svg]:stroke-[1.75]';
@@ -27,6 +28,7 @@ export function AccountMenu({ user, clinic, links }: { user: AuthUser; clinic: C
   // Only built pages: an administration page still to come is not offered here at all.
   const administration = clinic.navigation.filter((item) => item.section === 'admin' && !item.sidebar_group && item.available && item.href !== null);
   const support = clinic.navigation.find((item) => item.key === 'support' && item.available && item.href !== null);
+  const dental = useDentalGreeting();
 
   return (
     <>
@@ -63,9 +65,14 @@ export function AccountMenu({ user, clinic, links }: { user: AuthUser; clinic: C
                 setVerifying(true);
               }
             }}
-            className="z-50 w-[min(290px,calc(100vw-32px))] rounded-2xl border border-cx-nav-line bg-white p-1.5 shadow-cx-raised"
+            className={cn('z-50 w-[min(290px,calc(100vw-32px))] rounded-2xl border border-cx-nav-line bg-white p-1.5 shadow-cx-raised', dental && 'apple-sheet max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto')}
           >
-            <div className="px-3 pb-3 pt-2.5">
+            <div className={cn('px-3 pb-3 pt-2.5', dental && 'flex flex-col items-center text-center [&>p]:max-w-full')}>
+              {dental && (
+                <span aria-hidden="true" className="mb-2 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-b from-[#A8AEBC] to-[#858B99] text-[19px] font-semibold text-white">
+                  {personInitials(user.name)}
+                </span>
+              )}
               <p className="truncate text-[14px] font-semibold text-cx-text">{user.name}</p>
               <p className="truncate text-[12.5px] text-cx-text-3">{user.email}</p>
               <p className="mt-2 inline-flex rounded-full bg-cx-cyan-soft px-2.5 py-0.5 text-[11.5px] font-semibold text-cx-cyan-strong">{roleLabel(clinic)}</p>
@@ -97,6 +104,17 @@ export function AccountMenu({ user, clinic, links }: { user: AuthUser; clinic: C
                 <Menu.Separator className="my-1 h-px bg-cx-nav-line" />
               </>
             )}
+            {links.preferences && (
+              <>
+                <Menu.Label className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-cx-text-3">My preferences</Menu.Label>
+                <Menu.Item asChild className={ITEM}>
+                  <Link href={links.preferences}>
+                    <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Dashboard preferences
+                  </Link>
+                </Menu.Item>
+                <Menu.Separator className="my-1 h-px bg-cx-nav-line" />
+              </>
+            )}
             {ownerMode.available &&
               (inOwnerMode ? (
                 <Menu.Item onSelect={() => router.delete(links.ownerMode, { preserveScroll: true })} className={cn(ITEM, 'font-semibold')}>
@@ -108,7 +126,7 @@ export function AccountMenu({ user, clinic, links }: { user: AuthUser; clinic: C
                 </Menu.Item>
               ))}
             {support?.href && (
-              <Menu.Item asChild className={cn(ITEM, 'sm:hidden')}>
+              <Menu.Item asChild className={cn(ITEM, !dental && 'sm:hidden')}>
                 <Link href={support.href}>
                   <LifeBuoy className="h-4 w-4" aria-hidden="true" /> Support
                 </Link>

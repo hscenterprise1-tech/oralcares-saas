@@ -69,6 +69,12 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         href: '/company/people/roles',
         permission: 'roles.manage',
       },
+      {
+        id: 'two-factor',
+        label: 'Two-factor sign-in',
+        description: 'Protect your own login with an authenticator app.',
+        href: '/company/account/two-factor',
+      },
     ],
   },
   {
@@ -113,6 +119,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         permission: 'view-marketing',
       },
       {
+        id: 'marketing-settings',
+        label: 'Marketing settings',
+        description: 'Sending hours, consent, opt-outs and the emergency stop.',
+        href: '/company/marketing/settings',
+        permission: 'view-marketing',
+      },
+      {
         id: 'other-integrations',
         label: 'Other Integrations',
         description: 'No other integrations are connected yet.',
@@ -153,6 +166,21 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: 'Operations',
     icon: GaugeCircle,
     description: 'Support and platform-operations configuration.',
-    links: [],
+    links: [
+      {
+        id: 'support-library',
+        label: 'Support replies and articles',
+        description: 'Ready-made answers the support desk uses.',
+        href: '/company/support/library',
+        permission: 'view-support',
+      },
+      {
+        id: 'support-desk',
+        label: 'Support desk and response targets',
+        description: 'Tickets, and how fast each priority must be answered.',
+        href: '/company/support',
+        permission: 'view-support',
+      },
+    ],
   },
 ];

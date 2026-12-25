@@ -1,0 +1,1218 @@
+status,owner,"how the owner was established",path
+modified,Clinic/Dental,"session record",.claude/launch.json
+modified,Clinic/Dental,location,.env.example
+modified,Clinic/Dental,"session record",app/ClinicPermission.php
+modified,Clinic/Dental,"session record",app/Console/Commands/CloseQueueDay.php
+new,Clinic/Dental,"session record",app/Console/Commands/ExpirePatientCoverages.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Auth/ClinicLoginController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Auth/ClinicPasswordResetController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/ActivityLogController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/AccessHistoryController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/BranchAccessController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/BranchController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/BranchLayoutController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/BranchPaymentController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/BranchPriceController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/CatalogPageController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/ClinicDataController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/ClinicProfileController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/ConsentTypeController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/CustomAccessController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/DepartmentController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/DepartmentWorkSettingsController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/EmployeeController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/EmployeeInvitationController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/FeeController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/HolidayController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/LoginAccessController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/PackageController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/ProcedureCatalogController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/RolePermissionController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/RoomController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/SecurityActivityController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/SettingsController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/StaffProfileController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/TeamOverviewController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Admin/TreatmentCatalogController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/AppointmentController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/AppointmentEditController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/AppointmentHistoryController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/AppointmentReminderController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/AppointmentWaitlistController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/CheckoutController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/ClinicDashboardController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Concerns/ScopesAppointments.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/ConsultationController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/ConsultationTreatmentController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/DashboardPreferencesController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/DayClosingController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/DeletionRequestController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/DepartmentWorkController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/ExpenseController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/FollowUpBoardController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/ImagingController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/InventoryController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/InvestigationController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/LabController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/LeaveController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/MessageCentreController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Patient360Controller.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/Patient360SectionController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/PatientAdvanceController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/PatientConsentController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/PatientController.php
+new,Clinic/Dental,"session record",app/Http/Controllers/Clinic/PatientCoverageController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/PatientDirectoryController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/PatientTreatmentController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/ReceptionController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/SubscriptionPageController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/TreatmentBoardController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/TreatmentCareController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/TreatmentChargeController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/TreatmentPlanListController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Clinic/VisitController.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Concerns/LinksSettingsPages.php
+modified,Clinic/Dental,"session record",app/Http/Controllers/Public/PaymentRequestController.php
+modified,Clinic/Dental,"session record",app/Http/Middleware/EnsureClinicPermission.php
+new,Clinic/Dental,"session record",app/Http/Middleware/EnsurePatientReach.php
+modified,Clinic/Dental,"session record",app/Http/Middleware/HandleInertiaRequests.php
+modified,Clinic/Dental,location,app/Http/Middleware/RequireClinicContext.php
+modified,Clinic/Dental,"session record",app/Http/Requests/Auth/ClinicLoginRequest.php
+new,Clinic/Dental,"session record",app/Jobs/SendPasswordOtpWhatsApp.php
+modified,Clinic/Dental,"session record",app/LabCaseStatus.php
+modified,Clinic/Dental,"session record",app/Mail/ClinicPasswordResetMailable.php
+new,Clinic/Dental,"session record",app/Mail/StaffPasswordResetLinkMail.php
+modified,Clinic/Dental,"session record",app/Models/Appointment.php
+modified,Clinic/Dental,"session record",app/Models/Branch.php
+modified,Clinic/Dental,"session record",app/Models/ClinicEmployee.php
+new,Clinic/Dental,"session record",app/Models/ClinicFeeVersion.php
+modified,Clinic/Dental,"session record",app/Models/ClinicRoom.php
+modified,Clinic/Dental,"session record",app/Models/DailyCashClosing.php
+modified,Clinic/Dental,"session record",app/Models/Notification.php
+modified,Clinic/Dental,"session record",app/Models/PatientBilling.php
+modified,Clinic/Dental,"session record",app/Models/PatientBillingItem.php
+new,Clinic/Dental,"session record",app/Models/PatientCoverage.php
+modified,Clinic/Dental,"session record",app/Models/PatientMerge.php
+modified,Clinic/Dental,"diff reviewed line by line",app/Models/User.php
+modified,Clinic/Dental,"session record",app/Observers/Security/ClinicalAuditObserver.php
+modified,Clinic/Dental,"session record",app/Policies/ClinicalEncounterPolicy.php
+modified,Clinic/Dental,"session record",app/Policies/ClinicalOrderPolicy.php
+modified,Clinic/Dental,"session record",app/Policies/PatientPolicy.php
+modified,Clinic/Dental,"session record",app/Providers/NotificationServiceProvider.php
+modified,Clinic/Dental,"session record",app/Services/AppointmentConflictService.php
+modified,Clinic/Dental,"session record",app/Services/Appointments/AppointmentAvailabilityService.php
+modified,Clinic/Dental,"session record",app/Services/Appointments/AppointmentBookingService.php
+new,Clinic/Dental,"session record",app/Services/Appointments/AppointmentHistory.php
+new,Clinic/Dental,"session record",app/Services/Appointments/AppointmentHistoryReport.php
+modified,Clinic/Dental,"session record",app/Services/Appointments/AppointmentPresenter.php
+new,Clinic/Dental,"session record",app/Services/Appointments/AppointmentReminders.php
+modified,Clinic/Dental,"session record",app/Services/Appointments/AppointmentWaitlist.php
+new,Clinic/Dental,"session record",app/Services/Auth/ClinicPasswordOtp.php
+modified,Clinic/Dental,"session record",app/Services/Auth/ClinicPasswordTokenService.php
+new,Clinic/Dental,"session record",app/Services/Billing/BranchPayments.php
+modified,Clinic/Dental,"session record",app/Services/Billing/CheckInCharges.php
+new,Clinic/Dental,"session record",app/Services/Billing/ClinicFees.php
+modified,Clinic/Dental,"session record",app/Services/Billing/DayClosing.php
+modified,Clinic/Dental,"session record",app/Services/Billing/DiscountRequests.php
+modified,Clinic/Dental,"session record",app/Services/Billing/EncounterCheckout.php
+modified,Clinic/Dental,"session record",app/Services/Billing/PaymentMessages.php
+new,Clinic/Dental,"session record",app/Services/Billing/VisitFees.php
+modified,Clinic/Dental,"session record",app/Services/BillingService.php
+modified,Clinic/Dental,"session record",app/Services/Business/ClinicExpenses.php
+modified,Clinic/Dental,"session record",app/Services/Business/ClinicOwnerAlerts.php
+modified,Clinic/Dental,"session record",app/Services/ChannelResolverService.php
+new,Clinic/Dental,"session record",app/Services/Clinic/BranchAccess.php
+new,Clinic/Dental,"session record",app/Services/Clinic/BranchLayout.php
+modified,Clinic/Dental,"session record",app/Services/Clinical/ClinicalPrivacy.php
+new,Clinic/Dental,"session record",app/Services/Clinical/DepartmentQueues.php
+new,Clinic/Dental,"session record",app/Services/Clinical/Departments.php
+modified,Clinic/Dental,"session record",app/Services/Clinical/DoctorToday.php
+modified,Clinic/Dental,"session record",app/Services/Clinical/EncounterWorkspace.php
+new,Clinic/Dental,"session record",app/Services/Clinical/ImagingRequests.php
+modified,Clinic/Dental,"session record",app/Services/ClinicalOrderService.php
+modified,Clinic/Dental,"session record",app/Services/Communication/PatientMessaging.php
+modified,Clinic/Dental,"session record",app/Services/Dental/DentalConsultation.php
+modified,Clinic/Dental,"session record",app/Services/Dental/DentalContextFilter.php
+modified,Clinic/Dental,"session record",app/Services/Dental/PeriodontalRecord.php
+modified,Clinic/Dental,"session record",app/Services/Dental/VisitAutomation.php
+new,Clinic/Dental,"session record",app/Services/Governance/Actions/RestorePatient.php
+new,Clinic/Dental,"session record",app/Services/Governance/Actions/UnmergePatient.php
+modified,Clinic/Dental,"session record",app/Services/Governance/DeletionGovernance.php
+modified,Clinic/Dental,"session record",app/Services/Inventory/ClinicInventory.php
+modified,Clinic/Dental,"session record",app/Services/LaboratoryCaseService.php
+modified,Clinic/Dental,"session record",app/Services/LaboratoryWorkflowService.php
+modified,Clinic/Dental,"session record",app/Services/NotificationService.php
+modified,Clinic/Dental,"session record",app/Services/Onboarding/Sections/BillingReceptionSection.php
+modified,Clinic/Dental,"session record",app/Services/Onboarding/Sections/ServicesSection.php
+modified,Clinic/Dental,"session record",app/Services/OwnerMode/OwnerMode.php
+modified,Clinic/Dental,"session record",app/Services/Patient/ClinicWorkAlerts.php
+modified,Clinic/Dental,"session record",app/Services/Patient/ConsentService.php
+modified,Clinic/Dental,"session record",app/Services/Patient/Patient360/Patient360DentalWorkspace.php
+modified,Clinic/Dental,"session record",app/Services/Patient/Patient360/Patient360Printables.php
+modified,Clinic/Dental,"session record",app/Services/Patient/Patient360/Patient360SectionPolicy.php
+modified,Clinic/Dental,"session record",app/Services/Patient/Patient360/Patient360Sections.php
+modified,Clinic/Dental,"session record",app/Services/Patient/Patient360/Patient360Summary.php
+new,Clinic/Dental,"session record",app/Services/Patient/Patient360/PatientReportsFeed.php
+new,Clinic/Dental,"session record",app/Services/Patient/Patient360/TimelineBranches.php
+modified,Clinic/Dental,"session record",app/Services/Patient/PatientBranchAccess.php
+modified,Clinic/Dental,"session record",app/Services/Patient/PatientCareGuard.php
+modified,Clinic/Dental,"session record",app/Services/Patient/PatientDirectory.php
+modified,Clinic/Dental,"session record",app/Services/Patient/PatientDirectoryAudience.php
+new,Clinic/Dental,"session record",app/Services/Patient/PatientDirectoryFigures.php
+modified,Clinic/Dental,"session record",app/Services/Patient/PatientFamily.php
+new,Clinic/Dental,"session record",app/Services/Patient/PatientMergeReversal.php
+modified,Clinic/Dental,"session record",app/Services/Patient/PatientMergeService.php
+new,Clinic/Dental,"session record",app/Services/Patient/PatientReach.php
+modified,Clinic/Dental,"session record",app/Services/Patient/PatientSearch.php
+modified,Clinic/Dental,"session record",app/Services/PatientDuplicateDetectionService.php
+modified,Clinic/Dental,"session record",app/Services/PaymentService.php
+modified,Clinic/Dental,"session record",app/Services/Physio/PhysioConsultation.php
+modified,Clinic/Dental,"session record",app/Services/Physio/PhysioRecord.php
+modified,Clinic/Dental,"session record",app/Services/Physio/SessionPackages.php
+modified,Clinic/Dental,"session record",app/Services/QueueRoutingService.php
+modified,Clinic/Dental,"session record",app/Services/QueueStateMachine.php
+modified,Clinic/Dental,"session record",app/Services/Reception/DoctorRoster.php
+modified,Clinic/Dental,"session record",app/Services/Reception/FrontDesk.php
+modified,Clinic/Dental,"session record",app/Services/Reception/IntakeOutcome.php
+modified,Clinic/Dental,"session record",app/Services/Reception/PatientFlowConfigService.php
+modified,Clinic/Dental,"session record",app/Services/Reception/QueueScreen.php
+modified,Clinic/Dental,"session record",app/Services/Reception/ReceptionCheckIn.php
+modified,Clinic/Dental,"session record",app/Services/Reception/ReceptionPatientLookup.php
+modified,Clinic/Dental,"session record",app/Services/Reports/ClinicReports.php
+modified,Clinic/Dental,"session record",app/Services/ResourceLimitService.php
+modified,Clinic/Dental,"session record",app/Services/RetainedClinicalHistory.php
+deleted,Clinic/Dental,"removal command",app/Services/SeedPackageService.php
+new,Clinic/Dental,"session record",app/Services/Staff/AccessReason.php
+new,Clinic/Dental,"session record",app/Services/Staff/BranchPlacement.php
+new,Clinic/Dental,"session record",app/Services/Staff/BranchRoles.php
+modified,Clinic/Dental,"session record",app/Services/Staff/ClinicCustomAccess.php
+modified,Clinic/Dental,"session record",app/Services/Staff/ClinicRolePermissions.php
+modified,Clinic/Dental,"session record",app/Services/Staff/InvitationAcceptance.php
+new,Clinic/Dental,"session record",app/Services/Staff/LoginAccess.php
+new,Clinic/Dental,"session record",app/Services/Staff/SecurityActivity.php
+new,Clinic/Dental,"session record",app/Services/Staff/SignInLocks.php
+modified,Clinic/Dental,"session record",app/Services/Staff/StaffEnrolment.php
+modified,Clinic/Dental,"session record",app/Services/Staff/StaffInvitationService.php
+modified,Clinic/Dental,"session record",app/Services/Staff/StaffProfileView.php
+new,Clinic/Dental,"session record",app/Services/Staff/TeamLinks.php
+new,Clinic/Dental,"session record",app/Services/Staff/TeamOverview.php
+modified,Clinic/Dental,"session record",app/Services/Treatment/CatalogPricing.php
+modified,Clinic/Dental,location,app/Services/Treatment/PatientTreatments.php
+modified,Clinic/Dental,"session record",app/Services/Treatment/ServiceLibrary.php
+modified,Clinic/Dental,"session record",app/Services/Treatment/TreatmentCheckout.php
+modified,Clinic/Dental,"session record",app/Services/Treatment/TreatmentReadModel.php
+modified,Clinic/Dental,"session record",app/Services/WhatsApp/ClinicWhatsApp.php
+modified,Clinic/Dental,"session record",app/Services/WhatsApp/ClinicWhatsAppWebhooks.php
+modified,Clinic/Dental,"session record",app/Services/WhatsApp/WhatsAppConnections.php
+deleted,Clinic/Dental,"removal command",app/Shared/Notification/Channels/SmsChannel.php
+modified,Clinic/Dental,"session record",app/Shared/Search/Repositories/SearchRepository.php
+modified,Clinic/Dental,"session record",app/Support/BillingTabs.php
+modified,Clinic/Dental,"session record",app/Support/ClinicAccess/BranchReach.php
+modified,Clinic/Dental,"session record",app/Support/ClinicAccess/ClinicAccess.php
+new,Clinic/Dental,"session record",app/Support/ClinicAccess/DeskStaffing.php
+modified,Clinic/Dental,"session record",app/Support/ClinicFrontend.php
+modified,Clinic/Dental,"session record",app/Support/ClinicNavigation.php
+modified,Clinic/Dental,"session record",app/Support/ClinicSearch.php
+modified,Clinic/Dental,"session record",app/Support/ClinicWorkspaces.php
+modified,Clinic/Dental,"session record",app/Support/Dashboard/ClinicNumbers.php
+modified,Clinic/Dental,"session record",app/Support/Dashboard/OwnerCommandCenter.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/Block.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/DashboardEngine.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/DashboardFocus.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/DashboardPreferences.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/DashboardRange.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/Sources/ActionSources.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/Sources/DepartmentSources.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/Sources/FrontOfficeSources.php
+new,Clinic/Dental,location,app/Support/Dashboards/Sources/ImagingSources.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/Sources/ManagementSources.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/Sources/MoneySources.php
+new,Clinic/Dental,location,app/Support/Dashboards/Sources/OwnDaySources.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/Sources/Source.php
+new,Clinic/Dental,location,app/Support/Dashboards/Sources/StockSources.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/Sources/TeamSources.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/Widget.php
+new,Clinic/Dental,"session record",app/Support/Dashboards/WidgetRegistry.php
+new,Clinic/Dental,"session record",app/Support/UpiLink.php
+modified,Clinic/Dental,"session record",config/clinic_staff.php
+modified,Clinic/Dental,"session record",config/clinic_whatsapp.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_14_162653_add_parent_id_to_clinic_rooms_table.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_14_232421_add_price_override_permission_and_remove_reception_discount.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_15_132601_create_clinic_fee_versions_table.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_15_132603_add_fee_columns_to_patient_billing_items.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_15_132604_backfill_clinic_fee_versions.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_15_135032_add_upi_snapshot_and_branch_payment_settings.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_15_231117_add_employment_details_to_clinic_employees.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_16_090000_add_imaging_manage_clinic_permission.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_16_120000_separate_money_permissions.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_17_090000_create_patient_coverages_table.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_17_130000_add_review_to_daily_cash_closings_table.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_17_130100_add_day_closing_permissions.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_17_140000_add_reversal_to_patient_merges_table.php
+new,Clinic/Dental,"session record",database/migrations/2026_12_22_090000_add_department_work_clinic_permissions.php
+new,Clinic/Dental,"session record",docs/audit/DENTAL-PHASE-2-FINAL-COMPLETION-REPORT.md
+new,Clinic/Dental,"session record",docs/audit/appointments-module-2026-12-21.md
+new,Clinic/Dental,"session record",docs/audit/branch-architecture-audit-2026-12-14.md
+new,Clinic/Dental,"session record",docs/audit/clinic-size-compatibility-2026-12-17.md
+new,Clinic/Dental,location,docs/audit/clinic-size-compatibility-2026-12-17/pair-desk-booking-768.png
+new,Clinic/Dental,location,docs/audit/clinic-size-compatibility-2026-12-17/pair-desk-dashboard-390.png
+new,Clinic/Dental,location,docs/audit/clinic-size-compatibility-2026-12-17/solo-doctormode-dashboard-390.png
+new,Clinic/Dental,location,docs/audit/clinic-size-compatibility-2026-12-17/solo-doctormode-desk-390.png
+new,Clinic/Dental,location,docs/audit/clinic-size-compatibility-2026-12-17/solo-doctormode-plus-390.png
+new,Clinic/Dental,location,docs/audit/clinic-size-compatibility-2026-12-17/solo-ownermode-appointments-1440.png
+new,Clinic/Dental,location,docs/audit/clinic-size-compatibility-2026-12-17/solo-ownermode-booking-390.png
+new,Clinic/Dental,location,docs/audit/clinic-size-compatibility-2026-12-17/solo-ownermode-dashboard-1440.png
+new,Clinic/Dental,location,docs/audit/clinic-size-compatibility-2026-12-17/solo-ownermode-dashboard-390.png
+new,Clinic/Dental,location,docs/audit/clinic-size-compatibility-2026-12-17/solo-ownermode-desk-768.png
+new,Clinic/Dental,location,docs/audit/clinic-size-compatibility-2026-12-17/solo-ownermode-newcase-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/accountant-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/accountant-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/accountant-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/accountant-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/accountant-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/admin-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/admin-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/admin-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/admin-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/admin-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/billing-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/billing-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/billing-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/billing-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/billing-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/doctor-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/doctor-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/doctor-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/doctor-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/doctor-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/hr-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/hr-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/hr-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/hr-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/hr-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/inventory-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/inventory-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/inventory-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/inventory-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/inventory-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/owner-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/owner-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/owner-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/owner-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/owner-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/reception-with-billing-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/reception-with-billing-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/reception-with-billing-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/reception-with-billing-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/reception-with-billing-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/reception-without-billing-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/reception-without-billing-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/reception-without-billing-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/reception-without-billing-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/reception-without-billing-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/xray-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/xray-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/xray-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/xray-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-2026-12-16/xray-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/accountant-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/accountant-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/accountant-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/accountant-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/accountant-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/admin-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/admin-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/admin-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/admin-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/admin-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/billing-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/billing-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/billing-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/billing-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/billing-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/custom-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/custom-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/custom-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/custom-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/custom-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/doctor-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/doctor-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/doctor-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/doctor-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/doctor-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/hr-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/hr-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/hr-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/hr-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/hr-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/inventory-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/inventory-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/inventory-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/inventory-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/inventory-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/owner-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/owner-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/owner-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/owner-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/owner-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-accountant-add_expense-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-accountant-find_patient-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-admin-doctor_availability_action-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-admin-find_patient-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-admin-new_case-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-admin-repeat_case-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-admin-upload_imaging-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-billing-find_patient-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-custom-find_patient-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-doctor-find_patient-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-owner-add_expense-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-owner-day_closing-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-owner-doctor_availability_action-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-owner-find_patient-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-owner-new_case-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-owner-repeat_case-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-owner-upload_imaging-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-reception-day_closing-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-reception-doctor_availability_action-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-reception-find_patient-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-reception-new_case-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-reception-repeat_case-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-xray-find_patient-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/popup-xray-upload_imaging-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/reception-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/reception-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/reception-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/reception-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/reception-768.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/xray-1024.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/xray-1440.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/xray-360.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/xray-390.png
+new,Clinic/Dental,location,docs/audit/dashboard-final-2026-12-16/xray-768.png
+new,Clinic/Dental,"session record",docs/audit/dashboard-final-permission-audit-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/dental-dashboard-final-audit.md
+new,Clinic/Dental,"session record",docs/audit/dental-phase-2-closure-report.md
+new,Clinic/Dental,"written after the reconciliation, this session",docs/audit/dental-phase-2-file-inventory.csv
+new,Clinic/Dental,"session record",docs/audit/dental-phase-2-final-audit.md
+new,Clinic/Dental,"session record",docs/audit/doctor-access-and-dashboard-preferences-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/doctor-workspace-module-2026-12-21.md
+new,Clinic/Dental,"session record",docs/audit/fee-settings-audit-2026-12-14.md
+new,Clinic/Dental,"session record",docs/audit/item-23-session-package-price-status-2026-12-15.md
+new,Clinic/Dental,"session record",docs/audit/migration-verification-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/migration-verification-day-closing-2026-12-17.md
+new,Clinic/Dental,"session record",docs/audit/migration-verification-dental-2026-12-22.md
+new,Clinic/Dental,"session record",docs/audit/migration-verification-money-permissions-2026-12-17.md
+new,Clinic/Dental,"session record",docs/audit/patient-management-module-2026-12-17.md
+new,Clinic/Dental,"session record",docs/audit/patient-management-ui-rebuild-2026-12-17.md
+new,Clinic/Dental,"session record",docs/audit/phase-1-architecture-review-2026-12-15.md
+new,Clinic/Dental,"session record",docs/audit/phase-1-changed-files-2026-12-15.md
+new,Clinic/Dental,"session record",docs/audit/phase-1-closure-plan-2026-12-15.md
+new,Clinic/Dental,"session record",docs/audit/phase-1-handover-2026-12-15.md
+new,Clinic/Dental,"session record",docs/audit/phase-1-migration-register-2026-12-15.md
+new,Clinic/Dental,"session record",docs/audit/phase-2-branch-access-matrix-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/phase-2-closure-report-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/phase-2-feature-inventory-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/phase-2-handover-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/phase-2-known-limitations-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/phase-2-login-security-behaviour-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/phase-2-migration-execution-and-rollback-plan-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/phase-2-role-permission-matrix-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/phase-2-seat-entitlement-behaviour-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/phase-2-staff-doctors-permissions-gap-analysis-2026-12-15.md
+new,Clinic/Dental,"session record",docs/audit/phase-2-test-and-browser-qa-evidence-2026-12-16.md
+new,Clinic/Dental,"session record",docs/audit/reception-queue-module-2026-12-21.md
+new,Clinic/Dental,"session record",docs/audit/single-doctor-fixes-2026-12-17.md
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/billing-after-closing-1440.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/billing-flow-2-closed-390.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/billing-flow-3-correct-390.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/billing-flow-4-reopen-390.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/pair-owner-doctor-dashboard-1440.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/solo-doctor-activity-390.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/solo-doctor-booking-390.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/solo-doctor-dashboard-1440.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/solo-doctor-dashboard-360.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/solo-doctor-dashboard-390.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/solo-doctor-desk-1440.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/solo-doctor-newcase-plus-390.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/solo-ownermode-closing-1024.png
+new,Clinic/Dental,location,docs/audit/single-doctor-fixes-2026-12-17/solo-ownermode-roles-1440.png
+new,Clinic/Dental,"session record",docs/audit/unified-dashboard-2026-12-16.md
+new,Clinic/Dental,"session record",docs/design-review/patient-management/ui-spec.md
+modified,Clinic/Dental,"session record",resources/js/clinic/billing/BillingFrame.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/next/screens/register/PatientRegister.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/next/screens/register/model.ts
+modified,Clinic/Dental,"session record",resources/js/clinic/patients/PatientPicker.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/patients/PhysioCare.tsx
+new,Clinic/Dental,"session record",resources/js/clinic/patients/kit.tsx
+new,Clinic/Dental,"session record",resources/js/clinic/patients/records.tsx
+modified,Clinic/Dental,location,resources/js/clinic/patients/types.ts
+modified,Clinic/Dental,"session record",resources/js/clinic/shell/AccountMenu.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/shell/BranchSwitcher.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/shell/ClinicPortalShell.tsx
+new,Clinic/Dental,"session record",resources/js/clinic/shell/DentalFrame.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/shell/GlobalSearch.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/shell/NewMenu.tsx
+modified,Clinic/Dental,location,resources/js/clinic/shell/NotificationsMenu.tsx
+modified,Clinic/Dental,location,resources/js/clinic/shell/OwnerModeDialog.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/shell/Sidebar.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/types.ts
+new,Clinic/Dental,"session record",resources/js/clinic/ui/AppleStat.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/ui/Button.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/ui/Modal.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/ui/Odontogram.tsx
+modified,Clinic/Dental,"session record",resources/js/clinic/ui/PageHeader.tsx
+new,Clinic/Dental,"session record",resources/js/clinic/ui/RoleGreeting.tsx
+new,Clinic/Dental,"session record",resources/js/clinic/ui/balanced.ts
+modified,Clinic/Dental,"session record",resources/js/clinic/ui/colourful.tsx
+new,Clinic/Dental,"session record",resources/js/clinic/ui/dashboard.tsx
+new,Clinic/Dental,location,resources/js/clinic/ui/dental.ts
+modified,Clinic/Dental,"session record",resources/js/clinic/ui/visuals.ts
+modified,Clinic/Dental,location,resources/js/pages/Clinic/Auth/AcceptInvitation.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/Clinic/Auth/ClinicLogin.tsx
+new,Clinic/Dental,"session record",resources/js/pages/Clinic/Auth/EnterCode.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/Clinic/Auth/ForgotPassword.tsx
+modified,Clinic/Dental,location,resources/js/pages/Clinic/Auth/SetupPassword.tsx
+new,Clinic/Dental,"session record",resources/js/pages/Clinic/Reception/intake/FeeQuoteNote.tsx
+new,Clinic/Dental,"session record",resources/js/pages/Clinic/Reception/intake/LeaveWarning.tsx
+modified,Clinic/Dental,location,resources/js/pages/Clinic/Reception/intake/NewCaseForm.tsx
+modified,Clinic/Dental,location,resources/js/pages/Clinic/Reception/intake/PatientSearchStep.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/Clinic/Reception/intake/ReceptionIntakeDialog.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/Clinic/Reception/intake/RepeatCaseSteps.tsx
+modified,Clinic/Dental,location,resources/js/pages/Clinic/components/AuthControls.tsx
+modified,Clinic/Dental,location,resources/js/pages/Clinic/components/AuthNotice.tsx
+new,Clinic/Dental,location,resources/js/pages/Clinic/components/AuthStatus.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/Clinic/components/ClinicPreAuthShell.tsx
+modified,Clinic/Dental,location,resources/js/pages/Clinic/components/PasswordInput.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/ActivityLog/Index.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/BranchPrices.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/BranchShow.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/Branches.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/Catalog.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/Consents.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/Roles.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Admin/Rooms.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/components/BranchDialog.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/components/InfraTabs.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/components/PackagesTab.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/components/TreatmentsTab.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/components/workspace/General.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/components/workspace/Schedule.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/components/workspace/Space.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Admin/components/workspace/kit.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/History.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/Index.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/Reminders.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/BookingDialog.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/CaseButtons.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/ChangeDialogs.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/ContextPanel.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/DayList.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/DetailDialog.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/DoctorBoard.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/EditDialog.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/FiltersDialog.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/FindNextDialog.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/LeaveReviewDialog.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/ListView.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/MonthGrid.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/RoomBoard.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/SettingsDialog.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/SlotPicker.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/TimeGrid.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/WaitlistDialog.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/components/parts.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/lib/status.ts
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Appointments/lib/types.ts
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Approvals/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Billing/Checkout.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Billing/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Billing/Reversals.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Billing/Summary.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/CommandCenter/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/CommandCenter/hospital.tsx
+modified,Clinic/Dental,location,resources/js/pages/ClinicPortal/CommandCenter/month.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/CommandCenter/numbers.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/CommandCenter/sections.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/CommandCenter/setup.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Consultations/ClinicalPanels.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Consultations/Dental.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Consultations/DentalPanels.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Consultations/DentalSpecialty.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Consultations/ToothPanel.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Consultations/VisitAside.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Consultations/VisitLayout.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Consultations/VisitSteps.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Consultations/Workspace.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Consultations/draftVault.ts
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Consultations/parts.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Dashboard/DashboardView.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Dashboard/Index.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Dashboard/blocks.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Dashboard/icons.ts
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Dashboard/popups.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Dashboard/types.ts
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/DepartmentWork/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Expenses/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/FollowUps/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/FrontDesk/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/FrontDesk/List.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/FrontDesk/components/DayClosingDialog.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/FrontDesk/components/QueueBoard.tsx
+modified,Clinic/Dental,location,resources/js/pages/ClinicPortal/FrontDesk/components/QueueDialogs.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/FrontDesk/components/QueueRow.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/FrontDesk/components/QueueRowItem.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/FrontDesk/components/SidePanels.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Imaging/Index.tsx
+modified,Clinic/Dental,location,resources/js/pages/ClinicPortal/Inventory/History.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Inventory/Index.tsx
+modified,Clinic/Dental,location,resources/js/pages/ClinicPortal/Inventory/ItemDialogs.tsx
+modified,Clinic/Dental,location,resources/js/pages/ClinicPortal/Inventory/Purchasing.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Inventory/Stock.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Lab/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Leave/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Leave/LeaveLeft.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Messages/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Orders/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Orders/Show.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/PatientCoverage/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/Create.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/Deleted.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/Edit.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/Show.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/PatientIdentity.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/design.ts
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/directory/DirectoryFilterFields.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/directory/DirectoryTable.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/directory/DirectoryToolbar.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/directory/PatientList.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/directory/PatientTable.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/directory/useDirectoryQuery.ts
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/form/ContactInfoSection.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/form/DoctorProtectionCard.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/form/DocumentsSection.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/form/MedicalHistorySection.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/form/ModuleSpecificSection.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/form/PersonalInfoSection.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/form/RegistrationSummaryPanel.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/form/SectionCard.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/CasesSection.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/DentalSection.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/DentalSpecialtyPanels.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/Overview.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/PatientHeader.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/PhysioSection.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/RecordSections.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/SafetyStrip.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/SectionNav.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/Sections.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/VisitsHistory.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/doctor/ArchChart.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/doctor/Chart.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/doctor/Files.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/doctor/Header.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/doctor/Overview.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/doctor/Plans.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/doctor/Prescriptions.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/doctor/Records.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/doctor/kit.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/doctor/record.ts
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/doctor/visit.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/record/BranchAccessDialog.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/record/FamilyTab.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/record/MergedRecords.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/record/PatientRecord.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/record/RecordHeader.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/record/RecordOverview.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/record/actions.ts
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/record/tabs.ts
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/role/RoleHeader.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/role/RoleOverview.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/role/RoleView.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/shared/MedicalProfile.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/shared/PrintSend.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/ActivityTab.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/AppointmentsTab.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/BillingTab.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/CasesPanel.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/ClinicalTab.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/DentalTab.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/DocumentsTab.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/FollowUpsTab.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/ImagingPanel.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/LabCases.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/PhysioRecord.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/PrescriptionsTab.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/SpecialtyRecords.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/TreatmentPlans.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/TreatmentTab.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/dentalTypes.ts
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/tabs/documentTypes.ts
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/types.ts
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/ActiveCases.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/AdvanceCard.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/AssignDoctorDialog.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/BeforeAfterCard.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/DeletePatientDialog.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/DoctorView.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/FamilyCard.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/MedicalHistory.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/MergePatientDialog.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/PackageCard.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/PatientHeaderCard.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/ZoneBar.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/ui.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/zones/BillingZone.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/zones/CasesZone.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/zones/ClinicalZone.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/zones/DocsZone.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/zones/ImagingPanel.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/zones/OverviewZone.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/zones/TimelineZone.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/zones/VisitsZone.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Patients/components/patient360/v2/zones/Zones.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/patientVisuals.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/components/types.ts
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Patients/registration/fields.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Preferences/Dashboard.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Preferences/DashboardDefaults.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Preferences/LayoutEditor.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Reports/Index.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Settings/BranchPayments.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Settings/Departments.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Settings/Fees.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Settings/General.tsx
+deleted,Clinic/Dental,"removal command",resources/js/pages/ClinicPortal/Settings/Holidays.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Settings/PatientForm.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Settings/Profile.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Settings/SettingsTabs.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Settings/patient-form/FieldEditor.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Settings/patient-form/ListsEditor.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Settings/patient-form/Preview.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/BranchAccess.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/Doctors.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/Form.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/Index.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/Invitations.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/Logins.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/Overview.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/SecurityActivity.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/Show.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/components/BranchRolesModal.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/components/ProfileTabs.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/components/ReasonField.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/components/TeamTabs.tsx
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/components/format.ts
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Staff/components/types.ts
+new,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Today/DoctorDay.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Today/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/Today/Queue.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/TreatmentPlans/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/ClinicPortal/WhatsApp/Index.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/Public/Book.tsx
+modified,Clinic/Dental,"session record",resources/js/pages/Public/QueueScreen.tsx
+new,Clinic/Dental,"session record",resources/js/upi-qr.ts
+modified,Clinic/Dental,"session record",resources/views/clinic/appointment_slip_printable.blade.php
+modified,Clinic/Dental,"session record",resources/views/clinic/bill_printable.blade.php
+modified,Clinic/Dental,"session record",resources/views/clinic/bill_receipt_thermal.blade.php
+new,Clinic/Dental,"session record",resources/views/clinic/partials/upi_qr.blade.php
+modified,Clinic/Dental,"session record",resources/views/clinic/patient_summary_printable.blade.php
+modified,Clinic/Dental,"session record",resources/views/emails/clinic/password-reset.blade.php
+new,Clinic/Dental,"session record",resources/views/emails/clinic/staff-password-reset-link.blade.php
+modified,Clinic/Dental,"session record",resources/views/errors/minimal.blade.php
+modified,Clinic/Dental,"session record",routes/console.php
+new,Clinic/Dental,location,screenshots/1_repeat_case_initial_search.png
+new,Clinic/Dental,location,screenshots/2_repeat_case_search_results.png
+new,Clinic/Dental,location,screenshots/3_repeat_case_selected_patient.png
+new,Clinic/Dental,location,screenshots/4_repeat_case_visit_doctor_details.png
+new,Clinic/Dental,location,screenshots/5_repeat_case_billing_stage.png
+new,Clinic/Dental,location,screenshots/billing_stage.png
+new,Clinic/Dental,location,screenshots/dental-roles/accountant-billing.jpg
+new,Clinic/Dental,location,screenshots/dental-roles/billing-staff-billing.jpg
+new,Clinic/Dental,location,screenshots/dental-roles/dental-assistant-today.jpg
+new,Clinic/Dental,location,screenshots/dental-roles/dentist-dashboard.jpg
+new,Clinic/Dental,location,screenshots/dental-roles/lab-technician-lab-work.jpg
+new,Clinic/Dental,location,screenshots/dental-roles/manager-command-center.jpg
+new,Clinic/Dental,location,screenshots/dental-roles/nurse-today.jpg
+new,Clinic/Dental,location,screenshots/dental-roles/owner-command-center.jpg
+new,Clinic/Dental,location,screenshots/dental-roles/receptionist-front-desk.jpg
+new,Clinic/Dental,location,screenshots/new_case_desktop_1440.png
+new,Clinic/Dental,location,screenshots/new_case_laptop_1024.png
+new,Clinic/Dental,location,screenshots/new_case_mobile_390.png
+new,Clinic/Dental,location,screenshots/new_case_tablet_768.png
+new,Clinic/Dental,location,screenshots/owner-ui-full/01.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/02.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/03.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/04.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/05.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/06.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/07.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/08.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/09.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/10.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/11.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/12.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/13.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/14.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/15.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/16.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/17.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/18.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/19.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/20.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/21.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/22.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/23.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/24.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/25.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/26.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/27.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/28.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/29.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/30.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/31.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/32.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/33.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/34.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/35.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/36.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/37.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/38.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/39.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/40.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/41.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/42.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/43.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/44.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/45.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/46.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/47.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/48.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/49.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/50.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/51.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/52.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/53.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/54.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/55.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/56.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/57.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/58.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/59.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/60.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/61.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/62.jpg
+new,Clinic/Dental,location,screenshots/owner-ui-full/63.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/01-dashboard-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/02-calendar-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/03-patients-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/04-front-desk-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/05-visits-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/06-treatment-plans-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/07-lab-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/08-investigations-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/09-xray-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/10-inventory-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/11-follow-ups-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/12-messages-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/13-billing-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/14-billing-summary-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/15-expenses-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/16-payroll-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/17-reports-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/18-staff-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/19-roles-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/20-attendance-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/21-leave-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/22-tasks-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/23-documents-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/24-approvals-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/25-branches-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/26-rooms-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/27-services-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/28-settings-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/29-shifts-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/30-consents-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/31-data-backup-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/32-whatsapp-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/33-activity-log-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/34-my-plan-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/35-support-1440.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/sidebar-1440-bottom.png
+new,Clinic/Dental,location,screenshots/owner-ui/sidebar-1440-top.png
+new,Clinic/Dental,location,screenshots/owner-ui/sidebar-360-drawer.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/sidebar-768-drawer.jpg
+new,Clinic/Dental,location,screenshots/owner-ui/sidebar-768-old-rail-before.jpg
+new,Clinic/Dental,location,screenshots/repeat_case_mobile_390.png
+new,Clinic/Dental,location,screenshots/repeat_case_search_1440.png
+new,Clinic/Dental,location,screenshots/repeat_case_selected_1440.png
+modified,Clinic/Dental,"session record",tests/Concurrency/ClinicMoneyRaceTest.php
+modified,Clinic/Dental,"session record",tests/Concurrency/FinancialRaceTest.php
+new,Clinic/Dental,"session record",tests/Concurrency/StaffSeatRaceTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Admin/AdminPermissionTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Admin/ClinicBranchManagementTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Admin/CustomAccessTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Admin/InfrastructureTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Admin/InvitationTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Admin/SharedMasterAccessTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Appointments/AppointmentDoctorPermissionTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Appointments/AppointmentDoctorReachTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Appointments/AppointmentEditTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Appointments/AppointmentEngineTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Appointments/AppointmentHistoryTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Appointments/AppointmentManagementTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Appointments/AppointmentReminderManagementTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Appointments/ClinicHolidaysTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Appointments/DoctorAppointmentBriefTest.php
+modified,Clinic/Dental,location,tests/Feature/Clinic/Auth/ClinicLoginSessionSwitchTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Auth/ClinicPasswordResetTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/BillingPermissionSeparationTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/BranchPaymentsTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/BranchPricesTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/ClinicFeesTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/ConsultationLineDuplicationTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/DayClosingPermissionsTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/DayClosingTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/FeeRulesAtDeskTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/FinancialPermissionGapsTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/FinancialReconciliationTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/MoneyRequestIdempotencyTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/Phase1RoleMatrixTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/ReceiptAndPaymentMessagesTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/SharedSecurityPolicyTest.php
+modified,Clinic/Dental,location,tests/Feature/Clinic/Billing/TargetBranchFinancePermissionTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Billing/UpiPaymentTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Business/ClinicExpensesTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Business/ExpenseDecisionAuthorityTest.php
+modified,Clinic/Dental,location,tests/Feature/Clinic/Business/SoleOwnerExpensePaymentTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Communication/BranchIdentityTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Communication/PatientMessageDeliveryStatusTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Communication/PaymentRequestTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Communication/WhatsAppOnlyTest.php
+modified,Clinic/Dental,location,tests/Feature/Clinic/Consultations/ConsultationWorkspaceTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Consultations/DentalExtensionTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Consultations/DentalSpecialtyTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Consultations/DentalVisitPageTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Consultations/DentistQueueTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Consultations/DoctorDashboardTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Consultations/DoctorJourneyTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Consultations/DoctorTodayTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Consultations/PhysioConsultationTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Consultations/PrescriptionAndImagingTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Consultations/VisitPrivacyTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Consultations/XrayReviewTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Departments/DepartmentWorkTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/FollowUps/FollowUpBoardTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Foundation/SpecialtyEntitlementTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Governance/DeletionGovernanceTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Onboarding/ClinicOnboardingSystemTest.php
+modified,Clinic/Dental,location,tests/Feature/Clinic/Onboarding/TrialOnboardingTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Patients/BillingClinicalPrivacyTest.php
+modified,Clinic/Dental,location,tests/Feature/Clinic/Patients/ClinicalSafetyIntegrityTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Patients/DoctorPatientAccessTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Patients/Patient360GumBranchTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Patients/Patient360PageTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Patients/Patient360RoleVisibilityTest.php
+modified,Clinic/Dental,location,tests/Feature/Clinic/Patients/Patient360SafetyStripTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Patients/Patient360TimelineBranchTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Patients/PatientAssignmentDashboardTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Patients/PatientDirectoryTabsTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Patients/PatientDirectoryViewsTest.php
+modified,Clinic/Dental,location,tests/Feature/Clinic/Patients/PatientFoundationTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Patients/PatientManagementModuleTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Patients/PatientReportsFeedTest.php
+modified,Clinic/Dental,location,tests/Feature/Clinic/Patients/PhaseBPatientIdentityAndDirectoryTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/BillingDashboardTest.php
+modified,Clinic/Dental,location,tests/Feature/Clinic/Portal/ClinicGlobalSearchTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/ClinicPortalFoundationTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/ClinicSizeCompatibilityTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/CommandCenterTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/DashboardFiguresTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/DashboardMoneyConsistencyTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/DashboardPermissionCombinationTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/DynamicNavigationDashboardTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/OwnerCommandCenterDashboardTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/OwnerDoctorModeTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/OwnerModeStepUpTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/OwnerModeTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/OwnerMonthTargetTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/OwnerNumbersAndReportsTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/OwnerSetupStepsTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/RoleAwareDashboardTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/RoleDashboardCompositionTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/RoleDashboardsTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/SingleDoctorModeTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Portal/SupportRoleHomeTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Practitioner/PractitionerContextTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Reception/BranchDoctorListsTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Reception/FloorPlacementTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Reception/FrontDeskTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Reception/NewCaseFinalizationTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Reception/QueueScreenTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Reception/ReceptionControlCenterTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Reception/ReceptionPhaseTwoTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Reports/ClinicReportsTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Security/DashboardBlockersTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Security/RoleDirectAccessTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Shell/ClinicAppShellTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Staff/AccessSecurityTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Staff/DentalPhysioSeparationTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Staff/LoginAccessTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Staff/SeatEntitlementTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Staff/StaffManagementTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Treatments/ConsultationCareTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Treatments/PhysioCareDomainTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/Treatments/SharedPermissionPhysioImpactTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Treatments/TreatmentApiTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/Treatments/TreatmentCheckoutTest.php
+modified,Clinic/Dental,location,tests/Feature/Clinic/Treatments/TreatmentIntegrityTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/WhatsApp/ClinicWhatsAppEngineTest.php
+new,Clinic/Dental,"session record",tests/Feature/Clinic/WhatsApp/ClinicWhatsAppSenderTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/WhatsApp/ClinicWhatsAppSettingsTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/WhatsApp/ClinicWhatsAppWebhookTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Clinic/WhatsApp/PatientMessageEventsTest.php
+modified,Clinic/Dental,"session record",tests/Feature/CommunicationHubTest.php
+modified,Clinic/Dental,"session record",tests/Feature/Notification/NotificationEngineTest.php
+modified,Clinic/Dental,"session record",tests/Pest.php
+modified,Clinic/Dental,location,vite.config.js
+modified,Company,"Company session's own list",app/Http/Controllers/Company/CustomerSuccess/AccountController.php
+modified,Company,"Company session's own list",app/Http/Controllers/Company/CustomerSuccess/OverviewController.php
+modified,Company,"Company session's own list",app/Http/Controllers/Company/CustomerSuccess/RenewalController.php
+modified,Company,"Company session's own list",app/Http/Controllers/Company/CustomerSuccess/SetupController.php
+modified,Company,"Company session's own list",app/Http/Controllers/Company/CustomerSuccess/SubscriptionActionController.php
+modified,Company,"Company session's own list",app/Http/Controllers/Company/CustomerSuccess/SubscriptionOrderController.php
+modified,Company,"Company session's own list",app/Http/Controllers/Company/Finance/FinanceController.php
+modified,Company,"Company session's own list",app/Support/Company/CompanyRoleCatalogue.php
+new,Company,"earlier Company session record",docs/audit/D-G2-MIGRATION-SAFETY-EXECUTION-REPORT.md
+new,Company,"Company session's own list",docs/audit/PHASE-2-CLOSURE-REPORT.md
+new,Company,"Company session's own list",docs/audit/PHASE-2-COMPANY-FOUNDATION-IMPLEMENTATION-REPORT.md
+new,Company,"Company session's own list",docs/audit/PHASE-3-READINESS-HANDOVER.md
+new,Company,"Company session's own list",docs/audit/phase-2-colour-inventory.csv
+new,Company,"Company session's own list",docs/audit/phase-2-colour-migration-by-file.csv
+new,Company,"Company session's own list",docs/audit/phase-2-final-88-screens.csv
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/calendar-day-banner-0390.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/calendar-day-banner-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/calendar-month-banner-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/calendar-week-banner-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/crm-manager-account-contract-tab-no-actions-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/crm-manager-customers-menu-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/migration-crm-overview-after-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/migration-crm-overview-before-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/page-1440-admin-packages.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/page-1440-calendar.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/page-1440-crm-my-work.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/page-1440-crm-overview.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/page-1440-customer-success.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/page-1440-dashboard.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/page-1440-employee-form.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/page-1440-finance-overview.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/page-1440-marketing-overview.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/page-1440-people-employees.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-ceo-dashboard-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-crm-manager-crm-overview-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-customer-success-executive-today-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-customer-success-manager-today-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-finance-executive-payments-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-finance-executive-payments-rail-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-finance-manager-overview-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-hr-executive-employees-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-hr-manager-employees-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-marketing-executive-overview-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-marketing-manager-overview-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-operations-manager-dashboard-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-sales-executive-my-work-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-sales-manager-crm-overview-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-super-admin-dashboard-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-support-executive-support-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-support-manager-customers-today-value-hidden-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-support-manager-support-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-system-administrator-settings-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/role-team-leader-my-work-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/shell-0360-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/shell-0390-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/shell-0768-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/shell-1024-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/shell-1440-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/shell-1920-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/shell-settled-0360-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/shell-settled-0390-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/shell-settled-0768-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/shell-settled-1024-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/shell-settled-1440-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/shell-settled-1920-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/state-dialog-focus-disabled-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/after/state-keyboard-focus-1440.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/page-1440-admin-packages.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/page-1440-calendar.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/page-1440-crm-my-work.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/page-1440-crm-overview.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/page-1440-customer-success.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/page-1440-dashboard.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/page-1440-employee-form.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/page-1440-finance-overview.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/page-1440-marketing-overview.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/page-1440-people-employees.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/shell-0360-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/shell-0390-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/shell-0768-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/shell-1024-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/shell-1440-crm-deals.jpg
+new,Company,"Company session's own list",docs/audit/phase-2-screenshots/before/shell-1920-crm-deals.jpg
+new,Company,"location (not on the Company list)",docs/handover/screenshots/visual-qa/admin-packages-edit-gst-copy.png
+new,Company,"location (not on the Company list)",docs/handover/screenshots/visual-qa/admin-settings-sticky-bar-overlap.png
+new,Company,"location (not on the Company list)",docs/handover/screenshots/visual-qa/clinic-whatsapp-modal-autofill-attrs.png
+new,Company,"location (not on the Company list)",docs/handover/screenshots/visual-qa/dashboard-360-truncation.png
+new,Company,"location (not on the Company list)",docs/handover/screenshots/visual-qa/marketing-messages-filter-modal-clipped.png
+new,Company,"location (not on the Company list)",docs/handover/screenshots/visual-qa/marketing-settings-mobile-tab-offscreen.png
+new,Company,"location (not on the Company list)",docs/handover/screenshots/visual-qa/notifications-preferences-360-sticky-bar.png
+new,Company,"location (not on the Company list)",docs/handover/screenshots/visual-qa/public-enquiry-404-company-nav-leak.png
+new,Company,"location (not on the Company list)",docs/handover/screenshots/visual-qa/quotations-1-voided-fixed-verify.png
+new,Company,"location (not on the Company list)",docs/handover/screenshots/visual-qa/roles-super-admin-duplicate-permissions.png
+new,Company,"Company session's own list",resources/css/company-content.css
+new,Company,"Company session's own list",resources/js/company/hooks/useEscape.ts
+new,Company,"Company session's own list",resources/js/company/hooks/useFocusTrap.ts
+new,Company,"Company session's own list",resources/js/company/hooks/useSubmitOnce.ts
+new,Company,"Company session's own list",resources/js/company/hooks/useUnsavedChangesGuard.ts
+new,Company,"Company session's own list",resources/js/company/resolveTokens.d.ts
+new,Company,"Company session's own list",resources/js/company/resolveTokens.js
+new,Company,"Company session's own list",resources/js/company/tokens.json
+new,Company,"Company session's own list",resources/js/company/tokens.ts
+new,Company,"Company session's own list",resources/js/company/ui/Button.tsx
+new,Company,"Company session's own list",resources/js/company/ui/Card.tsx
+new,Company,"Company session's own list",resources/js/company/ui/DataTable.tsx
+new,Company,"Company session's own list",resources/js/company/ui/Feedback.tsx
+new,Company,"Company session's own list",resources/js/company/ui/Form.tsx
+new,Company,"Company session's own list",resources/js/company/ui/Layout.tsx
+new,Company,"Company session's own list",resources/js/company/ui/Overlay.tsx
+new,Company,"Company session's own list",resources/js/company/ui/States.tsx
+new,Company,"Company session's own list",resources/js/company/ui/Tabs.tsx
+new,Company,"Company session's own list",resources/js/company/ui/Toast.tsx
+new,Company,"Company session's own list",resources/js/company/ui/index.ts
+new,Company,"Company session's own list",resources/js/company/ui/styles.ts
+modified,Company,"Company session's own list",resources/js/pages/Company/Account/NotificationPreferences.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Account/Notifications.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Account/Profile.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Admin/Packages/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Admin/Packages/components/PackageFormModal.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Calendar/components/Highlights.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/Commercial/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/Commercial/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/Dashboard.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/Deals/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/Demos/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/Leads/Profile.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/Leads/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/Leads/components/DealPanels.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/MyWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/Targets/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/Teams/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/Trials/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/Trials/components/TrialTelemetryMeter.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/TrialsWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/components/MyWorkRail.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Crm/components/TodaysFocusCard.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/CustomerSuccess/Accounts/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/CustomerSuccess/Accounts/account/types.ts
+modified,Company,"Company session's own list",resources/js/pages/Company/CustomerSuccess/Overview/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/CustomerSuccess/Renewals/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/CustomerSuccess/components/CustomerSuccessShell.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/CustomerSuccess/components/care.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Dashboard.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Finance/FinanceOverview.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Finance/PaymentsWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Finance/RevenueWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Finance/components/FinanceShell.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Integrations/IntegrationsWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Lifecycle/AccountLifecycle.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Lifecycle/ProvisioningWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Lifecycle/SubscriptionDetail.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Lifecycle/SubscriptionsWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Analytics/Audience.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Analytics/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Analytics/Journey.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Audiences/Builder.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Audiences/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Audiences/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Automations/Builder.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Automations/Executions/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Automations/Executions/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Automations/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Automations/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Automations/labels.ts
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Campaigns/Builder.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Campaigns/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Campaigns/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Contacts/ContactFilters.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Contacts/ImportBatches/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Contacts/ImportBatches/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Contacts/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Contacts/lifecycle.ts
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Conversations/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Conversations/QuickReplies.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/LeadSources/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/LeadSources/QrModal.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/LeadSources/SourceCard.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Messages/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Overview/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Settings/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Suppression/Show.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/Templates/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/WhatsApp/Index.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/components/ActivityChart.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/components/BestTimeCard.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Marketing/components/MarketingShell.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Operations/AuditWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Operations/NotificationsWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Operations/ReportsWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Operations/SupportWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/People/Announcements.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/People/CompensationHistory.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/People/EmployeeDetail.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/People/EmployeeForm.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/People/LeaveBalances.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/People/LeaveOverview.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/People/MySpace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/People/RoleDetail.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/People/StructureWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/People/WorkingCalendar.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/People/components/PeopleShell.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/People/components/RolePreview.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Security/SecurityWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Security/TwoFactor.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/Workflow/WorkflowWorkspace.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/AdministrationShell.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmAvatar.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmCards.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmChip.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmDataState.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmDataTable.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmDatePicker.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmFilterPanel.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmFormPrimitives.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmInner.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmOverlay.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmSection.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmSelectPrimitives.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmShowpieces.tsx
+modified,Company,"Company session's own list",resources/js/pages/Company/design/CrmSurface.tsx
+new,Company,"Company session's own list",resources/js/pages/Company/design/crmBrandHue.ts
+modified,Company,"Company session's own list",resources/js/pages/Company/design/crmHues.ts
+new,Company,"Company session's own list",resources/js/pages/Company/design/overlayFocus.ts
+new,Company,"Company session's own list",resources/js/pages/Company/design/useCanReach.ts
+new,Company,"Company session's own list",resources/js/pages/Company/design/useModuleRail.ts
+modified,Company,"Company session's own list",tailwind.config.js
+modified,Company,"Company session's own list",tests/Feature/Company/CustomerSuccess/ContractAddonsTest.php
+new,Company,"Company session's own list",tests/Feature/Company/CustomerSuccess/CrmManagerAccessTest.php
+new,Company,"Company session's own list",tests/Feature/Company/CustomerSuccess/ModuleAccessTest.php
+modified,Company,"Company session's own list",tests/Feature/Company/CustomerSuccess/Phase4CustomerSuccessTest.php
+modified,Company,"Company session's own list",tests/Feature/Company/CustomerSuccess/RenewalLifecycleTest.php
+modified,Company,"Company session's own list",tests/Feature/Company/CustomerSuccess/RenewalWorkspaceRebuildTest.php
+new,Company,"Company session's own list",tests/Feature/Company/Foundation/CompanyFoundationTest.php
+new,Company,"Company session's own list",tests/Feature/Company/Foundation/NavigationReachTest.php
+new,Company,"Company session's own list",tests/Feature/Company/Foundation/OverlayFocusTest.php
+new,Company,"Company session's own list",tests/Feature/Company/Foundation/brand-hue.check.mjs
+new,Company,"Company session's own list",tests/Feature/Company/Foundation/overlay-focus.check.mjs
+modified,Company,"Company session's own list",tests/Feature/Marketing/MarketingIntegrityTest.php
+modified,Shared,"diff reviewed line by line",app/Providers/AppServiceProvider.php
+modified,Shared,"diff reviewed line by line",resources/css/app.css
+modified,Shared,"diff reviewed line by line",routes/web.php

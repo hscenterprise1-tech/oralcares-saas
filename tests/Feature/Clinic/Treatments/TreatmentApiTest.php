@@ -32,7 +32,7 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-03 10:00', 'Asia/Kolkata'));
     $this->t = TreatmentFixture::make();
     $this->f = $this->t->f;
-    $this->patient = $this->f->patient('Rajesh', 'Patel');
+    $this->patient = $this->f->patient('Rajesh', 'Patel', ['current_practitioner_id' => $this->f->doctorA->id]);
 
     $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession($this->f->session);
     $this->asOwnerInOwnerMode = fn () => $this->actingAs($this->f->owner)->withSession([...$this->f->session, OwnerMode::SESSION_KEY => [
@@ -178,6 +178,8 @@ test('a practitioner starts treatment from what they practise; the declared targ
 
     // The physiotherapist is offered only physiotherapy and cannot start a dental treatment.
     $physio = ($this->as)(ClinicRole::Doctor, $this->t->physio);
+    // Now the physiotherapist's patient.
+    $this->patient->update(['current_practitioner_id' => $this->t->physio->id]);
     $physio()->getJson("/clinic/patients/{$this->patient->id}/treatments/options")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.specialty', 'physiotherapy');
     $physio()->postJson("/clinic/patients/{$this->patient->id}/treatments", ['version_id' => $version, 'targets' => ['tooth' => [['tooth_number' => 46]]]])->assertForbidden();
 

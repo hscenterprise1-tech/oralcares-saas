@@ -31,17 +31,17 @@ import { CustomerCard, accountHref, customersHref, money, type CustomerRow } fro
 interface Lane {
   key: 'renew' | 'rescue' | 'grow' | 'setup';
   count: number;
-  mrr: number;
+  mrr: number | null;
   rows: CustomerRow[];
 }
 
 interface Money {
   customers: number;
   running: number;
-  mrr: number;
+  mrr: number | null;
   value_missing: number;
   renewing_90: number;
-  renewing_90_mrr: number;
+  renewing_90_mrr: number | null;
   overdue: number;
   unowned: number;
   no_contract: number;
@@ -50,7 +50,8 @@ interface Money {
 interface Props {
   lanes: Lane[];
   money: Money;
-  renewalHorizon?: Array<{ month: string; label: string; accounts: number; mrr: number }>;
+  renewalHorizon?: Array<{ month: string; label: string; accounts: number; mrr: number | null }>;
+  can?: { seeValue?: boolean; openRenewals?: boolean };
 }
 
 const LANE: Record<Lane['key'], { title: string; hint: string; empty: string; tone: CsStatusTone }> = {
@@ -60,7 +61,10 @@ const LANE: Record<Lane['key'], { title: string; hint: string; empty: string; to
   setup: { title: 'Finish setup', hint: 'Bought, not working yet', empty: 'Everybody is set up', tone: 'info' },
 };
 
-export default function CustomerSuccessToday({ lanes = [], money: book, renewalHorizon = [] }: Props) {
+export default function CustomerSuccessToday({ lanes = [], money: book, renewalHorizon = [], can }: Props) {
+  /* What a customer pays is for Finance and Customer Success; everyone else who opens the page sees the counts. */
+  const showValue = can?.seeValue !== false;
+  const renewalsHref = can?.openRenewals === false ? customersHref('customers') : '/company/customer-success/renewals';
   const busy = lanes.filter((lane) => lane.count > 0);
   const waiting = busy.reduce((sum, lane) => sum + lane.count, 0);
   const first = busy[0]?.rows[0] ?? null;
@@ -69,7 +73,7 @@ export default function CustomerSuccessToday({ lanes = [], money: book, renewalH
   const open = lanes.find((lane) => lane.key === chosen) ?? busy[0] ?? lanes[0] ?? null;
 
   const gaps = [
-    { count: book.value_missing, key: 'value', icon: Receipt, tone: 'warn' as CsStatusTone, title: `${book.value_missing} contracts have no price`, sub: 'Revenue figures leave them out', href: customersHref('no_value') },
+    { count: book.value_missing, key: 'value', icon: Receipt, tone: 'warn' as CsStatusTone, title: `${book.value_missing} ${book.value_missing === 1 ? 'contract has' : 'contracts have'} no price`, sub: 'Revenue figures leave them out', href: customersHref('no_value') },
     { count: book.unowned, key: 'owner', icon: UserRound, tone: 'info' as CsStatusTone, title: `${book.unowned} customers have no owner`, sub: 'Nobody is looking after them', href: customersHref('unowned') },
     { count: book.no_contract, key: 'contract', icon: FileQuestion, tone: 'neutral' as CsStatusTone, title: `${book.no_contract} records have no contract`, sub: 'Not counted as customers', href: customersHref('no_contract') },
   ].filter((gap) => gap.count > 0);
@@ -93,8 +97,8 @@ export default function CustomerSuccessToday({ lanes = [], money: book, renewalH
             <CrmFigureCard
               icon={IndianRupee}
               label="Monthly revenue"
-              value={money(book.mrr)}
-              hint={book.value_missing > 0 ? `${book.value_missing} without a price` : `${money(book.mrr * 12)} a year`}
+              value={showValue ? money(book.mrr) : '—'}
+              hint={!showValue ? 'Shown to Finance and Customer Success' : book.value_missing > 0 ? `${book.value_missing} without a price` : `${money((book.mrr ?? 0) * 12)} a year`}
               href={customersHref(book.value_missing > 0 ? 'no_value' : 'customers')}
               hue={csToneHex('good')}
             />
@@ -102,7 +106,7 @@ export default function CustomerSuccessToday({ lanes = [], money: book, renewalH
               icon={Building2}
               label="Customers"
               value={book.customers}
-              hint={book.overdue > 0 ? `${book.overdue} contracts ended` : 'All contracts running'}
+              hint={book.overdue > 0 ? `${book.overdue} ${book.overdue === 1 ? 'contract' : 'contracts'} ended` : 'All contracts running'}
               href={customersHref('customers')}
               hue={csToneHex('info')}
             />
@@ -110,8 +114,8 @@ export default function CustomerSuccessToday({ lanes = [], money: book, renewalH
               icon={CalendarClock}
               label="Renewing in 90 days"
               value={book.renewing_90}
-              hint={book.renewing_90_mrr > 0 ? `${money(book.renewing_90_mrr)} a month` : 'Contracts ending soon'}
-              href="/company/customer-success/renewals"
+              hint={showValue && (book.renewing_90_mrr ?? 0) > 0 ? `${money(book.renewing_90_mrr)} a month` : 'Contracts ending soon'}
+              href={renewalsHref}
               hue={csToneHex('warn')}
             />
           </div>
@@ -150,7 +154,7 @@ export default function CustomerSuccessToday({ lanes = [], money: book, renewalH
                 aria-selected={active}
                 onClick={() => setChosen(lane.key)}
                 className={cn('flex min-w-0 flex-col rounded-[24px] p-4 text-left transition-shadow', active ? 'text-white shadow-ovs-crmCard' : 'shadow-ovs-crmPanel hover:shadow-ovs-crmCard')}
-                style={active ? { background: `linear-gradient(145deg, ${hue}, color-mix(in srgb, ${hue} 55%, #17123F))` } : washStyle(hue, 12)}
+                style={active ? { background: `linear-gradient(145deg, color-mix(in srgb, ${hue} 70%, #08162B), color-mix(in srgb, ${hue} 45%, #08162B))` } : washStyle(hue, 12)}
               >
                 <span className={cn('truncate text-[14px] font-semibold', ! active && 'text-ovs-crm-text-primary')}>{meta.title}</span>
                 <span className={cn('mt-1 text-[28px] font-light leading-none tracking-[-0.04em] tabular-nums', ! active && 'text-ovs-crm-text-primary')}>{lane.count}</span>
@@ -172,7 +176,7 @@ export default function CustomerSuccessToday({ lanes = [], money: book, renewalH
               <ul className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {open.rows.map((row) => (
                   <li key={row.id} className="min-w-0">
-                    <CustomerCard row={row} />
+                    <CustomerCard row={row} showValue={showValue} />
                   </li>
                 ))}
               </ul>
@@ -196,9 +200,9 @@ export default function CustomerSuccessToday({ lanes = [], money: book, renewalH
                   key: month.month,
                   label: month.label,
                   count: month.accounts,
-                  value: month.mrr,
-                  display: month.mrr > 0 ? money(month.mrr) : `${month.accounts} ${month.accounts === 1 ? 'contract' : 'contracts'}`,
-                  href: '/company/customer-success/renewals',
+                  value: showValue ? (month.mrr ?? 0) : month.accounts,
+                  display: showValue && (month.mrr ?? 0) > 0 ? money(month.mrr) : `${month.accounts} ${month.accounts === 1 ? 'contract' : 'contracts'}`,
+                  href: renewalsHref,
                 }))}
               />
             </CrmCard>

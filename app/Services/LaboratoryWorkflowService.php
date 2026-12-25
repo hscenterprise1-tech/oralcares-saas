@@ -12,6 +12,7 @@ use App\Models\Clinic;
 use App\Models\LabOrder;
 use App\Models\PatientTimelineEvent;
 use App\Services\Communication\PatientMessaging;
+use App\Services\Patient\ClinicWorkAlerts;
 use App\Services\Security\SecurityAudit;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -30,14 +31,18 @@ class LaboratoryWorkflowService
      */
     public const STEPS = [
         'send' => ['from' => ['draft'], 'to' => LabCaseStatus::Requested, 'stamp' => 'sent_at'],
-        'start' => ['from' => ['requested', 'accepted'], 'to' => LabCaseStatus::InProduction, 'stamp' => null],
-        'receive' => ['from' => ['requested', 'accepted', 'in_production', 'quality_check', 'ready_for_delivery'], 'to' => LabCaseStatus::Delivered, 'stamp' => 'received_at'],
+        'acknowledge' => ['from' => ['requested'], 'to' => LabCaseStatus::Accepted, 'stamp' => null],
+        'design' => ['from' => ['requested', 'accepted'], 'to' => LabCaseStatus::Design, 'stamp' => null],
+        'start' => ['from' => ['requested', 'accepted', 'design'], 'to' => LabCaseStatus::InProduction, 'stamp' => null],
+        'ready' => ['from' => ['in_production', 'quality_check'], 'to' => LabCaseStatus::ReadyForDelivery, 'stamp' => null],
+        'dispatch' => ['from' => ['ready_for_delivery'], 'to' => LabCaseStatus::Dispatched, 'stamp' => null],
+        'receive' => ['from' => ['requested', 'accepted', 'design', 'in_production', 'quality_check', 'ready_for_delivery', 'dispatched'], 'to' => LabCaseStatus::Delivered, 'stamp' => 'received_at'],
         'trial' => ['from' => ['delivered'], 'to' => LabCaseStatus::Trial, 'stamp' => null],
         'accept' => ['from' => ['trial'], 'to' => LabCaseStatus::TrialAccepted, 'stamp' => null],
         'remake' => ['from' => ['delivered', 'trial', 'trial_accepted', 'fitted'], 'to' => LabCaseStatus::InProduction, 'stamp' => null],
         'fit' => ['from' => ['delivered', 'trial_accepted'], 'to' => LabCaseStatus::Fitted, 'stamp' => 'fitted_at'],
         'complete' => ['from' => ['fitted'], 'to' => LabCaseStatus::Completed, 'stamp' => 'completed_at'],
-        'cancel' => ['from' => ['draft', 'requested', 'accepted', 'in_production', 'quality_check', 'ready_for_delivery', 'delivered', 'trial', 'trial_accepted'], 'to' => LabCaseStatus::Cancelled, 'stamp' => 'cancelled_at'],
+        'cancel' => ['from' => ['draft', 'requested', 'accepted', 'design', 'in_production', 'quality_check', 'ready_for_delivery', 'dispatched', 'delivered', 'trial', 'trial_accepted'], 'to' => LabCaseStatus::Cancelled, 'stamp' => 'cancelled_at'],
     ];
 
     /** Steps the front desk takes (sending out, receiving back); the rest are clinical. */
@@ -71,6 +76,11 @@ class LaboratoryWorkflowService
 
             return $locked;
         });
+
+        // The doctor hears when the lab says it is ready or on its way.
+        if (in_array($step, ['ready', 'dispatch'], true)) {
+            rescue(fn () => app(ClinicWorkAlerts::class)->labWorkMoved($advanced, $step));
+        }
 
         // A message that cannot be queued must not undo the case having arrived.
         if ($step === 'receive') {

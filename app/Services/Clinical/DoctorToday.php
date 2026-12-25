@@ -14,11 +14,15 @@ use App\Models\ClinicEmployee;
 use App\Models\ClinicQueue;
 use App\Models\ClinicQueueItem;
 use App\Models\LabOrder;
+use App\Models\Leave;
 use App\Models\Patient;
 use App\Models\PatientFollowUp;
+use App\Models\PatientProcedure;
 use App\Models\PatientTreatment;
+use App\Models\PractitionerSchedule;
 use App\Models\Prescription;
 use App\Models\TreatmentPlan;
+use App\Models\TreatmentRecordSitting;
 use App\Models\User;
 use App\QueueItemStatus;
 use App\Services\Appointments\AppointmentPresenter;
@@ -237,6 +241,38 @@ class DoctorToday
     }
 
     /**
+     * Whether the doctor is on duty at this branch today: on approved leave,
+     * the hours of their weekly timetable, a day off, or no timetable at all.
+     *
+     * @return array{state: 'on'|'leave'|'off'|'unset', hours: list<array{from: string, to: string}>}
+     */
+    public function availability(Clinic $clinic, Branch $branch, ClinicEmployee $doctor): array
+    {
+        $now = ClinicClock::now();
+        $day = $now->toDateString();
+
+        $onLeave = Leave::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('employee_id', $doctor->id)
+            ->where('status', Leave::APPROVED)->whereDate('start_date', '<=', $day)->whereDate('end_date', '>=', $day)->exists();
+        if ($onLeave) {
+            return ['state' => 'leave', 'hours' => []];
+        }
+
+        $timetable = fn () => PractitionerSchedule::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)
+            ->where('branch_id', $branch->id)->where('clinic_employee_id', $doctor->id)
+            ->where(fn ($query) => $query->whereNull('effective_from')->orWhereDate('effective_from', '<=', $day))
+            ->where(fn ($query) => $query->whereNull('effective_until')->orWhereDate('effective_until', '>=', $day));
+        $hours = $timetable()->where('day_of_week', $now->dayOfWeek)->where('is_available', true)->orderBy('start_time')->get(['start_time', 'end_time'])
+            ->map(fn (PractitionerSchedule $window) => ['from' => substr((string) $window->start_time, 0, 5), 'to' => substr((string) $window->end_time, 0, 5)])
+            ->values()->all();
+
+        if ($hours !== []) {
+            return ['state' => 'on', 'hours' => $hours];
+        }
+
+        return ['state' => $timetable()->exists() ? 'off' : 'unset', 'hours' => []];
+    }
+
+    /**
      * The doctor's follow-ups still due, split into today, overdue and the
      * next seven days, with the nearest few listed.
      *
@@ -246,7 +282,9 @@ class DoctorToday
     {
         $today = ClinicClock::now()->toDateString();
         $soon = CarbonImmutable::parse($today)->addDays(7)->toDateString();
-        $base = fn () => PatientFollowUp::query()->where('clinic_id', $clinic->id)->where('practitioner_id', $doctor->id)->where('status', PatientFollowUp::DUE);
+        $branchIds = $this->branchAccess->branchIds();
+        $base = fn () => PatientFollowUp::query()->where('clinic_id', $clinic->id)->where('practitioner_id', $doctor->id)->where('status', PatientFollowUp::DUE)
+            ->when($branchIds !== null, fn ($query) => $query->where(fn ($mine) => $mine->whereIn('branch_id', $branchIds)->orWhereNull('branch_id')));
         $rows = $base()->whereDate('due_on', '<=', $soon)->orderBy('due_on')->limit(5)
             ->with(['patient' => fn ($q) => $q->withoutGlobalScopes()->select(['id', 'uhid', 'first_name', 'middle_name', 'last_name', 'name'])])->get();
 
@@ -273,20 +311,22 @@ class DoctorToday
      */
     public function labCases(Clinic $clinic, ClinicEmployee $doctor): array
     {
-        $base = fn (array $statuses) => LabOrder::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('requesting_doctor_id', $doctor->id)->whereIn('status', $statuses);
-        $atLab = [LabCaseStatus::Requested, LabCaseStatus::Accepted, LabCaseStatus::InProduction, LabCaseStatus::QualityCheck];
+        $branchIds = $this->branchAccess->branchIds();
+        $base = fn (array $statuses) => LabOrder::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('requesting_doctor_id', $doctor->id)->whereIn('status', $statuses)
+            ->when($branchIds !== null, fn ($query) => $query->where(fn ($mine) => $mine->whereIn('branch_id', $branchIds)->orWhereNull('branch_id')));
+        $atLab = [LabCaseStatus::Requested, LabCaseStatus::Accepted, LabCaseStatus::Design, LabCaseStatus::InProduction, LabCaseStatus::QualityCheck];
 
         return [
             'pending' => $base($atLab)->count(),
-            'ready' => $base([LabCaseStatus::ReadyForDelivery])->count(),
+            'ready' => $base([LabCaseStatus::ReadyForDelivery, LabCaseStatus::Dispatched])->count(),
             'received' => $base([LabCaseStatus::Delivered, LabCaseStatus::Trial, LabCaseStatus::TrialAccepted])->count(),
-            'delayed' => $base([...$atLab, LabCaseStatus::ReadyForDelivery])->whereNotNull('delivery_due_date')->whereDate('delivery_due_date', '<', ClinicClock::now()->toDateString())->count(),
+            'delayed' => $base([...$atLab, LabCaseStatus::ReadyForDelivery, LabCaseStatus::Dispatched])->whereNotNull('delivery_due_date')->whereDate('delivery_due_date', '<', ClinicClock::now()->toDateString())->count(),
         ];
     }
 
     /** How a lab case's stage reads on the doctor's list. */
     private const LAB_STAGE_LABELS = [
-        'draft' => 'To send', 'requested' => 'Sent', 'accepted' => 'Accepted by lab', 'in_production' => 'Being made',
+        'draft' => 'To send', 'requested' => 'Sent', 'accepted' => 'Accepted by lab', 'design' => 'Being designed', 'dispatched' => 'On its way', 'in_production' => 'Being made',
         'quality_check' => 'Lab checking', 'ready_for_delivery' => 'Ready at lab', 'delivered' => 'Received', 'trial' => 'Tried in', 'trial_accepted' => 'Trial accepted',
     ];
 
@@ -460,6 +500,90 @@ class DoctorToday
                 'patient_url' => $appointment->patient_id ? route('clinic.patients.show', $appointment->patient_id) : null,
             ];
         })->values()->all();
+    }
+
+    /**
+     * What a dentist reads before calling a patient in, keyed by patient: the
+     * open treatment with its tooth and next sitting, the last signed visit,
+     * the sitting noted at that visit and the lab case still open. No money. One query
+     * per part, however many patients are asked for.
+     *
+     * @param  list<int>  $patientIds
+     * @return array<int, array{work: array<string, mixed>|null, last: array<string, mixed>|null, sitting: array<string, mixed>|null, lab: array<string, mixed>|null, medicines: list<string>, xrays: int}>
+     */
+    public function briefs(Clinic $clinic, array $patientIds): array
+    {
+        if ($patientIds === []) {
+            return [];
+        }
+        $branchIds = $this->branchAccess->branchIds();
+        $inReach = fn ($query) => $query->when($branchIds !== null, fn ($q) => $q->where(fn ($mine) => $mine->whereIn('branch_id', $branchIds)->orWhereNull('branch_id')));
+
+        $open = $this->treatments->query($clinic->id, $branchIds)->whereIn('patient_id', $patientIds)->whereIn('status', TreatmentReadModel::OPEN)
+            ->orderByRaw("case status when 'in_progress' then 0 when 'planned' then 1 else 2 end")->latest('id')->get()->unique('patient_id');
+        $work = collect($this->treatments->present($open->values(), false))->keyBy('patient_id');
+
+        $encounters = $inReach(ClinicalEncounter::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id))
+            ->whereIn('id', $inReach(ClinicalEncounter::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id))
+                ->whereIn('patient_id', $patientIds)->whereNotNull('finalized_at')->whereNull('voided_at')
+                ->selectRaw('max(id)')->groupBy('patient_id'))
+            ->get(['id', 'patient_id', 'chief_complaint', 'finalized_at']);
+        $done = $encounters->isEmpty() ? collect() : PatientProcedure::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)
+            ->whereIn('encounter_id', $encounters->pluck('id'))->whereNotNull('performed_at')->orderBy('id')->get(['encounter_id', 'name'])->groupBy('encounter_id');
+
+        $sittings = TreatmentRecordSitting::query()->withoutGlobalScopes()->where('treatment_record_sittings.clinic_id', $clinic->id)
+            ->join('treatment_records', 'treatment_records.id', '=', 'treatment_record_sittings.treatment_record_id')
+            ->whereIn('treatment_record_sittings.encounter_id', $encounters->pluck('id'))->orderBy('treatment_record_sittings.id')
+            ->get(['treatment_records.patient_id', 'treatment_record_sittings.stage', 'treatment_record_sittings.note', 'treatment_record_sittings.next_plan'])
+            ->keyBy('patient_id');
+
+        $lab = $inReach(LabOrder::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id))
+            ->whereIn('patient_id', $patientIds)->whereIn('status', array_keys(self::LAB_STAGE_LABELS))
+            ->orderByDesc('id')->get()->keyBy('patient_id');
+
+        // The last signed prescription and the X-rays on file, for the same patients.
+        $prescriptions = Prescription::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)
+            ->whereIn('id', Prescription::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('status', Prescription::FINALIZED)
+                ->whereIn('patient_id', $patientIds)
+                ->whereIn('encounter_id', $inReach(ClinicalEncounter::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id))->whereIn('patient_id', $patientIds)->select('id'))
+                ->selectRaw('max(id)')->groupBy('patient_id'))
+            ->with(['items' => fn ($query) => $query->withoutGlobalScopes()])->get()->keyBy('patient_id');
+        $xrays = AttachedDocument::query()->withoutGlobalScopes()->whereNull('deleted_at')->where('clinic_id', $clinic->id)->where('document_type', 'xray')
+            ->whereIn('patient_id', $patientIds)->groupBy('patient_id')->selectRaw('patient_id, count(*) as total')->toBase()->pluck('total', 'patient_id');
+
+        $last = $encounters->keyBy('patient_id');
+
+        return collect($patientIds)->unique()->mapWithKeys(function (int $id) use ($work, $last, $done, $sittings, $lab, $prescriptions, $xrays) {
+            $treatment = $work->get($id);
+            $visit = $last->get($id);
+            $sitting = $sittings->get($id);
+            $case = $lab->get($id);
+            $stage = $case?->status instanceof LabCaseStatus ? $case->status->value : (string) $case?->status;
+
+            return [$id => [
+                'work' => $treatment ? [
+                    'title' => $treatment['title'],
+                    'teeth' => collect($treatment['targets'])->flatten(1)->pluck('tooth_number')->filter()->unique()->values()->all(),
+                    'done' => $treatment['progress']['done'],
+                    'total' => $treatment['progress']['total'],
+                    'next' => $treatment['next_stage']['name'] ?? null,
+                ] : null,
+                'last' => $visit ? [
+                    'on' => $visit->finalized_at->timezone(ClinicClock::timezone())->toDateString(),
+                    'complaint' => $visit->chief_complaint,
+                    'done' => $done->get($visit->id)?->pluck('name')->unique()->values()->all() ?? [],
+                ] : null,
+                'sitting' => $sitting && ($sitting->stage || $sitting->note || $sitting->next_plan)
+                    ? ['stage' => $sitting->stage, 'note' => $sitting->note, 'next_plan' => $sitting->next_plan] : null,
+                'lab' => $case ? [
+                    'work' => $case->restoration ?: ($case->material ?: 'Lab work'),
+                    'status' => self::LAB_STAGE_LABELS[$stage] ?? str($stage)->headline()->toString(),
+                    'due_on' => $case->delivery_due_date?->toDateString(),
+                ] : null,
+                'medicines' => $prescriptions->get($id)?->items->map(fn ($item) => trim("{$item->drug_name} {$item->strength}"))->filter()->values()->all() ?? [],
+                'xrays' => (int) ($xrays[$id] ?? 0),
+            ]];
+        })->all();
     }
 
     /**

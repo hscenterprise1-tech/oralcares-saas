@@ -28,6 +28,9 @@
     <div class="clinic">{{ $clinic->name }}</div>
     @if ($appointment->branch)
         <div class="muted">{{ $appointment->branch->name }}</div>
+        @php $slipAddress = collect([$appointment->branch->address_line1, $appointment->branch->address_line2, $appointment->branch->city, $appointment->branch->pincode])->filter()->implode(', '); @endphp
+        @if ($slipAddress)<div class="muted">{{ $slipAddress }}</div>@endif
+        @if ($appointment->branch->phone ?: $clinic->contact_phone)<div class="muted">Phone: {{ $appointment->branch->phone ?: $clinic->contact_phone }}</div>@endif
     @endif
     <div class="rule"></div>
     <div class="label">Patient</div>

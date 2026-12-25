@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react';
 import { Link, useForm } from '@inertiajs/react';
 import { UserPlus, UserCog } from 'lucide-react';
+import { ReasonField } from './components/ReasonField';
 import { useOwnerModeStepUp } from '@/clinic/ownerModeStepUp';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
@@ -19,6 +20,11 @@ interface Props {
     phone: string | null;
     status: string | null;
     staff_type: string | null;
+    employee_code: string | null;
+    designation: string | null;
+    employment_type: string | null;
+    emergency_contact_name: string | null;
+    emergency_contact_phone: string | null;
     date_of_birth: string | null;
     gender: string | null;
     joining_date: string | null;
@@ -33,6 +39,7 @@ interface Props {
   departments: { id: number; name: string }[];
   roles: { id: number; name: string }[];
   staffTypes: { value: string; label: string; clinical: boolean }[];
+  employmentTypes: { value: string; label: string }[];
   statuses: { value: string; label: string }[];
   canAssignRoles: boolean;
   links: { submit: string; back: string };
@@ -49,13 +56,19 @@ export default function StaffForm(props: Props) {
 }
 
 /** Add a staff member, or change their details, branches and roles. A new person has no login until invited from their profile. */
-function StaffFormPage({ employee, branches, departments, roles, staffTypes, statuses, canAssignRoles, links }: Props) {
+function StaffFormPage({ employee, branches, departments, roles, staffTypes, employmentTypes, statuses, canAssignRoles, links }: Props) {
   const form = useForm({
     name: employee?.name ?? '',
     email: employee?.email ?? '',
     phone: employee?.phone ?? '',
     status: employee?.status ?? 'active',
+    reason: '',
     staff_type: employee?.staff_type ?? '',
+    employee_code: employee?.employee_code ?? '',
+    designation: employee?.designation ?? '',
+    employment_type: employee?.employment_type ?? '',
+    emergency_contact_name: employee?.emergency_contact_name ?? '',
+    emergency_contact_phone: employee?.emergency_contact_phone ?? '',
     date_of_birth: employee?.date_of_birth ?? '',
     gender: employee?.gender ?? '',
     joining_date: employee?.joining_date ?? '',
@@ -78,6 +91,7 @@ function StaffFormPage({ employee, branches, departments, roles, staffTypes, sta
       department_id: data.department_id || null,
       primary_branch_id: data.primary_branch_id || null,
       staff_type: data.staff_type || null,
+      employment_type: data.employment_type || null,
       gender: data.gender || null,
       date_of_birth: data.date_of_birth || null,
       joining_date: data.joining_date || null,
@@ -113,7 +127,7 @@ function StaffFormPage({ employee, branches, departments, roles, staffTypes, sta
 
       {Object.keys(errors).length > 0 && (
         <Notice tone="danger" className="mb-4">
-          {errors.status ?? errors.roles ?? errors.branches ?? 'Some details need attention.'}
+          {errors.status ?? errors.reason ?? errors.roles ?? errors.branches ?? errors.employee_code ?? 'Some details need attention.'}
         </Notice>
       )}
 
@@ -136,6 +150,11 @@ function StaffFormPage({ employee, branches, departments, roles, staffTypes, sta
             <Field label="Status" htmlFor="st-status" error={errors.status}>
               <Select id="st-status" value={form.data.status} onChange={(e) => form.setData('status', e.target.value)} options={statuses.map((s) => ({ value: s.value, label: s.label }))} />
             </Field>
+            {employee && form.data.status !== employee.status && ['inactive', 'suspended', 'resigned'].includes(form.data.status) && (
+              <div className="sm:col-span-2">
+                <ReasonField id="st-reason" value={form.data.reason} onChange={(value) => form.setData('reason', value)} required error={errors.reason} />
+              </div>
+            )}
             <Field label="Joining date" htmlFor="st-join" error={errors.joining_date}>
               <Input id="st-join" type="date" value={form.data.joining_date} onChange={(e) => form.setData('joining_date', e.target.value)} />
             </Field>
@@ -154,6 +173,28 @@ function StaffFormPage({ employee, branches, departments, roles, staffTypes, sta
           <Field label="Notes" htmlFor="st-notes" error={errors.notes}>
             <Textarea id="st-notes" value={form.data.notes} onChange={(e) => form.setData('notes', e.target.value)} maxLength={2000} />
           </Field>
+        </section>
+
+        <section className={cn(SURFACE, 'space-y-4 xl:col-span-2')} aria-label="Employment">
+          <h2 className="text-[14px] font-semibold text-cx-nav-ink">Employment</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Employee ID" htmlFor="st-code" error={errors.employee_code} hint="The clinic's own number. Letters, numbers and - . / _ only.">
+              <Input id="st-code" value={form.data.employee_code} onChange={(e) => form.setData('employee_code', e.target.value)} maxLength={30} invalid={!!errors.employee_code} />
+            </Field>
+            <Field label="Designation" htmlFor="st-designation" error={errors.designation} hint="Their title, such as Senior hygienist.">
+              <Input id="st-designation" value={form.data.designation} onChange={(e) => form.setData('designation', e.target.value)} maxLength={100} />
+            </Field>
+            <Field label="Employment type" htmlFor="st-employment" error={errors.employment_type}>
+              <Select id="st-employment" value={form.data.employment_type} onChange={(e) => form.setData('employment_type', e.target.value)} options={[{ value: '', label: 'Not set' }, ...employmentTypes.map((t) => ({ value: t.value, label: t.label }))]} />
+            </Field>
+            <span aria-hidden="true" className="hidden sm:block" />
+            <Field label="Emergency contact" htmlFor="st-emergency-name" error={errors.emergency_contact_name}>
+              <Input id="st-emergency-name" value={form.data.emergency_contact_name} onChange={(e) => form.setData('emergency_contact_name', e.target.value)} maxLength={120} />
+            </Field>
+            <Field label="Emergency phone" htmlFor="st-emergency-phone" error={errors.emergency_contact_phone}>
+              <Input id="st-emergency-phone" type="tel" value={form.data.emergency_contact_phone} onChange={(e) => form.setData('emergency_contact_phone', e.target.value)} maxLength={50} />
+            </Field>
+          </div>
         </section>
 
         <div className="space-y-4">

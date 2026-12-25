@@ -45,7 +45,7 @@ export function AuthNotice({ tone, children }: { tone: AuthNoticeTone; children:
       className={cn('flex items-start gap-3 rounded-[16px] border px-4 py-3', style.box)}
     >
       <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', style.icon_)} aria-hidden="true" />
-      <p className={cn('text-[13px] leading-relaxed', style.text)}>{children}</p>
+      <p className={cn('text-[14px] leading-relaxed', style.text)}>{children}</p>
     </div>
   );
 }

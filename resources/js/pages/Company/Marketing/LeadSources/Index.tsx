@@ -145,8 +145,8 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
       {/* Four zeroes say nothing before the first source exists. */}
       {sources.length > 0 && (
       <CrmStatDeck className="!mt-0 mb-3.5">
-        <CrmPageStat icon={Link2} hue="#7C6FE0" value={sources.filter((s) => s.is_active).length} caption="Sources tracking" />
-        <CrmPageStat icon={MessageSquare} hue="#2F6BE4" value={total('conversations')} caption="Chats they brought" />
+        <CrmPageStat icon={Link2} hue="#235496" value={sources.filter((s) => s.is_active).length} caption="Sources tracking" />
+        <CrmPageStat icon={MessageSquare} hue="#235496" value={total('conversations')} caption="Chats they brought" />
         <CrmPageStat icon={UserPlus} hue="#E0932E" value={total('leads')} caption="Leads" />
         <CrmPageStat icon={Trophy} hue="#2FA96B" value={total('won')} caption="Won" />
       </CrmStatDeck>
@@ -195,7 +195,7 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
           step={2}
           className="lg:col-span-8"
           icon={Webhook}
-          hue="#2A9DB0"
+          hue="#0E8793"
           title="Send leads from a form or lead ad"
           description="A web address that takes a lead from anything that can send a request — your website form, a Facebook or Instagram lead ad through Zapier or Make."
           actions={
@@ -206,7 +206,7 @@ export default function LeadSourcesIndex({ sources, accounts, channels, capture 
         >
           {capture.url ? (
             <>
-              <div className="flex flex-wrap items-center gap-2 rounded-[18px] p-3" style={washStyle('#2A9DB0', 12)}>
+              <div className="flex flex-wrap items-center gap-2 rounded-[18px] p-3" style={washStyle('#0E8793', 12)}>
                 <code className="min-w-0 flex-1 break-all text-[12px] text-ovs-crm-text-primary">{capture.url}</code>
                 <CopyButton text={capture.url} />
               </div>
@@ -252,7 +252,7 @@ Content-Type: application/json
               </p>
             </>
           ) : (
-            <CrmEmpty compact icon={Webhook} hue="#2A9DB0" title="No address yet" description="Create one and paste it into your form or Zapier step." />
+            <CrmEmpty compact icon={Webhook} hue="#0E8793" title="No address yet" description="Create one and paste it into your form or Zapier step." />
           )}
         </CrmSection>
       </div>

@@ -40,9 +40,9 @@ import {
 /* ─────────────────────────────────────────────────── palette */
 
 const HUE = {
-  blue: '#2F6BE4',
-  teal: '#3E93A3',
-  violet: '#7C6FE0',
+  blue: '#235496',
+  teal: '#0E8793',
+  violet: '#235496',
   green: '#2FA96B',
   yellow: '#E0B21E',
   orange: '#F59245',

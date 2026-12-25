@@ -146,7 +146,7 @@ export default function AudienceAnalyticsDetail({ audience, campaigns, summary }
           step={1}
           className="lg:col-span-8"
           icon={Users}
-          hue="#2F6BE4"
+          hue="#235496"
           title="Campaigns sent to this segment"
           description={
             best && best.recipients > 0
@@ -158,14 +158,14 @@ export default function AudienceAnalyticsDetail({ audience, campaigns, summary }
             {summary.campaigns_count}
             <span className="ml-2 text-[17px] tracking-[-0.01em] text-ovs-crm-text-muted">campaign{summary.campaigns_count === 1 ? '' : 's'}</span>
           </p>
-          <CrmItem compact icon={Clock} hue="#7C6FE0" kicker="Segment created" title={shortDate(audience.created_at)} />
+          <CrmItem compact icon={Clock} hue="#235496" kicker="Segment created" title={shortDate(audience.created_at)} />
         </CrmSection>
       </div>
 
       <CrmSection
         step={2}
         icon={Megaphone}
-        hue="#8B5CF6"
+        hue="#235496"
         title="Campaign by campaign"
         description="Ordered as sent — the bar is how many wrote back"
       >
@@ -178,7 +178,7 @@ export default function AudienceAnalyticsDetail({ audience, campaigns, summary }
                 key={campaign.id}
                 as="li"
                 icon={Megaphone}
-                hue="#8B5CF6"
+                hue="#235496"
                 title={campaign.name}
                 href={`/company/marketing/campaigns/${campaign.id}`}
                 meta={`${campaign.recipients.toLocaleString('en-IN')} recipients · ${shortDate(campaign.created_at)}`}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useDentalLook } from './dental';
 
 /**
  * A portal page's title, as the Home banner's smaller sibling: the same
@@ -26,6 +27,28 @@ export function PageHeader({
   /** For the tray itself, e.g. to leave it out on a phone that has its own save bar. */
   actionsClassName?: string;
 }) {
+  const dental = useDentalLook();
+
+  if (dental) {
+    return (
+      <header className={cn('apple-hero mb-5 flex flex-col gap-4 rounded-[28px] px-5 py-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-7 sm:py-6', className)}>
+        <div className="flex min-w-0 items-center gap-4 sm:flex-[1_1_300px]">
+          {Icon && (
+            <span aria-hidden="true" className="apple-tile grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[16px]">
+              <Icon className="h-6 w-6" strokeWidth={1.9} />
+            </span>
+          )}
+          <div className="min-w-0">
+            {eyebrow && <div className="mb-1">{eyebrow}</div>}
+            <h1 className="break-words text-[26px] font-bold leading-8 tracking-[-0.035em] sm:text-[30px] sm:leading-9">{title}</h1>
+            {description && <p className="mt-1 text-[14px] leading-5 text-[#3F6B67]">{description}</p>}
+          </div>
+        </div>
+        {actions && <div className={cn('flex w-fit max-w-full shrink-0 flex-wrap items-center gap-2 empty:hidden', actionsClassName)}>{actions}</div>}
+      </header>
+    );
+  }
+
   return (
     <header
       className={cn(

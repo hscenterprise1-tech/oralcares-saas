@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { router } from '@inertiajs/react';
-import { Banknote, CircleDollarSign, Hourglass, Receipt, Undo2, Wallet, type LucideIcon } from 'lucide-react';
+import { Banknote, CircleDollarSign, Hourglass, ListFilter, Receipt, Undo2, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { KpiCard } from '@/pages/ClinicPortal/CommandCenter/sections';
 import { Button } from '../ui/Button';
@@ -62,30 +62,77 @@ export function Figure({ label, value, money = true, tone = 'slate', currency = 
   return <KpiCard tone={FIGURE_TONE[tone]} icon={figureIcon(label)} label={label} period={period} description={label} value={shown} note={note ?? ''} href={null} />;
 }
 
-/** A filter bar: the controls in a wrapping row, the apply and clear buttons at the end. */
-export function FilterBar({ children, onApply, onClear, dirty }: { children: ReactNode; onApply: () => void; onClear: () => void; dirty: boolean }) {
-  return (
-    <form
-      role="search"
-      className="mb-4 flex flex-wrap items-end gap-3 rounded-2xl border border-cx-line/80 bg-white p-4 shadow-cx-card"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onApply();
-      }}
-    >
-      {children}
-      <div className="flex gap-2">
-        <Button type="submit" tone="primary" size="sm">
-          Apply
-        </Button>
-        {dirty && (
-          <Button type="button" size="sm" tone="ghost" onClick={onClear}>
-            Clear
-          </Button>
-        )}
-      </div>
-    </form>
-  );
+/** The search box and one "Filters" button; the other filters stay shut until it is pressed. */
+export function FilterBar({
+    search,
+    children,
+    onApply,
+    onClear,
+    dirty,
+    activeCount,
+}: {
+    search?: ReactNode;
+    children: ReactNode;
+    onApply: () => void;
+    onClear: () => void;
+    dirty: boolean;
+    /** How many filters are applied right now, shown on the button so a shut panel still says so. */
+    activeCount?: number;
+}) {
+    const [open, setOpen] = useState(false);
+    const panel = useId();
+
+    return (
+        <form
+            role="search"
+            className="mb-4"
+            onSubmit={(event) => {
+                event.preventDefault();
+                onApply();
+            }}
+        >
+            <div className="flex flex-wrap items-end gap-2">
+                {search}
+                <Button
+                    type="button"
+                    icon={ListFilter}
+                    aria-expanded={open}
+                    aria-controls={panel}
+                    onClick={() => setOpen((value) => !value)}
+                >
+                    Filters
+                    {activeCount ? (
+                        <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-cx-brand px-1.5 text-[11px] font-semibold text-white" aria-label={`${activeCount} filter${activeCount === 1 ? '' : 's'} applied`}>
+                            {activeCount}
+                        </span>
+                    ) : null}
+                </Button>
+                {/* Present even when shut, so Enter in the search box applies. */}
+                {search && (
+                    <Button type="submit" tone="primary">
+                        Search
+                    </Button>
+                )}
+                {dirty && (
+                    <Button type="button" tone="ghost" onClick={onClear}>
+                        Clear all
+                    </Button>
+                )}
+            </div>
+            <div
+                id={panel}
+                hidden={!open}
+                className="mt-3 rounded-2xl border border-cx-line/80 bg-white p-4 shadow-cx-card"
+            >
+                <div className="flex flex-wrap items-end gap-3">
+                    {children}
+                    <Button type="submit" tone="primary" size="sm">
+                        Apply
+                    </Button>
+                </div>
+            </div>
+        </form>
+    );
 }
 
 /** Newer / older pages of a server-paged list, keeping its filters. */

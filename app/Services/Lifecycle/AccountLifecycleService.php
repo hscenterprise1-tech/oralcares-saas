@@ -321,6 +321,8 @@ class AccountLifecycleService
                     default => (float) $payment->amount,
                 },
                 'method' => $payment->payment_method,
+                /* So a ₹0 row can say it is a credit note, and a negative one that it is a refund. */
+                'type' => $payment->payment_type,
                 'paid_at' => $payment->paid_at?->toDateString(),
                 /* Null where the money was raised against a commercial document. */
                 'invoice_number' => $payment->commercialInvoice?->invoice_number,

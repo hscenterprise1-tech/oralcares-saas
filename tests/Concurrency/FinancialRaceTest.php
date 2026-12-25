@@ -1,9 +1,11 @@
 <?php
 
 use App\BranchStatus;
+use App\ClinicPermission;
 use App\ClinicRole;
 use App\Models\Branch;
 use App\Models\ClinicExpense;
+use App\Models\ClinicMembership;
 use App\Models\Lead;
 use App\Models\PatientBillingAdjustment;
 use App\Models\PatientBillingPayment;
@@ -12,8 +14,11 @@ use App\Models\User;
 use App\PaymentMethod;
 use App\Services\BillingService;
 use App\Services\Business\ClinicExpenses;
+use App\Services\ClinicContext;
 use App\Services\ClinicRoleAssignmentService;
 use App\Services\PaymentService;
+use App\Services\Staff\ClinicCustomAccess;
+use Spatie\Permission\Models\Permission;
 use Tests\Concurrency\Support\ConcurrencyDatabase;
 use Tests\Concurrency\Support\Race;
 use Tests\Support\ReceptionFixture;
@@ -46,6 +51,29 @@ beforeEach(function () {
         ->where('subject_type', 'ClinicExpense')->where('subject_id', $expense->id)->count();
 });
 
+/**
+ * A member the owner has given exactly these money permissions, through a role of the clinic's own. No standard role but
+ * the owner's holds expense approval or payment, and a Clinic Admin is never given them just for being one.
+ *
+ * @return array{0: User, 1: array<string, int>}
+ */
+function moneyMember(ReceptionFixture $f, ClinicPermission ...$permissions): array
+{
+    [$user, $session] = $f->memberWithRole(ClinicRole::BillingStaff);
+    // Every permission has its row in a real database; this one is emptied before each test.
+    foreach ($permissions as $permission) {
+        Permission::firstOrCreate(['name' => $permission->value, 'guard_name' => 'web']);
+    }
+    $access = app(ClinicCustomAccess::class);
+    $role = $access->create($f->clinic, 'Expenses '.$user->id, null, $f->owner);
+    foreach ($permissions as $permission) {
+        $access->setPermission($role, $permission, true, $f->owner);
+    }
+    $access->assign(ClinicMembership::query()->withoutGlobalScopes()->findOrFail($session[ClinicContext::SESSION_CLINIC_MEMBERSHIP_ID]), [$role->id], $f->owner);
+
+    return [$user, $session];
+}
+
 /** One worker's request. */
 function racer(User $user, array $session, string $uri, array $data = [], bool $json = false): array
 {
@@ -75,7 +103,7 @@ function partition(array $race): array
 
 test('the same expense paid twice at once is paid once', function () {
     $expense = ($this->expense)(['status' => ClinicExpense::APPROVED, 'decided_by' => $this->f->owner->id, 'decided_at' => now()]);
-    [$admin, $session] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    [$admin, $session] = moneyMember($this->f, ClinicPermission::ExpenseManage);
 
     $race = Race::run([
         racer($admin, $session, "/clinic/expenses/{$expense->id}/pay", ['method' => 'cash', 'reference' => 'R-0']),
@@ -110,8 +138,8 @@ test('two sole-owner direct payments at once pay once', function () {
 
 test('an approval and a rejection at once leave one decision', function () {
     $expense = ($this->expense)();
-    [$approver, $approverSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
-    [$rejecter, $rejecterSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    [$approver, $approverSession] = moneyMember($this->f, ClinicPermission::ExpenseApprove, ClinicPermission::ExpenseManage);
+    [$rejecter, $rejecterSession] = moneyMember($this->f, ClinicPermission::ExpenseApprove, ClinicPermission::ExpenseManage);
 
     $race = Race::run([
         racer($approver, $approverSession, "/clinic/expenses/{$expense->id}/approve"),
@@ -129,8 +157,8 @@ test('an approval and a rejection at once leave one decision', function () {
 
 test('a rejection and a payment at once never pay a rejected expense', function () {
     $expense = ($this->expense)();
-    [$rejecter, $rejecterSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
-    [$payer, $payerSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    [$rejecter, $rejecterSession] = moneyMember($this->f, ClinicPermission::ExpenseApprove, ClinicPermission::ExpenseManage);
+    [$payer, $payerSession] = moneyMember($this->f, ClinicPermission::ExpenseManage);
 
     $race = Race::run([
         racer($rejecter, $rejecterSession, "/clinic/expenses/{$expense->id}/reject", ['reason' => 'Not ours']),
@@ -149,8 +177,8 @@ test('a rejection and a payment at once never pay a rejected expense', function 
 test('two collections at once never take more than is due', function () {
     $bill = app(BillingService::class)->createBill($this->f->clinic, $this->f->patient('Race', 'Payer'), $this->f->branch, [['description' => 'Root canal', 'quantity' => 1, 'unit_price' => 1000]]);
     app(PaymentService::class)->recordPayment($bill->fresh(), PaymentMethod::Cash, 500);
-    [$first, $firstSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
-    [$second, $secondSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    [$first, $firstSession] = $this->f->memberWithRole(ClinicRole::BillingStaff);
+    [$second, $secondSession] = $this->f->memberWithRole(ClinicRole::BillingStaff);
 
     $race = Race::run([
         racer($first, $firstSession, "/clinic/billing/bills/{$bill->id}/payments", ['method' => 'cash', 'amount' => 400]),
@@ -191,9 +219,13 @@ test('concurrent requests do not get past branch or clinic authorization (reques
     $expense = ($this->expense)(['status' => ClinicExpense::APPROVED, 'decided_by' => $this->f->owner->id, 'decided_at' => now()]);
 
     // The role at the main branch only (yet able to open branch B); the role at branch B too; another clinic's owner, in Owner Mode there.
-    [$branchA, $branchASession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
-    [$bothBranches, $bothSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
-    app(ClinicRoleAssignmentService::class)->syncRoles($bothBranches, [ClinicRole::ClinicAdmin->value], [$this->f->branch, $branchB]);
+    // Billing Staff may take payments, so a refusal below is the branch or clinic rule, not a missing permission.
+    [$branchA, $branchASession] = $this->f->memberWithRole(ClinicRole::BillingStaff);
+    [$bothBranches, $bothSession] = $this->f->memberWithRole(ClinicRole::BillingStaff);
+    app(ClinicRoleAssignmentService::class)->syncRoles($bothBranches, [ClinicRole::BillingStaff->value], [$this->f->branch, $branchB]);
+    // A Clinic Admin, even with their password just confirmed, holds no money permission.
+    [$admin, $adminSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    $adminSession = withAdminConfirmed($adminSession);
     $other = ReceptionFixture::make('race-other-clinic');
 
     $race = Race::run([
@@ -203,11 +235,13 @@ test('concurrent requests do not get past branch or clinic authorization (reques
         racer($branchA, $branchASession, "/clinic/billing/payments/{$paymentB->id}/messages/retry", json: true),
         racer($other->owner, withOwnerMode($other->session), "/clinic/expenses/{$expense->id}/pay", ['method' => 'cash']),
         racer($bothBranches, $bothSession, "/clinic/billing/bills/{$billB->id}/payments", ['method' => 'cash', 'amount' => 100]),
+        racer($admin, $adminSession, "/clinic/billing/bills/{$billB->id}/payments", ['method' => 'cash', 'amount' => 100]),
+        racer($admin, $adminSession, "/clinic/expenses/{$expense->id}/pay", ['method' => 'cash']),
     ]);
 
     expectGenuineRace($race, lockHeld: false);
     $status = collect($race['results'])->keyBy('worker')->map->status->all();
-    expect($status)->toBe([0 => 403, 1 => 403, 2 => 403, 3 => 403, 4 => 404, 5 => 302])
+    expect($status)->toBe([0 => 403, 1 => 403, 2 => 403, 3 => 403, 4 => 404, 5 => 302, 6 => 403, 7 => 403])
         ->and(PatientBillingPayment::query()->withoutGlobalScopes()->where('patient_billing_id', $billB->id)->count())->toBe(2)
         ->and((float) $billB->fresh()->outstanding_balance)->toEqual(400)
         ->and($expense->fresh()->status)->toBe(ClinicExpense::APPROVED)

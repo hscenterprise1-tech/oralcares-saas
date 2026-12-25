@@ -184,7 +184,7 @@ export const PackageFormModal: React.FC<PackageFormModalProps> = ({ isOpen, onCl
             <span className="block text-[12px] font-semibold text-ovs-crm-text-primary">Sold to</span>
             <div className="grid grid-cols-3 gap-2">
               {[{ key: '', label: 'Any clinic', note: 'General', hue: '#6B7488' },
-                ...specialtyModules.map((option, index) => ({ key: option.key, label: option.label, note: 'Only these clinics', hue: ['#2AA79B', '#7C6FE0', '#2F6BE4'][index % 3] }))].map((choice) => {
+                ...specialtyModules.map((option, index) => ({ key: option.key, label: option.label, note: 'Only these clinics', hue: ['#2AA79B', '#235496', '#235496'][index % 3] }))].map((choice) => {
                 const selected = sellsSpecialty === choice.key;
 
                 return (

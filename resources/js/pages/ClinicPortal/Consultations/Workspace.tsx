@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, CheckCircle2, ClipboardList, FileSignature, FileText, FlaskConical, HeartPulse, NotebookPen, Pill, Plus, Printer, ShieldAlert, Stethoscope, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardList, FileSignature, FileText, FlaskConical, HeartPulse, History as HistoryIcon, NotebookPen, Pill, Plus, Printer, ShieldAlert, Stethoscope, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
-import { Button } from '@/clinic/ui/Button';
-import { Card } from '@/clinic/ui/Card';
+import { Block, Button, Modal } from './parts';
+import { Chip, ErrorBlock, Hero, SectionCard } from '@/clinic/patients/kit';
+import { Segments } from '@/clinic/patients/records';
 import { Checkbox, Field, Input, Select, Textarea } from '@/clinic/ui/controls';
-import { Modal } from '@/clinic/ui/Modal';
-import { Notice } from '@/clinic/ui/Notice';
 import { floorLabel, humanize } from '@/clinic/ui/visuals';
 import { ClinicHttpError, requestJson } from '@/clinic/http';
 import { shortDate } from '../Patients/components/format';
@@ -101,69 +100,76 @@ export default function ConsultationWorkspace(props: Props) {
   const errors = usePage().props.errors as Record<string, string>;
   const open = !encounter.is_finalized && can.edit;
   const [signing, setSigning] = useState(false);
+  // One part of the record at a time; all stay mounted, so nothing typed or being autosaved is lost.
+  const [view, setView] = useState<'notes' | 'clinical' | 'medicines' | 'orders'>('notes');
+  const part = (key: typeof view) => (view === key ? 'space-y-4' : 'hidden');
   const post = (url: string, data: Record<string, unknown> = {}, onSuccess?: () => void) => router.post(url, data as never, { preserveScroll: true, onSuccess });
   const remove = (url: string) => router.delete(url, { preserveScroll: true });
   const problem = errors.consultation || errors.prescription || errors.order || Object.values(errors)[0];
 
   return (
     <ClinicPortalShell title={`${encounter.number ?? 'Consultation'} · ${patient.name}`}>
-      <div className="mx-auto w-full max-w-[1280px] space-y-4">
-        <Link
-          href={props.links.patient}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-sm text-[14px] font-semibold text-cx-text-2 hover:text-cx-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-cyan"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          {patient.name}
-        </Link>
+      <div className="space-y-4 pb-10">
+        <Hero
+          eyebrow={[patient.name, patient.uhid].filter(Boolean).join(' · ')}
+          title={`${encounter.label} ${encounter.number ?? ''}`}
+          description={[
+            [patient.age !== null ? `${patient.age} y` : null, patient.gender ? humanize(patient.gender) : null].filter(Boolean).join(' · '),
+            encounter.doctor,
+            encounter.branch,
+            floorLabel(encounter.floor),
+            shortDate(encounter.started_at),
+            encounter.is_finalized ? `Signed ${shortDate(encounter.finalized_at)}${encounter.finalized_by ? ` by ${encounter.finalized_by}` : ''}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          back={{ href: props.links.patient, label: patient.name }}
+          actions={
+            <>
+              <Chip tone={encounter.is_finalized ? 'green' : 'amber'}>{encounter.is_finalized ? 'Signed' : 'Open'}</Chip>
+              {encounter.is_finalized && encounter.signature_intact === false && <Chip tone="rose">Record changed after signing</Chip>}
+              {open && can.finalize && (
+                <Button tone="primary" icon={FileSignature} onClick={() => setSigning(true)}>
+                  Sign consultation
+                </Button>
+              )}
+            </>
+          }
+        />
 
-        <Card as="section" aria-label="Consultation" className="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
-          <div className="min-w-0">
-            <h1 className="flex flex-wrap items-center gap-2 text-[21px] font-bold leading-7 text-cx-text">
-              {encounter.label} {encounter.number}
-              {encounter.is_finalized ? <Tag tone="green">Signed</Tag> : <Tag tone="amber">Open</Tag>}
-              {encounter.is_finalized && encounter.signature_intact === false && <Tag tone="rose">Record changed after signing</Tag>}
-            </h1>
-            <p className="mt-1 text-[13.5px] text-cx-text-2">
-              {[
-                patient.name,
-                patient.uhid,
-                [patient.age !== null ? `${patient.age} y` : null, patient.gender ? humanize(patient.gender) : null].filter(Boolean).join(' · '),
-                encounter.doctor,
-                encounter.branch,
-                floorLabel(encounter.floor),
-                shortDate(encounter.started_at),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            {encounter.is_finalized && (
-              <p className="text-[13px] text-cx-text-2">
-                Signed {shortDate(encounter.finalized_at)}
-                {encounter.finalized_by ? ` by ${encounter.finalized_by}` : ''}.
-              </p>
-            )}
-          </div>
-          {open && can.finalize && (
-            <Button tone="primary" icon={FileSignature} onClick={() => setSigning(true)}>
-              Sign consultation
-            </Button>
-          )}
-        </Card>
-
-        {problem && <Notice tone="danger">{problem}</Notice>}
+        {problem && <ErrorBlock>{problem}</ErrorBlock>}
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0 space-y-4">
-            <Narrative {...props} open={open} />
-            {props.dental && <DentalPanel dental={props.dental} services={props.services} open={open} />}
-            {props.physio && <PhysioAssessmentPanel physio={props.physio} open={open} />}
-            {props.care && <CarePanel care={props.care} encounterId={encounter.id} open={open} />}
-            <Diagnoses {...props} open={open} onRemove={remove} />
-            <Prescriptions {...props} open={open} post={post} onRemove={remove} />
-            <Investigations {...props} open={open} post={post} />
-            <Procedures {...props} open={open} post={post} onRemove={remove} />
-            <Notes {...props} open={open} post={post} />
-            {encounter.is_finalized && <Addenda {...props} post={post} />}
+            <Segments
+              label="Part of the record"
+              value={view}
+              onChange={setView}
+              options={[
+                { key: 'notes', label: 'Notes' },
+                { key: 'clinical', label: 'Diagnosis and treatment', count: props.diagnoses.length || null },
+                { key: 'medicines', label: 'Prescription' },
+                { key: 'orders', label: 'Orders and X-ray' },
+              ]}
+            />
+            <div className={part('notes')}>
+              <Narrative {...props} open={open} />
+              <Notes {...props} open={open} post={post} />
+              {encounter.is_finalized && <Addenda {...props} post={post} />}
+            </div>
+            <div className={part('clinical')}>
+              <Diagnoses {...props} open={open} onRemove={remove} />
+              {props.dental && <DentalPanel dental={props.dental} services={props.services} open={open} />}
+              {props.physio && <PhysioAssessmentPanel physio={props.physio} open={open} />}
+              {props.care && <CarePanel care={props.care} encounterId={encounter.id} open={open} />}
+              <Procedures {...props} open={open} post={post} onRemove={remove} />
+            </div>
+            <div className={part('medicines')}>
+              <Prescriptions {...props} open={open} post={post} onRemove={remove} />
+            </div>
+            <div className={part('orders')}>
+              <Investigations {...props} open={open} post={post} />
+            </div>
           </div>
           <aside className="min-w-0 space-y-4" aria-label="Patient safety and history">
             <Safety patient={patient} />
@@ -198,33 +204,9 @@ export default function ConsultationWorkspace(props: Props) {
 /* ------------------------------------------------------------ building blocks */
 
 type Tone = 'green' | 'amber' | 'rose' | 'blue' | 'slate';
-const TAG: Record<Tone, string> = {
-  green: 'bg-cx-green-bg text-cx-green-ink',
-  amber: 'bg-cx-amber-bg text-cx-amber-ink',
-  rose: 'bg-cx-rose-bg text-cx-rose-ink',
-  blue: 'bg-cx-m-blue-bg text-cx-blue-ink',
-  slate: 'bg-cx-slate-bg text-cx-slate-ink',
-};
 
 function Tag({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <span className={cn('inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold', TAG[tone])}>{children}</span>;
-}
-
-function Block({ title, icon: Icon, aside, children }: { title: string; icon: typeof Pill; aside?: ReactNode; children: ReactNode }) {
-  const id = `c-${title.toLowerCase().replace(/\W+/g, '-')}`;
-
-  return (
-    <Card as="section" aria-labelledby={id} className="p-4 sm:p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 id={id} className="flex items-center gap-2 text-[16px] font-semibold text-cx-text">
-          <Icon className="h-[18px] w-[18px] text-cx-m-blue" aria-hidden="true" />
-          {title}
-        </h2>
-        {aside}
-      </div>
-      {children}
-    </Card>
-  );
+  return <Chip tone={tone}>{children}</Chip>;
 }
 
 function Quiet({ children }: { children: ReactNode }) {
@@ -911,11 +893,8 @@ function Safety({ patient }: { patient: Props['patient'] }) {
   const allergies = patient.allergies;
 
   return (
-    <Card as="section" aria-labelledby="c-safety" className="space-y-3 p-4">
-      <h2 id="c-safety" className="flex items-center gap-2 text-[15px] font-semibold text-cx-text">
-        <ShieldAlert className="h-4 w-4 text-cx-rose-ink" aria-hidden="true" />
-        Before you prescribe
-      </h2>
+    <SectionCard title="Before you prescribe" icon={ShieldAlert} tone="rose">
+      <div className="space-y-3">
       <div>
         <p className="text-[12.5px] font-semibold text-cx-text-2">Allergies</p>
         {allergies.status === 'documented' ? (
@@ -965,16 +944,14 @@ function Safety({ patient }: { patient: Props['patient'] }) {
           </ul>
         </div>
       )}
-    </Card>
+      </div>
+    </SectionCard>
   );
 }
 
 function History({ history }: { history: Props['history'] }) {
   return (
-    <Card as="section" aria-labelledby="c-history" className="p-4">
-      <h2 id="c-history" className="text-[15px] font-semibold text-cx-text">
-        Earlier consultations
-      </h2>
+    <SectionCard title="Earlier consultations" icon={HistoryIcon} tone="violet">
       {history.length === 0 ? (
         <p className="mt-1 text-[13px] text-cx-text-2">This is the first.</p>
       ) : (
@@ -994,6 +971,6 @@ function History({ history }: { history: Props['history'] }) {
           ))}
         </ul>
       )}
-    </Card>
+    </SectionCard>
   );
 }

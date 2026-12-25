@@ -140,13 +140,10 @@ function dynamicDashboard(array $member, ?Branch $branch = null): array
  */
 function dynamicSections(array $member, ?Branch $branch = null): array
 {
-    $sections = [];
     actAsDynamic($member, $branch)->get('/clinic/dashboard')->assertOk()
-        ->assertInertia(function (AssertableInertia $page) use (&$sections) {
-            $sections = $page->component('ClinicPortal/CommandCenter/Index', false)->toArray()['props']['sections'];
-        });
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('ClinicPortal/Dashboard/Index', false));
 
-    return $sections;
+    return managementSections();
 }
 
 /*
@@ -159,7 +156,7 @@ it('builds navigation from permissions: an admin gets the clinic section, a rece
 
     expect($admin['navigation'])->toContain('staff', 'settings')
         // Billing too: the desk runs billing in full since 2026-11-05.
-        ->and($receptionist['navigation'])->toBe(['dashboard', 'appointments', 'patients', 'billing', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents']);
+        ->and($receptionist['navigation'])->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents']);
 });
 
 it('leaves out a module the user has no permission for', function () {
@@ -298,13 +295,13 @@ it('offers the command palette exactly the actions the resolver allows', functio
  * Dashboard
  */
 
-it('gives a receptionist the Front Desk as their one dashboard', function () {
+it('gives a receptionist the Reception dashboard, with the Front Desk beside it', function () {
     $receptionist = dynamicMember(roles: [ClinicRole::Receptionist]);
 
-    actAsDynamic($receptionist)->get('/clinic/dashboard')->assertRedirect(route('clinic.reception'));
+    actAsDynamic($receptionist)->get('/clinic/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('ClinicPortal/Dashboard/Index', false));
     actAsDynamic($receptionist)->get('/clinic/reception')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('ClinicPortal/FrontDesk/Index', true));
     $navigation = collect(dynamicDashboard($receptionist)['navigation']);
-    expect($navigation->all())->toContain('dashboard')->not->toContain('front_desk');
+    expect($navigation->all())->toContain('dashboard', 'front_desk');
 });
 
 it('resolves only the blocks a clinic administrator is eligible for, in order', function () {
@@ -312,12 +309,13 @@ it('resolves only the blocks a clinic administrator is eligible for, in order', 
     // not a practitioner, so no "Your patients".
     $sections = dynamicSections(dynamicMember(roles: [ClinicRole::ClinicAdmin]));
 
-    expect(array_keys($sections))->toBe(['today', 'schedule', 'callbacks', 'spending', 'decisions', 'practice', 'doctors', 'closures'])
+    // Spending is money: it appears once the owner lets them see expenses.
+    expect(array_keys($sections))->toBe(['today', 'schedule', 'callbacks', 'decisions', 'practice', 'doctors', 'closures'])
         ->and(array_column($sections['today']['figures'], 'key'))->toBe(['patients_today', 'appointments_today', 'waiting_now', 'with_doctor_now']);
 });
 
 it('neither queries nor sends billing figures to someone without billing access', function () {
-    // An administrator (not the owner) gets no money on the Command Center, and no billing query runs for it.
+    // An administrator (not the owner) is told how many bills wait, never an amount: no money section, no sum is queried.
     // (A receptionist without billing access: see the Front Desk's own test below.)
     DB::flushQueryLog();
     DB::enableQueryLog();
@@ -326,7 +324,7 @@ it('neither queries nor sends billing figures to someone without billing access'
     DB::disableQueryLog();
 
     expect($sections)->not->toHaveKey('money')
-        ->and($adminQueries)->not->toContain('patient_billing');
+        ->and($adminQueries)->not->toContain('sum("final_amount")')->not->toContain('sum(final_amount)');
 });
 
 it('leaves billing widgets out when the plan has no billing', function () {
@@ -359,8 +357,10 @@ it('counts only the active branch, and keeps clinic-wide widgets from branch-lim
 it('gives a multi-role user the union of their widgets, each once', function () {
     $member = dynamicMember(roles: [ClinicRole::Receptionist, ClinicRole::Doctor], practitioner: true);
 
-    // Every job, every workspace; the Front Desk is the dashboard; each destination once.
-    actAsDynamic($member)->get('/clinic/dashboard')->assertRedirect(route('clinic.reception'));
+    // Every job, every workspace; one Dashboard with both the desk's and their own day's widgets; each destination once.
+    actAsDynamic($member)->get('/clinic/dashboard')->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('ClinicPortal/Dashboard/Index', false)
+        ->where('layout', fn ($layout) => collect($layout)->pluck('id')->intersect(['patient_queue', 'my_waiting'])->count() === 2));
     $workspaces = [];
     actAsDynamic($member)->get('/clinic/reception')->assertInertia(function (AssertableInertia $page) use (&$workspaces) {
         $workspaces = array_column($page->toArray()['props']['clinic']['workspaces'], 'key');
@@ -369,7 +369,7 @@ it('gives a multi-role user the union of their widgets, each once', function () 
 
     // The desk runs billing in full (2026-11-05), so the Billing work center is the union's too.
     expect($workspaces)->toBe(['front_desk', 'today', 'billing'])
-        ->and($navigation)->toContain('dashboard', 'follow_ups', 'billing')->not->toContain('front_desk', 'new_case', 'repeat_case', 'consultations')
+        ->and($navigation)->toContain('dashboard', 'front_desk', 'today', 'follow_ups', 'billing')->not->toContain('new_case', 'repeat_case', 'consultations')
         ->and($navigation)->toBe(array_values(array_unique($navigation)));
 });
 
@@ -379,13 +379,12 @@ it('gives an owner who does not treat patients the owner blocks from sign-in, an
 
     // A doctor-owner: Doctor Mode first, so the doctor's home (the Doctor Dashboard) and no owner blocks.
     $owner = dynamicMember(owner: true, practitioner: true);
-    actAsDynamic($owner)->get('/clinic/dashboard')->assertRedirect(route('clinic.consultations.index'));
+    actAsDynamic($owner)->get('/clinic/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('ClinicPortal/Dashboard/Index', false)
+        ->where('layout', fn ($layout) => collect($layout)->pluck('id')->contains('my_waiting') && ! collect($layout)->pluck('id')->contains('collection_today')));
 
     actAsDynamic($owner)->post('/clinic/owner-mode', ['password' => 'dynamic-pass'])->assertRedirect();
-    $sections = [];
-    $this->get('/clinic/dashboard')->assertInertia(function (AssertableInertia $page) use (&$sections) {
-        $sections = $page->toArray()['props']['sections'];
-    });
+    $this->get('/clinic/dashboard')->assertOk();
+    $sections = managementSections();
 
     expect($sections['money']['state'])->toBe('ready')->and($sections['security']['state'])->toBe('ready');
 });
@@ -395,10 +394,8 @@ it('keeps the plan in force inside Owner Mode', function () {
     $owner = dynamicMember(owner: true);
 
     actAsDynamic($owner)->post('/clinic/owner-mode', ['password' => 'dynamic-pass'])->assertRedirect();
-    $sections = [];
-    $this->get('/clinic/dashboard')->assertInertia(function (AssertableInertia $page) use (&$sections) {
-        $sections = $page->toArray()['props']['sections'];
-    });
+    $this->get('/clinic/dashboard')->assertOk();
+    $sections = managementSections();
 
     // No billing on the plan: no money block at all, while security still shows.
     expect($sections['security']['state'])->toBe('ready')->and($sections)->not->toHaveKey('money');
@@ -438,7 +435,7 @@ it('sends the dashboard figures with the first response, only as the page\'s own
         ->assertInertia(function (AssertableInertia $page) {
             $props = $page->toArray()['props'];
 
-            expect($props)->toHaveKey('sections')
+            expect($props)->toHaveKey('layout')
                 ->and(array_keys($props['clinic']))->not->toContain('metrics', 'widgets', 'widgetData', 'collections', 'sections');
         });
 });
@@ -512,10 +509,8 @@ it('loads every widget the owner and an administrator see, without one failing',
         expect(collect(dynamicSections($member))->filter(fn ($section) => $section['state'] === 'error')->keys()->all())->toBe([]);
     }
     actAsDynamic($owner)->post('/clinic/owner-mode', ['password' => 'dynamic-pass'])->assertRedirect();
-    $sections = [];
-    $this->get('/clinic/dashboard')->assertInertia(function (AssertableInertia $page) use (&$sections) {
-        $sections = $page->toArray()['props']['sections'];
-    });
+    $this->get('/clinic/dashboard')->assertOk();
+    $sections = managementSections();
     expect(collect($sections)->filter(fn ($section) => $section['state'] !== 'ready')->keys()->all())->toBe([]);
 
     // A cancelled booking is not today's appointment.
@@ -550,8 +545,8 @@ it('groups the owner\'s sidebar by responsibility, each destination once, with t
     expect($sidebar->pluck('key')->duplicates()->all())->toBe([])
         ->and($sidebar->pluck('href')->filter()->duplicates()->all())->toBe([])
         ->and(array_keys($groups->all()))->each->toBeIn(array_keys(ClinicNavigation::OWNER_SIDEBAR_GROUPS))
-        ->and($groups['overview'])->toBe(['Command Center', 'Calendar'])
-        ->and($groups['operations'])->toContain('Patients', 'Front Desk & Queue')
+        ->and($groups['overview'])->toBe(['Dashboard', 'Calendar'])
+        ->and($groups['operations'])->toContain('Patients', 'Reception')
         ->and($groups['finance'])->toContain('Billing & Payments', 'Expenses', 'Payroll')
         ->and($groups['team'])->toContain('Staff & Doctors', 'Attendance & Shifts', 'Roles & Permissions')
         ->and($groups['management'])->toContain('Reports & Analytics', 'Approvals', 'Tasks')

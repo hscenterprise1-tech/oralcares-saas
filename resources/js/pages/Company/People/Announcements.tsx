@@ -84,7 +84,7 @@ export default function Announcements({ announcements, can }: { announcements: N
             <CrmCard key={notice.id} className="p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <h2 className="flex min-w-0 items-center gap-1.5 break-words text-[15px] font-semibold text-ovs-crm-text-primary">
-                  {notice.pinned && <Pin className="h-4 w-4 shrink-0 text-[#C25A8A]" aria-label="Pinned" />}
+                  {notice.pinned && <Pin className="h-4 w-4 shrink-0 text-[#0B6B76]" aria-label="Pinned" />}
                   {notice.title}
                 </h2>
                 {notice.expired && <CrmStatusPill tone="neutral">Expired</CrmStatusPill>}

@@ -9,6 +9,7 @@ use App\Models\PatientBilling;
 use App\Models\User;
 use App\Services\ClinicContext;
 use App\Services\Patient\PatientBranchAccess;
+use App\Services\Patient\PatientReach;
 use App\Services\Provisioning\EntitlementResolver;
 use App\Shared\Search\Models\SearchDocument;
 use App\UserType;
@@ -123,6 +124,12 @@ class SearchRepository
      */
     protected function limitToMemberBranches(Builder $q, Clinic $clinic): void
     {
+        // A doctor finds only their own patients, and no one's bills.
+        $reach = app(PatientReach::class);
+        if ($reach->isNarrowed()) {
+            $q->where('model_type', Patient::class)->whereIn('model_id', $reach->patientIds());
+        }
+
         $branches = app(PatientBranchAccess::class)->branchIds();
 
         if ($branches === null) {

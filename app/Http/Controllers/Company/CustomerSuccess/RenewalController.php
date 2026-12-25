@@ -77,7 +77,7 @@ class RenewalController extends Controller
                 ->values(),
             'gstFactor' => app(GstCalculationService::class)->listPriceOfNet(100) / 100,
             'can' => [
-                'manageContract' => Gate::allows('cs.accounts.manage'),
+                'manageContract' => Gate::allows('cs.contracts.manage'),
                 'viewAccount' => Gate::allows('view-organizations'),
             ],
         ]));

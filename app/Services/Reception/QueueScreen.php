@@ -35,7 +35,7 @@ class QueueScreen
     }
 
     /**
-     * @return array{now: list<array{token: int, doctor: string|null, called: bool}>, next: list<array{token: int, doctor: string|null}>, waiting: int}
+     * @return array{now: list<array{token: int, doctor: string|null, called: bool, at: int|null, floor: string|null}>, next: list<array{token: int, doctor: string|null}>, waiting: int}
      */
     public function today(Clinic $clinic, Branch $branch): array
     {
@@ -59,6 +59,9 @@ class QueueScreen
                     'token' => (int) $item->position,
                     'doctor' => $item->doctor?->name,
                     'called' => in_array($item->status, self::GOING_IN, true),
+                    // Changes on every call, so the screen rings again when someone is called a second time.
+                    'at' => $item->called_at?->getTimestamp(),
+                    'floor' => $item->current_floor,
                 ])->values()->all(),
                 'next' => $this->tokens($waiting->take(self::NEXT)),
                 'waiting' => $waiting->count(),

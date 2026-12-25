@@ -19,6 +19,7 @@ use Tests\Support\ReceptionFixture;
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-15 10:00', 'Asia/Kolkata'));
     $this->f = ReceptionFixture::make('reconciliation');
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     [$this->cashier, $this->cashierSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
 });
 

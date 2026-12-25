@@ -184,11 +184,10 @@ it('lists roles with their permission and holder counts', function () {
         );
 });
 
-it('groups the permission matrix by module across every naming convention', function () {
+it('groups the permission matrix by module, in plain words, whatever the naming convention', function () {
     /*
-     * Permission names come in four shapes — `view-crm`, `crm.view`, `view_crm`
-     * and `manage billing`. The matrix has to be legible without renaming any
-     * of them.
+     * Permission names come in four shapes, and only the company ones are offered. The matrix is the curated guide, so a
+     * stored name such as `view-crm` or `convert leads` reads as a sentence under its menu area.
      */
     $role = Role::findOrCreate('Matrix Role', 'web');
 
@@ -205,7 +204,8 @@ it('groups the permission matrix by module across every naming convention', func
             ->component('Company/People/RoleDetail')
             ->where('role.name', 'Matrix Role')
             ->has('matrix')
-            ->where('matrix', fn ($matrix) => collect($matrix)->pluck('module')->contains('Crm'))
+            ->where('matrix', fn ($matrix) => collect($matrix)->pluck('module')->contains('Sales (CRM)')
+                && collect($matrix)->flatMap(fn ($group) => $group['permissions'])->contains(fn ($p) => $p['name'] === 'view-crm' && $p['granted'] === true && $p['label'] === 'Open the sales area'))
         );
 });
 
@@ -297,10 +297,10 @@ it('keeps a clinic role off the company roles page and out of reach of its assig
     $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
     Role::query()->where('name', 'Team Leader')->delete();
     $clinicRole = Role::create(['name' => 'Receptionist', 'guard_name' => 'web']);
-    $companyRole = Role::create(['name' => 'Sales Manager', 'guard_name' => 'web']);
+    $companyRole = Role::create(['name' => 'Marketing Manager', 'guard_name' => 'web']);
 
     $this->actingAs($admin)->get(route('company.people.roles.index'))
-        ->assertInertia(fn ($page) => $page->where('roles', fn ($roles) => collect($roles)->pluck('name')->all() === ['Sales Manager']));
+        ->assertInertia(fn ($page) => $page->where('roles', fn ($roles) => collect($roles)->pluck('name')->all() === ['Marketing Manager']));
 
     $this->actingAs($admin)->get(route('company.people.roles.show', $clinicRole))->assertNotFound();
     $this->actingAs($admin)->post(route('company.people.roles.assign', $clinicRole), ['user_id' => $admin->id])->assertNotFound();
@@ -311,7 +311,7 @@ it('offers only company people as holders of a company role', function () {
     $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
     $rep = User::factory()->create(['user_type' => UserType::CompanyUser]);
     $clinicUser = User::factory()->create(['user_type' => UserType::ClinicUser]);
-    $role = Role::create(['name' => 'Sales Manager', 'guard_name' => 'web']);
+    $role = Role::create(['name' => 'Marketing Manager', 'guard_name' => 'web']);
 
     $this->actingAs($admin)->get(route('company.people.roles.show', $role))
         ->assertInertia(fn ($page) => $page->where('assignableUsers', fn ($users) => collect($users)->pluck('id')->contains($rep->id) && ! collect($users)->pluck('id')->contains($clinicUser->id)));
@@ -337,7 +337,7 @@ function systemAdmin(): User
     return $user;
 }
 
-it('lets only a master admin give or take Super Admin and CEO', function (string $name, string $action) {
+it('lets only a master admin give or take CEO', function (string $name, string $action) {
     $role = Role::findOrCreate($name, 'web');
     $colleague = User::factory()->create(['user_type' => UserType::CompanyUser]);
 
@@ -347,19 +347,19 @@ it('lets only a master admin give or take Super Admin and CEO', function (string
 
     expect(SecurityAuditLog::where('event', 'company.role_change_refused')->count())->toBe(1)
         ->and(SecurityAuditLog::whereIn('event', ['company.role_assigned', 'company.role_removed'])->count())->toBe(0);
-})->with(['Super Admin', 'CEO'])->with(['assign', 'revoke']);
+})->with(['CEO'])->with(['assign', 'revoke']);
 
 it('blocks giving yourself a role', function () {
-    $role = Role::findOrCreate('Sales Executive', 'web');
+    $role = Role::findOrCreate('Marketing Manager', 'web');
     $admin = systemAdmin();
 
     $this->actingAs($admin)->post(route('company.people.roles.assign', $role), ['user_id' => $admin->id])->assertForbidden();
 
-    expect($admin->fresh()->hasRole('Sales Executive'))->toBeFalse();
+    expect($admin->fresh()->hasRole('Marketing Manager'))->toBeFalse();
 });
 
-it('lets a master admin give Super Admin, and records it', function () {
-    $role = Role::findOrCreate('Super Admin', 'web');
+it('lets a master admin give CEO, and records it', function () {
+    $role = Role::findOrCreate('CEO', 'web');
     $colleague = User::factory()->create(['user_type' => UserType::CompanyUser]);
 
     $this->actingAs($this->admin)
@@ -369,8 +369,8 @@ it('lets a master admin give Super Admin, and records it', function () {
     expect(SecurityAuditLog::where('event', 'company.role_assigned')->sole()->actor_user_id)->toBe($this->admin->id);
 });
 
-it('does not let a new employee be created as Super Admin by anyone else', function () {
-    $role = Role::findOrCreate('Super Admin', 'web');
+it('does not let a new employee be created as CEO by anyone else', function () {
+    $role = Role::findOrCreate('CEO', 'web');
     $admin = systemAdmin();
     Permission::findOrCreate('manage-employees', 'web');
     $admin->givePermissionTo('manage-employees');
@@ -381,4 +381,16 @@ it('does not let a new employee be created as Super Admin by anyone else', funct
     ])->assertForbidden();
 
     expect(User::where('email', 'new.person@example.test')->exists())->toBeFalse();
+});
+
+it('does not offer or give a role the company does not use yet, and still offers the three it does', function () {
+    $this->seed(\Database\Seeders\CompanyRoleCatalogueSeeder::class);
+    $admin = User::factory()->create(['user_type' => UserType::MasterAdmin]);
+    $staff = User::factory()->create(['user_type' => UserType::CompanyUser]);
+
+    $this->actingAs($admin)->get(route('company.people.roles.index'))
+        ->assertInertia(fn ($page) => $page->where('roles', fn ($roles) => collect($roles)->pluck('name')->sort()->values()->all() === ['CEO', 'Marketing Manager', 'Support Manager']));
+
+    $this->actingAs($admin)->post(route('company.people.roles.assign', Role::findByName('Sales Manager', 'web')), ['user_id' => $staff->id])->assertStatus(422);
+    $this->actingAs($admin)->post(route('company.people.roles.assign', Role::findByName('Support Manager', 'web')), ['user_id' => $staff->id])->assertSessionHasNoErrors();
 });

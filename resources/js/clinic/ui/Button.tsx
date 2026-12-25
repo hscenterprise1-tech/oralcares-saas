@@ -64,6 +64,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       type={type}
+      data-tone={tone}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={buttonClasses(tone, size, className)}
@@ -92,7 +93,7 @@ export function ButtonLink({
   children: ReactNode;
 }) {
   return (
-    <Link href={href} className={buttonClasses(tone, size, className)}>
+    <Link href={href} data-tone={tone} className={buttonClasses(tone, size, className)}>
       {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
       <span className="inline-flex items-center gap-1.5">{children}</span>
     </Link>

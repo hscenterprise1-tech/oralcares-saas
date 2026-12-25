@@ -64,7 +64,7 @@ class SubscriptionOrderController extends Controller
      */
     public function billRenewals(Request $request): RedirectResponse
     {
-        Gate::authorize('cs.accounts.manage');
+        Gate::authorize('cs.contracts.manage');
 
         $validated = $request->validate([
             'ids' => ['required', 'array', 'min:1', 'max:100'],
@@ -139,7 +139,7 @@ class SubscriptionOrderController extends Controller
      */
     private function assertReachable(Request $request, CompanySubscription $subscription): void
     {
-        Gate::authorize('cs.accounts.manage');
+        Gate::authorize('cs.contracts.manage');
 
         abort_unless(
             CrmScope::customerAccounts($request->user())->where('organizations.id', $subscription->organization_id)->exists(),

@@ -9,6 +9,7 @@ use App\Models\Appointment;
 use App\Models\ClinicEmployee;
 use App\Models\Leave;
 use App\Services\ClinicContext;
+use App\Services\OwnerMode\OwnerMode;
 use App\Services\Staff\LeaveBalance;
 use App\Services\Staff\LeaveWorkflow;
 use App\Services\Staff\StaffDirectory;
@@ -68,7 +69,7 @@ class LeaveController extends Controller
             : collect($me ? [$me] : []);
         $balance = app(LeaveBalance::class);
         $balances = $balance->forEmployees($clinic, $people->pluck('id')->map(fn ($id) => (int) $id)->when($me, fn ($ids) => $ids->push($me->id))->unique()->values());
-        $setsAllowance = (bool) $this->context->membership()?->is_primary_owner;
+        $setsAllowance = app(OwnerMode::class)->authorized();
 
         return Inertia::render('ClinicPortal/Leave/Index', [
             'leaves' => $leaves->map(fn (Leave $leave) => [
@@ -152,7 +153,7 @@ class LeaveController extends Controller
     /** How many days of each kind a person gets in a year. The owner's to decide. */
     public function allowance(Request $request, LeaveBalance $balance): RedirectResponse
     {
-        abort_unless($this->context->membership()?->is_primary_owner, 403, 'Only the owner sets the yearly leave.');
+        app(OwnerMode::class)->assertOwnerPrivileges('Only the owner sets the yearly leave.');
 
         $data = $request->validate([
             'days' => ['present', 'array'],
@@ -227,6 +228,8 @@ class LeaveController extends Controller
     private function affectedList(Leave $leave, ?array $branchScope): array
     {
         return $this->workflow->affected($leave, $branchScope)
+            // A doctor deciding a colleague's leave is shown only the patients within their own reach.
+            ->withinDoctorReach()
             ->with(['patient:id,first_name,last_name,name,phone', 'service:id,name', 'branch:id,name'])
             ->orderBy('scheduled_at')
             ->limit(100)

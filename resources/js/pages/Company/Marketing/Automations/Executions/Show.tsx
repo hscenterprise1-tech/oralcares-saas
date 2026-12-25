@@ -140,7 +140,7 @@ export default function ExecutionShow({ execution }: { execution: ExecutionModel
           <CrmSection
             title="Steps"
             icon={ListChecks}
-            hue="#7C6FE0"
+            hue="#235496"
             description={
               steps.length === 0
                 ? 'This run recorded no steps.'
@@ -185,7 +185,7 @@ export default function ExecutionShow({ execution }: { execution: ExecutionModel
         </div>
 
         <div className="lg:col-span-4">
-          <CrmSection title="Who it ran for" icon={UserRound} hue="#2F6BE4">
+          <CrmSection title="Who it ran for" icon={UserRound} hue="#235496">
             {! execution.contact && ! execution.lead && (
               <p className="mb-3 text-[12.5px] text-ovs-crm-text-secondary">No contact is attached to this run.</p>
             )}
@@ -194,8 +194,8 @@ export default function ExecutionShow({ execution }: { execution: ExecutionModel
               items={[
                 ...(execution.contact
                   ? [
-                      { label: 'Contact', value: execution.contact.name, hint: execution.contact.phone ?? undefined, hue: '#2F6BE4' },
-                      { label: 'Organization', value: execution.contact.organization ?? '—', hue: '#2A9DB0' },
+                      { label: 'Contact', value: execution.contact.name, hint: execution.contact.phone ?? undefined, hue: '#235496' },
+                      { label: 'Organization', value: execution.contact.organization ?? '—', hue: '#0E8793' },
                     ]
                   : []),
                 ...(execution.lead
@@ -210,7 +210,7 @@ export default function ExecutionShow({ execution }: { execution: ExecutionModel
                     }]
                   : []),
                 ...(execution.stop_reason ? [{ label: 'Stopped because', value: stopReasonLabel(execution.stop_reason), hue: '#E8912D' }] : []),
-                ...(execution.next_run_at ? [{ label: 'Next step due', value: stamp(execution.next_run_at), hue: '#7C6FE0' }] : []),
+                ...(execution.next_run_at ? [{ label: 'Next step due', value: stamp(execution.next_run_at), hue: '#235496' }] : []),
               ]}
             />
           </CrmSection>

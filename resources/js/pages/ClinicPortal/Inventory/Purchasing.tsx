@@ -79,7 +79,7 @@ function whatsappLink(order: Order): string | null {
   return `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}?text=${encodeURIComponent(`Order ${order.number}\n${lines}`)}`;
 }
 
-export function Orders({ orders, canManage, hasSuppliers, receiveUrl, cancelUrl, approveUrl, onNew, onAddSupplier }: { orders: Order[]; canManage: boolean; hasSuppliers: boolean; receiveUrl: string; cancelUrl: string; approveUrl: string | null; onNew: () => void; onAddSupplier: () => void }) {
+export function Orders({ orders, canManage, canAddSupplier, hasSuppliers, receiveUrl, cancelUrl, approveUrl, onNew, onAddSupplier }: { orders: Order[]; canManage: boolean; canAddSupplier: boolean; hasSuppliers: boolean; receiveUrl: string; cancelUrl: string; approveUrl: string | null; onNew: () => void; onAddSupplier: () => void }) {
   const [receiving, setReceiving] = useState<Order | null>(null);
   const [cancelling, setCancelling] = useState<Order | null>(null);
 
@@ -88,7 +88,7 @@ export function Orders({ orders, canManage, hasSuppliers, receiveUrl, cancelUrl,
       <EmptyState
         title="No orders yet"
         description={!canManage ? 'Nothing has been ordered for this branch.' : hasSuppliers ? 'Write down what you ask a supplier for. When it arrives, one click adds it to stock.' : 'Add the shop or company you buy from, then make your first order.'}
-        action={canManage ? <Button tone="primary" onClick={hasSuppliers ? onNew : onAddSupplier}>{hasSuppliers ? 'New order' : 'Add supplier'}</Button> : undefined}
+        action={canManage && (hasSuppliers || canAddSupplier) ? <Button tone="primary" onClick={hasSuppliers ? onNew : onAddSupplier}>{hasSuppliers ? 'New order' : 'Add supplier'}</Button> : undefined}
       />
     );
   }

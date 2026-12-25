@@ -27,7 +27,7 @@ class IntakeOutcome
      */
     public function present(Clinic $clinic, User $user, Patient $patient, ?ClinicQueueItem $item, ?ClinicalContext $context, ?VisitContext $visit, string $message, ?array $billing = null): array
     {
-        $queue = $this->flow->queueShown($clinic);
+        $queue = $this->flow->queueShown($clinic, $item?->queue?->branch);
         $sequence = $item?->patientVisit?->caseNumber?->sequence;
         $isTheDoctor = $item?->doctor && $item->doctor->user_id === $user->id;
         $profile = ClinicFrontend::available('clinic.patients.show') ? route('clinic.patients.show', $patient->id) : null;

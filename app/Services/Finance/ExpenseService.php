@@ -33,7 +33,7 @@ class ExpenseService
      */
     public function maySelfApprove(User $actor): bool
     {
-        return $actor->isMasterAdmin() && $this->notifier->holders('approve-expenses', $actor->id)->isEmpty();
+        return $actor->isMasterAdmin() && ! $this->notifier->hasHolder('approve-expenses', $actor->id);
     }
 
     /**

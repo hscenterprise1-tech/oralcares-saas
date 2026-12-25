@@ -6,7 +6,6 @@ use App\Services\BillingService;
 use App\Services\Business\ClinicOwnerAlerts;
 use App\Services\PaymentService;
 use Carbon\CarbonImmutable;
-use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\ReceptionFixture;
 
 /** The owner's Home: the month's money target, time still free today, and a sudden fall in collections. */
@@ -15,12 +14,9 @@ beforeEach(function () {
     $this->f = ReceptionFixture::make('owner-month-target');
     $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession(withOwnerMode($this->f->session));
     $this->sections = function (): array {
-        $sections = [];
-        ($this->asOwner)()->get('/clinic/dashboard')->assertOk()->assertInertia(function (Assert $page) use (&$sections) {
-            $sections = $page->toArray()['props']['sections'];
-        });
+        ($this->asOwner)()->get('/clinic/dashboard')->assertOk();
 
-        return $sections;
+        return managementSections();
     };
     $this->paidOn = function (string $date, int $amount): void {
         $this->travelTo(CarbonImmutable::parse("{$date} 12:00", 'Asia/Kolkata'));

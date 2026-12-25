@@ -12,6 +12,7 @@ use App\Models\InventoryBatch;
 use App\Models\InventoryItem;
 use App\Models\InventoryPurchaseOrder;
 use App\Models\InventoryVendor;
+use App\Services\Clinic\BranchAccess;
 use App\Services\ClinicContext;
 use App\Services\Governance\OwnerSignOff;
 use App\Services\Inventory\ClinicInventory;
@@ -98,6 +99,8 @@ class InventoryController extends Controller
                 'owner' => app(OwnerSignOff::class)->isOwner($clinic, $user),
                 'use' => $user->hasClinicPermission(ClinicPermission::InventoryUse),
                 'manage' => $user->hasClinicPermission(ClinicPermission::InventoryManage),
+                // The stock and supplier lists, shared by every branch.
+                'manageShared' => $user->hasClinicPermission(ClinicPermission::InventoryManage) && app(BranchAccess::class)->clinicWide(),
             ],
             'links' => [
                 'index' => route('clinic.inventory.index', [], false),
@@ -133,6 +136,8 @@ class InventoryController extends Controller
     private function saveSupplier(Request $request, ?InventoryVendor $supplier): RedirectResponse
     {
         $this->requires(ClinicPermission::InventoryManage);
+        // The supplier list is one for every branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $clinic = $this->clinicContext->clinic() ?? abort(403);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -249,6 +254,8 @@ class InventoryController extends Controller
     public function storeItem(Request $request): RedirectResponse
     {
         $this->requires(ClinicPermission::InventoryManage);
+        // The stock list is one for every branch; quantities are per branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $clinic = $this->clinicContext->clinic() ?? abort(403);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -265,6 +272,8 @@ class InventoryController extends Controller
     public function updateItem(Request $request, int $item): RedirectResponse
     {
         $this->requires(ClinicPermission::InventoryManage);
+        // The item's name, status and low-stock level are one for every branch; counting stock is per branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $clinic = $this->clinicContext->clinic() ?? abort(403);
         $record = InventoryItem::query()->where('clinic_id', $clinic->id)->findOrFail($item);
         $data = $request->validate([
@@ -296,6 +305,12 @@ class InventoryController extends Controller
             'notes' => ['nullable', 'string', 'max:500'],
             'idempotency_key' => ['nullable', 'string', 'max:100'],
         ]);
+
+        // Typing a supplier the clinic does not have adds one to the shared list.
+        $newSupplier = trim((string) ($data['vendor_name'] ?? ''));
+        if (empty($data['vendor_id']) && $newSupplier !== '' && ! InventoryVendor::query()->where('clinic_id', $clinic->id)->where('name', $newSupplier)->exists()) {
+            app(BranchAccess::class)->authorizeClinicWide();
+        }
 
         $done = false;
         $take = function () use ($clinic, $branch, $request, $record, $data, &$done): RedirectResponse {

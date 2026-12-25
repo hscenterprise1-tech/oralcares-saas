@@ -11,10 +11,12 @@ import { Card } from '@/clinic/ui/Card';
 import { Field, Input, Select } from '@/clinic/ui/controls';
 import { DatePicker } from '@/clinic/ui/DatePicker';
 import { PageHeader } from '@/clinic/ui/PageHeader';
+import { RoleGreeting, useGreetsAtHome } from '@/clinic/ui/RoleGreeting';
 import { PillTabs } from '@/clinic/ui/Tabs';
 import { EmptyState } from '@/clinic/ui/states';
 import { formatMoney, formatNumber } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
+import { BALANCED_GRID, balancedCells } from '@/clinic/ui/balanced';
 
 interface BillRow {
   id: number;
@@ -49,6 +51,7 @@ type Option = { value: string; label: string };
 
 interface Props {
   view: 'bills' | 'collections';
+  can_collections: boolean;
   bills: PagedList<BillRow> | null;
   collections: PagedList<CollectionRow> | null;
   totals: { count: number; billed?: number; collected: number; refunded?: number; adjusted?: number; outstanding?: number };
@@ -77,17 +80,24 @@ interface Props {
  * paged on the server, with totals that are the sums of the rows the filters
  * select. A bill opens in full with only the actions the server offers.
  */
-export default function BillingIndex({ view, bills, collections, totals, ready, filters, statuses, methods, branches, tabs, links, currency, close_day: closeDay, today }: Props) {
+export default function BillingIndex({ view, can_collections: seesCollections, bills, collections, totals, ready, filters, statuses, methods, branches, tabs, links, currency, close_day: closeDay, today }: Props) {
+  const greet = useGreetsAtHome();
   const [draft, setDraft] = useState(filters);
   const [open, setOpen] = useState<number | null>(null);
   const [closing, setClosing] = useState(closeDay !== null && links.closing !== null);
   const query = { view: view === 'collections' ? 'collections' : null, q: filters.q, status: filters.status, branch: filters.branch, from: filters.from, to: filters.to, method: filters.method };
   const apply = (next = draft) => router.get(window.location.pathname, clean({ view: query.view, ...next }), { preserveScroll: true, preserveState: true });
   const dirty = Boolean(filters.q || filters.status || filters.branch || filters.from || filters.to || filters.method);
+  const activeCount = [filters.q, filters.status, filters.branch, filters.from || filters.to, filters.method].filter(Boolean).length;
   const switchView = (to: 'bills' | 'collections') => router.get(window.location.pathname, clean({ ...filters, view: to === 'collections' ? 'collections' : null }), { preserveScroll: true });
 
   return (
     <ClinicPortalShell title="Billing">
+      {greet && (
+        <div className="mb-4">
+          <RoleGreeting />
+        </div>
+      )}
       <PageHeader
         icon={Wallet}
         title="Billing"
@@ -123,12 +133,15 @@ export default function BillingIndex({ view, bills, collections, totals, ready, 
         </Card>
       )}
 
-      <PillTabs label="Show" className="mb-4" value={view} onChange={switchView} options={[{ key: 'bills', label: 'Bills' }, { key: 'collections', label: 'Collections' }]} />
+      {seesCollections && <PillTabs label="Show" className="mb-4" value={view} onChange={switchView} options={[{ key: 'bills', label: 'Bills' }, { key: 'collections', label: 'Collections' }]} />}
 
-      <FilterBar onApply={() => apply()} onClear={() => { const empty = { q: '', status: null, branch: null, from: null, to: null, method: null }; setDraft(empty); apply(empty); }} dirty={dirty}>
-        <Field label="Search" htmlFor="billing-q" className="min-w-[220px] flex-1">
-          <Input id="billing-q" type="search" placeholder={view === 'bills' ? 'Bill number, patient, UHID or mobile' : 'Receipt, bill, patient, UHID or mobile'} value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })} />
-        </Field>
+      <FilterBar onApply={() => apply()} onClear={() => { const empty = { q: '', status: null, branch: null, from: null, to: null, method: null }; setDraft(empty); apply(empty); }} dirty={dirty} activeCount={activeCount}
+        search={
+          <Field label="Search" htmlFor="billing-q" className="min-w-[220px] flex-1">
+            <Input id="billing-q" type="search" placeholder={view === 'bills' ? 'Bill number, patient, UHID or mobile' : 'Receipt, bill, patient, UHID or mobile'} value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })} />
+          </Field>
+        }
+      >
         {view === 'bills' ? (
           <Field label="Status" htmlFor="billing-status">
             <Select id="billing-status" value={draft.status ?? ''} onChange={(event) => setDraft({ ...draft, status: event.target.value || null })} options={statuses} placeholder="Any status" />
@@ -152,13 +165,17 @@ export default function BillingIndex({ view, bills, collections, totals, ready, 
       </FilterBar>
 
       {view === 'bills' ? (
-        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          <Figure label="Billed" value={totals.billed ?? 0} tone="brand" note={`${formatNumber(totals.count)} bills (cancelled bills carry no amount)`} />
-          <Figure label="Collected" value={totals.collected} tone="green" />
-          <Figure label="Refunded" value={totals.refunded ?? 0} tone="slate" />
-          <Figure label="Adjusted" value={totals.adjusted ?? 0} tone="slate" />
-          <Figure label="Outstanding" value={totals.outstanding ?? 0} tone="amber" />
-        </div>
+        <ul className={cn('mb-4', BALANCED_GRID)} aria-label="Totals">
+          {[
+            <Figure key="billed" label="Billed" value={totals.billed ?? 0} tone="brand" note={`${formatNumber(totals.count)} bills (cancelled bills carry no amount)`} />,
+            <Figure key="collected" label="Collected" value={totals.collected} tone="green" />,
+            <Figure key="refunded" label="Refunded" value={totals.refunded ?? 0} tone="slate" />,
+            <Figure key="adjusted" label="Adjusted" value={totals.adjusted ?? 0} tone="slate" />,
+            <Figure key="outstanding" label="Outstanding" value={totals.outstanding ?? 0} tone="amber" />,
+          ].map((figure, index, all) => (
+            <li key={figure.key} className={cn('min-w-0', balancedCells(all.length)[index])}>{figure}</li>
+          ))}
+        </ul>
       ) : (
         <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
           <Figure label="Collected" value={totals.collected} tone="green" note={`${formatNumber(totals.count)} payments, before refunds`} />

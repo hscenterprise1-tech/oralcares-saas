@@ -1,0 +1,98 @@
+{
+    "customers": 100000,
+    "peak_memory_mb": 300,
+    "rows": [
+        {
+            "block": "overview",
+            "ms": 27770,
+            "queries": 59,
+            "slow_over_100ms": [
+                "357ms select count(*) as aggregate from `organizations` where `organizations`.`role` = ? and `organizations`.`delete",
+                "2132ms select s.status AS status, (s.trial_ends_at IS NOT NULL) AS is_trial, COUNT(*) AS n from `company_subscription",
+                "492ms select count(*) as aggregate from `organizations` where `organizations`.`role` = ? and `organizations`.`create",
+                "2052ms select status, COUNT(*) AS n from `clinics` where `organization_id` in (select `organizations`.`id` from `orga",
+                "3314ms select status, COUNT(*) AS n from `branches` where `clinic_id` in (select `clinics`.`id` from `clinics` where ",
+                "3426ms select specialty_key, COUNT(DISTINCT clinic_id) AS n from `clinic_specialties` where `status` = ? and `clinic_",
+                "1072ms select `id`, `organization_id`, `mrr` from `company_subscriptions` where `company_subscriptions`.`organization",
+                "1809ms select COUNT(*) AS accounts, SUM(CASE WHEN css.days_to_expiry BETWEEN 0 AND 30 THEN 1 ELSE 0 END) AS due_30, S",
+                "1001ms select `id`, `organization_id`, `mrr` from `company_subscriptions` where `company_subscriptions`.`organization",
+                "1612ms select SUM(CASE WHEN css.days_to_expiry BETWEEN 0 AND 30 THEN 1 ELSE 0 END) AS due_30, SUM(CASE WHEN css.days_",
+                "344ms select `company_quotations`.`id`, `grand_total`, `valid_until`, `created_at` from `company_quotations` where (",
+                "287ms select `company_quotations`.`id`, `grand_total`, `valid_until`, `created_at` from `company_quotations` where (",
+                "258ms select `company_quotations`.`id`, `grand_total`, `valid_until`, `created_at` from `company_quotations` where (",
+                "1250ms select COALESCE(company_plans.name, 'No plan recorded') AS plan, COUNT(*) AS subscriptions, COALESCE(SUM(compa"
+            ]
+        },
+        {
+            "block": "approvals",
+            "ms": 282,
+            "queries": 14,
+            "slow_over_100ms": []
+        },
+        {
+            "block": "operations",
+            "ms": 11858,
+            "queries": 18,
+            "slow_over_100ms": [
+                "1856ms select COUNT(*) AS accounts, SUM(CASE WHEN LOWER(COALESCE(css.churn_risk, '')) = 'high' THEN 1 ELSE 0 END) AS ",
+                "1673ms select `organizations`.`id`, `organizations`.`name`, `css`.`health_score`, `css`.`churn_risk`, `css`.`days_to_",
+                "1622ms select company_subscriptions.status AS status, COUNT(*) AS n from `company_subscriptions` where `company_subsc",
+                "418ms select count(*) as aggregate from `company_subscriptions` where `company_subscriptions`.`organization_id` in (",
+                "1694ms select SUM(CASE WHEN css.seat_utilization_pct > 100 THEN 1 ELSE 0 END) AS seats_over, SUM(CASE WHEN css.seat_u",
+                "1384ms select COUNT(*) AS subscribed, SUM(CASE WHEN COALESCE(css.onboarding_status, 'completed') = 'completed' THEN 1",
+                "1545ms select count(*) as aggregate from `clinics` inner join `organizations` on `organizations`.`id` = `clinics`.`or",
+                "1627ms select `organizations`.`id` as `organization_id`, `organizations`.`name` as `organization`, `clinics`.`name` a"
+            ]
+        },
+        {
+            "block": "health",
+            "ms": 532,
+            "queries": 14,
+            "slow_over_100ms": [
+                "449ms select coalesce(sum(data_length + index_length), 0) from information_schema.tables where table_schema = databa"
+            ]
+        },
+        {
+            "block": "activity",
+            "ms": 8,
+            "queries": 2,
+            "slow_over_100ms": []
+        },
+        {
+            "block": "whole page",
+            "ms": 41195,
+            "queries": 108,
+            "slow_over_100ms": [
+                "416ms select count(*) as aggregate from `organizations` where `organizations`.`role` = ? and `organizations`.`delete",
+                "2415ms select s.status AS status, (s.trial_ends_at IS NOT NULL) AS is_trial, COUNT(*) AS n from `company_subscription",
+                "483ms select count(*) as aggregate from `organizations` where `organizations`.`role` = ? and `organizations`.`create",
+                "1930ms select status, COUNT(*) AS n from `clinics` where `organization_id` in (select `organizations`.`id` from `orga",
+                "3255ms select status, COUNT(*) AS n from `branches` where `clinic_id` in (select `clinics`.`id` from `clinics` where ",
+                "3628ms select specialty_key, COUNT(DISTINCT clinic_id) AS n from `clinic_specialties` where `status` = ? and `clinic_",
+                "1245ms select `id`, `organization_id`, `mrr` from `company_subscriptions` where `company_subscriptions`.`organization",
+                "1919ms select COUNT(*) AS accounts, SUM(CASE WHEN css.days_to_expiry BETWEEN 0 AND 30 THEN 1 ELSE 0 END) AS due_30, S",
+                "1150ms select `id`, `organization_id`, `mrr` from `company_subscriptions` where `company_subscriptions`.`organization",
+                "1681ms select SUM(CASE WHEN css.days_to_expiry BETWEEN 0 AND 30 THEN 1 ELSE 0 END) AS due_30, SUM(CASE WHEN css.days_",
+                "103ms select company_subscriptions.status AS status, COUNT(*) AS n from `company_subscriptions` where `company_subsc",
+                "543ms select `company_quotations`.`id`, `grand_total`, `valid_until`, `created_at` from `company_quotations` where (",
+                "320ms select `company_quotations`.`id`, `grand_total`, `valid_until`, `created_at` from `company_quotations` where (",
+                "336ms select `company_quotations`.`id`, `grand_total`, `valid_until`, `created_at` from `company_quotations` where (",
+                "1288ms select COALESCE(company_plans.name, 'No plan recorded') AS plan, COUNT(*) AS subscriptions, COALESCE(SUM(compa",
+                "2016ms select COUNT(*) AS accounts, SUM(CASE WHEN LOWER(COALESCE(css.churn_risk, '')) = 'high' THEN 1 ELSE 0 END) AS ",
+                "1710ms select `organizations`.`id`, `organizations`.`name`, `css`.`health_score`, `css`.`churn_risk`, `css`.`days_to_",
+                "1958ms select company_subscriptions.status AS status, COUNT(*) AS n from `company_subscriptions` where `company_subsc",
+                "556ms select count(*) as aggregate from `company_subscriptions` where `company_subscriptions`.`organization_id` in (",
+                "1661ms select SUM(CASE WHEN css.seat_utilization_pct > 100 THEN 1 ELSE 0 END) AS seats_over, SUM(CASE WHEN css.seat_u",
+                "1584ms select COUNT(*) AS subscribed, SUM(CASE WHEN COALESCE(css.onboarding_status, 'completed') = 'completed' THEN 1",
+                "1609ms select count(*) as aggregate from `clinics` inner join `organizations` on `organizations`.`id` = `clinics`.`or",
+                "1587ms select `organizations`.`id` as `organization_id`, `organizations`.`name` as `organization`, `clinics`.`name` a"
+            ]
+        },
+        {
+            "block": "whole page (second run)",
+            "ms": 42,
+            "queries": 36,
+            "slow_over_100ms": []
+        }
+    ]
+}

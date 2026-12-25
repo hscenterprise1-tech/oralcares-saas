@@ -8,6 +8,7 @@ use App\Models\User;
 use App\PatientStatus;
 use App\Services\ClinicContext;
 use App\Services\Patient\PatientBranchAccess;
+use App\Services\Patient\PatientReach;
 use App\UserType;
 
 class PatientPolicy
@@ -43,6 +44,16 @@ class PatientPolicy
      * Patient must belong to the same clinic as the active user.
      */
     public function view(User $user, Patient $patient): bool
+    {
+        // A deleted record is kept as history; no page, print, file or list of it opens until it is restored.
+        return $patient->status !== PatientStatus::Deleted && $this->handleMoney($user, $patient);
+    }
+
+    /**
+     * The same reach, deleted records included: money already taken (an
+     * advance) can still be used or given back.
+     */
+    public function handleMoney(User $user, Patient $patient): bool
     {
         if (! $this->isClinicUser($user)) {
             return false;
@@ -137,8 +148,13 @@ class PatientPolicy
         }
 
         $employee = $this->clinicContext->currentEmployee();
+        if ($employee !== null && $employee->id === $patient->current_practitioner_id) {
+            return true;
+        }
+        // Or this doctor is covering them, for consultations or notes.
+        $cover = app(PatientReach::class)->coverFor((int) $patient->id);
 
-        return $employee !== null && $employee->id === $patient->current_practitioner_id;
+        return $cover !== null && ($cover->grants('consult') || $cover->grants('notes'));
     }
 
     /**

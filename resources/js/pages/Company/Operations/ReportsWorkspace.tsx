@@ -37,11 +37,11 @@ import { AdministrationShell, CrmTitledCard, washStyle } from '@/pages/Company/d
 
 const HUE = {
   green: '#2FA96B',
-  blue: '#2F6BE4',
-  violet: '#7C6FE0',
+  blue: '#235496',
+  violet: '#235496',
   orange: '#F59245',
   coral: '#EF5B39',
-  teal: '#3E93A3',
+  teal: '#0E8793',
 } as const;
 
 interface Props {

@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Activity, CheckCircle2, Dumbbell, Plus, Smile, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/clinic/ui/Button';
-import { Card } from '@/clinic/ui/Card';
+import { Block, Button, Modal } from './parts';
 import { Checkbox, Field, Input, Select, Textarea } from '@/clinic/ui/controls';
-import { Modal } from '@/clinic/ui/Modal';
 import { humanize } from '@/clinic/ui/visuals';
 import { ClinicHttpError, requestJson } from '@/clinic/http';
 
@@ -32,23 +30,6 @@ function failure(error: unknown): string {
   const body = error instanceof ClinicHttpError ? (error.body as { message?: string; errors?: Record<string, string[]> } | null) : null;
 
   return Object.values(body?.errors ?? {})[0]?.[0] ?? body?.message ?? 'Not saved. Try again.';
-}
-
-function Block({ title, icon: Icon, aside, children }: { title: string; icon: typeof Activity; aside?: ReactNode; children: ReactNode }) {
-  const id = `cp-${title.toLowerCase().replace(/\W+/g, '-')}`;
-
-  return (
-    <Card as="section" aria-labelledby={id} className="p-4 sm:p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 id={id} className="flex items-center gap-2 text-[16px] font-semibold text-cx-text">
-          <Icon className="h-[18px] w-[18px] text-cx-m-blue" aria-hidden="true" />
-          {title}
-        </h2>
-        {aside}
-      </div>
-      {children}
-    </Card>
-  );
 }
 
 function Problem({ text }: { text: string | null }) {
@@ -315,7 +296,7 @@ function PlanForm({ tooth, dental, services }: { tooth: number; dental: DentalPr
 const SITES = ['MB', 'B', 'DB', 'ML', 'L', 'DL'];
 
 /** Gum charting for the chosen tooth: six probing depths, bleeding, mobility, furcation, and the overall classification. */
-function GumForm({ tooth, dental }: { tooth: number; dental: DentalProps }) {
+export function GumForm({ tooth, dental }: { tooth: number; dental: { links: Pick<DentalProps['links'], 'periodontal' | 'periodontal_vocabulary'> } }) {
   const { problem, busy, post } = usePost();
   const [depths, setDepths] = useState<string[]>(['', '', '', '', '', '']);
   const [bleeding, setBleeding] = useState<boolean[]>([false, false, false, false, false, false]);

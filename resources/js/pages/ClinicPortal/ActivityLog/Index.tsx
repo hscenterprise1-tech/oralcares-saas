@@ -1,10 +1,11 @@
+import { FilterSelect } from '@/pages/ClinicPortal/Patients/components/patient360/v2/ui';
+import { useDentalLook } from '@/clinic/ui/dental';
 import { router } from '@inertiajs/react';
 import { History, IndianRupee, KeyRound, LayoutGrid, Settings2, UserRound, Users, type LucideIcon } from 'lucide-react';
 import { clean, Pager, when, type PagedList } from '@/clinic/billing/BillingFrame';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { Button } from '@/clinic/ui/Button';
-import { CARD_COLOURS, ChoiceCard, Chips } from '@/clinic/ui/colourful';
-import { Select } from '@/clinic/ui/controls';
+import { CARD_COLOURS, ChoiceCard } from '@/clinic/ui/colourful';
 import { DatePicker } from '@/clinic/ui/DatePicker';
 import { PageHeader } from '@/clinic/ui/PageHeader';
 import { EmptyState } from '@/clinic/ui/states';
@@ -31,8 +32,6 @@ interface Props {
   filters: { area: string | null; person: number | null; date: string | null };
 }
 
-/** Up to this many people are shown as chips; more than that go in a list. */
-const CHIP_LIMIT = 6;
 
 const LOOK: Record<string, { icon: LucideIcon; note: string; tone: string; wash: string }> = {
   money: { icon: IndianRupee, note: 'Bills, payments, expenses', tone: 'bg-[#D1FAE5] text-[#065F46]', wash: 'from-[#ECFDF5]' },
@@ -55,6 +54,7 @@ function Page({ entries, areas, people, signins, filters }: Props) {
   const filtered = Boolean(filters.area || filters.person || filters.date);
   const person = filters.person ? String(filters.person) : '';
   const pickPerson = (value: string) => go({ person: value ? Number(value) : null });
+  const dental = useDentalLook();
   const everyone = people.map((item) => ({ value: String(item.id), label: item.name }));
 
   return (
@@ -76,14 +76,7 @@ function Page({ entries, areas, people, signins, filters }: Props) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        {people.length > 1 &&
-          (people.length <= CHIP_LIMIT ? (
-            <Chips label="Person" value={person} options={[{ value: '', label: 'Everyone' }, ...everyone]} onChange={pickPerson} />
-          ) : (
-            <div className="w-full sm:w-56">
-              <Select aria-label="Person" value={person} onChange={(event) => pickPerson(event.target.value)} options={everyone} placeholder="Everyone" />
-            </div>
-          ))}
+        {people.length > 1 && <FilterSelect label="Person" value={person} options={[{ value: '', label: 'Everyone' }, ...everyone]} onChange={pickPerson} />}
         <label className="flex items-center gap-2 text-[13px] font-semibold text-cx-text-2">
           One day
           <span className="w-44">
@@ -119,25 +112,27 @@ function Page({ entries, areas, people, signins, filters }: Props) {
       {entries.data.length === 0 ? (
         <EmptyState title="Nothing found" description={filtered ? 'Try another card, person or day.' : 'What people do in the portal appears here.'} />
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4">
+        <ul className={cn('grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4', dental && 'max-sm:gap-2')}>
           {entries.data.map((entry) => {
             const look = LOOK[entry.area ?? 'setup'] ?? LOOK.setup;
             const Icon = look.icon;
 
             return (
-              <li key={entry.id} className={cn('flex min-w-0 flex-col rounded-[24px] bg-gradient-to-b to-white to-60% p-4 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-22px_rgba(15,60,90,0.45)]', look.wash)}>
+              <li key={entry.id} className={cn('flex min-w-0 flex-col rounded-[24px] bg-gradient-to-b to-white to-60% p-4 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-22px_rgba(15,60,90,0.45)]', look.wash, dental && 'max-sm:rounded-[18px] max-sm:p-3')}>
                 <div className="flex items-start gap-3">
-                  <span className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-2xl', look.tone)}>
+                  <span className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-2xl', look.tone, dental && 'max-sm:h-8 max-sm:w-8 max-sm:rounded-[11px]')}>
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
                     <h3 className="break-words text-[15px] font-bold leading-5 text-cx-nav-ink">{entry.what}</h3>
-                    <p className="mt-0.5 break-words text-[13px] font-semibold text-cx-text-2">{entry.who}</p>
+                    <p className="mt-0.5 break-words text-[13px] font-semibold text-cx-text-2">{entry.who}
+                      {dental && <span className="font-medium sm:hidden"> · {when(entry.at)}</span>}
+                    </p>
                   </div>
                 </div>
                 {(entry.record || entry.branch) && <p className="mt-2 break-words text-[12.5px] text-cx-text-3">{[entry.record, entry.branch].filter(Boolean).join(' · ')}</p>}
                 {entry.reason && <p className="mt-2 break-words rounded-xl bg-[#F1F5F9] px-3 py-2 text-[12.5px] text-cx-nav-ink">Reason: {entry.reason}</p>}
-                <p className="mt-auto pt-2 text-[12.5px] font-semibold tabular-nums text-cx-text-2">{when(entry.at)}</p>
+                <p className={cn('mt-auto pt-1 text-[12.5px] font-semibold tabular-nums text-cx-text-2 sm:pt-2', dental && 'max-sm:hidden')}>{when(entry.at)}</p>
               </li>
             );
           })}

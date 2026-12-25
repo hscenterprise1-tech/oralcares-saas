@@ -65,7 +65,7 @@ export type DirectoryPage = {
   per_page: number;
 };
 
-export type DirectoryView = 'mine' | 'today' | 'all';
+export type DirectoryView = 'mine' | 'today' | 'all' | 'followups' | 'covering';
 
 export type DirectoryAudience = 'owner' | 'doctor' | 'reception' | 'staff';
 
@@ -91,6 +91,8 @@ export type DirectoryFilters = {
   /** '1': only patients with a follow-up due today or overdue (a doctor's own, in a doctor's list). */
   follow_up_due: string;
   view: DirectoryView;
+  /** '' is newest first. */
+  sort?: string;
 };
 
 export type DirectoryProps = {
@@ -115,5 +117,7 @@ export type DirectoryProps = {
     profile: string | null;
     /** Null until the full registration page is built. */
     create: string | null;
+    /** Doctor cover, for whoever may give it. */
+    coverage?: string | null;
   };
 };

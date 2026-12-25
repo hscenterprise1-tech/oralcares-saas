@@ -1,5 +1,6 @@
 <?php
 
+use App\ClinicPermission;
 use App\ClinicRole;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicalProcedure;
@@ -12,6 +13,7 @@ use App\Models\PatientBillingPayment;
 use App\PaymentMethod;
 use App\Services\PaymentService;
 use App\Services\Reception\ReceptionCheckIn;
+use App\Services\Staff\ClinicRolePermissions;
 use Carbon\CarbonImmutable;
 use Tests\Support\ReceptionFixture;
 
@@ -179,6 +181,8 @@ test('cash already in the drawer when the day started is expected on top of the 
 
 test('a discount over the staff limit at checkout bills in full and waits for the owner', function () {
     $this->f->clinic->update(['billing_config' => ['discount_limit_percent' => 10]]);
+    // The desk discounts only where the owner has allowed it.
+    app(ClinicRolePermissions::class)->set($this->f->clinic, ClinicRole::Receptionist, ClinicPermission::DiscountApply, true, $this->f->owner);
     $patient = $this->f->patient('Meera', 'Iyer');
     $this->travel(5)->minutes();
     app(ReceptionCheckIn::class)->checkIn($this->f->clinic, $this->f->branch, $patient, doctor: $this->me);

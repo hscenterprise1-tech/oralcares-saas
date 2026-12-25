@@ -7,6 +7,7 @@ use App\LeadStatus;
 use App\Models\Lead;
 use App\Models\User;
 use App\Support\CrmScope;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -363,6 +364,22 @@ class DealsQueryService
 
         if (filled($filters['created_to'] ?? null)) {
             $query->whereDate('created_at', '<=', $filters['created_to']);
+        }
+
+        /*
+         * The day a deal reached its current stage. With `stage=won` this lists exactly the deals the CEO dashboard
+         * counts as "won" in a period, which is how that tile reaches its records. Both dates are needed: half a window
+         * is not the figure on the tile.
+         */
+        if (filled($filters['stage_entered_from'] ?? null) && filled($filters['stage_entered_to'] ?? null)) {
+            try {
+                $query->stageEnteredBetween(
+                    CarbonImmutable::parse((string) $filters['stage_entered_from'])->startOfDay(),
+                    CarbonImmutable::parse((string) $filters['stage_entered_to'])->endOfDay(),
+                );
+            } catch (\Throwable) {
+                /* An unreadable date narrows nothing, like any other filter value the page cannot use. */
+            }
         }
     }
 

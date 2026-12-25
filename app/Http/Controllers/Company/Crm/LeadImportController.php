@@ -29,7 +29,7 @@ class LeadImportController extends Controller
 
     public function preview(Request $request): JsonResponse
     {
-        Gate::authorize('create', Lead::class);
+        Gate::authorize('crm.leads.import');
 
         $request->validate([
             'file' => 'required|file|mimes:csv,txt|max:10240',
@@ -42,7 +42,7 @@ class LeadImportController extends Controller
 
     public function process(Request $request): JsonResponse
     {
-        Gate::authorize('create', Lead::class);
+        Gate::authorize('crm.leads.import');
 
         $request->validate([
             'rows' => 'required|array|min:1',
@@ -101,7 +101,7 @@ class LeadImportController extends Controller
 
     public function status(Request $request, LeadImport $import): JsonResponse
     {
-        Gate::authorize('create', Lead::class);
+        Gate::authorize('crm.leads.import');
 
         $orgId = $request->user()?->resolveOrganizationId();
 

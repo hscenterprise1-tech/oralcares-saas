@@ -43,13 +43,20 @@ class PatientFamily
                 ->groupBy('patient_id')->selectRaw('patient_id, sum(outstanding_balance) as due')->toBase()->pluck('due', 'patient_id')
             : null;
 
-        return $links->map(function (PatientFamilyLink $link) use ($patient, $others, $dues) {
+        // Being related opens nobody's record: a relative is named only to whoever may open that patient.
+        $access = app(PatientBranchAccess::class);
+
+        return $links->map(function (PatientFamilyLink $link) use ($patient, $others, $dues, $access) {
             $fromPatient = $link->patient_id === $patient->id;
             $other = $others->get($fromPatient ? $link->relative_patient_id : $link->patient_id);
             if ($other === null) {
                 return null;
             }
             $relation = $fromPatient ? $link->relation : (PatientFamilyLink::RELATIONS[$link->relation] ?? 'other');
+
+            if (! $access->allows($other)) {
+                return ['link_id' => $link->id, 'patient_id' => null, 'name' => null, 'uhid' => null, 'relation' => PatientFamilyLink::LABELS[$relation] ?? PatientFamilyLink::LABELS['other'], 'due' => null, 'url' => null];
+            }
 
             return [
                 'link_id' => $link->id,

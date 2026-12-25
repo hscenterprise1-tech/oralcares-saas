@@ -11,6 +11,7 @@ use App\Models\LoginHistory;
 use App\Models\User;
 use App\Services\Auth\ClinicPasswordTokenService;
 use App\Services\CRM\DealConversationService;
+use App\Services\Onboarding\OwnerInvitationService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -112,7 +113,7 @@ class AdminHandoverService
      */
     protected function message(User $admin, Clinic $clinic, string $link): string
     {
-        $name = trim(explode(' ', (string) $admin->name)[0] ?: 'there');
+        $name = OwnerInvitationService::greetingName((string) $admin->name);
 
         return implode("\n\n", [
             "Hi {$name}, your {$clinic->name} workspace is ready.",

@@ -12,6 +12,7 @@ use App\Shared\Notification\DTO\SendNotificationDTO;
 use App\Shared\Notification\Enums\NotificationCategory;
 use App\Shared\Notification\Services\NotificationEngineService;
 use App\UserType;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Throwable;
 
@@ -76,11 +77,41 @@ class WorkplaceNotifier
     {
         setPermissionsTeamId(CompanyRoleService::TEAM);
 
-        return $this->staff()
-            ->merge(User::where('user_type', UserType::MasterAdmin->value)->get())
-            ->unique('id')
+        return $this->candidates()
             ->filter(fn (User $user) => $user->id !== $except && $user->can($permission))
             ->values();
+    }
+
+    /**
+     * Whether anybody at all holds the permission — the same answer as `! holders()->isEmpty()`, which stops at the
+     * first holder instead of working through everyone.
+     */
+    public function hasHolder(string $permission, ?int $except = null): bool
+    {
+        setPermissionsTeamId(CompanyRoleService::TEAM);
+
+        return $this->candidates()->contains(fn (User $user) => $user->id !== $except && $user->can($permission));
+    }
+
+    /**
+     * Everyone who might hold a permission, with their roles and permissions already read.
+     *
+     * `can()` works from the person's own roles and permissions. Left to load them itself it asks the database twice for
+     * every person on staff, which is what made a page that only needed to know whether somebody could approve cost
+     * hundreds of queries; here it is three in all, however many people there are.
+     *
+     * @return Collection<int, User>
+     */
+    private function candidates(): Collection
+    {
+        $people = $this->staff()
+            ->merge(User::where('user_type', UserType::MasterAdmin->value)->get())
+            ->unique('id')
+            ->values();
+
+        EloquentCollection::make($people)->load(['roles.permissions', 'permissions']);
+
+        return $people;
     }
 
     /** @return Collection<int, User> */

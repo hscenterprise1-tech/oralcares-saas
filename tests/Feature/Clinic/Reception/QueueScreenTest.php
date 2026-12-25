@@ -47,8 +47,8 @@ test('anyone with the signed link sees who is going in and who is next, by token
         ->assertInertia(fn (Assert $page) => $page->component('Public/QueueScreen')
             ->where('clinic', $this->f->clinic->name)
             ->where('screen.now', [
-                ['token' => 3, 'doctor' => 'Dr. Asha Mehta', 'called' => true],
-                ['token' => 2, 'doctor' => 'Dr. Asha Mehta', 'called' => false],
+                ['token' => 3, 'doctor' => 'Dr. Asha Mehta', 'called' => true, 'at' => ClinicClock::now()->subMinute()->getTimestamp(), 'floor' => null],
+                ['token' => 2, 'doctor' => 'Dr. Asha Mehta', 'called' => false, 'at' => null, 'floor' => null],
             ])
             // Longest wait first.
             ->where('screen.next', [['token' => 4, 'doctor' => 'Dr. Asha Mehta'], ['token' => 5, 'doctor' => 'Dr. Asha Mehta']])

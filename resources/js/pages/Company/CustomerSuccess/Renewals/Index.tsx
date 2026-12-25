@@ -164,7 +164,7 @@ export default function Renewals({ periods = [], renewals = [], eligibleOwners =
                   'flex min-w-0 flex-col rounded-[18px] p-3 text-left transition-shadow focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ovs-crm-ink/25',
                   active ? 'text-white shadow-ovs-crmCard' : 'shadow-ovs-crmPanel hover:shadow-ovs-crmCard',
                 )}
-                style={active ? { background: `linear-gradient(145deg, ${hue}, color-mix(in srgb, ${hue} 55%, #17123F))` } : washStyle(hue, 12)}
+                style={active ? { background: `linear-gradient(145deg, ${hue}, color-mix(in srgb, ${hue} 55%, #08162B))` } : washStyle(hue, 12)}
               >
                 <span className={cn('truncate text-[13px] font-semibold', ! active && 'text-ovs-crm-text-primary')}>{meta.title}</span>
                 <span className={cn('mt-1 text-[26px] font-light leading-none tracking-[-0.05em] tabular-nums', ! active && 'text-ovs-crm-text-primary')}>{entry.count}</span>

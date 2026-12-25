@@ -8,6 +8,7 @@ use App\Models\ClinicWhatsAppMessage;
 use App\Models\Notification;
 use App\Models\PatientBillingPayment;
 use App\Models\User;
+use App\Services\NotificationService;
 use App\Services\WhatsApp\ClinicWhatsApp;
 use Illuminate\Support\Str;
 
@@ -38,6 +39,7 @@ class PaymentMessages
         $clinic = Clinic::query()->findOrFail($payment->clinic_id);
         $notifications = Notification::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)
             ->whereIn('event_key', collect(self::KINDS)->keys()->map(fn (string $kind) => "{$kind}:{$payment->id}")->all())
+            ->with(['template' => fn ($query) => $query->withoutGlobalScopes()])
             ->get()->keyBy('event_key');
         $deliveries = ClinicWhatsAppMessage::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)
             ->whereIn('notification_id', $notifications->pluck('id'))->get()->keyBy('notification_id');
@@ -52,8 +54,10 @@ class PaymentMessages
             $delivery = $deliveries->get($notification->id);
             [$state, $detail, $at] = match (true) {
                 $delivery !== null => [$delivery->status, $delivery->failure_reason, ($delivery->read_at ?? $delivery->delivered_at ?? $delivery->sent_at ?? $delivery->failed_at)?->toIso8601String()],
-                $notification->channel !== 'whatsapp' => ['not_whatsapp', 'WhatsApp is not set up to send this message for the clinic, so nothing was sent on WhatsApp.', null],
-                $notification->status === 'failed' => ['failed', $notification->failed_reason, null],
+                // Still waiting or skipped, and the clinic's WhatsApp cannot carry it (or an older row names another channel).
+                $notification->channel !== 'whatsapp' || (in_array($notification->status, ['pending', 'processing', NotificationService::SKIPPED], true)
+                    && ! $this->whatsApp->carries($clinic, (string) $notification->template?->code)) => ['not_whatsapp', 'WhatsApp is not set up to send this message for the clinic, so nothing was sent on WhatsApp.', null],
+                in_array($notification->status, ['failed', NotificationService::SKIPPED], true) => [$notification->status, $notification->failed_reason, null],
                 default => ['waiting', null, null],
             };
             $messages[] = [

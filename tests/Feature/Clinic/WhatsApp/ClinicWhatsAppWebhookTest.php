@@ -48,7 +48,7 @@ test('a status naming another number cannot touch a message sent on this one', f
     expect($message->fresh()->status)->toBe('sent');
 });
 
-test('a reply on a clinic\'s own number is that clinic\'s; on the common number, the clinic that last wrote to that phone', function () {
+test('a reply on a clinic\'s own number is that clinic\'s; on the common number, the only clinic that wrote to that phone', function () {
     ($this->sent)($this->a, $this->shared, 'wamid.A3', '919811100009');
     $reply = fn (string $from, string $id) => ['messages' => [['from' => $from, 'id' => $id, 'type' => 'text', 'text' => ['body' => 'Thank you'], 'timestamp' => time()]]];
 
@@ -98,4 +98,16 @@ test('in production a webhook with no app secret configured is refused, never tr
 
 test('a wrong signature is refused everywhere', function () {
     $this->call('POST', '/webhooks/clinic-whatsapp', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_HUB_SIGNATURE_256' => 'sha256=bad'], '{}')->assertForbidden();
+});
+
+test('a patient of two clinics on the common number: a reply reaches only the clinic it answers, or none', function () {
+    ($this->sent)($this->a, $this->shared, 'wamid.TWO-A', '919811100055');
+    ($this->sent)($this->b, $this->shared, 'wamid.TWO-B', '919811100055');
+    $reply = fn (string $id, array $more = []) => ['messages' => [['from' => '919811100055', 'id' => $id, 'type' => 'text', 'text' => ['body' => 'My tooth hurts'], 'timestamp' => time(), ...$more]]];
+
+    ($this->post)('PN-SHARED', $reply('wamid.PLAIN'))->assertOk();
+    ($this->post)('PN-SHARED', $reply('wamid.TO-A', ['context' => ['id' => 'wamid.TWO-A']]))->assertOk();
+
+    $inbound = ClinicWhatsAppMessage::query()->withoutGlobalScopes()->where('direction', 'inbound')->get();
+    expect($inbound)->toHaveCount(1)->and($inbound->sole()->clinic_id)->toBe($this->a->clinic->id);
 });

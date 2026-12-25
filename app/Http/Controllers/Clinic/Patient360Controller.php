@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Clinic;
 use App\ClinicPermission;
 use App\Http\Controllers\Controller;
 use App\Models\AttachedDocument;
+use App\Models\Branch;
 use App\Models\Clinic;
 use App\Models\ClinicalEncounter;
 use App\Models\ClinicalOrderItem;
@@ -20,6 +21,7 @@ use App\Services\Billing\ClinicPackages;
 use App\Services\Billing\PatientAdvanceSummary;
 use App\Services\Clinical\ClinicalCatalogue;
 use App\Services\Clinical\ImageRecord;
+use App\Services\Clinical\ImagingRequests;
 use App\Services\ClinicContext;
 use App\Services\Patient\Patient360\Patient360Access;
 use App\Services\Patient\Patient360\Patient360DoctorVisit;
@@ -27,12 +29,15 @@ use App\Services\Patient\Patient360\Patient360Printables;
 use App\Services\Patient\Patient360\Patient360SectionPolicy;
 use App\Services\Patient\Patient360\Patient360Sections;
 use App\Services\Patient\Patient360\Patient360Summary;
+use App\Services\Patient\PatientBranchAccess;
 use App\Services\Patient\PatientClinicalEntries;
 use App\Services\Patient\PatientFamily;
+use App\Services\Patient\PatientMergeReversal;
 use App\Services\Physio\PhysioCareSummary;
 use App\Services\Security\Malware\ScannedUploadIntake;
 use App\Services\Security\Malware\UploadRejectedException;
 use App\Services\Security\SecurityAudit;
+use App\Services\Staff\BranchPlacement;
 use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\Clinical\DefaultClinicalCatalogue;
 use App\Support\ClinicClock;
@@ -71,18 +76,20 @@ class Patient360Controller extends Controller
 
     public function show(Request $request, Patient $patient): Response|RedirectResponse
     {
+        // A deleted record is kept in the database as history; it no longer opens (another clinic's answers 403 as before).
+        if ($patient->status === PatientStatus::Deleted && $patient->clinic_id === $this->clinicContext->clinic()?->id) {
+            $this->authorize('viewAny', Patient::class);
+
+            return redirect()->route('clinic.patients.index')->with('success', 'The patient was deleted.');
+        }
         $this->authorize('view', $patient);
         $this->assertInClinic($patient);
         // A merged record is kept for history; its chart lives on the survivor.
         if ($patient->status === PatientStatus::Merged) {
-            $survivorId = PatientMerge::query()->where('clinic_id', $patient->clinic_id)->where('source_patient_id', $patient->id)->value('survivor_patient_id');
+            $survivorId = PatientMerge::query()->where('clinic_id', $patient->clinic_id)->where('source_patient_id', $patient->id)->latest('id')->value('survivor_patient_id');
             if ($survivorId) {
                 return redirect()->route('clinic.patients.show', $survivorId)->with('success', 'This record was merged into this patient.');
             }
-        }
-        // A deleted record is kept in the database as history; it no longer opens.
-        if ($patient->status === PatientStatus::Deleted) {
-            return redirect()->route('clinic.patients.index')->with('success', 'The patient was deleted.');
         }
         app(SecurityAudit::class)->record('patient.viewed', $patient);
 
@@ -191,6 +198,11 @@ class Patient360Controller extends Controller
                 'governance_direct' => route('clinic.approvals.direct'),
                 'owner_mode' => route('clinic.owner-mode.store'),
                 'patients_index' => route('clinic.patients.index'),
+                // Merging a duplicate: who looks alike, and the search for any other record.
+                'duplicates' => $lens['governance']['patient.merge'] !== null ? route('clinic.patients.duplicates', $patient, false) : null,
+                'patient_directory' => $lens['governance']['patient.merge'] !== null ? route('clinic.patients.directory', [], false) : null,
+                'compare' => $lens['governance']['patient.merge'] !== null ? route('clinic.patients.compare', [$patient, '__OTHER__'], false) : null,
+                'merges' => $lens['governance']['patient.unmerge'] !== null && PatientMergeReversal::ready() ? route('clinic.patients.merges', $patient, false) : null,
             ],
             'actions' => collect($this->policy->actions($user, $patient, $open, $pending))
                 ->map(fn (array $action) => [...$action, 'available' => $this->actionAvailable($action)])->values()->all(),
@@ -223,10 +235,18 @@ class Patient360Controller extends Controller
                     'notes' => route('clinic.patients.medical-notes.update', $patient),
                     'severities' => DefaultClinicalCatalogue::SEVERITIES,
                 ] : null,
+            // Opening the record to another branch: for whoever may edit it, while some branch cannot yet.
+            'branch_share' => $user->can('update', $patient) && Branch::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->count() > 1
+                ? ['list_url' => route('clinic.patients.branches.index', $patient, false), 'url' => route('clinic.patients.branches.store', $patient, false), 'remove_url' => route('clinic.patients.branches.destroy', [$patient, '__BRANCH__'], false)]
+                : null,
             // Practitioners only, with the specialty they recorded (or none).
             'practitioners' => ($fields['appointments'] || $this->access->canManageFollowUps($user) || $user->can('update', $patient))
                 ? ClinicEmployee::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('status', 'active')
                     ->whereHas('practitionerProfile')->with('practitionerProfile:id,clinic_employee_id,specialty')
+                    // Only doctors placed at the branch being worked in (or placed nowhere yet), as at the desk.
+                    ->when($this->clinicContext->branch(), fn ($query, $branch) => $query->where(fn ($placed) => $placed
+                        ->when(app(BranchPlacement::class)->unplacedShowEverywhere($patient->clinic_id), fn ($unplaced) => $unplaced->whereDoesntHave('branches'), fn ($unplaced) => $unplaced->whereRaw('0 = 1'))
+                        ->orWhereHas('branches', fn ($branches) => $branches->whereKey($branch->id)->where('clinic_employee_branches.is_active', true))))
                     ->orderBy('name')->limit(200)->get(['id', 'name'])
                     ->map(fn (ClinicEmployee $employee) => ['id' => $employee->id, 'name' => $employee->name, 'specialty' => $employee->practitionerProfile?->specialty])
                     ->values()
@@ -266,7 +286,7 @@ class Patient360Controller extends Controller
         $this->authorize('view', $patient);
         $clinic = $this->assertInClinic($patient);
         if ($patient->status === PatientStatus::Merged) {
-            $survivorId = PatientMerge::query()->where('clinic_id', $patient->clinic_id)->where('source_patient_id', $patient->id)->value('survivor_patient_id');
+            $survivorId = PatientMerge::query()->where('clinic_id', $patient->clinic_id)->where('source_patient_id', $patient->id)->latest('id')->value('survivor_patient_id');
             if ($survivorId) {
                 return redirect()->route('clinic.patients.print', $survivorId);
             }
@@ -378,8 +398,16 @@ class Patient360Controller extends Controller
      */
     public function uploadDocument(Request $request, Patient $patient): RedirectResponse
     {
-        $this->authorize('view', $patient);
+        // Whoever may open the record files to it. Someone who only takes images files an image for a patient
+        // with an imaging request still open, without being able to open their record.
+        if (! $request->user()->can('view', $patient)) {
+            abort_unless($request->user()->hasClinicPermission(ClinicPermission::ImagingManage)
+                && array_key_exists((string) $request->input('document_type'), ImageRecord::TYPES)
+                && ImagingRequests::isOpenFor($patient, app(PatientBranchAccess::class)->branchIds()), 403);
+        }
         $clinic = $this->assertInClinic($patient);
+        // A closed record is history; new files belong on the current patient record.
+        abort_if(in_array($patient->status, [PatientStatus::Merged, PatientStatus::Deleted], true), 403, 'This record is closed. Add the file to the current patient record.');
 
         $validated = $request->validate([
             'document' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'],
@@ -418,6 +446,15 @@ class Patient360Controller extends Controller
 
         $file = $request->file('document');
         $fileName = ($validated['title'] ?? null) ?: $file->getClientOriginalName();
+
+        // The same file sent again (a retry on a slow phone, a second tap, a file picked twice) is filed once: nothing is stored twice.
+        $already = AttachedDocument::query()->where('clinic_id', $clinic->id)->where('patient_id', $patient->id)
+            ->where('file_sha256', hash_file('sha256', $file->getRealPath()))
+            ->where('document_type', $validated['document_type'] ?? 'medical_report')
+            ->where('encounter_id', $encounterId)->where('clinical_order_item_id', $orderItem?->id)->exists();
+        if ($already) {
+            return back()->with('success', "'{$fileName}' is already on this record.");
+        }
 
         try {
             $admitted = app(ScannedUploadIntake::class)->admit($file, "clinic_{$clinic->id}/patients/{$patient->id}/documents");

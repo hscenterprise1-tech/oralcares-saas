@@ -92,12 +92,15 @@ class LeaveController extends Controller
         $query = CompanyEmployee::query()->with('user:id,name', 'department:id,name');
         PeopleScope::restrict($query, $user, 'view-leave', 'id');
 
-        $rows = $query->get()->map(fn (CompanyEmployee $employee) => [
+        $employees = $query->get();
+        $balances = $this->balances->forEmployees($employees, $year);
+
+        $rows = $employees->map(fn (CompanyEmployee $employee) => [
             'employee_id' => $employee->id,
             'name' => $employee->user?->name ?? $employee->employee_code,
             'employee_code' => $employee->employee_code,
             'department' => $employee->department?->name,
-            'balances' => $this->balances->forEmployee($employee, $year),
+            'balances' => $balances[$employee->id],
         ])->values();
 
         return Inertia::render('Company/People/LeaveBalances', [

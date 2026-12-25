@@ -61,9 +61,9 @@ export function BestTimeCard({ data }: { data: BestTimes }) {
               interval={0}
               tickLine={false}
               axisLine={false}
-              tick={{ fontSize: 10.5, fill: '#7A8499' }}
+              tick={{ fontSize: 12, fill: '#475569' }}
             />
-            <YAxis tickFormatter={(v) => `${v}%`} domain={[0, 100]} tickLine={false} axisLine={false} width={38} tick={{ fontSize: 10.5, fill: '#7A8499' }} />
+            <YAxis tickFormatter={(v) => `${v}%`} domain={[0, 100]} tickLine={false} axisLine={false} width={38} tick={{ fontSize: 12, fill: '#475569' }} />
             <Tooltip
               cursor={{ fill: 'rgba(124,111,224,0.08)' }}
               formatter={(value, _name, item) => [`${value}% read of ${item.payload.delivered} delivered`, 'Read rate']}

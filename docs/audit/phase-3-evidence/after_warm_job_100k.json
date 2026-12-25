@@ -1,0 +1,27 @@
+{
+    "warm_job_month": {
+        "status": "counted",
+        "ms": 40705,
+        "peak_memory_mb_after": 226
+    },
+    "page_read_after_warm": {
+        "ms": 58,
+        "queries": 39
+    },
+    "page_read_after_warm_again": {
+        "ms": 33,
+        "queries": 38
+    },
+    "approvals": {
+        "ms": 10,
+        "queries": 14
+    },
+    "health": {
+        "ms": 12,
+        "queries": 14
+    },
+    "activity": {
+        "ms": 3,
+        "queries": 2
+    }
+}

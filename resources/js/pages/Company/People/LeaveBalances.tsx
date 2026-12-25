@@ -26,7 +26,7 @@ import { PeopleShell } from './components/PeopleShell';
  * exactly that.
  */
 
-const HUE = { violet: '#7C6FE0', green: '#2FA96B', coral: '#EF5B39' } as const;
+const HUE = { violet: '#235496', green: '#2FA96B', coral: '#EF5B39' } as const;
 
 interface Balance {
   leave_type_id: number;

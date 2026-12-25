@@ -2,6 +2,7 @@
 
 use App\AppointmentStatus;
 use App\BillingStatus;
+use App\BranchStatus;
 use App\ClinicPermission;
 use App\ClinicRole;
 use App\Models\Appointment;
@@ -324,7 +325,7 @@ test('a booking made with the same mobile is found here, safely', function () {
     $book(['practitioner_id' => $this->raj->id, 'scheduled_at' => CarbonImmutable::parse('2026-10-10 16:00')]);
     expect($match('9811100124'))->toHaveCount(2);
 
-    $book(['branch_id' => Branch::factory()->create(['clinic_id' => $this->f->clinic->id])->id]);
+    $book(['branch_id' => Branch::factory()->create(['clinic_id' => $this->f->clinic->id, 'status' => BranchStatus::Inactive])->id]);
     $book(['patient_id' => $this->f->patient()->id]);
     $book(['scheduled_at' => CarbonImmutable::parse('2026-10-11 11:00')]);
     expect($match('9811100124'))->toHaveCount(2);

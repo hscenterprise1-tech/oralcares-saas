@@ -6,7 +6,7 @@ export default defineConfig({
     plugins: [
         laravel({
             /* app.js serves the server-rendered pages (sign-in, profile); app.tsx the rest. */
-            input: ['resources/css/app.css', 'resources/js/app.tsx', 'resources/js/app.js'],
+            input: ['resources/css/app.css', 'resources/js/app.tsx', 'resources/js/app.js', 'resources/js/upi-qr.ts'],
             refresh: true,
         }),
         react(),

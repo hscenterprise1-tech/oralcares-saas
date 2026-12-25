@@ -1,6 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import { KeyRound, LinkIcon } from 'lucide-react';
 import { AuthButton, AuthField, AuthInput } from '../components/AuthControls';
+import { AuthStatus } from '../components/AuthStatus';
 import { ClinicPreAuthShell } from '../components/ClinicPreAuthShell';
 import { PasswordInput } from '../components/PasswordInput';
 
@@ -69,24 +70,22 @@ export default function SetupPassword({ status, mode, email, clinicName, clinicL
         clinicName={clinicName}
         clinicLogo={clinicLogo}
       >
-        <div className="flex flex-col items-center py-2 text-center">
-          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-clinic-accent-coral-soft">
-            <LinkIcon className="h-7 w-7 text-clinic-accent-coral" aria-hidden="true" />
-          </div>
-          <h2 className="text-[20px] font-bold tracking-[-0.022em] text-clinic-ink [text-wrap:balance]">
-            This link doesn&apos;t work anymore
-          </h2>
-          <p className="mt-2 max-w-[34ch] text-[13px] leading-relaxed text-clinic-secondary">{copy.deadBody}</p>
-
-          {mode === 'reset' && (
-            <Link
-              href={route('clinic.password.request') + window.location.search}
-              className="mt-6 flex min-h-[44px] items-center rounded text-[13px] font-semibold text-clinic-brand-strong hover:text-clinic-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clinic-ink/25"
-            >
-              Send me a new link
-            </Link>
-          )}
-        </div>
+        <AuthStatus
+          icon={LinkIcon}
+          title="This link doesn't work anymore"
+          action={
+            mode === 'reset' && (
+              <Link
+                href={route('clinic.password.request') + window.location.search}
+                className="mt-6 flex h-[52px] w-full items-center justify-center rounded-[16px] bg-[#0F766E] text-[16px] font-semibold text-white hover:bg-[#0B5F59] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#99F6E4]"
+              >
+                Send me a new link
+              </Link>
+            )
+          }
+        >
+          {copy.deadBody}
+        </AuthStatus>
       </ClinicPreAuthShell>
     );
   }

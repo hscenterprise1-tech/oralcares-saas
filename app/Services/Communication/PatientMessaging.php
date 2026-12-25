@@ -2,6 +2,7 @@
 
 namespace App\Services\Communication;
 
+use App\BranchStatus;
 use App\Models\Appointment;
 use App\Models\Branch;
 use App\Models\Clinic;
@@ -27,7 +28,6 @@ use App\Models\PatientVisit;
 use App\Models\PhysioSession;
 use App\Models\Prescription;
 use App\Models\TreatmentPlan;
-use App\Services\ChannelResolverService;
 use App\Services\NotificationService;
 use App\Services\WhatsApp\ClinicWhatsApp;
 use App\Support\ClinicClock;
@@ -56,9 +56,20 @@ use Illuminate\Support\Str;
  */
 class PatientMessaging
 {
+    /**
+     * The only way a patient is messaged: WhatsApp, or not at all. A message WhatsApp cannot carry stays in the record
+     * as skipped or failed with the reason; it is never sent, or shown as waiting, on another channel.
+     */
+    public const CHANNEL = 'whatsapp';
+
+    /** Shown beside a message still waiting while the clinic's WhatsApp cannot carry it. */
+    public const CANNOT_SEND_NOW = 'WhatsApp cannot send it now, so it will not go unless that changes.';
+
+    /** Shown for a record an older release marked sent on a channel that carried nothing. */
+    public const NEVER_SENT = 'It was never on WhatsApp, so the patient was not told.';
+
     public function __construct(
         protected NotificationService $notifications,
-        protected ChannelResolverService $channels,
         protected ClinicWhatsApp $whatsApp,
         protected PatientMessageEligibility $eligibility,
     ) {}
@@ -170,17 +181,37 @@ class PatientMessaging
         ]);
     }
 
+    /** What stands in for a message that states an amount, for someone who may not see billing. */
+    public const AMOUNT_HIDDEN = 'This message states an amount. It is shown to those who may see billing.';
+
+    /** Whether a message's words carry money (what was billed, paid or is still owed). */
+    public static function statesMoney(Notification $message): bool
+    {
+        return array_intersect_key((array) ($message->metadata['placeholders'] ?? []), ['amount' => true, 'balance' => true]) !== [];
+    }
+
     /**
      * The reminder the day before and, for a clinic that switched it on in
      * WhatsApp, a second one a couple of hours before.
      */
     private function scheduleReminder(Appointment $appointment): void
     {
-        $this->remindBefore($appointment, 'appointment_reminder', '', (int) config('clinic_messages.reminder_hours_before', 24));
+        $clinic = Clinic::query()->findOrFail($appointment->clinic_id);
+        $this->remindBefore($appointment, 'appointment_reminder', '', $this->reminderHours($clinic));
 
-        if ($this->whatsApp->carries(Clinic::query()->findOrFail($appointment->clinic_id), 'appointment_reminder_soon')) {
+        if ($this->whatsApp->carries($clinic, 'appointment_reminder_soon')) {
             $this->remindBefore($appointment, 'appointment_reminder_soon', 'soon:', (int) config('clinic_messages.second_reminder_hours_before', 2));
         }
+    }
+
+    /** How long before the visit the first reminder goes: the clinic's choice, else 24 hours. */
+    public function reminderHours(Clinic $clinic): int
+    {
+        $settings = $this->whatsApp->settings($clinic);
+
+        return (int) (($clinic->communication_config['reminder_hours_before'] ?? null)
+            ?: ($settings->exists ? $settings->reminder_lead_hours : null)
+            ?: config('clinic_messages.reminder_hours_before', 24));
     }
 
     /**
@@ -244,7 +275,11 @@ class PatientMessaging
      */
     private function send(int $clinicId, ?int $branchId, int $patientId, string $code, string $eventKey, array $placeholders, ?CarbonInterface $sendAt = null): ?Notification
     {
-        if (Notification::query()->where('clinic_id', $clinicId)->where('event_key', $eventKey)->exists()) {
+        $existing = Notification::query()->where('clinic_id', $clinicId)->where('event_key', $eventKey)->first();
+        // A reminder withdrawn by a change that left the time as it was (another doctor, say) is wanted again:
+        // the same row is queued afresh, so there is still never a second one.
+        $revive = $existing !== null && $existing->status === 'cancelled' && str_starts_with($code, 'appointment_reminder') && $sendAt !== null;
+        if ($existing !== null && ! $revive) {
             return null;
         }
 
@@ -263,6 +298,19 @@ class PatientMessaging
         }
 
         $clinic = Clinic::query()->findOrFail($clinicId);
+        $placeholders = $this->namedByBranch($placeholders, $clinicId, $branchId);
+
+        if ($revive) {
+            $existing->forceFill([
+                'status' => 'pending',
+                'branch_id' => $branchId,
+                'scheduled_at' => $sendAt->format('Y-m-d H:i:s'),
+                'metadata' => ['placeholders' => $placeholders] + (array) $existing->metadata,
+                'failed_reason' => null,
+            ])->save();
+
+            return $existing;
+        }
 
         try {
             // A savepoint, so losing a race to the unique key leaves the
@@ -273,7 +321,7 @@ class PatientMessaging
                     $branchId ? Branch::query()->withoutGlobalScopes()->find($branchId) : null,
                     'patient',
                     $patientId,
-                    $this->channelFor($clinic, $code, $patientId),
+                    self::CHANNEL,
                     str_starts_with($code, 'appointment') ? 'high' : 'medium',
                     $this->template($clinic, $code),
                     $placeholders,
@@ -511,11 +559,9 @@ class PatientMessaging
      * clinic's preferred other channel. Decided again when the message is
      * sent (`NotificationService`), so a later settings change applies.
      */
-    public function channelFor(Clinic $clinic, string $code, int $patientId): string
+    public function carriedByWhatsApp(Clinic $clinic, string $code): bool
     {
-        return $this->whatsApp->carries($clinic, $code)
-            ? 'whatsapp'
-            : $this->channels->resolvePreferredChannel($clinic, 'patient', $patientId, except: ['whatsapp']);
+        return $this->whatsApp->carries($clinic, $code);
     }
 
     /**
@@ -615,6 +661,31 @@ class PatientMessaging
     private function clinicName(int $clinicId): string
     {
         return (string) Clinic::query()->whereKey($clinicId)->value('name');
+    }
+
+    /**
+     * A clinic with more than one active branch signs its messages with the branch the patient is dealing with
+     * ("Smile Clinic · Koregaon Park"). The message still has the same variables, so no template changes.
+     *
+     * @param  array<string, mixed>  $placeholders
+     * @return array<string, mixed>
+     */
+    private function namedByBranch(array $placeholders, int $clinicId, ?int $branchId): array
+    {
+        if ($branchId === null || ! isset($placeholders['clinic'])) {
+            return $placeholders;
+        }
+
+        $branches = Branch::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)->where('status', BranchStatus::Active->value);
+        if ((clone $branches)->count() < 2) {
+            return $placeholders;
+        }
+        $name = (clone $branches)->whereKey($branchId)->value('name');
+        if (blank($name) || $name === $placeholders['clinic']) {
+            return $placeholders;
+        }
+
+        return [...$placeholders, 'clinic' => $placeholders['clinic'].' · '.$name];
     }
 
     private function branchOfEncounter(?int $encounterId): ?int

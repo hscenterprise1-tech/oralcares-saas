@@ -69,6 +69,8 @@ export type Patient360Context = {
   medical_notes_updated_by: string | null;
   /** Whether conditions and medicines were sent at all (clinical roles). */
   clinical: boolean;
+  /** Whether allergies and alerts were sent at all: not to billing or accounts. */
+  safety: boolean;
 };
 
 export type MedicalCondition = {
@@ -159,7 +161,8 @@ export type Patient360Overview = {
   } | null;
   /** Family at the same clinic (`PatientFamily`); the add and remove addresses are null without edit rights. */
   family: {
-    members: { link_id: number; patient_id: number; name: string; uhid: string | null; relation: string; due: number | null; url: string }[];
+    /** A relative outside the viewer's scope arrives as the relation alone. */
+    members: { link_id: number; patient_id: number | null; name: string | null; uhid: string | null; relation: string; due: number | null; url: string | null }[];
     add_url: string | null;
     remove_url: string | null;
     search_url: string;
@@ -325,4 +328,6 @@ export type Patient360Props = {
   condition_editor: ConditionEditor | null;
   /** Managing alerts and notes (`PatientSafetyController`); `resolve` holds `__ALERT__` for the alert id. */
   safety_editor: SafetyEditor | null;
+  /** Opening the record to another branch: null without the right, or when every branch already can. */
+  branch_share?: { list_url: string; url: string; remove_url: string } | null;
 };

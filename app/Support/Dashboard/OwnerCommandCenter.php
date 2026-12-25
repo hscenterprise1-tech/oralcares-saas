@@ -105,14 +105,18 @@ class OwnerCommandCenter
      * to load reports `error` without taking the page down.
      *
      * @param  array<string, string>  $routeParameters
+     * @param  list<string>|null  $only  read just these sections
      * @return array<string, array<string, mixed>>
      */
-    public function sections(array $routeParameters = []): array
+    public function sections(array $routeParameters = [], ?array $only = null): array
     {
         $this->routeParameters = $routeParameters;
         $sections = [];
 
         foreach (['mine', 'setup', 'today', 'schedule', 'money', 'dues', 'callbacks', 'spending', 'decisions', 'branches', 'stock', 'practice', 'dental', 'doctors', 'closures', 'people', 'security', 'activity'] as $name) {
+            if ($only !== null && ! in_array($name, $only, true)) {
+                continue;
+            }
             if (in_array($name, self::OWNER_SECTIONS, true) && ! ($this->access->isOwner() && $this->access->ownerModeActive())) {
                 continue;
             }
@@ -130,6 +134,19 @@ class OwnerCommandCenter
         }
 
         return $sections;
+    }
+
+    /**
+     * This month's money, for a member the dashboard has already allowed to see it (the section itself is the owner's).
+     *
+     * @param  array<string, string>  $routeParameters
+     * @return array<string, mixed>|null
+     */
+    public function monthMoney(array $routeParameters = []): ?array
+    {
+        $this->routeParameters = $routeParameters;
+
+        return $this->money();
     }
 
     /* ------------------------------------------------------- their own day */
@@ -375,7 +392,7 @@ class OwnerCommandCenter
      */
     protected function money(): ?array
     {
-        if (! $this->access->allows(['permissions' => ['billing.view'], 'module' => 'billing'])) {
+        if (! $this->access->allows(['permissions_all' => ['billing.view', 'collections.view'], 'module' => 'billing'])) {
             return null;
         }
 
@@ -454,7 +471,7 @@ class OwnerCommandCenter
      */
     protected function spending(): ?array
     {
-        if (! $this->access->allows(['permissions' => ['expense.manage']])) {
+        if (! $this->access->allows(['permissions' => ['expense.view']])) {
             return null;
         }
 
@@ -463,7 +480,7 @@ class OwnerCommandCenter
         if ($membership === null || $user === null) {
             return null;
         }
-        $reach = BranchReach::for($membership, $user, ClinicPermission::ExpenseManage);
+        $reach = BranchReach::for($membership, $user, ClinicPermission::ExpenseView);
         $byStatus = function (string $status) use ($reach): array {
             $query = DB::table('clinic_expenses')->where('clinic_id', $this->clinic()->id)->where('status', $status);
             $reach->apply($query, 'clinic_expenses.branch_id');
@@ -770,7 +787,7 @@ class OwnerCommandCenter
         $visits = fn (CarbonImmutable $from) => Appointment::withoutGlobalScopes()->where('clinic_id', $clinic->id)->when($branch, fn ($query) => $query->where('branch_id', $branch))
             ->where('status', AppointmentStatus::Completed->value)->whereBetween('scheduled_at', [$from->startOfDay(), $today->endOfDay()])
             ->whereNotNull('practitioner_id')->selectRaw('practitioner_id, count(*) as n')->groupBy('practitioner_id')->pluck('n', 'practitioner_id');
-        $seesMoney = $this->access->isOwner() && $this->access->ownerModeActive() && $this->access->allows(['permissions' => ['billing.view'], 'module' => 'billing']);
+        $seesMoney = $this->access->allows(['permissions' => ['billing.view'], 'module' => 'billing']);
         $billed = fn (CarbonImmutable $from) => ! $seesMoney ? collect() : $this->register
             ->bills($clinic->id, $this->register->reach(ClinicPermission::BillingView), ['q' => '', 'status' => null, 'branch' => $branch, 'from' => $from->toDateString(), 'to' => $today->toDateString(), 'method' => null, 'type' => null])
             ->where('patient_billings.status', '!=', BillingStatus::Cancelled->value)->whereNotNull('patient_billings.doctor_id')
@@ -816,7 +833,7 @@ class OwnerCommandCenter
             'state' => 'ready',
             'items' => collect($days)->map(fn (string $name, string $date) => ['date' => $date, 'name' => $name])->take(5)->values()->all(),
             'total' => count($days),
-            'href' => $this->access->allows(['permissions' => ['settings.manage']]) ? $this->link('admin.holidays.index') : null,
+            'href' => $this->access->allows(['permissions' => ['branch.manage']]) ? $this->link('admin.holidays.index') : null,
         ];
     }
 

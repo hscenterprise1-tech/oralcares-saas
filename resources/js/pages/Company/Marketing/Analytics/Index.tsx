@@ -425,7 +425,7 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
       <CrmSection
         step={0}
         icon={Send}
-        hue="#2F6BE4"
+        hue="#235496"
         title="Messages over time"
         description="Sent, delivered, read and replied, by the day they were sent"
         className="mb-4"
@@ -435,7 +435,7 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
         ) : (
           <CrmEmpty
             icon={Send}
-            hue="#2F6BE4"
+            hue="#235496"
             title="Nothing sent in this period"
             description="Pick a longer period above, or send a campaign — the days will fill in here."
           />
@@ -461,7 +461,7 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
           step={0}
           className="lg:col-span-8"
           icon={Filter}
-          hue="#7C6FE0"
+          hue="#235496"
           title="The funnel"
           description={
             worstDrop && worstDrop.drop_off_rate > 0
@@ -519,7 +519,7 @@ export default function AnalyticsIndex({ analytics, filterOptions }: IndexProps)
       <CrmSection
         step={2}
         icon={Megaphone}
-        hue="#8B5CF6"
+        hue="#235496"
         title="Campaign performance"
         description="Delivery is not the point — leads are"
         className="mb-4"

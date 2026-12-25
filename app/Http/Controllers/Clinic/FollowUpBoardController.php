@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Clinic;
 
 use App\Http\Controllers\Controller;
+use App\Models\Clinic;
 use App\Models\Notification;
 use App\Models\PatientFollowUp;
 use App\Models\PatientFollowUpCall;
 use App\Services\ClinicContext;
+use App\Services\Communication\PatientMessaging;
 use App\Services\Patient\FollowUps;
 use App\Services\Patient\Patient360\Patient360Access;
+use App\Services\Patient\PatientReach;
 use App\Support\ClinicClock;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,7 +53,9 @@ class FollowUpBoardController extends Controller
         $mine = $me !== null && $request->query('mine', $practitioner ? '1' : '0') === '1';
         $today = ClinicClock::now()->toDateString();
 
+        $reach = app(PatientReach::class);
         $base = fn () => PatientFollowUp::query()->where('clinic_id', $clinic->id)
+            ->when($reach->isNarrowed(), fn ($query) => $query->whereIn('patient_id', $reach->patientIds()))
             ->when($branch, fn (Builder $query) => $query->where('branch_id', $branch->id))
             ->when($mine, fn (Builder $query) => $query->where('practitioner_id', $me->id));
         $scope = fn (Builder $query, string $tab) => match ($tab) {
@@ -125,14 +130,27 @@ class FollowUpBoardController extends Controller
         }
         $date = fn ($instant) => $instant?->copy()->timezone(ClinicClock::timezone())->toDateString();
 
+        $messaging = app(PatientMessaging::class);
+        $clinic = Clinic::query()->findOrFail($clinicId);
+        $carried = [];
+
         return Notification::query()->where('clinic_id', $clinicId)->whereIn('event_key', $byKey->keys()->all())
-            ->get(['id', 'event_key', 'status', 'scheduled_at', 'sent_at', 'created_at'])
-            ->mapWithKeys(fn (Notification $message) => [$byKey[$message->event_key] => match ((string) $message->status) {
-                'sent', 'delivered' => ['state' => 'sent', 'on' => $date($message->sent_at)],
-                'failed' => ['state' => 'failed', 'on' => null],
-                'cancelled' => ['state' => 'none', 'on' => null],
-                default => ['state' => 'scheduled', 'on' => $date($message->scheduled_at ?? $message->created_at)],
-            }])->all();
+            ->with(['template' => fn ($query) => $query->withoutGlobalScopes()])
+            ->get(['id', 'event_key', 'status', 'channel', 'notification_template_id', 'scheduled_at', 'sent_at', 'created_at'])
+            ->mapWithKeys(function (Notification $message) use ($byKey, $date, $messaging, $clinic, &$carried) {
+                $code = (string) $message->template?->code;
+
+                return [$byKey[$message->event_key] => match (true) {
+                    // Skipped is not sent either: WhatsApp off is the usual reason.
+                    $message->wasNeverSent(), in_array($message->status, ['failed', 'skipped'], true) => ['state' => 'failed', 'on' => null],
+                    in_array($message->status, ['sent', 'delivered', 'read'], true) => ['state' => 'sent', 'on' => $date($message->sent_at)],
+                    $message->status === 'cancelled' => ['state' => 'none', 'on' => null],
+                    default => [
+                        'state' => ($carried[$code] ??= $messaging->carriedByWhatsApp($clinic, $code)) ? 'scheduled' : 'blocked',
+                        'on' => $date($message->scheduled_at ?? $message->created_at),
+                    ],
+                }];
+            })->all();
     }
 
     public function annotate(Request $request, int $followUp): RedirectResponse

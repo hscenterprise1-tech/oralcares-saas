@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\LinksSettingsPages;
 use App\Http\Controllers\Controller;
 use App\Models\ClinicConsentType;
 use App\Models\ConsentRecord;
+use App\Services\Clinic\BranchAccess;
 use App\Services\ClinicContext;
 use App\Services\Patient\ConsentTypes;
 use App\Support\Specialty\SpecialtyRegistry;
@@ -41,6 +42,7 @@ class ConsentTypeController extends Controller
         return Inertia::render('ClinicPortal/Admin/Consents', [
             'settings_links' => $this->settingsLinks($clinic),
             'links' => ['base' => route('admin.consents.index')],
+            'can_edit' => app(BranchAccess::class)->clinicWide(),
             'types' => $this->types->all($clinic)
                 ->filter(fn (ClinicConsentType $type) => $type->specialty_key === null || in_array($type->specialty_key, $specialties, true))
                 ->map(fn (ClinicConsentType $type) => [
@@ -59,6 +61,8 @@ class ConsentTypeController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        // Consent wording is one for every branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $data = $request->validate([
             'label' => ['required', 'string', 'max:120'],
             'text' => ['required', 'string', 'max:20000'],
@@ -70,6 +74,7 @@ class ConsentTypeController extends Controller
 
     public function update(Request $request, int $type): RedirectResponse
     {
+        app(BranchAccess::class)->authorizeClinicWide();
         $record = $this->find($type);
         $data = $request->validate(['label' => ['required', 'string', 'max:120'], 'text' => ['required', 'string', 'max:20000']]);
 
@@ -78,6 +83,7 @@ class ConsentTypeController extends Controller
 
     public function setActive(Request $request, int $type): RedirectResponse
     {
+        app(BranchAccess::class)->authorizeClinicWide();
         $active = $request->validate(['active' => ['required', 'boolean']])['active'];
         $this->types->setActive($this->find($type), (bool) $active, $request->user());
 

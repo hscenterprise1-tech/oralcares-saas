@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { inkOf } from '@/pages/Company/design';
 
 /**
  * The right-hand rail of My Work: the person's own tasks and what is coming up.
@@ -44,9 +45,9 @@ export interface RailUpcoming {
 }
 
 const TYPE_STYLE: Record<string, { label: string; icon: LucideIcon; hue: string }> = {
-  call: { label: 'Call', icon: PhoneCall, hue: '#2F6BE4' },
-  email: { label: 'Email', icon: Mail, hue: '#7C6FE0' },
-  demo: { label: 'Demo', icon: Video, hue: '#7C6FE0' },
+  call: { label: 'Call', icon: PhoneCall, hue: '#235496' },
+  email: { label: 'Email', icon: Mail, hue: '#235496' },
+  demo: { label: 'Demo', icon: Video, hue: '#235496' },
   follow_up: { label: 'Follow-up', icon: PhoneCall, hue: '#D6364B' },
   to_do: { label: 'To-do', icon: CheckCircle2, hue: '#2AA79B' },
 };
@@ -63,11 +64,11 @@ const KIND_FILTERS: Array<[string, string]> = [
 ];
 
 const UPCOMING_STYLE: Record<string, { label: string; icon: LucideIcon; hue: string }> = {
-  demo: { label: 'Demo', icon: Video, hue: '#7C6FE0' },
+  demo: { label: 'Demo', icon: Video, hue: '#235496' },
   followup: { label: 'Follow-up', icon: PhoneCall, hue: '#D6364B' },
   task: { label: 'Task', icon: CheckCircle2, hue: '#2AA79B' },
   trial_deadline: { label: 'Trial ends', icon: Hourglass, hue: '#E0A02E' },
-  quotation_expiry: { label: 'Quotation expires', icon: FileText, hue: '#2F6BE4' },
+  quotation_expiry: { label: 'Quotation expires', icon: FileText, hue: '#235496' },
 };
 
 const FALLBACK = { label: 'Item', icon: Clock, hue: '#6B7488' };
@@ -201,7 +202,7 @@ export function MyTasksCard({
                   </span>
                   <span
                     className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                    style={{ backgroundColor: `${dueHue}1A`, color: dueHue }}
+                    style={{ backgroundColor: `${dueHue}1A`, color: inkOf(dueHue) }}
                   >
                     {task.is_overdue ? 'Overdue' : task.is_due_today ? 'Today' : task.due_label}
                   </span>
@@ -223,7 +224,7 @@ export function UpcomingCard({ items }: { items: RailUpcoming[] }) {
   return (
     <section className="rounded-[28px] border border-ovs-crm-border bg-white crm-surface p-4 sm:p-5">
       <div className="flex items-center gap-2">
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-[#2F6BE41A] text-[#2F6BE4]">
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-[#2354961A] text-[#235496]">
           <Calendar className="h-3.5 w-3.5" aria-hidden />
         </span>
         <h2 className="text-[15px] font-semibold text-ovs-crm-text-primary">Coming up</h2>

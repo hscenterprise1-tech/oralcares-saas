@@ -31,7 +31,7 @@ beforeEach(function () {
     $this->me->practitionerProfile()->withoutGlobalScopes()->update(['specialty' => 'Physiotherapist', 'consultation_fee' => 500]);
     // Refunds are the owner's Owner Mode action; payments and sales are not affected by it.
     $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession(withOwnerMode($this->f->session));
-    $this->patient = $this->f->patient('Asha', 'Rao');
+    $this->patient = $this->f->patient('Asha', 'Rao', ['current_practitioner_id' => $this->me->id]);
     $this->bill = fn (float $amount = 500) => app(BillingService::class)->createBill($this->f->clinic, $this->patient, $this->f->branch,
         [['description' => 'Consultation', 'quantity' => 1, 'unit_price' => $amount]], doctor: $this->me);
     $this->payForm = fn (PatientBilling $bill, float $amount, ?string $key) => ($this->asOwner)()

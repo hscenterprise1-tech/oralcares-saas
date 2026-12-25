@@ -1,6 +1,7 @@
 import React from 'react';
 import { CompanyShell } from '@/pages/Company/design';
-import { moduleRail, moduleCreate, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { moduleCreate, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { useModuleRail } from '@/pages/Company/design/useModuleRail';
 
 /**
  * People's shell.
@@ -15,10 +16,12 @@ import { moduleRail, moduleCreate, moduleSettingsHref } from '@/ovs/layouts/side
  * Permissions. The route `/company/people/roles` is unchanged.
  */
 export function PeopleShell({ title, children }: { title: string; children: React.ReactNode }) {
+  const rail = useModuleRail('people');
+
   return (
     <CompanyShell
       title={title}
-      rail={moduleRail('people')}
+      rail={rail}
       create={moduleCreate('people')}
       settingsHref={moduleSettingsHref('people')}
     >

@@ -14,6 +14,7 @@ import {
   Video,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { inkOf } from '@/pages/Company/design';
 
 /**
  * Today's Focus — the one prioritised queue for the day.
@@ -50,9 +51,9 @@ interface KindStyle {
 const KINDS: Record<string, KindStyle> = {
   pending_approval: { label: 'Approval', plural: 'Approvals', verb: 'Review', icon: ShieldAlert, hue: '#EF5B39' },
   overdue_followup: { label: 'Overdue follow-up', plural: 'Overdue follow-ups', verb: 'Follow up', icon: PhoneCall, hue: '#D6364B' },
-  demo_today: { label: 'Demo today', plural: 'Demos today', verb: 'Open demo', icon: Video, hue: '#7C6FE0' },
+  demo_today: { label: 'Demo today', plural: 'Demos today', verb: 'Open demo', icon: Video, hue: '#235496' },
   trial_action: { label: 'Trial ending', plural: 'Trials ending', verb: 'Open trial', icon: Hourglass, hue: '#E0A02E' },
-  quotation_followup: { label: 'Quotation', plural: 'Quotations awaiting reply', verb: 'Follow up', icon: FileText, hue: '#2F6BE4' },
+  quotation_followup: { label: 'Quotation', plural: 'Quotations awaiting reply', verb: 'Follow up', icon: FileText, hue: '#0B6B76' },
   new_assignment: { label: 'New lead', plural: 'New leads', verb: 'Start', icon: UserPlus, hue: '#2FA96B' },
   task_due: { label: 'Task', plural: 'Tasks due today', verb: 'Open', icon: CheckCircle2, hue: '#2AA79B' },
 };
@@ -84,7 +85,7 @@ export function TodaysFocusCard({ items, total, isClear }: Props) {
     <section className="overflow-hidden rounded-[28px] border border-ovs-crm-border bg-white crm-surface">
       <header
         className="px-5 pb-4 pt-5 sm:px-6"
-        style={{ background: 'linear-gradient(135deg, #2AA79B1F 0%, #2F6BE41A 55%, #7C6FE014 100%)' }}
+        style={{ background: 'linear-gradient(135deg, #2AA79B1F 0%, #2354961A 55%, #23549614 100%)' }}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -142,7 +143,7 @@ export function TodaysFocusCard({ items, total, isClear }: Props) {
 
             return (
               <div key={kind} className="px-3 py-3 sm:px-4">
-                <p className="flex items-center gap-2 px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide" style={{ color: style.hue }}>
+                <p className="flex items-center gap-2 px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide" style={{ color: inkOf(style.hue) }}>
                   <style.icon className="h-3.5 w-3.5" aria-hidden />
                   {style.plural}
                   <span className="rounded-full px-1.5 text-[11px] tabular-nums" style={{ backgroundColor: `${style.hue}1A` }}>
@@ -210,7 +211,7 @@ function FocusRow({ item, style }: { item: FocusItem; style: KindStyle }) {
     <>
       <span
         className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl"
-        style={{ backgroundColor: `${style.hue}1A`, color: style.hue }}
+        style={{ backgroundColor: `${style.hue}1A`, color: inkOf(style.hue) }}
       >
         <style.icon className="h-[18px] w-[18px]" aria-hidden />
       </span>
@@ -226,7 +227,7 @@ function FocusRow({ item, style }: { item: FocusItem; style: KindStyle }) {
 
       <span
         className="hidden shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-semibold sm:inline-flex"
-        style={{ backgroundColor: `${style.hue}14`, color: style.hue }}
+        style={{ backgroundColor: `${style.hue}14`, color: inkOf(style.hue) }}
       >
         {style.verb}
         <ArrowRight className="h-3.5 w-3.5" aria-hidden />

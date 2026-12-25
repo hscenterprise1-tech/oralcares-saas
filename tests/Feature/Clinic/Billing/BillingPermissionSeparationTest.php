@@ -80,15 +80,17 @@ test('the default roles separate the ledger, own fees, check-in billing and pack
         ->and($has(ClinicRole::Doctor, ClinicPermission::PaymentCollect))->toBeTrue()
         ->and($has(ClinicRole::Doctor, ClinicPermission::PackageSell))->toBeTrue()
         ->and($has(ClinicRole::Receptionist, ClinicPermission::BillingCreate))->toBeTrue()
-        // The desk runs billing in full, as billing staff do (2026-11-05): the ledger, packages and discounts; not refunds.
+        // The desk runs billing (2026-11-05): the ledger and packages; not discounts, price overrides (2026-12-14) or refunds.
         ->and($has(ClinicRole::Receptionist, ClinicPermission::PackageSell))->toBeTrue()
         ->and($has(ClinicRole::Receptionist, ClinicPermission::BillingView))->toBeTrue()
-        ->and($has(ClinicRole::Receptionist, ClinicPermission::DiscountApply))->toBeTrue()
+        ->and($has(ClinicRole::Receptionist, ClinicPermission::DiscountApply))->toBeFalse()
+        ->and($has(ClinicRole::Receptionist, ClinicPermission::PriceOverride))->toBeFalse()
         ->and($has(ClinicRole::Receptionist, ClinicPermission::RefundProcess))->toBeFalse()
         ->and($has(ClinicRole::BillingStaff, ClinicPermission::PackageSell))->toBeTrue();
 
+    // A clinic administrator holds none of it until the owner gives it (2026-12-16).
     foreach ([ClinicPermission::BillingView, ClinicPermission::BillingViewOwnFees, ClinicPermission::BillingCreate, ClinicPermission::PackageSell] as $permission) {
-        expect($has(ClinicRole::ClinicAdmin, $permission))->toBeTrue();
+        expect($has(ClinicRole::ClinicAdmin, $permission))->toBeFalse();
     }
 });
 
@@ -111,6 +113,46 @@ test('the desk sells a package by default, billed as before', function () {
     $package = PatientSessionPackage::withoutGlobalScopes()->sole();
     expect($package->patient_treatment_id)->toBe($treatment->id)
         ->and((float) PatientBilling::withoutGlobalScopes()->sole()->final_amount)->toBe(6000.0);
+});
+
+test('every package sale is on record with its price, bill, seller, branch and entry point', function () {
+    $treatment = ($this->treatment)();
+    $sold = fn () => SecurityAuditLog::query()->where('event', 'package.sold')->orderBy('id')->get();
+
+    // Seller-entered price, through the patient route.
+    ($this->sell)(($this->member)(ClinicRole::Receptionist), $treatment)->assertRedirect();
+    // The same route with no price: sold as before, with no bill, and the record says so.
+    ($this->asTherapist)()->post("/clinic/patients/{$this->patient->id}/session-packages", ['name' => 'Free 3', 'sessions_total' => 3, 'patient_treatment_id' => $treatment->id])->assertRedirect();
+    // The treatment's own route, priced and unpriced.
+    ($this->asTherapist)()->postJson("/clinic/treatments/{$treatment->id}/packages", ['name' => 'Pack 5', 'sessions_total' => 5, 'price' => 2500])->assertCreated();
+    ($this->asTherapist)()->postJson("/clinic/treatments/{$treatment->id}/packages", ['name' => 'Pack 2', 'sessions_total' => 2, 'price' => 0])->assertCreated();
+
+    $rows = $sold()->map(fn (SecurityAuditLog $log) => [$log->context['source'], $log->context['price'], $log->context['bill_raised'], $log->context['sessions']]);
+    expect($rows->all())->toBe([['patient_sale', 6000, true, 10], ['patient_sale', 0, false, 3], ['treatment_sale', 2500, true, 5], ['treatment_sale', 0, false, 2]])
+        ->and(PatientSessionPackage::withoutGlobalScopes()->count())->toBe(4)
+        ->and(PatientBilling::withoutGlobalScopes()->count())->toBe(2);
+
+    $first = $sold()->first();
+    $package = PatientSessionPackage::withoutGlobalScopes()->orderBy('id')->first();
+    expect($first->branch_id)->toBe($this->f->branch->id)
+        ->and($first->context['patient_treatment_id'])->toBe($treatment->id)
+        ->and($first->context['patient_billing_id'])->toBe($package->patient_billing_id)
+        ->and($first->context['seller_employee_id'])->toBe($package->sold_by)
+        ->and($first->context['sold_at'])->not->toBeNull()
+        ->and($sold()->last()->context['patient_billing_id'])->toBeNull();
+});
+
+test('a dental branch sells no package, and nothing is recorded', function () {
+    $treatment = ($this->treatment)();
+    $this->f->clinic->update(['specialties' => ['dental']]);
+    // A dental treatment: its specialty runs no sessions.
+    $treatment->forceFill(['specialty_key' => 'dental'])->save();
+
+    ($this->sell)(($this->member)(ClinicRole::Receptionist), $treatment)->assertForbidden();
+    ($this->asTherapist)()->postJson("/clinic/treatments/{$treatment->id}/packages", ['name' => 'Pack 5', 'sessions_total' => 5, 'price' => 2500])->assertForbidden();
+
+    expect(PatientSessionPackage::withoutGlobalScopes()->count())->toBe(0)
+        ->and(SecurityAuditLog::query()->where('event', 'package.sold')->count())->toBe(0);
 });
 
 test('billing staff and the owner keep selling packages', function () {

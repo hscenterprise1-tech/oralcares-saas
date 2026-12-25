@@ -5,6 +5,8 @@ import { Spinner } from '../ui/Spinner';
 import type { PatientHit } from './types';
 import { inputClass } from '../ui/controls';
 
+const masked = (digits?: string | null) => (digits ? `•••• ${digits}` : null);
+
 export interface PickedPatient {
   id: number;
   name: string;
@@ -73,8 +75,8 @@ export function PatientPicker({
     return (
       <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-[#E2E4F6] bg-[#F5F8FC] px-3 py-2">
         <span className="min-w-0">
-          <span className="block truncate text-[13px] font-bold text-[#07364F]">{value.name}</span>
-          <span className="block truncate text-[11.5px] text-[#64748B]">
+          <span className="block truncate text-[14px] font-bold text-[#1D1D1F]">{value.name}</span>
+          <span className="block truncate text-[12.5px] text-[#6E6E73]">
             {[value.uhid, value.phone].filter(Boolean).join(' · ')}
           </span>
         </span>
@@ -117,16 +119,16 @@ export function PatientPicker({
               <button
                 type="button"
                 onClick={() => {
-                  onChange({ id: hit.id, name: hit.name, uhid: hit.uhid, phone: hit.phone });
+                  onChange({ id: hit.id, name: hit.name, uhid: hit.uhid, phone: hit.phone ?? masked(hit.phone_last_digits) });
                   setQuery('');
                   setHits([]);
                 }}
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left hover:bg-[#E8F5F4] focus-visible:bg-[#E8F5F4] focus-visible:outline-none"
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-semibold text-[#07364F]">{hit.name}</span>
-                  <span className="block truncate text-[11.5px] text-[#64748B]">
-                    {[hit.uhid, hit.phone, hit.age !== null ? `${hit.age} y` : null].filter(Boolean).join(' · ')}
+                  <span className="block truncate text-[14px] font-bold text-[#1D1D1F]">{hit.name}</span>
+                  <span className="block truncate text-[12.5px] text-[#6E6E73]">
+                    {[hit.uhid, hit.phone ?? masked(hit.phone_last_digits), hit.age !== null ? `${hit.age} y` : null].filter(Boolean).join(' · ')}
                   </span>
                 </span>
               </button>

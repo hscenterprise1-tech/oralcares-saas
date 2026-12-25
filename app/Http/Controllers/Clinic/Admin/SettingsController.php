@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Clinic\Admin;
 
 use App\ClinicRole;
+use App\Exceptions\OwnerModeRequired;
 use App\Http\Controllers\Concerns\LinksSettingsPages;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Clinic\UpdateCaseNumberConfigRequest;
@@ -11,7 +12,9 @@ use App\Models\ClinicalProcedure;
 use App\Models\ClinicSettingAudit;
 use App\Models\ClinicWhatsAppSettings;
 use App\Services\Appointments\AppointmentSettingsService;
+use App\Services\Billing\BranchPayments;
 use App\Services\Business\ClinicOwnerAlerts;
+use App\Services\Clinic\BranchAccess;
 use App\Services\Clinical\ClinicalCatalogue;
 use App\Services\ClinicContext;
 use App\Services\Communication\PatientMessaging;
@@ -34,6 +37,7 @@ use App\Support\PrintDesign;
 use App\Support\Specialty\PracticeAreas;
 use App\Support\Specialty\SpecialtyRegistry;
 use App\VisitPriority;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -74,6 +78,8 @@ class SettingsController extends Controller
             ],
             // How the desk bills: tax, accepted payment methods, the registration fee and the receipt footer (`clinics.billing_config`).
             'billing' => $this->billingSettings($clinic),
+            // Money settings are changed only by someone with access to every branch.
+            'canManageMoney' => app(BranchAccess::class)->clinicWide(),
             'branding' => [
                 'display_name' => $clinic->display_name,
                 'name' => $clinic->name,
@@ -239,7 +245,7 @@ class SettingsController extends Controller
     }
 
     /** Check-in settings: whether the visit reason is asked (required/optional/hidden) and whether priority is offered. Audited. */
-    public function updateCheckIn(Request $request, ClinicContext $context): RedirectResponse
+    public function updateCheckIn(Request $request, ClinicContext $context, BranchAccess $access): RedirectResponse
     {
         $validated = $request->validate([
             'visit_reason' => ['sometimes', 'in:'.implode(',', PatientFieldConfigService::STATES)],
@@ -250,6 +256,13 @@ class SettingsController extends Controller
             'show_fee' => ['sometimes', 'boolean'],
             'payment' => ['sometimes', Rule::in([PatientFlowConfigService::PAY_AFTER_CONSULTATION, PatientFlowConfigService::PAY_AT_CHECK_IN])],
         ]);
+
+        // When the fee is collected, and whether the desk shows it, are clinic-wide money settings.
+        $current = $this->patientFlowConfigService->checkIn($context->clinic());
+        if ((array_key_exists('payment', $validated) && $validated['payment'] !== $current['payment'])
+            || (array_key_exists('show_fee', $validated) && (bool) $validated['show_fee'] !== $current['show_fee'])) {
+            $access->authorizeClinicWide();
+        }
 
         $this->patientFlowConfigService->updateCheckIn($context->clinic(), $validated, $request->user());
 
@@ -309,6 +322,8 @@ class SettingsController extends Controller
     public function configureCatalogueItem(Request $request, string $kind, string $key, ClinicContext $context, ClinicalCatalogue $catalogue): JsonResponse
     {
         abort_unless(in_array($kind, DefaultClinicalCatalogue::KINDS, true), 404);
+        // A name or an on/off here is for every branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $validated = $request->validate($this->catalogueRules());
 
         try {
@@ -324,6 +339,8 @@ class SettingsController extends Controller
     public function addCatalogueItem(Request $request, string $kind, ClinicContext $context, ClinicalCatalogue $catalogue): JsonResponse
     {
         abort_unless(in_array($kind, DefaultClinicalCatalogue::KINDS, true), 404);
+        // The clinical lists are one for every branch.
+        app(BranchAccess::class)->authorizeClinicWide();
         $validated = $request->validate(['name' => ['required', 'string', 'max:120'], ...$this->catalogueRules()]);
 
         $key = $catalogue->addCustom($context->clinic(), $request->user(), $kind, $validated['name'], collect($validated)->except('name')->all());
@@ -639,8 +656,10 @@ class SettingsController extends Controller
      * How the desk bills: the tax the clinic charges (none, included in the prices, or added on top), the payment methods
      * it accepts, the registration fee and the receipt footer. A change applies to bills made from now on.
      */
-    public function updateBilling(Request $request, ClinicContext $context): RedirectResponse
+    public function updateBilling(Request $request, ClinicContext $context, BranchAccess $access): RedirectResponse
     {
+        // Tax, payment methods and the UPI ID patients pay into are the whole clinic's.
+        $access->authorizeClinicWide();
         $clinic = $context->clinic();
         $data = $request->validate([
             'tax_mode' => ['required', Rule::in(BillingReceptionSection::TAX_MODES)],
@@ -655,8 +674,23 @@ class SettingsController extends Controller
             'purchase_approval' => ['sometimes', 'boolean'],
             'print_colour' => ['sometimes', Rule::in(array_keys(PrintDesign::COLOURS))],
             'prescription_footer' => ['sometimes', 'nullable', 'string', 'max:300'],
+            // Moving the unpaid bills already sent to the new UPI ID is a separate, explicit choice.
+            'migrate_open_links' => ['sometimes', 'boolean'],
         ], ['upi_id.regex' => 'Enter a UPI ID such as clinicname@bank.']);
         $before = $this->billingSettings($clinic);
+
+        // Where patients pay: the owner (or an all-branch administrator) only, after confirming their password;
+        // the bills already made keep the ID they were made with, and the audit entry holds masked IDs.
+        if (array_key_exists('upi_id', $data) && ($data['upi_id'] ?: null) !== ($before['upi_id'] ?: null)) {
+            try {
+                app(BranchPayments::class)->changeUpi($clinic, null, $request->user(), $data['upi_id'], (bool) ($data['migrate_open_links'] ?? false));
+            } catch (OwnerModeRequired $e) {
+                throw $e; // the password prompt, not a refusal
+            } catch (AuthorizationException $e) {
+                abort(403, $e->getMessage());
+            }
+            $clinic->refresh();
+        }
 
         $clinic->update(['billing_config' => [
             ...(array) ($clinic->billing_config ?? []),
@@ -665,13 +699,10 @@ class SettingsController extends Controller
             'payment_methods' => array_values($data['payment_methods']),
             'registration_fee' => isset($data['registration_fee']) ? (float) $data['registration_fee'] : null,
             'receipt_footer' => $data['receipt_footer'] ?? null,
-            ...(array_key_exists('upi_id', $data) ? ['upi_id' => $data['upi_id']] : []),
             ...array_intersect_key($data, array_flip(['print_colour', 'prescription_footer', 'discount_limit_percent', 'purchase_approval'])),
         ]]);
         app(SecurityAudit::class)->record('settings.billing_updated', $clinic, [
             'tax_mode' => [$before['tax_mode'], $data['tax_mode']], 'tax_percent' => [$before['tax_percent'], $data['tax_mode'] === 'none' ? 0 : (float) $data['tax_percent']],
-            // Where patient money goes, so a change is on record.
-            ...(array_key_exists('upi_id', $data) && $data['upi_id'] !== $before['upi_id'] ? ['upi_id' => [$before['upi_id'], $data['upi_id']]] : []),
         ], ['clinic_id' => $clinic->id]);
 
         return back()->with('success', 'Billing settings saved. They apply to bills made from now on.');
@@ -687,8 +718,10 @@ class SettingsController extends Controller
      * any session exists, so it has to be a plain public URL like any other
      * static brand asset.
      */
-    public function update(Request $request, ClinicContext $context): RedirectResponse
+    public function update(Request $request, ClinicContext $context, BranchAccess $access): RedirectResponse
     {
+        // The clinic's name and logo reach every branch, as on the clinic profile.
+        $access->authorizeClinicWide();
         $clinic = $context->clinic();
 
         $validated = $request->validate([

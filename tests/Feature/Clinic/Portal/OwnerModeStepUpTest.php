@@ -39,6 +39,7 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-22 10:00', 'Asia/Kolkata'));
     config(['security.owner_mode' => ['idle_timeout_minutes' => 15, 'lifetime_minutes' => 60, 'fresh_verification_minutes' => 5]]);
     $this->f = ReceptionFixture::make('owner-step-up');
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     // The owner treats patients here too: Doctor Mode by default.
     $this->f->doctor('Dr. Owner', $this->f->owner);
 
@@ -289,7 +290,9 @@ test('the owner never pays an expense they recorded, even after deciding it dire
 });
 
 test('a recurring expense raised for the owner waits for a decision like any other', function () {
-    app(ClinicExpenses::class)->saveRecurring($this->f->clinic, ['title' => 'Rent', 'amount' => 40000, 'category_id' => $this->category->id, 'frequency' => 'monthly', 'next_due_on' => '2026-10-01'], $this->f->owner);
+    ($this->enterOwnerMode)();
+    $this->post(route('clinic.expenses.recurring.store'), ['title' => 'Rent', 'amount' => 40000, 'category_id' => $this->category->id, 'frequency' => 'monthly', 'next_due_on' => '2026-10-01'])->assertSessionHasNoErrors();
+    $this->flushSession();
     app(ClinicExpenses::class)->raiseDue(CarbonImmutable::parse('2026-10-22'));
     $raised = ClinicExpense::query()->withoutGlobalScopes()->sole();
 

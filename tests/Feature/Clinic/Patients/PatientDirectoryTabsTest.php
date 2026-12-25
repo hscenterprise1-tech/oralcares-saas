@@ -56,7 +56,7 @@ test('a practitioner defaults to My Patients and only sees patients assigned to 
     );
 });
 
-test('tab=all overrides the default My Patients tab for a practitioner', function () {
+test('a doctor-owner has All only in Owner Mode', function () {
     $doctorUser = User::factory()->create(['user_type' => UserType::ClinicUser, 'name' => 'Dr. Kapoor']);
     $employee = ClinicEmployee::create([
         'clinic_id' => $this->clinic->id, 'user_id' => $doctorUser->id, 'name' => 'Dr. Kapoor', 'email' => 'kapoor@example.com', 'status' => 'active',
@@ -68,15 +68,23 @@ test('tab=all overrides the default My Patients tab for a practitioner', functio
         'clinic_id' => $this->clinic->id, 'user_id' => $doctorUser->id, 'is_primary_owner' => true, 'has_all_branches_access' => true, 'status' => ClinicMembershipStatus::Active,
     ]);
 
-    $response = $this->actingAs($doctorUser)->withSession([
-        ClinicContext::SESSION_CLINIC_MEMBERSHIP_ID => $membership->id,
-        ClinicContext::SESSION_BRANCH_ID => $this->branch->id,
-    ])->get('/clinic/patients?tab=all');
+    $session = [ClinicContext::SESSION_CLINIC_MEMBERSHIP_ID => $membership->id, ClinicContext::SESSION_BRANCH_ID => $this->branch->id];
 
-    $response->assertInertia(fn ($page) => $page
-        ->where('filters.view', 'all')
-        ->has('patients.data', 2)
-    );
+    // With a colleague in the clinic, in Doctor Mode they are a doctor: their own patients.
+    $colleague = ClinicEmployee::create(['clinic_id' => $this->clinic->id, 'name' => 'Dr. Rao', 'email' => 'rao@example.com', 'status' => 'active']);
+    Practitioner::create(['clinic_id' => $this->clinic->id, 'organization_id' => $this->clinic->organization_id, 'clinic_employee_id' => $colleague->id, 'specialty' => 'Dentist', 'is_active' => true]);
+    $this->actingAs($doctorUser)->withSession($session)->get('/clinic/patients?tab=all')
+        ->assertInertia(fn ($page) => $page->where('filters.view', 'mine')->has('patients.data', 1));
+
+    app()->forgetScopedInstances();
+    foreach (app('router')->getRoutes() as $route) {
+        $route->flushController();
+    }
+    $this->actingAs($doctorUser->fresh())->withSession(withOwnerMode($session))->get('/clinic/patients?tab=all')
+        ->assertInertia(fn ($page) => $page
+            ->where('filters.view', 'all')
+            ->has('patients.data', 2)
+        );
 });
 
 test('a non-practitioner never sees the My Patients tab and always sees all clinic patients', function () {

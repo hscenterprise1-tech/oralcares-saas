@@ -1,8 +1,10 @@
 import React from "react";
 import { Link, router } from "@inertiajs/react";
+import { useCanReach } from "@/pages/Company/design/useCanReach";
 import {
     ArrowUpRight,
     CheckCircle2,
+    Gauge,
     Headset,
     IndianRupee,
     PiggyBank,
@@ -16,6 +18,8 @@ import {
 import type { LucideIcon } from "lucide-react";
 import {
     CompanyShell,
+    CrmButton,
+    CrmDatePicker,
     CrmCard,
     CrmEmpty,
     CrmStatCard,
@@ -68,6 +72,13 @@ interface DashboardData {
         key: string;
         label: string;
         options: Array<{ value: string; label: string }>;
+        /** The first and last day of the period every figure follows, as YYYY-MM-DD. */
+        from: string;
+        to: string;
+        /** Today, the last day a custom range may end on. */
+        today: string;
+        /** Why a range that was asked for is not the one shown; null when nothing was wrong. */
+        notice: string | null;
     };
     kpis: Kpi[];
     queue: QueueItem[];
@@ -158,13 +169,13 @@ interface DashboardData {
 const TONE = { good: "#2FA96B", watch: "#E8912D", bad: "#E8593C" } as const;
 
 /** The page's one accent, used for every icon chip and link button that is not a status. */
-const ACCENT = "#4B4FD8";
+const ACCENT = "#235496";
 
 /** Urgent items are coral, worth-a-look items amber, the rest blue: colour says how soon. */
 const SEVERITY_HUE: Record<QueueItem["severity"], string> = {
     high: "#E8593C",
     medium: "#E8912D",
-    low: "#4B4FD8",
+    low: "#235496",
 };
 
 const greeting = (): string => {
@@ -211,7 +222,49 @@ const changeOf = (now: number, before: number | undefined): number | null =>
 const count = (value: number): string =>
     new Intl.NumberFormat("en-IN").format(value);
 
+/** A box that is a link when the reader can open where it goes, and the same box without a link when they cannot. */
+function ReachLink({
+    href,
+    children,
+    ...rest
+}: {
+    href: string;
+    children: React.ReactNode;
+    className?: string;
+    style?: React.CSSProperties;
+    "aria-label"?: string;
+}) {
+    const canReach = useCanReach();
+
+    if (canReach(href)) {
+        return (
+            <Link href={href} {...rest}>
+                {children}
+            </Link>
+        );
+    }
+
+    const { "aria-label": label, ...box } = rest;
+
+    return (
+        <div role="group" aria-label={label} {...box}>
+            {children}
+        </div>
+    );
+}
+
+/** The address if the reader can open it, otherwise nothing, so the card is drawn without a link. */
+function useReach() {
+    const canReach = useCanReach();
+
+    return (href: string): string | undefined => (canReach(href) ? href : undefined);
+}
+
+/** Stages a deal is still being worked in; what the "Open pipeline" figure counts. */
+const OPEN_DEAL_STAGES = "new,contacted,demo_scheduled,demo_completed,trial_active,negotiation,quotation_sent,quotation_approved,payment_received";
+
 export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
+    const reach = useReach();
     const {
         period,
         kpis,
@@ -231,6 +284,20 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
     const [pendingPeriod, setPendingPeriod] = React.useState<string | null>(
         null,
     );
+    /* The date fields of the custom range stay open while the range is being chosen or is the one shown. */
+    const [customOpen, setCustomOpen] = React.useState(period.key === "custom");
+    const [rangeFrom, setRangeFrom] = React.useState(period.from);
+    const [rangeTo, setRangeTo] = React.useState(period.to);
+    const rangeInvalid = rangeFrom === "" || rangeTo === "" || rangeFrom > rangeTo || rangeTo > period.today;
+    /* "This month" reads as a phrase in lower case; a range such as "1 – 24 Dec 2026" keeps its capitals. */
+    const periodText = period.key === "custom" ? period.label : period.label.toLowerCase();
+    const choosePeriod = (query: Record<string, string>, pending: string) =>
+        router.get(route("company.dashboard"), query, {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => setPendingPeriod(pending),
+            onFinish: () => setPendingPeriod(null),
+        });
     const displayName = dashboard.user.name.trim();
     const pipeline = kpis.find((kpi) => kpi.key === "pipeline");
     const trials = kpis.find((kpi) => kpi.key === "trials");
@@ -239,12 +306,19 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
     const watching = pulse.departments.filter(
         (department) => department.tone !== "good",
     ).length;
+    /*
+     * Present only when the shared navigation guard lets this reader in. The
+     * registry names the page's permission (`company.command-center`, which the
+     * server grants only to whoever the Gate admits), so this shortcut, the Admin
+     * menu entry and the palette cannot disagree. The route enforces the Gate.
+     */
+    const commandCenter = reach(route("company.command-center.index"));
 
     return (
         <CompanyShell title="Dashboard" rail={[]}>
             {/* Header: who, how the company is, and the period every figure below follows. */}
             <header
-                className="crm-hero crm-rise mb-4 flex flex-col gap-5 rounded-[28px] px-5 py-5 sm:px-8 sm:py-7"
+                className={`crm-hero crm-rise mb-4 flex flex-col gap-5 rounded-[28px] px-5 py-5 sm:px-8 sm:py-7 ${commandCenter ? "sm:flex-row sm:items-end sm:justify-between" : ""}`}
                 aria-label="Welcome"
             >
                 <div className="min-w-0 [text-shadow:0_1px_10px_rgba(25,12,60,.3)]">
@@ -260,9 +334,19 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                         })}
                     </p>
                 </div>
+                {commandCenter && (
+                    <Link
+                        href={commandCenter}
+                        className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-[13.5px] font-semibold text-ovs-crm-ink shadow-ovs-crmCard transition-transform hover:-translate-y-0.5 sm:w-auto"
+                    >
+                        <Gauge className="h-4 w-4" aria-hidden="true" />
+                        Open Command Center
+                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                )}
             </header>
 
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
                 <div className="min-w-0">
                     <h2 className="text-[20px] font-semibold tracking-[-0.03em] text-ovs-crm-text-primary">
                         Overview
@@ -275,11 +359,12 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                 <div
                     role="tablist"
                     aria-label="Period"
-                    className="grid w-full shrink-0 grid-cols-3 gap-1 rounded-full bg-white p-1 shadow-ovs-crmCard sm:inline-grid sm:w-auto"
+                    className="grid w-full shrink-0 grid-cols-2 gap-1 rounded-[24px] bg-white p-1 shadow-ovs-crmCard sm:inline-grid sm:w-fit sm:grid-cols-4 sm:rounded-full"
                 >
                     {period.options.map((option) => {
-                        const active =
-                            (pendingPeriod ?? period.key) === option.value;
+                        const active = option.value === "custom"
+                            ? customOpen || (pendingPeriod ?? period.key) === "custom"
+                            : !customOpen && (pendingPeriod ?? period.key) === option.value;
 
                         return (
                             <button
@@ -287,21 +372,17 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                                 type="button"
                                 role="tab"
                                 aria-selected={active}
-                                onClick={() =>
-                                    router.get(
-                                        route("company.dashboard"),
-                                        { period: option.value },
-                                        {
-                                            preserveScroll: true,
-                                            preserveState: true,
-                                            onStart: () =>
-                                                setPendingPeriod(option.value),
-                                            onFinish: () =>
-                                                setPendingPeriod(null),
-                                        },
-                                    )
-                                }
-                                className={`whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold transition-colors sm:px-5 ${active ? "bg-[#10132B] text-white" : "text-ovs-crm-text-secondary hover:bg-[#EEF0FB]"}`}
+                                onClick={() => {
+                                    if (option.value === "custom") {
+                                        setCustomOpen(true);
+
+                                        return;
+                                    }
+
+                                    setCustomOpen(false);
+                                    choosePeriod({ period: option.value }, option.value);
+                                }}
+                                className={`whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold transition-colors sm:px-5 ${active ? "bg-[#08162B] text-white" : "text-ovs-crm-text-secondary hover:bg-[#EEF0FB]"}`}
                             >
                                 {option.label}
                             </button>
@@ -309,6 +390,42 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                     })}
                 </div>
             </div>
+
+            {customOpen && (
+                <form
+                    aria-label="Custom range"
+                    className="mb-4 flex flex-wrap items-end gap-3 rounded-[18px] bg-white p-3 shadow-ovs-crmCard"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+
+                        if (!rangeInvalid) {
+                            choosePeriod({ period: "custom", from: rangeFrom, to: rangeTo }, "custom");
+                        }
+                    }}
+                >
+                    <label className="grid gap-1 text-[12px] font-semibold text-ovs-crm-text-secondary">
+                        From
+                        <CrmDatePicker value={rangeFrom} max={period.today} onChange={(event) => setRangeFrom(event.target.value)} aria-label="From date" clearable={false} />
+                    </label>
+                    <label className="grid gap-1 text-[12px] font-semibold text-ovs-crm-text-secondary">
+                        To
+                        <CrmDatePicker value={rangeTo} max={period.today} onChange={(event) => setRangeTo(event.target.value)} aria-label="To date" clearable={false} />
+                    </label>
+                    <CrmButton type="submit" tone="primary" disabled={rangeInvalid || pendingPeriod !== null}>
+                        Show this range
+                    </CrmButton>
+                    {rangeInvalid && (
+                        <p className="basis-full text-[12px] text-ovs-crm-text-secondary" role="alert">
+                            {rangeFrom > rangeTo ? "The first date is after the last." : rangeTo > period.today ? "A range cannot end after today." : "Choose both dates."}
+                        </p>
+                    )}
+                </form>
+            )}
+            {period.notice && (
+                <p className="mb-4 text-[12.5px] font-medium text-ovs-crm-text-secondary" role="alert">
+                    {period.notice}
+                </p>
+            )}
 
             <div
                 className={`space-y-4 pb-12 transition-opacity duration-150 ${pendingPeriod ? "pointer-events-none opacity-60" : ""}`}
@@ -323,7 +440,7 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                         <CrmStatCard
                             icon={IndianRupee}
                             hue="#2FA96B"
-                            label={`Collected ${period.label.toLowerCase()}`}
+                            label={`Collected ${periodText}`}
                             value={money(finance.collected)}
                             hint={
                                 change === null
@@ -331,13 +448,13 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                                     : `${change >= 0 ? "Up" : "Down"} ${Math.abs(change)}% on the period before`
                             }
                             delta={change}
-                            href="/company/finance/payments?view=received"
+                            href={reach(`/company/finance/payments?view=received&from=${period.from}&to=${period.to}`)}
                         />
                     )}
                     {growth && (
                         <CrmStatCard
                             icon={Repeat}
-                            hue="#4B4FD8"
+                            hue="#235496"
                             label="Monthly revenue"
                             value={money(growth.mrr)}
                             hint={
@@ -345,7 +462,7 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                                     ? `${growth.mrr_change >= 0 ? "+" : "−"}${money(Math.abs(growth.mrr_change))} since last month`
                                     : `${money(growth.arr)} a year`
                             }
-                            href="/company/finance/revenue"
+                            href={reach("/company/finance/revenue")}
                         />
                     )}
                     {collections && (
@@ -360,19 +477,19 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                                     : `${collections.count} ${collections.count === 1 ? "bill" : "bills"}, none late`
                             }
                             alert={collections.late > 0}
-                            href="/company/finance/payments?view=due"
+                            href={reach("/company/finance/payments?view=due")}
                         />
                     )}
                     {finance && (
                         <CrmStatCard
                             icon={PiggyBank}
-                            hue={finance.net < 0 ? TONE.bad : "#7C6FE0"}
-                            label={`Profit ${period.label.toLowerCase()}`}
+                            hue={finance.net < 0 ? TONE.bad : "#235496"}
+                            label={`Profit ${periodText}`}
                             value={money(finance.net)}
                             hint={`After ${money(finance.spent)} paid out`}
                             alert={finance.net < 0}
                             delta={changeOf(finance.net, previous.net)}
-                            href="/company/finance"
+                            href={reach("/company/finance")}
                         />
                     )}
                 </section>
@@ -407,7 +524,7 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                             <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
                                 <CrmFactTile
                                     icon={Target}
-                                    hue="#4B4FD8"
+                                    hue="#235496"
                                     label="New leads"
                                     value={count(sales.new_leads)}
                                     delta={changeOf(
@@ -417,9 +534,9 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                                     hint={
                                         sales.marketing_leads > 0
                                             ? `${sales.marketing_leads} from marketing`
-                                            : period.label.toLowerCase()
+                                            : periodText
                                     }
-                                    href="/company/crm/deals"
+                                    href={reach(`/company/crm/deals?queue=all&created_from=${period.from}&created_to=${period.to}`)}
                                 />
                                 <CrmFactTile
                                     icon={CheckCircle2}
@@ -430,17 +547,17 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                                     hint={
                                         sales.won_value > 0
                                             ? `${money(sales.won_value)} a year`
-                                            : period.label.toLowerCase()
+                                            : periodText
                                     }
-                                    href="/company/crm/deals"
+                                    href={reach(`/company/crm/deals?queue=all&stage=won&stage_entered_from=${period.from}&stage_entered_to=${period.to}`)}
                                 />
                                 <CrmFactTile
                                     icon={TrendingUp}
-                                    hue="#7C6FE0"
+                                    hue="#235496"
                                     label="Open pipeline"
                                     value={money(pipeline?.value ?? 0)}
                                     hint="weighted by stage"
-                                    href="/company/crm/deals"
+                                    href={reach(`/company/crm/deals?queue=all&stage=${OPEN_DEAL_STAGES}`)}
                                 />
                                 <CrmFactTile
                                     icon={Users}
@@ -448,14 +565,14 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                                     label="Trials running"
                                     value={count(trials?.value ?? 0)}
                                     hint="clinics evaluating"
-                                    href="/company/crm/trials"
+                                    href={reach("/company/crm/trials")}
                                 />
                             </div>
                         </PipelinePanel>
                     </div>
                     {targets && (
                         <div className="min-w-0 xl:col-span-4">
-                            <SalesPeoplePanel targets={targets} periodLabel={period.label.toLowerCase()} />
+                            <SalesPeoplePanel targets={targets} periodLabel={periodText} />
                         </div>
                     )}
                 </section>
@@ -471,7 +588,7 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                             joined={growth?.joined ?? 0}
                             left={growth?.left ?? 0}
                             renewed={growth?.renewed ?? 0}
-                            periodLabel={period.label.toLowerCase()}
+                            periodLabel={periodText}
                         />
                     )}
 
@@ -479,7 +596,7 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                         <CrmTitledCard
                             title="Team and support"
                             icon={Headset}
-                            hue="#1F9CC4"
+                            hue="#0E8793"
                             href={
                                 operations.people?.href ??
                                 operations.support?.href ??
@@ -492,12 +609,12 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                                         <CrmFactTile
                                             icon={Users}
                                             label="People working"
-                                            hue="#1F9CC4"
+                                            hue="#0E8793"
                                             value={count(
                                                 operations.people.active,
                                             )}
                                             hint="active employees"
-                                            href="/company/people/employees"
+                                            href={reach("/company/people/employees")}
                                         />
                                         <CrmFactTile
                                             icon={Users}
@@ -508,7 +625,7 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                                                     .on_leave_today,
                                             )}
                                             hint="away from work"
-                                            href="/company/people/leave"
+                                            href={reach("/company/people/leave")}
                                         />
                                     </>
                                 )}
@@ -522,8 +639,8 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                                             value={count(
                                                 operations.support.open,
                                             )}
-                                            hint={`${operations.support.opened} new ${period.label.toLowerCase()}`}
-                                            href="/company/support"
+                                            hint={`${operations.support.opened} new ${periodText}`}
+                                            href={reach("/company/support")}
                                         />
                                         <CrmFactTile
                                             icon={CheckCircle2}
@@ -532,8 +649,8 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                                             value={count(
                                                 operations.support.resolved,
                                             )}
-                                            hint={period.label.toLowerCase()}
-                                            href="/company/support"
+                                            hint={periodText}
+                                            href={reach("/company/support")}
                                         />
                                     </>
                                 )}
@@ -543,7 +660,7 @@ export default function Dashboard({ dashboard }: { dashboard: DashboardData }) {
                     <CrmTitledCard
                         title="Every department"
                         icon={CheckCircle2}
-                        hue="#7C6FE0"
+                        hue="#235496"
                     >
                         <Departments
                             departments={pulse.departments}
@@ -580,7 +697,7 @@ function NeedsYou({ queue }: { queue: QueueItem[] }) {
                                 key={item.key}
                                 className="flex flex-1 [&>a]:w-full"
                             >
-                                <Link
+                                <ReachLink
                                     href={
                                         item.href ?? route("company.dashboard")
                                     }
@@ -608,7 +725,7 @@ function NeedsYou({ queue }: { queue: QueueItem[] }) {
                                         className="h-4 w-4 shrink-0 text-ovs-crm-text-secondary"
                                         aria-hidden="true"
                                     />
-                                </Link>
+                                </ReachLink>
                             </li>
                         );
                     })}
@@ -631,7 +748,7 @@ function Departments({
             <ul className="space-y-1.5">
                 {departments.map((department) => (
                     <li key={department.key} className="min-w-0">
-                        <Link
+                        <ReachLink
                             href={department.href}
                             className="crm-lift flex items-center gap-3 rounded-[14px] px-2 py-1.5"
                         >
@@ -664,7 +781,7 @@ function Departments({
                                     {department.caption}
                                 </span>
                             </span>
-                        </Link>
+                        </ReachLink>
                     </li>
                 ))}
             </ul>
@@ -692,6 +809,7 @@ function PipelinePanel({
     targets: DashboardData["targets"];
     children?: React.ReactNode;
 }) {
+    const reach = useReach();
     const biggest = Math.max(1, ...funnel.map((stage) => stage.count));
     const percent =
         targets && targets.target_revenue > 0
@@ -701,14 +819,14 @@ function PipelinePanel({
     return (
         <CrmTitledCard
             title="Sales"
-            href="/company/crm/pipeline"
+            href={reach("/company/crm/pipeline")}
             icon={Target}
-            hue="#4B4FD8"
+            hue="#235496"
         >
             {targets && (
                 <div
                     className="mt-4 rounded-[18px] p-3.5"
-                    style={washStyle("#4B4FD8", 10)}
+                    style={washStyle("#235496", 10)}
                 >
                     {targets.has_targets ? (
                         <>
@@ -737,7 +855,7 @@ function PipelinePanel({
                                             background:
                                                 percent >= 100
                                                     ? TONE.good
-                                                    : "linear-gradient(90deg, #4B4FD8, #7C6FE0)",
+                                                    : "linear-gradient(90deg, #235496, #0B6B76)",
                                         }}
                                     />
                                 </div>
@@ -757,7 +875,7 @@ function PipelinePanel({
                                 is nothing to measure against.
                             </p>
                             <Link
-                                href="/company/crm/targets"
+                                href={reach("/company/crm/targets")}
                                 className="rounded-full bg-white px-3 py-1.5 text-[12.5px] font-semibold text-ovs-crm-text-primary"
                             >
                                 Set targets
@@ -774,7 +892,7 @@ function PipelinePanel({
                     <li
                         key={stage.stage}
                         className="min-w-0 rounded-[16px] p-3"
-                        style={washStyle("#4B4FD8", 8)}
+                        style={washStyle("#235496", 8)}
                     >
                         <span className="block text-[24px] font-light leading-none tracking-[-0.04em] tabular-nums text-ovs-crm-text-primary">
                             {count(stage.count)}
@@ -784,7 +902,7 @@ function PipelinePanel({
                         </span>
                         <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-white">
                             <span
-                                className="block h-full rounded-full bg-[#4B4FD8]"
+                                className="block h-full rounded-full bg-[#235496]"
                                 style={{
                                     width: `${Math.max(4, (stage.count / biggest) * 100)}%`,
                                 }}
@@ -806,12 +924,13 @@ function SalesPeoplePanel({
     targets: NonNullable<DashboardData["targets"]>;
     periodLabel: string;
 }) {
+    const reach = useReach();
     const nobody = targets.top.length === 0 && targets.behind.length === 0;
 
     return (
         <CrmTitledCard
             title="Sales people"
-            href="/company/crm/targets"
+            href={reach("/company/crm/targets")}
             icon={Users}
             hue="#2FA96B"
         >
@@ -887,6 +1006,7 @@ function RevenuePanel({
     months: Array<{ label: string; value: number }>;
     burn?: number;
 }) {
+    const reach = useReach();
     const top = Math.max(1, ...months.map((month) => month.value));
 
     return (
@@ -894,8 +1014,8 @@ function RevenuePanel({
             className="relative isolate flex h-full min-w-0 flex-col overflow-hidden rounded-[26px] p-5 text-white sm:p-6"
             style={{
                 background:
-                    "linear-gradient(145deg, #1C1659, #2C2184 60%, #3F2C99)",
-                boxShadow: "0 26px 44px -28px #2C2184",
+                    "linear-gradient(145deg, #08162B, #0B2545 58%, #12335F)",
+                boxShadow: "0 26px 44px -28px #0B2545",
             }}
         >
             <span
@@ -912,7 +1032,7 @@ function RevenuePanel({
                     </p>
                 </div>
                 <Link
-                    href="/company/finance/payments?view=received"
+                    href={reach("/company/finance/payments?view=received")}
                     aria-label="Open payments received"
                     className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-ovs-crm-ink"
                 >
@@ -944,10 +1064,10 @@ function RevenuePanel({
                                         10 +
                                         Math.round((month.value / top) * 90),
                                     background: latest
-                                        ? "linear-gradient(180deg, #FFFFFF, #C9B8FF)"
-                                        : "linear-gradient(180deg, #8EA2FF, #5B55D8)",
+                                        ? "linear-gradient(180deg, #FFFFFF, #B7E6EA)"
+                                        : "linear-gradient(180deg, #3BBCC7, #1A437A)",
                                     boxShadow: latest
-                                        ? "0 0 26px -4px rgba(201,184,255,.7)"
+                                        ? "0 0 26px -4px rgba(183,230,234,.7)"
                                         : undefined,
                                 }}
                             />
@@ -1009,6 +1129,7 @@ function CustomersPanel({
     renewed: number;
     periodLabel: string;
 }) {
+    const reach = useReach();
     const flagged = Math.min(
         customers.accounts,
         customers.may_leave + customers.renewals_due_30,
@@ -1023,7 +1144,7 @@ function CustomersPanel({
     return (
         <CrmTitledCard
             title="Customers"
-            href="/company/customer-success"
+            href={reach("/company/customer-success")}
             icon={Users}
             hue="#2FA96B"
         >
@@ -1056,28 +1177,28 @@ function CustomersPanel({
                         hue={TONE.good}
                         value={count(joined)}
                         hint={periodLabel}
-                        href="/company/customer-success/customers"
+                        href={reach("/company/customer-success/customers")}
                     />
                     <CrmMiniTile
                         label="Left"
                         hue={TONE.bad}
                         value={count(left)}
                         hint={periodLabel}
-                        href="/company/customer-success/renewals"
+                        href={reach("/company/customer-success/renewals")}
                     />
                     <CrmMiniTile
                         label="Renewed"
-                        hue="#4B4FD8"
+                        hue="#235496"
                         value={count(renewed)}
                         hint={periodLabel}
-                        href="/company/customer-success/renewals"
+                        href={reach("/company/customer-success/renewals")}
                     />
                     <CrmMiniTile
                         label="Setting up"
                         hue={TONE.watch}
                         value={count(customers.in_onboarding)}
                         hint="not working yet"
-                        href="/company/customer-success/setup"
+                        href={reach("/company/customer-success/setup")}
                     />
                     <CrmMiniTile
                         label="Ending in 30 days"
@@ -1088,14 +1209,14 @@ function CustomersPanel({
                                 ? `${money(customers.renewals_due_value)} a month`
                                 : "none"
                         }
-                        href="/company/customer-success/renewals?horizon=0-30"
+                        href={reach("/company/customer-success/renewals?horizon=0-30")}
                     />
                     <CrmMiniTile
                         label="May leave"
                         hue={TONE.bad}
                         value={count(customers.may_leave)}
                         hint="marked by the team"
-                        href="/company/customer-success/customers?view=lane_rescue"
+                        href={reach("/company/customer-success/customers?view=lane_rescue")}
                     />
                 </ul>
             </div>

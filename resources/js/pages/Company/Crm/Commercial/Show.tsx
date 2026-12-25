@@ -426,7 +426,7 @@ export default function CommercialShow({
                     </div>
                   )}
                   <div className="grid w-full min-w-0 flex-1 grid-cols-2 gap-2.5">
-                    <CrmStatTile hue="#2F6BE4" label="Agreed" value={inr(reconciliation.expected)} />
+                    <CrmStatTile hue="#235496" label="Agreed" value={inr(reconciliation.expected)} />
                     <CrmStatTile hue="#1F9D66" label="Settled" value={inr(reconciliation.settled)} />
                     <CrmStatTile
                       hue={reconciliation.balance < 0 ? '#E5484D' : '#E8912D'}
@@ -434,7 +434,7 @@ export default function CommercialShow({
                       value={inr(Math.abs(reconciliation.balance))}
                       alert={reconciliation.balance < 0}
                     />
-                    <CrmStatTile hue="#7C6FE0" label="Payments" value={String(reconciliation.payments)} />
+                    <CrmStatTile hue="#235496" label="Payments" value={String(reconciliation.payments)} />
                   </div>
                 </div>
 
@@ -469,9 +469,9 @@ export default function CommercialShow({
           </Zone>
 
           {/* ── Line items ─────────────────────────────────────────────── */}
-          <Zone title="What was quoted" step={2} icon={FileText} hue="#7C6FE0" aside={`${items.length} ${items.length === 1 ? 'line' : 'lines'}`}>
+          <Zone title="What was quoted" step={2} icon={FileText} hue="#235496" aside={`${items.length} ${items.length === 1 ? 'line' : 'lines'}`}>
             {items.length === 0 ? (
-              <CrmEmpty compact icon={FileText} hue="#7C6FE0" title="No line items" description="No line items on this quotation." />
+              <CrmEmpty compact icon={FileText} hue="#235496" title="No line items" description="No line items on this quotation." />
             ) : (
               /* A line each: what it is, how many at what price, and its total. */
               <ul className="space-y-2">
@@ -481,7 +481,7 @@ export default function CommercialShow({
                     as="li"
                     compact
                     icon={FileText}
-                    hue="#7C6FE0"
+                    hue="#235496"
                     title={item.title}
                     meta={[item.description, `${item.quantity} × ${inr(item.unitPrice)}`, item.discount ? `${inr(item.discount)} off` : null].filter(Boolean).join(' · ')}
                     value={inr(item.total)}
@@ -491,7 +491,7 @@ export default function CommercialShow({
               </ul>
             )}
 
-            <dl className="mt-3 space-y-1.5 rounded-[20px] p-4 text-sm" style={washStyle('#2F6BE4', 11)}>
+            <dl className="mt-3 space-y-1.5 rounded-[20px] p-4 text-sm" style={washStyle('#235496', 11)}>
               <TotalRow label={quotation.pricesIncludeGst ? 'Price incl. GST' : 'Subtotal'} value={inr(quotation.subtotal)} />
               {lineDiscounts > 0 && <TotalRow label="Line discounts" value={`− ${inr(lineDiscounts)}`} />}
               {headerDiscount > 0 && (
@@ -543,7 +543,7 @@ export default function CommercialShow({
 
           {/* ── Revisions ──────────────────────────────────────────────── */}
           {versions.length > 1 && (
-            <Zone title="Revisions" step={3} icon={History} hue="#2A9DB0" aside={`${versions.length} versions`}>
+            <Zone title="Revisions" step={3} icon={History} hue="#0E8793" aside={`${versions.length} versions`}>
               <ol className="space-y-2">
                 {versions.map((v) => (
                   <CrmItem
@@ -551,7 +551,7 @@ export default function CommercialShow({
                     as="li"
                     compact
                     icon={FileText}
-                    hue={v.isCurrent ? '#2F6BE4' : '#8A93AA'}
+                    hue={v.isCurrent ? '#235496' : '#8A93AA'}
                     title={`v${v.version} · ${v.number ?? '—'}`}
                     value={inr(v.grandTotal)}
                     href={v.isCurrent ? undefined : route('company.crm.quotations.show', v.id)}
@@ -564,9 +564,9 @@ export default function CommercialShow({
           )}
 
           {/* ── History ────────────────────────────────────────────────── */}
-          <Zone title="History" step={4} icon={History} hue="#2A9DB0">
+          <Zone title="History" step={4} icon={History} hue="#0E8793">
             {history.length === 0 ? (
-              <CrmEmpty compact icon={History} hue="#2A9DB0" title="Nothing recorded yet" />
+              <CrmEmpty compact icon={History} hue="#0E8793" title="Nothing recorded yet" />
             ) : (
               <ol className="space-y-2">
                 {history.map((entry) => (
@@ -575,7 +575,7 @@ export default function CommercialShow({
                     as="li"
                     compact
                     icon={History}
-                    hue="#2A9DB0"
+                    hue="#0E8793"
                     kicker={
                       <>
                         {writtenMoment(entry.at)}
@@ -654,7 +654,7 @@ function TermRow({ label, value }: { label: string; value: string | null }) {
   if (!value) return null;
 
   return (
-    <div className="min-w-0 rounded-[18px] p-3.5" style={washStyle('#7C6FE0', 10)}>
+    <div className="min-w-0 rounded-[18px] p-3.5" style={washStyle('#235496', 10)}>
       <dt className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">{label}</dt>
       <dd className="mt-1 whitespace-pre-line break-words text-sm text-ovs-crm-text-primary">{value}</dd>
     </div>

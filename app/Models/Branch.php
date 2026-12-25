@@ -61,6 +61,7 @@ class Branch extends Model
             'is_main' => 'boolean',
             'name_is_default' => 'boolean',
             'specialties' => 'array',
+            'payment_methods' => 'array',
         ];
     }
 

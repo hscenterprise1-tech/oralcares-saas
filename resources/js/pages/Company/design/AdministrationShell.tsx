@@ -1,6 +1,7 @@
 import React from 'react';
 import { CompanyShell } from './CrmShell';
-import { moduleRail, moduleCreate, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { moduleCreate, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { useModuleRail } from './useModuleRail';
 
 /**
  * Administration's shell.
@@ -17,10 +18,12 @@ import { moduleRail, moduleCreate, moduleSettingsHref } from '@/ovs/layouts/side
  * owns the others.
  */
 export function AdministrationShell({ title, children }: { title: string; children: React.ReactNode }) {
+  const rail = useModuleRail('administration');
+
   return (
     <CompanyShell
       title={title}
-      rail={moduleRail('administration')}
+      rail={rail}
       create={moduleCreate('administration')}
       settingsHref={moduleSettingsHref('administration')}
     >

@@ -142,7 +142,7 @@ export default function TeamShow({ team, assignableUsers, memberPerformance, can
                     {team.workload.open_leads === 1 ? '' : 's'}
                   </p>
                 </div>
-                <CrmCardIcon icon={Briefcase} hue="#2F6BE4" />
+                <CrmCardIcon icon={Briefcase} hue="#235496" />
               </div>
 
               {/*

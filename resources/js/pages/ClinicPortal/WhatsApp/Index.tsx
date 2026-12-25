@@ -37,7 +37,7 @@ interface Message {
 /** `WhatsAppController::index`: the server is the contract. */
 interface Props {
   settings_links: SettingsLinks;
-  status: { state: string; label: string; number: string | null; managed_by: string; mode: string };
+  status: { state: string; label: string; number: string | null; managed_by: string; mode: string; own_connected: boolean; own_number: string | null; common_available: boolean };
   settings: { enabled: boolean; mode: 'common' | 'own'; require_opt_in: boolean; own_requested_at: string | null };
   automations: Automation[];
   summary: Record<string, number>;
@@ -122,17 +122,31 @@ function WhatsAppPage({ settings_links, status, settings, automations, summary, 
           <Switch checked={enabled} onCheckedChange={setEnabled} label="Send patient messages on WhatsApp" description="When off, patients get nothing on WhatsApp." />
           <fieldset className="space-y-2.5">
             <legend className="mb-1 text-[12px] font-semibold text-[#07364F]">Send from</legend>
-            <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-cx-nav-ink"><input type="radio" name="wa-mode" checked={mode === 'common'} onChange={() => setMode('common')} className="mt-1" /><span><span className="font-medium">OralCares common number</span><span className="block text-[12px] text-cx-text-3">Ready to use, shared by clinics.</span></span></label>
-            <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-cx-nav-ink"><input type="radio" name="wa-mode" checked={mode === 'own'} onChange={() => setMode('own')} className="mt-1" /><span><span className="font-medium">Your clinic's own number</span><span className="block text-[12px] text-cx-text-3">OralCares sets it up for you.</span></span></label>
+            {(
+              [
+                ['own', 'Use My Clinic WhatsApp Number', status.own_connected ? `Connected${status.own_number ? ` · ${status.own_number}` : ''}` : 'Not connected yet. OralCares sets it up.'],
+                ['common', 'Use OralCares WhatsApp Number', status.common_available ? 'Available. Shared number; your messages stay private to your clinic.' : 'Not available right now.'],
+              ] as const
+            ).map(([value, label, hint]) => (
+              <label key={value} className="flex cursor-pointer items-start gap-2.5 text-[13px] text-cx-nav-ink">
+                <input type="radio" name="wa-mode" checked={mode === value} onChange={() => setMode(value)} className="mt-1" />
+                <span>
+                  <span className="font-medium">{label}</span>
+                  <span className="block text-[12px] text-cx-text-3">{hint}</span>
+                </span>
+              </label>
+            ))}
           </fieldset>
-          {mode === 'own' && status.state !== 'connected' && (
-            settings.own_requested_at ? (
-              <Notice tone="info">Requested on {when(settings.own_requested_at)}. OralCares will activate it.</Notice>
+          {(mode === 'own' ? !status.own_connected : !status.common_available) && (
+            <Notice tone="warning">Messages are not sent while this number is unavailable. The other number is never used in its place.</Notice>
+          )}
+          {!status.own_connected &&
+            (settings.own_requested_at ? (
+              <Notice tone="info">Your own number was requested on {when(settings.own_requested_at)}. Once OralCares activates it, select it here.</Notice>
             ) : (
               <Button onClick={() => setRequesting(true)}>Ask for our own number</Button>
-            )
-          )}
-          <Switch checked={optIn} onCheckedChange={setOptIn} label="Only message patients who agreed" description="Patients must have given the WhatsApp consent." />
+            ))}
+          <Switch checked={optIn} onCheckedChange={setOptIn} label="Only message patients who agreed" description="Patients must have given the WhatsApp consent. Appointment reminders always need it." />
         </section>
 
         <section className={cn(SURFACE, 'p-5 lg:col-span-2')} aria-label="Messages that go out">

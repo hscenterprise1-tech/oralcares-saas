@@ -4,58 +4,39 @@ import * as Menu from '@radix-ui/react-dropdown-menu';
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, RotateCw, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ERROR_COPY, type ClinicHttpErrorKind } from '@/clinic/http';
+import { BTN, BTN_PRIMARY, BTN_SM, FOCUS, SOFT as KIT_SOFT, TILE as KIT_TILE } from '@/clinic/patients/kit';
 
 /*
- * Patient 360's own visual kit (spec §1, §5): white cards with a diffuse
- * shadow on the portal's pale blue canvas, a gradient icon tile per section,
- * pastel pills whose colour means something, and "View all" links into a
- * zone. Nothing here loads data or decides access.
+ * The record sections' parts, drawn from the patient design kit
+ * (`@/clinic/patients/kit`): `apple-card`s, gradient icon tiles, pill chips
+ * and pill buttons. Nothing here loads data or decides access.
  */
 
 export type Tone = 'teal' | 'blue' | 'violet' | 'amber' | 'rose' | 'mint' | 'slate';
 
-export const TILE: Record<Tone, string> = {
-  teal: 'from-[#2CC6B4] to-[#0E9F87]',
-  blue: 'from-[#4F9BF0] to-[#2B6FD8]',
-  violet: 'from-[#9B7BF2] to-[#6B48DE]',
-  amber: 'from-[#F7B451] to-[#E9821A]',
-  rose: 'from-[#F58A94] to-[#E5484D]',
-  mint: 'from-[#5FD9A6] to-[#12A877]',
-  slate: 'from-[#94A3B8] to-[#64748B]',
-};
+export const TILE: Record<Tone, string> = { ...KIT_TILE, mint: KIT_TILE.green };
 
-export const SOFT: Record<Tone, string> = {
-  teal: 'bg-cx-teal-bg text-cx-teal-ink',
-  blue: 'bg-cx-blue-bg text-cx-blue-ink',
-  violet: 'bg-cx-violet-bg text-cx-violet-ink',
-  amber: 'bg-cx-amber-bg text-cx-amber-ink',
-  rose: 'bg-cx-rose-bg text-cx-rose-ink',
-  mint: 'bg-cx-green-bg text-cx-green-ink',
-  slate: 'bg-cx-slate-bg text-cx-slate-ink',
-};
+export const SOFT: Record<Tone, string> = { ...KIT_SOFT, mint: KIT_SOFT.green };
 
-export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0891B2]/45 focus-visible:ring-offset-1';
-export const BTN_PRIMARY = cn('inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#0F766E] px-4 text-[13px] font-semibold text-white shadow-[0_10px_18px_-12px_#0F766E] transition-colors hover:bg-[#0B5F59] disabled:opacity-60', FOCUS);
-export const BTN = cn('inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#D6E7EC] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#9CC9D3] hover:bg-[#F2FAFB] disabled:opacity-60', FOCUS);
-export const BTN_SM = cn('inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#D6E7EC] bg-white px-3 text-[12.5px] font-semibold text-cx-nav-ink transition-colors hover:border-[#9CC9D3] hover:bg-[#F2FAFB] disabled:opacity-60', FOCUS);
+export { BTN, BTN_PRIMARY, BTN_SM, FOCUS };
 
 export function IconTile({ icon: Icon, tone, size = 'md' }: { icon: LucideIcon; tone: Tone; size?: 'sm' | 'md' | 'lg' }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
-        'grid shrink-0 place-items-center bg-gradient-to-br text-white shadow-[0_6px_14px_-8px_rgba(30,50,110,0.55)]',
+        'grid shrink-0 place-items-center bg-gradient-to-br text-white',
         TILE[tone],
-        size === 'lg' ? 'h-11 w-11 rounded-[14px]' : size === 'md' ? 'h-9 w-9 rounded-[11px]' : 'h-7 w-7 rounded-[9px]',
+        size === 'lg' ? 'h-12 w-12 rounded-[15px]' : size === 'md' ? 'h-10 w-10 rounded-[13px]' : 'h-8 w-8 rounded-[10px]',
       )}
     >
-      <Icon className={size === 'sm' ? 'h-3.5 w-3.5' : 'h-[18px] w-[18px]'} strokeWidth={1.75} />
+      <Icon className={size === 'sm' ? 'h-4 w-4' : 'h-[18px] w-[18px]'} strokeWidth={1.9} />
     </span>
   );
 }
 
 export function Pill({ tone = 'slate', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  return <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold', SOFT[tone], className)}>{children}</span>;
+  return <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-bold leading-4', SOFT[tone], className)}>{children}</span>;
 }
 
 /** A section card: tile, title, an optional caption, a right-side action ("View all"). */
@@ -116,21 +97,21 @@ export function Card({
     <div className="flex min-w-0 flex-[1_1_170px] items-start gap-3">
       <IconTile icon={icon} tone={tone} />
       <div className="min-w-0">
-        <h2 className="pt-0.5 text-[15px] font-semibold leading-5 text-cx-nav-ink [overflow-wrap:anywhere]">{title}</h2>
-        {caption && <p className="mt-0.5 text-[12px] leading-4 text-cx-text-3">{caption}</p>}
+        <h2 className="pt-0.5 text-[15px] font-bold leading-5 tracking-[-0.01em] text-[#1D1D1F] [overflow-wrap:anywhere]">{title}</h2>
+        {caption && <p className="mt-0.5 text-[12.5px] leading-4 text-[#6E6E73]">{caption}</p>}
       </div>
     </div>
   );
 
   return (
-    <section id={id} aria-label={title} className={cn('flex min-w-0 flex-col rounded-2xl border border-cx-line/80 bg-white shadow-cx-card', className)}>
-      <header className="flex min-h-[60px] flex-wrap items-start justify-between gap-3 px-5 pt-4">
+    <section id={id} aria-label={title} className={cn('apple-card flex min-w-0 flex-col rounded-[22px] text-[#1D1D1F]', className)}>
+      <header className="flex min-h-[60px] flex-wrap items-start justify-between gap-3 px-4 pt-4 sm:px-5">
         {heading}
         {action && !expanded && <div className="ml-auto shrink-0">{action}</div>}
       </header>
-      <div className={cn('relative flex flex-1 flex-col px-5 pb-5 pt-3.5', bodyClassName)}>
+      <div className={cn('relative flex flex-1 flex-col px-4 pb-4 pt-3.5 sm:px-5 sm:pb-5', bodyClassName)}>
         {expanded ? (
-          <p className="rounded-2xl bg-[#F6F8FC] px-4 py-5 text-center text-[13px] text-cx-text-2">Open in the larger view.</p>
+          <p className="rounded-2xl bg-[#F6F9F9] px-4 py-5 text-center text-[13px] text-[#6E6E73]">Open in the larger view.</p>
         ) : (
           <div ref={clip} className={tall ? 'min-h-0 flex-1 basis-0 overflow-hidden' : undefined} style={tall ? { minHeight: cap } : undefined}>
             <div ref={content}>{children}</div>
@@ -138,7 +119,7 @@ export function Card({
         )}
         {tall && cut && !expanded && (
           <div className="relative -mt-12 flex justify-center bg-gradient-to-t from-white via-white/95 to-white/0 pb-0.5 pt-10">
-            <button type="button" onClick={() => setExpanded(true)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-[#D6E7EC] bg-white px-4 text-[12.5px] font-semibold text-[#0F766E] shadow-[0_4px_12px_-6px_rgba(15,60,90,0.3)] hover:border-[#9CC9D3]', FOCUS)}>
+            <button type="button" onClick={() => setExpanded(true)} className={cn('inline-flex h-9 items-center gap-1.5 rounded-full border border-[#D6E7E4] bg-white px-4 text-[12.5px] font-semibold text-[#0F766E] shadow-[0_4px_12px_-6px_rgba(15,60,90,0.3)] hover:border-[#99E6DA]', FOCUS)}>
               View more
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -160,7 +141,7 @@ const CARD_CAP = 460;
 
 export function ViewAll({ onClick, label = 'View all' }: { onClick: () => void; label?: string }) {
   return (
-    <button type="button" onClick={onClick} className={cn('inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-[12.5px] font-semibold text-cx-primary hover:text-cx-primary-strong', FOCUS)}>
+    <button type="button" onClick={onClick} className={cn('inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-[12.5px] font-semibold text-[#0F766E] hover:text-[#0F766E]', FOCUS)}>
       {label}
       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
     </button>
@@ -170,11 +151,11 @@ export function ViewAll({ onClick, label = 'View all' }: { onClick: () => void; 
 /** What a card says while its data is still on the way (no skeleton: a quiet line). */
 export function Pending({ error, onRetry, label = 'Getting the records…' }: { error: ClinicHttpErrorKind | null; onRetry?: () => void; label?: string }) {
   if (error === 'forbidden') {
-    return <p className="text-[13px] text-cx-text-2">You don’t have access to this.</p>;
+    return <p className="text-[13px] text-[#6E6E73]">You don’t have access to this.</p>;
   }
   if (error) {
     return (
-      <p className="flex flex-wrap items-center gap-2 text-[13px] text-cx-rose-ink">
+      <p className="flex flex-wrap items-center gap-2 text-[13px] text-[#BE123C]">
         {ERROR_COPY[error]}
         {onRetry && (
           <button type="button" onClick={onRetry} className={BTN_SM}>
@@ -185,11 +166,11 @@ export function Pending({ error, onRetry, label = 'Getting the records…' }: { 
     );
   }
 
-  return <p className="text-[13px] text-cx-text-3">{label}</p>;
+  return <p className="text-[13px] text-[#6E6E73]">{label}</p>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-2xl bg-cx-slate-bg/60 px-4 py-5 text-center text-[13px] text-cx-text-2">{children}</p>;
+  return <p className="rounded-2xl border border-dashed border-[#CFE3DF] bg-[#F8FCFB] px-4 py-6 text-center text-[13px] font-semibold text-[#6E6E73]">{children}</p>;
 }
 
 export function Pager({ page, last, onPage, busy }: { page: number; last: number; onPage: (page: number) => void; busy?: boolean }) {
@@ -202,7 +183,7 @@ export function Pager({ page, last, onPage, busy }: { page: number; last: number
       <button type="button" disabled={page <= 1 || busy} onClick={() => onPage(page - 1)} className={BTN_SM}>
         <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Newer
       </button>
-      <span className="text-[12.5px] text-cx-text-2">
+      <span className="text-[12.5px] text-[#6E6E73]">
         Page {page} of {last}
       </span>
       <button type="button" disabled={page >= last || busy} onClick={() => onPage(page + 1)} className={BTN_SM}>
@@ -215,12 +196,12 @@ export function Pager({ page, last, onPage, busy }: { page: number; last: number
 /** A soft figure tile for the top of a zone. */
 export function Figure({ icon, tone, label, value, detail }: { icon: LucideIcon; tone: Tone; label: string; value: ReactNode; detail?: ReactNode }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-[18px] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_22px_-16px_rgba(30,50,110,0.25)]">
+    <div className="apple-card flex min-w-0 items-center gap-3 rounded-[20px] p-3.5 text-[#1D1D1F]">
       <IconTile icon={icon} tone={tone} />
       <div className="min-w-0">
-        <p className="text-[12px] font-medium text-cx-text-2">{label}</p>
-        <p className="text-[19px] font-semibold leading-6 tracking-tight text-cx-nav-ink tabular-nums">{value}</p>
-        {detail && <p className="text-[11.5px] leading-4 text-cx-text-3 [overflow-wrap:anywhere]">{detail}</p>}
+        <p className="text-[12.5px] font-semibold text-[#6E6E73]">{label}</p>
+        <p className="text-[22px] font-bold leading-7 tracking-[-0.02em] tabular-nums">{value}</p>
+        {detail && <p className="text-[12px] leading-4 text-[#6E6E73] [overflow-wrap:anywhere]">{detail}</p>}
       </div>
     </div>
   );
@@ -238,8 +219,8 @@ export function Row({ icon, tone = 'slate', title, meta, aside, children, onOpen
       <div className="min-w-0 flex-1">
         <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <div className="min-w-0">
-            <p className="text-[13.5px] font-semibold leading-5 text-cx-nav-ink [overflow-wrap:anywhere]">{title}</p>
-            {meta && <p className="mt-0.5 text-[12px] leading-[18px] text-cx-text-2 [overflow-wrap:anywhere]">{meta}</p>}
+            <p className="text-[14px] font-bold leading-5 text-[#1D1D1F] [overflow-wrap:anywhere]">{title}</p>
+            {meta && <p className="mt-0.5 text-[12.5px] leading-[18px] text-[#6E6E73] [overflow-wrap:anywhere]">{meta}</p>}
           </div>
           {aside && <div className="flex shrink-0 flex-wrap items-center gap-1.5">{aside}</div>}
         </div>
@@ -247,10 +228,10 @@ export function Row({ icon, tone = 'slate', title, meta, aside, children, onOpen
       </div>
     </>
   );
-  const look = cn('flex w-full items-start gap-3 rounded-2xl border border-[#EDF1F7] bg-[#FBFCFE] p-3 text-left', className);
+  const look = cn('flex w-full items-start gap-3 rounded-2xl border border-[#E6EFED] bg-white p-3 text-left', className);
 
   return onOpen ? (
-    <button type="button" onClick={onOpen} className={cn(look, 'transition-colors hover:border-[#D9DCF7] hover:bg-white', FOCUS)}>
+    <button type="button" onClick={onOpen} className={cn(look, 'transition-colors hover:border-[#99E6DA] hover:bg-[#F6FDFB]', FOCUS)}>
       {body}
     </button>
   ) : (
@@ -268,7 +249,7 @@ export function Meter({ done, total, tone = 'violet', label }: { done: number; t
       <span className="block h-1.5 overflow-hidden rounded-full bg-[#EEF2F7]" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}>
         <span className={cn('block h-full rounded-full bg-gradient-to-r', fill)} style={{ width: `${percent}%` }} />
       </span>
-      <p className="mt-1 flex justify-between text-[11.5px] text-cx-text-3">
+      <p className="mt-1 flex justify-between text-[11.5px] text-[#6E6E73]">
         <span>{label ?? `${done} of ${total}`}</span>
         <span className="tabular-nums">{percent}%</span>
       </p>
@@ -286,10 +267,10 @@ export function Chips<T extends string>({ value, options, onChange, label }: { v
           type="button"
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
-          className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold transition-colors', FOCUS, value === option.value ? 'bg-[#0B7A75] text-white' : 'bg-[#F1F5FA] text-cx-text-2 hover:text-cx-nav-ink')}
+          className={cn('inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-bold transition-colors', FOCUS, value === option.value ? 'bg-[#0F766E] text-white' : 'bg-[#F1F6F5] text-[#475569] hover:text-[#063F3B]')}
         >
           {option.label}
-          {option.count !== undefined && <span className={cn('tabular-nums', value === option.value ? 'text-white/80' : 'text-cx-text-3')}>{option.count}</span>}
+          {option.count !== undefined && <span className={cn('tabular-nums', value === option.value ? 'text-white/80' : 'text-[#6E6E73]')}>{option.count}</span>}
         </button>
       ))}
     </div>
@@ -304,7 +285,7 @@ export const DOT: Record<Tone, string> = { teal: 'bg-[#0E9F87]', blue: 'bg-[#2B6
  * opening a menu of options each with its colour dot and a tick on the one
  * chosen. Keyboard and screen-reader friendly (Radix menu, radio items).
  */
-export function FilterSelect({ value, options, onChange, label }: { value: string; options: { value: string; label: string; tone?: Tone }[]; onChange: (value: string) => void; label: string }) {
+export function FilterSelect({ value, options, onChange, label, className }: { value: string; options: { value: string; label: string; tone?: Tone }[]; onChange: (value: string) => void; label: string; className?: string }) {
   const current = options.find((option) => option.value === value) ?? options[0];
   const filtered = value !== options[0]?.value;
 
@@ -314,8 +295,9 @@ export function FilterSelect({ value, options, onChange, label }: { value: strin
         aria-label={`${label}: ${current?.label ?? ''}`}
         className={cn(
           'inline-flex h-9 max-w-[200px] items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-semibold transition-colors',
-          filtered ? 'border-transparent bg-[#E6F6F5] text-[#0F766E]' : 'border-[#D6E7EC] bg-white text-cx-nav-ink hover:border-[#9CC9D3]',
+          filtered ? 'border-transparent bg-[#E6F6F5] text-[#0F766E]' : 'border-[#D6E7E4] bg-white text-[#1D1D1F] hover:border-[#99E6DA]',
           FOCUS,
+          className,
         )}
       >
         {filtered && current?.tone ? <span className={cn('h-2 w-2 shrink-0 rounded-full', DOT[current.tone])} aria-hidden="true" /> : <ListFilter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
@@ -329,9 +311,9 @@ export function FilterSelect({ value, options, onChange, label }: { value: strin
               <Menu.RadioItem
                 key={option.value}
                 value={option.value}
-                className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium text-cx-nav-ink outline-none data-[highlighted]:bg-[#F1F5FA] data-[state=checked]:font-semibold data-[state=checked]:text-[#0B7A75]"
+                className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium text-[#1D1D1F] outline-none data-[highlighted]:bg-[#F1F5FA] data-[state=checked]:font-semibold data-[state=checked]:text-[#0F766E]"
               >
-                <span className={cn('h-2 w-2 shrink-0 rounded-full', index === 0 ? 'bg-[#0B7A75]' : DOT[option.tone ?? 'slate'])} aria-hidden="true" />
+                <span className={cn('h-2 w-2 shrink-0 rounded-full', index === 0 ? 'bg-[#0F766E]' : DOT[option.tone ?? 'slate'])} aria-hidden="true" />
                 <span className="flex-1 truncate">{option.label}</span>
                 <Menu.ItemIndicator>
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -352,9 +334,9 @@ export function Facts({ items, columns = 2 }: { items: [string, ReactNode][]; co
   return (
     <dl className={cn('grid gap-2', columns === 2 ? 'grid-cols-2' : columns === 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4')}>
       {shown.map(([label, value]) => (
-        <div key={label} className="min-w-0 rounded-xl bg-[#F6F8FC] px-3 py-2">
-          <dt className="text-[11px] font-medium text-cx-text-3">{label}</dt>
-          <dd className="mt-0.5 truncate text-[13px] font-semibold text-cx-nav-ink">{value}</dd>
+        <div key={label} className="min-w-0 rounded-2xl bg-[#F6F9F9] px-3 py-2.5">
+          <dt className="text-[12px] font-semibold text-[#6E6E73]">{label}</dt>
+          <dd className="mt-0.5 break-words text-[14px] font-bold leading-5 text-[#1D1D1F]">{value}</dd>
         </div>
       ))}
     </dl>
@@ -401,7 +383,7 @@ export function CardGrid({ children, columns = 2 }: { children: ReactNode; colum
 
 /** A small uppercase heading inside a card. */
 export function Label({ children }: { children: ReactNode }) {
-  return <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-cx-text-3">{children}</p>;
+  return <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">{children}</p>;
 }
 
 /** Date and time, for events that carry one. */

@@ -20,10 +20,14 @@ class ClinicFrontend
         'clinic.reception',
         'clinic.appointments.index',
         'clinic.patients.index',
+        'clinic.coverage.index',
+        'clinic.preferences.dashboard',
+        'clinic.dashboard.defaults',
         'clinic.patients.create',
         // Patient 360: the page and the sections in `PATIENT_360_SECTIONS`.
         'clinic.patients.show',
         'clinic.patients.edit',
+        'clinic.patients.deleted',
         // The Doctor Dashboard (Today): the practitioner's queue beside their appointments panel.
         'clinic.consultations.index',
         // My Queue: the dentist's patients for today, by where each stands.
@@ -81,6 +85,8 @@ class ClinicFrontend
         // Clinic-wide lists of treatment plans and of X-rays and tooth photos.
         'clinic.treatment-plans.index',
         'clinic.imaging.index',
+        'clinic.department-work.index',
+        'admin.settings.departments',
         // The owner's activity log and plan.
         'clinic.activity.index',
         'clinic.subscription.index', 'clinic.tasks.index', 'clinic.messages.index', 'clinic.documents.index',

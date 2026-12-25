@@ -14,6 +14,7 @@
  */
 
 use App\PermissionKey;
+use App\Services\CommandCenter\CommandCenterAccess;
 use App\Support\CrmPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -267,6 +268,13 @@ it('gates every navigation entry on a permission the application defines', funct
         ->merge(Permission::pluck('name'))
         /* The enum that names permission keys in code. */
         ->merge(collect(PermissionKey::cases())->pluck('value'))
+        /*
+         * A permission the server derives rather than stores. The Command Center's
+         * gate asks for four permissions at once, so `HandleInertiaRequests` adds
+         * the gate's own name to the user's list when the gate would admit them.
+         * CommandCenterNavigationTest proves who receives it, role by role.
+         */
+        ->merge([CommandCenterAccess::GATE])
         /*
          * Every seeder that grants a permission, not just one of them.
          *

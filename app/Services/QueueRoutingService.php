@@ -39,13 +39,13 @@ class QueueRoutingService
 
     /**
      * Floors are a Dental feature: off for a clinic whose specialties are set
-     * and do not include dentistry.
+     * and do not include dentistry, or that has switched floors off.
      */
     public function floorsOffered(Clinic $clinic): bool
     {
         $keys = $this->specialties->activeKeys($clinic);
 
-        return $keys === [] || in_array('dental', $keys, true);
+        return ($keys === [] || in_array('dental', $keys, true)) && $this->flowConfig->floorsEnabled($clinic);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Services\CompanyRoleService;
 use App\Support\Company\CompanyRoleCatalogue;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
@@ -23,6 +24,9 @@ class CompanyRoleCatalogueSeeder extends Seeder
         /* Company roles are global; a team left set by an earlier seeder would tie them to one branch. */
         setPermissionsTeamId(null);
 
+        /* A role the CEO has changed on purpose keeps those choices: the seeder never puts them back. */
+        $customised = app(CompanyRoleService::class)->customisedRoleNames();
+
         foreach (CompanyRoleCatalogue::roles() as $name => $role) {
             foreach ($role['permissions'] as $permission) {
                 Permission::findOrCreate($permission, 'web');
@@ -30,6 +34,10 @@ class CompanyRoleCatalogueSeeder extends Seeder
 
             /* `DatabaseSeeder` mutes model events, so creating a permission does not drop the cache by itself. */
             app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+            if (in_array($name, $customised, true)) {
+                continue;
+            }
 
             Role::findOrCreate($name, 'web')->syncPermissions($role['permissions']);
         }

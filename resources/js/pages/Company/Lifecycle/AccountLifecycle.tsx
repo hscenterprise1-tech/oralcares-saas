@@ -22,7 +22,7 @@ import { LifecycleShell } from './components/LifecycleShell';
  * time.
  */
 
-const HUE = { violet: '#7C6FE0', green: '#2FA96B', orange: '#F59245', coral: '#EF5B39', blue: '#2F6BE4' } as const;
+const HUE = { violet: '#235496', green: '#2FA96B', orange: '#F59245', coral: '#EF5B39', blue: '#235496' } as const;
 
 interface Props {
   lifecycle: {

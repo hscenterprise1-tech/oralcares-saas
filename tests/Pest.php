@@ -1,6 +1,9 @@
 <?php
 
+use App\ClinicPermission;
+use App\ClinicRole;
 use App\Models\Activity;
+use App\Models\Clinic;
 use App\Models\ClinicMembership;
 use App\Models\CustomerSuccessSnapshot;
 use App\Models\Demo;
@@ -9,6 +12,8 @@ use App\Models\User;
 use App\Observers\CRM\LeadObserver;
 use App\Services\ClinicContext;
 use App\Services\OwnerMode\OwnerMode;
+use App\Services\Staff\ClinicRolePermissions;
+use App\Support\Dashboard\OwnerCommandCenter;
 use App\UserType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Permission;
@@ -421,6 +426,14 @@ function withAdminConfirmed(array $session, int $confirmedMinutesAgo = 0): array
     ]];
 }
 
+/** What a clinic's owner does so their Clinic Admin works with money: no administrator holds any of it until then. */
+function giveAdminMoney(Clinic $clinic, User $owner): void
+{
+    foreach (ClinicPermission::money() as $permission) {
+        app(ClinicRolePermissions::class)->set($clinic, ClinicRole::ClinicAdmin, ClinicPermission::from($permission), true, $owner);
+    }
+}
+
 /**
  * A clinic session with Owner Mode on, as `OwnerMode::activate()` leaves it,
  * for tests of actions that need it. `$verifiedMinutesAgo` ages the owner's
@@ -443,4 +456,14 @@ function withOwnerMode(array $session, int $verifiedMinutesAgo = 0): array
         'verified_at' => $now - $verifiedMinutesAgo * 60,
         'last_seen_at' => $now,
     ]];
+}
+
+/**
+ * The management figures the Dashboard's widgets read, for the member of the request just made.
+ *
+ * @return array<string, mixed>
+ */
+function managementSections(): array
+{
+    return app(OwnerCommandCenter::class)->sections();
 }

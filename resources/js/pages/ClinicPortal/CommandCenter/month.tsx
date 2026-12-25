@@ -6,13 +6,14 @@ import { Field, Input } from '@/clinic/ui/controls';
 import { Modal } from '@/clinic/ui/Modal';
 import { formatMoney, formatNumber } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
-import type { MoneySection, ScheduleSection } from './types';
+import { AppIcon } from './ios';
+import type { ScheduleSection } from './types';
 
 const CARD = 'rounded-[24px] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-22px_rgba(15,60,90,0.45)]';
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5A4] focus-visible:ring-offset-2';
 
 /** This month against the owner's target and against last month by the same date. */
-export function MonthTarget({ money }: { money: MoneySection }) {
+export function MonthTarget({ money }: { money: { currency: string; target: { collected: number; last_month: number; target: number | null; days_left: number; save_href: string | null } | null } }) {
   const month = money.target;
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState('');
@@ -34,6 +35,7 @@ export function MonthTarget({ money }: { money: MoneySection }) {
     setEditing(true);
   };
   const save = (value: string | null) =>
+    month.save_href &&
     router.put(
       month.save_href,
       { amount: value },
@@ -54,12 +56,15 @@ export function MonthTarget({ money }: { money: MoneySection }) {
     <section aria-labelledby="month-target-title" className={CARD}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="month-target-title" className="flex items-center gap-2.5 text-[17px] font-semibold text-[#10132B]">
-          <Target className="h-5 w-5 text-[#0F766E]" aria-hidden="true" />
+          <AppIcon icon={Target} hue="teal" size={28} />
           This month's money
         </h2>
-        <button type="button" onClick={open} className={cn('min-h-10 rounded-full bg-[#F0F9FA] px-4 text-[13.5px] font-semibold text-[#0A6C75] hover:bg-[#E2F3F5]', FOCUS)}>
-          {month.target ? 'Change target' : 'Set a target'}
-        </button>
+        {/* Only the owner is sent where to save it. */}
+        {month.save_href && (
+          <button type="button" onClick={open} className={cn('min-h-10 rounded-full bg-[#F0F9FA] px-4 text-[13.5px] font-semibold text-[#0A6C75] hover:bg-[#E2F3F5]', FOCUS)}>
+            {month.target ? 'Change target' : 'Set a target'}
+          </button>
+        )}
       </div>
 
       <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -79,7 +84,8 @@ export function MonthTarget({ money }: { money: MoneySection }) {
           </p>
         </>
       ) : (
-        <p className="mt-2 text-[14px] text-[#475569]">Set how much you want to receive in a month, and see here how far you have come.</p>
+        // Only someone who can set a target is asked to.
+        month.save_href && <p className="mt-2 text-[14px] text-[#475569]">Set how much you want to receive in a month, and see here how far you have come.</p>
       )}
 
       <p className={cn('mt-3 inline-flex flex-wrap items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold', change >= 0 ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#FFE4E6] text-[#9F1239]')}>
@@ -127,7 +133,7 @@ export function FreeToday({ schedule }: { schedule: ScheduleSection }) {
     <section aria-labelledby="free-today-title" className={CARD}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="free-today-title" className="flex items-center gap-2.5 text-[17px] font-semibold text-[#10132B]">
-          <CalendarPlus className="h-5 w-5 text-[#0F766E]" aria-hidden="true" />
+          <AppIcon icon={CalendarPlus} hue="teal" size={28} />
           {free.total === 0 ? 'No free time left today' : `${formatNumber(free.total)} more ${free.total === 1 ? 'patient' : 'patients'} can be booked today`}
         </h2>
         {schedule.href && free.total > 0 && (

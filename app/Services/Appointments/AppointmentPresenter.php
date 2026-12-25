@@ -34,9 +34,10 @@ class AppointmentPresenter
 
     /**
      * @param  array<string, true>  $leaveDays  "providerId|Y-m-d" keys of approved leave
+     * @param  bool  $contact  Whether this reader may see mobile numbers (`PatientDirectoryAudience::canSeeContact`).
      * @return array<string, mixed>
      */
-    public static function toArray(Appointment $appointment, bool $roomsEnabled, array $leaveDays = []): array
+    public static function toArray(Appointment $appointment, bool $roomsEnabled, array $leaveDays = [], bool $contact = true): array
     {
         $patient = $appointment->patient;
         $status = $appointment->status ?? AppointmentStatus::Scheduled;
@@ -48,12 +49,12 @@ class AppointmentPresenter
                 'id' => $patient->id,
                 'name' => $patient->full_name,
                 'uhid' => $patient->uhid,
-                'phone' => $patient->phone,
+                'phone' => $contact ? $patient->phone : null,
             ] : null,
             // A new case booked before registration: just who to expect.
             'new_case' => $patient ? null : [
                 'name' => $appointment->prospect_name ?? 'New patient',
-                'phone' => $appointment->prospect_phone,
+                'phone' => $contact ? $appointment->prospect_phone : null,
             ],
             'provider_id' => $appointment->practitioner_id,
             'provider_name' => $appointment->practitioner?->name,

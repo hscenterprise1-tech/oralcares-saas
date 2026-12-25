@@ -31,13 +31,24 @@ export type ClinicPermission =
   | 'consent.manage'
   | 'patient.merge'
   | 'documents.manage'
+  | 'imaging.manage'
+  | 'diagnostics.manage'
+  | 'dental_lab.manage'
   | 'billing.view'
   | 'billing.view_own_fees'
   | 'billing.create'
   | 'package.sell'
   | 'payment.collect'
   | 'discount.apply'
+  | 'price.override'
   | 'refund.process'
+  | 'collections.view'
+  | 'expense.view'
+  | 'profit.view'
+  | 'reports.financial'
+  | 'day_closing.view'
+  | 'day_closing.perform'
+  | 'day_closing.approve'
   | 'practitioner.manage'
   | 'staff.manage'
   | 'roles.manage'
@@ -310,6 +321,8 @@ export interface PortalLinks {
   search: string;
   /** POST to enter Owner Mode, DELETE to leave it. */
   ownerMode: string;
+  /** The profile menu's Dashboard preferences. */
+  preferences?: string;
   notifications: string;
   notificationsUnreadCount: string;
   notificationsMarkAllRead: string;

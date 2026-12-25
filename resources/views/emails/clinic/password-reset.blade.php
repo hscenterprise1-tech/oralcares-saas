@@ -3,11 +3,11 @@
 
 Hi {{ $user->name }},
 
-Someone asked to reset the password for your clinic portal account. If it was you, use the button below to choose a new one.
+Someone asked to reset the password for your clinic portal account. If it was you, enter this code on the page where you asked for it.
 
-<x-mail::button :url="$resetUrl">
-Reset password
-</x-mail::button>
+<x-mail::panel>
+**{{ $code }}**
+</x-mail::panel>
 
-This link works once and expires in 1 hour. If you didn't ask for a reset, you can ignore this email and your password will stay the same.
+The code works once and expires in 10 minutes. Never share it with anyone. If you didn't ask for it, you can ignore this email and your password will stay the same.
 </x-mail::message>

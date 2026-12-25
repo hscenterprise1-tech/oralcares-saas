@@ -65,10 +65,10 @@ function menuPermissions(User $user): array
     return $method->invoke(app(HandleInertiaRequests::class), $user->fresh())->all();
 }
 
-it('offers every catalogue role and none of the retired ones', function () {
-    $offered = app(CompanyRoleService::class)->assignable()->pluck('name')->all();
+it('offers the roles the company uses and none of the retired or not-yet-used ones', function () {
+    $offered = app(CompanyRoleService::class)->assignable()->pluck('name')->sort()->values()->all();
 
-    expect($offered)->toContain(...array_keys(CompanyRoleCatalogue::roles()))
+    expect($offered)->toBe(['CEO', 'Marketing Manager', 'Support Manager'])
         ->and(array_intersect($offered, CompanyRoleCatalogue::RETIRED))->toBe([]);
 });
 
@@ -108,7 +108,7 @@ it('takes somebody without the dashboard to their own home instead of refusing t
 
     $this->actingAs($user)
         ->get(route('company.dashboard'))
-        ->assertRedirect(route('company.support.index'));
+        ->assertRedirect(route('company.home.support'));
 });
 
 it('starts somebody with no role on their calendar', function () {

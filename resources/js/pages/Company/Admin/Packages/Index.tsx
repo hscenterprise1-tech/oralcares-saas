@@ -20,7 +20,7 @@ import { Addon, Package, PackagesIndexProps } from './types';
 import { useCrmConfirm } from '@/pages/Company/design';
 
 const PACKAGE_ACCENTS = [
-  { card: 'bg-white', dot: 'bg-[#2F6BE4]' },
+  { card: 'bg-white', dot: 'bg-[#235496]' },
   { card: 'bg-gradient-to-br from-ovs-crm-accent-teal-soft to-white', dot: 'bg-ovs-crm-accent-teal' },
   { card: 'bg-gradient-to-br from-ovs-crm-accent-violet-soft to-white', dot: 'bg-ovs-crm-accent-violet' },
 ] as const;
@@ -90,7 +90,7 @@ export default function PackagesIndex({ packages = [], features = [], specialtyM
     const bySpecialty = new Map<string, Package[]>();
     packages.forEach((pkg) => bySpecialty.set(pkg.specialty ?? '', [...(bySpecialty.get(pkg.specialty ?? '') ?? []), pkg]));
 
-    const hues = ['#2AA79B', '#7C6FE0', '#2F6BE4', '#F59245'];
+    const hues = ['#2AA79B', '#235496', '#235496', '#F59245'];
     const specific = [...bySpecialty.keys()].filter((key) => key !== '').sort();
 
     return [

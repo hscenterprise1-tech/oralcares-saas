@@ -102,6 +102,5 @@ test('a clinic admin who is not the owner can open every admin page', function (
     '/clinic/admin/employees',
     '/clinic/admin/branches',
     '/clinic/admin/departments',
-    '/clinic/admin/rooms',
     '/clinic/admin/settings',
 ]);

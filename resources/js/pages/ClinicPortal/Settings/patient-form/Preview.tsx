@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Eye } from 'lucide-react';
 import { Select } from '@/clinic';
+import { GroupLabel } from '@/clinic/patients/kit';
 import {
   EMPTY_PATIENT,
   MedicalSafetyFields,
@@ -43,45 +43,43 @@ export function Preview({ props, draft, allergyStatus }: { props: PatientFormPro
   };
   const setField = <K extends keyof PatientForm>(field: K, value: PatientForm[K]) => setData((current) => ({ ...current, [field]: value }));
 
+  const block = 'space-y-3 rounded-[18px] border border-[#E6EFED] bg-white p-3.5';
+
   return (
-    <section aria-labelledby="pf-preview" className="space-y-4">
-      <div>
-        <h2 id="pf-preview" className="flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wide text-clinic-secondary">
-          <Eye className="h-4 w-4" aria-hidden="true" />
-          Preview
-        </h2>
-        <p className="mt-0.5 text-[12px] text-clinic-secondary">The form as it will be shown, with your changes. Nothing typed here is saved.</p>
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <label className="text-[12px] font-semibold text-clinic-ink">
+    <div className="space-y-4">
+      <p className="text-[12.5px] text-[#6E6E73]">Try it: nothing typed here is saved.</p>
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <label className="text-[13px] font-bold">
           Screen
           <Select className="mt-1" value={scope.screen} onChange={(event) => setScope((current) => ({ ...current, screen: event.target.value as Screen }))} options={[{ value: 'new_case', label: 'Reception popup' }, { value: 'full_page', label: 'Full page' }]} />
         </label>
-        <label className="text-[12px] font-semibold text-clinic-ink">
+        <label className="text-[13px] font-bold">
           Module
           <Select className="mt-1" value={scope.module} onChange={(event) => setScope((current) => ({ ...current, module: event.target.value }))} options={props.modules.map((module) => ({ value: module.key, label: module.label }))} placeholder="Not chosen yet" />
         </label>
-        <label className="text-[12px] font-semibold text-clinic-ink">
+        <label className="text-[13px] font-bold">
           Seen by
           <Select className="mt-1" value={scope.role} onChange={(event) => setScope((current) => ({ ...current, role: event.target.value }))} options={props.roles.map((role) => ({ value: role, label: role }))} placeholder="Owner" />
         </label>
       </div>
 
-      <div className="space-y-4 rounded-2xl border border-dashed border-clinic-border-strong p-4">
-        <PatientIdentityFields config={config} data={data} setField={setField} errors={{}} idPrefix="pv" />
+      <div className="space-y-3 rounded-[22px] bg-[#F6F9F9] p-3">
+        <div className={block}>
+          <PatientIdentityFields config={config} data={data} setField={setField} errors={{}} idPrefix="pv" />
+        </div>
         {showsSafety(config) && (
-          <div className="space-y-3 border-t border-clinic-border pt-4">
-            <p className="text-[12px] font-bold uppercase tracking-wide text-clinic-secondary">{scope.screen === 'new_case' ? 'Medical safety · folded on the popup' : 'Medical safety'}</p>
+          <div className={block}>
+            <GroupLabel>{scope.screen === 'new_case' ? 'Medical safety · folded on the popup' : 'Medical safety'}</GroupLabel>
             <MedicalSafetyFields config={config} data={data} setField={setField} errors={{}} specialty={scope.module} area={null} generalOnly={props.modules.length > 1 && scope.module === ''} />
           </div>
         )}
         {moreFields(config).length > 0 && (
-          <div className="space-y-3 border-t border-clinic-border pt-4">
-            <p className="text-[12px] font-bold uppercase tracking-wide text-clinic-secondary">{scope.screen === 'new_case' ? 'More details · folded on the popup' : 'Contact & details'}</p>
+          <div className={block}>
+            <GroupLabel>{scope.screen === 'new_case' ? 'More details · folded on the popup' : 'Contact and details'}</GroupLabel>
             <MoreDetailsFields config={config} data={data} setField={setField} errors={{}} idPrefix="pv" />
           </div>
         )}
       </div>
-    </section>
+    </div>
   );
 }

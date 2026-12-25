@@ -92,12 +92,12 @@ it('gives the owner every destination that exists, and none that does not', func
     portalAs(portalMember(owner: true))->get('/clinic/dashboard')
         ->assertOk()
         ->assertInertia(function (AssertableInertia $page) {
-            $page->component('ClinicPortal/CommandCenter/Index', true)
+            $page->component('ClinicPortal/Dashboard/Index', true)
                 ->where('clinic.permissions', ClinicPermission::values())
                 ->where('clinic.roles', ['Owner']);
 
             // Main, then Additional; New Case / Repeat Case are Dashboard quick actions; administration lives in the account menu.
-            expect(portalNavKeys($page))->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'expenses', 'reports', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'investigations', 'messages', 'notifications', 'support', 'approvals', 'staff', 'roles', 'attendance', 'leave', 'tasks', 'payroll', 'documents', 'branches', 'services', 'settings', 'activity', 'subscription']);
+            expect(portalNavKeys($page))->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'expenses', 'reports', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'investigations', 'department_work', 'messages', 'notifications', 'support', 'approvals', 'staff', 'roles', 'attendance', 'leave', 'tasks', 'payroll', 'documents', 'branches', 'services', 'settings', 'activity', 'subscription']);
         });
 });
 
@@ -116,10 +116,10 @@ it('shows a receptionist only what the receptionist role grants at this branch',
     portalAs(portalMember(role: ClinicRole::Receptionist))->followingRedirects()->get('/clinic/dashboard')
         ->assertOk()
         ->assertInertia(function (AssertableInertia $page) {
-            // Reception's one dashboard is the Front Desk.
-            $page->component('ClinicPortal/FrontDesk/Index', true)->where('clinic.roles', ['Receptionist'])->where('clinic.is_owner', false);
+            // Reception's own dashboard, with the Front Desk beside it in the menu.
+            $page->component('ClinicPortal/Dashboard/Index', true)->where('clinic.roles', ['Receptionist'])->where('clinic.is_owner', false);
 
-            expect(portalNavKeys($page))->toBe(['dashboard', 'appointments', 'patients', 'billing', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents'])
+            expect(portalNavKeys($page))->toBe(['dashboard', 'appointments', 'patients', 'front_desk', 'billing', 'visits', 'follow_ups', 'lab', 'treatment_plans', 'messages', 'notifications', 'support', 'attendance', 'leave', 'tasks', 'documents'])
                 ->and($page->toArray()['props']['clinic']['permissions'])->not->toContain('staff.manage');
         });
 });

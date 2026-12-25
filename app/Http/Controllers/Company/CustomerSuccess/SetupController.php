@@ -30,7 +30,7 @@ class SetupController extends Controller
 
     public function index(Request $request): Response
     {
-        Gate::authorize('viewAny', Organization::class);
+        Gate::authorize('cs.overview.view');
 
         $user = $request->user();
         $view = in_array($request->input('view'), ['stuck', 'live'], true) ? (string) $request->input('view') : 'waiting';
@@ -109,6 +109,7 @@ class SetupController extends Controller
             'name' => $organization->name,
             'city' => $organization->city,
             'owner' => $organization->assignedUser?->name,
+            'mobile' => $organization->mobile ?? $organization->phone ?? null,
             'plan' => $organization->snapshot?->plan?->name,
             'status' => $progress->status,
             /* A contract still carrying a trial date has not been sold: converting it clears the date. */

@@ -203,6 +203,7 @@ export function Odontogram({ dentition, onDentition, charted, look, selected, on
           <div className="flex justify-between px-1 text-[10.5px] font-semibold uppercase tracking-wide text-cx-text-3"><span>Patient’s right</span><span>Lower jaw</span><span>Patient’s left</span></div>
         </div>
       </div>
+      {dentition === 'adult' && <p className="px-1 text-[12px] text-cx-text-3 md:hidden">Swipe the chart sideways to reach the patient’s left side.</p>}
     </div>
   );
 }

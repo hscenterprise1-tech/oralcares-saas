@@ -18,6 +18,12 @@
         </include>
     </source>
     <php>
+        <!--
+            One process runs the whole suite, and a PHP default of 128M or 512M ends it part-way through (finding R13: the
+            Company run dies near 1 GB of accumulated test state). This is the memory of the test *runner*. A request that
+            uses too much memory is caught by its own budget, in tests/Feature/Company/ListPageScaleBudgetTest.php.
+        -->
+        <ini name="memory_limit" value="2048M"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

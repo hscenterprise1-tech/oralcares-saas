@@ -1,18 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { router } from '@inertiajs/react';
-import { MessageCircle, Phone, Plus, Trash2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Button, IconButton } from '@/clinic/ui/Button';
-import { Field, inputClass, Modal, selectClass } from '@/clinic/ui/Modal';
-import { PersonAvatar } from '@/clinic/ui/PersonAvatar';
+import { BellRing, CalendarPlus, MessageCircle, Phone, Plus, Trash2 } from 'lucide-react';
 import { PatientPicker } from '@/clinic';
+import { BTN_SM, Chip, EmptyBlock, ErrorBlock, PatientDialog, PButton } from '@/clinic/patients/kit';
+import { Checkbox, Field, Input, Select } from '@/clinic/ui/controls';
+import { PersonAvatar } from '@/clinic/ui/PersonAvatar';
 import { shortDate } from '../lib/dates';
 import type { BookingDraft, CalendarProps, PatientRef, WaitlistEntry } from '../lib/types';
 
 const PERIOD_LABEL = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' } as const;
-
-const CONTACT =
-  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-clinic-border bg-white text-clinic-ink hover:bg-clinic-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clinic-brand-strong [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11';
 
 /** WhatsApp needs the country code; a ten-digit number is an Indian one. */
 function whatsappLink(phone: string): string {
@@ -21,31 +17,24 @@ function whatsappLink(phone: string): string {
   return `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}`;
 }
 
-/**
- * Who is waiting for a time at this branch, longest wait first. "Book" opens
- * the usual booking form already filled in; booking takes them off the list.
- */
-export function WaitlistDialog({
-  open,
-  onOpenChange,
-  props,
-  onBook,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  props: CalendarProps;
-  onBook: (draft: BookingDraft) => void;
-}) {
+/** Who is waiting for a time at this branch, longest wait first. "Book" opens the booking filled in and takes them off. */
+export function WaitlistDialog({ open, onOpenChange, props, onBook }: { open: boolean; onOpenChange: (open: boolean) => void; props: CalendarProps; onBook: (draft: BookingDraft) => void }) {
   const { waitlist, can, today, links } = props;
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<number | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setAdding(false);
       setRemoving(null);
+      setProblem(null);
     }
   }, [open]);
+
+  if (!open) {
+    return null;
+  }
 
   const book = (entry: WaitlistEntry) => {
     onOpenChange(false);
@@ -53,7 +42,7 @@ export function WaitlistDialog({
       providerId: entry.provider_id,
       start: entry.wanted_date && entry.wanted_date >= today ? `${entry.wanted_date}T00:00:00` : undefined,
       patient: entry.patient_id ? { id: entry.patient_id, name: entry.name, uhid: null, phone: entry.phone } : null,
-      newCase: entry.patient_id ? undefined : { name: entry.name, phone: entry.phone },
+      newCase: entry.patient_id ? undefined : { name: entry.name, phone: entry.phone ?? '' },
       waitlistId: entry.id,
     });
   };
@@ -62,93 +51,102 @@ export function WaitlistDialog({
     router.delete(links.waitlistEntry.replace('__ID__', String(entry.id)), {
       preserveScroll: true,
       preserveState: true,
+      onError: (errors) => setProblem(Object.values(errors)[0] ?? 'Not removed.'),
       onFinish: () => setRemoving(null),
     });
 
   return (
-    <Modal
-      open={open}
-      onOpenChange={onOpenChange}
-      size="lg"
+    <PatientDialog
       title="Waiting list"
-      description={`People waiting for a time at ${props.branch.name}. When you cancel a booking, you are told who it suits.`}
+      description={`People waiting for a time at ${props.branch.name}. When a booking is cancelled, you are told who it suits.`}
+      icon={BellRing}
+      tone="amber"
+      size="lg"
+      onClose={() => onOpenChange(false)}
       footer={
         <>
-          <Button tone="ghost" onClick={() => onOpenChange(false)}>
+          <PButton variant="ghost" onClick={() => onOpenChange(false)}>
             Close
-          </Button>
+          </PButton>
           {can.create && !adding && (
-            <Button tone="primary" icon={Plus} onClick={() => setAdding(true)}>
+            <PButton variant="primary" icon={Plus} onClick={() => setAdding(true)}>
               Add someone
-            </Button>
+            </PButton>
           )}
         </>
       }
     >
+      {problem && <ErrorBlock>{problem}</ErrorBlock>}
       {adding && <AddForm props={props} onDone={() => setAdding(false)} />}
 
       {waitlist.length === 0 ? (
         !adding && (
-          <p className="rounded-2xl bg-clinic-inset px-4 py-5 text-center text-[13px] text-clinic-secondary">
-            Nobody is waiting. When someone cannot get the time they want, add them here.
-          </p>
+          <EmptyBlock icon={BellRing} tone="amber" title="Nobody is waiting">
+            When someone cannot get the time they want, add them here.
+          </EmptyBlock>
         )
       ) : (
-        <ul className="divide-y divide-clinic-border">
+        <ul className="space-y-2">
           {waitlist.map((entry) => (
-            <li key={entry.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-3">
-              <div className="flex min-w-0 flex-1 items-start gap-3">
+            <li key={entry.id} className="rounded-[18px] border border-[#E6EFED] p-3">
+              <div className="flex items-start gap-3">
                 <PersonAvatar name={entry.name} />
-                <div className="min-w-0">
-                  <p className="text-[14px] font-bold text-clinic-ink">
-                    {entry.name} <span className="text-[12.5px] font-medium tabular-nums text-clinic-secondary">{entry.phone}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-baseline gap-2">
+                    <span className="text-[14.5px] font-bold">{entry.name}</span>
+                    {entry.phone && <span className="text-[13px] font-semibold tabular-nums text-[#6E6E73]">{entry.phone}</span>}
                   </p>
-                  <p className="text-[12.5px] text-clinic-secondary">
-                    {[
-                      entry.provider_name ?? 'Any doctor',
-                      entry.wanted_date ? shortDate(entry.wanted_date) : 'Any day',
-                      entry.wanted_period ? PERIOD_LABEL[entry.wanted_period] : 'Any time',
-                    ].join(' · ')}
+                  <p className="mt-1 flex flex-wrap gap-1">
+                    <Chip tone="teal">{entry.provider_name ?? 'Any doctor'}</Chip>
+                    <Chip tone="blue">{entry.wanted_date ? shortDate(entry.wanted_date) : 'Any day'}</Chip>
+                    <Chip tone="violet">{entry.wanted_period ? PERIOD_LABEL[entry.wanted_period] : 'Any time'}</Chip>
+                    {entry.wanted_date && entry.wanted_date < today && <Chip tone="rose">That day has passed</Chip>}
                   </p>
-                  {entry.note && <p className="text-[12px] text-clinic-secondary">Note: {entry.note}</p>}
-                  <p className={cn('text-[11.5px]', entry.wanted_date && entry.wanted_date < today ? 'font-semibold text-amber-700' : 'text-clinic-muted')}>
-                    {entry.wanted_date && entry.wanted_date < today ? 'The day they wanted has passed.' : `Added ${entry.added_on === today ? 'today' : shortDate(entry.added_on)}`}
-                  </p>
+                  {entry.note && <p className="mt-1 text-[12.5px] text-[#475569]">Note: {entry.note}</p>}
+                  <p className="mt-0.5 text-[12px] text-[#6E6E73]">Added {entry.added_on === today ? 'today' : shortDate(entry.added_on)}</p>
                 </div>
               </div>
-              {removing === entry.id ? (
-                <div className="flex items-center gap-1.5 pl-[52px] sm:pl-0">
-                  <span className="text-[12.5px] font-semibold text-clinic-ink">Take off the list?</span>
-                  <Button size="sm" tone="danger" onClick={() => remove(entry)}>
-                    Remove
-                  </Button>
-                  <Button size="sm" tone="ghost" onClick={() => setRemoving(null)}>
-                    Keep
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-1.5 pl-[52px] sm:pl-0">
-                  <a href={`tel:${entry.phone}`} aria-label={`Call ${entry.name}`} title="Call" className={CONTACT}>
-                    <Phone className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                  <a href={whatsappLink(entry.phone)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${entry.name}`} title="WhatsApp" className={CONTACT}>
-                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                  {can.create && (
-                    <>
-                      <Button size="sm" tone="primary" onClick={() => book(entry)}>
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                {removing === entry.id ? (
+                  <>
+                    <span className="text-[13px] font-bold">Take off the list?</span>
+                    <PButton variant="small" className="text-[#BE123C]" onClick={() => remove(entry)}>
+                      Remove
+                    </PButton>
+                    <PButton variant="small" onClick={() => setRemoving(null)}>
+                      Keep
+                    </PButton>
+                  </>
+                ) : (
+                  <>
+                    {can.create && (
+                      <PButton variant="small" icon={CalendarPlus} onClick={() => book(entry)}>
                         Book
-                      </Button>
-                      <IconButton icon={Trash2} label={`Remove ${entry.name}`} onClick={() => setRemoving(entry.id)} />
-                    </>
-                  )}
-                </div>
-              )}
+                      </PButton>
+                    )}
+                    {entry.phone && (
+                      <>
+                        <a href={`tel:${entry.phone}`} aria-label={`Call ${entry.name}`} className={BTN_SM}>
+                          <Phone className="h-3.5 w-3.5" aria-hidden="true" /> Call
+                        </a>
+                        <a href={whatsappLink(entry.phone)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${entry.name}`} className={BTN_SM}>
+                          <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" /> WhatsApp
+                        </a>
+                      </>
+                    )}
+                    {can.create && (
+                      <PButton variant="small" icon={Trash2} className="ml-auto text-[#BE123C]" onClick={() => setRemoving(entry.id)} aria-label={`Remove ${entry.name}`}>
+                        Remove
+                      </PButton>
+                    )}
+                  </>
+                )}
+              </div>
             </li>
           ))}
         </ul>
       )}
-    </Modal>
+    </PatientDialog>
   );
 }
 
@@ -191,65 +189,48 @@ function AddForm({ props, onDone }: { props: CalendarProps; onDone: () => void }
   };
 
   return (
-    <form onSubmit={submit} noValidate className="mb-3 space-y-3 rounded-2xl border border-clinic-border bg-clinic-canvas p-3">
-      <label className="flex min-h-9 cursor-pointer items-center gap-2 text-[12.5px] font-semibold text-clinic-ink">
-        <input type="checkbox" checked={registered} onChange={(e) => setRegistered(e.target.checked)} className="h-4 w-4 rounded border-clinic-border-strong" />
-        Already a registered patient
-      </label>
+    <form onSubmit={submit} noValidate className="space-y-3 rounded-[18px] border border-[#99D5CC] bg-[#F6FDFB] p-3.5">
+      <Checkbox checked={registered} onCheckedChange={setRegistered} label="Already a registered patient" />
       {registered ? (
         <div className="space-y-2">
           <PatientPicker searchUrl={links.patientSearch} value={patient} onChange={setPatient} error={errors.patient_id ?? errors.name} />
           {errors.phone && (
             <Field label="Mobile" htmlFor="wl-phone" error={errors.phone}>
-              <input id="wl-phone" inputMode="tel" className={inputClass} value={data.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="off" />
+              <Input id="wl-phone" inputMode="tel" value={data.phone} onChange={(event) => set('phone', event.target.value)} autoComplete="off" />
             </Field>
           )}
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Name" htmlFor="wl-name" error={errors.name}>
-            <input id="wl-name" className={inputClass} value={data.name} onChange={(e) => set('name', e.target.value)} autoComplete="off" />
+            <Input id="wl-name" value={data.name} onChange={(event) => set('name', event.target.value)} autoComplete="off" />
           </Field>
           <Field label="Mobile" htmlFor="wl-phone" error={errors.phone}>
-            <input id="wl-phone" inputMode="tel" className={inputClass} value={data.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="off" />
+            <Input id="wl-phone" inputMode="tel" value={data.phone} onChange={(event) => set('phone', event.target.value)} autoComplete="off" />
           </Field>
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Doctor" htmlFor="wl-doctor" error={errors.practitioner_id}>
-          <select id="wl-doctor" className={selectClass} value={data.practitioner_id} onChange={(e) => set('practitioner_id', e.target.value)}>
-            <option value="">Any doctor</option>
-            {providers.map((provider) => (
-              <option key={provider.id} value={provider.id}>
-                {provider.name}
-              </option>
-            ))}
-          </select>
+          <Select id="wl-doctor" value={data.practitioner_id} onChange={(event) => set('practitioner_id', event.target.value)} options={[{ value: '', label: 'Any doctor' }, ...providers.map((provider) => ({ value: String(provider.id), label: provider.name }))]} />
         </Field>
         <Field label="Day (optional)" htmlFor="wl-date" error={errors.wanted_date}>
-          <input id="wl-date" type="date" min={today} className={inputClass} value={data.wanted_date} onChange={(e) => set('wanted_date', e.target.value)} />
+          <Input id="wl-date" type="date" min={today} value={data.wanted_date} onChange={(event) => set('wanted_date', event.target.value)} />
         </Field>
         <Field label="Time of day" htmlFor="wl-period">
-          <select id="wl-period" className={selectClass} value={data.wanted_period} onChange={(e) => set('wanted_period', e.target.value)}>
-            <option value="">Any time</option>
-            {Object.entries(PERIOD_LABEL).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <Select id="wl-period" value={data.wanted_period} onChange={(event) => set('wanted_period', event.target.value)} options={[{ value: '', label: 'Any time' }, ...Object.entries(PERIOD_LABEL).map(([value, label]) => ({ value, label }))]} />
         </Field>
       </div>
       <Field label="Note (optional)" htmlFor="wl-note" error={errors.note}>
-        <input id="wl-note" maxLength={200} className={inputClass} value={data.note} onChange={(e) => set('note', e.target.value)} />
+        <Input id="wl-note" maxLength={200} value={data.note} onChange={(event) => set('note', event.target.value)} />
       </Field>
       <div className="flex justify-end gap-2">
-        <Button tone="ghost" onClick={onDone}>
+        <PButton variant="ghost" onClick={onDone}>
           Cancel
-        </Button>
-        <Button tone="primary" type="submit" loading={saving} loadingLabel="Adding…">
+        </PButton>
+        <PButton variant="primary" type="submit" loading={saving}>
           Add to list
-        </Button>
+        </PButton>
       </div>
     </form>
   );

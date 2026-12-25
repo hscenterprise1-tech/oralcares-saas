@@ -1,12 +1,11 @@
 import { Link, router } from '@inertiajs/react';
-import { ClipboardList } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { ChevronRight, FlaskConical } from 'lucide-react';
+import { Chip, EmptyBlock, FOCUS, Hero, SectionCard } from '@/clinic/patients/kit';
+import { Segments } from '@/clinic/patients/records';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
-import { Card } from '@/clinic/ui/Card';
-import { PageHeader } from '@/clinic/ui/PageHeader';
-import { PillTabs } from '@/clinic/ui/Tabs';
-import { EmptyState } from '@/clinic/ui/states';
+import { Select } from '@/clinic/ui/controls';
 import { humanize } from '@/clinic/ui/visuals';
+import { cn } from '@/lib/utils';
 import { shortDate } from '../Patients/components/format';
 
 /*
@@ -46,55 +45,46 @@ export default function OrdersIndex({ branch, tab, category, counts, categories,
 
   return (
     <ClinicPortalShell title="Investigations">
-      <div className="w-full space-y-4">
-        <PageHeader icon={ClipboardList} title="Investigations" description={branch?.name ?? 'Tests ordered in consultations, from sample to result.'} />
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <PillTabs label="Worklist" value={tab} onChange={(key) => go({ tab: key })} options={TABS.map(([key, label]) => ({ key, label, count: counts[key] }))} />
-          <select aria-label="Type" value={category ?? ''} onChange={(event) => go({ category: event.target.value || null })} className="h-10 rounded-[10px] border border-cx-line bg-white px-3 text-[13.5px]">
-            <option value="">All types</option>
-            {Object.entries(categories).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
+      <div className="space-y-4 pb-10">
+        <Hero eyebrow={branch?.name} title="Investigations" description="Tests ordered in consultations, from sample to result to review." />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Segments label="Worklist" value={tab} onChange={(key) => go({ tab: key })} options={TABS.map(([key, label]) => ({ key, label, count: counts[key] }))} />
+          <div className="w-full sm:w-56">
+            <Select aria-label="Type" value={category ?? ''} onChange={(event) => go({ category: event.target.value || null })} options={[{ value: '', label: 'All types' }, ...Object.entries(categories).map(([value, label]) => ({ value, label }))]} />
+          </div>
         </div>
-        {items.length === 0 ? (
-          <EmptyState title="Nothing here" description="Investigations ordered in consultations appear here as they move from sample to result to review." />
-        ) : (
-          <Card as="section" aria-label="Investigations" className="p-2">
-            <ul className="divide-y divide-cx-line">
+        <SectionCard title={TABS.find(([key]) => key === tab)?.[1] ?? 'Investigations'} icon={FlaskConical} tone="violet" count={items.length || null} flush>
+          {items.length === 0 ? (
+            <EmptyBlock icon={FlaskConical} tone="violet" title="Nothing here">
+              Investigations ordered in consultations move from sample to result to review.
+            </EmptyBlock>
+          ) : (
+            <ul className="divide-y divide-[#EEF4F3] border-t border-[#EEF4F3]">
               {items.map((item) => (
                 <li key={item.id}>
-                  <Link href={item.order.url} className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5 hover:bg-cx-slate-bg/60">
-                    <span className="min-w-0">
-                      <span className="block text-[14px] font-semibold text-cx-text [overflow-wrap:anywhere]">
+                  <Link href={item.order.url} className={cn('flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 hover:bg-[#FAFDFC] sm:px-5', FOCUS)}>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2 text-[14.5px] font-bold [overflow-wrap:anywhere]">
                         {item.name}
-                        {item.is_abnormal && <span className="ml-2 text-[12px] font-semibold text-cx-rose-ink">Abnormal</span>}
+                        {item.is_abnormal && <Chip tone="rose">Abnormal</Chip>}
                       </span>
-                      <span className="block text-[12.5px] text-cx-text-2">
-                        {[
-                          item.patient ? `${item.patient.name}${item.patient.uhid ? ` (${item.patient.uhid})` : ''}` : null,
-                          categories[item.category] ?? item.category,
-                          item.body_site,
-                          item.order.number,
-                          item.order.doctor,
-                          shortDate(item.ordered_at),
-                        ]
+                      <span className="block text-[12.5px] text-[#6E6E73]">
+                        {[item.patient ? `${item.patient.name}${item.patient.uhid ? ` (${item.patient.uhid})` : ''}` : null, categories[item.category] ?? item.category, item.body_site, item.order.number, item.order.doctor, shortDate(item.ordered_at)]
                           .filter(Boolean)
                           .join(' · ')}
                       </span>
                     </span>
                     <span className="flex items-center gap-1.5">
-                      {item.order.priority !== 'routine' && <span className="rounded-full bg-cx-amber-bg px-2 py-0.5 text-[12px] font-semibold text-cx-amber-ink">{humanize(item.order.priority)}</span>}
-                      <span className="rounded-full bg-cx-slate-bg px-2 py-0.5 text-[12px] font-semibold text-cx-slate-ink">{humanize(item.status)}</span>
+                      {item.order.priority !== 'routine' && <Chip tone="amber">{humanize(item.order.priority)}</Chip>}
+                      <Chip>{humanize(item.status)}</Chip>
+                      <ChevronRight className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
                     </span>
                   </Link>
                 </li>
               ))}
             </ul>
-          </Card>
-        )}
+          )}
+        </SectionCard>
       </div>
     </ClinicPortalShell>
   );

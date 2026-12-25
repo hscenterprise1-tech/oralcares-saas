@@ -8,6 +8,7 @@ use App\Jobs\EscalateOverdueFollowupsJob;
 use App\Jobs\EscalateStalledDealsJob;
 use App\Jobs\ExpireOverdueQuotationsJob;
 use App\Jobs\ExpireOwnerInvitationsJob;
+use App\Jobs\NudgeStalledOwnerSetupJob;
 use App\Jobs\NudgeUnansweredQuotationsJob;
 use App\Jobs\ProcessDueMarketingAutomationDelaysJob;
 use App\Jobs\ProcessDueWinBacksJob;
@@ -22,6 +23,7 @@ use App\Jobs\SendHrRemindersJob;
 use App\Jobs\SendManagerDigestJob;
 use App\Jobs\TidyColdLeadsJob;
 use App\Jobs\TrialUsageSnapshotJob;
+use App\Services\CommandCenter\SchedulerHeartbeat;
 use App\Services\People\AutoAttendance;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -62,6 +64,7 @@ Schedule::job(new SendDailyRepAgendaJob)
  */
 Schedule::job(new SendCustomerDemoRemindersJob)->hourly()->withoutOverlapping();
 Schedule::job(new ExpireOwnerInvitationsJob)->hourly()->withoutOverlapping();
+Schedule::job(new NudgeStalledOwnerSetupJob)->dailyAt('09:30')->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::job(new ProcessTrialLifecycleRemindersJob)->dailyAt('08:15')->withoutOverlapping();
 /*
  * Overnight, before the lifecycle pass reads the day's picture. Each run is a
@@ -233,6 +236,14 @@ Schedule::command('clinic:raise-recurring-expenses')->dailyAt('06:00')->withoutO
  * backup once per server. The lock lives in the shared cache store (Redis in
  * production). Applied to every event above, so a new entry cannot forget it.
  */
+/* Proof the scheduler is running: the Command Center's System Health reads the last beat back. */
+Schedule::call(fn () => SchedulerHeartbeat::beat())->name('command-center-scheduler-heartbeat')->everyMinute();
+/* Counts the Command Center's whole-book figures ahead of the readers, so opening the page never has to. */
+Schedule::command('command-center:warm')->cron('*/'.max(1, (int) config('command_center.warm_every_minutes', 5)).' * * * *')->name('command-center-warm')->withoutOverlapping(30);
+
 foreach (Schedule::events() as $event) {
     $event->onOneServer();
 }
+
+// Covers end on time by themselves; this records that they did.
+Schedule::command('patient-coverage:expire')->everyFiveMinutes()->withoutOverlapping()->onOneServer();

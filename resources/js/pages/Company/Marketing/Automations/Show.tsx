@@ -148,7 +148,7 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
 
   const outcomes = [
     { label: 'Completed', count: stats.completed, hue: '#2FA96B', caption: 'Ran all the way through' },
-    { label: 'Waiting', count: stats.running, hue: '#2F6BE4', caption: 'Still going' },
+    { label: 'Waiting', count: stats.running, hue: '#235496', caption: 'Still going' },
     { label: 'Stopped', count: stats.stopped, hue: '#E0B21E', caption: 'A condition said no' },
     { label: 'Failed', count: stats.failed, hue: '#EF5B39', caption: 'Something broke' },
   ];
@@ -205,7 +205,7 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
 
       {/* ═══ What it is, and whether it works ═══════════════════════════ */}
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <CrmSection step={0} className="lg:col-span-7" icon={Zap} hue="#7C6FE0" title="What it does" description={automation.description || 'The steps, in the order they run'}>
+        <CrmSection step={0} className="lg:col-span-7" icon={Zap} hue="#235496" title="What it does" description={automation.description || 'The steps, in the order they run'}>
           <CrmItem
             className="mb-2"
             icon={Zap}
@@ -272,7 +272,7 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
             <p className="text-[12.5px] text-ovs-crm-text-secondary">{clean} of {finished} finished runs</p>
           </CrmSection>
 
-          <CrmSection step={2} title="Every run" description="Grouped by how it ended" icon={PlayCircle} hue="#2F6BE4">
+          <CrmSection step={2} title="Every run" description="Grouped by how it ended" icon={PlayCircle} hue="#235496">
             <div className="space-y-2">
               {outcomes.map((band) => (
                 <CrmProgress
@@ -293,7 +293,7 @@ export default function AutomationShow({ automation, executions, stats }: ShowPr
       <CrmSection
         step={3}
         icon={ExternalLink}
-        hue="#2A9DB0"
+        hue="#0E8793"
         title="Run history"
         description={`${executions.total} run${executions.total === 1 ? '' : 's'}, newest first`}
       >

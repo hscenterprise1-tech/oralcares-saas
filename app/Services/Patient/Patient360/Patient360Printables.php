@@ -183,7 +183,8 @@ class Patient360Printables
         return Appointment::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
             ->tap(fn (Builder $query) => $this->summary->inBranches($query))
             ->where('scheduled_at', '>=', ClinicClock::now()->startOfDay())->whereIn('status', ['scheduled', 'confirmed'])
-            ->with(['practitioner:id,name', 'branch' => $this->summary->clinicBranch($patient)])->orderBy('scheduled_at')->first();
+            // The slip is handed over on paper, so it carries the branch's address and phone too.
+            ->with(['practitioner:id,name', 'branch' => fn ($query) => $query->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->select(['id', 'name', 'address_line1', 'address_line2', 'city', 'pincode', 'phone'])])->orderBy('scheduled_at')->first();
     }
 
     /** @return Printable */

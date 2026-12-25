@@ -137,7 +137,7 @@ class ConsultationTreatmentController extends Controller
                 'sessions_total' => (int) $data['package']['sessions_total'],
                 'price' => $data['package']['price'] ?? null,
                 'valid_until' => $data['package']['valid_until'] ?? null,
-            ], $me);
+            ], $me, source: 'treatment_start');
         }
         if (! empty($data['open_session'])) {
             $this->physio->openSession($treatment, $encounter, $me, $request->user());

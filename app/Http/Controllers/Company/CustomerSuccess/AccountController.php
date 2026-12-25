@@ -483,14 +483,22 @@ class AccountController extends Controller
                 : 'churn risk set to '.($value instanceof CustomerChurnRisk ? $value->value : $value)
         )->join(', ');
 
-        DB::transaction(function () use ($accounts, $changes, $actor, $note) {
+        $newOwner = isset($changes['assigned_user_id']) ? User::find($changes['assigned_user_id']) : null;
+
+        DB::transaction(function () use ($accounts, $changes, $actor, $note, $newOwner) {
             foreach ($accounts as $account) {
+                /* Who it was and who it is now, so the history says more than "reassigned". */
+                $was = $account->assignedUser?->name;
+                $detail = $newOwner && $was !== $newOwner->name
+                    ? str_replace('account manager reassigned', 'account manager changed from '.($was ?? 'nobody').' to '.$newOwner->name, $note)
+                    : $note;
+
                 $account->update($changes);
 
                 $account->activities()->create([
                     'user_id' => $actor?->id,
                     'type' => ActivityType::RecordUpdated,
-                    'description' => 'Bulk update: '.$note.'.',
+                    'description' => 'Bulk update: '.$detail.'.',
                 ]);
             }
         });
@@ -884,6 +892,8 @@ class AccountController extends Controller
 
             'can' => [
                 'manage' => Gate::allows('cs.accounts.manage'),
+                /* Acting on the contract (renew, change plan, bills, value) is the renewals work, not account administration. */
+                'manageContract' => Gate::allows('cs.contracts.manage'),
                 'update' => Gate::allows('update', $organization),
             ],
 

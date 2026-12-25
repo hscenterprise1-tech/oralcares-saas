@@ -439,7 +439,7 @@ class PhysioConsultation
         $previous = PatientSessionPackage::query()->withoutGlobalScopes()->where('clinic_id', $course->clinic_id)
             ->where('patient_treatment_id', $course->id)->latest('id')->value('id');
         $sold = $this->packages->sell($course, $branch, ['name' => $template['name'], 'sessions_total' => $template['sessions'], 'price' => $template['price'],
-            'valid_until' => ClinicClock::now()->addDays($template['valid_days'])->toDateString(), 'renews_package_id' => $previous], $me, $encounter);
+            'valid_until' => ClinicClock::now()->addDays($template['valid_days'])->toDateString(), 'renews_package_id' => $previous], $me, $encounter, 'owner_template');
         $sold->forceFill(['includes' => $template['types'] ?: null])->save();
 
         return $sold;

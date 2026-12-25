@@ -282,7 +282,7 @@ export default function ExecutionsIndex({ executions, automation, filters, stats
 
       <CrmSection
         icon={Activity}
-        hue="#2F6BE4"
+        hue="#235496"
         title="Runs"
         description={`${executions.total.toLocaleString('en-IN')} run${executions.total === 1 ? '' : 's'}`}
       >

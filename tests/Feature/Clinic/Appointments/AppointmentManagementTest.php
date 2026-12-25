@@ -14,8 +14,12 @@ use App\Models\Practitioner;
 use App\Models\User;
 use App\Services\ClinicContext;
 use App\UserType;
+use Carbon\CarbonImmutable;
 
 beforeEach(function () {
+    // A fixed clinic morning: "now + 2 days" must not fall where a visit would cross midnight.
+    $this->travelTo(CarbonImmutable::parse('2026-10-15 10:00', 'Asia/Kolkata'));
+
     $this->clinic = Clinic::factory()->create(['name' => 'Smile & Health Clinic', 'slug' => 'smile-health']);
     $this->branch = Branch::factory()->create([
         'clinic_id' => $this->clinic->id,

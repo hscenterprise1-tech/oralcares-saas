@@ -1,22 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, ArrowRight, CalendarCheck2, Check, ClipboardList, FileText, History, MessageSquareText, Pencil, Pill, Plus, Printer, Search, ShieldAlert, Smile, Stethoscope, UserRound, Wallet, Wrench, X, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CalendarCheck2, Check, ClipboardList, FileText, FlaskConical, History, MessageSquareText, Pencil, Pill, Plus, Printer, Search, ShieldAlert, Smile, Stethoscope, UserRound, Wallet, Wrench, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { BTN, BTN_PRIMARY, FOCUS, Pill as Badge } from '../Patients/components/patient360/v2/ui';
 import { CarePanel } from './ClinicalPanels';
 import { DentalSpecialty, type SpecialtyData } from './DentalSpecialty';
+import { openDraft, sealDraft } from './draftVault';
 import { floorLabel, humanize } from '@/clinic/ui/visuals';
 import { MarkerLegend, Odontogram, dentitionFor, isChildTooth, type Dentition, type ToothLook } from '@/clinic/ui/Odontogram';
 import { ToothPanel, lookOfCondition, toneOf, type Attach, type Condition, type SavedTooth } from './ToothPanel';
-import { BLANK_DX, CARD, ContextStrip, DiagnosisPanel, ExaminationPanel, FIELD, Labelled, Panel, TreatmentDetails, toothName, type Dx, type ExamPart, type ExamRow, type VisitContext } from './DentalPanels';
-import { Button } from '@/clinic/ui/Button';
-import { Modal } from '@/clinic/ui/Modal';
+import { BLANK_DX, ContextStrip, DiagnosisPanel, ExaminationPanel, FIELD, Labelled, Panel, TreatmentDetails, toothName, type Dx, type ExamPart, type ExamRow, type VisitContext } from './DentalPanels';
+import { Button, Modal } from './parts';
 import { AcceptPlanDialog, CompleteTreatmentDialog, SignOffForm, blankSignOff, cleanSignOff, signOffBody, signOffReady, type SignOff } from '@/clinic/ui/PlanDialogs';
 import { MedicalHistoryForm, hasMedicalHistory, type MedicalEditor, type MedicalRecord } from '../Patients/components/patient360/shared/MedicalProfile';
 import { PrintSendDialog } from '../Patients/components/patient360/shared/PrintSend';
-import { VisitAside, VisitBar, SaveStatus, type SaveState } from './VisitAside';
-import { Happened, PART_KEY, StepRail, VISIT_STEPS, WillHappen, stepFor, type Automation, type StepKey } from './VisitSteps';
+import { SaveStatus, type SaveState } from './VisitAside';
+import { GumsSection, OrdersSection, VisitNav, VisitSummary, type NavGroup, type Periodontal, type VisitOrders } from './VisitLayout';
+import { Happened, PART_KEY, VISIT_STEPS, WillHappen, stepFor, type Automation, type StepKey } from './VisitSteps';
 
 type Service = { id: number; code: string | null; name: string; category: string | null; price: number | null; visits: number; step: number; stages: string[] };
 /** Where a treatment of several visits stands (`DentalConsultation::progress`). */
@@ -72,6 +73,8 @@ type Props = {
     history: HistoryRow[];
     booking: Booking;
     specialty: SpecialtyData;
+    periodontal: Periodontal;
+    orders: VisitOrders;
     alerts: { kind: 'allergy' | 'alert' | 'condition'; label: string; severity?: string | null }[];
     medical: { record: MedicalRecord; editor: MedicalEditor; print_send_url: string | null };
     suggestions: Record<string, { diagnosis: string; services: string[] }>;
@@ -97,6 +100,8 @@ type Props = {
   attach: Attach | null;
   /** What was typed here and not yet signed, kept on the server (`workspace_draft`). */
   draft?: Record<string, unknown> | null;
+  /** Who the browser's copy of the draft belongs to, and the key that seals it (`draftVault`). */
+  draft_vault: { owner: string; key: string | null };
   /** Set when the desk runs this visit for a dentist who has no login. */
   desk: { dentist: string } | null;
   links: { finish: string; draft: string; summary: string; record: string | null; patient: string; calendar: string; today: string; checkout: string | null; tooth: string | null };
@@ -172,17 +177,28 @@ export default function DentalConsultation(props: Props) {
   );
 }
 
-type Tab = 'today' | 'specialty' | 'history' | 'treatments';
+type Tab = 'today' | 'specialty' | 'history' | 'treatments' | 'orders';
+type SpecialtyPart = 'endo' | 'implant' | 'ortho' | 'lab' | 'gums';
 
 /**
  * The dental workspace as one screen: why the patient came, what is found on which tooth (and what is usually done about
  * it, one tap away), the work done today, the diagnosis it adds up to, the prescription and the next visit. One bar at
  * the bottom signs the visit; nothing needs scrolling to find the way out.
  */
-function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit, attach, draft: serverDraft, desk, links }: Props) {
+function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit, attach, draft: serverDraft, draft_vault: vault, desk, links }: Props) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
   const readOnly = !canEdit || dental.finished;
   const [tab, setTab] = useState<Tab>('today');
+  const [part, setPart] = useState<SpecialtyPart>('endo');
+  // One tooth panel is mounted at a time, so it is placed by the screen's width and not hidden by CSS.
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1280px)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1280px)');
+    const follow = () => setWide(query.matches);
+    query.addEventListener('change', follow);
+
+    return () => query.removeEventListener('change', follow);
+  }, []);
   const [busy, setBusy] = useState(false);
 
   const [complaintKeys, setComplaintKeys] = useState<string[]>([]);
@@ -469,7 +485,8 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
   /** What has been entered in each step, shown under its name. */
   const filled: Partial<Record<StepKey, string | null>> = {
     complaint: complaintText.trim() || null,
-    checkup: [counted(examRows.length, 'examined', 'examined'), counted(changed.length, 'finding', 'findings'), counted(dxFilled.length, 'diagnosis', 'diagnoses')].filter(Boolean).join(' · ') || null,
+    checkup: examRows.length + changed.length > 0 ? String(examRows.length + changed.length) : null,
+    diagnosis: dxFilled.length > 0 ? String(dxFilled.length) : null,
     treatment: doneCount > 0 ? `${doneCount} done · ${rupee(total)}` : null,
     medicines: counted(rxFilled.length, 'medicine', 'medicines'),
     finish: book && booking.date ? `Next ${dayLabel(booking.date)}` : null,
@@ -493,24 +510,31 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
    * What the doctor has typed or ticked is kept in this browser while the visit is open, so a refresh, a closed tab or a
    * dropped connection does not lose it. It is removed once the visit is signed, and the doctor can discard it.
    */
-  const draftKey = `dental-draft:${encounter.id}`;
+  const draftKey = `dental-draft:${vault.owner}:${encounter.id}`;
   /** Set while this browser holds something the server has not taken; its copy is then the newer one. */
   const unsentKey = `${draftKey}:unsent`;
+  /** Where the copy was kept before it was sealed: read once by whoever works the visit, then removed. */
+  const legacyKey = `dental-draft:${encounter.id}`;
+  const forgetLocal = (...keys: string[]) => keys.forEach((key) => window.localStorage.removeItem(key));
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const snapshot = { book, booking, touched, complaintKeys, complaintText, findingsText, examRows, dx, dxTouched, advice, findings, rxLines, allergyChecked, repeatedFrom, work: work.map((w) => ({ key: w.key, id: w.id, procedure_id: w.procedure_id, label: w.label, tooth: w.tooth, surfaces: w.surfaces, price: w.price, visits: w.visits, step: w.step, done: w.done, note: w.note, stages: w.stages, priority: w.priority, duration: w.duration, remarks: w.remarks, diagnosis: w.diagnosis, materials: w.materials, sittingCondition: w.sittingCondition, nextPlan: w.nextPlan, nextInstructions: w.nextInstructions, complete: w.complete })) };
   const pristine = useRef<string | null>(null);
   pristine.current ??= JSON.stringify(snapshot);
   const hydrated = useRef(false);
   const [draftRestored, setDraftRestored] = useState(false);
+  /** Settles once any kept draft is back on screen, so what is added on top of it is not overwritten. */
+  const restored = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
+    const restore = async () => {
     try {
       if (readOnly) {
-        window.localStorage.removeItem(draftKey);
-        window.localStorage.removeItem(unsentKey);
+        forgetLocal(draftKey, unsentKey, legacyKey, `${legacyKey}:unsent`);
       } else {
         // The server's copy comes first (it follows the visit to any screen), except where this browser still holds work that never reached it.
-        const local = window.localStorage.getItem(draftKey);
-        const raw = window.localStorage.getItem(unsentKey) && local ? local : serverDraft ? JSON.stringify(serverDraft) : local;
+        const sealed = window.localStorage.getItem(draftKey);
+        const local = sealed ? await openDraft(vault.key, sealed) : window.localStorage.getItem(legacyKey);
+        const unsent = window.localStorage.getItem(sealed ? unsentKey : `${legacyKey}:unsent`);
+        const raw = unsent && local ? local : serverDraft ? JSON.stringify(serverDraft) : local;
         if (raw) {
           const d = JSON.parse(raw) as typeof snapshot;
           setComplaintKeys(d.complaintKeys ?? []);
@@ -553,6 +577,8 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
       // Storage can be blocked or hold an old shape; the visit simply starts clean.
     }
     hydrated.current = true;
+    };
+    restored.current = restore();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // "Repeat" on Patient 360 opens the visit with `?repeat=`: the medicines are copied in (after any saved draft) and nothing
   // is prescribed until the doctor signs. The parameter is dropped at once, so a refresh does not copy them again.
@@ -566,8 +592,10 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
     window.history.replaceState(window.history.state, '', url);
     const source = dental.rx.previous.find((rx) => rx.id === wanted && rx.repeatable);
     if (source && !readOnly) {
-      repeatPrescription(source);
-      window.requestAnimationFrame(() => document.getElementById('prescriptions')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      void restored.current.then(() => {
+        repeatPrescription(source);
+        window.requestAnimationFrame(() => document.getElementById('prescriptions')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      });
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const serialised = JSON.stringify(snapshot);
@@ -588,7 +616,7 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
       if (turn === saveTurn.current) {
         if (taken) {
           try {
-            window.localStorage.removeItem(unsentKey);
+            forgetLocal(unsentKey, `${legacyKey}:unsent`);
           } catch {
             // Nothing to remove.
           }
@@ -596,13 +624,24 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
         setSave(untouched ? null : taken ? 'saved' : keptHere.current ? 'local' : 'unsaved');
       }
     };
-    const timer = window.setTimeout(() => {
+    const timer = window.setTimeout(async () => {
       try {
         if (serialised === pristine.current) {
-          window.localStorage.removeItem(draftKey);
+          forgetLocal(draftKey, unsentKey, legacyKey, `${legacyKey}:unsent`);
         } else {
-          window.localStorage.setItem(draftKey, serialised);
+          // Never kept in the clear: where the browser cannot seal it, only the server's copy is kept.
+          const sealed = await sealDraft(vault.key, serialised);
+          if (turn !== saveTurn.current) {
+            return;
+          }
+          if (sealed === null) {
+            keptHere.current = false;
+
+            return;
+          }
+          window.localStorage.setItem(draftKey, sealed);
           window.localStorage.setItem(unsentKey, '1');
+          forgetLocal(legacyKey, `${legacyKey}:unsent`);
         }
         keptHere.current = true;
       } catch {
@@ -630,8 +669,7 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
   }, [serialised, readOnly, draftKey, unsentKey, links.draft]);
   const discardDraft = () => {
     try {
-      window.localStorage.removeItem(draftKey);
-      window.localStorage.removeItem(unsentKey);
+      forgetLocal(draftKey, unsentKey, legacyKey, `${legacyKey}:unsent`);
     } catch {
       // Nothing to remove.
     }
@@ -650,40 +688,96 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
   const next = dental.booking.upcoming[0] ?? null;
   const [editingHistory, setEditingHistory] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const headerRef = useRef<HTMLElement>(null);
-  /** A jump from beside the visit: back to today's part, then down to it. */
-  const jumpTo = (key: StepKey, anchor?: string) => {
-    setTab('today');
-    setStep(key);
-    window.setTimeout(() => (anchor ? document.getElementById(anchor) : railRef.current)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
-  };
   const medicines = dental.medical.record.medications;
   const allergies = dental.alerts.filter((a) => a.kind === 'allergy');
   const precautions = dental.alerts.filter((a) => a.kind === 'alert');
   const conditions = dental.alerts.filter((a) => a.kind === 'condition');
 
-  const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
-    { key: 'today', label: 'Today', icon: Stethoscope },
-    { key: 'specialty', label: 'Root canal · Implant · Braces · Lab', icon: Wrench },
-    { key: 'history', label: 'History', icon: History },
-    { key: 'treatments', label: 'Treatments & Packages', icon: Wallet },
+  /* Every part of the visit, one tap away: its steps, the specialty records and what came before. */
+  const STEP_ICON: Record<StepKey, LucideIcon> = { complaint: MessageSquareText, checkup: Smile, diagnosis: ClipboardList, treatment: Wrench, medicines: Pill, finish: CalendarCheck2 };
+  const groups: NavGroup[] = [
+    { label: 'This visit', items: stepKeys.map((key) => ({ key, label: labelOfStep(key), icon: STEP_ICON[key], note: key === 'complaint' || key === 'finish' ? null : filled[key]?.match(/\d+/)?.[0] ?? null })) },
+    {
+      label: 'Specialty',
+      items: [
+        { key: 'sp:endo', label: 'Root canal', icon: Stethoscope, note: dental.specialty.endodontic.length ? String(dental.specialty.endodontic.length) : null },
+        { key: 'sp:implant', label: 'Implants', icon: Wrench, note: dental.specialty.implants.length ? String(dental.specialty.implants.length) : null },
+        { key: 'sp:ortho', label: 'Braces', icon: Smile, note: dental.specialty.ortho.case ? '1' : null },
+        { key: 'sp:gums', label: 'Gums', icon: ShieldAlert, note: null },
+        { key: 'sp:lab', label: 'Lab', icon: ClipboardList, note: dental.specialty.lab.length ? String(dental.specialty.lab.length) : null },
+      ],
+    },
+    {
+      label: 'Records',
+      items: [
+        { key: 'treatments', label: 'Treatments and packages', icon: Wallet },
+        { key: 'history', label: 'Earlier visits', icon: History },
+        { key: 'orders', label: 'Orders and reports', icon: FlaskConical, note: dental.orders.items.some((o) => o.status === 'resulted') ? 'New' : null },
+        ...(links.record ? [{ key: 'record', label: 'Full record', icon: FileText }] : []),
+      ],
+    },
   ];
+  const current = tab === 'today' ? step : tab === 'specialty' ? `sp:${part}` : tab;
+  const open = (key: string) => {
+    if (key === 'record') {
+      router.visit(links.record!);
+    } else if (key.startsWith('sp:')) {
+      setTab('specialty');
+      setPart(key.slice(3) as SpecialtyPart);
+    } else if (key === 'history' || key === 'treatments' || key === 'orders') {
+      setTab(key);
+    } else {
+      setTab('today');
+      // On one page every part is already there: go to it.
+      setStep(key as StepKey);
+      window.setTimeout(() => document.getElementById(`visit-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    }
+  };
+  const warning = [...allergies.map((a) => `Allergy: ${a.label}`), ...precautions.map((a) => a.label), ...conditions.map((a) => a.label)].join(', ') || null;
+  // On a wide screen the teeth step keeps the tooth beside the chart; every other part has the visit's summary there.
+  const onTeeth = wide && tab === 'today' && step === 'checkup' && !dental.finished;
 
+  const toothPanel =
+    selected === null ? (
+      <p className="text-[13px] text-cx-text-2">Tap a tooth on the chart to record what you find.</p>
+    ) : (
+      <ToothPanel
+        key={selected}
+        tooth={selected}
+        state={stateOf(selected)}
+        surfaces={findings[selected]?.surfaces ?? charted.get(selected)?.surfaces ?? []}
+        note={findings[selected]?.note ?? ''}
+        saved={charted.get(selected)}
+        conditions={dental.conditions}
+        surfaceNames={dental.surfaces}
+        readOnly={readOnly}
+        suggestions={suggestionsFor(stateOf(selected))}
+        alreadyAdded={(service) => work.some((w) => w.tooth === selected && w.procedure_id === service.id)}
+        mine={{ diagnoses: dxFilled.filter((row) => row.teeth.includes(selected)).map((row) => row.description.trim()), work: work.filter((w) => w.tooth === selected).map((w) => ({ id: w.id, label: w.label, done: w.done })) }}
+        historyUrl={links.tooth}
+        attach={attach}
+        encounterId={encounter.id}
+        onCondition={(c) => setCondition(selected, c)}
+        onSurface={(surface) => toggleSurface(selected, surface)}
+        onNote={(note) => setToothNote(selected, note)}
+        onAdd={(service) => addService(dental.services.find((x) => x.id === service.id) ?? (service as Service), selected)}
+        onDiagnose={() => diagnoseTooth(selected)}
+      />
+    );
   return (
     <div className="flex flex-col gap-3 pb-3">
-      <header ref={headerRef} className="flex flex-col gap-2">
+      <header className="flex flex-col gap-2">
         <Link href={links.today} className={cn('inline-flex h-9 w-fit items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-cx-text-2 transition-colors hover:bg-white/70 hover:text-cx-nav-ink', FOCUS)}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Today’s patients
         </Link>
-        <section aria-label="Patient" className="relative isolate flex flex-col gap-3 overflow-hidden rounded-[24px] bg-[linear-gradient(115deg,#0F766E_0%,#0B84A5_55%,#3B82F6_100%)] p-3.5 text-white shadow-[0_22px_40px_-26px_#0891B2] sm:flex-row sm:items-center sm:justify-between sm:p-4">
-          <span className="absolute -right-10 -top-24 -z-10 h-56 w-56 rounded-full bg-white/10" aria-hidden="true" />
+        <section aria-label="Patient" className="apple-hero flex flex-col gap-3 rounded-[28px] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
           <div className="flex min-w-0 items-center gap-3.5">
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-white text-[17px] font-bold text-[#0F766E] ring-4 ring-white/30" aria-hidden="true">{initials(patient.name)}</span>
+            <span className="grid h-14 w-14 shrink-0 place-items-center apple-tile rounded-[16px] text-[17px] font-bold" aria-hidden="true">{initials(patient.name)}</span>
             <div className="min-w-0">
-              <h1 className="text-[20px] font-bold leading-6 tracking-[-0.01em] [overflow-wrap:anywhere]">{patient.name}{ageSex && <span className="ml-2 text-[13px] font-medium text-white/90">{ageSex}</span>}</h1>
+              <h1 className="text-[24px] font-bold leading-7 tracking-[-0.035em] [overflow-wrap:anywhere]">{patient.name}{ageSex && <span className="ml-2 text-[13px] font-medium text-[#3F6B67]">{ageSex}</span>}</h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px]">
-                {patient.uhid && <span className="rounded-full bg-white/20 px-2 py-0.5 font-mono font-semibold">{patient.uhid}</span>}
-                {encounter.case_number && <span className="rounded-full bg-white/20 px-2 py-0.5 font-mono font-semibold">Case {encounter.case_number}</span>}
+                {patient.uhid && <span className="rounded-full bg-white px-2 py-0.5 font-mono font-semibold">{patient.uhid}</span>}
+                {encounter.case_number && <span className="rounded-full bg-white px-2 py-0.5 font-mono font-semibold">Case {encounter.case_number}</span>}
                 {encounter.branch && <Badge tone="slate">{encounter.branch}</Badge>}
                 {encounter.floor && <Badge tone="slate">{floorLabel(encounter.floor)}</Badge>}
                 {dental.finished && <Badge tone="mint">Visit finished</Badge>}
@@ -691,13 +785,13 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
               </div>
             </div>
           </div>
-          <div className="flex w-fit flex-wrap items-center gap-2 rounded-[26px] bg-white p-1.5 text-cx-nav-ink shadow-[0_14px_24px_-16px_rgba(2,44,62,0.7)] sm:justify-end">
+          <div className="flex w-fit flex-wrap items-center gap-2 sm:justify-end">
             <Link href={links.patient} className={cn(BTN, 'h-9 text-[12.5px]')}><UserRound className="h-4 w-4" aria-hidden="true" /> Patient 360</Link>
             {links.record && <Link href={links.record} className={cn(BTN, 'h-9 text-[12.5px]')}><FileText className="h-4 w-4" aria-hidden="true" /> Full record</Link>}
             {dental.medical.print_send_url && <button type="button" onClick={() => setSharing(true)} className={cn(BTN, 'h-9 text-[12.5px]')}><Printer className="h-4 w-4" aria-hidden="true" /> Print & Send</button>}
           </div>
         </section>
-        <div role="note" aria-label="Medical history" className={cn('flex flex-wrap items-center gap-1.5 rounded-2xl border px-3.5 py-2.5 xl:hidden', dental.alerts.length > 0 ? 'border-[#F4C7C3] bg-[#FFF5F4]' : 'border-[#E3EBF2] bg-white')}>
+        <div role="note" aria-label="Medical history" className={cn('flex flex-wrap items-center gap-1.5 rounded-2xl border px-3.5 py-2.5', dental.alerts.length > 0 ? 'border-[#F4C7C3] bg-[#FFF5F4]' : 'border-[#E3EBF2] bg-white')}>
           <ShieldAlert className={cn('h-4 w-4 shrink-0', dental.alerts.length > 0 ? 'text-[#B42318]' : 'text-[#64748B]')} aria-hidden="true" />
           {allergies.map((a) => <span key={`a${a.label}`} className="rounded-full bg-[#FDECEC] px-2.5 py-0.5 text-[12.5px] font-bold text-[#B42318]">Allergy: {a.label}</span>)}
           {precautions.map((a) => (
@@ -721,14 +815,14 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
         <ContextStrip context={dental.context} reason={visit?.reason ?? null} />
       </header>
 
-      <VisitBar headerRef={headerRef} name={patient.name} warnings={dental.alerts} save={readOnly ? null : save} />
+      <VisitNav name={patient.name} warning={warning} groups={groups} current={current} onPick={open} />
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_260px] xl:items-stretch">
+      <div className={cn('grid items-start gap-3', onTeeth ? 'xl:grid-cols-[minmax(0,1fr)_420px]' : 'xl:grid-cols-[minmax(0,1fr)_320px]')}>
       <div className="flex min-w-0 flex-col gap-3">
       {draftRestored && !readOnly && (
         <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-cx-amber-bg px-4 py-2.5 text-[13px] font-semibold text-cx-amber-ink">
           <span>We brought back what you had entered on this visit.</span>
-          <button type="button" onClick={() => setConfirmDiscard(true)} className={cn('rounded-full px-3 py-1 text-[12.5px] font-bold underline', FOCUS)}>Start again</button>
+          <button type="button" onClick={() => setConfirmDiscard(true)} className={cn('min-h-11 rounded-full px-3 py-1 text-[12.5px] font-bold underline', FOCUS)}>Start again</button>
         </p>
       )}
       {confirmDiscard && (
@@ -760,20 +854,9 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
         />
       )}
 
-      <nav aria-label="Workspace" className="flex gap-1.5 overflow-x-auto rounded-full bg-white p-1 shadow-[0_10px_28px_-18px_rgba(30,50,110,0.28)] [scrollbar-width:none] sm:inline-flex sm:max-w-full sm:self-start">
-        {TABS.map((item) => {
-          const on = tab === item.key;
-          const Icon = item.icon;
+      {tab === 'specialty' && (part === 'gums' ? <GumsSection periodontal={dental.periodontal} selectedTooth={selected} /> : <DentalSpecialty data={dental.specialty} part={part} />)}
 
-          return (
-            <button key={item.key} type="button" aria-current={on ? 'page' : undefined} onClick={() => setTab(item.key)} className={cn('flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-bold transition-colors', FOCUS, on ? 'bg-gradient-to-r from-[#0F766E] to-[#0E7C93] text-white' : 'text-[#475569] hover:bg-[#EEF7F8]')}>
-              <Icon className="h-4 w-4" aria-hidden="true" /> <span className="whitespace-nowrap">{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      {tab === 'specialty' && <DentalSpecialty data={dental.specialty} />}
+      {tab === 'orders' && <OrdersSection orders={dental.orders} selectedTooth={selected} />}
 
       {tab === 'history' && (
         <Panel icon={History} tone="slate" title="Earlier visits" detail="Signed visits, newest first.">
@@ -796,15 +879,16 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
       {tab === 'today' && (
         <div className="flex flex-col gap-3">
           {!readOnly && (
-            <div ref={railRef} className="flex scroll-mt-36 flex-col gap-1.5">
-              {guided && <StepRail keys={stepKeys} current={step} filled={filled} onPick={goTo} />}
-              <button type="button" onClick={toggleView} className={cn('w-fit self-end rounded-full px-3 py-1 text-[12px] font-bold text-[#0B7A75] underline', FOCUS)}>
+            <div ref={railRef} className="flex scroll-mt-52 flex-wrap items-center justify-between gap-2 px-1">
+              <p className="text-[13px] font-semibold text-[#0E7490]">{guided ? VISIT_STEPS.find((item) => item.key === step)?.hint : 'The whole visit on one page.'}</p>
+              <button type="button" onClick={toggleView} className={cn('min-h-9 rounded-full px-3 text-[12.5px] font-bold text-[#0B7A75] underline', FOCUS)}>
                 {guided ? 'Show everything on one page' : 'Go step by step'}
               </button>
             </div>
           )}
           {dental.finished && <Happened automation={dental.automation} upcoming={dental.booking.upcoming.map((u) => `${dayLabel(u.date)}, ${time12(u.time)}`)} />}
 
+          <div id="visit-complaint" className="scroll-mt-52" />
           <Step on={shows('complaint')}>
           {guided && dental.continuing.length > 0 && (
             <button type="button" onClick={() => goTo('treatment')} className={cn('flex w-full items-center gap-3 rounded-[22px] border border-[#F2D9A8] bg-[#FFFBF2] px-4 py-3 text-left', FOCUS)}>
@@ -833,15 +917,8 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
           </Step>
 
           <Step on={shows('checkup')}>
-          <Panel icon={Stethoscope} tone="teal" title="Clinical examination" detail="Choose a part, the tooth or region it is about, then tap a finding.">
-            <ExaminationPanel parts={dental.examination.parts} regions={dental.examination.regions} rows={examRows} onChange={setExamRows} readOnly={readOnly} selectedTooth={selected} />
-            {showExam ? (
-              <div className="mt-3"><Labelled label="Other notes"><textarea value={findingsText} onChange={(e) => setFindingsText(e.target.value)} disabled={readOnly} rows={2} className={cn(FIELD, 'py-2.5')} /></Labelled></div>
-            ) : !readOnly && <button type="button" onClick={() => setShowExam(true)} className={cn('mt-2.5 inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-bold text-[#0B7A75] hover:bg-[#F1F5F9]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add examination notes</button>}
-          </Panel>
-
           {/* Patient 360's "Treatment plan" and "Write prescription" open the visit at these two parts. */}
-          <div id="dental" className="scroll-mt-36">
+          <div id="dental" className="scroll-mt-52"><span id="visit-checkup" />
           <Panel icon={Smile} tone="blue" title="Teeth" detail="Tap a tooth, then what you find. The usual treatments appear to add in one tap.">
             <Odontogram dentition={dentition} onDentition={setDentition} charted={chartedCounts} look={lookOf} selected={selected} onSelect={setSelected} />
             <div className="mt-2.5 flex flex-col gap-1.5">
@@ -852,37 +929,22 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
               )}
               <MarkerLegend labels={{ done: 'Done in this visit' }} />
             </div>
-            <div className="mt-3 border-t border-[#EEF2F7] pt-3">
-              {selected === null ? (
-                <p className="text-[13px] text-cx-text-2">Tap a tooth on the chart to record what you find.</p>
-              ) : (
-                <ToothPanel
-                  key={selected}
-                  tooth={selected}
-                  state={stateOf(selected)}
-                  surfaces={findings[selected]?.surfaces ?? charted.get(selected)?.surfaces ?? []}
-                  note={findings[selected]?.note ?? ''}
-                  saved={charted.get(selected)}
-                  conditions={dental.conditions}
-                  surfaceNames={dental.surfaces}
-                  readOnly={readOnly}
-                  suggestions={suggestionsFor(stateOf(selected))}
-                  alreadyAdded={(service) => work.some((w) => w.tooth === selected && w.procedure_id === service.id)}
-                  mine={{ diagnoses: dxFilled.filter((row) => row.teeth.includes(selected)).map((row) => row.description.trim()), work: work.filter((w) => w.tooth === selected).map((w) => ({ id: w.id, label: w.label, done: w.done })) }}
-                  historyUrl={links.tooth}
-                  attach={attach}
-                  encounterId={encounter.id}
-                  onCondition={(c) => setCondition(selected, c)}
-                  onSurface={(surface) => toggleSurface(selected, surface)}
-                  onNote={(note) => setToothNote(selected, note)}
-                  onAdd={(service) => addService(dental.services.find((x) => x.id === service.id) ?? (service as Service), selected)}
-                  onDiagnose={() => diagnoseTooth(selected)}
-                />
-              )}
-            </div>
+            {/* Below the chart on a narrow screen; beside it from `xl`. */}
+            {!onTeeth && <div className="mt-3 border-t border-[#EEF2F7] pt-3">{toothPanel}</div>}
           </Panel>
           </div>
 
+          <Panel icon={Stethoscope} tone="teal" title="Clinical examination" detail="Choose a part, the tooth or region it is about, then tap a finding.">
+            <ExaminationPanel parts={dental.examination.parts} regions={dental.examination.regions} rows={examRows} onChange={setExamRows} readOnly={readOnly} selectedTooth={selected} />
+            {showExam ? (
+              <div className="mt-3"><Labelled label="Other notes"><textarea value={findingsText} onChange={(e) => setFindingsText(e.target.value)} disabled={readOnly} rows={2} className={cn(FIELD, 'py-2.5')} /></Labelled></div>
+            ) : !readOnly && <button type="button" onClick={() => setShowExam(true)} className={cn('mt-2.5 inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-bold text-[#0B7A75] hover:bg-[#F1F5F9]', FOCUS)}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add examination notes</button>}
+          </Panel>
+
+          </Step>
+
+          <div id="visit-diagnosis" className="scroll-mt-52" />
+          <Step on={shows('diagnosis')}>
           <Panel icon={ClipboardList} tone="violet" title="Diagnosis and recommendation" detail="One or more diagnoses, each with its teeth, how severe and how soon. The first is the primary one.">
             <DiagnosisPanel
               rows={dxRows}
@@ -898,6 +960,7 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
           </Panel>
           </Step>
 
+          <div id="visit-treatment" className="scroll-mt-52" />
           <Step on={shows('treatment')}>
           {dental.continuing.length > 0 && (
             <Panel icon={Wrench} tone="amber" title="Continue treatment" detail="Where you left off. Today’s sitting is ticked; untick it if you are not doing it today.">
@@ -925,7 +988,7 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
                     {matches.map((s) => (
                       <li key={s.id}>
                         <button type="button" onClick={() => addService(s, selected)} className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-[13px] hover:bg-[#F6F8FC]">
-                          <span className="font-semibold text-[#1D2E4A]">{s.name}{s.category && <span className="ml-2 text-[11.5px] font-medium text-cx-text-3">{s.category}</span>}</span>
+                          <span className="font-semibold text-[#1D2E4A]">{s.name}{s.category && <span className="ml-2 text-[12px] font-medium text-cx-text-3">{s.category}</span>}</span>
                           <span className="text-cx-text-2">{s.price ? rupee(s.price) : 'price not set'}</span>
                         </button>
                       </li>
@@ -962,7 +1025,7 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
                     {!readOnly && !w.id && <button type="button" aria-label={`Remove ${w.label}`} onClick={() => setWork((all) => all.filter((x) => x.key !== w.key))} className="grid h-8 w-8 place-items-center rounded-full text-[#94A3B8] hover:bg-cx-rose-bg hover:text-cx-rose-ink"><X className="h-4 w-4" aria-hidden="true" /></button>}
                     {w.id !== null && startOf(w.id) && !readOnly && <button type="button" onClick={() => postTo(startOf(w.id!)!)} className={cn(BTN, 'h-8 text-[12px]')}>Start treatment</button>}
                     <button type="button" aria-expanded={detailsOpen.has(w.key)} onClick={() => setDetailsOpen((open) => { const next = new Set(open); if (!next.delete(w.key)) { next.add(w.key); } return next; })} className={cn('inline-flex h-8 items-center rounded-full px-2.5 text-[12px] font-bold text-[#0B7A75] hover:bg-[#F1F5F9]', FOCUS)}>{detailsOpen.has(w.key) ? 'Hide details' : w.priority || w.duration || w.remarks || w.diagnosis ? `Details · ${w.priority ? humanize(w.priority) : 'added'}` : 'Details'}</button>
-                    {w.id !== null && itemOf(w.id)?.started_at && !w.done && <span className="basis-full text-[11.5px] font-semibold text-[#0B7A75]">In progress since {new Date(itemOf(w.id)!.started_at!).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>}
+                    {w.id !== null && itemOf(w.id)?.started_at && !w.done && <span className="basis-full text-[12px] font-semibold text-[#0B7A75]">In progress since {new Date(itemOf(w.id)!.started_at!).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>}
                     {detailsOpen.has(w.key) && <div className="basis-full border-t border-[#E6EDF7] pt-2.5"><TreatmentDetails label={w.label} value={w} readOnly={readOnly} priorities={dental.diagnosis.priorities} diagnoses={dxFilled.map((row) => row.description.trim())} onChange={(patch) => patchWork(w.key, patch)} /></div>}
                     {w.visits > 1 && <div className="basis-full border-t border-[#E6EDF7] pt-2.5"><SittingBlock w={w} readOnly={readOnly} onPatch={(patch) => patchWork(w.key, patch)} conditions={dental.conditions} outcomes={dental.outcomes} /></div>}
                   </li>
@@ -993,7 +1056,8 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
           )}
 
           {dental.rx.can_prescribe && (
-            <div id="prescriptions" className={cn('scroll-mt-36', !shows('medicines') && 'hidden')}>
+            <div id="prescriptions" className={cn('scroll-mt-52', !shows('medicines') && 'hidden')}>
+            <span id="visit-medicines" />
             <Panel icon={Pill} tone="teal" title="Prescription" detail="One tap adds the usual medicines. Read each line; change anything you need.">
               {dental.rx.issued ? (
                 <p className="text-[13px] text-cx-text-2">Prescription {dental.rx.issued.number} was issued with this visit. <a href={dental.rx.issued.print_url} target="_blank" rel="noreferrer" className="font-bold text-[#0B7A75] underline">Print it</a></p>
@@ -1076,6 +1140,7 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
             </div>
           )}
 
+          <div id="visit-finish" className="scroll-mt-52" />
           <Step on={shows('finish')}>
           {!dental.finished && !readOnly && (
             <Panel icon={CalendarCheck2} tone="teal" title="Next visit" detail="Booked when you finish.">
@@ -1114,28 +1179,37 @@ function DentalPage({ encounter, patient, visit, dental, care, can_edit: canEdit
         </div>
       )}
       </div>
-      <VisitAside
-        warnings={dental.alerts}
-        medicines={medicines}
-        bloodGroup={dental.medical.record.blood_group}
-        recorded={hasMedicalHistory(dental.medical.record)}
-        onEditHistory={dental.medical.editor && !dental.finished ? () => setEditingHistory(true) : null}
-        onTeeth={readOnly ? null : () => jumpTo('checkup', 'dental')}
-        onPrescribe={!readOnly && dental.rx.can_prescribe ? () => jumpTo('medicines', 'prescriptions') : null}
-        onNextVisit={readOnly ? null : () => jumpTo('finish')}
-        onShare={dental.medical.print_send_url ? () => setSharing(true) : null}
-      />
+      {onTeeth ? (
+        <aside aria-label="Selected tooth" className="min-w-0">
+          <div className="apple-card sticky top-[180px] max-h-[calc(100vh-290px)] overflow-y-auto rounded-[22px] p-4">{toothPanel}</div>
+        </aside>
+      ) : (
+        <VisitSummary
+          teeth={[...new Set([...charted.keys(), ...Object.keys(findings).map(Number)])].filter((tooth) => stateOf(tooth) !== 'sound').sort((a, b) => a - b).map((tooth) => ({ tooth, label: dental.conditions[stateOf(tooth)]?.label ?? humanize(stateOf(tooth)) }))}
+          diagnoses={dxFilled.map((row) => ({ description: row.description.trim(), teeth: row.teeth }))}
+          work={work.filter((w) => w.done).map((w) => ({ key: w.key, label: w.label, tooth: w.tooth, amount: rupee(amountToday(w)) }))}
+          medicines={rxFilled.map((line) => line.drug_name)}
+          nextVisit={book && booking.date ? dayLabel(booking.date) : next ? dayLabel(next.date) : null}
+          total={rupee(dental.finished ? dental.to_bill : total)}
+          onTooth={(tooth) => {
+            setSelected(tooth);
+            open('checkup');
+          }}
+          onGo={open}
+        />
+      )}
       </div>
 
+      {tab === 'today' && <div className="h-36 lg:hidden" aria-hidden="true" />}
       {tab === 'today' && (
-        <div className="sticky bottom-3 z-30 rounded-2xl border border-[#D5DEEC] bg-white/95 px-4 py-3 shadow-[0_14px_34px_-16px_rgba(30,50,110,0.45)] backdrop-blur">
+        <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-30 rounded-2xl border border-[#D5DEEC] bg-white px-4 py-3 shadow-[0_14px_34px_-16px_rgba(30,50,110,0.45)] lg:sticky lg:inset-x-auto lg:bottom-3 lg:bg-white/95 lg:backdrop-blur">
           <div className="flex flex-wrap items-center gap-3">
             {guided && previousStep && (
               <button type="button" aria-label={`Back to ${labelOfStep(previousStep)}`} onClick={() => goTo(previousStep)} className={cn(BTN, 'h-11 w-11 shrink-0 justify-center px-0')}>
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[160px] flex-1">
               <p className="text-[16px] font-bold leading-5 text-[#1D2E4A]">{dental.finished ? 'To pay' : 'To pay today'} {rupee(dental.finished ? dental.to_bill : total)}</p>
               <p className="text-[12px] text-cx-text-2 [overflow-wrap:anywhere]">
                 {blockedBySignOff ? 'Write the final notes and tick the sign-off, or untick “Complete the treatment now”.' : blockedByAllergy ? 'Confirm the allergy check above to finish.' : [examRows.length > 0 ? `${examRows.length} examined` : null, changed.length > 0 ? `${changed.length} ${changed.length === 1 ? 'finding' : 'findings'}` : null, dxFilled.length > 0 ? `${dxFilled.length} ${dxFilled.length === 1 ? 'diagnosis' : 'diagnoses'}` : null, doneCount > 0 ? `${doneCount} done today` : null, rxFilled.length > 0 ? `${rxFilled.length} ${rxFilled.length === 1 ? 'medicine' : 'medicines'}` : null].filter(Boolean).join(' · ') || 'Nothing recorded yet'}
@@ -1214,7 +1288,7 @@ function SittingBlock({ w, readOnly, onPatch, conditions, outcomes, lead = false
         <div className="flex flex-col gap-1.5">
           <input value={w.note} maxLength={500} onChange={(e) => onPatch({ note: e.target.value })} placeholder="What was done in this sitting" aria-label={`What was done in this sitting of ${w.label}`} className={cn(FIELD, 'h-9')} />
           <div className="flex flex-wrap gap-1.5">
-            {quickNotesFor(w.label).map((phrase) => <button key={phrase} type="button" onClick={() => onPatch({ note: w.note ? `${w.note.replace(/[.\s]+$/, '')}. ${phrase}` : phrase })} className={cn('inline-flex h-7 items-center rounded-full border border-[#E6EDF7] bg-white px-2.5 text-[11.5px] font-semibold text-cx-text-2 hover:border-[#B9C6D8]', FOCUS)}>{phrase}</button>)}
+            {quickNotesFor(w.label).map((phrase) => <button key={phrase} type="button" onClick={() => onPatch({ note: w.note ? `${w.note.replace(/[.\s]+$/, '')}. ${phrase}` : phrase })} className={cn('inline-flex h-7 items-center rounded-full border border-[#E6EDF7] bg-white px-2.5 text-[12px] font-semibold text-cx-text-2 hover:border-[#B9C6D8]', FOCUS)}>{phrase}</button>)}
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             <Labelled label="Materials used"><input value={w.materials} maxLength={300} onChange={(e) => onPatch({ materials: e.target.value })} placeholder="e.g. GP points, sealer" aria-label={`Materials used in ${w.label}`} className={cn(FIELD, 'h-9')} /></Labelled>

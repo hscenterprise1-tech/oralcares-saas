@@ -17,6 +17,16 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
+/**
+ * An invitation is only sent to someone who has a role, so the fixtures that invite give them one.
+ */
+function giveInvitationTestRole(ClinicEmployee $employee, ClinicRole $role = ClinicRole::Receptionist): ClinicEmployee
+{
+    $employee->roles()->syncWithoutDetaching([Role::firstOrCreate(['name' => $role->value, 'guard_name' => 'web', 'branch_id' => null])->id]);
+
+    return $employee;
+}
+
 function setupInvitationTest()
 {
     $org = Organization::factory()->create();
@@ -55,6 +65,7 @@ it('can create an invitation for an employee', function () {
         'email' => 'invite@example.com',
         'status' => 'active',
     ]);
+    giveInvitationTestRole($employee);
 
     $response = $this->actingAs($user)->post(route('admin.invitations.store'), [
         'clinic_employee_id' => $employee->id,
@@ -409,6 +420,7 @@ it('says the invitation was not delivered when this server cannot send email', f
     config(['mail.default' => $mailer]);
     [$user, $clinic] = setupInvitationTest();
     $employee = ClinicEmployee::create(['clinic_id' => $clinic->id, 'name' => 'New Staff', 'email' => 'new@example.com', 'status' => 'active']);
+    giveInvitationTestRole($employee);
 
     $this->actingAs($user)->post(route('admin.invitations.store'), ['clinic_employee_id' => $employee->id, 'email' => 'new@example.com'])
         ->assertSessionHas($flash);
@@ -428,4 +440,23 @@ it('does not create or switch accounts when someone else is signed in and opens 
 
     expect(User::query()->where('email', 'fresh@example.com')->exists())->toBeFalse()
         ->and(auth()->id())->toBe($user->id);
+});
+
+it('saves the staff mobile on the new account', function () {
+    [, $clinic] = setupInvitationTest();
+    $employee = ClinicEmployee::create([
+        'clinic_id' => $clinic->id, 'name' => 'Mobile Staff', 'email' => 'mobile@example.com', 'phone' => '9876543210', 'status' => 'active',
+    ]);
+    $token = Str::random(64);
+    ClinicEmployeeInvitation::create([
+        'clinic_id' => $clinic->id, 'clinic_employee_id' => $employee->id, 'email' => $employee->email,
+        'token' => hash('sha256', $token), 'expires_at' => now()->addDays(3),
+    ]);
+
+    $this->post(URL::temporarySignedRoute('clinic.invitation.accept', now()->addDays(3), ['token' => $token]), [
+        'password' => 'Password123!',
+        'password_confirmation' => 'Password123!',
+    ])->assertRedirect();
+
+    expect(User::where('email', 'mobile@example.com')->value('phone'))->toBe('9876543210');
 });

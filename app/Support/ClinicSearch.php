@@ -9,6 +9,8 @@ use App\Models\CompanySupportTicket;
 use App\Models\Patient;
 use App\Models\User;
 use App\Services\ClinicContext;
+use App\Services\Patient\PatientDirectoryAudience;
+use App\Services\Patient\PatientReach;
 use App\Services\Patient\PatientSearch;
 use App\Services\Support\ClinicSupportTickets;
 use App\Support\ClinicAccess\ClinicAccess;
@@ -133,12 +135,17 @@ class ClinicSearch
             return [];
         }
 
+        $user = auth()->user();
+        $contact = $user !== null && app(PatientDirectoryAudience::class)->canSeeContact($user);
+        // Without the contact right, the last digits only (as in the patient directory).
+        $phone = fn (Patient $patient) => $contact || blank($patient->phone) ? $patient->phone : '•••• '.substr(preg_replace('/\D/', '', $patient->phone) ?? '', -4);
+
         return $this->patients
             ->find($clinic, $query, self::LIMIT, workingOnly: false, columns: ['id', 'uhid', 'name', 'first_name', 'middle_name', 'last_name', 'phone', 'gender', 'age', 'date_of_birth'])
             ->map(fn (Patient $patient) => [
                 'key' => 'patient-'.$patient->id,
                 'title' => $patient->full_name,
-                'subtitle' => implode(' · ', array_filter([$patient->uhid, $patient->phone, $patient->age !== null ? "{$patient->age} y" : null])),
+                'subtitle' => implode(' · ', array_filter([$patient->uhid, $phone($patient), $patient->age !== null ? "{$patient->age} y" : null])),
                 'icon' => 'patients',
                 'href' => null,
                 'action' => ['type' => 'repeat_case', 'label' => 'Repeat Case', 'patient' => ['id' => $patient->id, 'uhid' => $patient->uhid, 'name' => $patient->full_name]],
@@ -181,9 +188,12 @@ class ClinicSearch
         $reference = preg_match('/^(?:APT-?)?0*(\d{1,9})$/i', $query, $match) ? (int) $match[1] : null;
         $today = ClinicClock::today();
         // The Calendar's matching: the patient, a prospect's name or mobile, the provider, or an `APT-` reference.
+        $reach = app(PatientReach::class);
         $matching = fn () => Appointment::withoutGlobalScopes()
             ->where('clinic_id', $clinic->id)
             ->where('branch_id', $branch->id)
+            // A doctor's search finds their own bookings, as their calendar lists them.
+            ->when($reach->isNarrowed(), fn (Builder $own) => $own->where(fn (Builder $mine) => $mine->where('practitioner_id', $reach->doctorId())->orWhereIn('patient_id', $reach->patientIds())))
             ->where(function (Builder $match) use ($query, $reference) {
                 $match->whereHas('patient', fn ($patient) => $patient->withoutGlobalScopes()->matchingSearch($query))
                     ->orWhere('prospect_name', 'like', '%'.self::escapeLike($query).'%')

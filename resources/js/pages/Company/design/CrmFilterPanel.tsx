@@ -2,6 +2,7 @@ import React from 'react';
 import { ChevronUp, SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CrmButton } from './CrmControls';
+import { brandHue } from './crmBrandHue';
 
 /**
  * The expanding filter panel, and the controls that live inside it.
@@ -132,7 +133,7 @@ export function CrmFilterPill({
       {hue && (
         <span
           className="h-1.5 w-1.5 shrink-0 rounded-full"
-          style={{ backgroundColor: on ? 'rgba(255,255,255,0.7)' : hue }}
+          style={{ backgroundColor: on ? 'rgba(255,255,255,0.7)' : brandHue(hue) }}
           aria-hidden="true"
         />
       )}

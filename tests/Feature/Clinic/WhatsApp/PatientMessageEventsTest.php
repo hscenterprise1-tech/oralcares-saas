@@ -26,7 +26,7 @@ beforeEach(function () {
     $this->therapist = $this->f->doctor('Ms. Rehab', $this->therapistUser);
     $this->therapist->practitionerProfile()->withoutGlobalScopes()->update(['specialty' => 'Physiotherapist']);
     $this->t->actAs($this->therapistUser, $this->therapistSession);
-    $this->patient = $this->f->patient('Rahul', 'Shah');
+    $this->patient = $this->f->patient('Rahul', 'Shah', ['current_practitioner_id' => $this->therapist->id]);
     $this->codes = fn () => Notification::query()->where('clinic_id', $this->f->clinic->id)->with('template:id,code')->orderBy('id')->get()->map(fn ($n) => $n->template->code)->all();
 });
 

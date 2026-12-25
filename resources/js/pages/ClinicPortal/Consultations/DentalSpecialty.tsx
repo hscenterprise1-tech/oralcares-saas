@@ -1,11 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { Button } from '@/clinic/ui/Button';
+import { Button, Modal } from './parts';
+import { Segments } from '@/clinic/patients/records';
 import { Field, Input, Select, Textarea } from '@/clinic/ui/controls';
-import { Modal } from '@/clinic/ui/Modal';
 import { Notice } from '@/clinic/ui/Notice';
-import { PillTabs } from '@/clinic/ui/Tabs';
 import { humanize } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
 
@@ -54,7 +53,7 @@ export interface SpecialtyData {
 
 type Section = 'endo' | 'implant' | 'ortho' | 'lab';
 
-const CARD = 'rounded-2xl border border-cx-line/80 bg-white p-4 shadow-cx-card sm:p-5';
+const CARD = 'apple-card rounded-[22px] p-4 sm:p-5';
 const PERMANENT = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28, 48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const MILK = [55, 54, 53, 52, 51, 61, 62, 63, 64, 65, 85, 84, 83, 82, 81, 71, 72, 73, 74, 75];
 const TOOTH_OPTIONS = [{ value: '', label: 'Choose a tooth' }, ...[...PERMANENT, ...MILK].map((n) => ({ value: String(n), label: `${n}${n > 50 ? ' (milk tooth)' : ''}` }))];
@@ -70,7 +69,7 @@ const nul = (v: string) => (v.trim() === '' ? null : v.trim());
 const toothList = (text: string): number[] => Array.from(new Set(text.split(/[\s,]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 11 && n <= 85)));
 
 function Chip({ value, label }: { value: string; label?: string }) {
-  return <span className={cn('rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold', STATUS_TONE[value] ?? 'bg-cx-slate-bg text-cx-slate-ink')}>{label ?? humanize(value)}</span>;
+  return <span className={cn('rounded-full px-2.5 py-0.5 text-[12px] font-semibold', STATUS_TONE[value] ?? 'bg-cx-slate-bg text-cx-slate-ink')}>{label ?? humanize(value)}</span>;
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -89,15 +88,16 @@ function usePost(onDone: () => void) {
  * The dental specialty work on the visit page: root canal stages, implants, braces and lab cases.
  * Each is the patient's own record (it carries across visits); what is written here is saved in this visit.
  */
-export function DentalSpecialty({ data }: { data: SpecialtyData }) {
-  const [section, setSection] = useState<Section>('endo');
+export function DentalSpecialty({ data, part }: { data: SpecialtyData; part?: Section }) {
+  const [chosen, setSection] = useState<Section>('endo');
+  const section = part ?? chosen;
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
 
   return (
     <div className="flex flex-col gap-4">
       {!data.can_write && <Notice tone="info">This visit is signed or you are not its doctor, so these records can be read but not changed.</Notice>}
       {errors?.dental && <Notice tone="danger">{errors.dental}</Notice>}
-      <PillTabs
+      {!part && <Segments<Section>
         label="Specialty work"
         value={section}
         onChange={setSection}
@@ -107,7 +107,7 @@ export function DentalSpecialty({ data }: { data: SpecialtyData }) {
           { key: 'ortho', label: 'Braces', count: data.ortho.case ? 1 : 0 },
           { key: 'lab', label: 'Lab work', count: data.lab.length },
         ]}
-      />
+      />}
       {section === 'endo' && <EndoSection data={data} />}
       {section === 'implant' && <ImplantSection data={data} />}
       {section === 'ortho' && <OrthoSection data={data} />}
@@ -138,7 +138,7 @@ function EndoSection({ data }: { data: SpecialtyData }) {
       {data.endodontic.length === 0 ? (
         <p className="mt-4 rounded-xl bg-cx-slate-bg/60 px-4 py-6 text-center text-[13px] text-cx-text-2">No root canal recorded for this patient.</p>
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul className="mt-4 grid items-start gap-3 2xl:grid-cols-2">
           {data.endodontic.map((r) => {
             const index = Object.keys(ENDO_STAGES).indexOf(r.stage);
 
@@ -154,7 +154,7 @@ function EndoSection({ data }: { data: SpecialtyData }) {
                   {Object.entries(ENDO_STAGES).map(([key, label], i) => (
                     <li key={key} className="flex-1" title={label}>
                       <div className={cn('h-1.5 rounded-full', i <= index ? (r.status === 'completed' ? 'bg-[#0E9F87]' : 'bg-[#0B7A75]') : 'bg-cx-line')} />
-                      <p className={cn('mt-1 hidden text-[10.5px] sm:block', i === index ? 'font-semibold text-cx-nav-ink' : 'text-cx-text-3')}>{label}</p>
+                      <p className={cn('mt-1 hidden text-[12px] sm:block', i === index ? 'font-semibold text-cx-nav-ink' : 'text-cx-text-3')}>{label}</p>
                     </li>
                   ))}
                 </ol>
@@ -263,7 +263,7 @@ function ImplantSection({ data }: { data: SpecialtyData }) {
       {data.implants.length === 0 ? (
         <p className="mt-4 rounded-xl bg-cx-slate-bg/60 px-4 py-6 text-center text-[13px] text-cx-text-2">No implant recorded for this patient.</p>
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul className="mt-4 grid items-start gap-3 2xl:grid-cols-2">
           {data.implants.map((r) => (
             <li key={r.id} className="rounded-2xl border border-cx-line/80 p-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -367,7 +367,7 @@ function OrthoSection({ data }: { data: SpecialtyData }) {
             <div className="flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 text-[14px] font-semibold text-cx-nav-ink">{appliance(c.appliance)} · {humanize(c.arches)} arch{c.arches === 'both' ? 'es' : ''}</p><Chip value={c.status} /></div>
             <ol className="mt-3 flex gap-1" aria-label="Phases">
               {phases.map((p, i) => (
-                <li key={p} className="flex-1" title={humanize(p)}><div className={cn('h-1.5 rounded-full', i <= phases.indexOf(c.phase) ? 'bg-[#0B7A75]' : 'bg-cx-line')} /><p className={cn('mt-1 hidden text-[10.5px] sm:block', p === c.phase ? 'font-semibold text-cx-nav-ink' : 'text-cx-text-3')}>{humanize(p)}</p></li>
+                <li key={p} className="flex-1" title={humanize(p)}><div className={cn('h-1.5 rounded-full', i <= phases.indexOf(c.phase) ? 'bg-[#0B7A75]' : 'bg-cx-line')} /><p className={cn('mt-1 hidden text-[12px] sm:block', p === c.phase ? 'font-semibold text-cx-nav-ink' : 'text-cx-text-3')}>{humanize(p)}</p></li>
               ))}
             </ol>
             <div className="mt-3 space-y-0.5">
@@ -384,7 +384,7 @@ function OrthoSection({ data }: { data: SpecialtyData }) {
             <ul className="divide-y divide-cx-line/60 rounded-xl border border-cx-line/80">
               {data.ortho.visits.map((v) => (
                 <li key={v.id} className="px-4 py-3">
-                  <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-cx-nav-ink">{day(v.date)}{v.this_visit && <span className="rounded-full bg-cx-blue-bg px-2 py-0.5 text-[10.5px] font-semibold text-cx-blue-ink">Today</span>}{v.phase && <span className="text-[12px] font-normal text-cx-text-3">{humanize(v.phase)}</span>}</p>
+                  <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-cx-nav-ink">{day(v.date)}{v.this_visit && <span className="rounded-full bg-cx-blue-bg px-2 py-0.5 text-[12px] font-semibold text-cx-blue-ink">Today</span>}{v.phase && <span className="text-[12px] font-normal text-cx-text-3">{humanize(v.phase)}</span>}</p>
                   <Row label="Wires">{[v.upper_wire && `upper ${v.upper_wire}`, v.lower_wire && `lower ${v.lower_wire}`].filter(Boolean).join(' · ') || null}</Row>
                   <Row label="Done">{v.adjustments}</Row>
                   <Row label="Elastics">{v.elastics}</Row>
@@ -485,7 +485,7 @@ function LabSection({ data }: { data: SpecialtyData }) {
       {data.lab.length === 0 ? (
         <p className="mt-4 rounded-xl bg-cx-slate-bg/60 px-4 py-6 text-center text-[13px] text-cx-text-2">No lab work ordered for this patient.</p>
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul className="mt-4 grid items-start gap-3 2xl:grid-cols-2">
           {data.lab.map((lab) => (
             <li key={lab.id} className="rounded-2xl border border-cx-line/80 p-4">
               <div className="flex flex-wrap items-center gap-3">

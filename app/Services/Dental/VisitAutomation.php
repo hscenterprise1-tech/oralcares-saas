@@ -12,6 +12,7 @@ use App\Models\Prescription;
 use App\QueueItemStatus;
 use App\Services\Communication\PatientMessageEligibility;
 use App\Services\Communication\PatientMessaging;
+use App\Services\NotificationService;
 use App\Services\Patient\PatientAutomation;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -40,7 +41,7 @@ class VisitAutomation
      *     recall_months: int,
      *     uses_stock: bool,
      *     has_token: bool,
-     *     sent: list<array{label: string, channel: string, status: string, at: ?string}>
+     *     sent: list<array{label: string, channel: string, status: string, reason: ?string, at: ?string}>
      * }
      */
     public function for(ClinicalEncounter $encounter): array
@@ -49,14 +50,15 @@ class VisitAutomation
 
         return [
             'blocked' => $this->eligibility->blockReasonFor($clinic->id, $encounter->patient_id),
-            'channels' => collect(self::MESSAGES)->mapWithKeys(fn (string $code) => [$code => $this->messaging->channelFor($clinic, $code, $encounter->patient_id)])->all(),
+            // Whether WhatsApp can carry each message now; a message it cannot carry is not sent any other way.
+            'channels' => collect(self::MESSAGES)->mapWithKeys(fn (string $code) => [$code => $this->messaging->carriedByWhatsApp($clinic, $code) ? PatientMessaging::CHANNEL : 'off'])->all(),
             // The procedures that have care instructions, as patterns the screen matches its own lines against.
             'aftercare' => collect((array) config('clinic_messages.aftercare', []))
                 ->map(fn (array $advice) => substr($advice['pattern'], 1, (int) strrpos($advice['pattern'], '/') - 1))->values()->all(),
             'recall_months' => $this->care->recallMonths($clinic),
             'uses_stock' => ClinicalProcedureMaterial::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->exists(),
             'has_token' => ClinicQueueItem::query()->withoutGlobalScopes()->where('encounter_id', $encounter->id)->where('status', QueueItemStatus::InConsultation)->exists(),
-            'sent' => $encounter->isFinalized() ? $this->sent($encounter) : [],
+            'sent' => $encounter->isFinalized() ? $this->sent($clinic, $encounter) : [],
         ];
     }
 
@@ -64,9 +66,9 @@ class VisitAutomation
      * The messages this visit queued: its own, its prescription's, and the
      * confirmations of the visits booked when it was signed.
      *
-     * @return list<array{label: string, channel: string, status: string, at: ?string}>
+     * @return list<array{label: string, channel: string, status: string, reason: ?string, at: ?string}>
      */
-    private function sent(ClinicalEncounter $encounter): array
+    private function sent(Clinic $clinic, ClinicalEncounter $encounter): array
     {
         $prescriptions = Prescription::query()->withoutGlobalScopes()->where('encounter_id', $encounter->id)->pluck('id');
         $booked = Appointment::query()->withoutGlobalScopes()->where('clinic_id', $encounter->clinic_id)->where('patient_id', $encounter->patient_id)
@@ -80,7 +82,8 @@ class VisitAutomation
 
         return Notification::query()->where('clinic_id', $encounter->clinic_id)
             ->where(fn (Builder $query) => $query->whereIn('event_key', $keys)->orWhere('event_key', 'like', "aftercare:{$encounter->id}:%"))
-            ->orderBy('scheduled_at')->orderBy('id')->limit(12)->get(['event_key', 'channel', 'status', 'scheduled_at'])
+            ->orderBy('scheduled_at')->orderBy('id')->limit(12)->with(['template' => fn ($query) => $query->withoutGlobalScopes()])
+            ->get(['event_key', 'channel', 'status', 'scheduled_at', 'failed_reason', 'notification_template_id'])
             ->map(fn (Notification $message) => [
                 'label' => match (strstr((string) $message->event_key, ':', true)) {
                     'feedback' => 'Feedback request',
@@ -89,8 +92,20 @@ class VisitAutomation
                     'appointment_confirmed' => 'Next visit confirmation',
                     default => 'Care instructions',
                 },
-                'channel' => (string) $message->channel,
-                'status' => (string) $message->status,
+                // A waiting message can only go on WhatsApp, and says so only if WhatsApp can carry it now; one that was not
+                // sent is shown as that, with why.
+                'channel' => match (true) {
+                    in_array($message->status, ['pending', 'processing'], true) => $this->messaging->carriedByWhatsApp($clinic, (string) $message->template?->code) ? PatientMessaging::CHANNEL : 'off',
+                    $message->wasNeverSent() => 'off',
+                    in_array($message->status, ['sent', 'delivered', 'read'], true) => (string) $message->channel,
+                    default => 'off',
+                },
+                'status' => $message->wasNeverSent() ? NotificationService::SKIPPED : (string) $message->status,
+                'reason' => match (true) {
+                    $message->wasNeverSent() => PatientMessaging::NEVER_SENT,
+                    in_array($message->status, ['skipped', 'failed'], true) => $message->failed_reason,
+                    default => null,
+                },
                 // The clinic's wall-clock time it goes out; empty means straight away.
                 'at' => $message->scheduled_at?->format('Y-m-d\TH:i:s'),
             ])->values()->all();

@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\PrepareCampaignJob;
 use App\Jobs\SendCampaignMessageJob;
 use App\Models\MarketingAudience;
 use App\Models\MarketingCampaign;
@@ -329,4 +330,42 @@ test('user can duplicate campaign configuration into a new draft', function () {
     expect($duplicate)->not->toBeNull();
     expect($duplicate->status)->toBe('draft');
     expect($duplicate->recipients()->count())->toBe(0); // 0 recipients copied!
+});
+
+test('a campaign whose template WhatsApp has not approved is refused at launch and stays a draft', function () {
+    Queue::fake();
+    $this->template->update(['status' => 'pending']);
+
+    $campaign = MarketingCampaign::create([
+        'whatsapp_account_id' => $this->account->id,
+        'audience_id' => $this->audience->id,
+        'template_id' => $this->template->id,
+        'name' => 'Waiting on approval',
+        'status' => 'draft',
+        'created_by_user_id' => $this->user->id,
+    ]);
+
+    $this->actingAs($this->user)
+        ->post(route('company.marketing.campaigns.launch', $campaign->id))
+        ->assertSessionHas('error', fn ($message) => str_contains($message, 'approved this template'));
+
+    expect($campaign->fresh()->status)->toBe('draft');
+    Queue::assertNothingPushed();
+});
+
+test('a campaign the preparation job refuses goes back to a draft instead of staying on preparing', function () {
+    $this->template->update(['status' => 'pending']);
+
+    $campaign = MarketingCampaign::create([
+        'whatsapp_account_id' => $this->account->id,
+        'audience_id' => $this->audience->id,
+        'template_id' => $this->template->id,
+        'name' => 'Refused by the job',
+        'status' => 'preparing',
+        'created_by_user_id' => $this->user->id,
+    ]);
+
+    (new PrepareCampaignJob($campaign->id))->withFakeQueueInteractions()->handle(app(CampaignPreparationService::class));
+
+    expect($campaign->fresh()->status)->toBe('draft');
 });

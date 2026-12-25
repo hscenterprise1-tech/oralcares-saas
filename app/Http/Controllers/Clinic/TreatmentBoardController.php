@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Clinic;
 use App\ClinicPermission;
 use App\Http\Controllers\Controller;
 use App\Models\PatientTreatment;
+use App\Services\Clinical\ClinicalPrivacy;
 use App\Services\ClinicContext;
 use App\Services\Patient\Patient360\Patient360Access;
 use App\Services\Patient\PatientBranchAccess;
@@ -30,6 +31,7 @@ class TreatmentBoardController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        abort_unless(app(ClinicalPrivacy::class)->canViewTreatments($request->user()), 403, 'Treatment records are not part of your work here.');
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(['open', PatientTreatment::PLANNED, PatientTreatment::IN_PROGRESS, PatientTreatment::PAUSED, PatientTreatment::COMPLETED, PatientTreatment::CANCELLED])],
             'specialty' => ['nullable', 'string', 'max:50'],

@@ -98,10 +98,12 @@
         @if ((float) $bill->discount_amount > 0)<tr><td class="muted">Discount</td><td class="right">− {{ $money($bill->discount_amount) }}</td></tr>@endif
         @if ((float) $bill->tax_amount > 0)<tr><td class="muted">Tax</td><td class="right">{{ $money($bill->tax_amount) }}</td></tr>@endif
         <tr><td><strong>Total</strong></td><td class="right"><strong>{{ $money($bill->final_amount) }}</strong></td></tr>
+        @if ((float) $bill->adjusted_amount > 0)<tr><td class="muted">{{ $discountRequest?->status === 'approved' ? 'Approved discount / adjustment' : 'Adjustment' }}</td><td class="right">− {{ $money($bill->adjusted_amount) }}</td></tr>@endif
         <tr><td class="muted">Paid</td><td class="right">{{ $money($bill->paid_amount) }}</td></tr>
         @if ((float) $bill->refunded_amount > 0)<tr><td class="muted">Refunded</td><td class="right">{{ $money($bill->refunded_amount) }}</td></tr>@endif
         <tr style="background:{{ $tint }}"><td style="color:{{ $ink }}"><strong>Balance due</strong></td><td class="right" style="color:{{ $ink }}"><strong>{{ $money($bill->outstanding_balance) }}</strong></td></tr>
     </table>
+    @if ($discountRequest?->status === 'pending')<div class="muted" style="margin-top:6px;text-align:right">Discount of {{ $money($discountRequest->amount) }} requested, waiting for approval. It is not applied yet.</div>@endif
 
     @if ($taxed && $byRate->isNotEmpty())
         <div style="margin-top:14px"><span class="label">Tax summary</span></div>
@@ -120,6 +122,8 @@
             </tbody>
         </table>
     @endif
+
+    @include('clinic.partials.upi_qr')
 
     @if ($taxed)
         <div class="words"><span class="label">Amount in words</span><br>{{ \App\Support\AmountInWords::rupees($bill->final_amount) }}</div>

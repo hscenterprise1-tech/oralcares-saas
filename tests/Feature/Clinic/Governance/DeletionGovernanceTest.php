@@ -28,6 +28,8 @@ beforeEach(function () {
     [$this->doctorUser, $this->doctorSession] = $this->f->memberWithRole(ClinicRole::Doctor);
     [$this->adminUser, $this->adminSession] = $this->f->memberWithRole(ClinicRole::ClinicAdmin);
     $this->me = $this->f->doctor('Dr. Me', $this->doctorUser);
+    // The doctor's own patient: an approval request is only ever about somebody the asker may open.
+    $this->patient->update(['current_practitioner_id' => $this->me->id]);
 
     $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession($this->f->session);
     // Owner Mode is session state set by the step-up check; the same state the real flow writes.
@@ -179,6 +181,8 @@ test('a signed consultation is voided, never deleted, and leaves the clinical su
     $workspace->autosave($encounter, ['chief_complaint' => 'Wrong patient'], 0);
     $workspace->addDiagnosis($encounter, ['description' => 'Irreversible pulpitis', 'code' => 'K04.0']);
     $workspace->finalize($encounter, $this->me);
+    // Their own patient: a voided visit alone would no longer put the patient within their reach.
+    $this->patient->update(['current_practitioner_id' => $this->me->id]);
 
     ($this->asOwnerInOwnerMode)()->post('/clinic/approvals/direct', ['action' => 'encounter.void', 'target_id' => $encounter->id, 'reason' => 'Documented against the wrong patient'])->assertSessionHasNoErrors();
 

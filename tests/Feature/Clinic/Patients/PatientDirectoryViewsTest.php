@@ -125,7 +125,7 @@ test('the owner opens on everyone at the clinic, with today one tap away and no 
         ->and(($this->props)(($this->asOwner)(), '?view=mine')['filters']['view'])->toBe('all');
 });
 
-test('a doctor opens on the patients assigned to them; today is their own visits; all is everyone they may open', function () {
+test('a doctor opens on the patients assigned to them; today is their own visits; there is no All', function () {
     [$user, $session] = $this->f->memberWithRole(ClinicRole::Doctor);
     $me = $this->f->doctor('Dr. Own Patients', $user);
     $mine = $this->f->patient('Mine', 'Assigned', ['current_practitioner_id' => $me->id]);
@@ -136,14 +136,14 @@ test('a doctor opens on the patients assigned to them; today is their own visits
     $default = ($this->props)(($this->as)($user, $session));
     expect($default['audience'])->toBe('doctor')
         ->and($default['filters']['view'])->toBe('mine')
-        ->and($default['options']['views'])->toBe(['mine', 'today', 'all'])
+        ->and($default['options']['views'])->toBe(['mine', 'today', 'followups'])
         ->and(($this->names)($default))->toBe(['Mine Assigned'])
         // In their own list another doctor cannot be asked for.
         ->and(($this->names)(($this->props)(($this->as)($user, $session), "?view=mine&practitioner_id={$this->f->doctorA->id}")))->toBe(['Mine Assigned'])
         // Today: the visits to this doctor, whoever the patient is assigned to.
         ->and(($this->names)(($this->props)(($this->as)($user, $session), '?view=today')))->toBe(['Their Patient'])
-        // All: everyone they may open.
-        ->and(($this->names)(($this->props)(($this->as)($user, $session), '?view=all')))->toBe(['Mine Assigned', 'Their Patient']);
+        // Asking for everyone by address gives their own list.
+        ->and(($this->names)(($this->props)(($this->as)($user, $session), '?view=all')))->toBe(['Mine Assigned']);
 });
 
 test('a doctor limited to one branch sees nobody from another branch in any view', function () {
@@ -157,18 +157,16 @@ test('a doctor limited to one branch sees nobody from another branch in any view
     $me = $this->f->doctor('Dr. North', $user);
     $session = [ClinicContext::SESSION_CLINIC_MEMBERSHIP_ID => $membership->id, ClinicContext::SESSION_BRANCH_ID => $north->id];
 
-    $northern = $this->f->patient('North', 'Patient');
+    $northern = $this->f->patient('North', 'Patient', ['current_practitioner_id' => $me->id]);
     $recorder->record($this->f->clinic->id, $northern->id, $north->id, now(), 'registration');
     // Assigned to this doctor and seen by them today, but only at the main branch.
     $elsewhere = $this->f->patient('Main', 'Patient', ['current_practitioner_id' => $me->id]);
     $recorder->record($this->f->clinic->id, $elsewhere->id, $this->f->branch->id, now(), 'registration');
     ($this->visit)($elsewhere, '2026-10-17', 'checked_in', $me->id);
 
-    foreach (['mine', 'today'] as $view) {
-        expect(($this->props)(($this->as)($user, $session), "?view={$view}")['patients']['data'])->toBe([]);
-    }
-    expect(($this->names)(($this->props)(($this->as)($user, $session), '?view=all')))->toBe(['North Patient'])
-        ->and(($this->props)(($this->as)($user, $session), "?view=all&branch_id={$this->f->branch->id}")['patients']['data'])->toBe([]);
+    expect(($this->props)(($this->as)($user, $session), '?view=today')['patients']['data'])->toBe([])
+        ->and(($this->names)(($this->props)(($this->as)($user, $session), '?view=mine')))->toBe(['North Patient'])
+        ->and(($this->props)(($this->as)($user, $session), "?view=mine&branch_id={$this->f->branch->id}")['patients']['data'])->toBe([]);
 });
 
 test('each patient carries the assigned doctor, or none, and the doctor filter uses the same assignment', function () {

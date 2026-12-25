@@ -132,7 +132,7 @@ export default function ImportBatchesIndex({ batches, workspaceCounts }: IndexPr
 
       <CrmSection
         icon={FileSpreadsheet}
-        hue="#7C6FE0"
+        hue="#235496"
         title="Upload history"
         description={`${batches.total} batch${batches.total === 1 ? '' : 'es'}, newest first`}
         actions={
@@ -156,7 +156,7 @@ export default function ImportBatchesIndex({ batches, workspaceCounts }: IndexPr
           <CrmEmpty
             compact
             icon={FileSpreadsheet}
-            hue="#7C6FE0"
+            hue="#235496"
             title={needle ? 'No match' : 'Nothing imported yet'}
             description={
               needle

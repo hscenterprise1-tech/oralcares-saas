@@ -60,7 +60,7 @@ export default function ClinicLogin({
       title={clinicName ? `Sign in · ${clinicName}` : 'Sign in'}
       clinicName={clinicName}
       clinicLogo={clinicLogo}
-      heading="Welcome back"
+      locked heading="Welcome back"
       subheading="Sign in with the email your clinic registered for you."
     >
       <form onSubmit={submit} noValidate className="space-y-5">
@@ -102,20 +102,20 @@ export default function ClinicLogin({
         </AuthField>
 
         <div className="flex flex-wrap items-center justify-between gap-x-4">
-          <label className="flex min-h-[44px] w-fit cursor-pointer items-center gap-2.5 text-[12.5px] font-medium text-clinic-secondary">
+          <label className="flex min-h-[44px] w-fit cursor-pointer items-center gap-2.5 text-[13.5px] font-medium text-[#3A3A3C]">
             <input
               type="checkbox"
               name="remember"
               checked={data.remember}
               onChange={(e) => setData('remember', e.target.checked)}
               disabled={processing}
-              className="h-4 w-4 rounded-[4px] accent-clinic-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clinic-ink/25 focus-visible:ring-offset-2"
+              className="h-[18px] w-[18px] rounded-[5px] text-[#0F766E] accent-[#0F766E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clinic-ink/25 focus-visible:ring-offset-2"
             />
             Keep me signed in
           </label>
           <Link
             href={route('clinic.password.request') + window.location.search}
-            className="flex min-h-[44px] items-center rounded text-[12.5px] font-semibold text-clinic-brand-strong hover:text-clinic-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clinic-ink/25"
+            className="flex min-h-[44px] items-center rounded text-[13.5px] font-semibold text-[#0F766E] hover:text-clinic-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clinic-ink/25"
           >
             Forgot password?
           </Link>

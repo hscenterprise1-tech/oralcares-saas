@@ -13,6 +13,7 @@ use App\Models\ClinicEmployee;
 use App\Models\Patient;
 use App\Models\PatientTreatment;
 use App\Models\PatientTreatmentStage;
+use App\Services\Clinical\ClinicalPrivacy;
 use App\Services\ClinicContext;
 use App\Services\Patient\ClinicSpecialties;
 use App\Services\Patient\Patient360\Patient360Access;
@@ -47,6 +48,7 @@ class PatientTreatmentController extends Controller
     {
         $this->inActiveClinic($patient);
         $this->authorize('view', $patient);
+        abort_unless(app(ClinicalPrivacy::class)->canViewTreatments($request->user()), 403, 'Treatment records are not part of your work here.');
         $openOnly = $request->boolean('open');
 
         return response()->json(['data' => $this->readModel->forPatient($patient->clinic_id, $patient->id, $this->branchAccess->branchIds(), $openOnly, $this->seesMoney($request), 100, ownEstimatesFor: $this->ownEstimatesFor($request))]);
@@ -98,6 +100,7 @@ class PatientTreatmentController extends Controller
     {
         $this->inActiveClinic($treatment);
         $this->access->assertCanView($request->user(), $treatment);
+        abort_unless(app(ClinicalPrivacy::class)->canViewTreatments($request->user()), 403, 'Treatment records are not part of your work here.');
 
         return response()->json(['data' => $this->readModel->detail($treatment, $this->seesMoney($request), $this->ownEstimatesFor($request))]);
     }

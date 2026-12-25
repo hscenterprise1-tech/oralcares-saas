@@ -12,6 +12,46 @@
       "port": 5173
     },
     {
+      "name": "oralcares-qa-phase2",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "$env:DB_CONNECTION='sqlite'; $env:DB_URL=''; $env:DB_DATABASE='C:/Users/R.C Gandhi03/AppData/Local/Temp/claude/s/589170569215/scratchpad/qa-phase2.sqlite'; $env:CACHE_STORE='file'; $env:SESSION_DRIVER='database'; $env:QUEUE_CONNECTION='sync'; $env:MAIL_MAILER='log'; $env:APP_URL='http://qa.localhost:8765'; php -S 127.0.0.1:8765 -t public"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "oralcares-qa-company",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "$env:DB_CONNECTION='sqlite'; $env:DB_URL=''; $env:DB_DATABASE='C:/Users/R.C Gandhi03/AppData/Local/Temp/claude/s/154673435357/scratchpad/ui.sqlite'; $env:CACHE_STORE='array'; $env:SESSION_DRIVER='file'; $env:QUEUE_CONNECTION='sync'; $env:MAIL_MAILER='log'; $env:APP_URL='http://qa.localhost:8766'; php -S 127.0.0.1:8766 -t public"
+      ],
+      "port": 8766
+    },
+    {
+      "name": "oralcares-qa-company-nogst",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "$env:DB_CONNECTION='sqlite'; $env:DB_URL=''; $env:DB_DATABASE='C:/Users/R.C Gandhi03/AppData/Local/Temp/claude/s/154673435357/scratchpad/ui.sqlite'; $env:CACHE_STORE='array'; $env:SESSION_DRIVER='file'; $env:QUEUE_CONNECTION='sync'; $env:MAIL_MAILER='log'; $env:COMMERCIAL_PRICES_INCLUDE_GST='false'; $env:APP_URL='http://qa2.localhost:8767'; php -S 127.0.0.1:8767 -t public"
+      ],
+      "port": 8767
+    },
+    {
+      "name": "oralcares-phone-test",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "Set-Location 'C:\\Projects\\oralcares-dental-closure'; $env:DB_DATABASE='oralcares_restore_check_20261222'; $env:DB_URL=''; $env:APP_DEBUG='false'; $env:APP_URL='http://192.168.31.154:8000'; php artisan serve --host=127.0.0.1 --port=8000 --no-reload"
+      ],
+      "port": 8000
+    },
+    {
       "name": "oralcares-app",
       "runtimeExecutable": "php",
       "runtimeArgs": ["artisan", "serve", "--port=8000"],

@@ -1,6 +1,7 @@
 import React from 'react';
 import { CompanyShell } from '@/pages/Company/design';
-import { moduleRail, moduleCreate, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { moduleCreate, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { useModuleRail } from '@/pages/Company/design/useModuleRail';
 
 /**
  * Customer Success's shell.
@@ -16,10 +17,12 @@ import { moduleRail, moduleCreate, moduleSettingsHref } from '@/ovs/layouts/side
  * than the two competing ones they had before.
  */
 export function CustomerSuccessShell({ title, children }: { title: string; children: React.ReactNode }) {
+  const rail = useModuleRail('customer-success');
+
   return (
     <CompanyShell
       title={title}
-      rail={moduleRail('customer-success')}
+      rail={rail}
       create={moduleCreate('customer-success')}
       settingsHref={moduleSettingsHref('customer-success')}
     >

@@ -9,7 +9,8 @@ use Tests\Support\ReceptionFixture;
  */
 beforeEach(function () {
     $this->f = ReceptionFixture::make('upi-clinic');
-    $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession($this->f->session);
+    // Changing where patients pay is a step-up action: the owner has confirmed their password.
+    $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession(withOwnerMode($this->f->session));
     $this->save = fn (array $changes) => ($this->asOwner)()->put(route('admin.settings.billing'), [
         'tax_mode' => 'none', 'tax_percent' => 0, 'payment_methods' => ['cash', 'upi'], ...$changes,
     ]);

@@ -64,7 +64,7 @@ interface Props {
   expenses: PagedList<ExpenseRow>;
   options: { categories: Named[]; vendors: Named[]; branches: Named[]; departments: Named[]; methods: string[]; frequencies: string[] };
   recurring: { id: number; title: string; amount: number; frequency: string; next_due_on: string; category: string | null; vendor: string | null; active: boolean }[];
-  can: { approve: boolean; record_clinic_wide: boolean };
+  can: { manage: boolean; approve: boolean; record_clinic_wide: boolean };
   tabs: BillingTab[];
   links: { store: string; approve: string; reject: string; pay: string; recurring_active: string };
 }
@@ -98,6 +98,7 @@ export default function ExpensesIndex({ filters, summary, expenses, options: cho
   const [recording, setRecording] = useState(false);
   const allDates = filters.period === 'all';
   const dirty = Boolean(filters.status || filters.category_id || filters.vendor_id || filters.branch_id || filters.q || allDates || filters.from || filters.to);
+  const activeCount = [filters.status, filters.category_id, filters.vendor_id, filters.branch_id, filters.q, allDates || filters.from || filters.to].filter(Boolean).length;
   const apply = (next: Filters = draft) =>
     router.get(window.location.pathname, clean({ ...next, from: next.period === 'all' ? null : next.from, to: next.period === 'all' ? null : next.to }), { preserveScroll: true, preserveState: true });
   const quick = (status: Status) => {
@@ -114,9 +115,11 @@ export default function ExpensesIndex({ filters, summary, expenses, options: cho
         title="Expenses"
         description="What the clinic spends: recorded, decided, then paid."
         actions={
-          <Button tone="primary" icon={Plus} onClick={() => setRecording(true)}>
-            Record expense
-          </Button>
+          can.manage ? (
+            <Button tone="primary" icon={Plus} onClick={() => setRecording(true)}>
+              Record expense
+            </Button>
+          ) : undefined
         }
       />
       <BillingTabs tabs={tabs} current="expenses" />
@@ -132,10 +135,13 @@ export default function ExpensesIndex({ filters, summary, expenses, options: cho
         <Figure label="Spent" value={summary.spent} tone="brand" note="Approved or paid, by the expense date" />
       </div>
 
-      <FilterBar onApply={() => apply()} onClear={() => { setDraft(EMPTY); apply(EMPTY); }} dirty={dirty}>
-        <Field label="Search" htmlFor="expenses-q" className="min-w-[200px] flex-1">
-          <Input id="expenses-q" type="search" placeholder="Title or reference" value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })} />
-        </Field>
+      <FilterBar onApply={() => apply()} onClear={() => { setDraft(EMPTY); apply(EMPTY); }} dirty={dirty} activeCount={activeCount}
+        search={
+          <Field label="Search" htmlFor="expenses-q" className="min-w-[200px] flex-1">
+            <Input id="expenses-q" type="search" placeholder="Title or reference" value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })} />
+          </Field>
+        }
+      >
         <Field label="Status" htmlFor="expenses-status">
           <Select id="expenses-status" value={draft.status ?? ''} onChange={(event) => setDraft({ ...draft, status: (event.target.value || null) as Status | null })} options={STATUSES} placeholder="Any status" />
         </Field>
@@ -231,7 +237,7 @@ export default function ExpensesIndex({ filters, summary, expenses, options: cho
             </ul>
           )}
         </Card>
-        <RecurringCard recurring={recurring} toggleUrl={links.recurring_active} />
+        <RecurringCard recurring={recurring} toggleUrl={can.manage ? links.recurring_active : null} />
       </div>
 
       {open && <ExpenseDialog expense={open} links={links} methods={choices.methods} onClose={() => setOpen(null)} />}
@@ -453,7 +459,7 @@ function RecordDialog({ url, options: choices, canRecordClinicWide, onClose }: {
 }
 
 /** Expenses that repeat: what is due next, and pause or resume. Each is recorded for a decision when it falls due. */
-function RecurringCard({ recurring, toggleUrl }: { recurring: Props['recurring']; toggleUrl: string }) {
+function RecurringCard({ recurring, toggleUrl }: { recurring: Props['recurring']; toggleUrl: string | null }) {
   const stepUp = useOwnerModeStepUp();
 
   return (
@@ -471,9 +477,11 @@ function RecurringCard({ recurring, toggleUrl }: { recurring: Props['recurring']
                   {formatMoney(row.amount)} · {humanize(row.frequency)} · {row.active ? `next ${day(row.next_due_on)}` : 'paused'}
                 </span>
               </span>
-              <Button size="sm" tone="ghost" disabled={stepUp.busy} onClick={() => stepUp.submit({ method: 'post', url: toggleUrl.replace('__ID__', String(row.id)), data: { active: !row.active } })}>
-                {row.active ? 'Pause' : 'Resume'}
-              </Button>
+              {toggleUrl && (
+                <Button size="sm" tone="ghost" disabled={stepUp.busy} onClick={() => stepUp.submit({ method: 'post', url: toggleUrl.replace('__ID__', String(row.id)), data: { active: !row.active } })}>
+                  {row.active ? 'Pause' : 'Resume'}
+                </Button>
+              )}
             </li>
           ))}
         </ul>

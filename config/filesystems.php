@@ -58,12 +58,25 @@ return [
          */
         'private' => [
             'driver' => env('PRIVATE_FILESYSTEM_DRIVER', 'local'),
-            'root' => storage_path('app/private-documents'),
+            /*
+             * A folder on this server for the local driver. On S3 the same setting is the key prefix inside the bucket,
+             * so it must never be a server path: a path under `storage/` carries the release folder, and every release
+             * would then look for its documents under a different prefix. `PRIVATE_AWS_PATH_PREFIX` is empty unless
+             * the bucket is shared with something else.
+             */
+            'root' => env('PRIVATE_FILESYSTEM_DRIVER', 'local') === 's3'
+                ? (string) env('PRIVATE_AWS_PATH_PREFIX', '')
+                : storage_path('app/private-documents'),
+            /*
+             * Leave the key and secret empty on a server with an IAM role: the AWS SDK then finds the role's
+             * credentials itself, and nothing secret has to sit in the environment.
+             */
             'key' => env('PRIVATE_AWS_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
             'secret' => env('PRIVATE_AWS_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
             'region' => env('PRIVATE_AWS_DEFAULT_REGION', env('AWS_DEFAULT_REGION')),
             'bucket' => env('PRIVATE_AWS_BUCKET'),
             'endpoint' => env('PRIVATE_AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('PRIVATE_AWS_USE_PATH_STYLE_ENDPOINT', false),
             'visibility' => 'private',
             'throw' => true,
             'report' => true,
@@ -89,12 +102,16 @@ return [
          */
         'backups' => [
             'driver' => env('BACKUP_FILESYSTEM_DRIVER', 'local'),
-            'root' => storage_path('app/backups'),
+            /* A local folder, or on S3 the key prefix inside the bucket (empty by default); see the private disk. */
+            'root' => env('BACKUP_FILESYSTEM_DRIVER', 'local') === 's3'
+                ? (string) env('BACKUP_AWS_PATH_PREFIX', '')
+                : storage_path('app/backups'),
             'key' => env('BACKUP_AWS_ACCESS_KEY_ID'),
             'secret' => env('BACKUP_AWS_SECRET_ACCESS_KEY'),
             'region' => env('BACKUP_AWS_DEFAULT_REGION', env('AWS_DEFAULT_REGION')),
             'bucket' => env('BACKUP_AWS_BUCKET'),
             'endpoint' => env('BACKUP_AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('BACKUP_AWS_USE_PATH_STYLE_ENDPOINT', false),
             'visibility' => 'private',
             'throw' => true,
             'report' => true,

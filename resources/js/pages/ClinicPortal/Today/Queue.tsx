@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { LayoutDashboard, Users } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { useLiveProps } from '@/clinic/live';
-import { Canvas, Widget } from '@/pages/ClinicPortal/CommandCenter/ios';
+import { BTN, BTN_SM, Chip, EmptyBlock, ErrorBlock, Hero, SectionCard } from '@/clinic/patients/kit';
+import { Segments } from '@/clinic/patients/records';
+import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { fromRow, QueueLine, useStart, type Entry, type QueueRow } from './Index';
 
 /*
@@ -32,17 +32,22 @@ interface QueueProps {
 
 type Tab = 'waiting' | 'consulting' | 'completed' | 'gone';
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35 focus-visible:ring-offset-1';
-const EMPTY = 'rounded-2xl bg-[#F5F9FB] px-4 py-10 text-center text-[13.5px] text-[#5B6478]';
-
 const NOTHING: Record<Tab, string> = {
-  waiting: 'Nobody is waiting for you. Patients the desk checks in appear here on their own.',
-  consulting: 'No consultation is open. Start one from the Waiting list.',
-  completed: 'No visit is finished yet today.',
-  gone: 'Nobody cancelled or missed their visit today.',
+  waiting: 'Nobody is waiting for you',
+  consulting: 'No consultation is open',
+  completed: 'No visit is finished yet today',
+  gone: 'Nobody cancelled or missed their visit today',
 };
 
-export default function MyQueue({ branch, doctor, today, gone, links }: QueueProps) {
+export default function MyQueue(props: QueueProps) {
+  return (
+    <ClinicPortalShell title="My Queue">
+      <Queue {...props} />
+    </ClinicPortalShell>
+  );
+}
+
+function Queue({ branch, doctor, today, gone, links }: QueueProps) {
   // New arrivals and the desk's changes come in without a reload.
   useLiveProps(['today', 'gone'], { pollMs: 30_000 });
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
@@ -58,81 +63,59 @@ export default function MyQueue({ branch, doctor, today, gone, links }: QueuePro
     { key: 'waiting', label: 'Waiting', count: lists.waiting.length },
     { key: 'consulting', label: 'In consultation', count: lists.consulting.length },
     { key: 'completed', label: 'Completed', count: lists.completed.length },
-    { key: 'gone', label: 'Cancelled / no-show', count: gone.length },
+    { key: 'gone', label: 'Cancelled or no-show', count: gone.length },
   ];
+  const current = tabs.find((item) => item.key === tab) ?? tabs[0];
 
   return (
-    <ClinicPortalShell title="My Queue">
-      <Canvas>
-        <div className="mx-auto w-full max-w-[1100px] space-y-4 pb-6">
-          <header className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="text-[24px] font-bold text-cx-nav-ink">My Queue</h1>
-              <p className="text-[13.5px] text-cx-text-2">
-                {doctor.name} · {branch.name} · today
-              </p>
-            </div>
-            <Link href={links.dashboard} className={cn('inline-flex h-10 items-center gap-2 rounded-full border border-[#D6E7EC] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink hover:bg-[#F2FAFB]', FOCUS)}>
-              <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-              Dashboard
-            </Link>
-          </header>
+    <div className="space-y-4 pb-10">
+      <Hero
+        eyebrow={branch.name}
+        title="My Queue"
+        description={`${doctor.name} · today`}
+        actions={
+          <Link href={links.dashboard} className={BTN}>
+            <LayoutDashboard className="h-4 w-4" aria-hidden="true" /> My Day
+          </Link>
+        }
+      />
 
-          {errors?.consultation && (
-            <p role="alert" className="rounded-xl bg-cx-rose-bg px-4 py-3 text-[13px] font-medium text-cx-rose-ink">
-              {errors.consultation}
-            </p>
-          )}
+      {errors?.consultation && <ErrorBlock>{errors.consultation}</ErrorBlock>}
 
-          <Widget id="my-queue" title="Today's patients" icon={Users} hue="teal">
-            <div role="group" aria-label="Show" className="mb-3 flex flex-wrap gap-2">
-              {tabs.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-pressed={tab === item.key}
-                  onClick={() => setTab(item.key)}
-                  className={cn('inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors', FOCUS, tab === item.key ? 'bg-gradient-to-r from-[#0F766E] to-[#0891B2] text-white' : 'bg-[#F0F9FA] text-[#0A6C75] hover:bg-[#E2F3F5]')}
-                >
-                  {item.label}
-                  <span className={cn('rounded-full px-1.5 text-[12px] font-bold', tab === item.key ? 'bg-white/25' : 'bg-white')}>{item.count}</span>
-                </button>
+      <Segments label="Show" value={tab} onChange={setTab} options={tabs} />
+
+      <SectionCard title={current.label} icon={Users} tone="teal" count={current.count || null} flush>
+        <div className="border-t border-[#EEF4F3] p-4 sm:px-5">
+          {current.count === 0 ? (
+            <EmptyBlock icon={Users} title={NOTHING[tab]}>
+              {tab === 'waiting' ? 'Patients the desk checks in appear here on their own.' : null}
+            </EmptyBlock>
+          ) : tab === 'gone' ? (
+            <ul className="space-y-2.5">
+              {gone.map((row) => (
+                <li key={row.key} className="flex flex-wrap items-center gap-3 rounded-[18px] border border-[#E6EFED] p-3.5">
+                  <span className="min-w-0 flex-1 basis-[210px]">
+                    <span className="block text-[14.5px] font-bold [overflow-wrap:anywhere]">{row.name}</span>
+                    <span className="block text-[12.5px] text-[#6E6E73]">{[row.uhid, row.time, row.reason].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  <Chip tone="rose">{row.what}</Chip>
+                  {row.url && (
+                    <Link href={row.url} className={BTN_SM}>
+                      Open patient
+                    </Link>
+                  )}
+                </li>
               ))}
-            </div>
-
-            {tab === 'gone' ? (
-              gone.length === 0 ? (
-                <p className={EMPTY}>{NOTHING.gone}</p>
-              ) : (
-                <ul className="space-y-2.5">
-                  {gone.map((row) => (
-                    <li key={row.key} className="flex flex-wrap items-center gap-3 rounded-2xl border border-black/[0.06] bg-white p-3.5">
-                      <span className="min-w-0 flex-1 basis-[210px]">
-                        <span className="block text-[15px] font-semibold text-cx-nav-ink [overflow-wrap:anywhere]">{row.name}</span>
-                        <span className="block text-[12.5px] text-cx-text-2">{[row.uhid, row.time, row.reason].filter(Boolean).join(' · ')}</span>
-                      </span>
-                      <span className="rounded-full bg-cx-rose-bg px-2.5 py-1 text-[11.5px] font-semibold text-cx-rose-ink">{row.what}</span>
-                      {row.url && (
-                        <Link href={row.url} className={cn('inline-flex h-10 items-center rounded-full border border-[#D6E7EC] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink hover:bg-[#F2FAFB]', FOCUS)}>
-                          Open patient
-                        </Link>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )
-            ) : lists[tab].length === 0 ? (
-              <p className={EMPTY}>{NOTHING[tab]}</p>
-            ) : (
-              <ol className="space-y-2.5">
-                {lists[tab].map((entry, index) => (
-                  <QueueLine key={entry.key} entry={entry} position={entry.kind === 'completed' ? null : index + 1} onStart={start} busy={busy === entry.row?.key} detailed />
-                ))}
-              </ol>
-            )}
-          </Widget>
+            </ul>
+          ) : (
+            <ol className="space-y-2.5">
+              {lists[tab].map((entry, index) => (
+                <QueueLine key={entry.key} entry={entry} position={entry.kind === 'completed' ? null : index + 1} onStart={start} busy={busy === entry.row?.key} detailed />
+              ))}
+            </ol>
+          )}
         </div>
-      </Canvas>
-    </ClinicPortalShell>
+      </SectionCard>
+    </div>
   );
 }

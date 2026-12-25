@@ -13,6 +13,7 @@ use App\Models\ClinicEmployee;
 use App\Models\ClinicQueueItem;
 use App\Models\QueueHistory;
 use App\QueueItemStatus;
+use App\Services\Security\SecurityAudit;
 use App\Support\ClinicClock;
 use App\VisitPriority;
 use Illuminate\Support\Facades\DB;
@@ -188,6 +189,16 @@ class QueueStateMachine
             'notes' => $notes,
             'created_at' => ClinicClock::now(),
         ]);
+
+        // Ids only. Check-in is recorded with the visit itself.
+        if ($action !== 'checked_in') {
+            app(SecurityAudit::class)->record("queue.{$action}", $item, [
+                'patient_visit_id' => $item->patient_visit_id,
+                'doctor_id' => $item->doctor_id,
+                'status' => $item->status->value,
+                'priority' => $item->priority?->value,
+            ], ['clinic_id' => $queue->clinic_id]);
+        }
     }
 
     /**

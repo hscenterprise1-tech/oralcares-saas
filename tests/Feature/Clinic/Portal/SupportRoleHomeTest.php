@@ -37,30 +37,30 @@ beforeEach(function () {
     $this->checkIn = fn (): ClinicQueueItem => app(ReceptionCheckIn::class)->checkIn($this->f->clinic, $this->f->branch, $this->f->patient('Rahul', 'Sharma'), doctor: $this->f->doctorA);
 });
 
-test('a nurse or dental assistant lands on the branch\'s patients today and can start none of them', function (string $template) {
+test('a nurse or dental assistant has the branch\'s patients today beside their dashboard and can start none of them', function (string $template) {
     $item = ($this->checkIn)();
     [$user, $session] = ($this->support)($template);
     $as = fn () => $this->actingAs($user)->withSession($session);
 
-    $as()->get(route('dashboard'))->assertRedirect(route('clinic.consultations.index'));
+    $as()->get(route('dashboard'))->assertRedirect(route('clinic.dashboard'));
     $as()->get('/clinic/consultations')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('ClinicPortal/Today/Index')
         ->where('is_doctor', false)
         ->where('me.name', 'Meena Support')
         ->has('today.waiting', 1)
-        ->where('clinic.navigation', fn ($items) => collect($items)->firstWhere('key', 'dashboard')['sidebar_label'] === 'Today'));
+        ->where('clinic.navigation', fn ($items) => collect($items)->firstWhere('key', 'today') !== null));
 
     $as()->post("/clinic/consultations/queue/{$item->id}")->assertForbidden();
     $as()->get('/clinic/billing')->assertForbidden();
 })->with(['Nurse', 'Dental Assistant']);
 
-test('a lab technician lands on the lab work', function () {
+test('a lab technician has the lab work beside their dashboard', function () {
     [$user, $session] = ($this->support)('Lab / Technician');
     $as = fn () => $this->actingAs($user)->withSession($session);
 
-    $as()->get(route('dashboard'))->assertRedirect(route('clinic.lab.index'));
+    $as()->get(route('dashboard'))->assertRedirect(route('clinic.dashboard'));
     $as()->get('/clinic/lab')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('clinic.navigation', fn ($items) => collect($items)->firstWhere('key', 'lab')['sidebar_group'] === 'main'
-            && collect($items)->firstWhere('key', 'dashboard') === null));
+            && collect($items)->firstWhere('key', 'dashboard') !== null));
     $as()->get('/clinic/billing')->assertForbidden();
 });

@@ -259,7 +259,7 @@ export function QuickReplies({
                   <span className="flex items-center gap-2">
                     <span className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">{reply.title}</span>
                     {reply.shared && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#E7F0FF] px-1.5 py-0.5 text-[10px] font-semibold text-[#2F6BE4]">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F1F5FA] px-1.5 py-0.5 text-[10px] font-semibold text-[#235496]">
                         <Users className="h-2.5 w-2.5" aria-hidden="true" /> Team
                       </span>
                     )}
@@ -343,7 +343,7 @@ export function QuickReplies({
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-[13px] font-semibold text-ovs-crm-text-primary">
                     {reply.title}
-                    {reply.shared && <span className="rounded-full bg-[#E7F0FF] px-1.5 py-0.5 text-[10px] font-semibold text-[#2F6BE4]">Team</span>}
+                    {reply.shared && <span className="rounded-full bg-[#F1F5FA] px-1.5 py-0.5 text-[10px] font-semibold text-[#235496]">Team</span>}
                   </p>
                   <p className="line-clamp-2 text-[12px] leading-snug text-ovs-crm-text-muted">{reply.body}</p>
                   {reply.uses > 0 && <p className="mt-0.5 text-[11px] text-ovs-crm-text-muted">Used {reply.uses} time{reply.uses === 1 ? '' : 's'}</p>}

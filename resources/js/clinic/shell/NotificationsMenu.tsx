@@ -9,6 +9,7 @@ import { ERROR_COPY, errorKind, requestJson } from '../http';
 import type { PortalLinks } from '../types';
 import { Spinner } from '../ui/Spinner';
 import { BAR_BUTTON } from './bar';
+import { useDentalGreeting } from '../ui/RoleGreeting';
 
 interface ClinicNotification {
   id: string;
@@ -30,6 +31,7 @@ const UNREAD_POLL_MS = 60_000;
 export function NotificationsMenu({ links }: { links: PortalLinks }) {
   const [unread, setUnread] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
+  const dental = useDentalGreeting();
   const [items, setItems] = useState<ClinicNotification[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const page = useNavigation().find((item) => item.key === 'notifications' && item.available && item.href !== null);
@@ -119,7 +121,7 @@ export function NotificationsMenu({ links }: { links: PortalLinks }) {
           align="end"
           sideOffset={8}
           collisionPadding={16}
-          className="z-50 w-[min(340px,calc(100vw-32px))] rounded-2xl border border-cx-nav-line bg-white shadow-cx-raised focus:outline-none"
+          className={cn('z-50 w-[min(340px,calc(100vw-32px))] rounded-2xl border border-cx-nav-line bg-white shadow-cx-raised focus:outline-none', dental && 'apple-sheet apple-panel')}
         >
           <div className="flex items-center justify-between border-b border-cx-nav-line px-4 py-3">
             <p className="text-[13.5px] font-semibold text-cx-nav-ink">Notifications</p>

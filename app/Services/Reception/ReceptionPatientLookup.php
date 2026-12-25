@@ -27,10 +27,9 @@ use Illuminate\Support\Facades\DB;
  * short "recent at this branch" list, each row with enough identity to pick
  * the right person and today's state (booked, already queued).
  *
- * Identity search is clinic-wide on purpose, so a returning patient seen at
- * another branch is found rather than registered twice. Safety flags (and
- * only those, never clinical detail) are added for patients the member's
- * branch access lets them open. Every lookup is batched: a page of results
+ * The search (`PatientSearch`) covers the branches the member may open, so a
+ * member limited to some branches never sees another branch's patients here.
+ * Safety flags are added for patients the member may open. Every lookup is batched: a page of results
  * costs the same handful of queries whatever its size.
  */
 class ReceptionPatientLookup

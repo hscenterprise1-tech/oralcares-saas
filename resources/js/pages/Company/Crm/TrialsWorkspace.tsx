@@ -47,7 +47,7 @@ const GROUPS: Array<{ key: string; label: string; phases: TrialStatusValue[]; ur
   { key: 'closed', label: 'Closed', phases: ['completed', 'quotation_requested', 'cancelled', 'expired'] },
 ];
 
-export default function TrialsWorkspace({ rows = [], counts, health, filters, lostReasons = [] }: TrialListPayload) {
+export default function TrialsWorkspace({ rows = [], truncated = null, counts, health, filters, lostReasons = [] }: TrialListPayload) {
   const [search, setSearch] = useState(filters?.search ?? '');
   const [extending, setExtending] = useState<TrialRow | null>(null);
   const [losing, setLosing] = useState<TrialRow | null>(null);
@@ -120,6 +120,12 @@ export default function TrialsWorkspace({ rows = [], counts, health, filters, lo
             />
           </div>
         </div>
+
+        {truncated && (
+          <p className="mb-4 text-[13px] text-ovs-crm-text-secondary" role="status">
+            Showing the {truncated.shown.toLocaleString()} most urgent of {truncated.total.toLocaleString()} trials. The oldest closed trials are not listed here; the counts above include every trial.
+          </p>
+        )}
 
         {grouped.length === 0 ? (
           <CrmDataState
@@ -295,7 +301,7 @@ function TrialListRow({
           * "running the practice on it" are distinguishable at a glance rather
           * than by comparing three numbers to a scale held in your head.
           */}
-        <div className="rounded-[16px] px-3 py-2.5" style={washStyle('#2A9DB0', 10)}>
+        <div className="rounded-[16px] px-3 py-2.5" style={washStyle('#0E8793', 10)}>
           <TelemetryBars telemetry={row.telemetry} />
         </div>
         <div className="mt-auto flex flex-wrap items-center gap-2">

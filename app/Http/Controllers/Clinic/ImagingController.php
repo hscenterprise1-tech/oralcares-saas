@@ -37,7 +37,7 @@ class ImagingController extends Controller
 
     public function index(Request $request): Response
     {
-        abort_unless(app(ClinicAccess::class)->allows(['capabilities' => ['xray'], 'permissions' => [ClinicPermission::ClinicalView->value]]), 403);
+        abort_unless(app(ClinicAccess::class)->allows(['capabilities' => ['xray'], 'permissions' => [ClinicPermission::ClinicalView->value, ClinicPermission::ImagingManage->value]]), 403);
         $clinic = $this->clinicContext->clinic() ?? abort(403);
 
         $type = array_key_exists((string) $request->query('type'), self::TYPES) ? (string) $request->query('type') : null;
@@ -58,12 +58,16 @@ class ImagingController extends Controller
         $waiting = $request->boolean('waiting');
         $mayReview = (bool) $request->user()->hasClinicPermission(ClinicPermission::ClinicalEdit);
 
+        // Someone who only takes the images sees them without the doctors' remarks or the visit.
+        $clinical = (bool) $request->user()->hasClinicPermission(ClinicPermission::ClinicalView);
+
         $page = $files()->when($type && ! $waiting, fn (Builder $q) => $q->where('document_type', $type))
             ->when($waiting, $unseen)
             ->with(['patient', ...ImageRecord::with()])
             ->latest('id')->paginate(24)->withQueryString()
             ->through(fn (AttachedDocument $file) => [
                 ...$this->images->row($file, $file->patient),
+                ...($clinical ? [] : ['remarks' => [], 'visit' => null]),
                 'patient' => ['name' => $file->patient?->name ?? 'Patient', 'url' => route('clinic.patients.show', $file->patient_id)],
                 'added_on' => $file->created_at?->toIso8601String(),
                 'review_url' => $mayReview && $file->document_type === 'xray' && ! $file->reviewed_at && $file->isCleared()

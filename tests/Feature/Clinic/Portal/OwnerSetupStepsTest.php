@@ -1,7 +1,6 @@
 <?php
 
 use Carbon\CarbonImmutable;
-use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\ReceptionFixture;
 
 /** A new clinic's owner is walked to the first patient in numbered steps on Home. */
@@ -9,13 +8,9 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-22 10:00', 'Asia/Kolkata'));
     $this->f = ReceptionFixture::make('owner-setup-steps');
     $this->steps = function (): ?array {
-        $sections = [];
-        $this->actingAs($this->f->owner)->withSession(withOwnerMode($this->f->session))->get('/clinic/dashboard')->assertOk()
-            ->assertInertia(function (Assert $page) use (&$sections) {
-                $sections = $page->toArray()['props']['sections'];
-            });
+        $this->actingAs($this->f->owner)->withSession(withOwnerMode($this->f->session))->get('/clinic/dashboard')->assertOk();
 
-        return $sections['setup']['steps'] ?? null;
+        return managementSections()['setup']['steps'] ?? null;
     };
 });
 

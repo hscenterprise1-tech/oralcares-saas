@@ -108,7 +108,8 @@ class EncounterWorkspace
      */
     public function startForPatient(Patient $patient, Branch $branch, ClinicEmployee $doctor, ?PatientVisit $visit = null, ?string $specialty = null): ClinicalEncounter
     {
-        app(PatientCareGuard::class)->assertCanReceiveCare($patient);
+        // A merged record is refused before this (`ClinicalEncounterPolicy::start`).
+        app(PatientCareGuard::class)->assertNotDeleted($patient);
 
         return DB::transaction(fn () => $this->open($patient, $branch, $doctor, $visit, $specialty));
     }

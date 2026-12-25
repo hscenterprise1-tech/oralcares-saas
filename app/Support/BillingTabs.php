@@ -25,9 +25,9 @@ final class BillingTabs
         ['key' => 'reversals', 'label' => 'Refunds & Adjustments', 'route' => 'clinic.billing.reversals',
             'requires' => ['permissions' => ['billing.view'], 'workspace' => ['command_center', 'front_desk', 'billing']]],
         ['key' => 'expenses', 'label' => 'Expenses', 'route' => 'clinic.expenses.index',
-            'requires' => ['permissions' => ['expense.manage']]],
+            'requires' => ['permissions' => ['expense.view']]],
         ['key' => 'summary', 'label' => 'Financial Summaries', 'route' => 'clinic.billing.summary',
-            'requires' => ['permissions_all' => ['billing.view', 'reports.view'], 'workspace' => ['command_center', 'billing']]],
+            'requires' => ['permissions_all' => ['billing.view', 'collections.view', 'reports.view', 'reports.financial'], 'workspace' => ['command_center', 'billing']]],
     ];
 
     /**
@@ -36,10 +36,10 @@ final class BillingTabs
      */
     public static function seesSummary(ClinicAccess $access): bool
     {
-        $reads = ['permissions_all' => ['billing.view', 'reports.view']];
+        $reads = ['billing.view', 'collections.view', 'reports.view', 'reports.financial'];
 
-        return $access->allows($reads + ['workspace' => ['command_center']])
-            || $access->allows(['permissions_all' => ['billing.view', 'reports.view', 'expense.manage'], 'workspace' => ['billing']]);
+        return $access->allows(['permissions_all' => $reads, 'workspace' => ['command_center']])
+            || $access->allows(['permissions_all' => [...$reads, 'expense.view'], 'workspace' => ['billing']]);
     }
 
     /**

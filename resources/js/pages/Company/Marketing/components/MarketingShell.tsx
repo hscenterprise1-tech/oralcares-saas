@@ -1,6 +1,7 @@
 import React from 'react';
 import { CompanyShell } from '@/pages/Company/design';
-import { moduleRail, moduleCreate, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { moduleCreate, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { useModuleRail } from '@/pages/Company/design/useModuleRail';
 
 /**
  * Marketing's shell.
@@ -22,10 +23,12 @@ import { moduleRail, moduleCreate, moduleSettingsHref } from '@/ovs/layouts/side
  * Settings icons a divider apart.
  */
 export function MarketingShell({ title, children }: { title: string; children: React.ReactNode }) {
+  const rail = useModuleRail('marketing');
+
   return (
     <CompanyShell
       title={title}
-      rail={moduleRail('marketing')}
+      rail={rail}
       create={moduleCreate('marketing')}
       settingsHref={moduleSettingsHref('marketing')}
     >

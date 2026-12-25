@@ -1,0 +1,72 @@
+# OralCares — nginx server blocks (TLS ends here). Replace portal.example.in and the certificate paths.
+# If a load balancer ends TLS instead, keep only the `server` that listens on the private address and set
+# TRUSTED_PROXIES in .env to the balancer's address.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name portal.example.in;
+
+    # ACME challenges stay on http; everything else goes to https.
+    location ^~ /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name portal.example.in;
+
+    ssl_certificate     /etc/letsencrypt/live/portal.example.in/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/portal.example.in/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_session_timeout 1d;
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_tickets off;
+
+    # The release is a folder; `current` is a symlink to the live one (see COMPANY-PORTAL-PRODUCTION-DEPLOYMENT.md).
+    root  /var/www/oralcares/current/public;
+    index index.php;
+
+    # Uploads: the malware scanner refuses anything over 25 MB, so the web server refuses it first.
+    client_max_body_size 26m;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options    "nosniff" always;
+    add_header X-Frame-Options           "SAMEORIGIN" always;
+    add_header Referrer-Policy           "strict-origin-when-cross-origin" always;
+    server_tokens off;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # Built assets carry a hash in their name, so they can be cached for a year.
+    location ^~ /build/ {
+        access_log off;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # Readiness probe for the balancer; no access log noise.
+    location = /health/ready { access_log off; try_files $uri /index.php?$query_string; }
+
+    # The only PHP entry point. (Regex locations match in order, so this one must come first.)
+    location ~ ^/index\.php(/|$) {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;
+        fastcgi_param DOCUMENT_ROOT   $realpath_root;
+        fastcgi_param HTTPS on;
+        fastcgi_read_timeout 60s;
+    }
+
+    # Any other .php file under public/ is refused rather than executed.
+    location ~ \.php$ { return 404; }
+
+    # Never serve dotfiles (.env, .git) or the storage and vendor folders if the root is ever mis-set.
+    location ~ /\.(?!well-known) { deny all; }
+}

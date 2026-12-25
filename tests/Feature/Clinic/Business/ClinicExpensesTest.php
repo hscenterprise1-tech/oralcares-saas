@@ -3,7 +3,9 @@
 use App\ClinicRole;
 use App\Models\ClinicExpense;
 use App\Models\ClinicExpenseCategory;
+use App\Models\ClinicMembership;
 use App\Services\Business\ClinicExpenses;
+use App\Services\ClinicContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -21,6 +23,7 @@ beforeEach(function () {
     Storage::fake('private');
     Storage::fake('quarantine');
     $this->f = ReceptionFixture::make('expenses');
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     // Deciding and paying expenses are the owner's Owner Mode actions.
     $this->asOwner = fn () => $this->actingAs($this->f->owner)->withSession(withOwnerMode($this->f->session));
     $this->category = fn ($fixture = null) => app(ClinicExpenses::class)->categories(($fixture ?? $this->f)->clinic)->firstWhere('name', 'Rent');
@@ -93,6 +96,8 @@ test('another clinic\'s category or expense cannot be used', function () {
 });
 
 test('a recurring expense is raised once per period, for approval, however often the job runs', function () {
+    auth()->login($this->f->owner);
+    app(ClinicContext::class)->setMembership(ClinicMembership::query()->withoutGlobalScopes()->findOrFail($this->f->session[ClinicContext::SESSION_CLINIC_MEMBERSHIP_ID]));
     $recurring = app(ClinicExpenses::class)->saveRecurring($this->f->clinic, ['title' => 'Rent', 'amount' => 40000, 'category_id' => ($this->category)()->id, 'frequency' => 'monthly', 'next_due_on' => '2026-09-01'], $this->f->owner);
 
     app(ClinicExpenses::class)->raiseDue(CarbonImmutable::parse('2026-10-07'));

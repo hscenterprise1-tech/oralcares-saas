@@ -10,6 +10,7 @@ use App\Models\LabOrder;
 use App\Services\Business\ClinicExpenses;
 use App\Services\ClinicContext;
 use App\Services\LaboratoryWorkflowService;
+use App\Services\Patient\PatientReach;
 use App\Services\Staff\StaffDirectory;
 use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\ClinicClock;
@@ -35,7 +36,7 @@ class LabController extends Controller
     /** Where a case is, in the order the work moves. A cancelled case is in none. */
     private const STAGES = [
         'to_send' => ['draft'],
-        'at_lab' => ['requested', 'accepted', 'in_production', 'quality_check', 'ready_for_delivery'],
+        'at_lab' => ['requested', 'accepted', 'design', 'in_production', 'quality_check', 'ready_for_delivery', 'dispatched'],
         'to_fit' => ['delivered', 'trial', 'trial_accepted'],
         'done' => ['fitted', 'completed'],
     ];
@@ -45,6 +46,8 @@ class LabController extends Controller
         'draft' => ['send' => 'Mark sent'],
         'requested' => ['receive' => 'Mark arrived'],
         'accepted' => ['receive' => 'Mark arrived'],
+        'design' => ['receive' => 'Mark arrived'],
+        'dispatched' => ['receive' => 'Mark arrived'],
         'in_production' => ['receive' => 'Mark arrived'],
         'quality_check' => ['receive' => 'Mark arrived'],
         'ready_for_delivery' => ['receive' => 'Mark arrived'],
@@ -207,7 +210,10 @@ class LabController extends Controller
         $membership = $this->clinicContext->membership();
         $branch = $here ? $this->clinicContext->branch() : null;
 
+        $reach = app(PatientReach::class);
+
         return LabOrder::query()->where('clinic_id', $clinic->id)
+            ->when($reach->isNarrowed(), fn (Builder $q) => $q->whereIn('patient_id', $reach->patientIds()))
             ->when(! $this->directory->clinicWide($membership), fn (Builder $q) => $q->whereIn('branch_id', $this->directory->branches($clinic, $membership)->pluck('id')))
             ->when($branch, fn (Builder $q) => $q->where('branch_id', $branch->id));
     }

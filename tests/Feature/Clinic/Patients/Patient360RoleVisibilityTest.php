@@ -80,7 +80,7 @@ test('a doctor section is dropped when none of its parts is open, and only a den
 });
 
 test('the dentist\'s header reads today\'s own queue entry and the real visit count', function () {
-    $patient = $this->f->patient('Rahul', 'Patel');
+    $patient = $this->f->patient('Rahul', 'Patel', ['current_practitioner_id' => $this->me->id]);
     $url = "/clinic/patients/{$patient->id}";
 
     ($this->as)('doctor')->get($url)->assertInertia(fn (Assert $p) => $p
@@ -121,8 +121,13 @@ test('starting from Patient 360 uses today\'s visit, and Repeat carries the pres
         ->and(PatientVisit::withoutGlobalScopes()->where('patient_id', $patient->id)->count())->toBe(1);
 });
 
-test('reception and billing get allergies but never the medical history, which clinical roles get', function () {
-    foreach (['reception', 'billing'] as $who) {
+test('reception gets allergies, billing does not, and neither gets the medical history that clinical roles get', function () {
+    ($this->as)('billing')->get("/clinic/patients/{$this->patient->id}")->assertInertia(fn (Assert $p) => $p
+        ->where('context.allergies', [])
+        ->where('context.safety', false)
+        ->where('context.clinical', false));
+
+    foreach (['reception'] as $who) {
         ($this->as)($who)->get("/clinic/patients/{$this->patient->id}")->assertInertia(fn (Assert $p) => $p
             ->where('context.allergies', ['Penicillin'])
             ->where('context.conditions.reported', [])

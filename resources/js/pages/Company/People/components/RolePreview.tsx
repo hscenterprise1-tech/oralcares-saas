@@ -16,7 +16,7 @@ export interface RoleChoice {
 
 export function RolePreview({ role }: { role: RoleChoice }) {
   return (
-    <div className="rounded-[18px] p-3.5" style={washStyle('#2F6BE4', 10)}>
+    <div className="rounded-[18px] p-3.5" style={washStyle('#235496', 10)}>
       {role.description && <p className="text-[13px] font-semibold leading-[18px] text-ovs-crm-text-primary">{role.description}</p>}
       <p className="mt-2 flex items-center gap-1.5 text-[12px] text-ovs-crm-text-secondary">
         <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

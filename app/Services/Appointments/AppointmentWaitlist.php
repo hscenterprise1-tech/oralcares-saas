@@ -8,6 +8,7 @@ use App\Models\Branch;
 use App\Models\Clinic;
 use App\Models\User;
 use App\Services\Patient\ClinicWorkAlerts;
+use App\Services\Patient\PatientReach;
 use App\Shared\Notification\DTO\NotificationActionDTO;
 use App\Shared\Notification\DTO\SendNotificationDTO;
 use App\Shared\Notification\Enums\NotificationCategory;
@@ -27,13 +28,35 @@ class AppointmentWaitlist
     public function __construct(protected ClinicWorkAlerts $alerts) {}
 
     /**
-     * Everyone still waiting at the branch, longest wait first.
+     * Everyone still waiting at the branch whom this member may see, longest wait first.
      *
      * @return Collection<int, AppointmentWaitlistEntry>
      */
     public function waiting(Clinic $clinic, Branch $branch): Collection
     {
-        return $this->query($clinic->id, $branch->id)->with('practitioner:id,name')->limit(100)->get();
+        return $this->withinReach($this->query($clinic->id, $branch->id))->with('practitioner:id,name')->limit(100)->get();
+    }
+
+    /** Whether this member may see (and so take off) an entry. */
+    public function visible(AppointmentWaitlistEntry $entry): bool
+    {
+        return $this->withinReach($this->query($entry->clinic_id, $entry->branch_id))->whereKey($entry->id)->exists();
+    }
+
+    /**
+     * A doctor sees who waits for them, their own patients, and whom they added; the desk sees everyone.
+     *
+     * @param  Builder<AppointmentWaitlistEntry>  $query
+     * @return Builder<AppointmentWaitlistEntry>
+     */
+    private function withinReach(Builder $query): Builder
+    {
+        $reach = app(PatientReach::class);
+
+        return $query->when($reach->isNarrowed(), fn (Builder $q) => $q->where(fn (Builder $own) => $own
+            ->where('practitioner_id', $reach->doctorId())
+            ->orWhereIn('patient_id', $reach->patientIds())
+            ->orWhere('created_by', auth()->id())));
     }
 
     /**
@@ -80,9 +103,10 @@ class AppointmentWaitlist
      * Who a freed time would suit: that doctor or any, that day or any, that
      * part of the day or any. Whoever gave the time up is left out.
      *
+     * @param  bool  $forMember  Name only those the signed-in member may see; a notice to the desk names anyone.
      * @return Collection<int, AppointmentWaitlistEntry>
      */
-    public function fitting(Appointment $freed): Collection
+    public function fitting(Appointment $freed, bool $forMember = false): Collection
     {
         if ($freed->scheduled_at->lte(ClinicClock::now())) {
             return collect();
@@ -91,6 +115,7 @@ class AppointmentWaitlist
         $period = $hour < 12 ? 'morning' : ($hour < 17 ? 'afternoon' : 'evening');
 
         return $this->query($freed->clinic_id, $freed->branch_id)
+            ->when($forMember, fn (Builder $q) => $this->withinReach($q))
             ->where(fn (Builder $q) => $q->whereNull('practitioner_id')->orWhere('practitioner_id', $freed->practitioner_id))
             ->where(fn (Builder $q) => $q->whereNull('wanted_date')->orWhere('wanted_date', $freed->scheduled_at->toDateString()))
             ->where(fn (Builder $q) => $q->whereNull('wanted_period')->orWhere('wanted_period', $period))

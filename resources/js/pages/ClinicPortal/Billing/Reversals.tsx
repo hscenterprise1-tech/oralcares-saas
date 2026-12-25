@@ -54,16 +54,20 @@ export default function BillingReversals({ reversals, totals, filters, branches,
   const empty = { q: '', type: null, branch: null, from: null, to: null };
   const apply = (next: Props['filters'] = draft) => router.get(window.location.pathname, clean(next), { preserveScroll: true, preserveState: true });
   const dirty = Boolean(filters.q || filters.type || filters.branch || filters.from || filters.to);
+  const activeCount = [filters.q, filters.type, filters.branch, filters.from || filters.to].filter(Boolean).length;
 
   return (
     <ClinicPortalShell title="Refunds & Adjustments">
       <PageHeader icon={Wallet} title="Billing" description="Money returned to patients, and balances conceded or written off, with who recorded each and why." />
       <BillingTabs tabs={tabs} current="reversals" />
 
-      <FilterBar onApply={() => apply()} onClear={() => { setDraft(empty); apply(empty); }} dirty={dirty}>
-        <Field label="Search" htmlFor="reversals-q" className="min-w-[220px] flex-1">
-          <Input id="reversals-q" type="search" placeholder="Bill number, patient, UHID or mobile" value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })} />
-        </Field>
+      <FilterBar onApply={() => apply()} onClear={() => { setDraft(empty); apply(empty); }} dirty={dirty} activeCount={activeCount}
+        search={
+          <Field label="Search" htmlFor="reversals-q" className="min-w-[220px] flex-1">
+            <Input id="reversals-q" type="search" placeholder="Bill number, patient, UHID or mobile" value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })} />
+          </Field>
+        }
+      >
         <Field label="Type" htmlFor="reversals-type">
           <Select id="reversals-type" value={draft.type ?? ''} onChange={(event) => setDraft({ ...draft, type: (event.target.value || null) as Props['filters']['type'] })} options={TYPES} placeholder="Both" />
         </Field>

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CrmButton } from './CrmControls';
 import { CRM_POPUP_FOOTER } from './CrmActionBar';
+import { describeOpener, focusTargetAfterClose } from './overlayFocus';
 
 /**
  * Modals.
@@ -20,19 +21,99 @@ import { CRM_POPUP_FOOTER } from './CrmActionBar';
  * wrong — usually the focus return — and each got it wrong differently.
  */
 
+/*
+ * Safari and Firefox on a Mac do not focus a button when it is clicked, so when a dialog opens from a click
+ * `document.activeElement` is the body and there is nothing to hand focus back to. Remember what was last
+ * pressed so the dialog still knows what opened it.
+ */
+let lastPressed: HTMLElement | null = null;
+let lastPressedAt = 0;
+
+if (typeof document !== 'undefined') {
+  const remember = (event: Event) => {
+    lastPressed = (event.target as HTMLElement | null)?.closest?.('button, a[href], [role="button"], [role="menuitem"], summary') ?? null;
+    lastPressedAt = Date.now();
+  };
+
+  document.addEventListener('pointerdown', remember, true);
+  document.addEventListener('keydown', (event) => (event.key === 'Enter' || event.key === ' ') && remember(event), true);
+}
+
+let linkedLabelCounter = 0;
+
+/**
+ * Link each hand-written <label> in a dialog to the field that follows it.
+ *
+ * Most forms here put a label beside a control in the same block without giving the pair an id, so a screen
+ * reader announces the field with no name at all. Inside one block the controls and labels are read in order
+ * and each label that names nothing is tied to the next control that has no name; a label that already wraps
+ * its control, has `for`, or whose control is named some other way is left exactly as written.
+ */
+function linkLabels(panel: HTMLElement) {
+  panel.querySelectorAll<HTMLElement>('label, input:not([type=hidden]), select, textarea').forEach((element, index, all) => {
+    if (!(element instanceof HTMLLabelElement) || element.htmlFor || element.querySelector('input, select, textarea')) return;
+
+    const block = element.parentElement;
+    if (!block) return;
+
+    for (let next = index + 1; next < all.length; next++) {
+      const candidate = all[next];
+      if (!block.contains(candidate)) return;
+      if (candidate instanceof HTMLLabelElement) return;
+
+      const named = (candidate as HTMLInputElement).labels?.length || candidate.getAttribute('aria-label') || candidate.getAttribute('aria-labelledby');
+      if (named) return;
+
+      if (!candidate.id) candidate.id = `crm-field-${++linkedLabelCounter}`;
+      element.htmlFor = candidate.id;
+      return;
+    }
+  });
+}
+
+function useLinkedLabels(panelRef: React.RefObject<HTMLElement | null>, open: boolean) {
+  React.useEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+
+    linkLabels(panel);
+    const observer = new MutationObserver(() => linkLabels(panel));
+    observer.observe(panel, { childList: true, subtree: true });
+
+    return () => observer.disconnect();
+  }, [open, panelRef]);
+}
+
 function useOverlayBehaviour(open: boolean, onClose: () => void) {
   const panelRef = React.useRef<HTMLDivElement>(null);
-  const restoreTo = React.useRef<HTMLElement | null>(null);
+
+  /*
+   * The latest `onClose`, read when a key is pressed. It used to be an effect dependency, and almost every
+   * caller hands in a new arrow function on each render, so any render of the page behind the dialog re-ran
+   * the effect: focus was thrown back to the opener and then to the panel, out of whatever field the reader
+   * was typing in, and the element remembered as "the opener" could be the panel's own last focus.
+   */
+  const onCloseRef = React.useRef(onClose);
+  onCloseRef.current = onClose;
 
   React.useEffect(() => {
     if (!open) return;
 
-    restoreTo.current = document.activeElement as HTMLElement | null;
+    /*
+     * What opened the dialog. A field with `autoFocus` inside the panel has already taken focus by the time
+     * this runs, so `activeElement` would be that field — which is gone when the dialog closes. Focus that is
+     * inside the panel is therefore not the opener; the control that was just pressed is. Only a press from
+     * the last moment counts: an older one is some other control.
+     */
+    const active = document.activeElement as HTMLElement | null;
+    const insidePanel = !!(active && panelRef.current?.contains(active));
+    const opener = active && active !== document.body && !insidePanel ? active : Date.now() - lastPressedAt < 1000 ? lastPressed : null;
+    const description = describeOpener(opener);
 
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -78,9 +159,16 @@ function useOverlayBehaviour(open: boolean, onClose: () => void) {
     return () => {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
-      restoreTo.current?.focus?.();
+
+      /* The opener if it is still there; its twin if the page re-rendered it; else the page's content. */
+      focusTargetAfterClose(
+        opener,
+        description,
+        { getElementById: (id) => document.getElementById(id), querySelectorAll: (selector) => document.querySelectorAll<HTMLElement>(selector) },
+        document.getElementById('company-main')
+      )?.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return panelRef;
 }
@@ -88,7 +176,7 @@ function useOverlayBehaviour(open: boolean, onClose: () => void) {
 function Scrim({ onClose }: { onClose: () => void }) {
   return (
     <div
-      className="crm-fade fixed inset-0 bg-[#141233]/35 backdrop-blur-[5px]"
+      className="crm-fade fixed inset-0 bg-[#08162B]/35 backdrop-blur-[5px]"
       onClick={onClose}
       aria-hidden="true"
     />
@@ -154,6 +242,7 @@ export function CrmModal({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const panelRef = useOverlayBehaviour(open, onClose);
+  useLinkedLabels(panelRef, open);
 
   if (!open) return null;
 

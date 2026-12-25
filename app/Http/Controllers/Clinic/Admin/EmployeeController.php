@@ -20,9 +20,12 @@ use App\Services\OwnerMode\OwnerMode;
 use App\Services\ResourceLimitService;
 use App\Services\RetainedClinicalHistory;
 use App\Services\Security\SecurityAudit;
+use App\Services\Staff\AccessReason;
+use App\Services\Staff\LoginAccess;
 use App\Services\Staff\StaffDirectory;
 use App\Services\Staff\StaffEnrolment;
 use App\Services\Staff\StaffProfileView;
+use App\Services\Staff\TeamLinks;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -89,6 +92,7 @@ class EmployeeController extends Controller
                 'create' => route('admin.employees.create'),
                 'show' => route('admin.employees.show', ['employee' => '__ID__']),
                 'documentSettings' => route('admin.staff-documents.settings'),
+                ...TeamLinks::tabs(),
             ],
         ]);
     }
@@ -101,7 +105,8 @@ class EmployeeController extends Controller
     public function store(Request $request, ClinicContext $context, StaffEnrolment $enrolment): RedirectResponse
     {
         $clinic = $context->clinic();
-        $validated = $request->validate($this->rules($context, null));
+        $this->normaliseEmployeeCode($request);
+        $validated = $request->validate($this->rules($context, null), [], ['employee_code' => 'employee ID']);
 
         if (! empty($validated['roles'])) {
             abort_unless($request->user()->hasClinicPermission(ClinicPermission::RolesManage), 403, 'You may not assign staff roles.');
@@ -151,7 +156,8 @@ class EmployeeController extends Controller
     ): RedirectResponse {
         $this->authorizeStaff($employee, $context);
 
-        $validated = $request->validate($this->rules($context, $employee));
+        $this->normaliseEmployeeCode($request);
+        $validated = $request->validate($this->rules($context, $employee), [], ['employee_code' => 'employee ID']);
         if (isset($validated['branches']) && $validated['branches'] === [] && $employee->signsInAtPlacedBranches()) {
             $reachable = $this->directory->branches($context->clinic(), $context->membership())->pluck('id')->map(fn ($id) => (int) $id)->all();
             if ($employee->branches()->whereNotIn('branches.id', $reachable)->doesntExist()) {
@@ -159,7 +165,13 @@ class EmployeeController extends Controller
             }
         }
 
-        $statusChanged = $employee->status?->value !== $validated['status'];
+        $beforeStatus = $employee->status?->value;
+        $statusChanged = $beforeStatus !== $validated['status'];
+
+        // Switching a login off from this form needs the same typed reason as the status menu.
+        $switchOffReason = $statusChanged && AccessReason::requiredFor($validated['status'])
+            ? AccessReason::from($request, true)['reason']
+            : null;
 
         // Changing what someone may do is a sensitive action: the owner does it
         // in Owner Mode. Checked before the transaction, so a refusal is audited.
@@ -234,7 +246,10 @@ class EmployeeController extends Controller
             }
         });
 
-        $audit->record('staff.updated', $employee, ['status_changed' => $statusChanged]);
+        $audit->record('staff.updated', $employee, ['status_changed' => $statusChanged, 'reason' => $switchOffReason]);
+        if ($statusChanged) {
+            $this->closeSessionsWhenSwitchedOff($employee->fresh(), $validated['status'], $beforeStatus, $switchOffReason);
+        }
 
         return redirect()->route('admin.employees.show', $employee)->with('success', 'Staff details saved.');
     }
@@ -255,6 +270,9 @@ class EmployeeController extends Controller
             return back()->withErrors(['status' => 'You cannot deactivate your own staff record.']);
         }
 
+        // Switching someone off needs a typed reason; switching them back on does not.
+        $reason = AccessReason::from($request, AccessReason::requiredFor($validated['status']))['reason'];
+
         $before = $employee->status?->value;
         // A reactivated login takes its seat back only if the plan has room,
         // checked under the clinic's lock in the same transaction.
@@ -262,7 +280,8 @@ class EmployeeController extends Controller
             $this->holdSeatFor($employee, $context, $validated['status'], null);
             $employee->update(['status' => $validated['status'], 'status_changed_at' => now()]);
         });
-        $audit->record('staff.status_changed', $employee, ['from' => $before, 'to' => $validated['status']]);
+        $audit->record('staff.status_changed', $employee, ['from' => $before, 'to' => $validated['status'], 'reason' => $reason]);
+        $this->closeSessionsWhenSwitchedOff($employee, $validated['status'], $before, $reason);
 
         $label = match ($validated['status']) {
             'active' => 'reactivated',
@@ -272,6 +291,18 @@ class EmployeeController extends Controller
         };
 
         return back()->with('success', "{$employee->name} {$label}.");
+    }
+
+    /**
+     * When a status change switches someone's access off, end their open
+     * sessions as well, so nothing stays signed in until they next click.
+     */
+    private function closeSessionsWhenSwitchedOff(ClinicEmployee $employee, string $newStatus, ?string $oldStatus, ?string $reason = null): void
+    {
+        $ending = EmploymentStatus::accessEnding();
+        if (in_array($newStatus, $ending, true) && ! in_array($oldStatus, $ending, true)) {
+            app(LoginAccess::class)->endSessionsAfterSwitchOff($employee, 'status_'.$newStatus, $reason);
+        }
     }
 
     public function destroy(ClinicEmployee $employee, ClinicContext $context, RetainedClinicalHistory $retained): RedirectResponse
@@ -360,6 +391,11 @@ class EmployeeController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'status' => ['required', Rule::enum(EmploymentStatus::class)],
             'staff_type' => ['nullable', Rule::in(array_keys(StaffDirectory::staffTypes()))],
+            'employee_code' => ['nullable', 'string', 'max:30', 'regex:/^[A-Za-z0-9._\/-]+$/', Rule::unique('clinic_employees', 'employee_code')->where('clinic_id', $clinic->id)->ignore($employee?->id)],
+            'designation' => ['nullable', 'string', 'max:100'],
+            'employment_type' => ['nullable', Rule::in(array_keys(config('clinic_staff.employment_types', [])))],
+            'emergency_contact_name' => ['nullable', 'string', 'max:120'],
+            'emergency_contact_phone' => ['nullable', 'string', 'max:50'],
             'date_of_birth' => ['nullable', 'date', 'before:today'],
             'gender' => ['nullable', Rule::in(['female', 'male', 'other'])],
             'joining_date' => ['nullable', 'date'],
@@ -374,13 +410,24 @@ class EmployeeController extends Controller
     }
 
     /**
+     * Employee IDs are kept in capitals, so "emp-7" and "EMP-7" are one ID on
+     * every database, whatever its text comparison rules.
+     */
+    private function normaliseEmployeeCode(Request $request): void
+    {
+        if (is_string($request->input('employee_code'))) {
+            $request->merge(['employee_code' => strtoupper(trim($request->input('employee_code'))) ?: null]);
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
     private function profileFields(array $validated, ?ClinicEmployee $employee = null): array
     {
         $fields = [];
-        foreach (['staff_type', 'date_of_birth', 'gender', 'joining_date', 'notes'] as $field) {
+        foreach (StaffEnrolment::PROFILE_FIELDS as $field) {
             if (array_key_exists($field, $validated)) {
                 $fields[$field] = $validated[$field];
             }
@@ -457,6 +504,11 @@ class EmployeeController extends Controller
                 'phone' => $employee->phone,
                 'status' => $employee->status?->value,
                 'staff_type' => $employee->staff_type,
+                'employee_code' => $employee->employee_code,
+                'designation' => $employee->designation,
+                'employment_type' => $employee->employment_type,
+                'emergency_contact_name' => $employee->emergency_contact_name,
+                'emergency_contact_phone' => $employee->emergency_contact_phone,
                 'date_of_birth' => $employee->date_of_birth?->toDateString(),
                 'gender' => $employee->gender,
                 'joining_date' => $employee->joining_date?->toDateString(),
@@ -471,6 +523,7 @@ class EmployeeController extends Controller
             'departments' => ClinicDepartment::query()->where('clinic_id', $clinic->id)->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'roles' => Role::where('guard_name', 'web')->whereIn('name', ClinicRole::values())->orderBy('name')->get(['id', 'name']),
             'staffTypes' => $this->profiles->staffTypeOptions(),
+            'employmentTypes' => collect(config('clinic_staff.employment_types', []))->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values(),
             'statuses' => collect(EmploymentStatus::cases())->map(fn (EmploymentStatus $status) => ['value' => $status->value, 'label' => ucwords(str_replace('_', ' ', $status->value))])->values(),
             'canAssignRoles' => request()->user()?->hasClinicPermission(ClinicPermission::RolesManage) ?? false,
             'links' => [

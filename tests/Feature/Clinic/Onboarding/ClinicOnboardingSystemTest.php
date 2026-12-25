@@ -615,9 +615,9 @@ it('gives an invited doctor their own practitioner onboarding after accepting', 
     expect($doctor->services()->pluck('clinical_procedures.id')->all())->toBe([$service])
         ->and(Practitioner::withoutGlobalScopes()->where('clinic_employee_id', $doctor->id)->value('registration_number'))->toBe('KA-12345')
         ->and(PractitionerQualification::withoutGlobalScopes()->where('clinic_id', $clinic->id)->value('qualification'))->toBe('MDS');
-    // Onboarded, the doctor's home is the Doctor Dashboard (Today).
+    // Onboarded, the doctor's home is the Doctor dashboard.
     $this->followingRedirects()->get(route('clinic.dashboard'))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Today/Index', true));
+        ->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', true)->where('layout', fn ($layout) => collect($layout)->pluck('id')->contains('my_waiting')));
 
     // A receptionist only sees the fields that apply to them.
     auth()->logout();
@@ -757,7 +757,7 @@ it('finishes once however often the last step is sent, then never loops', functi
     $this->get(route('clinic.onboarding.done'))->assertOk();
     $this->get(route('clinic.onboarding.index'))->assertRedirect(route('dashboard'));
     $this->get(route('clinic.onboarding.account'))->assertRedirect(route('dashboard'));
-    $this->followingRedirects()->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/CommandCenter/Index', true));
+    $this->followingRedirects()->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('ClinicPortal/Dashboard/Index', true));
 });
 
 it('lets only the signed-in clinic owner change setup: not a guest, not staff, not another clinic', function () {
@@ -880,4 +880,19 @@ it('gives the primary owner one plain staff record, and nobody else', function (
 
     $stranger = User::factory()->create(['user_type' => UserType::ClinicUser]);
     expect($records->ensureFor($clinic, $stranger))->toBeNull();
+});
+
+it('refuses the setup wizard\'s services step to a login limited to some branches', function () {
+    $lead = wonDeal();
+    $owner = acceptAsOwner($lead);
+    $clinic = clinicFor($lead);
+    $values = requiredStepValues($clinic)['services'];
+    $before = ClinicalProcedure::withoutGlobalScopes()->where('clinic_id', $clinic->id)->orderBy('id')->get(['name', 'is_active'])->toArray();
+
+    // Same permissions, no longer the owner and not given every branch.
+    ClinicMembership::withoutGlobalScopes()->where('clinic_id', $clinic->id)->where('user_id', $owner->id)->update(['is_primary_owner' => false, 'has_all_branches_access' => false]);
+
+    submitStep('services', $values)->assertForbidden();
+
+    expect(ClinicalProcedure::withoutGlobalScopes()->where('clinic_id', $clinic->id)->orderBy('id')->get(['name', 'is_active'])->toArray())->toBe($before);
 });

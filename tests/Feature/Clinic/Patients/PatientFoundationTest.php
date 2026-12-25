@@ -5,6 +5,7 @@ use App\ClinicMembershipStatus;
 use App\ClinicRole;
 use App\Models\Appointment;
 use App\Models\Branch;
+use App\Models\ClinicEmployee;
 use App\Models\ClinicMembership;
 use App\Models\ClinicSpecialty;
 use App\Models\ConsentRecord;
@@ -222,6 +223,7 @@ test('a branch-limited clinician cannot write clinical data for a patient seen o
     expect($plan->fresh()->status)->toBe(TreatmentPlan::PROPOSED);
 
     [$main, $mainSession] = $doctorAt($this->f->branch);
+    $patient->update(['current_practitioner_id' => ClinicEmployee::withoutGlobalScopes()->where('user_id', $main->id)->value('id')]);
     $this->actingAs($main)->withSession($mainSession)->post($accept)->assertRedirect();
 });
 

@@ -317,9 +317,9 @@ interface OverviewProps {
  */
 const AREA = {
   attention: '#E8593C', // coral   — something is wrong
-  personal: '#2563EB', // blue    — your own work
-  pipeline: '#8B7FE8', // violet  — the deal ladder
-  forecast: '#4A9DAB', // teal    — projected money
+  personal: '#235496', // blue    — your own work
+  pipeline: '#235496', // violet  — the deal ladder
+  forecast: '#0E8793', // teal    — projected money
   trials: '#F5A623', // amber   — time-limited
   commercial: '#2FA96B', // green   — contracted money
   people: '#6B7488', // slate   — reporting on people
@@ -716,7 +716,7 @@ export default function CrmOverview({
                       </div>
                     )}
                     {velocity?.bottleneck_stage?.average_days != null && (
-                      <div className="min-w-0 flex-1 basis-[240px] rounded-[20px] px-4 py-3 text-white" style={{ background: 'linear-gradient(110deg, #2858C4, #5436B0)' }}>
+                      <div className="min-w-0 flex-1 basis-[240px] rounded-[20px] px-4 py-3 text-white" style={{ background: 'linear-gradient(110deg, #235496, #12335F)' }}>
                         <p className="text-[12px]">Slowest stage · {velocity.bottleneck_stage.sample_size} deals</p>
                         <p className="mt-0.5 text-[19px] font-light tracking-[-0.025em]">
                           {velocity.bottleneck_stage.label} · {velocity.bottleneck_stage.average_days} days
@@ -948,7 +948,7 @@ export default function CrmOverview({
 
                         <Link href={`/company/crm/deals?assigned_user_id=${rep.user_id}`} className="mt-3 block w-full">
                           <span className="block h-2 overflow-hidden rounded-full bg-[#EEF0F6]">
-                            <span className="block h-full rounded-full bg-gradient-to-r from-[#9D8FF5] to-[#4F3FC4]" style={{ width: `${(rep.pipeline_value / topValue) * 100}%` }} />
+                            <span className="block h-full rounded-full bg-gradient-to-r from-[#3A6BB0] to-[#235496]" style={{ width: `${(rep.pipeline_value / topValue) * 100}%` }} />
                           </span>
                           <span className="mt-1.5 block text-[11.5px] text-ovs-crm-text-secondary">
                             <b className="font-semibold tabular-nums text-ovs-crm-text-primary">{rep.pipeline_value > 0 ? money(rep.pipeline_value) : '—'}</b> pipeline

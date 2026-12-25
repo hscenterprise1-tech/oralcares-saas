@@ -117,7 +117,7 @@ class DealStageService
             'action' => 'record_payment',
         ],
         'won' => [
-            'requirement' => 'an approved quotation settled in full is needed',
+            'requirement' => 'an approved quotation settled in full, and the doctor\'s email for the setup link, are needed',
             'action' => 'complete_commercials',
         ],
         'lost' => [
@@ -408,11 +408,23 @@ class DealStageService
              * a deal closed under the old agreement flow can still be moved —
              * those records are real and re-gating them would strand them.
              */
-            'won' => $lead->hasApprovedPaidQuotation()
-                || ($lead->hasAcceptedAgreement() && $lead->hasSuccessfulPayment()),
+            'won' => ($lead->hasApprovedPaidQuotation()
+                || ($lead->hasAcceptedAgreement() && $lead->hasSuccessfulPayment()))
+                && ! self::lacksOwnerEmail($lead),
             'lost' => filled($reason) || filled($lead->lost_reason),
             default => true,
         };
+    }
+
+    /**
+     * A new customer is invited by e-mail, so a deal with no owner e-mail cannot become one.
+     *
+     * Without this the payment is taken, the deal flips to Won, and provisioning then
+     * fails with nobody to invite. A deal that already belongs to a customer is exempt.
+     */
+    public static function lacksOwnerEmail(Lead $lead): bool
+    {
+        return ! filled($lead->email) && ! $lead->customer_organization_id;
     }
 
     /**

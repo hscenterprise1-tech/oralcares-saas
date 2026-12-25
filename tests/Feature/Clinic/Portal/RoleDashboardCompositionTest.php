@@ -18,6 +18,7 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-13 11:00', 'Asia/Kolkata'));
     $this->t = TreatmentFixture::make();
     $this->f = $this->t->f;
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     $this->props = function ($as): array {
         $props = [];
         $as->get('/clinic/dashboard')->assertOk()->assertInertia(function (Assert $page) use (&$props) {
@@ -40,9 +41,13 @@ beforeEach(function () {
 });
 
 test('the Owner/Admin home is the Command Center; money, people and security only for the owner', function () {
-    $sections = fn ($as) => ($this->props)($as)['sections'];
+    $sections = function ($as): array {
+        ($this->props)($as);
+
+        return managementSections();
+    };
     $states = fn (array $sections) => array_map(fn (array $section) => $section['state'], $sections);
-    $everything = ['setup' => 'ready', 'today' => 'ready','schedule' => 'ready', 'money' => 'ready', 'dues' => 'ready', 'callbacks' => 'ready', 'spending' => 'ready','decisions' => 'ready', 'practice' => 'ready', 'doctors' => 'ready', 'closures' => 'ready', 'people' => 'ready', 'security' => 'ready', 'activity' => 'ready'];
+    $everything = ['setup' => 'ready', 'today' => 'ready', 'schedule' => 'ready', 'money' => 'ready', 'dues' => 'ready', 'callbacks' => 'ready', 'spending' => 'ready', 'decisions' => 'ready', 'practice' => 'ready', 'doctors' => 'ready', 'closures' => 'ready', 'people' => 'ready', 'security' => 'ready', 'activity' => 'ready'];
 
     // The owner who does not treat patients has it all from sign-in, the same as with Owner Mode state.
     expect(array_keys($sections(($this->as)(ClinicRole::ClinicAdmin))))->toBe(['today', 'schedule', 'callbacks', 'spending', 'decisions', 'practice', 'doctors', 'closures'])

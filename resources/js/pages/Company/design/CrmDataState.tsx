@@ -133,9 +133,9 @@ export function CrmDataState({
           <AlertTriangle className="h-5 w-5" aria-hidden="true" />
         </div>
         <div className="space-y-1">
-          <h3 className="text-[15px] font-semibold text-ovs-crm-text-primary">
+          <h2 className="text-[15px] font-semibold text-ovs-crm-text-primary">
             {title ?? 'This section could not be loaded'}
-          </h3>
+          </h2>
           <p className="mx-auto max-w-sm text-[13px] leading-relaxed text-ovs-crm-text-muted">
             {description ?? 'The request did not complete. Your data has not been changed — you can try again.'}
           </p>
@@ -158,9 +158,9 @@ export function CrmDataState({
           <ShieldAlert className="h-5 w-5" aria-hidden="true" />
         </div>
         <div className="space-y-1">
-          <h3 className="text-[15px] font-semibold text-ovs-crm-text-primary">
+          <h2 className="text-[15px] font-semibold text-ovs-crm-text-primary">
             {title ?? 'You do not have access to this'}
-          </h3>
+          </h2>
           <p className="mx-auto max-w-sm text-[13px] leading-relaxed text-ovs-crm-text-muted">
             {description ?? 'This view is limited to sales management. Ask an administrator if you need access.'}
           </p>

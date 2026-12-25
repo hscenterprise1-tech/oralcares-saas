@@ -162,16 +162,16 @@ export const STEP_ICON: Record<string, LucideIcon> = {
 
 /** The colour each kind of step wears — in the builder and on the detail page, so a rule looks the same in both. */
 export const STEP_HUE: Record<string, string> = {
-  condition: '#7C6FE0',
+  condition: '#235496',
   delay: '#E0B21E',
   wait: '#E0B21E',
   send_template: '#2FA96B',
-  create_task: '#2F6BE4',
+  create_task: '#235496',
   create_lead: '#F59245',
   handover_to_human: '#2AA79B',
-  add_lead_activity: '#3E93A3',
-  add_tag: '#C25A8A',
-  remove_tag: '#C25A8A',
+  add_lead_activity: '#0E8793',
+  add_tag: '#0B6B76',
+  remove_tag: '#0B6B76',
   suppress_contact: '#EF5B39',
   stop_automation: '#565F73',
 };

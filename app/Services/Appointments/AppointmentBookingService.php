@@ -47,7 +47,90 @@ class AppointmentBookingService
         protected AppointmentAvailabilityService $availability,
         protected PatientMessaging $messages,
         protected AppointmentWaitlist $waitlist,
+        protected AppointmentHistory $history,
     ) {}
+
+    /**
+     * Change one booking's details: time, length, doctor, branch, chair, service, notes (and a new case's name and
+     * mobile). A new time, length, doctor or branch is checked by the same rules as a booking; a chosen chair must be
+     * free. One occurrence only: moving a whole series is `reschedule()`.
+     *
+     * @param  array{scheduled_at: CarbonImmutable, duration_minutes: int, practitioner: ClinicEmployee, branch: Branch, room_id: int|null, service_id: int|null, notes: string|null, prospect: array{name: string, phone: string}|null, reason: string|null}  $data
+     * @return bool whether anything was different
+     */
+    public function update(Clinic $clinic, Appointment $appointment, array $data, ?User $actor): bool
+    {
+        $this->assertUpcoming($appointment, 'changed');
+        $provider = $data['practitioner'];
+        $branch = $data['branch'];
+        $start = $data['scheduled_at'];
+        $duration = $data['duration_minutes'];
+
+        $timeMoved = ! $appointment->scheduled_at->equalTo($start);
+        $moved = $timeMoved
+            || (int) $appointment->duration_minutes !== $duration
+            || (int) $appointment->practitioner_id !== $provider->id
+            || (int) $appointment->branch_id !== $branch->id;
+        $roomChosen = $data['room_id'] !== null && $data['room_id'] !== (int) $appointment->room_id;
+
+        if ($moved && $appointment->patient_id && ($patient = Patient::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)->find($appointment->patient_id))) {
+            app(PatientCareGuard::class)->assertCanReceiveCare($patient);
+        }
+
+        return DB::transaction(function () use ($clinic, $appointment, $data, $actor, $provider, $branch, $start, $duration, $timeMoved, $moved, $roomChosen) {
+            $this->lockProvider($provider);
+            $roomId = $appointment->room_id;
+
+            if ($data['room_id'] !== null && ($moved || $roomChosen)) {
+                // The chair the member picked: the whole rule set, that chair included.
+                if ($start->lt(ClinicClock::now())) {
+                    $this->refuse($clinic, $branch, $provider, $start, $duration, $appointment->id, 'This time has already passed.', false);
+                }
+                if ($reason = $this->conflicts->checkConflict($branch, $provider->id, $start, $duration, $appointment->id, $data['room_id'])) {
+                    $this->refuse($clinic, $branch, $provider, $start, $duration, $appointment->id, $reason, false);
+                }
+                $roomId = $data['room_id'];
+            } elseif ($moved) {
+                $roomId = $this->assertFree($clinic, $branch, $provider, $start, $duration, $appointment->id, false);
+            }
+
+            $retimed = $timeMoved || (int) $appointment->practitioner_id !== $provider->id;
+            $toldPatient = $retimed || (int) $appointment->branch_id !== $branch->id;
+            $before = $this->history->snapshot($appointment);
+
+            $appointment->update([
+                'scheduled_at' => $start,
+                'duration_minutes' => $duration,
+                'practitioner_id' => $provider->id,
+                'branch_id' => $branch->id,
+                'room_id' => $roomId,
+                'service_id' => $data['service_id'],
+                'notes' => $data['notes'],
+                'prospect_name' => $appointment->patient_id ? $appointment->prospect_name : ($data['prospect']['name'] ?? $appointment->prospect_name),
+                'prospect_phone' => $appointment->patient_id ? $appointment->prospect_phone : ($data['prospect']['phone'] ?? $appointment->prospect_phone),
+                'rescheduled_at' => $retimed ? now() : $appointment->rescheduled_at,
+                'reschedule_count' => $appointment->reschedule_count + ($retimed ? 1 : 0),
+                'updated_by' => $actor?->id,
+            ]);
+
+            $after = $this->history->snapshot($appointment);
+            if ($after === $before) {
+                return false;
+            }
+            $this->history->record($appointment, $toldPatient ? AppointmentHistory::RESCHEDULED : AppointmentHistory::EDITED, $before, $after, $data['reason'], $actor);
+
+            if ($toldPatient) {
+                $this->timeline($clinic, $appointment, 'appointment_rescheduled', $actor, [
+                    'practitioner' => $provider->name,
+                    'scheduled_at' => $start->format('d M Y \a\t h:i A'),
+                    'occurrences' => 1,
+                ]);
+                DB::afterCommit(fn () => $this->messages->appointmentRescheduled($appointment->fresh()));
+            }
+
+            return true;
+        });
+    }
 
     /**
      * Book an existing patient, or a new case by name and mobile only (no
@@ -125,7 +208,7 @@ class AppointmentBookingService
      * new time or provider. Every moved occurrence is checked again and gets
      * its room chosen again.
      *
-     * @param  array{scheduled_at: CarbonImmutable, duration_minutes: int, practitioner: ClinicEmployee}  $data
+     * @param  array{scheduled_at: CarbonImmutable, duration_minutes: int, practitioner: ClinicEmployee, reason?: string|null}  $data
      * @return int how many appointments moved
      */
     public function reschedule(Clinic $clinic, Branch $branch, Appointment $appointment, array $data, string $scope, ?User $actor): int
@@ -150,6 +233,7 @@ class AppointmentBookingService
 
             foreach ($moves as $index => [$target, $start]) {
                 $timeChanged = ! $target->scheduled_at->equalTo($start) || (int) $target->practitioner_id !== $data['practitioner']->id;
+                $before = $this->history->snapshot($target);
                 $target->update([
                     'scheduled_at' => $start,
                     'duration_minutes' => $data['duration_minutes'],
@@ -159,6 +243,10 @@ class AppointmentBookingService
                     'reschedule_count' => $target->reschedule_count + ($timeChanged ? 1 : 0),
                     'updated_by' => $actor?->id,
                 ]);
+                $after = $this->history->snapshot($target);
+                if ($after !== $before) {
+                    $this->history->record($target, AppointmentHistory::RESCHEDULED, $before, $after, $data['reason'] ?? null, $actor);
+                }
             }
 
             $this->timeline($clinic, $appointment, 'appointment_rescheduled', $actor, [
@@ -188,6 +276,7 @@ class AppointmentBookingService
             $targets = $this->inScope($appointment, $scope);
 
             foreach ($targets as $target) {
+                $before = $this->history->snapshot($target);
                 $target->update([
                     'status' => AppointmentStatus::Cancelled,
                     'cancelled_at' => now(),
@@ -195,6 +284,7 @@ class AppointmentBookingService
                     'cancellation_reason' => $reason,
                     'updated_by' => $actor?->id,
                 ]);
+                $this->history->record($target, AppointmentHistory::CANCELLED, $before, $before, $reason, $actor);
             }
 
             $this->timeline($clinic, $appointment, 'appointment_cancelled', $actor, [

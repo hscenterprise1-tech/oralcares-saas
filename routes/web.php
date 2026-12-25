@@ -9,26 +9,38 @@ use App\Http\Controllers\Auth\CompanyLoginController;
 use App\Http\Controllers\Auth\CompanyTwoFactorChallengeController;
 use App\Http\Controllers\Clinic\ActivityLogController;
 use App\Http\Controllers\Clinic\Admin\AccessHistoryController as ClinicAdminAccessHistoryController;
+use App\Http\Controllers\Clinic\Admin\BranchAccessController;
 use App\Http\Controllers\Clinic\Admin\BranchController as ClinicAdminBranchController;
+use App\Http\Controllers\Clinic\Admin\BranchLayoutController as ClinicAdminBranchLayoutController;
+use App\Http\Controllers\Clinic\Admin\BranchPaymentController;
+use App\Http\Controllers\Clinic\Admin\BranchPriceController;
 use App\Http\Controllers\Clinic\Admin\CatalogPageController as ClinicAdminCatalogPageController;
 use App\Http\Controllers\Clinic\Admin\ClinicDataController;
+use App\Http\Controllers\Clinic\Admin\ClinicProfileController as ClinicAdminProfileController;
 use App\Http\Controllers\Clinic\Admin\ConsentTypeController;
 use App\Http\Controllers\Clinic\Admin\CustomAccessController as ClinicAdminCustomAccessController;
 use App\Http\Controllers\Clinic\Admin\DepartmentController as ClinicAdminDepartmentController;
 use App\Http\Controllers\Clinic\Admin\EmployeeController as ClinicAdminEmployeeController;
 use App\Http\Controllers\Clinic\Admin\EmployeeInvitationController as ClinicAdminEmployeeInvitationController;
+use App\Http\Controllers\Clinic\Admin\FeeController;
 use App\Http\Controllers\Clinic\Admin\HolidayController;
+use App\Http\Controllers\Clinic\Admin\LoginAccessController;
 use App\Http\Controllers\Clinic\Admin\PackageController as ClinicAdminPackageController;
 use App\Http\Controllers\Clinic\Admin\PricingController as ClinicAdminPricingController;
 use App\Http\Controllers\Clinic\Admin\ProcedureCatalogController as ClinicAdminProcedureCatalogController;
 use App\Http\Controllers\Clinic\Admin\RolePermissionController as ClinicAdminRolePermissionController;
 use App\Http\Controllers\Clinic\Admin\RoomController as ClinicAdminRoomController;
+use App\Http\Controllers\Clinic\Admin\SecurityActivityController;
 use App\Http\Controllers\Clinic\Admin\SettingsController as ClinicAdminSettingsController;
 use App\Http\Controllers\Clinic\Admin\SpecialtyController as ClinicAdminSpecialtyController;
 use App\Http\Controllers\Clinic\Admin\StaffDocumentController;
 use App\Http\Controllers\Clinic\Admin\StaffProfileController;
+use App\Http\Controllers\Clinic\Admin\TeamOverviewController;
 use App\Http\Controllers\Clinic\Admin\TreatmentCatalogController as ClinicAdminTreatmentCatalogController;
 use App\Http\Controllers\Clinic\AppointmentController as ClinicAppointmentController;
+use App\Http\Controllers\Clinic\AppointmentEditController;
+use App\Http\Controllers\Clinic\AppointmentHistoryController;
+use App\Http\Controllers\Clinic\AppointmentReminderController;
 use App\Http\Controllers\Clinic\AppointmentSettingsController;
 use App\Http\Controllers\Clinic\AppointmentWaitlistController;
 use App\Http\Controllers\Clinic\AttendanceController as ClinicAttendanceController;
@@ -41,8 +53,11 @@ use App\Http\Controllers\Clinic\ClinicSearchController;
 use App\Http\Controllers\Clinic\ClinicSupportController;
 use App\Http\Controllers\Clinic\ConsultationController;
 use App\Http\Controllers\Clinic\ConsultationTreatmentController;
+use App\Http\Controllers\Clinic\DashboardPreferencesController;
 use App\Http\Controllers\Clinic\DayClosingController;
 use App\Http\Controllers\Clinic\DeletionRequestController;
+use App\Http\Controllers\Clinic\Admin\DepartmentWorkSettingsController;
+use App\Http\Controllers\Clinic\DepartmentWorkController;
 use App\Http\Controllers\Clinic\DentalController;
 use App\Http\Controllers\Clinic\DentalSpecialtyController;
 use App\Http\Controllers\Clinic\DiscountRequestController;
@@ -67,6 +82,7 @@ use App\Http\Controllers\Clinic\PatientAdvanceController;
 use App\Http\Controllers\Clinic\PatientClinicalEntryController;
 use App\Http\Controllers\Clinic\PatientConsentController;
 use App\Http\Controllers\Clinic\PatientController as ClinicPatientController;
+use App\Http\Controllers\Clinic\PatientCoverageController;
 use App\Http\Controllers\Clinic\PatientDirectoryController;
 use App\Http\Controllers\Clinic\PatientFamilyController;
 use App\Http\Controllers\Clinic\PatientFollowUpController;
@@ -337,6 +353,32 @@ $companyRoutes = function () {
             ->name('company.dashboard');
 
         /*
+         * The Super Admin Command Center. A sibling of the Dashboard, not a replacement: the Dashboard is every
+         * role's home and stays at its address, this is the one page for whoever runs the company and the system.
+         */
+        Route::prefix('command-center')->middleware('can:company.command-center')->name('company.command-center.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Company\CommandCenterController::class, 'index'])->name('index');
+            Route::post('/refresh', [\App\Http\Controllers\Company\CommandCenterController::class, 'refresh'])->middleware('throttle:12,1')->name('refresh');
+            Route::middleware('throttle:30,1')->group(function () {
+                Route::post('/alerts/acknowledge', [\App\Http\Controllers\Company\CommandCenterController::class, 'acknowledge'])->name('alerts.acknowledge');
+                Route::post('/alerts/assign', [\App\Http\Controllers\Company\CommandCenterController::class, 'assign'])->name('alerts.assign');
+                Route::post('/alerts/resolve', [\App\Http\Controllers\Company\CommandCenterController::class, 'resolve'])->name('alerts.resolve');
+                Route::post('/alerts/reopen', [\App\Http\Controllers\Company\CommandCenterController::class, 'reopen'])->name('alerts.reopen');
+            });
+        });
+
+        /*
+         * The role homes with no dashboard of their own elsewhere (Phase 4). Read-only; each block inside is built only
+         * when the viewer holds that block's own permission.
+         */
+        Route::prefix('home')->name('company.home.')->group(function () {
+            Route::get('people', [\App\Http\Controllers\Company\RoleHomeController::class, 'hr'])->name('hr');
+            Route::get('support', [\App\Http\Controllers\Company\RoleHomeController::class, 'support'])->name('support');
+            Route::get('operations', [\App\Http\Controllers\Company\RoleHomeController::class, 'operations'])->name('operations');
+            Route::get('administration', [\App\Http\Controllers\Company\RoleHomeController::class, 'admin'])->name('admin');
+        });
+
+        /*
          * Everything with a date, on one calendar. Open to anyone in the company
          * portal: each source is narrowed to what that person may already read.
          */
@@ -541,6 +583,8 @@ $companyRoutes = function () {
             Route::get('/roles/{role}', [RoleController::class, 'show'])->name('roles.show');
             Route::post('/roles/{role}/assign', [RoleController::class, 'assign'])->name('roles.assign');
             Route::post('/roles/{role}/revoke', [RoleController::class, 'revoke'])->name('roles.revoke');
+            Route::put('/roles/{role}/permissions', [RoleController::class, 'updatePermissions'])->middleware('throttle:30,1')->name('roles.permissions.update');
+            Route::post('/roles/{role}/permissions/reset', [RoleController::class, 'resetPermissions'])->middleware('throttle:30,1')->name('roles.permissions.reset');
             Route::post('/employees/{employee}/transition', [EmployeeController::class, 'transitionStatus'])
                 ->middleware('can:manage-employees')
                 ->name('employees.transition');
@@ -1000,7 +1044,7 @@ $companyRoutes = function () {
 
             /* How the sales side behaves, kept inside CRM: quiet-deal days, discounts, trials, what runs by itself. */
             Route::get('settings', [CrmSettingsController::class, 'index'])->middleware('can:crm.dashboard.view')->name('settings.index');
-            Route::put('settings', [CrmSettingsController::class, 'update'])->middleware('can:company.settings.manage')->name('settings.update');
+            Route::put('settings', [CrmSettingsController::class, 'update'])->middleware('can:company.crm.settings.manage')->name('settings.update');
             Route::get('my-workspace', [LeadController::class, 'myWorkspace'])->middleware('can:viewAny,App\Models\Lead')->name('my-workspace');
             // Phase 4: Accounts moved to Customer Success; legacy routes preserve authorization and redirect
             Route::redirect('organizations', '/company/customer-success/accounts')
@@ -1328,7 +1372,7 @@ $companyRoutes = function () {
              * rows the reader could already see.
              */
             Route::get('/', [CustomerSuccessOverviewController::class, 'index'])
-                ->middleware('can:viewAny,App\Models\Organization')
+                ->middleware('can:cs.overview.view')
                 ->name('overview');
 
             /*
@@ -1341,7 +1385,7 @@ $companyRoutes = function () {
 
             /* Customers sold to and not yet working. */
             Route::get('setup', [CustomerSuccessSetupController::class, 'index'])
-                ->middleware('can:viewAny,App\Models\Organization')
+                ->middleware('can:cs.overview.view')
                 ->name('setup.index');
 
             // Accounts Workspace (Index & Filter)
@@ -1453,24 +1497,24 @@ $companyRoutes = function () {
              * routed into the CRM as a *deal* — the pipeline built for winning
              * strangers — or done by hand in the database.
              *
-             * All four take `cs.accounts.manage`, the same authority as any
-             * other write against a customer, and each re-checks that the
+             * All of them take `cs.contracts.manage`: the authority to manage the account
+             * (`manage-organizations`) and to run renewals (`view-renewals`), and each re-checks that the
              * contract belongs to an account this reader may reach.
              */
             Route::post('subscriptions/{subscription}/change-plan', [SubscriptionActionController::class, 'changePlan'])
-                ->middleware('can:cs.accounts.manage')
+                ->middleware('can:cs.contracts.manage')
                 ->name('subscriptions.change-plan');
 
             Route::post('subscriptions/{subscription}/value', [SubscriptionActionController::class, 'recordValue'])
-                ->middleware('can:cs.accounts.manage')
+                ->middleware('can:cs.contracts.manage')
                 ->name('subscriptions.value');
 
             Route::post('subscriptions/{subscription}/entitlements', [SubscriptionActionController::class, 'adjustEntitlements'])
-                ->middleware('can:cs.accounts.manage')
+                ->middleware('can:cs.contracts.manage')
                 ->name('subscriptions.entitlements');
 
             Route::post('subscriptions/{subscription}/renew', [SubscriptionActionController::class, 'renew'])
-                ->middleware('can:cs.accounts.manage')
+                ->middleware('can:cs.contracts.manage')
                 ->name('subscriptions.renew');
 
             /*
@@ -1479,28 +1523,28 @@ $companyRoutes = function () {
              * corrections.
              */
             Route::post('subscriptions/{subscription}/orders', [SubscriptionOrderController::class, 'store'])
-                ->middleware('can:cs.accounts.manage')
+                ->middleware('can:cs.contracts.manage')
                 ->name('subscriptions.orders.store');
 
             Route::post('subscriptions/bill-renewals', [SubscriptionOrderController::class, 'billRenewals'])
-                ->middleware('can:cs.accounts.manage')
+                ->middleware('can:cs.contracts.manage')
                 ->name('subscriptions.bill-renewals');
 
             Route::post('orders/{order}/payments', [SubscriptionOrderController::class, 'pay'])
-                ->middleware('can:cs.accounts.manage')
+                ->middleware('can:cs.contracts.manage')
                 ->name('orders.payments.store');
 
             Route::delete('orders/{order}', [SubscriptionOrderController::class, 'destroy'])
-                ->middleware('can:cs.accounts.manage')
+                ->middleware('can:cs.contracts.manage')
                 ->name('orders.destroy');
 
             /* Add-ons on a contract. The add-on binds scoped, so another contract's add-on id is a 404. */
             Route::post('subscriptions/{subscription}/addons', [SubscriptionActionController::class, 'addAddon'])
-                ->middleware('can:cs.accounts.manage')
+                ->middleware('can:cs.contracts.manage')
                 ->name('subscriptions.addons.store');
 
             Route::delete('subscriptions/{subscription}/addons/{addon}', [SubscriptionActionController::class, 'removeAddon'])
-                ->middleware('can:cs.accounts.manage')
+                ->middleware('can:cs.contracts.manage')
                 ->scopeBindings()
                 ->name('subscriptions.addons.destroy');
 
@@ -1510,11 +1554,11 @@ $companyRoutes = function () {
              * every posted id against the reader's own book.
              */
             Route::post('subscriptions/bulk-renew', [SubscriptionActionController::class, 'bulkRenew'])
-                ->middleware('can:cs.accounts.manage')
+                ->middleware('can:cs.contracts.manage')
                 ->name('subscriptions.bulk-renew');
 
             Route::post('subscriptions/{subscription}/cancel', [SubscriptionActionController::class, 'cancel'])
-                ->middleware('can:cs.accounts.manage')
+                ->middleware('can:cs.contracts.manage')
                 ->name('subscriptions.cancel');
 
             // Usage Capacity & Expansion Worklist (Canonical Phase 8)
@@ -1572,6 +1616,14 @@ $clinicRoutes = function () {
     Route::post('/password/forgot', [ClinicPasswordResetController::class, 'store'])
         ->middleware('throttle:clinic-password')
         ->name('clinic.password.email');
+    Route::get('/password/code', [ClinicPasswordResetController::class, 'code'])
+        ->name('clinic.password.code');
+    Route::post('/password/code', [ClinicPasswordResetController::class, 'verify'])
+        ->middleware('throttle:clinic-password')
+        ->name('clinic.password.verify');
+    Route::post('/password/code/resend', [ClinicPasswordResetController::class, 'resend'])
+        ->middleware('throttle:clinic-password')
+        ->name('clinic.password.resend');
     Route::get('/password/reset/{token}', [ClinicPasswordResetController::class, 'edit'])
         ->where('token', '[A-Za-z0-9]+')
         ->name('clinic.password.reset');
@@ -1583,6 +1635,12 @@ $clinicRoutes = function () {
     Route::middleware(['clinic_portal', 'clinic_context', 'onboarding_completed', 'subscription_window'])->group(function () {
         Route::get('/dashboard', [ClinicDashboardController::class, 'index'])->name('clinic.dashboard');
         Route::put('/dashboard/target', [ClinicDashboardController::class, 'updateTarget'])->name('clinic.dashboard.target');
+        // Each member's Dashboard preferences (from the profile menu), and the owner's default layouts.
+        Route::get('/preferences/dashboard', [DashboardPreferencesController::class, 'edit'])->name('clinic.preferences.dashboard');
+        Route::put('/preferences/dashboard', [DashboardPreferencesController::class, 'update'])->middleware('throttle:60,1')->name('clinic.preferences.dashboard.update');
+        Route::get('/dashboard/defaults', [DashboardPreferencesController::class, 'defaults'])->name('clinic.dashboard.defaults');
+        Route::put('/dashboard/defaults', [DashboardPreferencesController::class, 'updateDefaults'])->middleware('throttle:60,1')->name('clinic.dashboard.defaults.update');
+        Route::get('/dashboard/patients', [ClinicDashboardController::class, 'patients'])->middleware('throttle:clinic-patient-lookup')->name('clinic.dashboard.patients');
         // Where a signed-in user lands: the Appointment Calendar, or their role's home without it.
         Route::get('/dashboard-redirect', function (ClinicAccess $access) {
             return redirect()->to(ClinicWorkspaces::landing($access));
@@ -1633,20 +1691,22 @@ $clinicRoutes = function () {
         Route::post('/support', [ClinicSupportController::class, 'store'])->middleware('throttle:10,1')->name('clinic.support.store');
         Route::get('/support/{ticket}', [ClinicSupportController::class, 'show'])->whereNumber('ticket')->name('clinic.support.show');
 
-        // Expenses: recording and paying is `expense.manage`; deciding is `expense.approve`.
-        Route::prefix('expenses')->name('clinic.expenses.')->middleware('clinic_permission:expense.manage')->group(function () {
+        // Expenses: seeing them is `expense.view`, recording and paying `expense.manage`, deciding `expense.approve`.
+        Route::prefix('expenses')->name('clinic.expenses.')->middleware('clinic_permission:expense.view')->group(function () {
             Route::get('/', [ExpenseController::class, 'index'])->name('index');
+            Route::get('/{expense}/receipt', [ExpenseController::class, 'receipt'])->whereNumber('expense')->name('receipt');
+            Route::middleware('clinic_permission:expense.approve')->group(function () {
+                Route::post('/{expense}/approve', [ExpenseController::class, 'approve'])->whereNumber('expense')->name('approve');
+                Route::post('/{expense}/reject', [ExpenseController::class, 'reject'])->whereNumber('expense')->name('reject');
+            });
+        });
+        Route::prefix('expenses')->name('clinic.expenses.')->middleware('clinic_permission:expense.manage')->group(function () {
             Route::post('/', [ExpenseController::class, 'store'])->middleware('throttle:60,1')->name('store');
             Route::post('/categories', [ExpenseController::class, 'storeCategory'])->name('categories.store');
             Route::post('/vendors', [ExpenseController::class, 'storeVendor'])->name('vendors.store');
             Route::post('/recurring', [ExpenseController::class, 'storeRecurring'])->name('recurring.store');
             Route::post('/recurring/{recurring}/active', [ExpenseController::class, 'toggleRecurring'])->whereNumber('recurring')->name('recurring.active');
-            Route::get('/{expense}/receipt', [ExpenseController::class, 'receipt'])->whereNumber('expense')->name('receipt');
             Route::post('/{expense}/pay', [ExpenseController::class, 'pay'])->whereNumber('expense')->name('pay');
-            Route::middleware('clinic_permission:expense.approve')->group(function () {
-                Route::post('/{expense}/approve', [ExpenseController::class, 'approve'])->whereNumber('expense')->name('approve');
-                Route::post('/{expense}/reject', [ExpenseController::class, 'reject'])->whereNumber('expense')->name('reject');
-            });
         });
 
         // Payroll: salaries are visible only with `payroll.view`; every change is `payroll.manage`.
@@ -1686,6 +1746,17 @@ $clinicRoutes = function () {
         // ==========================================
         // FRONT DESK (Reception's workspace)
         // ==========================================
+        // Closing the day has permissions of its own, so it is not behind the front desk: the owner may give it
+        // to billing staff or anyone else. The branch is the member's working branch.
+        Route::middleware(['clinic_entitled:patients'])->prefix('reception/day-closing')->name('clinic.reception.day-closing')->group(function () {
+            Route::get('/', [DayClosingController::class, 'show'])->middleware('clinic_permission:day_closing.view');
+            Route::post('/', [DayClosingController::class, 'store'])->middleware(['clinic_permission:day_closing.perform', 'throttle:20,1'])->name('.store');
+            Route::middleware(['clinic_permission:day_closing.approve', 'throttle:20,1'])->group(function () {
+                Route::post('/{closing}/approve', [DayClosingController::class, 'approve'])->whereNumber('closing')->name('.approve');
+                Route::post('/{closing}/reopen', [DayClosingController::class, 'reopen'])->whereNumber('closing')->name('.reopen');
+                Route::patch('/{closing}', [DayClosingController::class, 'correct'])->whereNumber('closing')->name('.correct');
+            });
+        });
         // Behind the workspace rule as well as the permission: a practitioner
         // holds queue.manage only to call their next patient (below), so the
         // Front Desk and everything it does is closed to them on the server.
@@ -1699,6 +1770,7 @@ $clinicRoutes = function () {
                 Route::get('/intake', [ReceptionController::class, 'intake'])->name('intake');
                 Route::get('/bookings/match', [ReceptionController::class, 'bookingMatches'])->name('bookings.match');
                 Route::post('/check-in', [ReceptionController::class, 'checkIn'])->name('check-in');
+                Route::get('/fee-quote', [ReceptionController::class, 'feeQuote'])->name('fee-quote');
                 Route::post('/walk-in', [ReceptionController::class, 'walkIn'])->name('walk-in');
                 Route::patch('/queue/{item}/status', [ReceptionController::class, 'updateQueueStatus'])->name('queue.status');
                 Route::patch('/queue/{item}/priority', [ReceptionController::class, 'updatePriority'])->name('queue.priority');
@@ -1723,9 +1795,6 @@ $clinicRoutes = function () {
                 });
                 // A Front Desk list in full ("View all"): today, this branch, cursor pages.
                 Route::get('/list/{list}', [ReceptionController::class, 'list'])->whereIn('list', ['waiting', 'with_doctor', 'done', 'not_present'])->name('list');
-                // Close the business day: the ledger's figures by method, and the cash the desk counted against them.
-                Route::get('/day-closing', [DayClosingController::class, 'show'])->middleware('clinic_permission:payment.collect')->name('day-closing');
-                Route::post('/day-closing', [DayClosingController::class, 'store'])->middleware(['clinic_permission:payment.collect', 'throttle:20,1'])->name('day-closing.store');
                 // Bill a signed consultation and take the payment at the desk.
                 Route::post('/billing/{encounter}/collect', [ReceptionController::class, 'collect'])
                     ->whereNumber('encounter')->middleware('clinic_permission:payment.collect')->name('billing.collect');
@@ -1868,6 +1937,14 @@ $clinicRoutes = function () {
             Route::put('/{labOrder}', [ClinicLabController::class, 'update'])->whereNumber('labOrder')->name('update');
             Route::post('/{labOrder}/paid', [ClinicLabController::class, 'pay'])->whereNumber('labOrder')->name('pay');
         });
+        // The work list of the clinic's own X-ray, lab and dental lab: each action checks the member does that department's work.
+        Route::prefix('department-work')->name('clinic.department-work.')->middleware(['clinic_entitled:patients'])->group(function () {
+            Route::get('/', [DepartmentWorkController::class, 'index'])->name('index');
+            Route::post('/items/{item}/call', [DepartmentWorkController::class, 'call'])->whereNumber('item')->middleware('throttle:60,1')->name('call');
+            Route::post('/items/{item}/start', [DepartmentWorkController::class, 'start'])->whereNumber('item')->name('start');
+            Route::post('/items/{item}/complete', [DepartmentWorkController::class, 'complete'])->whereNumber('item')->name('complete');
+            Route::post('/dental/{labOrder}/{step}', [DepartmentWorkController::class, 'step'])->whereNumber('labOrder')->name('step');
+        });
         // Clinic-wide lists over the patients' records; each controller checks who may read it.
         Route::get('/treatment-plans', [TreatmentPlanListController::class, 'index'])->middleware('clinic_entitled:patients')->name('clinic.treatment-plans.index');
         Route::get('/imaging', [ImagingController::class, 'index'])->middleware('clinic_entitled:patients')->name('clinic.imaging.index');
@@ -1995,6 +2072,13 @@ $clinicRoutes = function () {
         // ==========================================
         // Plan layer: the module must be in the clinic's plan. Per-user access
         // is checked by `PatientPolicy` inside the controllers.
+        // Doctor cover: given and ended by the owner or whoever manages staff (`PatientCoverageController`).
+        Route::prefix('patient-coverage')->name('clinic.coverage.')->middleware('clinic_entitled:patients')->group(function () {
+            Route::get('/', [PatientCoverageController::class, 'index'])->name('index');
+            Route::post('/', [PatientCoverageController::class, 'store'])->middleware('throttle:30,1')->name('store');
+            Route::delete('/{coverage}', [PatientCoverageController::class, 'destroy'])->whereNumber('coverage')->name('destroy');
+        });
+
         Route::prefix('patients')->name('clinic.patients.')->middleware('clinic_entitled:patients')->group(function () {
             Route::get('/', [ClinicPatientController::class, 'index'])->name('index');
             // The directory as JSON keyset pages (PatientDirectory).
@@ -2008,6 +2092,7 @@ $clinicRoutes = function () {
                 ->middleware(['clinic_permission:patient.create', 'throttle:clinic-patient-lookup'])
                 ->name('check-duplicate');
             Route::post('/', [ClinicPatientController::class, 'store'])->name('store');
+            Route::get('/deleted', [ClinicPatientController::class, 'deleted'])->name('deleted');
             Route::get('/{patient}', [Patient360Controller::class, 'show'])->name('show');
             // The printable patient summary (Patient 360 → Print): the page's data for this member, audited.
             Route::get('/{patient}/print', [Patient360Controller::class, 'print'])->name('print');
@@ -2016,6 +2101,15 @@ $clinicRoutes = function () {
             Route::get('/{patient}/edit', [ClinicPatientController::class, 'edit'])->name('edit');
             Route::put('/{patient}', [ClinicPatientController::class, 'update'])->name('update');
             Route::post('/{patient}/transfer', [ClinicPatientController::class, 'transfer'])->name('transfer');
+            // Look-alike records, for merging a duplicate.
+            Route::get('/{patient}/duplicates', [ClinicPatientController::class, 'duplicates'])->middleware('throttle:clinic-patient-lookup')->name('duplicates');
+            // Open the record to another branch of the clinic.
+            Route::post('/{patient}/branches', [ClinicPatientController::class, 'shareWithBranch'])->middleware('throttle:30,1')->name('branches.store');
+            Route::get('/{patient}/branches', [ClinicPatientController::class, 'branches'])->middleware('throttle:60,1')->name('branches.index');
+            Route::delete('/{patient}/branches/{branch}', [ClinicPatientController::class, 'withdrawBranch'])->whereNumber('branch')->middleware('throttle:30,1')->name('branches.destroy');
+            // Two records side by side before a merge, and the merges that can be undone.
+            Route::get('/{patient}/compare/{other}', [ClinicPatientController::class, 'compare'])->whereNumber('other')->middleware('throttle:60,1')->name('compare');
+            Route::get('/{patient}/merges', [ClinicPatientController::class, 'merges'])->middleware('throttle:60,1')->name('merges');
             // A patient's advance: take it, pay a bill from it, give it back (`PatientAdvances`).
             Route::post('/{patient}/advance', [PatientAdvanceController::class, 'store'])->middleware('throttle:30,1')->name('advance.store');
             Route::post('/{patient}/advance/use', [PatientAdvanceController::class, 'apply'])->middleware('throttle:30,1')->name('advance.use');
@@ -2177,6 +2271,31 @@ $clinicRoutes = function () {
             Route::put('/settings', [AppointmentSettingsController::class, 'update'])
                 ->middleware('clinic_permission:settings.manage')
                 ->name('settings');
+            Route::get('/{appointment}/edit-options', [AppointmentEditController::class, 'options'])
+                ->whereNumber('appointment')
+                ->middleware(['clinic_permission:appointment.manage', 'throttle:60,1'])
+                ->name('edit-options');
+            Route::patch('/{appointment}', [AppointmentEditController::class, 'update'])
+                ->whereNumber('appointment')
+                ->middleware('clinic_permission:appointment.manage')
+                ->name('update');
+            Route::get('/history', [AppointmentHistoryController::class, 'index'])
+                ->middleware('clinic_permission:appointment.view')
+                ->name('history');
+            Route::get('/history/export', [AppointmentHistoryController::class, 'export'])
+                ->middleware(['clinic_permission:appointment.view', 'clinic_permission:reports.view', 'throttle:10,1'])
+                ->name('history.export');
+            Route::get('/reminders', [AppointmentReminderController::class, 'index'])
+                ->middleware('clinic_permission:appointment.view')
+                ->name('reminders');
+            Route::put('/reminders/settings', [AppointmentReminderController::class, 'settings'])
+                ->middleware('clinic_permission:settings.manage')
+                ->name('reminders.settings');
+            Route::middleware(['clinic_permission:appointment.manage', 'throttle:30,1'])->group(function () {
+                Route::post('/reminders/{reminder}/cancel', [AppointmentReminderController::class, 'cancel'])->whereNumber('reminder')->name('reminders.cancel');
+                Route::post('/reminders/{reminder}/restore', [AppointmentReminderController::class, 'restore'])->whereNumber('reminder')->name('reminders.restore');
+                Route::post('/reminders/{reminder}/retry', [AppointmentReminderController::class, 'retry'])->whereNumber('reminder')->name('reminders.retry');
+            });
             Route::post('/waitlist', [AppointmentWaitlistController::class, 'store'])
                 ->middleware('clinic_permission:appointment.create')
                 ->name('waitlist.store');
@@ -2306,6 +2425,19 @@ $clinicRoutes = function () {
                 Route::put('staff-documents/settings', [StaffDocumentController::class, 'updateSettings'])->name('staff-documents.update');
                 Route::post('staff-documents/types', [StaffDocumentController::class, 'storeType'])->name('staff-documents.types.store');
 
+                // The team at a glance, the doctors, and who can sign in (with the controls over those sign-ins).
+                Route::get('team', [TeamOverviewController::class, 'dashboard'])->name('team.overview');
+                Route::get('doctors', [TeamOverviewController::class, 'doctors'])->name('doctors.index');
+                Route::get('logins', [LoginAccessController::class, 'index'])->name('logins.index');
+                Route::post('employees/{employee}/resend-invitation', [LoginAccessController::class, 'resend'])->middleware('throttle:20,1')->name('logins.resend');
+                Route::post('employees/{employee}/password-link', [LoginAccessController::class, 'sendPasswordReset'])->middleware('throttle:10,1')->name('logins.reset');
+                Route::post('employees/{employee}/sign-out', [LoginAccessController::class, 'signOut'])->middleware('throttle:20,1')->name('logins.sign-out');
+                Route::post('employees/{employee}/unlock', [LoginAccessController::class, 'unlock'])->middleware('throttle:20,1')->name('logins.unlock');
+                Route::get('invitations', [LoginAccessController::class, 'invitations'])->name('invitations.index');
+                Route::get('branch-access', [BranchAccessController::class, 'index'])->name('branch-access.index');
+                Route::put('employees/{employee}/branch-roles', [BranchAccessController::class, 'update'])->middleware(['clinic_permission:roles.manage', 'throttle:30,1'])->name('branch-access.update');
+                Route::get('security-activity', [SecurityActivityController::class, 'index'])->name('security-activity.index');
+
                 Route::prefix('invitations')->name('invitations.')->group(function () {
                     Route::post('/', [ClinicAdminEmployeeInvitationController::class, 'store'])->name('store');
                     Route::post('/{invitation}/revoke', [ClinicAdminEmployeeInvitationController::class, 'revoke'])->name('revoke');
@@ -2315,7 +2447,21 @@ $clinicRoutes = function () {
             // No separate department/room permission exists: both are branch
             // infrastructure, managed by whoever manages branches.
             Route::middleware('clinic_permission:branch.manage')->group(function () {
-                Route::resource('branches', ClinicAdminBranchController::class)->only(['index', 'store', 'update', 'destroy']);
+                Route::resource('branches', ClinicAdminBranchController::class)->only(['index', 'show', 'store', 'update', 'destroy'])->whereNumber('branch');
+                Route::post('branches/{branch}/floors', [ClinicAdminBranchLayoutController::class, 'storeFloor'])->name('branches.floors.store');
+                Route::put('branches/{branch}/floors', [ClinicAdminBranchLayoutController::class, 'renameFloor'])->name('branches.floors.rename');
+                Route::put('branches/{branch}/floors/status', [ClinicAdminBranchLayoutController::class, 'floorStatus'])->name('branches.floors.status');
+                Route::delete('branches/{branch}/floors', [ClinicAdminBranchLayoutController::class, 'destroyFloor'])->name('branches.floors.destroy');
+                Route::put('branches/{branch}/special-hours', [ClinicAdminBranchLayoutController::class, 'specialHours'])->name('branches.special-hours');
+                Route::put('layout', [ClinicAdminBranchLayoutController::class, 'structure'])->name('layout.update');
+                Route::put('branches/{branch}/hours', [ClinicAdminBranchLayoutController::class, 'hours'])->whereNumber('branch')->name('branches.hours');
+                Route::put('branches/{branch}/queue', [ClinicAdminBranchLayoutController::class, 'queue'])->whereNumber('branch')->name('branches.queue');
+                // Closed days, managed inside a branch.
+                Route::get('settings/holidays', [HolidayController::class, 'index'])->name('holidays.index');
+                Route::post('settings/holidays', [HolidayController::class, 'store'])->name('holidays.store');
+                Route::post('settings/holidays/calendar', [HolidayController::class, 'importCalendarDays'])->name('holidays.calendar');
+                Route::put('settings/holidays/{holiday}', [HolidayController::class, 'update'])->whereNumber('holiday')->name('holidays.update');
+                Route::delete('settings/holidays/{holiday}', [HolidayController::class, 'destroy'])->whereNumber('holiday')->name('holidays.destroy');
                 Route::resource('departments', ClinicAdminDepartmentController::class)->only(['index', 'store', 'update', 'destroy']);
                 Route::resource('rooms', ClinicAdminRoomController::class)->only(['index', 'store', 'update', 'destroy']);
                 Route::put('doctor-places/{employee}', [ClinicAdminRoomController::class, 'placement'])->whereNumber('employee')->name('rooms.placement');
@@ -2333,6 +2479,10 @@ $clinicRoutes = function () {
                 Route::post('treatments/{treatment}/versions/{version}/publish', [ClinicAdminTreatmentCatalogController::class, 'publish'])->whereNumber(['treatment', 'version'])->name('versions.publish');
 
                 Route::get('/', [ClinicAdminCatalogPageController::class, 'index'])->name('index');
+                // Branch prices: a service's price at one branch, and "Use clinic price".
+                Route::get('branch-prices', [BranchPriceController::class, 'index'])->name('branch-prices.index');
+                Route::put('branch-prices', [BranchPriceController::class, 'set'])->name('branch-prices.set');
+                Route::delete('branch-prices', [BranchPriceController::class, 'clear'])->name('branch-prices.clear');
                 Route::get('procedures', [ClinicAdminProcedureCatalogController::class, 'index'])->name('procedures.index');
                 Route::post('procedures', [ClinicAdminProcedureCatalogController::class, 'store'])->name('procedures.store');
                 Route::post('procedures/library', [ClinicAdminProcedureCatalogController::class, 'importLibrary'])->name('procedures.library');
@@ -2372,12 +2522,17 @@ $clinicRoutes = function () {
                 ->middleware(['clinic_permission:specialty.configure', 'clinic_owner_mode'])->name('specialties.update');
 
             Route::middleware('clinic_permission:settings.manage')->group(function () {
+                // Who does X-ray and lab work here.
+                Route::get('settings/departments', [DepartmentWorkSettingsController::class, 'index'])->name('settings.departments');
+                Route::put('settings/departments', [DepartmentWorkSettingsController::class, 'update'])->name('settings.departments.update');
                 // Consent types and their versioned wording.
                 Route::get('consents', [ConsentTypeController::class, 'index'])->name('consents.index');
                 Route::post('consents', [ConsentTypeController::class, 'store'])->name('consents.store');
                 Route::put('consents/{type}', [ConsentTypeController::class, 'update'])->whereNumber('type')->name('consents.update');
                 Route::post('consents/{type}/active', [ConsentTypeController::class, 'setActive'])->whereNumber('type')->name('consents.active');
 
+                Route::get('profile', [ClinicAdminProfileController::class, 'show'])->name('profile.show');
+                Route::put('profile', [ClinicAdminProfileController::class, 'update'])->name('profile.update');
                 Route::get('settings', [ClinicAdminSettingsController::class, 'index'])->name('settings.index');
                 Route::put('settings', [ClinicAdminSettingsController::class, 'update'])->name('settings.update');
                 Route::get('settings/patient-form', [ClinicAdminSettingsController::class, 'patientForm'])->name('settings.patient-form');
@@ -2392,12 +2547,15 @@ $clinicRoutes = function () {
                 Route::put('settings/case-number', [ClinicAdminSettingsController::class, 'updateCaseNumber'])->name('settings.case-number');
                 Route::put('settings/billing', [ClinicAdminSettingsController::class, 'updateBilling'])->name('settings.billing');
                 // The owner's automation: missed appointments, dental recall and the WhatsApp messages patients get.
+                // What a visit costs: registration and consultation fees by kind, per clinic, branch and doctor.
+                // Where each branch's patients pay: UPI ID and payment methods, with the clinic's as the fallback.
+                Route::get('settings/branch-payments', [BranchPaymentController::class, 'index'])->name('settings.branch-payments');
+                Route::put('settings/branch-payments', [BranchPaymentController::class, 'update'])->name('settings.branch-payments.update');
+                Route::get('settings/fees', [FeeController::class, 'index'])->name('settings.fees');
+                Route::post('settings/fees', [FeeController::class, 'store'])->name('settings.fees.store');
+                Route::put('settings/fees/rules', [FeeController::class, 'updateRules'])->name('settings.fees.rules');
                 Route::get('settings/automation', [ClinicAdminSettingsController::class, 'automation'])->name('settings.automation');
                 Route::put('settings/automation', [ClinicAdminSettingsController::class, 'updateAutomation'])->name('settings.automation.update');
-                // Closed days: named, per branch or all, once or yearly.
-                Route::get('settings/holidays', [HolidayController::class, 'index'])->name('holidays.index');
-                Route::post('settings/holidays', [HolidayController::class, 'store'])->name('holidays.store');
-                Route::delete('settings/holidays/{holiday}', [HolidayController::class, 'destroy'])->whereNumber('holiday')->name('holidays.destroy');
                 // The owner's own copy of the clinic's data, and whether the system is backed up.
                 Route::get('settings/data', [ClinicDataController::class, 'index'])->name('settings.data');
                 Route::post('settings/data/restore', [ClinicDataController::class, 'restore'])->middleware('throttle:5,10')->name('settings.data.restore');

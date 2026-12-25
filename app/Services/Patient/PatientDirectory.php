@@ -16,6 +16,7 @@ use App\Models\PatientAlert;
 use App\Models\PatientBilling;
 use App\Models\PatientBranchActivity;
 use App\Models\PatientCase;
+use App\Models\PatientCoverage;
 use App\Models\PatientFollowUp;
 use App\Models\PatientSpecialty;
 use App\Models\PatientTreatment;
@@ -29,6 +30,7 @@ use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Pagination\Cursor;
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +49,9 @@ use Illuminate\Support\Facades\DB;
 class PatientDirectory
 {
     public const PER_PAGE = 25;
+
+    /** How a page may be ordered; each is served by a clinic-leading index. */
+    public const SORTS = ['newest', 'oldest', 'name'];
 
     /**
      * A visit the patient actually came for: checked in, with the doctor or
@@ -67,9 +72,11 @@ class PatientDirectory
      * @param  array{q?: ?string, specialty?: ?string, branch_id?: ?int, practitioner_id?: int|string|null, active_care?: ?bool, registered_from?: ?string, registered_to?: ?string, view?: ?string, today_doctor_id?: ?int, own_doctor_id?: ?int}  $filters
      * @param  bool  $withContact  whether the member may see the full mobile number and email
      * @param  bool  $withBilling  whether the member may see the outstanding balance
+     * @param  bool  $withSafety  whether the member may be told a patient has critical alerts (`ClinicalPrivacy::canViewSafety`)
+     * @param  bool  $withTreatments  whether the member may see treatment names and progress (`ClinicalPrivacy::canViewTreatments`)
      * @return array{data: list<array<string, mixed>>, next_cursor: ?string, prev_cursor: ?string, per_page: int}
      */
-    public function page(int $clinicId, array $filters, ?string $cursor = null, int $perPage = self::PER_PAGE, bool $withContact = false, bool $withBilling = false): array
+    public function page(int $clinicId, array $filters, ?string $cursor = null, int $perPage = self::PER_PAGE, bool $withContact = false, bool $withBilling = false, bool $withSafety = false, bool $withTreatments = false): array
     {
         // A practitioner's list (`task_doctor_id`) also carries the next booking and what is still open for that doctor.
         $withClinical = filled($filters['task_doctor_id'] ?? null);
@@ -78,10 +85,20 @@ class PatientDirectory
         $clinicToday = ClinicClock::today();
         $today = $clinicToday->toDateString();
 
-        /** @var CursorPaginator $page */
-        $page = $this->query($clinicId, $filters, $branchIds)
-            ->orderByDesc('created_at')->orderByDesc('id')
-            ->cursorPaginate($perPage, ['id', 'clinic_id', 'uhid', 'first_name', 'middle_name', 'last_name', 'name', 'phone', 'email', 'gender', 'date_of_birth', 'age', 'status', 'current_practitioner_id', 'created_at'], 'cursor', $cursor);
+        $query = $this->query($clinicId, $filters, $branchIds);
+        match ($filters['sort'] ?? 'newest') {
+            'oldest' => $query->orderBy('created_at')->orderBy('id'),
+            'name' => $query->orderBy('first_name')->orderBy('id'),
+            default => $query->orderByDesc('created_at')->orderByDesc('id'),
+        };
+        $columns = ['id', 'clinic_id', 'uhid', 'first_name', 'middle_name', 'last_name', 'name', 'phone', 'email', 'gender', 'date_of_birth', 'age', 'status', 'current_practitioner_id', 'created_at'];
+        try {
+            /** @var CursorPaginator $page */
+            $page = (clone $query)->cursorPaginate($perPage, $columns, 'cursor', $cursor);
+        } catch (UnexpectedValueException) {
+            // A cursor kept from another ordering starts again at the first page.
+            $page = $query->cursorPaginate($perPage, $columns, 'cursor', Cursor::fromEncoded(null));
+        }
 
         $ids = collect($page->items())->pluck('id')->map(fn ($id) => (int) $id)->all();
         $activeCare = $this->treatments->activeCareFor($clinicId, $ids, $branchIds);
@@ -164,7 +181,7 @@ class PatientDirectory
                     'at_clinic' => ! in_array($doctors[$p->current_practitioner_id]->status, [EmploymentStatus::Inactive, EmploymentStatus::Resigned], true),
                 ] : null,
                 'specialties' => ($specialties[$p->id] ?? collect())->pluck('specialty_key')->values()->all(),
-                'active_care' => $activeCare[$p->id] ?? [],
+                'active_care' => $withTreatments ? ($activeCare[$p->id] ?? []) : [],
                 'last_activity_at' => isset($lastSeen[$p->id]) ? (string) $lastSeen[$p->id]->last_seen_at : null,
                 'last_branch' => isset($lastSeen[$p->id]) ? ($branchNames[$lastSeen[$p->id]->branch_id] ?? null) : null,
                 // Other branches (of the member's own) where the patient has been seen.
@@ -175,13 +192,13 @@ class PatientDirectory
                 ] : null,
                 'case_type' => $latestVisits[$p->id]->registration_type?->value ?? null,
                 'last_visit_on' => isset($latestVisits[$p->id]) ? $latestVisits[$p->id]->visit_date?->toDateString() : null,
-                'active_case' => isset($activeCases[$p->id]) ? [
+                'active_case' => $withTreatments && isset($activeCases[$p->id]) ? [
                     'case_number' => $activeCases[$p->id]->case_number,
                     'title' => $activeCases[$p->id]->title,
                     'specialty' => $activeCases[$p->id]->specialty,
                 ] : null,
-                'treatment_progress' => isset($activeCare[$p->id]) ? 'ongoing' : (isset($completedCare[$p->id]) ? 'complete' : null),
-                'critical_alerts' => (int) ($alerts[$p->id] ?? 0),
+                'treatment_progress' => ! $withTreatments ? null : (isset($activeCare[$p->id]) ? 'ongoing' : (isset($completedCare[$p->id]) ? 'complete' : null)),
+                'critical_alerts' => $withSafety ? (int) ($alerts[$p->id] ?? 0) : 0,
                 'balance' => $withBilling ? (float) ($balances[$p->id] ?? 0.0) : null,
                 'billed' => $withBilling ? round((float) ($totals[$p->id]->billed ?? 0), 2) : null,
                 'paid' => $withBilling ? round((float) ($totals[$p->id]->paid ?? 0), 2) : null,
@@ -230,7 +247,7 @@ class PatientDirectory
             ->whereNull('finalized_at')->whereNull('voided_at')->where('status', '!=', VisitStatus::Cancelled->value)
             ->groupBy('patient_id')->selectRaw('patient_id, count(*) as n')->pluck('n', 'patient_id');
         $labs = LabOrder::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)->where('requesting_doctor_id', $doctorId)->whereIn('patient_id', $ids)
-            ->whereIn('status', [LabCaseStatus::Requested, LabCaseStatus::Accepted, LabCaseStatus::InProduction, LabCaseStatus::QualityCheck, LabCaseStatus::ReadyForDelivery, LabCaseStatus::Delivered, LabCaseStatus::Trial, LabCaseStatus::TrialAccepted])
+            ->whereIn('status', [LabCaseStatus::Requested, LabCaseStatus::Accepted, LabCaseStatus::Design, LabCaseStatus::Dispatched, LabCaseStatus::InProduction, LabCaseStatus::QualityCheck, LabCaseStatus::ReadyForDelivery, LabCaseStatus::Delivered, LabCaseStatus::Trial, LabCaseStatus::TrialAccepted])
             ->groupBy('patient_id')->selectRaw('patient_id, count(*) as n')->pluck('n', 'patient_id');
 
         $tasks = collect($ids)->mapWithKeys(fn (int $id) => [$id => [
@@ -252,7 +269,7 @@ class PatientDirectory
      *
      * @param  list<int>|null  $branchIds
      */
-    private function ownPatientIds(int $clinicId, int $doctorId, ?array $branchIds): QueryBuilder
+    public function ownPatientIds(int $clinicId, int $doctorId, ?array $branchIds): QueryBuilder
     {
         $atBranches = fn (QueryBuilder $rows) => $rows->when($branchIds !== null, fn (QueryBuilder $q) => $q->whereIn('branch_id', $branchIds ?: [0]));
 
@@ -292,6 +309,10 @@ class PatientDirectory
             ->when($q !== '', fn (Builder $b) => $b->matchingSearch($q))
             // A doctor's own patients. It only narrows: the clinic and branch limits above and below still hold.
             ->when($ownDoctorId !== null, fn (Builder $b) => $b->whereIn('patients.id', $this->ownPatientIds($clinicId, $ownDoctorId, $branchIds)))
+            ->when($filters['follow_up_doctor_id'] ?? null, fn (Builder $b, $doctor) => $b->whereIn('patients.id', DB::table('patient_follow_ups')->select('patient_id')
+                ->where('clinic_id', $clinicId)->where('practitioner_id', $doctor)->whereIn('status', [PatientFollowUp::DUE, PatientFollowUp::BOOKED])))
+            ->when($filters['covering_doctor_id'] ?? null, fn (Builder $b, $doctor) => $b->whereIn('patients.id', PatientCoverage::query()->withoutGlobalScopes()->running()
+                ->where('clinic_id', $clinicId)->where('covering_doctor_id', $doctor)->select('patient_id')->toBase()))
             ->when($practitioner === 'none', fn (Builder $b) => $b->whereNull('current_practitioner_id'))
             ->when(filled($practitioner) && $practitioner !== 'none', fn (Builder $b) => $b->where('current_practitioner_id', (int) $practitioner))
             ->when(filled($filters['gender'] ?? null), fn (Builder $b) => $b->where('gender', $filters['gender']))

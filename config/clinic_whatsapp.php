@@ -21,6 +21,13 @@
 
 return [
 
+    // Forgot-password codes on OralCares' own number. The template is a Meta
+    // authentication template; with no name set, only email is offered.
+    'password_otp' => [
+        'template' => env('CLINIC_WHATSAPP_OTP_TEMPLATE'),
+        'language' => env('CLINIC_WHATSAPP_OTP_LANGUAGE', 'en'),
+    ],
+
     /** Days after a bill is issued before an unpaid balance counts as overdue. */
     'overdue_after_days' => 7,
 

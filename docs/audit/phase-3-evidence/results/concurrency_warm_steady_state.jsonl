@@ -1,0 +1,3 @@
+{"stack":"4 PHP processes behind round-robin proxy, scheduler heartbeat on","label":"warm 1 at a time, 150 reads","requests":150,"non200":0,"p50":293,"p95":386,"p99":391,"max":399,"mean":303,"rps":3.3,"states":{"ready":150}}
+{"stack":"4 PHP processes behind round-robin proxy, scheduler heartbeat on","label":"warm 4 at a time, 300 reads","requests":300,"non200":0,"p50":554,"p95":640,"p99":679,"max":718,"mean":572,"rps":7,"states":{"ready":300}}
+{"stack":"4 PHP processes behind round-robin proxy, scheduler heartbeat on","label":"warm 8 at a time, 300 reads","requests":300,"non200":0,"p50":1287,"p95":1474,"p99":1512,"max":1615,"mean":1282,"rps":6.2,"states":{"ready":155,"refreshing":145}}

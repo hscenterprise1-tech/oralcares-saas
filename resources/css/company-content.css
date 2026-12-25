@@ -1,0 +1,108 @@
+/*
+ * Company content scope.
+ *
+ * Phase 2 improves the *content* of the Company portal — cards, tables, forms,
+ * dialogs — and leaves the header navigation and the floating rail exactly as
+ * they were. This file is how the improvements that cannot be made in one
+ * component reach a hundred pages without touching the navigation.
+ *
+ * Every rule is scoped to `#company-main` (the page's `<main>`, which holds all
+ * page content and every modal) or `.company-overlay` (the select and date
+ * popups, which portal out to `<body>`). The header, the rail and the mobile
+ * menu are outside both, so nothing here can reach them; the frozen sign-in and
+ * the Clinic portal never render either selector.
+ *
+ * What it fixes, each measured on the live screens before it was written:
+ *
+ *   1. Per-module colour. Content tinted itself from two variables set per
+ *      module (blue/violet, orange/pink, green…). Content now has one navy and
+ *      teal pair.
+ *   2. Muted text at 4.07:1 on tinted cards (the page eyebrow, on ~85 pages).
+ *   3. Text under 12 px (580 uses across four size classes).
+ *   4. A hero banner whose warm end made white text 2.4:1.
+ *   5. Touch targets under 32 px on phones.
+ *
+ * The values come from the Company tokens (`--co-*`, resources/js/company/tokens.json).
+ * When a module is rebuilt on the foundation components, its legacy classes stop
+ * matching these rules; when the last has, delete this file.
+ */
+
+:is(#company-main, .company-overlay) {
+  --crm-accent: var(--co-navy-700);
+  --crm-accent-2: var(--co-teal-600);
+}
+
+/* The opening banner: navy running into teal, so white text holds at 7:1 or better on every part of it. */
+#company-main .crm-hero {
+  background-color: var(--co-navy-900);
+  background-image: linear-gradient(118deg, var(--co-navy-900) 0%, var(--co-navy-700) 56%, var(--co-teal-700) 100%);
+  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--co-navy-800) 70%, transparent);
+}
+
+/* Muted text, deepened from #6B7385 (4.07:1 on a tinted card) to slate 600. */
+:is(#company-main, .company-overlay) .text-ovs-crm-text-muted {
+  color: var(--co-text-muted);
+}
+
+/* Nothing smaller than 12 px. */
+:is(#company-main, .company-overlay) :is(.text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .text-2xs) {
+  font-size: 12px;
+}
+
+/* A grouped box inside a card takes a breath of the accent rather than plain grey. */
+#company-main .bg-ovs-crm-surface-inset {
+  background-color: color-mix(in srgb, var(--crm-accent) 6%, #f9fafd);
+}
+
+/*
+ * Standalone text links and buttons (a row's title link, "Show more", "See all")
+ * measured 18 to 21 px tall; WCAG 2.2 asks for 24. Links inside a sentence are
+ * exempt and carry none of these classes, so they are not matched.
+ */
+:is(#company-main, .company-overlay) :is(a.block.truncate, a[class*='line-clamp-']) {
+  padding-block: 3px;
+}
+
+:is(#company-main, .company-overlay) :is(a.inline-flex, a.inline-block, button.mt-1):not([class*='rounded']):not([class*='h-']):not([class*='py-']) {
+  min-height: 24px;
+}
+
+/* Native checkboxes and radios were 16 px; 24 px is WCAG 2.2's minimum target size. */
+:is(#company-main, .company-overlay) :is(input[type='checkbox'], input[type='radio']) {
+  width: 24px;
+  height: 24px;
+}
+
+/* Column-sort buttons were 22 px tall, and the name links in the org chart 19 px. */
+:is(#company-main, .company-overlay) th button {
+  min-height: 24px;
+}
+
+:is(#company-main, .company-overlay) a.underline.font-semibold {
+  display: inline-block;
+  padding-block: 3px;
+}
+
+/*
+ * Keyboard focus. The filter pills and selects drew a 2 px ring at 15% black
+ * (about 1.4:1 on white), and several inputs showed only a pale tint. A navy ring
+ * is 9.9:1 on white and shows on every card tint. `:focus-visible` means it
+ * appears for keyboard users only; the look under a mouse is unchanged.
+ */
+:is(#company-main, .company-overlay)
+  :is(a[href], button, summary, select, textarea, input, [role='tab'], [role='combobox'], [role='menuitem'], [role='option'], [role='switch'], [tabindex='0']):focus-visible {
+  outline: 2px solid var(--co-navy-700);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  /* Pills, tabs and round icon buttons: at least 36 px to hit on a phone. */
+  :is(#company-main, .company-overlay) :is(button.rounded-full, [role='tab']) {
+    min-height: 36px;
+  }
+
+  :is(#company-main, .company-overlay) button.rounded-full:is(.h-7, .h-8) {
+    min-width: 36px;
+  }
+
+}

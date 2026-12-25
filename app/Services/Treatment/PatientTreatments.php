@@ -56,7 +56,7 @@ class PatientTreatments
      */
     public function start(Patient $patient, CatalogTreatmentVersion $version, ClinicEmployee $practitioner, Branch $branch, User $by, array $options = []): PatientTreatment
     {
-        app(PatientCareGuard::class)->assertCanReceiveCare($patient);
+        app(PatientCareGuard::class)->assertNotDeleted($patient);
         $this->access->assertCanStart($by, $patient, $version, $practitioner, $branch);
         $treatment = CatalogTreatment::query()->withoutGlobalScopes()->findOrFail($version->catalog_treatment_id);
         if ($version->status !== CatalogTreatmentVersion::PUBLISHED || $treatment->current_version_id !== $version->id) {
@@ -306,7 +306,7 @@ class PatientTreatments
      */
     public function startAdHoc(Patient $patient, string $specialtyKey, string $title, ClinicEmployee $practitioner, Branch $branch, User $by, array $options = []): PatientTreatment
     {
-        app(PatientCareGuard::class)->assertCanReceiveCare($patient);
+        app(PatientCareGuard::class)->assertNotDeleted($patient);
         ($options['at_desk'] ?? false)
             ? $this->access->assertCanStartAtDesk($by, $patient, $specialtyKey, $practitioner, $branch)
             : $this->access->assertCanStartAdHoc($by, $patient, $specialtyKey, $practitioner, $branch);

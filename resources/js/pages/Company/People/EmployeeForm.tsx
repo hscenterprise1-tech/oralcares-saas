@@ -137,7 +137,7 @@ export default function EmployeeForm({ employee, departments, teams, managers, r
       <form onSubmit={submit} noValidate>
         <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0 space-y-3.5">
-            <CrmSection title="Who they are" description="Their name and how to reach them" icon={UserRound} hue="#2F6BE4">
+            <CrmSection title="Who they are" description="Their name and how to reach them" icon={UserRound} hue="#235496">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <CrmFormField label="Full name" required error={errors.name} className="sm:col-span-2">
                   <CrmInput value={data.name} onChange={(e) => setData('name', e.target.value)} invalid={Boolean(errors.name)} placeholder="e.g. Aryan Sharma" autoComplete="off" autoFocus={! editing} />
@@ -151,7 +151,7 @@ export default function EmployeeForm({ employee, departments, teams, managers, r
               </div>
             </CrmSection>
 
-            <CrmSection title="Their job" description="Where they sit and who they report to" icon={Briefcase} hue="#7C6FE0">
+            <CrmSection title="Their job" description="Where they sit and who they report to" icon={Briefcase} hue="#235496">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <CrmFormField label="Designation" required error={errors.designation}>
                   <CrmInput value={data.designation} onChange={(e) => setData('designation', e.target.value)} invalid={Boolean(errors.designation)} placeholder="e.g. Sales Executive" />

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Clinic;
 use App\ClinicPermission;
 use App\Http\Controllers\Controller;
 use App\Models\Patient;
+use App\Services\Clinical\ClinicalPrivacy;
 use App\Services\ClinicContext;
 use App\Services\Patient\PatientDirectory;
 use App\Services\Patient\PatientDirectoryAudience;
@@ -45,7 +46,8 @@ class PatientDirectoryController extends Controller
             'last_visit_from' => ['nullable', 'date'],
             'last_visit_to' => array_values(array_filter(['nullable', 'date', $request->filled('last_visit_from') ? 'after_or_equal:last_visit_from' : null])),
             // Without a view, the whole directory the member may see (this endpoint's original contract).
-            'view' => ['nullable', Rule::in([PatientDirectoryAudience::VIEW_MINE, PatientDirectoryAudience::VIEW_TODAY, PatientDirectoryAudience::VIEW_ALL])],
+            'view' => ['nullable', Rule::in(PatientDirectoryAudience::VIEWS)],
+            'sort' => ['nullable', Rule::in(PatientDirectory::SORTS)],
             'cursor' => ['nullable', 'string', 'max:500'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
@@ -71,6 +73,8 @@ class PatientDirectoryController extends Controller
             (int) ($filters['per_page'] ?? PatientDirectory::PER_PAGE),
             $canSeeContact,
             $canSeeBilling,
+            app(ClinicalPrivacy::class)->canViewSafety($request->user()),
+            app(ClinicalPrivacy::class)->canViewTreatments($request->user()),
         ));
     }
 }

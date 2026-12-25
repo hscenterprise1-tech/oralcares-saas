@@ -27,6 +27,7 @@ import {
   CrmBackButton,
   CrmStatusPill,
   CrmButton,
+  CrmConfirm,
   CrmDataState,
   CrmChip,
   CrmItem,
@@ -400,6 +401,7 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
   const { trial, provisioning, window: access, usage, can } = payload;
   const failed = provisioning.error !== null;
   const [setupLink, setSetupLink] = useState<{ link: string | null; reason: string | null; copied: boolean } | null>(null);
+  const [confirmingResend, setConfirmingResend] = useState(false);
 
   const copySetupLink = async () => {
     const token = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '';
@@ -416,7 +418,7 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
   };
 
   return (
-    <Zone title="Access" step={1} icon={KeyRound} hue="#2F6BE4">
+    <Zone title="Access" step={1} icon={KeyRound} hue="#235496">
       {failed && (
         <CrmNotice
           tone="bad"
@@ -449,7 +451,7 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
           )}
         </CrmInfoTile>
 
-        <CrmInfoTile label="Clinic workspace" hue="#2A9DB0">
+        <CrmInfoTile label="Clinic workspace" hue="#0E8793">
           {provisioning.clinic ? (
             <span className="break-all tabular-nums text-[12.5px]">{provisioning.clinic.slug}</span>
           ) : '—'}
@@ -476,13 +478,13 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
           )}
         </CrmInfoTile>
 
-        <CrmInfoTile label="Users" hue="#7C6FE0">
+        <CrmInfoTile label="Users" hue="#235496">
           {usage ? `${usage.users.active7d} active of ${usage.users.total}` : (
             <span className="text-ovs-crm-text-secondary">Not measured yet</span>
           )}
         </CrmInfoTile>
 
-        <CrmInfoTile label="Seats allowed" hue="#2F6BE4">
+        <CrmInfoTile label="Seats allowed" hue="#235496">
           {access.limits?.users ?? '—'}
         </CrmInfoTile>
       </dl>
@@ -492,7 +494,7 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
           <CrmButton
             size="sm"
             icon={Send}
-            onClick={() => router.post(route('company.crm.trials.resend-handover', trial.id), {}, { preserveScroll: true })}
+            onClick={() => setConfirmingResend(true)}
           >
             Resend setup link
           </CrmButton>
@@ -501,6 +503,19 @@ function AccessZone({ payload }: { payload: TrialPagePayload }) {
           </CrmButton>
         </div>
       )}
+
+      <CrmConfirm
+        open={confirmingResend}
+        onClose={() => setConfirmingResend(false)}
+        onConfirm={() => {
+          setConfirmingResend(false);
+          router.post(route('company.crm.trials.resend-handover', trial.id), {}, { preserveScroll: true });
+        }}
+        title="Send a new setup link?"
+        description="This sends the clinic owner a new setup link now, and the link they were sent before stops working."
+        confirmLabel="Send new link"
+        tone="primary"
+      />
 
       {setupLink && (
         <div role="status" className="mt-3 text-xs text-ovs-crm-text-secondary">
@@ -551,7 +566,7 @@ function EngagementZone({ payload }: { payload: TrialPagePayload }) {
 
   if (!usage) {
     return (
-      <Zone title="Engagement" step={2} icon={Activity} hue="#7C6FE0">
+      <Zone title="Engagement" step={2} icon={Activity} hue="#235496">
         <CrmDataState
           kind="empty"
           compact
@@ -568,22 +583,22 @@ function EngagementZone({ payload }: { payload: TrialPagePayload }) {
       title="Engagement"
       step={2}
       icon={Activity}
-      hue="#7C6FE0"
+      hue="#235496"
       aside={`Measured ${sinceThen(usage.capturedAt)}`}
     >
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <CrmStatTile hue="#2F6BE4" label="Active users" value={`${usage.users.active7d}/${usage.users.total}`} note="last 7 days" />
-        <CrmStatTile hue="#7C6FE0" label="Logins" value={usage.users.logins7d} note="last 7 days" />
-        <CrmStatTile hue="#2A9DB0" label="Last login" value={sinceThen(usage.users.lastLoginAt)} />
-        <CrmStatTile hue="#C2478C" label="Branches" value={usage.branches} />
+        <CrmStatTile hue="#235496" label="Active users" value={`${usage.users.active7d}/${usage.users.total}`} note="last 7 days" />
+        <CrmStatTile hue="#235496" label="Logins" value={usage.users.logins7d} note="last 7 days" />
+        <CrmStatTile hue="#0E8793" label="Last login" value={sinceThen(usage.users.lastLoginAt)} />
+        <CrmStatTile hue="#0B6B76" label="Branches" value={usage.branches} />
         <CrmStatTile hue="#1F9D66" label="Patients" value={usage.records.patients} />
         <CrmStatTile hue="#E8912D" label="Appointments" value={usage.records.appointments} note={`${usage.records.appointments7d} in last 7 days`} />
-        <CrmStatTile hue="#2F6BE4" label="Encounters" value={usage.records.encounters} />
-        <CrmStatTile hue="#7C6FE0" label="Invoices" value={usage.records.invoices} />
+        <CrmStatTile hue="#235496" label="Encounters" value={usage.records.encounters} />
+        <CrmStatTile hue="#235496" label="Invoices" value={usage.records.invoices} />
       </div>
 
       <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <div className="rounded-[18px] p-4" style={washStyle('#2A9DB0', 13)}>
+        <div className="rounded-[18px] p-4" style={washStyle('#0E8793', 13)}>
           <p className="text-xs font-medium uppercase tracking-wide text-ovs-crm-text-secondary">Storage</p>
           <p className="mt-1 text-lg font-semibold tabular-nums text-ovs-crm-text-primary">
             {readableBytes(usage.storage.bytes)}
@@ -757,8 +772,8 @@ function OutcomeZone({ payload }: { payload: TrialPagePayload }) {
 
       {trial.outcome && (
         <dl className="mb-3 grid gap-2.5">
-          <CrmInfoTile label="Outcome" hue="#7C6FE0"><span className="inline-block first-letter:uppercase">{trial.outcome.replace(/_/g, ' ')}</span></CrmInfoTile>
-          {trial.feedback && <CrmInfoTile label="Feedback" hue="#2A9DB0">{trial.feedback}</CrmInfoTile>}
+          <CrmInfoTile label="Outcome" hue="#235496"><span className="inline-block first-letter:uppercase">{trial.outcome.replace(/_/g, ' ')}</span></CrmInfoTile>
+          {trial.feedback && <CrmInfoTile label="Feedback" hue="#0E8793">{trial.feedback}</CrmInfoTile>}
         </dl>
       )}
 
@@ -796,7 +811,7 @@ function OutcomeZone({ payload }: { payload: TrialPagePayload }) {
  */
 function HistoryZone({ history }: { history: TrialPagePayload['history'] }) {
   return (
-    <Zone title="History" step={5} icon={History} hue="#2A9DB0">
+    <Zone title="History" step={5} icon={History} hue="#0E8793">
       {history.length === 0 ? (
         <CrmDataState kind="empty" compact icon={History} title="Nothing recorded yet" />
       ) : (
@@ -807,7 +822,7 @@ function HistoryZone({ history }: { history: TrialPagePayload['history'] }) {
               as="li"
               compact
               icon={History}
-              hue="#2A9DB0"
+              hue="#0E8793"
               kicker={
                 <>
                   {writtenMoment(entry.at)}

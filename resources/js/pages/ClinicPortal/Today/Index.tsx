@@ -1,13 +1,17 @@
+import { FilterSelect } from '@/pages/ClinicPortal/Patients/components/patient360/v2/ui';
 import { useMemo, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import { AlertTriangle, BellRing, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Clock, Clock3, FileText, FlaskConical, HeartPulse, PhoneCall, Pill, ScanLine, Search, Stethoscope, Users, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { BTN_PRIMARY, BTN_SM, Chip } from '@/clinic/patients/kit';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
 import { useLiveProps } from '@/clinic/live';
 import { CountsCard, HospitalHero } from '@/pages/ClinicPortal/CommandCenter/hospital';
 import { Canvas, Widget } from '@/pages/ClinicPortal/CommandCenter/ios';
 import { ActionList, Face } from '@/pages/ClinicPortal/CommandCenter/owner';
 import { floorLabel } from '@/clinic/ui/visuals';
+import { StatusCard } from '@/clinic/ui/dashboard';
+import { DoctorDay, type Availability, type Brief, type DayMoney } from './DoctorDay';
 
 /*
  * The Doctor Dashboard (Today), the doctor's clinical command centre, built from the same parts as the owner's
@@ -42,7 +46,7 @@ export type QueueRow = {
   encounter: { id: number; number: string | null; status: 'signed' | 'draft'; url: string } | null;
   links: { start: string | null; patient: string | null };
 };
-type Booking = {
+export type Booking = {
   id: number;
   start: string | null;
   end: string | null;
@@ -53,7 +57,7 @@ type Booking = {
   safety: Safety[];
   patient_url: string | null;
 };
-type Treatment = {
+export type Treatment = {
   id: number;
   patient: { id: number; name: string; uhid: string | null } | null;
   title: string;
@@ -66,7 +70,7 @@ type Treatment = {
   ready_to_complete?: boolean;
   url: string | null;
 };
-type PendingLabCase = {
+export type PendingLabCase = {
   id: number;
   patient: { name: string; uhid: string | null } | null;
   work: string;
@@ -76,7 +80,7 @@ type PendingLabCase = {
   delayed: boolean;
   url: string;
 };
-interface TodayProps {
+export interface TodayProps {
   branch: { id: number; name: string };
   is_doctor: boolean;
   doctor: { name: string; practice: string | null } | null;
@@ -93,18 +97,24 @@ interface TodayProps {
   active_treatments?: { total: number; rows: Treatment[] } | null;
   follow_ups?: { today: number; overdue: number; upcoming: number; rows: { id: number; patient: { id: number; name: string; uhid: string | null } | null; reason: string | null; due_on: string | null; overdue: boolean; url: string | null }[] } | null;
   lab_cases?: { pending: number; ready: number; received: number; delayed: number } | null;
+  /** Another doctor's patients this doctor covers right now; null when there is no cover. */
+  covering?: { id: number; patient: { name: string; uhid: string | null; url: string } | null; for: string | null; until: string | null }[] | null;
   /** A dentist's open lab cases, one by one; null for everyone else. */
   lab_pending?: PendingLabCase[] | null;
   /** The patients this dentist has seen most recently at this branch; null for everyone else. */
   recent_patients?: { key: string; name: string; uhid: string | null; what: string; at: string | null; url: string }[] | null;
   performance?: { consultations_week: number; consultations_month: number; treatments_month: number } | null;
+  /** What a dentist reads before calling each patient in; null for everyone else. */
+  briefs?: Record<number, Brief> | null;
+  availability?: Availability | null;
+  money?: DayMoney | null;
+  tomorrow?: Booking[] | null;
+  dental_support?: boolean;
   encounter_label: string;
-  links: { self: string; call_next: string | null; calendar: string | null; follow_ups: string | null; patients?: string | null; treatment_plans?: string | null; lab?: string | null; queue?: string | null };
+  links: { self: string; call_next: string | null; calendar: string | null; follow_ups: string | null; patients?: string | null; treatment_plans?: string | null; lab?: string | null; queue?: string | null; check_in?: string | null };
 }
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A75]/35 focus-visible:ring-offset-1';
-const PRIMARY = cn('inline-flex h-10 items-center gap-2 rounded-full bg-[#0B7A75] px-4 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(23,59,96,0.18)] transition-colors hover:bg-[#085F5B] disabled:opacity-60', FOCUS);
-const QUIET = cn('inline-flex h-10 items-center gap-2 rounded-full border border-[#D6E7EC] bg-white px-4 text-[13px] font-semibold text-cx-nav-ink transition-colors hover:border-[#9CC9D3] hover:bg-[#F2FAFB]', FOCUS);
 const EMPTY = 'rounded-2xl bg-[#F5F9FB] px-4 py-8 text-center text-[13.5px] text-[#5B6478]';
 
 /** Queue and booking times are the clinic's wall clock with no offset: read the digits as they are. */
@@ -181,12 +191,12 @@ function SafetyChips({ flags, more = 0 }: { flags: Safety[]; more?: number }) {
   return (
     <span className="flex flex-wrap gap-1">
       {flags.map((flag) => (
-        <span key={`${flag.kind}-${flag.label}`} className="inline-flex items-center gap-1 rounded-full bg-cx-rose-bg px-2 py-0.5 text-[11.5px] font-semibold text-cx-rose-ink">
+        <Chip key={`${flag.kind}-${flag.label}`} tone="rose">
           <AlertTriangle className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
           {flag.label}
-        </span>
+        </Chip>
       ))}
-      {more > 0 && <span className="rounded-full bg-cx-rose-bg px-2 py-0.5 text-[11.5px] font-semibold text-cx-rose-ink">+{more}</span>}
+      {more > 0 && <Chip tone="rose">+{more}</Chip>}
     </span>
   );
 }
@@ -238,6 +248,7 @@ export type Entry = {
   registration: 'new' | 'repeat' | null;
   row: QueueRow | null;
   patientUrl: string | null;
+  bookingId?: number;
 };
 
 const KIND: Record<Entry['kind'], { label: string; tone: string }> = {
@@ -275,6 +286,7 @@ export function fromRow(row: QueueRow, kind: Entry['kind']): Entry {
 function fromBooking(booking: Booking): Entry {
   return {
     key: `b${booking.id}`,
+    bookingId: booking.id,
     kind: 'scheduled',
     name: booking.patient?.name ?? booking.new_case?.name ?? 'Patient',
     uhid: booking.patient?.uhid ?? (booking.new_case ? 'New patient' : null),
@@ -322,22 +334,16 @@ function PatientQueue({ entries, filter, onFilter, isDoctor, waitingCount, longe
       aside={<span className="hidden text-[13px] text-[#6E6E73] sm:block">{waitingCount > 0 ? `${waitingCount} waiting${longest > 0 ? ` · longest ${longest} min` : ''}` : 'Nobody is waiting'}</span>}
     >
       {!isDoctor && <p className="mb-3 text-[12.5px] text-[#5B6478]">Everyone at this branch today. Open a patient to see their record and safety alerts; the dentist starts the visit.</p>}
-      <div role="group" aria-label="Show" className="mb-3 flex flex-wrap gap-2">
-        {chips.map((chip) => (
-          <button
-            key={chip.key}
-            type="button"
-            aria-pressed={filter === chip.key}
-            onClick={() => {
-              onFilter(chip.key);
-              setExpanded(false);
-            }}
-            className={cn('inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors', FOCUS, filter === chip.key ? 'bg-gradient-to-r from-[#0F766E] to-[#0891B2] text-white' : 'bg-[#F0F9FA] text-[#0A6C75] hover:bg-[#E2F3F5]')}
-          >
-            {chip.label}
-            <span className={cn('rounded-full px-1.5 text-[12px] font-bold', filter === chip.key ? 'bg-white/25' : 'bg-white')}>{chip.count}</span>
-          </button>
-        ))}
+      <div className="mb-3">
+        <FilterSelect
+          label="Show"
+          value={filter}
+          onChange={(key) => {
+            onFilter(key as typeof filter);
+            setExpanded(false);
+          }}
+          options={chips.map((chip) => ({ value: chip.key, label: `${chip.label} (${chip.count})` }))}
+        />
       </div>
 
       {visible.length === 0 ? (
@@ -383,9 +389,9 @@ export function QueueLine({ entry, position, onStart, busy, detailed = false, re
           <span className="text-[12.5px] text-cx-text-2">{entry.uhid}</span>
         </p>
         <p className="flex flex-wrap gap-1.5 text-[12px]">
-          {entry.priority === 'emergency' && <span className="rounded-full bg-cx-rose-bg px-2 py-0.5 font-semibold text-cx-rose-ink">Emergency</span>}
-          {entry.priority === 'urgent' && <span className="rounded-full bg-cx-amber-bg px-2 py-0.5 font-semibold text-cx-amber-ink">Urgent</span>}
-          {entry.registration && <span className={cn('rounded-full px-2 py-0.5 font-semibold', entry.registration === 'new' ? 'bg-cx-blue-bg text-cx-blue-ink' : 'bg-cx-teal-bg text-cx-teal-ink')}>{entry.registration === 'new' ? 'New patient' : 'Repeat patient'}</span>}
+          {entry.priority === 'emergency' && <Chip tone="rose">Emergency</Chip>}
+          {entry.priority === 'urgent' && <Chip tone="amber">Urgent</Chip>}
+          {entry.registration && <Chip tone={entry.registration === 'new' ? 'blue' : 'teal'}>{entry.registration === 'new' ? 'New patient' : 'Repeat patient'}</Chip>}
           {!detailed && entry.time && <span className="rounded-full bg-cx-slate-bg px-2 py-0.5 font-medium text-cx-slate-ink">{entry.walkIn ? `Walk-in ${entry.time}` : entry.time}</span>}
           {detailed && <span className="rounded-full bg-cx-slate-bg px-2 py-0.5 font-medium text-cx-slate-ink">{row ? (row.booked_for ? `Appointment ${clock(row.booked_for)}` : 'Walk-in') : `Appointment ${entry.time ?? ''}`}</span>}
           {detailed && row?.checked_in_at && <span className="rounded-full bg-cx-slate-bg px-2 py-0.5 font-medium text-cx-slate-ink">Arrived {clock(row.checked_in_at)}</span>}
@@ -404,21 +410,21 @@ export function QueueLine({ entry, position, onStart, busy, detailed = false, re
         <SafetyChips flags={entry.safety} more={entry.safetyMore} />
       </div>
       <div className="ml-auto flex shrink-0 flex-col items-end gap-2">
-        <span className={cn('rounded-full px-2.5 py-1 text-[11.5px] font-semibold', note?.status === 'draft' ? 'bg-cx-amber-bg text-cx-amber-ink' : kind.tone)}>{note?.status === 'draft' ? 'Note in draft' : kind.label}</span>
+        <span className={cn('rounded-full px-2.5 py-1 text-[12px] font-bold', note?.status === 'draft' ? 'bg-[#FFFBEB] text-[#B45309]' : kind.tone)}>{note?.status === 'draft' ? 'Note in draft' : kind.label}</span>
         <div className="flex flex-wrap justify-end gap-2">
           {entry.patientUrl && (
-            <Link href={entry.patientUrl} className={QUIET} aria-label={`Open ${entry.name}'s record`}>
+            <Link href={entry.patientUrl} className={BTN_SM} aria-label={`Open ${entry.name}'s record`}>
               Open patient
             </Link>
           )}
           {canStart && row && (
-            <button type="button" onClick={() => onStart(row)} disabled={busy} className={PRIMARY}>
+            <button type="button" onClick={() => onStart(row)} disabled={busy} className={BTN_PRIMARY}>
               <Stethoscope className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               {resumable ? 'Resume' : entry.kind === 'consulting' ? 'Continue' : 'Start consultation'}
             </button>
           )}
           {note && (
-            <Link href={note.url} className={QUIET}>
+            <Link href={note.url} className={BTN_SM}>
               {note.status === 'draft' && !readOnly ? 'Finish note' : 'Open note'}
             </Link>
           )}
@@ -876,15 +882,15 @@ function QuickActions({ links, next, canStart, onStart, busy }: { links: TodayPr
 
 export default function TodayIndex(props: TodayProps) {
   return (
-    <ClinicPortalShell title="Dashboard">
+    <ClinicPortalShell title="My Day">
       <DoctorDashboard {...props} />
     </ClinicPortalShell>
   );
 }
 
-function DoctorDashboard({ branch, is_doctor: isDoctor, doctor, me, today, schedule, scheduled_today: scheduledToday, results, pending_work: pendingWork, active_treatments: activeTreatments, follow_ups: followUps, lab_cases: labCases, lab_pending: labPending, recent_patients: recentPatients, performance, links }: TodayProps) {
+function DoctorDashboard({ branch, is_doctor: isDoctor, doctor, me, today, schedule, scheduled_today: scheduledToday, results, pending_work: pendingWork, active_treatments: activeTreatments, follow_ups: followUps, lab_cases: labCases, covering, lab_pending: labPending, recent_patients: recentPatients, performance, briefs, availability, money, tomorrow, dental_support: dentalSupport, links }: TodayProps) {
   // New arrivals and the desk's changes come in without a reload.
-  useLiveProps(['today'], { pollMs: 30_000 });
+  useLiveProps(['today', 'briefs', 'schedule', 'money', 'tomorrow'], { pollMs: 30_000 });
   const { errors } = usePage<{ errors: Record<string, string> }>().props;
   const { busy, start } = useStart();
   const [filter, setFilter] = useState<Filter>('all');
@@ -897,7 +903,6 @@ function DoctorDashboard({ branch, is_doctor: isDoctor, doctor, me, today, sched
   const signed = seen.length - todayDrafts.length;
   const [next] = waiting;
   const longest = waiting.reduce((max, row) => Math.max(max, row.wait_minutes ?? 0), 0);
-  const first = doctor?.name.replace(/^dr\.?\s+/i, '').split(/\s+/)[0] ?? null;
   const total = waiting.length + withMe.length + seen.length + toArrive.length;
 
   // The queue in the order the doctor works it: who is inside, who waits (calling order), who is still to come, who is done.
@@ -938,10 +943,97 @@ function DoctorDashboard({ branch, is_doctor: isDoctor, doctor, me, today, sched
     </>
   ) : null;
 
+  // A dentist gets the Clinical Command Center: the same records, laid out around their patient queue.
+  if (briefs) {
+    // What is still the dentist's to do; shown in the header only while there is something.
+    const late = (labPending ?? []).filter((row) => row.delayed);
+    // Notes to sign and late lab work are the header's reminders; the rest of the doctor's work sits in the sections below the day.
+    const reminders = [
+      todayDrafts.length > 0 ? { label: `${todayDrafts.length} ${todayDrafts.length === 1 ? 'note' : 'notes'} to sign`, href: todayDrafts[0].encounter!.url } : null,
+      late.length > 0 ? { label: `${late.length} lab ${late.length === 1 ? 'case' : 'cases'} late`, href: late[0].url } : null,
+    ].filter((item): item is { label: string; href: string } => item !== null);
+
+    return (
+      <Canvas>
+        <div className="mx-auto w-full max-w-[1440px] space-y-4 pb-6">
+          {errors?.consultation && (
+            <p role="alert" className="rounded-xl bg-cx-rose-bg px-4 py-3 text-[13px] font-medium text-cx-rose-ink">
+              {errors.consultation}
+            </p>
+          )}
+          <DoctorDay
+            doctor={doctor?.name ?? me.name}
+            branch={branch.name}
+            availability={availability ?? null}
+            appointments={schedule?.appointments ?? null}
+            tomorrow={tomorrow ?? null}
+            reminders={reminders}
+            money={money ?? null}
+            entries={entries}
+            briefs={briefs}
+            links={links}
+            onStart={start}
+            busy={busy}
+          />
+
+          <h2 className="px-1 text-[13px] font-bold uppercase tracking-[0.06em] text-[#475569]">Pending work and treatments</h2>
+          <div className="grid items-stretch gap-4 lg:grid-cols-2 lg:[&>:last-child:nth-child(odd)]:col-span-2 [&>*]:min-w-0 [&>*>*]:h-full">
+            {[
+              pendingWork || pending.length > 0 ? (
+                <div key="pending">
+                  <Widget id="pending" title="Pending clinical work" icon={BellRing} hue="red" className="scroll-mt-24">
+                    {pending.length > 0 ? <ActionList rows={pending} single /> : <p className="rounded-2xl bg-[#ECFDF5] px-4 py-8 text-center text-[13.5px] font-medium text-[#047857]">All clear. Nothing is waiting for you.</p>}
+                  </Widget>
+                </div>
+              ) : null,
+              followUps ? (
+                <div key="follow-ups">
+                  <FollowUpsDue data={followUps} url={links.follow_ups} />
+                </div>
+              ) : null,
+              labPending || labCases ? (
+                <div key="lab">{labPending ? <PendingLab rows={labPending} delayed={labCases?.delayed ?? 0} /> : <LabCases data={labCases!} url={links.lab ?? null} />}</div>
+              ) : null,
+              (covering ?? []).length > 0 ? (
+                <div key="covering">
+                  <Widget id="covering" title="Covering for another doctor" icon={Users} hue="teal">
+                    <ul className="divide-y divide-[#EEF4F3]">
+                      {covering!.map((cover) => (
+                        <li key={cover.id} className="py-2.5">
+                          {cover.patient?.url ? <Link href={cover.patient.url} className={cn('block break-words text-[14px] font-semibold text-[#1D1D1F] hover:text-[#0F766E]', FOCUS)}>{cover.patient.name}</Link> : <span className="text-[14px] font-semibold">{cover.patient?.name ?? 'Patient'}</span>}
+                          <span className="block text-[12.5px] text-[#6E6E73]">{[cover.for ? `${cover.for}'s patient` : null, cover.until ? `until ${shortDate(cover.until) ?? cover.until}` : null].filter(Boolean).join(' · ')}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </Widget>
+                </div>
+              ) : null,
+              activeTreatments ? (
+                <div key="treatments">
+                  <ActiveTreatments data={activeTreatments} url={links.treatment_plans ?? null} />
+                </div>
+              ) : null,
+              recentPatients ? (
+                <div key="recent">
+                  <RecentPatients rows={recentPatients} />
+                </div>
+              ) : null,
+              performance ? (
+                <div key="performance">
+                  <Performance data={performance} />
+                </div>
+              ) : null,
+            ].filter(Boolean)}
+          </div>
+        </div>
+      </Canvas>
+    );
+  }
+
   return (
     <Canvas>
       <div className="mx-auto w-full max-w-[1400px] space-y-4 pb-6">
-        <HospitalHero name={first ? `Dr. ${first}` : me.name.split(/\s+/)[0]} clinicName={[doctor?.practice, branch.name].filter(Boolean).join(' · ')} waiting={null} note={note}>
+        <HospitalHero name={me.name} clinicName={[doctor?.practice, branch.name].filter(Boolean).join(' · ')} waiting={null} note={note}>
           {((next && isDoctor) || links.calendar) && (
             <div className="mt-4 flex flex-wrap items-center gap-3">
               {next && isDoctor && (
@@ -979,7 +1071,17 @@ function DoctorDashboard({ branch, is_doctor: isDoctor, doctor, me, today, sched
           </p>
         )}
 
-        {today && (
+        {today && dentalSupport && (
+          <Widget id="your-day" title="Today" icon={CalendarDays} hue="teal">
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <StatusCard tone="info" icon={Users} label="Total patients" value={total} note="Checked in at this branch" onClick={() => pick('all')} active={filter === 'all'} />
+              <StatusCard tone="warning" icon={Clock3} label="Waiting" value={waiting.length} note={longest > 0 ? `Longest wait ${longest} min` : 'Ready for consultation'} onClick={() => pick('waiting')} active={filter === 'waiting'} />
+              <StatusCard tone="progress" icon={Stethoscope} label="In consultation" value={withMe.length} note={withMe[0]?.patient?.name ?? 'Nobody is with a dentist'} onClick={() => pick('consulting')} active={filter === 'consulting'} />
+              <StatusCard tone="done" icon={CheckCircle2} label="Completed" value={seen.length} note="Today's finished visits" onClick={() => pick('completed')} active={filter === 'completed'} />
+            </div>
+          </Widget>
+        )}
+        {today && !dentalSupport && (
           <CountsCard
             compact
             title="Today"

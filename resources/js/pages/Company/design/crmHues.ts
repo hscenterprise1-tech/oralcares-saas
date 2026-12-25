@@ -5,7 +5,7 @@
  * one by hand come from the same family: soft washes of blue, violet, teal,
  * green, amber, pink and coral.
  */
-export const CRM_HUES = ['#2F6BE4', '#7C6FE0', '#2A9DB0', '#2FA96B', '#E0932E', '#C2478C', '#EF6F4E'] as const;
+export const CRM_HUES = ['#235496', '#235496', '#0E8793', '#2FA96B', '#E0932E', '#0B6B76', '#EF6F4E'] as const;
 
 /**
  * The same colour for the same thing, every time.

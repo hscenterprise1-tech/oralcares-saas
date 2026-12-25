@@ -79,7 +79,7 @@ it('sends email when requested and user has not disabled it', function () {
     Mail::assertSent(EnterpriseNotificationMail::class);
 });
 
-it('dispatches SMS through integration engine when requested', function () {
+it('sends no SMS even when one is asked for: the pilot has no SMS channel', function () {
     $this->user->phone = '+1234567890';
     $this->user->save();
 
@@ -99,9 +99,8 @@ it('dispatches SMS through integration engine when requested', function () {
         'title' => 'SMS Alert',
     ]);
 
-    // Verify the SMS log was created via the channel
-    $this->assertDatabaseHas('ent_notification_logs', [
+    // No SMS channel is registered, so nothing is sent and nothing claims to have been.
+    $this->assertDatabaseMissing('ent_notification_logs', [
         'channel' => 'sms',
-        'status' => 'sent',
     ]);
 });

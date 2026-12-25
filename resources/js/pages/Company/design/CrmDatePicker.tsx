@@ -236,8 +236,9 @@ export function CrmDatePicker({
           <PopoverPrimitive.Content
             align="start"
             sideOffset={6}
+            aria-label="Choose a date"
             className={cn(
-              'z-50 rounded-[20px] bg-white p-3 shadow-ovs-crmLift',
+              'company-overlay z-50 rounded-[20px] bg-white p-3 shadow-ovs-crmLift',
               'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95'
             )}
           >

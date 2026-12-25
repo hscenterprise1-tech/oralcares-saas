@@ -1,0 +1,56 @@
+; OralCares — Supervisor programs. Copy to /etc/supervisor/conf.d/oralcares.conf, then:
+;   supervisorctl reread && supervisorctl update
+; `current` is the symlink to the live release; workers are restarted on every deploy with `php artisan queue:restart`
+; (release.sh does it), which makes each worker finish its job and exit, and Supervisor starts it again on the new code.
+;
+; --timeout must stay below the connection's retry_after (config/queue.php: max_job_timeout is 600, retry_after is above
+; it) or a job still running would be handed to a second worker.
+
+; Interactive pool: invitation and password mail (critical), notifications, provisioning, search indexing.
+[program:oralcares-interactive]
+process_name=%(program_name)s_%(process_num)02d
+command=php /var/www/oralcares/current/artisan queue:work redis --queue=critical,default,notifications,provisioning,search --sleep=1 --tries=1 --timeout=300 --max-time=3600
+directory=/var/www/oralcares/current
+user=www-data
+numprocs=4
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+stopwaitsecs=330
+redirect_stderr=true
+stdout_logfile=/var/log/oralcares/worker-interactive.log
+stdout_logfile_maxbytes=20MB
+stdout_logfile_backups=10
+
+; Long-job pool: imports, reports, maintenance.
+[program:oralcares-long]
+process_name=%(program_name)s_%(process_num)02d
+command=php /var/www/oralcares/current/artisan queue:work redis --queue=imports,reports,maintenance --sleep=3 --tries=1 --timeout=600 --max-time=3600
+directory=/var/www/oralcares/current
+user=www-data
+numprocs=1
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+stopwaitsecs=630
+redirect_stderr=true
+stdout_logfile=/var/log/oralcares/worker-long.log
+stdout_logfile_maxbytes=20MB
+stdout_logfile_backups=10
+
+; The scheduler. One process per server is enough: each scheduled task takes a Redis lock (onOneServer), so running it
+; on several servers does the work once. This replaces the `* * * * * php artisan schedule:run` cron line.
+[program:oralcares-scheduler]
+command=php /var/www/oralcares/current/artisan schedule:work
+directory=/var/www/oralcares/current
+user=www-data
+numprocs=1
+autostart=true
+autorestart=true
+stopasgroup=true
+redirect_stderr=true
+stdout_logfile=/var/log/oralcares/scheduler.log
+stdout_logfile_maxbytes=20MB
+stdout_logfile_backups=10

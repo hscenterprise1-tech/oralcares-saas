@@ -13,6 +13,7 @@ use App\Models\LabOrder;
 use App\Models\LabOrderAttachment;
 use App\Models\Patient;
 use App\Models\TreatmentRecord;
+use App\Services\Clinical\Departments;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -79,6 +80,11 @@ class LaboratoryCaseService
             if (! $locked->isEditable()) {
                 throw new DomainException('This consultation is signed. Order lab work in an open consultation.');
             }
+            $departments = app(Departments::class);
+            if ($departments->mode($locked->clinic, Departments::DENTAL_LAB) === Departments::NONE) {
+                throw new DomainException('Dental lab work is not available at this clinic.');
+            }
+            $details['laboratory_name'] = ($details['laboratory_name'] ?? null) ?: $departments->provider($locked->clinic, Departments::DENTAL_LAB);
             $txId = $details['treatment_record_id'] ?? null;
             if ($txId && ! TreatmentRecord::query()->withoutGlobalScopes()->whereKey($txId)->where('clinic_id', $locked->clinic_id)->where('patient_id', $locked->patient_id)->exists()) {
                 throw new InvalidArgumentException('That treatment is not this patient\'s.');

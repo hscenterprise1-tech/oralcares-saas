@@ -224,7 +224,7 @@ it('gives an owner who does not treat patients the owner\'s privileges from sign
 
     actAsOwnerModeMember($owner, $this->branch)->get('/clinic/dashboard')
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('ClinicPortal/CommandCenter/Index', false)
+            ->component('ClinicPortal/Dashboard/Index', false)
             ->where('clinic.owner_mode.owner', true)
             // Nothing to enter: Owner Mode is not offered at all.
             ->where('clinic.owner_mode.available', false));
@@ -241,8 +241,9 @@ it('gives an owner who does not treat patients the owner\'s privileges from sign
 it('keeps an owner who also works as a doctor in Doctor Mode until they enter Owner Mode, and back in it when they leave', function () {
     $owner = ownerModeMember($this->clinic, $this->branch, owner: true, role: ClinicRole::Doctor);
 
-    // Doctor Mode: a doctor's home (the Calendar) and permissions, no owner-only work.
-    actAsOwnerModeMember($owner, $this->branch)->get('/clinic/dashboard')->assertRedirect(route('clinic.appointments.index'));
+    // Doctor Mode: a doctor's dashboard and permissions, no owner-only work.
+    actAsOwnerModeMember($owner, $this->branch)->get('/clinic/dashboard')->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('ClinicPortal/Dashboard/Index', false)->missing('sections'));
     $this->get('/clinic/appointments')
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('ClinicPortal/Appointments/Index', false)
@@ -255,12 +256,13 @@ it('keeps an owner who also works as a doctor in Doctor Mode until they enter Ow
     // Owner Mode: the owner's home and every permission.
     $this->post('/clinic/owner-mode', ['password' => 'correct-horse'])->assertRedirect();
     $this->get('/clinic/dashboard')->assertInertia(fn (AssertableInertia $page) => $page
-        ->component('ClinicPortal/CommandCenter/Index', false)
+        ->component('ClinicPortal/Dashboard/Index', false)
         ->where('clinic.permissions', ClinicPermission::values()));
     $this->get('/clinic/__owner-only')->assertOk();
 
     // Leaving it is Doctor Mode again, on the doctor's own home.
     $this->delete('/clinic/owner-mode')->assertRedirect('/clinic/dashboard');
     $this->get('/clinic/__owner-only')->assertForbidden();
-    $this->get('/clinic/dashboard')->assertRedirect(route('clinic.appointments.index'));
+    $this->get('/clinic/dashboard')->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('ClinicPortal/Dashboard/Index', false)->missing('sections'));
 });

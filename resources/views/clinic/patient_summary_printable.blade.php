@@ -79,6 +79,7 @@
         @endif
     </table>
 
+    @if ($context['safety'])
     <h2>Safety</h2>
     <div><span class="label">Allergies</span>
         @forelse ($context['allergies'] as $allergy)<span class="chip alert">{{ $allergy }}</span>@empty <span class="muted">None recorded</span>@endforelse
@@ -87,6 +88,7 @@
         <div style="margin-top:6px"><span class="label">Alerts</span>
             @foreach ($context['alerts'] as $alert)<span class="chip">{{ $alert['text'] }}</span>@endforeach
         </div>
+    @endif
     @endif
 
     @if ($context['clinical'])

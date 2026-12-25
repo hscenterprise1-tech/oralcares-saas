@@ -8,7 +8,10 @@ use App\Models\ClinicEmployee;
 use App\Models\Patient;
 use App\Models\PatientTimelineEvent;
 use App\Models\PeriodontalExam;
+use App\Models\PeriodontalTooth;
+use App\Models\User;
 use App\Services\DentalChartService;
+use App\Services\Patient\CrossBranchClinicalAccess;
 use App\Services\Security\SecurityAudit;
 use DomainException;
 use Illuminate\Support\Collection;
@@ -86,15 +89,49 @@ class PeriodontalRecord
     }
 
     /**
-     * The patient's exams, newest first.
+     * The exams this member may read, newest first, under the rule for opening the consultation they were charted in
+     * (`CrossBranchClinicalAccess`); each one from another branch is audited.
      *
      * @return Collection<int, PeriodontalExam>
      */
-    public function history(Patient $patient, int $limit = 10): Collection
+    public function visibleTo(Patient $patient, User $user, int $limit = 10): Collection
+    {
+        $crossBranch = app(CrossBranchClinicalAccess::class);
+        $exams = $this->history($patient, $limit, $crossBranch->encounterBranchIds($user, $patient));
+        $exams->each(fn (PeriodontalExam $exam) => $exam->encounter && $crossBranch->record($user, $exam->encounter, 'periodontal_exam'));
+
+        return $exams;
+    }
+
+    /** The newest measurements of one tooth among the exams this member may read. */
+    public function latestTooth(Patient $patient, User $user, int $tooth): ?PeriodontalTooth
+    {
+        $crossBranch = app(CrossBranchClinicalAccess::class);
+        $branchIds = $crossBranch->encounterBranchIds($user, $patient);
+        $exams = PeriodontalExam::query()->withoutGlobalScopes()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
+            ->when($branchIds !== null, fn ($query) => $query->whereIn('encounter_id', ClinicalEncounter::query()->withoutGlobalScopes()->whereIn('branch_id', $branchIds ?: [0])->select('id')));
+        $row = PeriodontalTooth::query()->withoutGlobalScopes()->where('tooth_number', $tooth)->whereIn('periodontal_exam_id', $exams->select('id'))->latest('id')->first();
+
+        $encounter = $row ? ClinicalEncounter::query()->withoutGlobalScopes()->whereKey(PeriodontalExam::query()->withoutGlobalScopes()->whereKey($row->periodontal_exam_id)->value('encounter_id'))->first() : null;
+        if ($encounter) {
+            $crossBranch->record($user, $encounter, 'periodontal_exam');
+        }
+
+        return $row?->load(['exam' => fn ($query) => $query->withoutGlobalScopes()->select(['id', 'created_at'])]);
+    }
+
+    /**
+     * The patient's exams, newest first.
+     *
+     * @param  list<int>|null  $branchIds  only exams charted at these branches; null for every branch
+     * @return Collection<int, PeriodontalExam>
+     */
+    public function history(Patient $patient, int $limit = 10, ?array $branchIds = null): Collection
     {
         return PeriodontalExam::query()->withoutGlobalScopes()
             ->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)
-            ->with(['examiner:id,name', 'encounter:id,encounter_number,branch_id'])
+            ->when($branchIds !== null, fn ($query) => $query->whereIn('encounter_id', ClinicalEncounter::query()->withoutGlobalScopes()->whereIn('branch_id', $branchIds ?: [0])->select('id')))
+            ->with(['examiner:id,name', 'encounter' => fn ($query) => $query->withoutGlobalScopes()->select(['id', 'encounter_number', 'clinic_id', 'patient_id', 'branch_id'])])
             ->latest('id')->limit($limit)->get();
     }
 

@@ -12,6 +12,7 @@ use App\Models\ClinicDocument;
 use App\Models\ClinicEmployee;
 use App\Models\ClinicMembership;
 use App\Models\LabOrder;
+use App\Models\Patient;
 use App\Models\PatientCase;
 use App\Models\PatientVisit;
 use App\Models\TreatmentPlan;
@@ -159,10 +160,74 @@ class ClinicWorkAlerts
         return $sent;
     }
 
+    /** A result or report has just arrived: tell the doctor who asked, unless they filed it themselves. */
+    public function resultArrived(ClinicalOrderItem $item): void
+    {
+        $order = $item->order()->withoutGlobalScopes()->first();
+        $clinic = $order ? Clinic::query()->find($order->clinic_id) : null;
+        $user = $order ? $this->userOf((int) $order->orderer_id) : null;
+        if (! $clinic || ! $user || $user->id === auth()->id() || ! $this->enabled($clinic)) {
+            return;
+        }
+        $this->notify($user, $clinic, "result_in:{$item->id}:{$item->resulted_at?->timestamp}", new SendNotificationDTO(
+            title: 'A result has arrived',
+            message: "{$item->item_name} ({$order->order_number}) is ready for you to review.",
+            category: NotificationCategory::LAB,
+            priority: NotificationPriority::HIGH,
+            clinicId: $clinic->id,
+            actions: [new NotificationActionDTO('Open the order', route('clinic.orders.show', $order->id))],
+        ));
+    }
+
+    /**
+     * The X-ray room or the lab has called a patient: tell the front desk at that branch so they send them along. Once for each call.
+     */
+    public function patientCalled(ClinicalOrderItem $item, int $call): void
+    {
+        $order = $item->order()->withoutGlobalScopes()->first();
+        $clinic = $order ? Clinic::query()->find($order->clinic_id) : null;
+        if (! $order || ! $clinic || ! $this->enabled($clinic)) {
+            return;
+        }
+        $patient = Patient::query()->withoutGlobalScopes()->find($order->patient_id);
+        $where = $item->category === 'imaging' ? 'X-ray' : 'The lab';
+        foreach (array_keys($this->bookingManagers($clinic, [(int) $order->branch_id])) as $userId) {
+            $user = User::query()->find($userId);
+            if (! $user || $user->id === auth()->id()) {
+                continue;
+            }
+            $this->notify($user, $clinic, "patient_called:{$item->id}:{$call}", new SendNotificationDTO(
+                title: "{$where} is calling a patient",
+                message: trim(($patient?->full_name ?? 'A patient').' — '.$item->item_name.($item->body_site ? " ({$item->body_site})" : '')),
+                category: NotificationCategory::LAB,
+                priority: NotificationPriority::HIGH,
+                clinicId: $clinic->id,
+            ));
+        }
+    }
+
+    /** The dental lab says a case is ready or on its way: tell the requesting doctor. */
+    public function labWorkMoved(LabOrder $case, string $step): void
+    {
+        $clinic = Clinic::query()->find($case->clinic_id);
+        $user = $this->userOf((int) $case->requesting_doctor_id);
+        if (! $clinic || ! $user || $user->id === auth()->id() || ! $this->enabled($clinic)) {
+            return;
+        }
+        $this->notify($user, $clinic, "lab_{$step}:{$case->id}:".now()->format('Ymd'), new SendNotificationDTO(
+            title: $step === 'ready' ? 'Lab work is ready' : 'Lab work is on its way',
+            message: ($case->lab_order_number ?? 'Lab case').($case->restoration ? " ({$case->restoration})" : ''),
+            category: NotificationCategory::LAB,
+            priority: NotificationPriority::MEDIUM,
+            clinicId: $clinic->id,
+            actions: [new NotificationActionDTO('Open the patient', route('clinic.patients.show', ['patient' => $case->patient_id, 'zone' => 'clinical']))],
+        ));
+    }
+
     /** Lab cases past their due date and not back yet, to the requesting doctor and to whoever sent them. */
     public function overdueLabCases(Clinic $clinic): int
     {
-        $waiting = [LabCaseStatus::Requested, LabCaseStatus::Accepted, LabCaseStatus::InProduction, LabCaseStatus::QualityCheck, LabCaseStatus::ReadyForDelivery];
+        $waiting = [LabCaseStatus::Requested, LabCaseStatus::Accepted, LabCaseStatus::Design, LabCaseStatus::InProduction, LabCaseStatus::QualityCheck, LabCaseStatus::ReadyForDelivery, LabCaseStatus::Dispatched];
         $cases = LabOrder::query()->withoutGlobalScopes()->where('clinic_id', $clinic->id)
             ->whereIn('status', array_map(fn (LabCaseStatus $status) => $status->value, $waiting))
             ->whereNotNull('delivery_due_date')->where('delivery_due_date', '<', ClinicClock::now()->toDateString())

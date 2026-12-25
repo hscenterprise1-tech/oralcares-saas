@@ -22,7 +22,7 @@ class CrmSettingsController extends Controller
     public function index(): Response
     {
         return Inertia::render('Company/Crm/Settings/Index', [
-            'settings' => Gate::allows('company.settings.manage') ? $this->settings->forPage() : null,
+            'settings' => Gate::allows('company.crm.settings.manage') ? $this->settings->forPage() : null,
         ]);
     }
 
@@ -32,7 +32,7 @@ class CrmSettingsController extends Controller
      */
     public function update(Request $request): RedirectResponse
     {
-        Gate::authorize('company.settings.manage');
+        Gate::authorize('company.crm.settings.manage');
 
         $validated = $request->validate([
             'stale_lead_days' => ['nullable', 'integer', 'min:1', 'max:365'],

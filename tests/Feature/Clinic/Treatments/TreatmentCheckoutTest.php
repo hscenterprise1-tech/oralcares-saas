@@ -1,6 +1,7 @@
 <?php
 
 use App\ClinicRole;
+use App\Models\DiscountRequest;
 use App\Models\PatientBilling;
 use App\Models\PatientBillingItem;
 use App\Models\SecurityAuditLog;
@@ -18,6 +19,7 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-03 10:00', 'Asia/Kolkata'));
     $this->t = TreatmentFixture::make();
     $this->f = $this->t->f;
+    giveAdminMoney($this->f->clinic, $this->f->owner);
     $this->patient = $this->f->patient('Rajesh', 'Patel');
     $this->treatments = app(PatientTreatments::class);
     $this->tooth = fn (int $n) => ['targets' => ['tooth' => [['tooth_number' => $n]]]];
@@ -127,3 +129,20 @@ test('billing needs billing.create, a discount needs discount.apply, and another
 
     expect(PatientBilling::count())->toBe(0);
 });
+
+test('a treatment discount over the staff limit bills in full and waits for the owner', function (ClinicRole $role, float $discount, float $taken, int $asked) {
+    $this->f->clinic->update(['billing_config' => ['discount_limit_percent' => 10]]);
+    $owner = $this->t->actAsOwner();
+    $treatment = $this->treatments->start($this->patient, $this->t->rct('upfront', price: 8000), $this->f->doctorA, $this->f->branch, $owner, ($this->tooth)(16));
+    $member = ($this->as)($role);
+
+    $member()->postJson($this->charges, ['charges' => ["treatment:{$treatment->id}"], 'discount' => $discount])
+        ->assertCreated()->assertJsonPath('data.discount_pending', $asked === 1);
+
+    expect((float) PatientBilling::sole()->discount_amount)->toBe($taken)
+        ->and(DiscountRequest::query()->withoutGlobalScopes()->count())->toBe($asked);
+})->with([
+    'over the limit' => [ClinicRole::BillingStaff, 4000, 0.0, 1],
+    'at the limit' => [ClinicRole::BillingStaff, 800, 800.0, 0],
+    'an admin over the limit' => [ClinicRole::ClinicAdmin, 4000, 0.0, 1],
+]);

@@ -59,10 +59,10 @@ class ClinicNavigation
      * @var array<string, array{0: string, 1: string, 2: int}>
      */
     public const OWNER_SIDEBAR = [
-        'dashboard' => ['overview', 'Command Center', 10],
+        'dashboard' => ['overview', 'Dashboard', 10],
         'appointments' => ['overview', 'Calendar', 20],
         'patients' => ['operations', 'Patients', 10],
-        'front_desk' => ['operations', 'Front Desk & Queue', 20],
+        'front_desk' => ['operations', 'Reception', 20],
         'visits' => ['operations', 'Visits', 30],
         'treatment_plans' => ['operations', 'Treatment Plans', 40],
         'lab' => ['operations', 'Lab & Investigations', 50],
@@ -88,7 +88,7 @@ class ClinicNavigation
     ];
 
     /** The practitioner's own names for the shared pages, in their sidebar only. */
-    public const DOCTOR_SIDEBAR_LABELS = ['dashboard' => 'My dashboard', 'appointments' => 'My schedule', 'patients' => 'My patients', 'front_desk' => 'Patient queue'];
+    public const DOCTOR_SIDEBAR_LABELS = ['dashboard' => 'Dashboard', 'today' => 'My day', 'appointments' => 'My schedule', 'patients' => 'My patients', 'front_desk' => 'Patient queue'];
 
     /** The pages the practitioner's "Clinical work" group holds. */
     public const DOCTOR_CLINICAL_WORK = ['treatment_plans', 'lab', 'imaging', 'follow_ups', 'investigations'];
@@ -99,16 +99,21 @@ class ClinicNavigation
     /**
      * The dentist's whole menu, in order: key => label. Lab work and prescriptions have no entry of their own — both
      * belong to the patient and the visit, and lab cases still open are listed on the dashboard. Everything else the
-     * member may open stays reachable (dashboard links, tabs, search, the account menu).
+     * member may open stays reachable (dashboard links, tabs, search, the account menu). The money pages are listed
+     * only when the owner has given them to this dentist: a doctor's role holds none of their permissions.
      *
      * @var array<string, string>
      */
     public const DENTIST_SIDEBAR = [
         'dashboard' => 'Dashboard',
+        'today' => 'My Day',
         'patients' => 'My Patients',
         'my_queue' => 'My Queue',
         'treatment_plans' => 'Treatment Plans',
         'follow_ups' => 'Follow-ups',
+        'billing' => 'Billing',
+        'expenses' => 'Expenses',
+        'payroll' => 'Payroll',
         'reports' => 'My Reports',
     ];
 
@@ -130,12 +135,18 @@ class ClinicNavigation
      */
     public const DOMAINS = [
         [
-            'key' => 'dashboard', 'label' => 'Home', 'icon' => 'dashboard', 'section' => 'main', 'order' => 10,
+            'key' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'dashboard', 'section' => 'main', 'order' => 10,
             'route' => 'clinic.dashboard',
             'keywords' => ['home', 'overview', 'command center', 'today'],
         ],
         [
             // The dentist's patients for today, by where each stands (`for()` drops it for anyone else).
+            // A practitioner's working page: their patients of the day, where consultations start.
+            'key' => 'today', 'label' => 'My Day', 'icon' => 'doctor', 'section' => 'main', 'order' => 15,
+            'route' => 'clinic.consultations.index', 'requires' => ['workspace' => ['today'], 'permissions' => ['clinical.view'], 'module' => 'patients'],
+            'keywords' => ['my day', 'consultation', 'my patients'],
+        ],
+        [
             'key' => 'my_queue', 'label' => 'My Queue', 'icon' => 'waiting', 'section' => 'main', 'order' => 35,
             'route' => 'clinic.consultations.queue', 'requires' => ['workspace' => ['today'], 'permissions' => ['clinical.view'], 'module' => 'patients'],
             'keywords' => ['my queue', 'waiting', 'in consultation', 'completed', 'no show'],
@@ -153,7 +164,7 @@ class ClinicNavigation
         ],
         [
             // The front office's one queue destination (the Reception control center).
-            'key' => 'front_desk', 'label' => 'Queue', 'icon' => 'waiting', 'section' => 'group', 'order' => 40, 'group' => 'patients',
+            'key' => 'front_desk', 'label' => 'Reception', 'icon' => 'waiting', 'section' => 'group', 'order' => 40, 'group' => 'patients',
             'route' => 'clinic.reception', 'requires' => ['workspace' => ['front_desk'], 'module' => 'patients'],
             'keywords' => ['reception', 'front desk', 'waiting', 'check in'],
         ],
@@ -206,9 +217,15 @@ class ClinicNavigation
             'keywords' => ['plan', 'estimate', 'accepted', 'pending treatment'],
         ],
         [
+            // The clinic's own X-ray, lab and dental lab work lists (`DepartmentWorkController`).
+            'key' => 'department_work', 'label' => 'Department work', 'icon' => 'orders', 'section' => 'group', 'order' => 78, 'group' => 'patients',
+            'route' => 'clinic.department-work.index', 'requires' => ['permissions' => ['imaging.manage', 'diagnostics.manage', 'dental_lab.manage'], 'module' => 'patients'],
+            'keywords' => ['x-ray', 'lab', 'dental lab', 'department', 'work list'],
+        ],
+        [
             // Every X-ray and tooth photo (plan capability `xray`).
             'key' => 'imaging', 'label' => 'X-rays', 'icon' => 'imaging', 'section' => 'group', 'order' => 77, 'group' => 'patients',
-            'route' => 'clinic.imaging.index', 'requires' => ['permissions' => ['clinical.view'], 'capabilities' => ['xray'], 'module' => 'patients'],
+            'route' => 'clinic.imaging.index', 'requires' => ['permissions' => ['clinical.view', 'imaging.manage'], 'capabilities' => ['xray'], 'module' => 'patients'],
             'keywords' => ['xray', 'x-ray', 'opg', 'imaging', 'photo', 'radiograph'],
         ],
         [
@@ -232,7 +249,7 @@ class ClinicNavigation
         [
             // Spending the clinic records and approves. A tab of Billing for whoever opens it from there; the owner's sidebar lists it too.
             'key' => 'expenses', 'label' => 'Expenses', 'icon' => 'expenses', 'section' => 'group', 'order' => 52,
-            'route' => 'clinic.expenses.index', 'requires' => ['permissions' => ['expense.manage']],
+            'route' => 'clinic.expenses.index', 'requires' => ['permissions' => ['expense.view']],
             'keywords' => ['spending', 'rent', 'supplies', 'bills paid'],
         ],
         [
@@ -332,10 +349,8 @@ class ClinicNavigation
         $domains ??= self::DOMAINS;
         usort($domains, fn (array $a, array $b) => ($a['order'] ?? 0) <=> ($b['order'] ?? 0));
 
-        // One dashboard per job: the Command Center for whoever runs the clinic, the Front Desk for reception
-        // (the Dashboard entry opens it, and it is not listed twice), the Doctor Dashboard (Today) for a
-        // practitioner. There is no staff dashboard any more, so anyone else has no Dashboard entry: their
-        // home is already in the list (the Calendar, or Billing).
+        // Everyone's Dashboard is `clinic.dashboard`, which shows the dashboard of their job (`DashboardAccess`);
+        // the desk's queue and a practitioner's day are pages of their own beside it.
         $receptionHome = ClinicWorkspaces::receptionHome($access);
         $commandCenter = ClinicWorkspaces::commandCenter($access);
         $doctorHome = ClinicWorkspaces::doctorHome($access);
@@ -348,42 +363,50 @@ class ClinicNavigation
 
         $resolved = [];
         foreach ($domains as $domain) {
+            // The front office works the queue all day: it is in their sidebar, beside the Dashboard.
             if ($receptionHome && $domain['key'] === 'front_desk') {
-                continue;
+                $domain = ['section' => 'main', 'order' => 15] + $domain;
+            }
+            // The department's work list is the main page of whoever does that work, beside their Dashboard.
+            if ($domain['key'] === 'department_work' && ! $commandCenter) {
+                $domain = ['section' => 'main', 'order' => 15] + $domain;
             }
             // My Queue is the dentist's own; the dentist has no separate Lab page (cases live on the patient and visit).
             if (($domain['key'] === 'my_queue' && ! $dentist) || ($domain['key'] === 'lab' && $dentist)) {
-                continue;
-            }
-            if ($domain['key'] === 'dashboard' && ! $commandCenter && ! $receptionHome && ! $doctorHome && ! $supportHome) {
                 continue;
             }
             // "My profile" is the practitioner's own sidebar entry; the owner keeps the Staff page for everyone's.
             if ($domain['key'] === 'profile' && (! $doctorHome || $commandCenter)) {
                 continue;
             }
-            // A practitioner's Dashboard is their day of patients (the Doctor Dashboard).
-            if ($doctorHome && $domain['key'] === 'dashboard') {
-                $domain = ['route' => 'clinic.consultations.index', 'requires' => ['workspace' => ['today']], 'keywords' => [...($domain['keywords'] ?? []), 'queue', 'waiting', 'consultation', 'my patients']] + $domain;
-            }
             // A practitioner without the clinic's reports gets their own: their work, scoped to them (`ClinicReports::scopedPractitioner`).
             if ($doctorHome && ! $commandCenter && $domain['key'] === 'reports') {
                 $domain = ['label' => 'My reports', 'requires' => ['workspace' => ['today']], 'keywords' => [...($domain['keywords'] ?? []), 'my work', 'my patients', 'my treatments']] + $domain;
             }
-            if ($supportHome && $domain['key'] === 'dashboard') {
-                $domain = ['route' => 'clinic.consultations.index', 'label' => 'Today', 'requires' => ['permissions_all' => ['clinical.view', 'queue.manage'], 'module' => 'patients']] + $domain;
+            if ($supportHome && $domain['key'] === 'today') {
+                $domain = ['requires' => ['permissions_all' => ['clinical.view', 'queue.manage'], 'module' => 'patients']] + $domain;
             }
             if ($labHome && $domain['key'] === 'lab') {
                 $domain = ['section' => 'main'] + $domain;
             }
             // The books are read from the money reports (`ClinicReports::seesMoneyReports`).
             if ($billingDesk && $domain['key'] === 'reports') {
-                $domain = ['requires' => ['permissions_all' => ['reports.view', 'billing.view'], 'workspace' => ['billing']]] + $domain;
+                $domain = ['requires' => ['permissions_all' => ['reports.view', 'reports.financial', 'billing.view'], 'workspace' => ['billing']]] + $domain;
             }
-            if ($receptionHome && $domain['key'] === 'dashboard') {
-                $domain = ['route' => 'clinic.reception', 'group' => 'patients', 'tab' => 'Queue', 'requires' => ['workspace' => ['front_desk'], 'module' => 'patients'], 'keywords' => [...($domain['keywords'] ?? []), 'reception', 'front desk', 'queue', 'waiting', 'check in']] + $domain;
+            // Whoever runs the clinic reaches their own patients through the Doctor dashboard.
+            if ($domain['key'] === 'today' && $commandCenter) {
+                continue;
+            }
+            // No dashboard entry for someone with nothing to see on one (`ClinicWorkspaces::home`).
+            if ($domain['key'] === 'dashboard' && ClinicWorkspaces::home($access) !== 'clinic.dashboard') {
+                continue;
             }
             $route = $domain['route'] ?? null;
+            // Treatment plans are not part of the accounts' work: billing view alone does not open them.
+            if ($domain['key'] === 'treatment_plans' && ! $access->allows(['permissions' => ['clinical.view', 'front_office.operate', 'package.sell']])) {
+                continue;
+            }
+
             $requires = $domain['requires'] ?? [];
             if (! $access->allows($route === null ? $requires : $requires + ['route' => $route])) {
                 continue;

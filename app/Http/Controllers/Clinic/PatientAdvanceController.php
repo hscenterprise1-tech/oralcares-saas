@@ -57,7 +57,7 @@ class PatientAdvanceController extends Controller
     public function apply(Request $request, Patient $patient): RedirectResponse
     {
         abort_unless($patient->clinic_id === $this->clinicContext->clinic()?->id, 404);
-        $this->authorize('view', $patient);
+        $this->authorize('handleMoney', $patient);
         $data = $request->validate(['bill_id' => ['required', 'integer'], 'amount' => ['required', 'numeric', 'gt:0']]);
         $bill = PatientBilling::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)->findOrFail($data['bill_id']);
         $this->assertMember($request, $bill->branch_id, ClinicPermission::PaymentCollect);
@@ -73,7 +73,7 @@ class PatientAdvanceController extends Controller
     private function branchFor(Patient $patient, ClinicPermission $permission): Branch
     {
         abort_unless($patient->clinic_id === $this->clinicContext->clinic()?->id, 404);
-        $this->authorize('view', $patient);
+        $this->authorize('handleMoney', $patient);
         $branch = $this->clinicContext->branch() ?? abort(403);
         $this->assertMember(request(), $branch->id, $permission);
 

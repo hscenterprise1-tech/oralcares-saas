@@ -10,7 +10,8 @@ import {
   CrmPageStat,
   CrmSection,
 } from '@/pages/Company/design';
-import { moduleRail, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { useModuleRail } from '@/pages/Company/design/useModuleRail';
 
 /**
  * The signed-in person's own profile and password.
@@ -50,10 +51,12 @@ export default function Profile({ profile }: Props) {
 
   const initial = (profile.name || '?').charAt(0).toUpperCase();
 
+  const rail = useModuleRail('home');
+
   return (
     <CompanyShell
       title="Profile"
-      rail={moduleRail('home')}
+      rail={rail}
       settingsHref={moduleSettingsHref('home')}
     >
       <CrmPageHead
@@ -62,7 +65,7 @@ export default function Profile({ profile }: Props) {
         description="Your name, sign-in email, WhatsApp number and password."
         stats={
           <>
-            <CrmPageStat icon={UserRound} hue="#2F6BE4" value={profile.name} caption="Signed in as" />
+            <CrmPageStat icon={UserRound} hue="#235496" value={profile.name} caption="Signed in as" />
             <CrmPageStat
               icon={profile.verified ? CheckCircle2 : Mail}
               hue={profile.verified ? '#2FA96B' : '#E0A02E'}
@@ -78,7 +81,7 @@ export default function Profile({ profile }: Props) {
           title="Profile information"
           description="Your account's name and email address."
           icon={UserRound}
-          hue="#2F6BE4"
+          hue="#235496"
         >
           <div className="mb-5 flex items-center gap-3 rounded-2xl bg-ovs-crm-surface-inset px-4 py-3">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ovs-crm-accent-teal text-[15px] font-bold text-white">
@@ -155,7 +158,7 @@ export default function Profile({ profile }: Props) {
           title="Update password"
           description="Use a long, random password to keep the account secure."
           icon={KeyRound}
-          hue="#7C6FE0"
+          hue="#235496"
         >
           <form onSubmit={savePassword} className="space-y-4">
             <CrmFormField label="Current password" error={password.errors.current_password}>

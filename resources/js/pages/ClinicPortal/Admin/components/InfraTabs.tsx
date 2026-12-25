@@ -6,7 +6,7 @@ export interface InfraLinks {
   rooms: string;
 }
 
-/** The three places a clinic's layout is set up, as tabs above each. The hrefs come from the server. */
+/** The places a clinic's layout is set up, as tabs above each. The hrefs come from the server. */
 export function InfraTabs({ active, links }: { active: keyof InfraLinks; links: InfraLinks }) {
   return (
     <LinkTabs
@@ -15,7 +15,6 @@ export function InfraTabs({ active, links }: { active: keyof InfraLinks; links: 
       tabs={[
         { key: 'branches', label: 'Branches', href: links.branches, active: active === 'branches' },
         { key: 'departments', label: 'Departments', href: links.departments, active: active === 'departments' },
-        { key: 'rooms', label: 'Rooms & chairs', href: links.rooms, active: active === 'rooms' },
       ]}
     />
   );

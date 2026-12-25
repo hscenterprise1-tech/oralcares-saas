@@ -35,7 +35,8 @@ import {
   CrmSelect,
 } from '@/pages/Company/design';
 import { cn } from '@/lib/utils';
-import { moduleRail, moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { moduleSettingsHref } from '@/ovs/layouts/sidebar-configs';
+import { useModuleRail } from '@/pages/Company/design/useModuleRail';
 import { notificationApi } from './notificationApi';
 
 /**
@@ -71,25 +72,25 @@ const CATEGORY: Record<string, { label: string; icon: LucideIcon; hue: string }>
   task: { label: 'Task', icon: ListChecks, hue: '#2AA79B' },
   approval: { label: 'Approval', icon: BadgeCheck, hue: '#EF5B39' },
   reminder: { label: 'Reminder', icon: AlarmClock, hue: '#E0A02E' },
-  subscription: { label: 'Subscription', icon: CreditCard, hue: '#7C6FE0' },
+  subscription: { label: 'Subscription', icon: CreditCard, hue: '#235496' },
   billing: { label: 'Billing', icon: FileText, hue: '#2AA79B' },
-  workflow: { label: 'Workflow', icon: Workflow, hue: '#7C6FE0' },
-  patient: { label: 'Patient', icon: UserRound, hue: '#2F6BE4' },
-  doctor: { label: 'Doctor', icon: Stethoscope, hue: '#2F6BE4' },
-  reception: { label: 'Reception', icon: ConciergeBell, hue: '#3E93A3' },
-  lab: { label: 'Lab', icon: FlaskConical, hue: '#C25A8A' },
-  prescription: { label: 'Prescription', icon: Pill, hue: '#C25A8A' },
+  workflow: { label: 'Workflow', icon: Workflow, hue: '#235496' },
+  patient: { label: 'Patient', icon: UserRound, hue: '#235496' },
+  doctor: { label: 'Doctor', icon: Stethoscope, hue: '#235496' },
+  reception: { label: 'Reception', icon: ConciergeBell, hue: '#0E8793' },
+  lab: { label: 'Lab', icon: FlaskConical, hue: '#0B6B76' },
+  prescription: { label: 'Prescription', icon: Pill, hue: '#0B6B76' },
   inventory: { label: 'Inventory', icon: Boxes, hue: '#E0894A' },
-  information: { label: 'Information', icon: Info, hue: '#2F6BE4' },
+  information: { label: 'Information', icon: Info, hue: '#235496' },
   success: { label: 'Success', icon: CheckCircle2, hue: '#2FA96B' },
   warning: { label: 'Warning', icon: AlertTriangle, hue: '#E0A02E' },
   critical: { label: 'Critical', icon: Siren, hue: '#D6364B' },
   security: { label: 'Security', icon: ShieldAlert, hue: '#D6364B' },
-  audit: { label: 'Audit', icon: ScrollText, hue: '#7C6FE0' },
+  audit: { label: 'Audit', icon: ScrollText, hue: '#235496' },
   system: { label: 'System', icon: Settings, hue: '#565F73' },
 };
 
-const FALLBACK = { label: 'Notification', icon: Bell, hue: '#2F6BE4' };
+const FALLBACK = { label: 'Notification', icon: Bell, hue: '#235496' };
 
 const formatTime = (value: string): string =>
   new Date(value).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -98,7 +99,7 @@ function RowActions({ isUnread, onRead, onArchive }: { isUnread: boolean; onRead
   return (
     <div className="flex gap-3 text-[12px] font-semibold">
       {isUnread && (
-        <button type="button" onClick={onRead} className="text-[#2F6BE4] hover:underline">
+        <button type="button" onClick={onRead} className="text-[#235496] hover:underline">
           Mark read
         </button>
       )}
@@ -172,10 +173,12 @@ export default function Notifications() {
 
   const unread = items.filter((item) => ! item.read_at).length;
 
+  const rail = useModuleRail('home');
+
   return (
     <CompanyShell
       title="Notifications"
-      rail={moduleRail('home')}
+      rail={rail}
       settingsHref={moduleSettingsHref('home')}
     >
       <CrmPageHead
@@ -262,7 +265,7 @@ export default function Notifications() {
               return (
                 <li
                   key={item.id}
-                  className={cn('flex gap-3 px-4 py-4 transition-colors sm:gap-4 sm:px-5', isUnread ? 'bg-[#2F6BE40D]' : 'hover:bg-ovs-crm-surface-muted')}
+                  className={cn('flex gap-3 px-4 py-4 transition-colors sm:gap-4 sm:px-5', isUnread ? 'bg-[#2354960D]' : 'hover:bg-ovs-crm-surface-muted')}
                 >
                   <span
                     className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl"
@@ -276,7 +279,7 @@ export default function Notifications() {
                       <p className={cn('text-[14px] text-ovs-crm-text-primary', isUnread ? 'font-semibold' : 'font-medium')}>
                         {item.data.title ?? item.title ?? style.label}
                       </p>
-                      {isUnread && <span className="h-2 w-2 rounded-full bg-[#2F6BE4]" aria-label="Unread" />}
+                      {isUnread && <span className="h-2 w-2 rounded-full bg-[#235496]" aria-label="Unread" />}
                       <span
                         className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
                         style={{ backgroundColor: `${style.hue}1A`, color: style.hue }}

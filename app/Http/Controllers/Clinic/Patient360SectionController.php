@@ -11,6 +11,7 @@ use App\Services\DentalChartService;
 use App\Services\Patient\Patient360\Patient360Access;
 use App\Services\Patient\Patient360\Patient360SectionPolicy;
 use App\Services\Patient\Patient360\Patient360Sections;
+use App\Services\Patient\Patient360\PatientReportsFeed;
 use App\Services\Patient\PatientCaseLifecycle;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
@@ -57,7 +58,10 @@ class Patient360SectionController extends Controller
                 $patient, $user, $request->validate(['status' => ['nullable', Rule::in(['pending', 'ordered', 'collected', 'resulted', 'reviewed', 'cancelled'])]])['status'] ?? null, $page,
             ),
             'billing' => $this->sections->billing($patient, $user, $page),
-            'documents' => $this->sections->documents($patient, $user, $page),
+            // `feed=1`: the one list of reports and documents of every kind, each kind only for whoever may read it.
+            'documents' => $request->boolean('feed')
+                ? app(PatientReportsFeed::class)->build($patient, $user, $request->query('source') ? (string) $request->query('source') : null, $page)
+                : $this->sections->documents($patient, $user, $page),
             'follow-ups' => $this->sections->followUps($patient, $user),
             'communications' => $this->sections->communications($patient, $user, $page),
             'requests' => $this->sections->requests($patient, $user, $page),

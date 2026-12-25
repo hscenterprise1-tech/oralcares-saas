@@ -114,7 +114,7 @@ export function CrmSection({
  * the product read as separately built screens; this exists so none of them has
  * to make that choice again.
  */
-const STAT_HUES = ['#2F6BE4', '#2FA96B', '#7C6FE0', '#E0A02E', '#EF5B39', '#2AA79B'];
+const STAT_HUES = ['#235496', '#2FA96B', '#235496', '#E0A02E', '#EF5B39', '#2AA79B'];
 
 /**
  * The one "go back" control: a small pill naming where it goes, on its own line
@@ -375,7 +375,7 @@ export function CrmPageStat({ icon: Icon, value, chip, chipHue, caption, hue, va
               </span>
             )}
           </div>
-          <p className={cn('text-[12px] font-medium leading-[16px] text-ovs-crm-text-secondary', tight && 'max-sm:text-[11px] max-sm:leading-[14px]', wide && 'lg:min-w-0 lg:text-[13.5px] lg:leading-[18px]')}>{caption}</p>
+          <p className={cn('text-[12px] font-medium leading-[16px] text-ovs-crm-text-secondary', tight && 'max-sm:text-[12px] max-sm:leading-[15px]', wide && 'lg:min-w-0 lg:text-[13.5px] lg:leading-[18px]')}>{caption}</p>
         </div>
       </div>
     );

@@ -56,16 +56,16 @@ class ClinicReports
 
         return [
             // `group` is the topic; each report in it is one view of that topic. `mine`: a practitioner may open it for their own work.
-            'finance_profit' => ['group' => 'Money', 'label' => 'Profit & loss', 'description' => 'Month by month: money collected from patients, less expenses and salaries. Whole months are counted.', 'permission' => ['billing.view', 'payroll.view', 'expense.manage'], 'every_branch' => true, 'filters' => ['period']],
-            'finance_revenue' => ['group' => 'Money', 'desk' => true, 'label' => 'Collection by day and method', 'description' => 'Billed, discounts, collected by method, refunds, by day.', 'permission' => 'billing.view', 'filters' => $common],
-            'finance_outstanding' => ['group' => 'Money', 'desk' => true, 'label' => 'Outstanding', 'description' => 'Every open balance, oldest first, with how long it is overdue.', 'permission' => 'billing.view', 'filters' => ['branch']],
-            'finance_closings' => ['group' => 'Money', 'label' => 'Day closings', 'description' => 'The cash counted at the close of each day against what was received, and the reason for any difference.', 'permission' => 'billing.view', 'filters' => ['period', 'branch']],
-            'finance_by_doctor' => ['group' => 'Money', 'label' => 'Revenue by doctor', 'description' => 'For each doctor: lines billed, patients, billed, discounts, paid and balance.', 'permission' => 'billing.view', 'filters' => $common],
-            'finance_by_branch' => ['group' => 'Money', 'label' => 'Branch comparison', 'description' => 'For each branch side by side: bills, patients, billed, discounts, paid, balance and its share of what was billed.', 'permission' => 'billing.view', 'every_branch' => true, 'filters' => ['period']],
-            'finance_by_service' => ['group' => 'Money', 'label' => 'Revenue by service', 'description' => 'For each service or treatment billed: how often, billed, discounts, paid and balance.', 'permission' => 'billing.view', 'filters' => [...$common, 'practitioner']],
-            'finance_items' => ['group' => 'Money', 'desk' => true, 'label' => 'What was billed', 'description' => 'Every line billed: patient, what it was for, the treatment, the doctor, amount, and how much of its bill is paid.', 'permission' => 'billing.view', 'filters' => [...$common, 'practitioner'], 'facets' => ['payment', 'treatment_name', 'item_type']],
-            'expenses' => ['group' => 'Money', 'label' => 'Expenses', 'description' => 'Approved and paid spending by category, vendor and branch.', 'permission' => 'expense.manage', 'filters' => $common],
-            'staff_payroll' => ['group' => 'Money', 'label' => 'Payroll', 'description' => 'Gross, incentives, commission, deductions, advances and net by month.', 'permission' => 'payroll.view', 'filters' => ['period']],
+            'finance_profit' => ['group' => 'Money', 'label' => 'Profit & loss', 'description' => 'Month by month: money collected from patients, less expenses and salaries. Whole months are counted.', 'permission' => ['reports.financial', 'profit.view', 'billing.view', 'payroll.view', 'expense.view'], 'every_branch' => true, 'filters' => ['period']],
+            'finance_revenue' => ['group' => 'Money', 'desk' => true, 'label' => 'Collection by day and method', 'description' => 'Billed, discounts, collected by method, refunds, by day.', 'permission' => ['reports.financial', 'billing.view', 'collections.view'], 'filters' => $common],
+            'finance_outstanding' => ['group' => 'Money', 'desk' => true, 'label' => 'Outstanding', 'description' => 'Every open balance, oldest first, with how long it is overdue.', 'permission' => ['reports.financial', 'billing.view'], 'filters' => ['branch']],
+            'finance_closings' => ['group' => 'Money', 'label' => 'Day closings', 'description' => 'The cash counted at the close of each day against what was received, and the reason for any difference.', 'permission' => ['reports.financial', 'billing.view', 'collections.view', 'day_closing.view'], 'filters' => ['period', 'branch']],
+            'finance_by_doctor' => ['group' => 'Money', 'label' => 'Revenue by doctor', 'description' => 'For each doctor: lines billed, patients, billed, discounts, paid and balance.', 'permission' => ['reports.financial', 'billing.view'], 'filters' => $common],
+            'finance_by_branch' => ['group' => 'Money', 'label' => 'Branch comparison', 'description' => 'For each branch side by side: bills, patients, billed, discounts, paid, balance and its share of what was billed.', 'permission' => ['reports.financial', 'billing.view'], 'every_branch' => true, 'filters' => ['period']],
+            'finance_by_service' => ['group' => 'Money', 'label' => 'Revenue by service', 'description' => 'For each service or treatment billed: how often, billed, discounts, paid and balance.', 'permission' => ['reports.financial', 'billing.view'], 'filters' => [...$common, 'practitioner']],
+            'finance_items' => ['group' => 'Money', 'desk' => true, 'label' => 'What was billed', 'description' => 'Every line billed: patient, what it was for, the treatment, the doctor, amount, and how much of its bill is paid.', 'permission' => ['reports.financial', 'billing.view'], 'filters' => [...$common, 'practitioner'], 'facets' => ['payment', 'treatment_name', 'item_type']],
+            'expenses' => ['group' => 'Money', 'label' => 'Expenses', 'description' => 'Approved and paid spending by category, vendor and branch.', 'permission' => ['reports.financial', 'expense.view'], 'filters' => $common],
+            'staff_payroll' => ['group' => 'Money', 'label' => 'Payroll', 'description' => 'Gross, incentives, commission, deductions, advances and net by month.', 'permission' => ['reports.financial', 'payroll.view'], 'filters' => ['period']],
             'patients_list' => ['group' => 'Patients', 'label' => 'Every patient', 'description' => 'Each patient seen or registered in the period: new or repeat, visits, doctor, treatments, billed, paid and balance.', 'filters' => [...$common, 'specialty', 'practitioner'], 'facets' => ['patient_type', 'treatment', 'treatment_name', 'payment']],
             'patients_mix' => ['group' => 'Patients', 'label' => 'By specialty and branch', 'description' => 'Visits in the period by specialty and by branch.', 'filters' => ['period']],
             'patients_sources' => ['group' => 'Patients', 'label' => 'Where they come from', 'description' => 'New patients in the period by how they heard about you, and what they have paid so far.', 'every_branch' => true, 'filters' => ['period']],
@@ -173,7 +173,7 @@ class ClinicReports
 
         $everyBranch = app(StaffDirectory::class)->clinicWide(app(ClinicContext::class)->membership());
 
-        return array_filter(self::catalog(), fn (array $report) => ($clinicWide || ($moneyOnly ? $report['group'] === 'Money' && (($report['desk'] ?? false) || $user->hasClinicPermission(ClinicPermission::ExpenseManage)) : ($report['mine'] ?? false)))
+        return array_filter(self::catalog(), fn (array $report) => ($clinicWide || ($moneyOnly ? $report['group'] === 'Money' && (($report['desk'] ?? false) || $user->hasClinicPermission(ClinicPermission::ExpenseView)) : ($report['mine'] ?? false)))
             && (! isset($report['extension']) || in_array($report['extension'], $extensions, true))
             // A separately sold part of the plan, such as stock.
             && (! isset($report['module']) || app(ClinicAccess::class)->allows(['capabilities' => [$report['module']], 'module' => $report['module']]))
@@ -1129,20 +1129,21 @@ class ClinicReports
     /** Each closed day: expected and counted cash, and the difference. */
     protected function reportFinanceClosings(Clinic $clinic, array $f, int $limit): array
     {
-        $base = DB::table('daily_cash_closings as c')->where('c.clinic_id', $clinic->id)
+        // A day sent back to be closed again is not closed.
+        $base = DB::table('daily_cash_closings as c')->where('c.clinic_id', $clinic->id)->whereNull('c.reopened_at')
             ->where('c.business_date', '>=', $f['from'])->where('c.business_date', '<', $this->dayAfter($f['to']))
             ->when($f['branch_id'], fn (Builder $q, $b) => $q->where('c.branch_id', $b));
         $totals = (clone $base)->selectRaw('count(*) as n, sum(c.difference) as difference, sum(case when c.difference <> 0 then 1 else 0 end) as mismatched')->first();
-        $rows = (clone $base)->leftJoin('branches as b', 'b.id', '=', 'c.branch_id')->leftJoin('clinic_employees as e', 'e.id', '=', 'c.closed_by')
+        $rows = (clone $base)->leftJoin('branches as b', 'b.id', '=', 'c.branch_id')->leftJoin('clinic_employees as e', 'e.id', '=', 'c.closed_by')->leftJoin('clinic_employees as a', 'a.id', '=', 'c.reviewed_by')
             ->orderByDesc('c.business_date')->orderBy('b.name')->limit($limit)
-            ->get(['c.business_date', 'c.payments_count', 'c.opening_cash', 'c.expected_cash', 'c.counted_cash', 'c.difference', 'c.notes', 'b.name as branch', 'e.name as closer']);
+            ->get(['c.business_date', 'c.payments_count', 'c.opening_cash', 'c.expected_cash', 'c.counted_cash', 'c.difference', 'c.notes', 'b.name as branch', 'e.name as closer', 'a.name as approver']);
 
         return $this->result(
             [['label' => 'Days closed', 'value' => (int) ($totals->n ?? 0)], ['label' => 'Did not match', 'value' => (int) ($totals->mismatched ?? 0)], ['label' => 'Total difference', 'value' => round((float) ($totals->difference ?? 0), 2), 'format' => 'money']],
-            [['key' => 'date', 'label' => 'Day', 'format' => 'date'], ['key' => 'branch', 'label' => 'Branch'], ['key' => 'payments', 'label' => 'Payments', 'format' => 'number'], ['key' => 'opening', 'label' => 'Opening cash', 'format' => 'money'], ['key' => 'expected', 'label' => 'Cash expected', 'format' => 'money'], ['key' => 'counted', 'label' => 'Cash counted', 'format' => 'money'], ['key' => 'difference', 'label' => 'Difference', 'format' => 'money'], ['key' => 'by', 'label' => 'Closed by'], ['key' => 'note', 'label' => 'Reason']],
+            [['key' => 'date', 'label' => 'Day', 'format' => 'date'], ['key' => 'branch', 'label' => 'Branch'], ['key' => 'payments', 'label' => 'Payments', 'format' => 'number'], ['key' => 'opening', 'label' => 'Opening cash', 'format' => 'money'], ['key' => 'expected', 'label' => 'Cash expected', 'format' => 'money'], ['key' => 'counted', 'label' => 'Cash counted', 'format' => 'money'], ['key' => 'difference', 'label' => 'Difference', 'format' => 'money'], ['key' => 'by', 'label' => 'Closed by'], ['key' => 'approved_by', 'label' => 'Approved by'], ['key' => 'note', 'label' => 'Reason']],
             $rows->map(fn ($r) => [
                 'date' => substr((string) $r->business_date, 0, 10), 'branch' => $r->branch, 'payments' => (int) $r->payments_count, 'opening' => round((float) $r->opening_cash, 2),
-                'expected' => round((float) $r->expected_cash, 2), 'counted' => round((float) $r->counted_cash, 2), 'difference' => round((float) $r->difference, 2), 'by' => $r->closer, 'note' => $r->notes,
+                'expected' => round((float) $r->expected_cash, 2), 'counted' => round((float) $r->counted_cash, 2), 'difference' => round((float) $r->difference, 2), 'by' => $r->closer, 'approved_by' => $r->approver, 'note' => $r->notes,
             ])->all(),
             (int) ($totals->n ?? 0) > $limit,
         );
@@ -1199,7 +1200,7 @@ class ClinicReports
     protected function reportDentalLab(Clinic $clinic, array $f, int $limit): array
     {
         $today = ClinicClock::now()->toDateString();
-        $pending = ['draft', 'requested', 'accepted', 'in_production', 'quality_check', 'ready_for_delivery', 'delivered', 'trial', 'trial_accepted'];
+        $pending = ['draft', 'requested', 'accepted', 'design', 'in_production', 'quality_check', 'ready_for_delivery', 'dispatched', 'delivered', 'trial', 'trial_accepted'];
         $base = DB::table('lab_orders as l')->where('l.clinic_id', $clinic->id)
             ->where('l.created_at', '>=', $this->start($f))->where('l.created_at', '<', $this->end($f))
             ->when($f['branch_id'], fn (Builder $q, $b) => $q->where('l.branch_id', $b))

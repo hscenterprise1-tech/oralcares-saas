@@ -94,22 +94,32 @@ class MrrService
      */
     public function currentPosition(): array
     {
-        $active = CompanySubscription::query()
+        /*
+         * Counted and summed by the database. This used to load every active
+         * contract as a model and add them up in PHP: 75,000 models, about
+         * 110 MB and a second or more, twice per Command Center read, at 100,000
+         * customers. The answer is the same — a contract with no recorded value
+         * adds nothing to the sum and is counted as unrecorded, and a customer is
+         * counted once however many active contracts it holds.
+         */
+        $row = CompanySubscription::query()
             ->heldByCustomers()
             ->sold()
             ->where('status', SubscriptionStatus::Active->value)
-            ->get(['id', 'organization_id', 'mrr']);
+            ->toBase()
+            ->selectRaw('COUNT(*) AS subscriptions, COUNT(mrr) AS recorded, COALESCE(SUM(mrr), 0) AS mrr, COUNT(DISTINCT organization_id) AS clinics')
+            ->first();
 
-        $recorded = $active->filter(fn (CompanySubscription $s) => $s->mrr !== null);
-        $mrr = (float) $recorded->sum(fn (CompanySubscription $s) => (float) $s->mrr);
-        $clinics = $active->pluck('organization_id')->filter()->unique()->count();
+        $subscriptions = (int) ($row->subscriptions ?? 0);
+        $mrr = (float) ($row->mrr ?? 0);
+        $clinics = (int) ($row->clinics ?? 0);
 
         return [
             'mrr' => round($mrr, 2),
-            'active_subscriptions' => $active->count(),
+            'active_subscriptions' => $subscriptions,
             'active_clinics' => $clinics,
             'arpu' => $clinics > 0 ? round($mrr / $clinics, 2) : 0.0,
-            'unrecorded' => $active->count() - $recorded->count(),
+            'unrecorded' => $subscriptions - (int) ($row->recorded ?? 0),
         ];
     }
 

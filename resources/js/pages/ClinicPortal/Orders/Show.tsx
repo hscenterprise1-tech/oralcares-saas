@@ -1,13 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, FileText, FlaskConical, Plus, Trash2 } from 'lucide-react';
+import { FileText, FlaskConical, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClinicPortalShell } from '@/clinic/shell/ClinicPortalShell';
-import { Button } from '@/clinic/ui/Button';
-import { Card } from '@/clinic/ui/Card';
-import { Checkbox, Field, Input, Select, Textarea } from '@/clinic/ui/controls';
-import { Modal } from '@/clinic/ui/Modal';
+import { BTN, Chip, ErrorBlock, Hero } from '@/clinic/patients/kit';
 import { Notice } from '@/clinic/ui/Notice';
+import { Button, Modal } from '../Consultations/parts';
+import { Checkbox, Field, Input, Select, Textarea } from '@/clinic/ui/controls';
 import { humanize } from '@/clinic/ui/visuals';
 import { shortDate } from '../Patients/components/format';
 
@@ -63,36 +62,27 @@ export default function OrderShow({ order, patient, items, links, can }: Props) 
 
   return (
     <ClinicPortalShell title={`${order.number ?? 'Order'} · ${patient.name}`}>
-      <div className="mx-auto w-full max-w-[1100px] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link href={patient.url} className="inline-flex min-h-9 items-center gap-1.5 text-[14px] font-semibold text-cx-text-2 hover:text-cx-text">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            {patient.name}
-          </Link>
-          <Link href={links.index} className="text-[13.5px] font-semibold text-cx-blue-ink hover:underline">
-            All investigations
-          </Link>
-        </div>
-        <Card as="section" aria-label="Order" className="p-4 sm:p-5">
-          <h1 className="flex flex-wrap items-center gap-2 text-[21px] font-bold text-cx-text">
-            <FlaskConical className="h-5 w-5 text-cx-m-blue" aria-hidden="true" />
-            Order {order.number}
-            {order.priority !== 'routine' && <span className="rounded-full bg-cx-amber-bg px-2.5 py-0.5 text-[12px] font-semibold text-cx-amber-ink">{humanize(order.priority)}</span>}
-          </h1>
-          <p className="mt-1 text-[13.5px] text-cx-text-2">
-            {[patient.uhid, shortDate(order.ordered_at), order.doctor, order.branch].filter(Boolean).join(' · ')}
-            {order.consultation_url && (
-              <>
-                {' · '}
-                <Link href={order.consultation_url} className="font-semibold text-cx-blue-ink hover:underline">
+      <div className="space-y-4 pb-10">
+        <Hero
+          eyebrow={[patient.name, patient.uhid].filter(Boolean).join(' · ')}
+          title={`Order ${order.number ?? ''}`}
+          description={[shortDate(order.ordered_at), order.doctor, order.branch, order.instructions ? `Instructions: ${order.instructions}` : null].filter(Boolean).join(' · ')}
+          back={{ href: patient.url, label: patient.name }}
+          actions={
+            <>
+              {order.priority !== 'routine' && <Chip tone="amber">{humanize(order.priority)}</Chip>}
+              {order.consultation_url && (
+                <Link href={order.consultation_url} className={BTN}>
                   Consultation
                 </Link>
-              </>
-            )}
-          </p>
-          {order.instructions && <p className="mt-1 text-[13.5px] text-cx-text [overflow-wrap:anywhere]">Instructions: {order.instructions}</p>}
-        </Card>
-        {problem && <Notice tone="danger">{problem}</Notice>}
+              )}
+              <Link href={links.index} className={BTN}>
+                <FlaskConical className="h-4 w-4" aria-hidden="true" /> All investigations
+              </Link>
+            </>
+          }
+        />
+        {problem && <ErrorBlock>{problem}</ErrorBlock>}
         {items.map((item) => (
           <OrderItem key={item.id} item={item} can={can} uploadUrl={links.upload} />
         ))}
@@ -110,7 +100,7 @@ function OrderItem({ item, can, uploadUrl }: { item: Item; can: Props['can']; up
   const open = OPEN.includes(item.status);
 
   return (
-    <Card as="section" aria-labelledby={`item-${item.id}`} className="p-4 sm:p-5">
+    <section aria-labelledby={`item-${item.id}`} className="apple-card rounded-[22px] p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 id={`item-${item.id}`} className="text-[16px] font-semibold text-cx-text [overflow-wrap:anywhere]">
@@ -227,7 +217,7 @@ function OrderItem({ item, can, uploadUrl }: { item: Item; can: Props['can']; up
           onConfirm={(reason) => post(item.links.cancel, { reason }, () => setCancelling(false))}
         />
       )}
-    </Card>
+    </section>
   );
 }
 

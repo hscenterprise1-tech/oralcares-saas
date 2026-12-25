@@ -38,13 +38,17 @@ test('the front desk finds the patient (to start their Repeat Case) and the appo
         ->toContain("appointment={$this->appointment->id}");
 });
 
-test('a doctor finds appointments but no patients, because a patient has nowhere to open for them yet', function () {
+test('a doctor finds only their own patients\' appointments, and no patient group', function () {
     [$user, $session] = $this->f->memberWithRole(ClinicRole::Doctor);
-    $this->f->doctor('Dr. Search', $user);
+    $me = $this->f->doctor('Dr. Search', $user);
 
-    $groups = ($this->search)([$user, $session], 'Kavya');
+    // Another doctor's patient is not found at all.
+    expect(($this->search)([$user, $session], 'Kavya'))->toBe([]);
 
-    expect(array_keys($groups))->toBe(['appointments']);
+    $this->appointment->update(['practitioner_id' => $me->id]);
+    app()->forgetScopedInstances();
+
+    expect(array_keys(($this->search)([$user, $session], 'Kavya')))->toBe(['appointments']);
 });
 
 test('billing staff, who may not open the Calendar or the intake, find neither patients nor appointments', function () {

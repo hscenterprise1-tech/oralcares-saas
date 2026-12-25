@@ -1,6 +1,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { toneHex } from './crmTheme';
+import { brandHue } from './crmBrandHue';
 import type { CrmTone } from './crmTheme';
 
 /**
@@ -89,7 +90,12 @@ export function CrmAvatar({ name, size = 'md', ring = false, status = 'none', cl
           SIZES[size],
           ring && 'ring-2 ring-white'
         )}
-        style={{ background: `linear-gradient(145deg, ${toneHex(tone)}, color-mix(in srgb, ${toneHex(tone)} 64%, #17123F))` }}
+        /*
+         * Both stops are deepened so the white initials read on every tone: with the
+         * lighter tones (teal, green, coral) the old gradient started at the raw colour
+         * and white on it measured 1.8:1.
+         */
+        style={{ background: `linear-gradient(145deg, color-mix(in srgb, ${brandHue(toneHex(tone))} 56%, #08162B), color-mix(in srgb, ${brandHue(toneHex(tone))} 36%, #08162B))` }}
         title={name}
         aria-label={name}
       >

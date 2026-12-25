@@ -19,6 +19,11 @@
         default => 'Something unexpected happened. Try again, or go back to the dashboard.',
     };
 
+    // The owner is not missing a role: they have only to turn Owner Mode on.
+    if (isset($exception) && $exception->getPrevious() instanceof \App\Exceptions\OwnerModeRequired) {
+        $detail = 'This is for the clinic owner. Turn on Owner Mode from your account menu, confirm your password, then open this page again.';
+    }
+
     $portal = request()->is('clinic', 'clinic/*');
     $home = $portal ? url('/clinic/dashboard') : url('/company/dashboard');
     $homeLabel = $portal ? 'Go to clinic home' : 'Go to dashboard';

@@ -1,3 +1,4 @@
+import { FilterSelect } from '@/pages/ClinicPortal/Patients/components/patient360/v2/ui';
 import { router } from '@inertiajs/react';
 import { ArrowRightLeft, Minus, Plus, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react';
 import { clean, Pager, when, type PagedList } from '@/clinic/billing/BillingFrame';
@@ -56,18 +57,8 @@ export function History({ history, type, indexUrl, mostUsed }: Props) {
   return (
     <div className={cn('grid items-start gap-5', mostUsed.length > 0 && 'xl:grid-cols-[minmax(0,1fr)_320px]')}>
       <div className="min-w-0">
-        <div role="group" aria-label="Show" className="mb-4 flex flex-wrap gap-2">
-          {CHOICES.map((choice) => (
-            <button
-              key={choice.value}
-              type="button"
-              aria-pressed={(type ?? '') === choice.value}
-              onClick={() => choose(choice.value)}
-              className={cn('h-9 rounded-full border px-4 text-[13px] font-semibold transition', (type ?? '') === choice.value ? 'border-transparent bg-[#0F766E] text-white' : 'border-[#D6E7EC] bg-white text-cx-nav-ink hover:bg-[#F0FDFA]')}
-            >
-              {choice.label}
-            </button>
-          ))}
+        <div className="mb-4">
+          <FilterSelect label="Show" value={type ?? ''} onChange={choose} options={CHOICES} />
         </div>
 
         {!history || history.data.length === 0 ? (

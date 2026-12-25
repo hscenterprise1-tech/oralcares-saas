@@ -657,7 +657,7 @@ function HeroBlock({ children, className }: { children: React.ReactNode; classNa
   );
 }
 
-const MONEY_HUES = ['#2F6BE4', '#1F9D66', '#E8912D', '#7C6FE0'];
+const MONEY_HUES = ['#235496', '#1F9D66', '#E8912D', '#235496'];
 
 /** Labelled sums as washed tiles, two across on a phone and four on a wide card. */
 function MoneyTiles({ items }: { items: Array<[string, React.ReactNode]> }) {
@@ -774,6 +774,7 @@ function DemoHero({
    * precision this page does not need.
    */
   const [now, setNow] = React.useState(() => Date.now());
+  const [confirmNoShow, setConfirmNoShow] = React.useState(false);
   React.useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(id);
@@ -818,7 +819,7 @@ function DemoHero({
               <span className="text-[12px] font-semibold">{when.toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' })}</span>
               <span className="mt-1 text-[58px] font-light leading-none tracking-[-0.05em] tabular-nums">{when.toLocaleDateString('en-IN', { day: 'numeric', timeZone: 'Asia/Kolkata' })}</span>
               <span className="text-[13px]">{when.toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}</span>
-              <span className="mt-2.5 rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-[#3B2A8C] [text-shadow:none]">
+              <span className="mt-2.5 rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-[#235496] [text-shadow:none]">
                 {when.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}
               </span>
             </>
@@ -827,7 +828,7 @@ function DemoHero({
           )}
         </HeroBlock>
 
-        <div className="min-w-0 flex-1 rounded-[24px] p-4" style={washStyle('#7C6FE0', 13)}>
+        <div className="min-w-0 flex-1 rounded-[24px] p-4" style={washStyle('#235496', 13)}>
           <div className="flex flex-wrap items-center gap-2">
             {countdown && (
               <CrmBadge tone={countdown.tone === 'good' ? 'emerald' : countdown.tone === 'warn' ? 'amber' : 'slate'} size="sm">
@@ -893,7 +894,7 @@ function DemoHero({
           <CrmButton
             icon={XCircle}
             className="flex-1 sm:flex-none"
-            onClick={() => router.post(route('company.crm.demos.no-show', demo.id), {}, { preserveScroll: true })}
+            onClick={() => setConfirmNoShow(true)}
           >
             No-show
           </CrmButton>
@@ -907,6 +908,18 @@ function DemoHero({
           </CrmButton>
         </div>
       )}
+
+      <CrmConfirm
+        open={confirmNoShow}
+        onClose={() => setConfirmNoShow(false)}
+        onConfirm={() => {
+          setConfirmNoShow(false);
+          router.post(route('company.crm.demos.no-show', demo.id), {}, { preserveScroll: true });
+        }}
+        title="Mark this demo as a no-show?"
+        description="The customer did not turn up. The deal is told, and a follow-up is the next step."
+        confirmLabel="Mark no-show"
+      />
     </div>
   );
 }
@@ -1054,7 +1067,7 @@ function TrialHero({
         const provisioning = trial.provisioning;
 
         return (
-          <div className="mt-3 space-y-1.5 rounded-[20px] px-3.5 py-3" style={washStyle('#2A9DB0', 12)}>
+          <div className="mt-3 space-y-1.5 rounded-[20px] px-3.5 py-3" style={washStyle('#0E8793', 12)}>
             <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-ovs-crm-text-primary">
               <Globe className="h-3.5 w-3.5 shrink-0 text-ovs-crm-text-muted" aria-hidden="true" />
               <span className="truncate">{provisioning.tenant_url}</span>
@@ -1218,7 +1231,7 @@ function ClosingHero({
           <span className="rounded-full bg-black/20 px-3 py-1.5 text-[11.5px] font-semibold backdrop-blur">
             {live.quotation_number} · v{live.version} · {live.status.replace(/_/g, ' ')}
           </span>
-          <span className="rounded-full bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#3B2A8C]">{live.billing_cycle_label}</span>
+          <span className="rounded-full bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#235496]">{live.billing_cycle_label}</span>
         </div>
         <p className="mt-5 break-words text-[38px] font-light leading-none tracking-[-0.05em] tabular-nums sm:text-[52px]">{inr(live.grand_total)}</p>
         <p className="mt-2 text-[12.5px] leading-[17px]">
@@ -1430,7 +1443,7 @@ function BranchTable({ branches }: { branches: DealBranchSummary[] }) {
   return (
     <ul className={cn('grid grid-cols-1 gap-2.5', branches.length > 1 && 'sm:grid-cols-2')}>
       {branches.map((branch, index) => {
-        const hue = ['#2A9DB0', '#2F6BE4', '#7C6FE0', '#1F9D66'][index % 4];
+        const hue = ['#0E8793', '#235496', '#235496', '#1F9D66'][index % 4];
 
         return (
           <li key={branch.id} className="flex min-w-0 flex-col rounded-[22px] p-4" style={washStyle(hue, 14)}>
@@ -1675,8 +1688,8 @@ function EmailPanel({
 
   return (
     <CrmCard className="flex flex-col overflow-hidden !p-0">
-      <div className="flex items-center gap-3 px-4 py-3" style={washStyle('#2F6BE4', 15)}>
-        <CrmTile icon={Mail} hue="#2F6BE4" />
+      <div className="flex items-center gap-3 px-4 py-3" style={washStyle('#235496', 15)}>
+        <CrmTile icon={Mail} hue="#235496" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-semibold text-ovs-crm-text-primary">
             {email.default_to ?? 'No email on file'}
@@ -1687,10 +1700,10 @@ function EmailPanel({
 
       <div className="min-h-[220px] max-h-[360px] flex-1 space-y-2 overflow-y-auto px-3.5 py-3">
         {email.threads.length === 0 ? (
-          <CrmEmpty compact icon={Mail} hue="#2F6BE4" title="No emails yet" description="No emails sent yet on this deal. Send the first one below." />
+          <CrmEmpty compact icon={Mail} hue="#235496" title="No emails yet" description="No emails sent yet on this deal. Send the first one below." />
         ) : (
           email.threads.map((thread) => (
-            <div key={thread.id} className="rounded-[18px] px-3.5 py-3" style={washStyle(thread.status === 'failed' ? '#E5484D' : '#2F6BE4', 11)}>
+            <div key={thread.id} className="rounded-[18px] px-3.5 py-3" style={washStyle(thread.status === 'failed' ? '#E5484D' : '#235496', 11)}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate text-[12.5px] font-semibold text-ovs-crm-text-primary">{thread.subject}</p>
@@ -2036,12 +2049,12 @@ function Attachments({ dealId, files, can }: { dealId: number; files: DealFile[]
       </h2>
 
       {files.length === 0 ? (
-        <CrmEmpty compact icon={Paperclip} hue="#7C6FE0" title="No files" description="Nothing attached to this deal." />
+        <CrmEmpty compact icon={Paperclip} hue="#235496" title="No files" description="Nothing attached to this deal." />
       ) : (
         <ul className="space-y-2">
           {files.map((file) => (
-            <li key={file.id} className="flex min-w-0 items-center gap-2 rounded-[16px] p-2.5" style={washStyle('#7C6FE0', 11)}>
-              <CrmTile icon={FileText} hue="#7C6FE0" size="sm" />
+            <li key={file.id} className="flex min-w-0 items-center gap-2 rounded-[16px] p-2.5" style={washStyle('#235496', 11)}>
+              <CrmTile icon={FileText} hue="#235496" size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[12.5px] font-semibold text-ovs-crm-text-primary" title={file.name}>
                   {file.name}
@@ -2390,7 +2403,7 @@ export default function DealDetail({
                               as="li"
                               compact
                               icon={Video}
-                              hue="#7C6FE0"
+                              hue="#235496"
                               title={d.scheduled_at ?? 'Unscheduled'}
                               value={d.presenter_name ?? undefined}
                               badges={
@@ -2537,7 +2550,7 @@ export default function DealDetail({
                           as="li"
                           compact
                           icon={FileText}
-                          hue="#2F6BE4"
+                          hue="#235496"
                           title={`Invoice ${i.invoice_number}`}
                           value={inr(i.final_amount)}
                           badges={<CrmStatusPill tone={i.paid_at ? 'good' : 'neutral'} className="!bg-white">{i.paid_at ? 'Paid' : i.status.replace(/_/g, ' ')}</CrmStatusPill>}

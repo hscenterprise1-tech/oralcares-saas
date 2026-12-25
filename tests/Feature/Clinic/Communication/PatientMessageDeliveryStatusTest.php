@@ -3,7 +3,6 @@
 use App\Jobs\DispatchDuePatientMessages;
 use App\Models\ClinicWhatsAppMessage;
 use App\Models\ClinicWhatsAppSettings;
-use App\Models\CommunicationPreference;
 use App\Models\ConsentRecord;
 use App\Models\Notification;
 use App\Models\WhatsAppConnection;
@@ -18,10 +17,10 @@ use Illuminate\Support\Facades\Http;
 use Tests\Support\ReceptionFixture;
 
 /**
- * A patient message is reported as it really went. With no provider for SMS,
- * e-mail or in-app, nothing is sent and the message says so; the log never
- * carries what the message said; and WhatsApp goes only to a patient whose
- * agreement the clinic's settings require.
+ * A patient message is reported as it really went. Patients are messaged on
+ * WhatsApp only: one it cannot carry is skipped or failed with the reason and
+ * goes on no other channel; the log never carries what the message said; and
+ * WhatsApp goes only to a patient whose agreement the clinic's settings require.
  */
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-07 10:00', 'Asia/Kolkata'));
@@ -39,23 +38,37 @@ beforeEach(function () {
     Event::listen(MessageLogged::class, fn (MessageLogged $entry) => $this->logged->push($entry));
 });
 
-test('a message on a channel with no provider is skipped with its reason, never delivered, and never picked up again', function (string $channel) {
-    foreach (array_diff(['sms', 'email', 'in_app'], [$channel]) as $off) {
-        CommunicationPreference::query()->create(['clinic_id' => $this->f->clinic->id, 'channel' => $off, 'is_enabled' => false]);
-    }
+test('a message WhatsApp cannot carry keeps its reason, goes on no other channel, and is never picked up again', function (Closure $arrange, string $status, string $reason) {
+    $arrange($this->f);
 
     $message = ($this->confirm)();
-    expect($message->channel)->toBe($channel);
+    expect($message->channel)->toBe('whatsapp');
 
     ($this->dispatch)();
     ($this->dispatch)();
 
     $message->refresh();
-    expect($message->status)->toBe(NotificationService::SKIPPED)
-        ->and($message->failed_reason)->toBe(NotificationService::NO_PROVIDER_REASON)
+    expect($message->channel)->toBe('whatsapp')
+        ->and($message->status)->toBe($status)
+        ->and($message->failed_reason)->toBe($reason)
         ->and($message->sent_at)->toBeNull()
-        ->and($message->retry_count)->toBe(0);
-})->with(['sms', 'email', 'in_app']);
+        ->and($message->retry_count)->toBeLessThanOrEqual(1)
+        ->and(Notification::query()->where('clinic_id', $this->f->clinic->id)->where('channel', '!=', 'whatsapp')->count())->toBe(0);
+    Http::assertNothingSent();
+})->with([
+    'WhatsApp not set up' => [fn () => null, NotificationService::SKIPPED, NotificationService::WHATSAPP_OFF_REASON],
+    'the clinic\'s own number not connected' => [
+        fn (ReceptionFixture $f) => ClinicWhatsAppSettings::query()->withoutGlobalScopes()->create(['clinic_id' => $f->clinic->id, 'enabled' => true, 'mode' => 'own', 'automations' => ['appointment_confirmed' => true]]),
+        NotificationService::SKIPPED, 'Your clinic’s WhatsApp number is not connected. Nothing is sent from the OralCares number instead.',
+    ],
+    'no approved template' => [
+        function (ReceptionFixture $f) {
+            WhatsAppConnection::create(['mode' => WhatsAppConnection::SHARED, 'label' => 'OralCares common', 'display_phone_number' => '919000000001', 'phone_number_id' => 'PN-SHARED', 'business_account_id' => 'WABA-1', 'access_token' => 'EAA-shared', 'status' => 'active']);
+            ClinicWhatsAppSettings::query()->withoutGlobalScopes()->create(['clinic_id' => $f->clinic->id, 'enabled' => true, 'mode' => 'common', 'automations' => ['appointment_confirmed' => true], 'require_opt_in' => false]);
+        },
+        'failed', 'No approved template for this message.',
+    ],
+]);
 
 test('the log names the message by its identifiers only, never its text or the patient', function () {
     $message = ($this->confirm)();

@@ -38,7 +38,7 @@ export function PhysioCareList({ care, dense = false }: { care: PhysioCare; dens
   if (care.treatments.length === 0) {
     return (
       <div className="space-y-2">
-        <p className="text-[13.5px] leading-5 text-cx-text-2">No physiotherapy treatment under way.</p>
+        <p className="text-[13.5px] leading-5 text-[#6E6E73]">No physiotherapy treatment under way.</p>
         <AmountDue amount={care.amount_due} />
       </div>
     );
@@ -50,14 +50,14 @@ export function PhysioCareList({ care, dense = false }: { care: PhysioCare; dens
         {care.treatments.map((treatment) => (
           <li key={treatment.id} className="rounded-xl border border-[#E6EBF1] bg-white px-3 py-2.5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <p className="min-w-0 text-[14px] font-semibold leading-5 text-cx-text [overflow-wrap:anywhere]">{treatment.title}</p>
-              <p className="text-[13px] leading-5 text-cx-text-2">
-                <span className="font-semibold text-cx-text">{treatment.sessions_completed}</span>
+              <p className="min-w-0 text-[14px] font-semibold leading-5 text-[#1D1D1F] [overflow-wrap:anywhere]">{treatment.title}</p>
+              <p className="text-[13px] leading-5 text-[#6E6E73]">
+                <span className="font-semibold text-[#1D1D1F]">{treatment.sessions_completed}</span>
                 {treatment.sessions_planned !== null ? ` of ${treatment.sessions_planned} sessions done` : ` session${treatment.sessions_completed === 1 ? '' : 's'} done`}
               </p>
             </div>
             {treatment.packages.length === 0 ? (
-              <p className="mt-1 text-[12.5px] leading-5 text-cx-text-2">No package with sessions left.</p>
+              <p className="mt-1 text-[12.5px] leading-5 text-[#6E6E73]">No package with sessions left.</p>
             ) : (
               <ul className="mt-1.5 flex flex-wrap gap-1.5">
                 {treatment.packages.map((pkg) => (
@@ -81,8 +81,8 @@ function AmountDue({ amount }: { amount: number | null }) {
   }
 
   return (
-    <p className="text-[13px] leading-5 text-cx-text-2">
-      Amount due: <span className={cn('font-semibold', amount > 0 ? 'text-[#B45309]' : 'text-cx-text')}>{formatMoney(amount)}</span>
+    <p className="text-[13px] leading-5 text-[#6E6E73]">
+      Amount due: <span className={cn('font-semibold', amount > 0 ? 'text-[#B45309]' : 'text-[#1D1D1F]')}>{formatMoney(amount)}</span>
     </p>
   );
 }
@@ -132,7 +132,7 @@ export function ConfirmSessionDialog({ care, open, onOpenChange, onDone }: { car
     }
   };
 
-  const fieldClass = 'h-11 w-full rounded-md border border-[#D8E0EA] bg-white px-3 text-[14px] text-cx-text focus:outline-none focus-visible:ring-2 focus-visible:ring-cx-cyan';
+  const fieldClass = 'h-11 w-full rounded-md border border-[#D8E0EA] bg-white px-3 text-[14px] text-[#1D1D1F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5A4]';
 
   return (
     <DsDialog
@@ -154,7 +154,7 @@ export function ConfirmSessionDialog({ care, open, onOpenChange, onDone }: { car
       <div className="space-y-4">
         {!confirm?.therapist && <p className="rounded-xl bg-[#FFF7E6] px-3 py-2.5 text-[13px] text-[#92400E]">Choose the therapist on the queue entry first.</p>}
         <label className="block space-y-1.5">
-          <span className="text-[13px] font-semibold text-cx-text">Treatment</span>
+          <span className="text-[13px] font-semibold text-[#1D1D1F]">Treatment</span>
           <select className={fieldClass} value={treatmentId} onChange={(event) => { setTreatmentId(event.target.value); setPackageId(''); }}>
             <option value="">Choose the treatment</option>
             {care.treatments.map((entry) => (
@@ -165,7 +165,7 @@ export function ConfirmSessionDialog({ care, open, onOpenChange, onDone }: { car
           </select>
         </label>
         <label className="block space-y-1.5">
-          <span className="text-[13px] font-semibold text-cx-text">Paid from</span>
+          <span className="text-[13px] font-semibold text-[#1D1D1F]">Paid from</span>
           <select className={fieldClass} value={packageId} onChange={(event) => setPackageId(event.target.value)} disabled={!treatment}>
             <option value="">No package — bill as usual</option>
             {(treatment?.packages ?? []).map((pkg) => (
@@ -174,7 +174,7 @@ export function ConfirmSessionDialog({ care, open, onOpenChange, onDone }: { car
               </option>
             ))}
           </select>
-          <span className="block text-[12px] text-cx-text-2">Only this treatment&apos;s packages can pay for its session.</span>
+          <span className="block text-[12px] text-[#6E6E73]">Only this treatment&apos;s packages can pay for its session.</span>
         </label>
         {error && (
           <p role="alert" className="rounded-xl bg-[#FDECEC] px-3 py-2.5 text-[13px] text-[#B42318]">

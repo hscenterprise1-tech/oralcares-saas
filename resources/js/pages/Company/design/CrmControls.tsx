@@ -196,8 +196,39 @@ export function CrmFormField({
     })
     : children;
 
+  /*
+   * The same tie, for a control that is not the field's only child.
+   *
+   * Cloning the id onto `children` works only when the control is the single element handed in. A field with
+   * a hint line, a prefix or a wrapper around its control gets an array or a wrapper element instead, the
+   * clone is skipped, and the label points at an id nothing carries — the announcements, vendors and support
+   * library forms all announced their fields as unnamed for that reason. After render the first real control
+   * inside the field is found and given the id, the label and the description, unless it already has its own.
+   */
+  const wrapperRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!label) return;
+
+    const control = wrapperRef.current?.querySelector<HTMLElement>(
+      'input:not([type=hidden]), textarea, select:not([aria-hidden=true]), button[role=combobox]',
+    );
+
+    if (!control || control.getAttribute('aria-hidden') === 'true') return;
+
+    if (!control.id) control.id = controlId;
+
+    if (!control.getAttribute('aria-label') && !control.getAttribute('aria-labelledby')) {
+      control.setAttribute('aria-labelledby', labelId);
+    }
+
+    if (hasDescription && !control.getAttribute('aria-describedby')) {
+      control.setAttribute('aria-describedby', descriptionId);
+    }
+  });
+
   return (
-    <div className={cn('min-w-0', className)}>
+    <div ref={wrapperRef} className={cn('min-w-0', className)}>
       {label && (
         <label id={labelId} htmlFor={controlId} className="mb-1.5 block text-[11.5px] font-medium text-ovs-crm-text-secondary">
           {label}

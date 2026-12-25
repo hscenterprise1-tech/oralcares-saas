@@ -2,6 +2,7 @@ import { useForm, usePage } from '@inertiajs/react';
 import { LogIn, MailQuestion, UserPlus } from 'lucide-react';
 import { AuthButton, AuthField, AuthInput } from '../components/AuthControls';
 import { AuthNotice } from '../components/AuthNotice';
+import { AuthStatus } from '../components/AuthStatus';
 import { ClinicPreAuthShell } from '../components/ClinicPreAuthShell';
 import { PasswordInput } from '../components/PasswordInput';
 
@@ -81,15 +82,9 @@ export default function AcceptInvitation({
   if (notice) {
     return (
       <ClinicPreAuthShell title="Invitation link" headline="Your clinic invitation">
-        <div className="flex flex-col items-center py-2 text-center">
-          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-clinic-accent-coral-soft">
-            <MailQuestion className="h-7 w-7 text-clinic-accent-coral" aria-hidden="true" />
-          </div>
-          <h2 className="text-[20px] font-bold tracking-[-0.022em] text-clinic-ink [text-wrap:balance]">
-            {notice.title}
-          </h2>
-          <p className="mt-2 max-w-[34ch] text-[13px] leading-relaxed text-clinic-secondary">{notice.body}</p>
-        </div>
+        <AuthStatus icon={MailQuestion} title={notice.title}>
+          {notice.body}
+        </AuthStatus>
       </ClinicPreAuthShell>
     );
   }

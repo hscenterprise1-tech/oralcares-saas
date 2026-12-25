@@ -77,6 +77,9 @@ class DiscountRequests
             }
             if ($approve) {
                 $bill = PatientBilling::query()->withoutGlobalScopes()->findOrFail($request->patient_billing_id);
+                if ((int) round((float) $request->amount * 100) > (int) round((float) $bill->outstanding_balance * 100)) {
+                    throw new DomainException('Money has been taken on this bill since the discount was asked, and less is due than the discount. Refuse this request, then refund or adjust what is needed.');
+                }
                 $this->payments->recordAdjustment($bill, (float) $request->amount, 'Discount approved: '.$request->reason, $owner);
                 $this->instalments->clear($bill);
             }

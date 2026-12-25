@@ -28,7 +28,7 @@ const AVATAR_SIZES = {
 
 /** The lifecycle states worth noticing. A current patient carries no badge. */
 const LIFECYCLE: Record<string, { label: string; className: string }> = {
-  merged: { label: 'Merged', className: 'border-cx-m-purple-ring bg-cx-m-purple-bg text-cx-violet-ink' },
+  merged: { label: 'Merged', className: 'border-cx-m-purple-ring bg-cx-m-purple-bg text-[#6D28D9]' },
 };
 
 function tone(name: string): string {
@@ -48,7 +48,7 @@ export function PatientAvatar({ name, size = 'md', quiet = false }: { name: stri
       className={cn(
         'grid shrink-0 select-none place-items-center bg-gradient-to-br font-semibold leading-none shadow-[inset_0_0_0_1px_rgba(255,255,255,0.6)]',
         AVATAR_SIZES[size],
-        quiet ? 'from-[#EEF1F5] to-[#E2E7EE] text-cx-slate-ink' : tone(name.trim().toLowerCase()),
+        quiet ? 'from-[#EEF1F5] to-[#E2E7EE] text-[#334155]' : tone(name.trim().toLowerCase()),
       )}
     >
       {personInitials(name)}
@@ -87,7 +87,7 @@ export function ContactMobile({ name, phone }: { name: string; phone: string }) 
       <a
         href={`tel:${phone}`}
         aria-label={`Call ${name}`}
-        className="relative z-10 -my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E3F3F1] text-[#0A6C75] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-cyan [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+        className="relative z-10 -my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#E3F3F1] text-[#0A6C75] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5A4] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
       >
         <Phone className="h-3.5 w-3.5" aria-hidden="true" />
       </a>
@@ -104,19 +104,19 @@ export function MaskedMobile({ name, phone, lastDigits }: { name: string; phone:
   const [shown, setShown] = useState(false);
 
   if (!lastDigits) {
-    return <span className="block truncate text-[14px] leading-5 text-cx-text-2">No mobile</span>;
+    return <span className="block truncate text-[14px] leading-5 text-[#6E6E73]">No mobile</span>;
   }
 
   return (
     <span className="flex min-w-0 items-center gap-1">
-      <span className="truncate text-[14px] font-medium leading-5 tabular-nums text-cx-text">
+      <span className="truncate text-[14px] font-medium leading-5 tabular-nums text-[#1D1D1F]">
         {shown && phone ? (
           phone
         ) : (
           <>
             <span className="sr-only">Mobile ending </span>
             {/* A shorter mask until wide screens, where the fact shares a narrow column. */}
-            <span aria-hidden="true" className="font-normal tracking-[0.06em] text-cx-text-3">
+            <span aria-hidden="true" className="font-normal tracking-[0.06em] text-[#6E6E73]">
               •••<span className="hidden xl:inline">•••</span>{' '}
             </span>
             {lastDigits}
@@ -129,7 +129,7 @@ export function MaskedMobile({ name, phone, lastDigits }: { name: string; phone:
           onClick={() => setShown((value) => !value)}
           aria-pressed={shown}
           aria-label={shown ? `Hide ${name}’s mobile number` : `Show ${name}’s mobile number`}
-          className="relative z-10 -my-2 grid h-8 w-8 shrink-0 place-items-center rounded-sm text-cx-text-3 hover:bg-white/80 hover:text-cx-m-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cx-cyan [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+          className="relative z-10 -my-2 grid h-8 w-8 shrink-0 place-items-center rounded-sm text-[#6E6E73] hover:bg-white/80 hover:text-cx-m-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5A4] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
         >
           {shown ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
         </button>

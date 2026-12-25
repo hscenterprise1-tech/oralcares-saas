@@ -44,7 +44,7 @@ export default function BillingSummary({ summary, filters, branches, tabs, links
       <PageHeader icon={Wallet} title="Billing" description={`What the clinic billed, collected and spent, ${range}.`} />
       <BillingTabs tabs={tabs} current="summary" />
 
-      <FilterBar onApply={() => apply()} onClear={() => apply({ branch: null, from: '', to: '' } as never)} dirty={Boolean(filters.branch)}>
+      <FilterBar onApply={() => apply()} onClear={() => apply({ branch: null, from: '', to: '' } as never)} dirty={Boolean(filters.branch)} activeCount={filters.branch ? 1 : 0}>
         <Field label="From" htmlFor="summary-from">
           <DatePicker id="summary-from" value={draft.from} onChange={(value) => setDraft({ ...draft, from: value })} max={draft.to} />
         </Field>

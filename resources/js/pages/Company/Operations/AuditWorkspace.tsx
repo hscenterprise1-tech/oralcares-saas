@@ -28,7 +28,7 @@ import { AdministrationShell } from '@/pages/Company/design';
  * that came first.
  */
 
-const HUE = { violet: '#7C6FE0', blue: '#2F6BE4' } as const;
+const HUE = { violet: '#235496', blue: '#235496' } as const;
 
 interface Facet {
   value: string;

@@ -6,6 +6,7 @@ import { Checkbox, Field, Input, Select, Textarea } from '@/clinic/ui/controls';
 import { EmptyState } from '@/clinic/ui/states';
 import { humanize } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
+import { BranchRolesModal } from './BranchRolesModal';
 import type { DocumentItem, Profile } from './types';
 
 const CARD = 'rounded-2xl border border-cx-line/80 bg-white p-5 shadow-cx-card';
@@ -50,6 +51,7 @@ export function OverviewTab({ p }: { p: Profile }) {
   const e = p.employee;
   const { busy, send } = useSend();
   const [email, setEmail] = useState(e.email ?? '');
+  const [rolesOpen, setRolesOpen] = useState(false);
 
   return (
     <div className="grid gap-4 xl:grid-cols-3">
@@ -58,7 +60,11 @@ export function OverviewTab({ p }: { p: Profile }) {
           <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
             <Fact label="Email" value={e.email} />
             <Fact label="Phone" value={e.phone} />
+            <Fact label="Employee ID" value={e.employee_code} />
             <Fact label="Role" value={e.staff_type_label} />
+            <Fact label="Designation" value={e.designation} />
+            <Fact label="Employment" value={e.employment_type_label} />
+            <Fact label="Emergency contact" value={[e.emergency_contact_name, e.emergency_contact_phone].filter(Boolean).join(' · ')} />
             <Fact label="Roles in the portal" value={e.roles.length > 0 ? e.roles.map(humanize).join(', ') : 'None'} />
             <Fact label="Joined" value={day(e.joining_date)} />
             <Fact label="Date of birth" value={day(e.date_of_birth)} />
@@ -68,15 +74,20 @@ export function OverviewTab({ p }: { p: Profile }) {
           {e.notes && <p className="mt-4 whitespace-pre-line rounded-xl bg-cx-slate-bg/60 p-3 text-[13px] text-cx-text-2">{e.notes}</p>}
         </Card>
         <div className="mt-4">
-          <Card title="Branches" hint="Where they work. Change this from Edit.">
+          <Card
+            title="Branches"
+            hint="Where they work, and what they can do at each. Change the places from Edit."
+            actions={p.can.roles && e.has_login && p.branchRoles.blocked === null && e.branches.length > 0 && <Button size="sm" onClick={() => setRolesOpen(true)}>Change roles</Button>}
+          >
             {e.branches.length === 0 ? (
               <p className="text-[13px] text-cx-text-2">Not placed at any branch yet.</p>
             ) : (
               <ul className="divide-y divide-cx-line/60">
                 {e.branches.map((branch) => (
-                  <li key={branch.id} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
+                  <li key={branch.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 text-[13.5px]">
                     <span className="font-medium text-cx-nav-ink">{branch.name}</span>
-                    <span className="flex gap-2 text-[12px]">
+                    <span className="flex flex-wrap gap-2 text-[12px]">
+                      {e.has_login && (p.branchRoles.branches.find((b) => b.id === branch.id)?.roles ?? []).map((role) => <span key={role} className="rounded-full bg-[#EBE9FE] px-2.5 py-0.5 font-semibold text-[#4A1FB8]">{humanize(role)}</span>)}
                       {branch.is_primary && <span className="rounded-full bg-cx-blue-bg px-2.5 py-0.5 font-semibold text-cx-blue-ink">Main</span>}
                       {!branch.is_active && <span className="rounded-full bg-cx-amber-bg px-2.5 py-0.5 font-semibold text-cx-amber-ink">Paused</span>}
                     </span>
@@ -104,6 +115,11 @@ export function OverviewTab({ p }: { p: Profile }) {
         ) : (
           <p className="text-[13.5px] text-cx-text-2">No login yet.</p>
         )}
+        {p.can.edit && (
+          <Link href={p.links.logins} className="mt-3 inline-block text-[13px] font-semibold text-cx-teal-ink underline underline-offset-2">
+            Manage sign-in access
+          </Link>
+        )}
         {!e.has_login && p.can.edit && (
           <div className="mt-4 space-y-3">
             <Field label="Send invitation to" htmlFor="invite-email">
@@ -115,6 +131,7 @@ export function OverviewTab({ p }: { p: Profile }) {
           </div>
         )}
       </Card>
+      {rolesOpen && <BranchRolesModal name={e.name} data={p.branchRoles} url={p.links.branchRoles} onClose={() => setRolesOpen(false)} />}
     </div>
   );
 }
@@ -178,7 +195,7 @@ export function ProfessionalTab({ p }: { p: Profile }) {
             <Select id="pr-spec" disabled={!editable} value={form.primary} onChange={(e) => set('primary', e.target.value)} options={[{ value: '', label: prac.primary_specialty && !prac.primary_specialty.id ? prac.primary_specialty.name : 'Not set' }, ...p.options.specialties.filter((s) => s.id).map((s) => ({ value: String(s.id), label: `${s.group} · ${s.name}` }))]} />
           </Field>
           <Field label="Years of experience" htmlFor="pr-exp"><Input id="pr-exp" type="number" min={0} max={70} disabled={!editable} value={form.experience_years} onChange={(e) => set('experience_years', e.target.value)} /></Field>
-          <Field label="Consultation fee (₹)" htmlFor="pr-fee" hint="Charged when this doctor sees a patient. Empty: no separate fee."><Input id="pr-fee" type="number" min={0} step="any" disabled={!editable} value={form.consultation_fee} onChange={(e) => set('consultation_fee', e.target.value)} /></Field>
+          <Field label="Consultation fee (₹)" htmlFor="pr-fee" hint={p.can.consultationFee ? 'Charged when this doctor sees a patient. Empty: no separate fee.' : 'Charged at every branch this doctor works at, so only someone with access to every branch can change it.'}><Input id="pr-fee" type="number" min={0} step="any" disabled={!editable || !p.can.consultationFee} value={form.consultation_fee} onChange={(e) => set('consultation_fee', e.target.value)} /></Field>
           <Field label="Registration number" htmlFor="pr-reg"><Input id="pr-reg" disabled={!editable} value={form.registration_number} onChange={(e) => set('registration_number', e.target.value)} /></Field>
           <Field label="Registered with" htmlFor="pr-auth"><Input id="pr-auth" disabled={!editable} value={form.registration_authority} onChange={(e) => set('registration_authority', e.target.value)} placeholder="e.g. State Dental Council" /></Field>
           <Field label="State" htmlFor="pr-state"><Input id="pr-state" disabled={!editable} value={form.registration_state} onChange={(e) => set('registration_state', e.target.value)} /></Field>
@@ -424,7 +441,10 @@ export function ActivityTab({ p }: { p: Profile }) {
         <ul className="divide-y divide-cx-line/60">
           {p.activity.map((a, i) => (
             <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[13.5px]">
-              <span className="text-cx-nav-ink">{humanize(a.event.replace(/\./g, ' '))}</span>
+              <span className="text-cx-nav-ink">
+                {humanize(a.event.replace(/\./g, ' '))}
+                {a.actor && <span className="text-cx-text-3"> · by {a.actor}</span>}
+              </span>
               <span className="text-[12.5px] text-cx-text-3">{when(a.at)}</span>
             </li>
           ))}

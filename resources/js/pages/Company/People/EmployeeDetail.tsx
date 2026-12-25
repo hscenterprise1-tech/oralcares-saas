@@ -154,7 +154,7 @@ export default function EmployeeDetail({ employee, roles = [], assignableRoles =
         )}
 
         <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-          <CrmSection title="Job" icon={UserRound} hue="#7C6FE0">
+          <CrmSection title="Job" icon={UserRound} hue="#235496">
             <CrmFacts
               className="!grid-cols-2"
               items={[
@@ -174,7 +174,7 @@ export default function EmployeeDetail({ employee, roles = [], assignableRoles =
               <li>
                 {person?.email ? (
                   <a href={`mailto:${person.email}`} className="block">
-                    <CrmLine icon={Mail} hue="#2F6BE4" title={person.email} sub="Signs in with this" />
+                    <CrmLine icon={Mail} hue="#235496" title={person.email} sub="Signs in with this" />
                   </a>
                 ) : (
                   <CrmLine icon={Mail} hue="#6B7488" title="No email" />
@@ -237,9 +237,9 @@ export default function EmployeeDetail({ employee, roles = [], assignableRoles =
         </div>
 
         <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-          <CrmSection title={`Direct reports (${reports.length})`} icon={Users} hue="#2A9DB0">
+          <CrmSection title={`Direct reports (${reports.length})`} icon={Users} hue="#0E8793">
             {reports.length === 0 ? (
-              <CrmEmpty compact icon={Users} hue="#2A9DB0" title="Nobody reports to this person" />
+              <CrmEmpty compact icon={Users} hue="#0E8793" title="Nobody reports to this person" />
             ) : (
               <ul className="space-y-2">
                 {reports.map((report) => (

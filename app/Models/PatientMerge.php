@@ -34,12 +34,19 @@ class PatientMerge extends Model
             'moved' => 'array',
             'conflicts' => 'array',
             'merged_at' => 'datetime',
+            'reverted_at' => 'datetime',
         ];
     }
 
+    /** Never changed, except to mark once that it was undone (`PatientMergeReversal`). */
     protected function performUpdate(Builder $query)
     {
-        throw new LogicException('A merge record is never changed.');
+        $marking = $this->getOriginal('reverted_at') === null && array_diff(array_keys($this->getDirty()), ['reverted_at', 'reverted_by', 'updated_at']) === [];
+        if (! $marking) {
+            throw new LogicException('A merge record is never changed.');
+        }
+
+        return parent::performUpdate($query);
     }
 
     protected function performDeleteOnModel()

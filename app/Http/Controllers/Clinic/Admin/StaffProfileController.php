@@ -10,6 +10,7 @@ use App\Models\ClinicMembership;
 use App\Models\Practitioner;
 use App\Models\PractitionerQualification;
 use App\Models\StaffDocument;
+use App\Services\Clinic\BranchAccess;
 use App\Services\ClinicContext;
 use App\Services\OwnerMode\OwnerMode;
 use App\Services\Security\Malware\ScannedUploadIntake;
@@ -154,7 +155,12 @@ class StaffProfileController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        DB::transaction(function () use ($profile, $validated, $organizationId) {
+        // The fee is charged at every branch the doctor works at, so changing it is a clinic-wide matter.
+        $fee = isset($validated['consultation_fee']) ? round((float) $validated['consultation_fee'], 2) : null;
+        $previousFee = $profile->consultation_fee !== null ? round((float) $profile->consultation_fee, 2) : null;
+        abort_if($fee !== $previousFee && ! app(BranchAccess::class)->clinicWide(), 403, 'Only someone with access to every branch can change a consultation fee.');
+
+        DB::transaction(function () use ($profile, $validated, $organizationId, $fee) {
             $primary = $this->specialty($organizationId, $validated['primary_specialty'] ?? null);
             $additional = collect($validated['additional_specialties'] ?? [])
                 ->map(fn (array $entry) => $this->specialty($organizationId, $entry))
@@ -167,7 +173,7 @@ class StaffProfileController extends Controller
                 'primary_specialty_id' => $primary?->id,
                 'specialty' => $primary?->name,
                 'experience_years' => $validated['experience_years'] ?? null,
-                'consultation_fee' => isset($validated['consultation_fee']) ? round((float) $validated['consultation_fee'], 2) : null,
+                'consultation_fee' => $fee,
                 'bio' => $validated['bio'] ?? null,
                 'registration_number' => $validated['registration_number'] ?? null,
                 'registration_authority' => $validated['registration_authority'] ?? null,
@@ -180,7 +186,8 @@ class StaffProfileController extends Controller
             $profile->specialties()->sync($additional->pluck('id')->all());
         });
 
-        $this->audit->record('practitioner.profile_updated', $employee, ['practice_areas' => $profile->fresh()->practiceAreaKeys()]);
+        $this->audit->record('practitioner.profile_updated', $employee, ['practice_areas' => $profile->fresh()->practiceAreaKeys()]
+            + ($fee !== $previousFee ? ['consultation_fee' => ['from' => $previousFee, 'to' => $fee]] : []));
 
         return back()->with('success', 'Professional details saved.');
     }

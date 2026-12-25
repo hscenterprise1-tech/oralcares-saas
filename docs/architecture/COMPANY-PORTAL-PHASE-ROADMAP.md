@@ -56,6 +56,17 @@ Phase 0 is **complete for static, schema, permission and automated-test evidence
 | D0-11 Time-conversion evidence per environment (D2a) | Phase 18 |
 | D0-12 Applying the 11 pending migrations to the development database (rehearsed only) | **Decision D-G2, before any Phase 2 code** |
 
+### 0.2 Build status (24 Dec 2026)
+
+| Phase | Status | Evidence |
+|---|---|---|
+| 2 | Closed | `docs/audit/` Phase 2 closure reports |
+| 3 | Closed 23 Dec 2026 | `docs/audit/PHASE-3-SUPER-ADMIN-COMMAND-CENTER-IMPLEMENTATION-REPORT.md` |
+| 4 | **Closed 24 Dec 2026** against the acceptance list; its one operational carry-over (R10: the role-catalogue sync) was applied to the development database on 24 Dec 2026 | `docs/audit/PHASE-4-ROLE-EXPERIENCE-REPORT.md`, `PHASE-4-ROLE-MATRICES.md`, `PHASE-4-APPROVAL-LIMITS-DESIGN.md`, screenshots under `docs/handover/screenshots/phase-4/` |
+| 5 | Not started. Blocked on a migration approval and owner decisions D-C1, the qualification rule and the stage limits | `docs/audit/PHASE-5-READINESS-HANDOVER-COMPANY-PORTAL.md` |
+
+Phase 4 delivered four new role homes (People, Support, Operations, Administration) beside the five that already existed (CRM overview, My Work, Customers, Marketing, Finance), each new one with the period, personal, team, queue and notification sections described in the Phase 4 report. The roadmap row above says "Six dashboards" and "22 roles"; the catalogue holds 18 roles and the portal now has nine role homes.
+
 ## 1. Sequence validation
 
 The approved order is sound. Findings and the adjustments that keep it intact:

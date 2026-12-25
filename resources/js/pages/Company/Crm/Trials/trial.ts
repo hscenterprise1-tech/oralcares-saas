@@ -354,6 +354,8 @@ export interface TrialHealthCounts {
 
 export interface TrialListPayload {
   rows: TrialRow[];
+  /** Set when the board holds more trials than it is sent at once; the oldest closed ones are the ones left out. */
+  truncated?: { shown: number; total: number } | null;
   counts: TrialListCounts;
   health: TrialHealthCounts;
   filters: {

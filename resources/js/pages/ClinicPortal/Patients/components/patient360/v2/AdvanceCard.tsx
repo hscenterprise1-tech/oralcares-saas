@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { PiggyBank } from 'lucide-react';
 import { useOwnerModeStepUp } from '@/clinic/ownerModeStepUp';
-import { Button } from '@/clinic/ui/Button';
+import { Chip, ErrorBlock, PatientDialog, PButton, SectionCard } from '@/clinic/patients/kit';
+import { day, money, useShowMore } from '@/clinic/patients/records';
 import { Chips } from '@/clinic/ui/colourful';
 import { Field, Input } from '@/clinic/ui/controls';
-import { Modal } from '@/clinic/ui/Modal';
 import type { Patient360Overview } from '../types';
-import { BTN_SM, Card, Pill, day, money } from './ui';
 
 type Advance = NonNullable<Patient360Overview['advance']>;
 type Action = 'take' | 'use' | 'return';
@@ -16,53 +15,50 @@ const TITLES: Record<Action, string> = { take: 'Take advance', use: 'Pay a bill 
 /** Money the patient has left with the clinic, and what can be done with it. */
 export function AdvanceCard({ advance }: { advance: Advance }) {
   const [action, setAction] = useState<Action | null>(null);
+  const entries = useShowMore(advance.entries, 6);
 
   if (advance.balance <= 0 && advance.entries.length === 0 && !advance.take_url) {
     return null;
   }
 
   return (
-    <Card title="Advance" caption="Money paid before the bill" icon={PiggyBank} tone="mint">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-gradient-to-r from-[#047857] to-[#0F766E] p-4 text-white">
-        <div className="min-w-0 flex-1">
-          <p className="text-[12.5px] font-medium text-emerald-50">Advance left</p>
-          <p className="text-[28px] font-bold leading-9 tabular-nums">{money(advance.balance)}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <SectionCard
+      title="Advance"
+      caption="Money paid before the bill"
+      icon={PiggyBank}
+      tone="green"
+      actions={
+        <>
           {advance.take_url && (
-            <button type="button" className="h-10 rounded-full bg-white px-4 text-[13px] font-bold text-[#065F46] hover:bg-emerald-50" onClick={() => setAction('take')}>
+            <PButton variant="primary" onClick={() => setAction('take')}>
               Take advance
-            </button>
+            </PButton>
           )}
-          {advance.use_url && advance.bills.length > 0 && (
-            <button type="button" className="h-10 rounded-full bg-white/15 px-4 text-[13px] font-bold text-white ring-1 ring-white/40 hover:bg-white/25" onClick={() => setAction('use')}>
-              Pay a bill from it
-            </button>
-          )}
-          {advance.return_url && (
-            <button type="button" className="h-10 rounded-full bg-white/15 px-4 text-[13px] font-bold text-white ring-1 ring-white/40 hover:bg-white/25" onClick={() => setAction('return')}>
-              Give back
-            </button>
-          )}
-        </div>
-      </div>
-
+          {advance.use_url && advance.bills.length > 0 && <PButton onClick={() => setAction('use')}>Pay a bill from it</PButton>}
+          {advance.return_url && <PButton onClick={() => setAction('return')}>Give back</PButton>}
+        </>
+      }
+    >
+      <p className="flex flex-wrap items-baseline gap-2 rounded-[18px] bg-[#ECFDF5] px-4 py-3">
+        <span className="text-[26px] font-bold leading-8 tabular-nums text-[#047857]">{money(advance.balance)}</span>
+        <span className="text-[13px] font-semibold text-[#475569]">advance left</span>
+      </p>
       {advance.entries.length > 0 && (
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {advance.entries.map((entry) => (
-            <li key={entry.id} className="rounded-2xl p-3 ring-1 ring-[#D6E7EC]">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[15px] font-bold tabular-nums text-cx-nav-ink">{money(entry.amount)}</p>
-                <Pill tone={entry.returned ? 'amber' : 'mint'}>{entry.returned ? 'Given back' : 'Taken'}</Pill>
-              </div>
-              <p className="mt-1 text-[12.5px] text-cx-text-2">{[day(entry.date), entry.method, entry.receipt].filter(Boolean).join(' · ')}</p>
+        <ul className="mt-2 divide-y divide-[#EEF4F3]">
+          {entries.shown.map((entry) => (
+            <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+              <span className="min-w-0 break-words text-[12.5px] text-[#6E6E73]">{[day(entry.date), entry.method, entry.receipt].filter(Boolean).join(' · ')}</span>
+              <span className="flex items-center gap-2">
+                <Chip tone={entry.returned ? 'amber' : 'green'}>{entry.returned ? 'Given back' : 'Taken'}</Chip>
+                <b className="text-[14px] tabular-nums">{money(entry.amount)}</b>
+              </span>
             </li>
           ))}
         </ul>
       )}
-
+      {entries.more}
       {action && <AdvanceForm advance={advance} action={action} onClose={() => setAction(null)} />}
-    </Card>
+    </SectionCard>
   );
 }
 
@@ -93,47 +89,50 @@ function AdvanceForm({ advance, action, onClose }: { advance: Advance; action: A
 
   return (
     <>
-      <Modal open onOpenChange={(open) => !open && onClose()} title={TITLES[action]} description={action === 'take' ? undefined : `Advance left: ${money(advance.balance)}`}>
-        <div className="space-y-4">
-          {action === 'use' && (
-            <div>
-              <p className="mb-2 text-[13px] font-bold text-cx-nav-ink">Which bill?</p>
-              <Chips
-                label="Bill"
-                value={billId}
-                options={advance.bills.map((row) => ({ value: String(row.id), label: `${row.number ?? 'Bill'} · ${money(row.due)} due` }))}
-                onChange={(value) => {
-                  setBillId(value);
-                  const next = advance.bills.find((row) => String(row.id) === value);
-                  setAmount(next ? String(Math.min(next.due, advance.balance)) : '');
-                }}
-              />
-            </div>
-          )}
-          <Field label="Amount (₹)" htmlFor="advance-amount" required>
-            <Input id="advance-amount" type="number" min="1" step="0.01" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
-          </Field>
-          {action !== 'use' && (
-            <div>
-              <p className="mb-2 text-[13px] font-bold text-cx-nav-ink">{action === 'take' ? 'Paid by' : 'Given back by'}</p>
-              <Chips label="Method" value={method} options={advance.methods} onChange={setMethod} />
-            </div>
-          )}
-          {error && (
-            <p role="alert" className="text-[13px] font-semibold text-rose-700">
-              {error}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <button type="button" className={BTN_SM} onClick={onClose}>
+      <PatientDialog
+        title={TITLES[action]}
+        description={action === 'take' ? undefined : `Advance left: ${money(advance.balance)}`}
+        icon={PiggyBank}
+        tone="green"
+        busy={busy}
+        onClose={onClose}
+        footer={
+          <>
+            <PButton variant="ghost" onClick={onClose} disabled={busy}>
               Cancel
-            </button>
-            <Button tone="primary" onClick={save} disabled={busy || !(Number(amount) > 0) || (action === 'use' && !billId)}>
+            </PButton>
+            <PButton variant="primary" loading={busy} disabled={!(Number(amount) > 0) || (action === 'use' && !billId)} onClick={save}>
               {action === 'take' ? 'Save advance' : action === 'use' ? 'Pay from advance' : 'Give back'}
-            </Button>
+            </PButton>
+          </>
+        }
+      >
+        {error && <ErrorBlock>{error}</ErrorBlock>}
+        {action === 'use' && (
+          <div>
+            <p className="mb-2 text-[13px] font-bold">Which bill?</p>
+            <Chips
+              label="Bill"
+              value={billId}
+              options={advance.bills.map((row) => ({ value: String(row.id), label: `${row.number ?? 'Bill'} · ${money(row.due)} due` }))}
+              onChange={(value) => {
+                setBillId(value);
+                const next = advance.bills.find((row) => String(row.id) === value);
+                setAmount(next ? String(Math.min(next.due, advance.balance)) : '');
+              }}
+            />
           </div>
-        </div>
-      </Modal>
+        )}
+        <Field label="Amount (₹)" htmlFor="advance-amount" required>
+          <Input id="advance-amount" type="number" min="1" step="0.01" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
+        </Field>
+        {action !== 'use' && (
+          <div>
+            <p className="mb-2 text-[13px] font-bold">{action === 'take' ? 'Paid by' : 'Given back by'}</p>
+            <Chips label="Method" value={method} options={advance.methods} onChange={setMethod} />
+          </div>
+        )}
+      </PatientDialog>
       {dialog}
     </>
   );

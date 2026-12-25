@@ -77,7 +77,7 @@ export function QrModal({
           )}
 
           {/* The colour frames the code; the code itself stays black on white, which cameras read best. */}
-          <div className="flex w-full justify-center rounded-[24px] bg-gradient-to-br from-[#CDEBD9] via-[#D9E6FB] to-[#E4DEF9] p-4">
+          <div className="flex w-full justify-center rounded-[24px] bg-gradient-to-br from-[#CDEBD9] via-[#E3EAF4] to-[#E3EAF4] p-4">
             <div className="rounded-[20px] bg-white p-2 shadow-ovs-crmPanel">
               <QRCodeSVG
                 ref={svg}

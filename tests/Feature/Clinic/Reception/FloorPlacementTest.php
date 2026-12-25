@@ -151,6 +151,8 @@ test('changing the doctor moves the floor with them, and clears it for a doctor 
 test('a floor and room belong to one branch: another branch\'s are never used', function () {
     ($this->rooms)(true);
     $east = Branch::factory()->create(['clinic_id' => $this->f->clinic->id, 'name' => 'East', 'status' => BranchStatus::Active]);
+    // With two branches a doctor must be placed to appear at one.
+    $this->dentist->branches()->sync([$this->f->branch->id]);
     $this->dentist->rooms()->attach(($this->room)('7', $east)->id);
     ($this->doctorFloor)('8', $east);
 
@@ -166,7 +168,7 @@ test('the admin sets a room floor, then a doctor\'s floor and room, and can clea
 
     $url = "/clinic/admin/doctor-places/{$this->dentist->id}";
     ($this->asOwner)()->put($url, ['branch_id' => $this->f->branch->id, 'floor' => '1', 'room_id' => $room->id])->assertSessionHasNoErrors();
-    $places = collect(($this->props)(($this->asOwner)(), '/clinic/admin/rooms')['doctors']);
+    $places = collect(($this->props)(($this->asOwner)(), "/clinic/admin/branches/{$this->f->branch->id}")['doctorPlaces']);
     expect($places->firstWhere('id', $this->dentist->id))->toMatchArray(['floor' => '1', 'room_id' => $room->id]);
 
     ($this->asOwner)()->put($url, ['branch_id' => $this->f->branch->id, 'floor' => null, 'room_id' => null])->assertSessionHasNoErrors();

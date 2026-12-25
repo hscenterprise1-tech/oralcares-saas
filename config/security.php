@@ -84,6 +84,19 @@ return [
         'chain_key' => env('SECURITY_AUDIT_CHAIN_KEY'),
 
         /*
+         * The id of the last entry written while the application kept time in UTC, or null.
+         *
+         * Entries are hashed with their time as a UTC instant, but the table stores the time as digits in the zone the
+         * application used when it wrote them. The application's zone was changed from UTC to Asia/Kolkata on
+         * 2026-12-05, so the digits of entries written before then read as a different instant now and no longer match
+         * their hash, though nothing was altered. Declaring the boundary here makes `security:verify-audit-chain` read
+         * those entries' stored time as UTC. It rewrites nothing and is not a leniency: an entry must still verify, and a
+         * wrong boundary fails the entries on its wrong side. Leave null on a database whose trail was always written in
+         * one zone. See docs/audit/PHASE-3-AUDIT-CHAIN-CONTINUITY-PROPOSAL.md.
+         */
+        'utc_until_id' => env('SECURITY_AUDIT_UTC_UNTIL_ID') === null || env('SECURITY_AUDIT_UTC_UNTIL_ID') === '' ? null : (int) env('SECURITY_AUDIT_UTC_UNTIL_ID'),
+
+        /*
          * How long entries are kept. 180 days is the working target from the
          * CERT-In directions. Confirm with counsel before quoting it as the
          * legal requirement. It applies to the database copy; the external

@@ -4,13 +4,13 @@ namespace App\Http\Controllers\Clinic;
 
 use App\AppointmentSource;
 use App\AppointmentStatus;
+use App\Http\Controllers\Clinic\Concerns\ScopesAppointments;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\AppointmentSeries;
 use App\Models\AppointmentWaitlistEntry;
 use App\Models\Branch;
 use App\Models\Clinic;
-use App\Models\ClinicalProcedure;
 use App\Models\ClinicEmployee;
 use App\Models\ClinicRoom;
 use App\Models\Patient;
@@ -22,6 +22,10 @@ use App\Services\Appointments\AppointmentSettingsService;
 use App\Services\Appointments\AppointmentWaitlist;
 use App\Services\Appointments\DoctorAppointmentBrief;
 use App\Services\ClinicContext;
+use App\Services\Patient\PatientBranchAccess;
+use App\Services\Patient\PatientDirectoryAudience;
+use App\Services\Patient\PatientReach;
+use App\Services\PatientDuplicateDetectionService;
 use App\Services\Reception\PatientFlowConfigService;
 use App\Support\ClinicAccess\ClinicAccess;
 use App\Support\ClinicClock;
@@ -45,6 +49,8 @@ use Inertia\Response;
  */
 class AppointmentController extends Controller
 {
+    use ScopesAppointments;
+
     public const VIEWS = ['day', 'week', 'month'];
 
     /** The most appointments one calendar view loads. */
@@ -101,7 +107,7 @@ class AppointmentController extends Controller
         $leaveDays = $this->availability->leaveDays($clinic, $visibleProviderIds, $from, $to);
         $truncated = $appointments->count() > self::MAX_APPOINTMENTS;
         $rows = $appointments->take(self::MAX_APPOINTMENTS)
-            ->map(fn (Appointment $appointment) => AppointmentPresenter::toArray($appointment, $roomsEnabled, $leaveDays))
+            ->map(fn (Appointment $appointment) => AppointmentPresenter::toArray($appointment, $roomsEnabled, $leaveDays, $this->seesContact()))
             ->filter(fn (array $row) => $filters['statuses'] === [] || in_array($row['display_status'], $filters['statuses'], true) || in_array($row['status'], $filters['statuses'], true))
             ->values();
 
@@ -154,6 +160,8 @@ class AppointmentController extends Controller
             'links' => [
                 'index' => route('clinic.appointments.index'),
                 'store' => route('clinic.appointments.store'),
+                'history' => route('clinic.appointments.history'),
+                'reminders' => route('clinic.appointments.reminders'),
                 'availability' => route('clinic.appointments.availability'),
                 'patientSearch' => route('clinic.patients.search'),
                 'patient' => route('clinic.patients.show', ['patient' => '__ID__']),
@@ -169,7 +177,7 @@ class AppointmentController extends Controller
                 'id' => $entry->id,
                 'patient_id' => $entry->patient_id,
                 'name' => $entry->name,
-                'phone' => $entry->phone,
+                'phone' => $this->seesContact() ? $entry->phone : null,
                 'provider_id' => $entry->practitioner_id,
                 'provider_name' => $entry->practitioner?->name,
                 'wanted_date' => $entry->wanted_date,
@@ -316,8 +324,7 @@ class AppointmentController extends Controller
             $prospect = ['name' => trim($validated['new_case']['name']), 'phone' => preg_replace('/\s+/', '', $validated['new_case']['phone'])];
             $this->guardAgainstDuplicate($clinic, $prospect['phone'], (bool) ($validated['new_case']['not_a_duplicate'] ?? false));
         } else {
-            $patient = Patient::withoutGlobalScopes()->where('clinic_id', $clinic->id)->find($validated['patient_id'])
-                ?? throw ValidationException::withMessages(['patient_id' => 'Choose a patient of this clinic.']);
+            $patient = $this->bookablePatient($clinic, (int) $validated['patient_id']);
         }
 
         $provider = ClinicEmployee::withoutGlobalScopes()->where('clinic_id', $clinic->id)->findOrFail($validated['practitioner_id']);
@@ -361,6 +368,7 @@ class AppointmentController extends Controller
             'duration_minutes' => ['nullable', 'integer', 'min:5', 'max:480'],
             'practitioner_id' => ['nullable', 'integer', Rule::in($providerIds)],
             'scope' => ['nullable', Rule::in([AppointmentBookingService::SCOPE_THIS, AppointmentBookingService::SCOPE_FOLLOWING, AppointmentBookingService::SCOPE_SERIES])],
+            'reason' => ['nullable', 'string', 'max:500'],
         ], [
             'practitioner_id.in' => 'Choose a provider who works at this branch.',
         ]);
@@ -376,6 +384,7 @@ class AppointmentController extends Controller
             'scheduled_at' => $scheduledAt,
             'duration_minutes' => (int) ($validated['duration_minutes'] ?? $appointment->duration_minutes ?? 15),
             'practitioner' => $provider,
+            'reason' => $validated['reason'] ?? null,
         ], $validated['scope'] ?? AppointmentBookingService::SCOPE_THIS, $request->user());
 
         return back()->with('success', $moved > 1
@@ -423,14 +432,20 @@ class AppointmentController extends Controller
         return back()->with('success', ($count > 1 ? "Cancelled {$count} appointments." : 'Appointment cancelled.').$this->whoIsWaiting($appointment));
     }
 
+    /** Mobile numbers go only to members whose work is contacting patients. */
+    private function seesContact(): bool
+    {
+        return app(PatientDirectoryAudience::class)->canSeeContact(request()->user());
+    }
+
     /** Who the freed time suits, said right after cancelling so the desk can ring them. */
     private function whoIsWaiting(Appointment $appointment): string
     {
-        $fitting = $this->waitlist->fitting($appointment);
+        $fitting = $this->waitlist->fitting($appointment, forMember: true);
 
         return match ($fitting->count()) {
             0 => '',
-            1 => " {$fitting->first()->name} ({$fitting->first()->phone}) is waiting for a time like this.",
+            1 => " {$fitting->first()->name}".($this->seesContact() ? " ({$fitting->first()->phone})" : '').' is waiting for a time like this.',
             default => " {$fitting->count()} people on the waiting list could take this time.",
         };
     }
@@ -444,32 +459,22 @@ class AppointmentController extends Controller
         $this->assertOwn($appointment, $clinic, $branch);
 
         $validated = $request->validate(['patient_id' => ['required', 'integer']]);
-        $patient = Patient::withoutGlobalScopes()->where('clinic_id', $clinic->id)->find($validated['patient_id'])
-            ?? throw ValidationException::withMessages(['patient_id' => 'Choose a patient of this clinic.']);
+        $patient = $this->bookablePatient($clinic, (int) $validated['patient_id']);
 
         $this->booking->linkPatient($clinic, $appointment, $patient, $request->user());
 
         return back()->with('success', "Linked to {$patient->full_name}. They can be checked in now.");
     }
 
-    /**
-     * @return array{0: Clinic, 1: Branch}
-     */
-    private function scope(): array
+    /** A patient of this clinic whom this member may open: an id never reaches another branch's record. */
+    private function bookablePatient(Clinic $clinic, int $patientId): Patient
     {
-        $clinic = $this->clinicContext->clinic() ?? abort(403, 'No active clinic selected.');
-
-        return [$clinic, $this->clinicContext->requireBranch()];
-    }
-
-    /**
-     * An appointment of another clinic or another branch does not exist here.
-     */
-    private function assertOwn(Appointment $appointment, Clinic $clinic, Branch $branch): void
-    {
-        if ((int) $appointment->clinic_id !== $clinic->id || (int) $appointment->branch_id !== $branch->id) {
-            abort(404);
+        $patient = Patient::withoutGlobalScopes()->where('clinic_id', $clinic->id)->find($patientId);
+        if ($patient === null || ! app(PatientBranchAccess::class)->allows($patient)) {
+            throw ValidationException::withMessages(['patient_id' => 'Choose a patient of this clinic.']);
         }
+
+        return $patient;
     }
 
     /**
@@ -500,16 +505,20 @@ class AppointmentController extends Controller
             return;
         }
 
-        $matches = Patient::withoutGlobalScopes()
-            ->where('clinic_id', $clinic->id)
-            ->where(fn ($q) => $q->where('phone', $phone)->orWhere('alternate_phone', $phone))
-            ->limit(3)
-            ->get(['id', 'name', 'first_name', 'last_name', 'uhid']);
+        // The registration duplicate rule, so another branch's patient is named only by initials.
+        $detector = app(PatientDuplicateDetectionService::class);
+        $matches = $detector->detectDuplicates($clinic, ['phone' => $phone]);
 
         if ($matches->isNotEmpty()) {
+            // A doctor is told the number is taken, but only their own patients are named.
+            $reach = app(PatientReach::class);
+            $named = $matches->filter(fn (Patient $match) => $reach->allows($match))->take(3);
+            $names = $named->isEmpty() ? '' : ': '.collect($detector->present($named->values()))->map(fn (array $p) => trim($p['name'].' '.($p['uhid'] ? "({$p['uhid']})" : '')))->implode(', ');
+
             throw ValidationException::withMessages([
-                'new_case.phone' => 'Already registered on this number: '.$matches->map(fn (Patient $p) => trim($p->full_name.' '.($p->uhid ? "({$p->uhid})" : '')))->implode(', ')
-                    .'. Book them as an existing patient, or confirm this is someone else.',
+                'new_case.phone' => "Already registered on this number{$names}. ".($named->isEmpty()
+                    ? 'Ask the front desk to book them, or confirm this is someone else.'
+                    : 'Book them as an existing patient, or confirm this is someone else.'),
             ]);
         }
     }
@@ -526,6 +535,7 @@ class AppointmentController extends Controller
         return Appointment::withoutGlobalScopes()
             ->where('clinic_id', $clinic->id)
             ->where('branch_id', $branch->id)
+            ->withinDoctorReach()
             ->whereBetween('scheduled_at', [$from->startOfDay(), $to->endOfDay()])
             ->when($filters['providers'] !== [], fn ($q) => $q->whereIn('practitioner_id', $filters['providers']))
             ->when($filters['service_id'], fn ($q, $id) => $q->where('service_id', $id))
@@ -554,6 +564,7 @@ class AppointmentController extends Controller
         $base = fn () => Appointment::withoutGlobalScopes()
             ->where('clinic_id', $clinic->id)
             ->where('branch_id', $branch->id)
+            ->withinDoctorReach()
             ->whereBetween('scheduled_at', [$today, $today->endOfDay()]);
 
         $counts = $base()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
@@ -588,7 +599,7 @@ class AppointmentController extends Controller
         return [
             'providers' => $this->availability->providerStatuses($clinic, $branch, $providers, $settings['default_duration_minutes']),
             'onLeave' => $this->availability->appointmentsOnLeave($clinic, $branch)
-                ->map(fn (Appointment $appointment) => AppointmentPresenter::toArray($appointment, false, [$appointment->practitioner_id.'|'.$appointment->scheduled_at->toDateString() => true]))
+                ->map(fn (Appointment $appointment) => AppointmentPresenter::toArray($appointment, false, [$appointment->practitioner_id.'|'.$appointment->scheduled_at->toDateString() => true], $this->seesContact()))
                 ->values(),
         ];
     }
@@ -607,41 +618,6 @@ class AppointmentController extends Controller
             ->groupBy('start')
             ->map(fn (Collection $slots, string $start) => ['start' => $start, 'providers' => $slots->count()])
             ->values()->all();
-    }
-
-    /**
-     * The services bookable at this branch, with the branch's own duration
-     * where it sets one.
-     *
-     * @return list<array{id: int, name: string, category: string|null, duration_minutes: int|null}>
-     */
-    private function services(Clinic $clinic, Branch $branch): array
-    {
-        return ClinicalProcedure::withoutGlobalScopes()
-            ->where('clinic_id', $clinic->id)
-            ->where('is_active', true)
-            ->with(['prices' => fn ($q) => $q->withoutGlobalScopes()->where(fn ($w) => $w->whereNull('branch_id')->orWhere('branch_id', $branch->id))])
-            ->orderBy('name')
-            ->limit(300)
-            ->get(['id', 'name', 'category', 'default_duration_minutes'])
-            ->reject(fn (ClinicalProcedure $procedure) => $procedure->prices->firstWhere('branch_id', $branch->id)?->is_available === false)
-            ->map(fn (ClinicalProcedure $procedure) => [
-                'id' => $procedure->id,
-                'name' => $procedure->name,
-                'category' => $procedure->category,
-                'duration_minutes' => $procedure->prices->firstWhere('branch_id', $branch->id)?->duration_minutes
-                    ?? $procedure->prices->firstWhere('branch_id', null)?->duration_minutes
-                    ?? $procedure->default_duration_minutes,
-            ])
-            ->values()->all();
-    }
-
-    /**
-     * @return array{id: int, name: string, category: string|null, duration_minutes: int|null}|null
-     */
-    private function service(Clinic $clinic, Branch $branch, int $id): ?array
-    {
-        return collect($this->services($clinic, $branch))->firstWhere('id', $id);
     }
 
     /**

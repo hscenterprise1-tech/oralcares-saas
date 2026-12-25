@@ -13,6 +13,7 @@ use App\Models\ClinicalOrder;
 use App\Models\ClinicalOrderItem;
 use App\Models\ClinicalProcedure;
 use App\Models\ClinicMembership;
+use App\Models\PatientCoverage;
 use App\Models\SecurityAuditLog;
 use App\Models\User;
 use App\QueueItemStatus;
@@ -244,7 +245,8 @@ test('after signing, a colleague may add an addendum but only the signer may ame
     $workspace->finalize($encounter, $this->me);
 
     [$colleagueUser, $colleagueSession] = $this->f->memberWithRole(ClinicRole::Doctor);
-    $this->f->doctor('Dr. Colleague', $colleagueUser);
+    // The colleague has this patient booked too.
+    $this->f->appointment($this->patient, $this->f->doctor('Dr. Colleague', $colleagueUser), CarbonImmutable::now()->addDay());
 
     $this->actingAs($colleagueUser)->withSession($colleagueSession)
         ->post("/clinic/consultations/{$encounter->id}/addenda", ['kind' => 'addendum', 'content' => 'Patient phoned: pain settled.'])
@@ -281,7 +283,14 @@ test('an amendment needs a reason and a section', function () {
 test('another doctor can read the consultation but not write it', function () {
     $encounter = consultationFor($this);
     [$colleagueUser, $colleagueSession] = $this->f->memberWithRole(ClinicRole::Doctor);
-    $this->f->doctor('Dr. Colleague', $colleagueUser);
+    $colleague = $this->f->doctor('Dr. Colleague', $colleagueUser);
+    // A colleague reads it only while they cover the patient, and a view-only cover lets them write nothing.
+    $this->actingAs($colleagueUser)->withSession($colleagueSession)->get("/clinic/patients/{$this->patient->id}")->assertForbidden();
+    PatientCoverage::query()->create([
+        'clinic_id' => $this->f->clinic->id, 'patient_id' => $this->patient->id, 'original_doctor_id' => $this->me->id, 'covering_doctor_id' => $colleague->id,
+        'starts_at' => now()->subHour(), 'expires_at' => now()->addDay(), 'reason' => 'Second opinion', 'permissions' => [], 'status' => PatientCoverage::ACTIVE, 'created_by' => $this->f->owner->id,
+    ]);
+    $this->patient->update(['current_practitioner_id' => $this->me->id]);
 
     $this->actingAs($colleagueUser)->withSession($colleagueSession)->get("/clinic/consultations/{$encounter->id}")
         ->assertOk()

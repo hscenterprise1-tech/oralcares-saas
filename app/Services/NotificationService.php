@@ -13,6 +13,7 @@ use App\Services\Communication\PatientMessageEligibility;
 use App\Services\Communication\PatientMessaging;
 use App\Services\WhatsApp\ClinicWhatsApp;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 
 class NotificationService
 {
@@ -23,6 +24,8 @@ class NotificationService
     public const SKIPPED = 'skipped';
 
     public const NO_PROVIDER_REASON = 'No provider is connected for this channel, so nothing was sent.';
+
+    public const WHATSAPP_OFF_REASON = 'WhatsApp is off for this message.';
 
     public function __construct(
         protected CommunicationPreferenceService $prefService,
@@ -43,6 +46,14 @@ class NotificationService
         array $placeholders,
         ?string $scheduledAt = null
     ): Notification {
+        // SMS is not part of the pilot: no message is ever queued for it, patient or not.
+        if ($channel === 'sms') {
+            throw new InvalidArgumentException('SMS is not used: patient messages go on WhatsApp.');
+        }
+        if (strtolower($recipientType) === 'patient' && $channel !== PatientMessaging::CHANNEL) {
+            throw new InvalidArgumentException('Patient messages go on WhatsApp only.');
+        }
+
         $notification = Notification::create([
             'clinic_id' => $clinic->id,
             'branch_id' => $branch?->id,
@@ -88,13 +99,19 @@ class NotificationService
             return;
         }
 
-        // A patient message's channel is decided again now, so a WhatsApp
-        // setting changed since it was queued applies.
-        if ($notification->recipient_type === 'patient' && ($clinic = Clinic::query()->find($notification->clinic_id))) {
+        // A patient is messaged on WhatsApp or not at all, whatever an older row says it was queued for. When the clinic
+        // does not use WhatsApp for this message it is skipped with that reason; a clinic that does, but whose sender or
+        // template cannot carry it now, records why below.
+        if ($notification->recipient_type === 'patient') {
+            if ($notification->channel !== PatientMessaging::CHANNEL) {
+                $notification->update(['channel' => PatientMessaging::CHANNEL]);
+            }
+            $clinic = Clinic::query()->find($notification->clinic_id);
             $code = (string) $notification->template()->withoutGlobalScopes()->value('code');
-            $channel = app(PatientMessaging::class)->channelFor($clinic, $code, (int) $notification->recipient_id);
-            if ($channel !== $notification->channel) {
-                $notification->update(['channel' => $channel]);
+            if (! $clinic || ! app(ClinicWhatsApp::class)->wants($clinic, $code)) {
+                $this->skip($notification, self::WHATSAPP_OFF_REASON);
+
+                return;
             }
         }
 
@@ -104,6 +121,14 @@ class NotificationService
         if ($notification->channel === 'whatsapp') {
             $delivery = app(ClinicWhatsApp::class)->deliver($notification);
             if ($delivery->status === ClinicWhatsAppMessage::SKIPPED) {
+                // Switched off, or the chosen sender is down: never attempted, so skipped rather than a delivery failure.
+                $code = (string) $notification->template()->withoutGlobalScopes()->value('code');
+                if (isset($clinic) && $clinic && ! app(ClinicWhatsApp::class)->carries($clinic, $code)) {
+                    $notification->update(['status' => self::SKIPPED, 'failed_reason' => $delivery->failure_reason]);
+
+                    return;
+                }
+
                 $notification->update(['status' => 'failed', 'failed_reason' => $delivery->failure_reason, 'retry_count' => $notification->retry_count + 1]);
                 event(new NotificationFailed($notification));
             }
@@ -111,16 +136,17 @@ class NotificationService
             return;
         }
 
-        // SMS, e-mail and in-app have no provider connected yet, so nothing
-        // leaves the platform: the message is skipped with its reason, never
-        // reported as delivered. The log carries identifiers only — never the
-        // rendered text, which names the patient and their care.
-        $notification->update([
-            'status' => self::SKIPPED,
-            'failed_reason' => self::NO_PROVIDER_REASON,
-        ]);
+        // Anything that is not WhatsApp has no provider, so nothing leaves the platform: it is skipped with its reason,
+        // never reported as delivered.
+        $this->skip($notification, self::NO_PROVIDER_REASON);
+    }
 
-        Log::info('Patient message skipped: no provider for channel.', [
+    /** Not sent, with the reason kept. The log carries identifiers only: never the text, which names the patient and their care. */
+    private function skip(Notification $notification, string $reason): void
+    {
+        $notification->update(['status' => self::SKIPPED, 'failed_reason' => $reason]);
+
+        Log::info('Patient message skipped: it cannot be sent.', [
             'notification_id' => $notification->id,
             'clinic_id' => $notification->clinic_id,
             'channel' => $notification->channel,

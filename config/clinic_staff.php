@@ -32,6 +32,15 @@ return [
         'other' => ['label' => 'Other staff', 'clinical' => false],
     ],
 
+    // key => label. How the person is employed.
+    'employment_types' => [
+        'full_time' => 'Full time',
+        'part_time' => 'Part time',
+        'visiting' => 'Visiting consultant',
+        'contract' => 'Contract',
+        'intern' => 'Intern',
+    ],
+
     'degree_types' => [
         'bachelor' => 'Bachelor\'s degree',
         'master' => 'Master\'s degree',

@@ -1,0 +1,21 @@
+[
+ "crm.delete",
+ "finance.manage",
+ "leads.delete",
+ "manage billing",
+ "manage_activities",
+ "manage_contacts",
+ "manage-notifications",
+ "support.assign",
+ "support.reply",
+ "view-ai-content",
+ "view-analytics",
+ "view-branches",
+ "view-campaigns",
+ "view-clinics",
+ "view-crm-analytics",
+ "view-doctors",
+ "view-operations",
+ "view-sales-targets",
+ "view-templates"
+]

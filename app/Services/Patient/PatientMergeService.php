@@ -57,7 +57,8 @@ class PatientMergeService
     public const RECONCILED = ['patient_medical_histories', 'patient_profiles', 'case_numbers', 'case_number_history', 'patient_dental_charts', 'patient_specialties', 'patient_branch_activity', 'patient_clinical_entries', 'patient_family_links'];
 
     /** Rows about the duplicate record itself: they stay with it. */
-    public const STAYS = ['deletion_requests', 'patient_data_conflicts', 'patient_merges', 'patient_clinical_access_audits'];
+    // A doctor's cover was given for the record it names; it is never carried to the kept record.
+    public const STAYS = ['deletion_requests', 'patient_data_conflicts', 'patient_merges', 'patient_clinical_access_audits', 'patient_coverages'];
 
     /** Medical-history list fields that are unioned; flags are OR-ed. */
     private const HISTORY_LISTS = ['allergies', 'medical_conditions', 'current_medications', 'previous_surgeries', 'lifestyle_factors', 'chronic_conditions'];

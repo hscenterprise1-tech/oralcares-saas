@@ -2,13 +2,18 @@
 
 namespace App\Services\Governance;
 
+use App\ClinicPermission;
 use App\Exceptions\OwnerModeRequired;
 use App\Models\DeletionRequest;
+use App\Models\Patient;
 use App\Models\User;
+use App\Services\Clinical\ImageRecord;
 use App\Services\ClinicContext;
 use App\Services\Governance\Actions\DeletePatient;
 use App\Services\Governance\Actions\MergePatient;
 use App\Services\Governance\Actions\RemoveDocument;
+use App\Services\Governance\Actions\RestorePatient;
+use App\Services\Governance\Actions\UnmergePatient;
 use App\Services\Governance\Actions\VoidBill;
 use App\Services\Governance\Actions\VoidEncounter;
 use App\Services\Governance\Actions\VoidEndodonticRecord;
@@ -17,6 +22,7 @@ use App\Services\Governance\Actions\VoidOrthodonticRecord;
 use App\Services\Governance\Actions\VoidToothEntry;
 use App\Services\OwnerMode\OwnerMode;
 use App\Services\Patient\Patient360\Patient360Access;
+use App\Services\Patient\PatientBranchAccess;
 use App\Services\Security\SecurityAudit;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -60,7 +66,8 @@ class DeletionGovernance
         return $this->actions ??= collect([
             RemoveDocument::class, VoidEncounter::class, VoidToothEntry::class, VoidBill::class,
             VoidEndodonticRecord::class, VoidImplantRecord::class, VoidOrthodonticRecord::class, MergePatient::class,
-            DeletePatient::class,
+            DeletePatient::class, RestorePatient::class,
+            UnmergePatient::class,
         ])->map(fn (string $class) => app($class))->keyBy(fn (GovernedAction $action) => $action->key())->all();
     }
 
@@ -111,7 +118,12 @@ class DeletionGovernance
         }
         $reason = $this->reason($reason);
 
-        $target = $action->find($clinic->id, $targetId) ?? throw new DomainException('That record was not found.');
+        // Whose record it is comes before anything about it. Somebody else's answers exactly as a record that does
+        // not exist, so an id can never be used to look: no label, no amount, no finding, no file name.
+        $target = $action->find($clinic->id, $targetId);
+        if ($target === null || ! $this->withinReach($user, $action, $target, $payload, $clinic->id)) {
+            throw new DomainException('That record was not found.');
+        }
         $about = $action->describe($target);
         $this->assertBranch($about['branch_id']);
         $action->assertActionable($target);
@@ -401,6 +413,31 @@ class DeletionGovernance
     /**
      * A record held at a branch is only asked about by someone who may open that branch.
      */
+    /**
+     * Whether every patient this request names is one the member may open (branch, and a doctor's own or covered
+     * patients). Without the patient record at all, only an image may be named, by whoever files images.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function withinReach(User $user, GovernedAction $action, Model $target, array $payload, int $clinicId): bool
+    {
+        if (! $user->hasClinicPermission(ClinicPermission::PatientView)) {
+            $image = $action->key() === 'document.remove' && array_key_exists((string) $target->getAttribute('document_type'), ImageRecord::TYPES);
+            if (! $image || ! $user->hasClinicPermission(ClinicPermission::ImagingManage)) {
+                return false;
+            }
+        }
+        $named = array_filter([$action->describe($target)['patient_id'] ?? null, $payload['survivor_patient_id'] ?? null]);
+        foreach ($named as $patientId) {
+            $patient = Patient::query()->withoutGlobalScopes()->where('clinic_id', $clinicId)->find((int) $patientId);
+            if ($patient === null || ! app(PatientBranchAccess::class)->allows($patient)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private function assertBranch(?int $branchId): void
     {
         $allowed = $this->access->branchIds();

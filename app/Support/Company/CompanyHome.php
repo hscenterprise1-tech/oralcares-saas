@@ -8,6 +8,8 @@ use App\Models\Lead;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\CompanyRoleService;
+use App\Services\Dashboard\RoleHome\OperationsHome;
+use App\Services\Dashboard\RoleHome\SystemAdminHome;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -24,10 +26,6 @@ class CompanyHome
 
     public function routeName(User $user): string
     {
-        if (Gate::forUser($user)->allows('view executive dashboard')) {
-            return 'company.dashboard';
-        }
-
         $held = $this->roles->heldBy($user)->pluck('name')->all();
 
         /* The senior of the roles they hold, as long as that page really opens for them. */
@@ -35,6 +33,11 @@ class CompanyHome
             if (in_array($name, $held, true) && $this->opens($user, $role['home'])) {
                 return $role['home'];
             }
+        }
+
+        /* Whoever may open the executive dashboard and has no role home of their own (the master admin, a hand-made role) starts there. */
+        if (Gate::forUser($user)->allows('view executive dashboard')) {
+            return 'company.dashboard';
         }
 
         /* A role made by hand, or none: the first working area they may open. */
@@ -68,6 +71,10 @@ class CompanyHome
             'company.crm.overview' => $can('crm.dashboard.view'),
             'company.customer-success.overview' => $can('viewAny', Organization::class),
             'company.support.index' => $can('view-support'),
+            'company.home.support' => $can('view-support'),
+            'company.home.hr' => $can('view-employees'),
+            'company.home.operations' => fn (User $user) => OperationsHome::opensFor($user),
+            'company.home.admin' => fn (User $user) => SystemAdminHome::opensFor($user),
             'company.marketing.overview' => $can('view-marketing'),
             'company.finance.overview' => $can('view-finance'),
             'company.finance.payments.index' => $can('view-payments'),

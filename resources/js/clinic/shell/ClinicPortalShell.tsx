@@ -12,6 +12,8 @@ import { IntakeProvider } from './IntakeContext';
 import { FlashNotices, OfflineBanner, PlanBanner } from './StatusBanners';
 import { TopBar } from './TopBar';
 import { GroupTabs } from './GroupTabs';
+import { useDentalGreeting } from '../ui/RoleGreeting';
+import { DentalDock, DentalSidebar, DentalTopBar } from './DentalFrame';
 
 /**
  * The Clinic Portal's application frame: a fixed text-only sidebar on
@@ -31,14 +33,19 @@ export function ClinicPortalShell({
   children,
   variant = 'portal',
   bar,
+  groupTabs = true,
 }: {
   title: string;
   children: ReactNode;
   variant?: 'portal' | 'setup';
   bar?: ReactNode;
+  /** A role's home page (the Front desk) is a dashboard, not one list of a group: it shows no strip of sibling pages. */
+  groupTabs?: boolean;
 }) {
   const { clinic, auth, portalLinks, flash, subscriptionWindow } = useClinicShared();
   const { url } = usePage();
+  const apple = useDentalGreeting();
+  const Panel = apple ? DentalSidebar : Sidebar;
   const [drawerOpen, setDrawerOpen] = useState(false);
   // A laptop can fold the sidebar to its icon rail; kept in this browser only.
   const [railOnly, setRailOnly] = useState(false);
@@ -112,20 +119,20 @@ export function ClinicPortalShell({
         Skip to content
       </a>
       <IntakeProvider clinic={clinic}>
-      <div className="clinic-portal flex min-h-screen bg-[#F4F8FB] bg-[radial-gradient(60rem_30rem_at_100%_0%,#E0F7F6,transparent),radial-gradient(50rem_30rem_at_0%_40%,#EAF1FF,transparent)] bg-fixed text-cx-text">
+      <div className={cn(apple && 'clinic-apple pt-[88px]', "clinic-portal flex min-h-screen bg-[#F4F8FB] bg-[radial-gradient(60rem_30rem_at_100%_0%,#E0F7F6,transparent),radial-gradient(50rem_30rem_at_0%_40%,#EAF1FF,transparent)] bg-fixed text-cx-text")}>
         {/* A rail of icons on a tablet, the full panel from a laptop up; a phone has the dock at its foot. The owner's long grouped list is too many bare icons for a tablet, so there it opens as the labelled drawer. */}
-        <aside className={cn('sticky top-0 hidden h-screen w-[72px] shrink-0', groupedNav ? railOnly && 'lg:block' : ['md:block', !railOnly && 'lg:hidden'])}>
-          <Sidebar clinic={clinic} links={portalLinks} currentUrl={url} compact onToggleRail={toggleRail} />
+        <aside className={cn('sticky top-0 hidden h-screen w-[72px] shrink-0', apple ? 'hidden' : groupedNav ? railOnly && 'lg:block' : ['md:block', !railOnly && 'lg:hidden'])}>
+          <Panel clinic={clinic} links={portalLinks} currentUrl={url} compact onToggleRail={toggleRail} />
         </aside>
-        <aside className={cn('sticky top-0 hidden h-screen w-[216px] shrink-0', !railOnly && 'lg:block')}>
-          <Sidebar clinic={clinic} links={portalLinks} currentUrl={url} onToggleRail={toggleRail} />
+        <aside className={cn('sticky top-0 hidden h-screen w-[216px] shrink-0', apple ? ['top-[88px] h-[calc(100vh-88px)] w-[252px]', !railOnly && 'lg:block'] : !railOnly && 'lg:block')}>
+          <Panel clinic={clinic} links={portalLinks} currentUrl={url} onToggleRail={toggleRail} />
         </aside>
 
         <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
           <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-50 bg-cx-nav-ink/30 lg:hidden" />
+            <Dialog.Overlay className={cn('fixed inset-0 z-50 bg-cx-nav-ink/30 lg:hidden', apple && 'duration-300 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0')} />
             <Dialog.Content
-              className="fixed inset-y-0 left-0 z-50 w-[min(280px,86vw)] shadow-cx-raised focus:outline-none lg:hidden"
+              className={cn('fixed inset-y-0 left-0 z-50 w-[min(280px,86vw)] shadow-cx-raised focus:outline-none lg:hidden', apple && 'duration-300 ease-out data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:slide-in-from-left')}
               // The menu button lives in the top bar, not as this dialog's own trigger, so focus is handed back to it here.
               onCloseAutoFocus={(event) => {
                 event.preventDefault();
@@ -134,7 +141,7 @@ export function ClinicPortalShell({
             >
               <Dialog.Title className="sr-only">Navigation</Dialog.Title>
               <Dialog.Description className="sr-only">The places in the Clinic Portal you can open.</Dialog.Description>
-              <Sidebar clinic={clinic} links={portalLinks} currentUrl={url} onNavigate={() => setDrawerOpen(false)} inDrawer />
+              <Panel clinic={clinic} links={portalLinks} currentUrl={url} onNavigate={() => setDrawerOpen(false)} inDrawer />
               {/* A 44px target, centred in the drawer's 73px header beside the wordmark (which leaves it room). */}
               <Dialog.Close
                 aria-label="Close navigation"
@@ -149,14 +156,18 @@ export function ClinicPortalShell({
         <div className="flex min-w-0 flex-1 flex-col">
           <OfflineBanner />
           <PlanBanner window={subscriptionWindow} />
-          <TopBar clinic={clinic} user={auth.user} links={portalLinks} currentUrl={url} onOpenMenu={() => setDrawerOpen(true)} menuOnTablet={groupedNav} />
-          <main id="main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 pb-24 pt-4 focus:outline-none sm:px-4 md:pb-6 lg:px-5">
+          {apple ? (
+            <DentalTopBar clinic={clinic} user={auth.user} links={portalLinks} onOpenMenu={() => setDrawerOpen(true)} onToggleRail={toggleRail} railOnly={railOnly} />
+          ) : (
+            <TopBar clinic={clinic} user={auth.user} links={portalLinks} currentUrl={url} onOpenMenu={() => setDrawerOpen(true)} menuOnTablet={groupedNav} />
+          )}
+          <main id="main" tabIndex={-1} className={cn('mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 pb-24 pt-4 focus:outline-none sm:px-4 lg:px-5', apple ? 'lg:pb-6' : 'md:pb-6')}>
             <FlashNotices flash={flash} />
-            <GroupTabs navigation={clinic.navigation} currentUrl={url} />
+            {groupTabs && <GroupTabs navigation={clinic.navigation} currentUrl={url} />}
             <PortalErrorBoundary resetKey={url}>{children}</PortalErrorBoundary>
           </main>
         </div>
-        <TabDock navigation={clinic.navigation} currentUrl={url} onMore={() => setDrawerOpen(true)} />
+        {apple ? <DentalDock clinic={clinic} currentUrl={url} /> : <TabDock navigation={clinic.navigation} currentUrl={url} onMore={() => setDrawerOpen(true)} />}
       </div>
       </IntakeProvider>
       <ToastViewport />

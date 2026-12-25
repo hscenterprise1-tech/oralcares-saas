@@ -177,7 +177,7 @@ class Patient360DentalWorkspace
         $newInOpen = $open ? PatientToothStatusHistory::query()->where('clinic_id', $patient->clinic_id)->where('encounter_id', $open->id)
             ->whereNull('voided_at')->distinct()->pluck('tooth_number')->map(fn ($tooth) => (int) $tooth)->all() : [];
 
-        $exams = $this->periodontal->history($patient, 8);
+        $exams = $this->periodontal->visibleTo($patient, $user, 8);
         $latest = $exams->first()?->load('teeth');
 
         $r = $this->context->record($patient);
@@ -207,7 +207,7 @@ class Patient360DentalWorkspace
                 'outstanding' => $state['outstanding'],
                 'alerts' => array_values(array_filter([
                     ...collect($states)->filter(fn ($s) => $s === 'urgent')->keys()->map(fn ($t) => "Urgent finding on tooth {$t}")->all(),
-                    ...$r['lab']->filter(fn (LabOrder $o) => $o->delivery_due_date && $o->delivery_due_date->isPast() && in_array($this->context->labStatus($o), ['requested', 'accepted', 'in_production', 'quality_check', 'ready_for_delivery'], true))
+                    ...$r['lab']->filter(fn (LabOrder $o) => $o->delivery_due_date && $o->delivery_due_date->isPast() && in_array($this->context->labStatus($o), ['requested', 'accepted', 'design', 'in_production', 'quality_check', 'ready_for_delivery', 'dispatched'], true))
                         ->map(fn (LabOrder $o) => "Lab case {$o->lab_order_number} is overdue")->all(),
                 ])),
             ],
@@ -296,9 +296,7 @@ class Patient360DentalWorkspace
         $planned = TreatmentRecord::query()->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id)->where('tooth_number', $tooth)
             ->whereHas('plan', fn ($plan) => $plan->whereNotIn('status', TreatmentPlan::CLOSED))
             ->with('plan:id,title,status')->orderBy('id')->get();
-        $perio = PeriodontalTooth::query()->where('tooth_number', $tooth)
-            ->whereHas('exam', fn ($exam) => $exam->where('clinic_id', $patient->clinic_id)->where('patient_id', $patient->id))
-            ->with('exam:id,created_at')->latest('id')->first();
+        $perio = $this->periodontal->latestTooth($patient, $user, $tooth);
 
         return [
             'tooth' => $tooth,

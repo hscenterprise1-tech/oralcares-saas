@@ -1,8 +1,12 @@
+import { AppleStat } from '@/clinic/ui/AppleStat';
+import { useDentalLook } from '@/clinic/ui/dental';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarCheck2, CalendarClock, CheckCircle2, Clock3, HandCoins, PiggyBank, UserX, Wallet, type LucideIcon } from 'lucide-react';
+import { SolidCard, StatusCard } from '@/clinic/ui/dashboard';
 import { formatMoney, formatNumber } from '@/clinic/ui/visuals';
 import { cn } from '@/lib/utils';
+import { Widget } from './ios';
 import type { MoneySection, ScheduleSection, SpendingSection } from './types';
 
 /**
@@ -53,9 +57,9 @@ export function HospitalHero({ name, clinicName, waiting, note, children }: { na
   const hour = now.getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const date = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-
+  const dental = useDentalLook();
   return (
-    <header className="relative isolate flex flex-col justify-center overflow-hidden rounded-[28px] bg-[linear-gradient(115deg,#0F766E_0%,#0891B2_52%,#3B82F6_100%)] px-5 py-6 text-white shadow-[0_22px_40px_-26px_#0891B2] sm:px-8 sm:py-7 lg:min-h-[200px]">
+    <header className={cn('relative isolate flex flex-col justify-center overflow-hidden rounded-[28px] px-5 py-6 sm:px-8 sm:py-7 lg:min-h-[200px]', dental ? 'apple-hero apple-greeting' : 'bg-[linear-gradient(115deg,#0F766E_0%,#0891B2_52%,#3B82F6_100%)] text-white shadow-[0_22px_40px_-26px_#0891B2]')}>
       <span aria-hidden="true" className="absolute -left-20 -top-28 -z-10 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
       <HospitalArt />
       <div className="min-w-0 lg:max-w-[calc(100%-310px)]">
@@ -100,16 +104,17 @@ export function TodayCounts({ schedule }: { schedule: ScheduleSection }) {
   const waiting = count(WAITING);
   const inside = count(['in_consultation']);
 
+  const title = `${formatNumber(schedule.total)} ${schedule.total === 1 ? 'appointment' : 'appointments'} today`;
+
   return (
-    <CountsCard
-      title={`${formatNumber(schedule.total)} ${schedule.total === 1 ? 'appointment' : 'appointments'} today`}
-      cells={[
-        { label: 'Treatment done', value: count(['completed']), note: 'Seen and gone', icon: CheckCircle2, tint: 'bg-[#DCFCE7] text-[#166534]' },
-        { label: 'In the clinic now', value: waiting + inside, note: `${waiting} waiting, ${inside} with doctor`, icon: Clock3, tint: 'bg-[#FEF3C7] text-[#92400E]' },
-        { label: 'Yet to come', value: count(TO_COME), note: 'Coming later today', icon: CalendarClock, tint: 'bg-[#DBEAFE] text-[#1E40AF]' },
-        { label: 'Did not come', value: count(['no_show']), note: 'Missed their time', icon: UserX, tint: 'bg-[#FFE4E6] text-[#9F1239]' },
-      ]}
-    />
+    <Widget id="today-appointments" title={title} icon={CalendarCheck2} hue="teal">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatusCard tone="done" icon={CheckCircle2} label="Treatment done" value={formatNumber(count(['completed']))} note="Seen and gone" />
+        <StatusCard tone="warning" icon={Clock3} label="In the clinic now" value={formatNumber(waiting + inside)} note={`${waiting} waiting, ${inside} with doctor`} />
+        <StatusCard tone="info" icon={CalendarClock} label="Yet to come" value={formatNumber(count(TO_COME))} note="Coming later today" />
+        <StatusCard tone="critical" icon={UserX} label="Did not come" value={formatNumber(count(['no_show']))} note="Missed their time" />
+      </div>
+    </Widget>
   );
 }
 
@@ -120,6 +125,23 @@ type CountCell = { label: string; value: number; note: string; icon: LucideIcon;
  * a button that filters the list below it (`onClick`, `active`).
  */
 export function CountsCard({ title, cells, compact = false }: { title: string; cells: CountCell[]; compact?: boolean }) {
+  const dental = useDentalLook();
+
+  if (dental) {
+    const tones = ['green', 'amber', 'blue', 'rose'] as const;
+
+    return (
+      <section aria-label={title}>
+        <h2 className={cn('mb-2 px-1 text-[17px] font-bold tracking-[-0.02em] text-[#063f3b]', compact && 'sr-only')}>{title}</h2>
+        <div role="group" aria-label={title} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {cells.map((cell, index) => (
+            <AppleStat key={cell.label} tone={tones[index % tones.length]} icon={cell.icon} label={cell.label} value={formatNumber(cell.value)} note={cell.note} onClick={cell.onClick} active={cell.active} />
+          ))}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="today-count-title" className={cn('rounded-[24px] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-22px_rgba(15,60,90,0.45)]', compact ? 'p-3.5' : 'p-5')}>
       <h2 id="today-count-title" className={cn('flex items-center gap-2.5 text-[17px] font-semibold text-[#10132B]', compact && 'sr-only')}>
@@ -173,64 +195,33 @@ function Line({ label, value }: { label: string; value: string }) {
   );
 }
 
-function MoneyCard({ label, value, children, icon: Icon, from, to, href }: { label: string; value: string; children: ReactNode; icon: LucideIcon; from: string; to: string; href?: string | null }) {
-  const body = (
-    <>
-      <span className="flex items-center gap-2.5">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/25">
-          <Icon className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <span className="text-[14.5px] font-semibold leading-5">{label}</span>
-      </span>
-      <span className="mt-4 block whitespace-nowrap text-[30px] font-bold leading-none tracking-[-0.03em] tabular-nums sm:text-[32px]">{value}</span>
-      <span className="mt-4 flex flex-1 flex-col gap-1 border-t border-white/30 pt-3 text-[13.5px] leading-5">{children}</span>
-      {href && (
-        <span className="mt-3 flex items-center gap-1.5 text-[13px] font-semibold">
-          See details <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </span>
-      )}
-    </>
-  );
-  const classes = 'flex min-w-0 flex-col rounded-[24px] p-5 text-white';
-  const style = { background: `linear-gradient(140deg, ${from}, ${to})`, boxShadow: `0 20px 30px -22px ${to}` };
-
-  return href ? (
-    <Link href={href} className={cn(classes, 'transition-transform hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0', FOCUS)} style={style}>
-      {body}
-    </Link>
-  ) : (
-    <div className={classes} style={style}>
-      {body}
-    </div>
-  );
-}
-
 /** Today's money in plain words: what came in, what went out, what is left, and what patients have not paid yet. */
 export function MoneyCards({ money, spending, owing }: { money: MoneySection; spending: SpendingSection | null; owing: number | null }) {
+  const dental = useDentalLook();
   const day = money.today;
   const spent = spending?.today?.spent ?? null;
   const amount = (value: number) => formatMoney(value, money.currency);
 
   return (
-    <section aria-label="Today's money" className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
-      <MoneyCard label="Money received today" value={amount(day.collected.value)} icon={Wallet} from="#059669" to="#047857" href={day.collected.href}>
+    <section aria-label="Today's money" className={cn('grid gap-3 xl:grid-cols-4', dental ? 'grid-cols-2' : 'grid-cols-1 min-[480px]:grid-cols-2')}>
+      <SolidCard label="Money received today" value={amount(day.collected.value)} icon={Wallet} tone="money" href={day.collected.href}>
         {day.methods.length === 0 ? <span>Nothing received yet</span> : day.methods.map((method) => <Line key={method.key} label={`By ${method.label}`} value={amount(method.amount)} />)}
-      </MoneyCard>
+      </SolidCard>
       {spent !== null && (
         <>
-          <MoneyCard label="Money spent today" value={amount(spent)} icon={ArrowDownRight} from="#E11D48" to="#BE185D" href={spending?.month?.href}>
+          <SolidCard label="Money spent today" value={amount(spent)} icon={ArrowDownRight} tone="spent" href={spending?.month?.href}>
             <span>Clinic expenses for today, like supplies, rent or bills.</span>
-          </MoneyCard>
-          <MoneyCard label="Money left today" value={amount(day.net_collected.value - spent)} icon={PiggyBank} from="#2563EB" to="#4F46E5">
+          </SolidCard>
+          <SolidCard label="Money left today" value={amount(day.net_collected.value - spent)} icon={PiggyBank} tone="left">
             <Line label="Received" value={amount(day.collected.value)} />
             {day.refunded.value > 0 && <Line label="Given back" value={`− ${amount(day.refunded.value)}`} />}
             <Line label="Spent" value={`− ${amount(spent)}`} />
-          </MoneyCard>
+          </SolidCard>
         </>
       )}
-      <MoneyCard label="Patients still have to pay" value={amount(money.outstanding.value)} icon={HandCoins} from="#C2610C" to="#B45309" href={money.outstanding.href}>
+      <SolidCard label="Patients still have to pay" value={amount(money.outstanding.value)} icon={HandCoins} tone="owed" href={money.outstanding.href}>
         <span>{owing ? `Pending from ${formatNumber(owing)} ${owing === 1 ? 'patient' : 'patients'}, old bills included.` : 'All unpaid bills, old ones included.'}</span>
-      </MoneyCard>
+      </SolidCard>
     </section>
   );
 }

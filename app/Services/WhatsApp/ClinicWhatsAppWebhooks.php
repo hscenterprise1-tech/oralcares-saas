@@ -19,9 +19,10 @@ use Illuminate\Support\Facades\DB;
  * it), so a stray or forged id cannot touch another clinic's messages.
  *
  * A reply on a clinic's own number belongs to that clinic. On OralCares'
- * common number it belongs to the clinic that last wrote to that phone on
- * that number; when no clinic has, it is kept only as a raw event and shown
- * to no clinic.
+ * common number it belongs to the clinic whose message it answers (Meta's
+ * `context.id`), or else to the only clinic that has ever written to that
+ * phone on that number. When no clinic has, or more than one and the reply
+ * names none, it is kept only as a raw event and shown to no clinic.
  */
 class ClinicWhatsAppWebhooks
 {
@@ -128,10 +129,17 @@ class ClinicWhatsAppWebhooks
     private function reply(WhatsAppConnection $connection, array $event, bool $signatureValid): void
     {
         $phone = ClinicWhatsApp::normalizePhone((string) ($event['phone'] ?? ''));
-        $last = $phone === null ? null : ClinicWhatsAppMessage::query()->withoutGlobalScopes()
+        $written = fn () => ClinicWhatsAppMessage::query()->withoutGlobalScopes()
             ->where('whatsapp_connection_id', $connection->id)->where('direction', 'outbound')->where('recipient_phone', $phone)
-            ->when(! $connection->isShared(), fn ($query) => $query->where('clinic_id', $connection->clinic_id))
-            ->latest('id')->first();
+            ->when(! $connection->isShared(), fn ($query) => $query->where('clinic_id', $connection->clinic_id));
+        $last = null;
+        if ($phone !== null) {
+            $answered = (string) ($event['raw']['context']['id'] ?? '');
+            $last = $answered === '' ? null : $written()->where('provider_message_id', $answered)->first();
+            if ($last === null && (! $connection->isShared() || $written()->distinct()->count('clinic_id') === 1)) {
+                $last = $written()->latest('id')->first();
+            }
+        }
         $clinicId = $connection->isShared() ? $last?->clinic_id : $connection->clinic_id;
         if ($clinicId === null) {
             return;

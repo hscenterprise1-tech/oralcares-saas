@@ -361,7 +361,7 @@ class EmployeeController extends Controller
 
                 return [
                     'id' => $role->id,
-                    'name' => $role->name,
+                    'name' => CompanyRoleCatalogue::label($role->name),
                     'permissions_count' => (int) $role->permissions_count,
                     'description' => $catalogue[$role->name]['description'] ?? null,
                     'home' => CompanyRoleCatalogue::homeLabel($catalogue[$role->name]['home'] ?? ''),

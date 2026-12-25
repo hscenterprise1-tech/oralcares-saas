@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { ERROR_COPY, errorKind, requestJson, type ClinicHttpErrorKind } from '../http';
 import type { BranchPage, BranchSummary, ClinicContextProps, PortalLinks } from '../types';
 import { Spinner } from '../ui/Spinner';
+import { useDentalGreeting } from '../ui/RoleGreeting';
 
 const SEARCH_DELAY_MS = 250;
 
@@ -43,6 +44,7 @@ export function BranchSwitcher({
   variant?: 'bar' | 'block';
 }) {
   const [open, setOpen] = useState(false);
+  const dental = useDentalGreeting();
   const label = branchLabel(clinic);
 
   if (clinic.accessible_branch_count <= 1) {
@@ -90,7 +92,7 @@ export function BranchSwitcher({
           align="start"
           sideOffset={8}
           collisionPadding={16}
-          className="z-50 w-[min(340px,calc(100vw-32px))] rounded-2xl border border-cx-nav-line bg-white shadow-cx-raised focus:outline-none"
+          className={cn('z-50 w-[min(340px,calc(100vw-32px))] rounded-2xl border border-cx-nav-line bg-white shadow-cx-raised focus:outline-none', dental && 'apple-sheet apple-branches')}
         >
           <BranchList clinic={clinic} links={links} onDone={() => setOpen(false)} />
         </Popover.Content>

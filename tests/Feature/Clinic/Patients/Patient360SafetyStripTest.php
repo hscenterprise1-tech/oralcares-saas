@@ -63,7 +63,10 @@ test('safety alerts are the recorded precautions only, most serious first; aller
     // Diabetes is high severity, so the entries service also keeps a `medical_condition` alert for it.
     expect(PatientAlert::where('patient_id', $this->patient->id)->pluck('type')->sort()->values()->all())->toBe(['allergy', 'flag', 'manual', 'medical_condition']);
 
-    foreach ([$this->asOwner, ($this->asRole)(ClinicRole::Receptionist), ($this->asRole)(ClinicRole::BillingStaff)] as $as) {
+    // Billing gets no safety flags at all: its work does not need them.
+    expect(($this->props)(($this->asRole)(ClinicRole::BillingStaff))['context'])->toMatchArray(['alerts' => [], 'allergies' => [], 'safety' => false]);
+
+    foreach ([$this->asOwner, ($this->asRole)(ClinicRole::Receptionist)] as $as) {
         expect(collect(($this->props)($as)['context']['alerts'])->map(fn (array $alert) => ['text' => $alert['text'], 'severity' => $alert['severity']])->all())->toBe([
             ['text' => 'Bleeding risk: check before extractions', 'severity' => 'critical'],
             ['text' => 'Prefers morning appointments', 'severity' => 'low'],

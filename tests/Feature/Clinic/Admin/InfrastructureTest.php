@@ -247,13 +247,14 @@ it('can list rooms', function () {
     ClinicRoom::create(['branch_id' => $otherBranch->id, 'name' => 'Another clinic room', 'key' => 'other-1', 'type' => 'consultation', 'is_active' => true]);
 
     $this->actingAs($user)->get(route('admin.rooms.index'))
+        ->assertRedirect(route('admin.branches.show', ['branch' => $branch->id, 'section' => 'rooms']));
+
+    $this->actingAs($user)->get(route('admin.branches.show', $branch->id))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->component('ClinicPortal/Admin/Rooms', false)
+            ->component('ClinicPortal/Admin/BranchShow', false)
             ->has('rooms', 1)
-            ->where('rooms.0.name', 'Consultation Room 1')
-            ->where('rooms.0.branch_name', $branch->name)
-            ->has('branches', 1));
+            ->where('rooms.0.name', 'Consultation Room 1'));
 });
 
 it('can create a room', function () {

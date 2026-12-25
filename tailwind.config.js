@@ -1,6 +1,39 @@
 import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
 import ovsTokens from './resources/js/ovs/tokens.generated.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import plugin from 'tailwindcss/plugin';
+import { resolveTokens } from './resources/js/company/resolveTokens.js';
+
+/*
+ * The Company design tokens (Phase 2): one file, `resources/js/company/tokens.json`,
+ * is the source of every Company colour, size, shadow, radius, layer and
+ * duration. It becomes the `co-*` utilities and the `--co-*` variables below.
+ */
+const co = resolveTokens(JSON.parse(readFileSync(fileURLToPath(new URL('./resources/js/company/tokens.json', import.meta.url)), 'utf8')));
+const kebab = (text) => text.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+const coColors = {
+    navy: co.palette.navy,
+    teal: co.palette.teal,
+    slate: co.palette.slate,
+    success: co.status.success,
+    warning: co.status.warning,
+    danger: co.status.danger,
+    white: co.palette.white,
+    ...Object.fromEntries(Object.entries(co.color).map(([name, value]) => [kebab(name), value])),
+};
+const coVariables = {
+    ...Object.fromEntries(Object.entries(co.color).map(([name, value]) => [`--co-${kebab(name)}`, value])),
+    ...Object.fromEntries(Object.entries(co.palette.navy).map(([step, value]) => [`--co-navy-${step}`, value])),
+    ...Object.fromEntries(Object.entries(co.palette.teal).map(([step, value]) => [`--co-teal-${step}`, value])),
+    ...Object.fromEntries(Object.entries(co.palette.slate).map(([step, value]) => [`--co-slate-${step}`, value])),
+    ...Object.fromEntries(Object.entries(co.spacing).map(([name, value]) => [`--co-${kebab(name)}`, value])),
+    ...Object.fromEntries(Object.entries(co.motion).map(([name, value]) => [`--co-motion-${name}`, value])),
+    ...Object.fromEntries(Object.entries(co.shadow).map(([name, value]) => [`--co-shadow-${name}`, value])),
+    ...Object.fromEntries(Object.entries(co.radius).map(([name, value]) => [`--co-radius-${name}`, value])),
+    ...Object.fromEntries(Object.entries(co.zIndex).map(([name, value]) => [`--co-z-${name}`, String(value)])),
+};
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -41,6 +74,7 @@ export default {
     		colors: {
                 // OVS Generated Tokens
                 ...ovsTokens.colors,
+                co: coColors,
                 // Clinic Portal palette: the CRM visual language's values,
                 // owned by the portal (resources/js/clinic) and independent of
                 // any OVS token. `secondary` is the smallest text allowed on
@@ -171,7 +205,9 @@ export default {
     		},
             fontSize: {
                 ...ovsTokens.fontSize,
+                ...Object.fromEntries(Object.entries(co.fontSize).map(([name, [size, line]]) => [`co-${name}`, [size, { lineHeight: line }]])),
             },
+            letterSpacing: Object.fromEntries(Object.entries(co.letterSpacing).map(([name, value]) => [`co-${name}`, value])),
             spacing: {
                 ...ovsTokens.spacing,
             },
@@ -181,6 +217,7 @@ export default {
     			sm: '8px',
                 xl: '24px',
                 ...ovsTokens.borderRadius,
+                ...Object.fromEntries(Object.entries(co.radius).map(([name, value]) => [`co-${name}`, value])),
     		},
             backdropBlur: {
                 ...ovsTokens.backdropBlur,
@@ -197,11 +234,18 @@ export default {
                 'cx-card': '0 1px 2px rgba(16,24,40,0.05), 0 14px 28px -22px rgba(15,60,90,0.45)',
                 'cx-raised': '0 2px 6px rgba(15,23,42,0.06), 0 18px 40px -18px rgba(15,23,42,0.22)',
                 ...ovsTokens.boxShadow,
+                ...Object.fromEntries(Object.entries(co.shadow).map(([name, value]) => [`co-${name}`, value])),
                 /* The Company calendar's softer, deeper surface, which the owner chose for the whole portal. */
                 'ovs-crmPanel': '0 1px 2px rgba(16,24,40,0.04), 0 12px 32px -14px rgba(16,24,40,0.16)',
                 'ovs-crmCard': '0 1px 2px rgba(16,24,40,0.04), 0 10px 26px -14px rgba(16,24,40,0.16)',
                 'ovs-crmLift': '0 2px 6px rgba(16,24,40,0.05), 0 22px 46px -20px rgba(16,24,40,0.28)',
             },
+    		zIndex: Object.fromEntries(Object.entries(co.zIndex).map(([name, value]) => [`co-${name}`, String(value)])),
+    		transitionDuration: Object.fromEntries(Object.entries(co.motion).filter(([name]) => name !== "ease").map(([name, value]) => [`co-${name}`, value])),
+    		transitionTimingFunction: { "co": co.motion.ease },
+    		maxWidth: { "co-content": co.spacing.contentMax },
+    		minHeight: { "co-touch": co.spacing.touchTarget },
+    		minWidth: { "co-touch": co.spacing.touchTarget },
     		keyframes: {
     			'accordion-down': {
     				from: {
@@ -232,5 +276,12 @@ export default {
     	}
     },
 
-    plugins: [forms, require("tailwindcss-animate")],
+    plugins: [
+        forms,
+        require("tailwindcss-animate"),
+        /* The Company tokens as CSS variables, for the few places a class cannot reach (inline SVG, the legacy bridge). */
+        plugin(({ addBase }) => {
+            addBase({ ":root": coVariables });
+        }),
+    ],
 };

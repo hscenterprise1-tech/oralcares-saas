@@ -50,6 +50,15 @@ class CompanyDashboardService
         'year' => 'This year',
     ];
 
+    /**
+     * A range picked by date. Deliberately not one of PERIODS: those are the periods the Command Center warms and caches
+     * ahead of time, and an arbitrary range cannot be.
+     */
+    public const CUSTOM = 'custom';
+
+    /** The longest range the dashboard will total. */
+    public const MAX_CUSTOM_DAYS = 366;
+
     public function __construct(
         protected CrmMetricsService $crm,
         protected CompanyCalendarService $calendar,
@@ -61,20 +70,30 @@ class CompanyDashboardService
     /**
      * @return array<string, mixed>
      */
-    public function build(User $user, string $period): array
+    public function build(User $user, string $period, ?string $customFrom = null, ?string $customTo = null): array
     {
-        $period = array_key_exists($period, self::PERIODS) ? $period : 'month';
-        [$from, $to, $previousFrom, $previousTo] = $this->window($period);
+        $custom = null;
+        $notice = null;
+
+        if ($period === self::CUSTOM) {
+            [$custom, $notice] = $this->customRange($customFrom, $customTo);
+        }
+
+        $period = $custom !== null ? self::CUSTOM : (array_key_exists($period, self::PERIODS) ? $period : 'month');
+        [$from, $to, $previousFrom, $previousTo] = $this->window($period, $custom);
         $can = fn (string $ability): bool => Gate::forUser($user)->allows($ability);
 
         $data = [
             'user' => ['name' => $user->name],
             'period' => [
                 'key' => $period,
-                'label' => self::PERIODS[$period],
-                'options' => collect(self::PERIODS)->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values()->all(),
+                'label' => $custom !== null ? $this->rangeLabel($from, $to) : self::PERIODS[$period],
+                'options' => collect(self::PERIODS + [self::CUSTOM => 'Custom range'])->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values()->all(),
                 'from' => $from->toDateString(),
                 'to' => $to->toDateString(),
+                'today' => CarbonImmutable::now()->toDateString(),
+                /* Why a range that was asked for is not the one shown; null when nothing was wrong. */
+                'notice' => $notice,
             ],
             'kpis' => $this->kpis($user, $from, $to, $previousFrom, $previousTo, $can),
             'queue' => $this->queue($user, $can),
@@ -168,21 +187,71 @@ class CompanyDashboardService
     /**
      * @return array{0: CarbonImmutable, 1: CarbonImmutable, 2: CarbonImmutable, 3: CarbonImmutable}
      */
-    protected function window(string $period): array
+    public function window(string $period, ?array $custom = null): array
     {
         $now = CarbonImmutable::now();
 
         $from = match ($period) {
             'quarter' => $now->startOfQuarter(),
             'year' => $now->startOfYear(),
+            self::CUSTOM => $custom['from'] ?? $now->startOfMonth(),
             default => $now->startOfMonth(),
         };
 
-        $seconds = max($from->diffInSeconds($now), 1);
-        $previousTo = $from->subSecond();
-        $previousFrom = $previousTo->subSeconds($seconds);
+        /* A custom range ends at the end of its last day, or now when that day is today. */
+        $to = $period === self::CUSTOM && $custom !== null ? min($custom['to']->endOfDay(), $now) : $now;
 
-        return [$from, $now, $previousFrom, $previousTo];
+        $previousTo = $from->subSecond();
+
+        /*
+         * The same number of whole days straight before a custom range, so five days are compared with the five days
+         * before them. The fixed periods keep their own rule: the part of this period gone so far against the same
+         * length before it.
+         */
+        $previousFrom = $period === self::CUSTOM && $custom !== null
+            ? $from->subDays($from->startOfDay()->diffInDays($to->startOfDay()) + 1)
+            : $previousTo->subSeconds(max($from->diffInSeconds($to), 1));
+
+        return [$from, $to, $previousFrom, $previousTo];
+    }
+
+    /**
+     * A range the reader typed, or why it cannot be used.
+     *
+     * The dates are the page's own `YYYY-MM-DD`, read strictly: an impossible day, a range that ends after today or runs for
+     * more than a year gives the usual month and a sentence saying so, rather than figures for a window nobody chose.
+     *
+     * @return array{0: array{from: CarbonImmutable, to: CarbonImmutable}|null, 1: string|null}
+     */
+    protected function customRange(?string $from, ?string $to): array
+    {
+        $read = function (?string $value): ?CarbonImmutable {
+            if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+                return null;
+            }
+
+            $date = CarbonImmutable::createFromFormat('!Y-m-d', $value);
+
+            return $date && $date->format('Y-m-d') === $value ? $date : null;
+        };
+
+        $start = $read($from);
+        $end = $read($to);
+
+        return match (true) {
+            $start === null || $end === null => [null, 'Choose both dates.'],
+            $start->greaterThan($end) => [null, 'The first date is after the last.'],
+            $end->greaterThan(CarbonImmutable::now()->endOfDay()) => [null, 'A range cannot end after today.'],
+            $start->diffInDays($end) >= self::MAX_CUSTOM_DAYS => [null, 'A range can be at most a year long.'],
+            default => [['from' => $start, 'to' => $end], null],
+        };
+    }
+
+    protected function rangeLabel(CarbonImmutable $from, CarbonImmutable $to): string
+    {
+        return $from->isSameDay($to)
+            ? $from->format('j M Y')
+            : ($from->year === $to->year ? $from->format('j M') : $from->format('j M Y')).' – '.$to->format('j M Y');
     }
 
     /**
@@ -319,7 +388,7 @@ class CompanyDashboardService
      *
      * @return array<string, mixed>
      */
-    protected function finance(CarbonImmutable $from, CarbonImmutable $to): array
+    public function finance(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $months = collect(range(5, 0))->map(function (int $back) {
             $start = CarbonImmutable::now()->startOfMonth()->subMonths($back);
@@ -338,11 +407,8 @@ class CompanyDashboardService
             return $this->paidExpenses($start, $start->endOfMonth());
         });
 
-        $debts = $this->collections->outstanding();
-        $now = CarbonImmutable::now();
-        $owedBetween = fn (?CarbonImmutable $after, ?CarbonImmutable $upTo): float => round((float) $debts
-            ->filter(fn (array $debt) => ($after === null || $debt['raised_at']?->gt($after)) && ($upTo === null || $debt['raised_at']?->lte($upTo)))
-            ->sum('amount'), 2);
+        /* What is owed and for how long, added up by the database: nothing here needs the bills themselves. */
+        $owed = $this->collections->summary();
 
         return [
             'months' => $months,
@@ -351,12 +417,12 @@ class CompanyDashboardService
             'net' => round($collected - $spent, 2),
             /* What the company spends in an ordinary month: the average of the last three full months. */
             'burn' => round((float) $lastThreeMonths->avg(), 2),
-            'outstanding' => round((float) $debts->sum('amount'), 2),
+            'outstanding' => $owed['amount'],
             /* How long what is owed has been owed: the part that is getting hard to collect is the last. */
             'ageing' => [
-                ['label' => 'Under 30 days', 'value' => $owedBetween($now->subDays(30), null)],
-                ['label' => '30 to 60 days', 'value' => $owedBetween($now->subDays(60), $now->subDays(30))],
-                ['label' => 'Over 60 days', 'value' => $owedBetween(null, $now->subDays(60))],
+                ['label' => 'Under 30 days', 'value' => $owed['raised']['under_30']],
+                ['label' => '30 to 60 days', 'value' => $owed['raised']['from_30_to_60']],
+                ['label' => 'Over 60 days', 'value' => $owed['raised']['over_60']],
             ],
             'refunded' => (float) CommercialPayment::where('payment_type', CommercialPayment::TYPE_REFUND)->whereBetween('paid_at', [$from, $to])->sum('amount'),
         ];
@@ -405,7 +471,7 @@ class CompanyDashboardService
      *
      * @return array<string, mixed>
      */
-    protected function growth(CarbonImmutable $from, CarbonImmutable $to): array
+    public function growth(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $position = $this->mrr->currentPosition();
         /* Paying customers only: a trial running out is not a customer leaving. */
@@ -437,7 +503,7 @@ class CompanyDashboardService
      *
      * @return array<string, mixed>|null
      */
-    protected function operations(CarbonImmutable $from, CarbonImmutable $to, callable $can): ?array
+    public function operations(CarbonImmutable $from, CarbonImmutable $to, callable $can): ?array
     {
         $block = [];
 
@@ -498,7 +564,7 @@ class CompanyDashboardService
      *
      * @return array<string, mixed>
      */
-    protected function customers(User $user): array
+    public function customers(User $user): array
     {
         /* Counted as the Customers pages count: paying customers, never trials. */
         $customer = CustomerStateService::CUSTOMER_SQL;
@@ -531,7 +597,7 @@ class CompanyDashboardService
      *
      * @return array<string, mixed>
      */
-    protected function sales(CarbonImmutable $from, CarbonImmutable $to): array
+    public function sales(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $won = Lead::query()->where('status', LeadStatus::Won)->stageEnteredBetween($from, $to);
 

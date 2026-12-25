@@ -2,6 +2,7 @@
 
 use App\ClinicRole;
 use App\Jobs\DispatchDuePatientMessages;
+use App\Jobs\SendClinicWhatsAppMessage;
 use App\Models\ClinicWhatsAppMessage;
 use App\Models\ClinicWhatsAppSettings;
 use App\Models\ConsentRecord;
@@ -132,6 +133,11 @@ test('without WhatsApp the status says plainly that nothing went on WhatsApp', f
         ->assertJsonCount(2, 'messages')
         ->assertJsonPath('messages.0.kind', 'payment')->assertJsonPath('messages.0.state', 'not_whatsapp')
         ->assertJsonPath('messages.1.kind', 'receipt')->assertJsonPath('messages.1.can_retry', false);
+
+    // Once their time has passed and they were skipped, they still say so rather than looking queued.
+    ($this->dispatch)();
+    ($this->asOwner)()->getJson(route('clinic.billing.payments.messages', $payment->id))
+        ->assertJsonPath('messages.0.state', 'not_whatsapp')->assertJsonPath('messages.1.state', 'not_whatsapp');
 });
 
 test('a payment confirmation and receipt go on WhatsApp once, with the receipt\'s real figures; a replayed payment adds nothing', function () {
@@ -197,10 +203,75 @@ test('a retry after the patient withdrew agreement is skipped with the reason, n
     expect(count(Http::recorded()))->toBe($sentBefore);
 });
 
+test('the payment status and the patient\'s message history say the same thing', function (Closure $arrange, string $paymentState, string $historyStatus) {
+    $arrange->call($this);
+    $bill = ($this->bill)(500);
+    ($this->pay)($bill, 500)->assertCreated();
+    $payment = PatientBillingPayment::query()->withoutGlobalScopes()->sole();
+    ($this->dispatch)();
+    // Where the provider refused, run the retries out: the status is only final after the last of them.
+    foreach (ClinicWhatsAppMessage::query()->withoutGlobalScopes()->where('status', ClinicWhatsAppMessage::QUEUED)->pluck('id') as $id) {
+        SendClinicWhatsAppMessage::dispatchSync($id);
+        SendClinicWhatsAppMessage::dispatchSync($id);
+    }
+
+    $status = ($this->asOwner)()->getJson(route('clinic.billing.payments.messages', $payment->id))->assertOk()->json('messages.0');
+    $notification = Notification::query()->where('event_key', "payment:{$payment->id}")->sole();
+    $history = collect(($this->asOwner)()->getJson(route('clinic.patients.360.section', [$this->patient->id, 'communications']))->assertOk()->json('data'))
+        ->firstWhere('id', $notification->id);
+
+    expect($status['state'])->toBe($paymentState)
+        ->and($history['status'])->toBe($historyStatus)
+        ->and($notification->channel)->toBe('whatsapp');
+    // Where the sender or the patient stopped it, both give the very same reason.
+    if (! in_array($paymentState, ['sent', 'not_whatsapp'], true)) {
+        expect($status['detail'])->not->toBeNull()->toBe($history['failed_reason']);
+    }
+})->with([
+    'WhatsApp not set up' => [function () {}, 'not_whatsapp', 'skipped'],
+    'own number not connected' => [function () {
+        ClinicWhatsAppSettings::query()->withoutGlobalScopes()->create(['clinic_id' => $this->f->clinic->id, 'enabled' => true, 'mode' => 'own',
+            'automations' => ['payment_received' => true, 'payment_receipt' => true]]);
+    }, 'skipped', 'skipped'],
+    'no approved template' => [function () {
+        ($this->whatsApp)();
+        WhatsAppTemplate::query()->delete();
+    }, 'skipped', 'skipped'],
+    'the patient has not agreed' => [function () {
+        ($this->whatsApp)();
+        ConsentRecord::query()->withoutGlobalScopes()->update(['status' => ConsentRecord::REVOKED]);
+    }, 'skipped', 'skipped'],
+    'WhatsApp refuses the send' => [function () {
+        ($this->whatsApp)();
+        $this->metaStatus = 500;
+    }, 'failed', 'failed'],
+    'sent' => [function () {
+        ($this->whatsApp)();
+    }, 'sent', 'sent'],
+]);
+
 test('no payment, no payment message: an unpaid bill and a refused payment queue nothing', function () {
     ($this->whatsApp)();
     $bill = ($this->bill)(500);
     ($this->pay)($bill, 900)->assertStatus(422);
 
     expect(Notification::query()->where('event_key', 'like', 'payment:%')->orWhere('event_key', 'like', 'receipt:%')->count())->toBe(0);
+});
+
+// ---------------------------------------------------------------- UPI QR on printed bills
+
+test('a printed bill carries the UPI QR for what is still due, and none once paid or without a UPI ID', function () {
+    $bill = ($this->bill)(500);
+    $pages = [route('clinic.billing.bills.print', $bill->id), route('clinic.billing.bills.print', ['bill' => $bill->id, 'layout' => 'receipt'])];
+
+    ($this->asOwner)()->get($pages[0])->assertOk()->assertDontSee('data-upi-qr', false);
+
+    $this->f->clinic->update(['billing_config' => ['upi_id' => 'smile@okbank']]);
+    ($this->pay)($bill, 200)->assertCreated();
+    foreach ($pages as $page) {
+        ($this->asOwner)()->get($page)->assertOk()->assertSee('data-upi-qr="upi://pay?pa=smile@okbank', false)->assertSee('am=300.00', false)->assertSee('Scan to pay ₹300.00');
+    }
+
+    ($this->pay)($bill->fresh(), 300, 'pay-key-0002')->assertCreated();
+    ($this->asOwner)()->get($pages[0])->assertOk()->assertDontSee('data-upi-qr', false);
 });

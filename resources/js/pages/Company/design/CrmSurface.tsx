@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react';
 import { ArrowUpRight } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { brandHue } from './crmBrandHue';
 
 /**
  * The reference surface language.
@@ -101,10 +102,14 @@ export function CrmCard({
  * what carries colour across a page of white cards without painting whole
  * surfaces, and it makes each card identifiable at a glance.
  */
-export const tileStyle = (hue: string): React.CSSProperties => ({
-  background: `linear-gradient(145deg, ${hue}, color-mix(in srgb, ${hue} 66%, #17123F))`,
-  boxShadow: `0 8px 18px -9px ${hue}`,
-});
+export const tileStyle = (hue: string): React.CSSProperties => {
+  const tone = brandHue(hue);
+
+  return {
+    background: `linear-gradient(145deg, ${tone}, color-mix(in srgb, ${tone} 66%, #08162B))`,
+    boxShadow: `0 8px 18px -9px ${tone}`,
+  };
+};
 
 export function CrmCardIcon({
   icon: Icon,
@@ -566,8 +571,9 @@ export function CrmStatusPill({
  * depending only on whether either happened to have work outstanding.
  */
 const GRADIENT_TONE = {
-  urgent: 'linear-gradient(118deg, #6E5CE6 0%, #A04FD4 42%, #D3587F 72%, #DE7F43 100%)',
-  calm: 'linear-gradient(118deg, #0F6F6E 0%, #2563B8 44%, #5B4BD6 78%, #8F4AC2 100%)',
+  /* Navy into a deep red: urgent still reads as urgent, and white text holds 7:1 on every stop. */
+  urgent: 'linear-gradient(118deg, #0B2545 0%, #1A437A 52%, #9B2C2C 100%)',
+  calm: 'linear-gradient(118deg, #0A5560 0%, #0B6B76 46%, #1A437A 100%)',
 } as const;
 
 export type CrmGradientTone = keyof typeof GRADIENT_TONE;

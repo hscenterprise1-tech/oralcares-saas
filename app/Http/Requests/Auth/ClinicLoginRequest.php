@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Services\Staff\SignInLocks;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * The clinic sign-in form, with its own brute-force limit.
@@ -70,6 +72,18 @@ class ClinicLoginRequest extends FormRequest
     public function recordFailedAttempt(): void
     {
         RateLimiter::hit($this->throttleKey(), self::DECAY_SECONDS);
+
+        // So a manager can see and clear the lockout (`SignInLocks`). A write
+        // that fails here must never turn a wrong password into a server error.
+        try {
+            app(SignInLocks::class)->noteFailure((string) $this->input('email'), $this->throttleKey());
+
+            if (RateLimiter::attempts($this->throttleKey()) === self::MAX_ATTEMPTS) {
+                app(SignInLocks::class)->auditLockout((string) $this->input('email'));
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     public function clearFailedAttempts(): void

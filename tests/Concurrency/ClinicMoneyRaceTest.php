@@ -59,7 +59,10 @@ beforeEach(function () {
     $this->payRequest = function (PatientBilling $bill, float $amount, ?string $key, User $by, array $session, bool $json = false) {
         return moneyRacer($by, $session, "/clinic/billing/bills/{$bill->id}/payments", ['method' => 'cash', 'amount' => $amount, ...($key ? ['idempotency_key' => $key] : [])], $json);
     };
-    $this->cashier = fn () => $this->f->memberWithRole(ClinicRole::ClinicAdmin);
+    // Money belongs to the roles that hold it: Billing Staff at the billing desk, Reception at the front desk. A Clinic
+    // Admin holds no money permission until the owner gives it.
+    $this->cashier = fn () => $this->f->memberWithRole(ClinicRole::BillingStaff);
+    $this->desk = fn () => $this->f->memberWithRole(ClinicRole::Receptionist);
     $this->payments = fn (PatientBilling $bill) => PatientBillingPayment::query()->withoutGlobalScopes()->where('patient_billing_id', $bill->id);
     $this->refunds = fn (PatientBilling $bill) => PatientBillingRefund::query()->withoutGlobalScopes()->where('patient_billing_id', $bill->id);
 });
@@ -300,7 +303,7 @@ test('the same payment form sent twice at once with one key takes one payment, a
 
 test('the desk\'s Collect Payment request sent twice at once with one key takes one payment', function () {
     $bill = ($this->bill)(1000);
-    [$cashier, $session] = ($this->cashier)();
+    [$cashier, $session] = ($this->desk)();
 
     $race = Race::run([
         ($this->payRequest)($bill, 400, 'pay-dupe-json-01', $cashier, $session, json: true),
@@ -583,7 +586,8 @@ test('collecting from the patient\'s billing section at once, through its own pa
 
 test('day closing recorded while a payment is still saving counts only what was committed, and the late payment is in the figures of the day', function () {
     $bill = ($this->bill)(1000, 300);
-    [$cashier, $session] = ($this->cashier)();
+    // The desk counts the drawer: Reception holds day closing, Billing Staff do not until the owner gives it.
+    [$cashier, $session] = ($this->desk)();
     $date = ClinicClock::today()->toDateString();
 
     $race = Race::run([

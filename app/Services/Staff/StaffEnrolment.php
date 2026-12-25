@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\DB;
  */
 class StaffEnrolment
 {
+    /** The details besides name, contact and status that a staff record carries. */
+    public const PROFILE_FIELDS = ['staff_type', 'employee_code', 'designation', 'employment_type', 'date_of_birth', 'gender', 'joining_date', 'notes', 'emergency_contact_name', 'emergency_contact_phone'];
+
     public function __construct(protected SecurityAudit $audit) {}
 
     /**
@@ -35,7 +38,7 @@ class StaffEnrolment
                 'phone' => $details['phone'] ?? null,
                 'status' => $details['status'],
                 'status_changed_at' => now(),
-            ] + array_intersect_key($details, array_flip(['staff_type', 'date_of_birth', 'gender', 'joining_date', 'notes'])));
+            ] + array_intersect_key($details, array_flip(self::PROFILE_FIELDS)));
 
             if ($branchIds !== []) {
                 $employee->branches()->sync($branchIds);

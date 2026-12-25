@@ -32,6 +32,8 @@ beforeEach(function () {
         'user_type' => UserType::CompanyUser,
     ]);
     $this->manager->assignRole(Role::findByName('CRM Manager', 'web'));
+    /* Acting on a contract asks for `view-renewals` as well as `manage-organizations` (`cs.contracts.manage`); the legacy CRM Manager fixture holds only the second. See CrmManagerAccessTest. */
+    $this->manager->givePermissionTo(Permission::findOrCreate('view-renewals', 'web'));
 
     $this->customer = Organization::factory()->customer()->create(['assigned_user_id' => $this->manager->id]);
     $this->clinic = Clinic::factory()->create(['organization_id' => $this->customer->id]);

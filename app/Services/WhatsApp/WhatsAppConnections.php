@@ -146,7 +146,7 @@ class WhatsAppConnections
     /** The clinics waiting for their own number. */
     public function pendingRequests(): Collection
     {
-        return ClinicWhatsAppSettings::query()->withoutGlobalScopes()->where('mode', ClinicWhatsAppSettings::OWN)->whereNotNull('own_requested_at')
+        return ClinicWhatsAppSettings::query()->withoutGlobalScopes()->whereNotNull('own_requested_at')
             ->whereNotIn('clinic_id', WhatsAppConnection::query()->where('mode', WhatsAppConnection::OWNED)->active()->select('clinic_id'))
             ->orderBy('own_requested_at')->limit(100)->get()
             ->map(fn (ClinicWhatsAppSettings $settings) => [
